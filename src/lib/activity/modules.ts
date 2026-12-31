@@ -114,6 +114,7 @@ const MODULE_RULES: ModuleRule[] = [
   { prefix: "/contracts", key: "contracts", label: "Contract Renewal" },
   { prefix: "/resignations", key: "resignations", label: "Resignations" },
   { prefix: "/retention", key: "retention", label: "Retention Register" },
+  { prefix: "/retention/leaving", key: "when_people_leave", label: "When People Leave" },
   { prefix: "/reports/vacancies", key: "vacancies_report", label: "Vacancies Report" },
   { prefix: "/vacancies", key: "vacancies_report", label: "Vacancies Report" },
   { prefix: "/milestones", key: "milestones", label: "Milestones" },
@@ -229,6 +230,7 @@ const MODULE_RULES: ModuleRule[] = [
   { prefix: "/sales/territory-management", key: "territory_management", label: "Territory Management" },
   { prefix: "/territory-management", key: "territory_management", label: "Territory Management" },
   { prefix: "/sales/egypt-live", key: "egypt_live", label: "Egypt Live" },
+  { prefix: "/sales/incentives", key: "incentives", label: "Incentives" },
   { prefix: "/egypt-live", key: "egypt_live", label: "Egypt Live" },
   { prefix: "/territory-drilldown", key: "sales_drilldown", label: "Sales Drilldown" },
   { prefix: "/sales/make-it-happen", key: "make_it_happen", label: "Make It Happen" },
@@ -245,6 +247,8 @@ const MODULE_RULES: ModuleRule[] = [
   { prefix: "/market-awareness", key: "market_awareness", label: "Market Awareness" },
   { prefix: "/marketing-functions", key: "marketing_functions", label: "Marketing Functions" },
   { prefix: "/marketing-feedback", key: "marketing_field_feedback", label: "Marketing Field Feedback" },
+  { prefix: "/clinical-trials", key: "clinical_trials", label: "Clinical Trials" },
+  { prefix: "/market-watch", key: "market_watch", label: "Market Watch" },
 
   // ── Marketing ─────────────────────────────────────────────────────────────
   { prefix: "/marketing-requests", key: "marketing_requests", label: "Marketing Requests" },
@@ -254,6 +258,8 @@ const MODULE_RULES: ModuleRule[] = [
   { prefix: "/marketing-roi-tracker", key: "marketing_roi", label: "Marketing ROI" },
   { prefix: "/roi", key: "marketing_roi", label: "Marketing ROI" },
   { prefix: "/roi-tracker", key: "marketing_roi", label: "Marketing ROI" },
+  { prefix: "/roi-dashboard", key: "marketing_roi", label: "Marketing ROI" },
+  // The same page's address until 23 Dec 2026, kept so the activity already recorded there keeps its module.
   { prefix: "/sales-marketing-intelligence", key: "marketing_roi", label: "Marketing ROI" },
 
   // ── Field force & CRM ─────────────────────────────────────────────────────

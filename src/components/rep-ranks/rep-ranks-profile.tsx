@@ -50,7 +50,7 @@ export function RepRanksProfile({ profile, closeHref }: { profile: RankProfile; 
             <p className="text-sm font-bold text-slate-700">
               <RankName rank={profile.rank} />
             </p>
-            <p className="break-words text-phx-3xs font-semibold uppercase tracking-wide text-slate-400">
+            <p className="break-words text-phx-3xs font-semibold uppercase tracking-wide text-slate-500">
               {[profile.lineName, profile.areaName].filter(Boolean).join(" · ")}
             </p>
             <div className="mt-1">
@@ -65,7 +65,7 @@ export function RepRanksProfile({ profile, closeHref }: { profile: RankProfile; 
         </p>
 
         <div>
-          <p className="text-phx-2xs font-black uppercase tracking-widest text-slate-400">Medals</p>
+          <p className="text-phx-2xs font-black uppercase tracking-widest text-slate-500">Medals</p>
           {medals.length === 0 ? (
             <p className="mt-1 text-xs text-slate-500">No title yet. A title is a period finished at #1 of the company or of the line.</p>
           ) : (
@@ -98,7 +98,7 @@ export function RepRanksProfile({ profile, closeHref }: { profile: RankProfile; 
           if (entries.length === 0) return null;
           return (
             <div key={kind}>
-              <p className="text-phx-2xs font-black uppercase tracking-widest text-slate-400">{RANK_WINDOW_TABS[kind]} by {RANK_WINDOW_TABS[kind].toLowerCase()}</p>
+              <p className="text-phx-2xs font-black uppercase tracking-widest text-slate-500">{RANK_WINDOW_TABS[kind]} by {RANK_WINDOW_TABS[kind].toLowerCase()}</p>
               {/* Columns follow the PANEL's width, never the window's: the panel is full width on the
                   portal and on the admin twin alike, but a container query keeps it honest either way. */}
               <div className="@container mt-1">
@@ -109,7 +109,7 @@ export function RepRanksProfile({ profile, closeHref }: { profile: RankProfile; 
                       <li className={`flex min-w-0 items-center gap-2.5 border px-2.5 py-2 ${tone(entry)}`} key={entry.key}>
                         <span
                           className={`inline-flex h-7 min-w-7 shrink-0 items-center justify-center px-1 text-phx-xs font-black tabular-nums ${
-                            ranked ? rankChipClass((entry.companyPosition ?? 1) - 1) : "bg-slate-100 text-slate-400"
+                            ranked ? rankChipClass((entry.companyPosition ?? 1) - 1) : "bg-slate-100 text-slate-500"
                           }`}
                         >
                           {ranked ? entry.companyPosition : "—"}

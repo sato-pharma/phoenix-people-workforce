@@ -261,6 +261,13 @@ export async function runDomTranslateGuardTests() {
     assert.ok(at > guardTag, `the guard must render before ${later} — React's first DOM write has to see it`);
   }
 
+  // An iPhone turns numbers, dates and addresses into links of its own in the page the server sent, before React
+  // takes it over, and React then draws the page twice (#418). The other tool that rewrites a page under React.
+  const detection = /formatDetection:\s*\{([^}]*)\}/.exec(layout)?.[1] ?? "";
+  for (const kind of ["address", "date", "email", "telephone", "url"]) {
+    assert.match(detection, new RegExp(`\\b${kind}: false\\b`), `app/layout.tsx must tell Safari not to turn a ${kind} into a link`);
+  }
+
   // ---------------------------------------------------------------- the Error Monitor says it fired
 
   assert.equal(domGuardMarker(undefined), null, "no guard activity, no marker");

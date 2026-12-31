@@ -10,6 +10,7 @@ import { FormActions, FormError, FormField } from "@/components/ui/form-kit";
 import { phxButtonDangerDenseClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 import type { VacationRequestRecord } from "@/lib/vacation/types";
 import { VACATION_DAY_PARTS, VACATION_STATUSES, VACATION_TYPES } from "@/lib/vacation/types";
@@ -30,6 +31,8 @@ type FormState = {
   employeeHrId: string;
   endDate: string;
   notes: string;
+  /** The status shown when the form opened, so the save can tell a choice from an old copy. */
+  openedStatus: string;
   startDate: string;
   status: string;
   vacationType: string;
@@ -41,6 +44,7 @@ function formFromRow(row: VacationRequestRecord): FormState {
     employeeHrId: row.employeeHrId,
     endDate: row.endDate,
     notes: row.notes ?? "",
+    openedStatus: row.status,
     startDate: row.startDate,
     status: row.status,
     vacationType: row.vacationType,
@@ -80,7 +84,7 @@ export function VacationAdminControls({ backHref, row }: { backHref: string; row
       setMode("idle");
       router.refresh();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "The request could not be saved.");
+      setError(saveFailureMessage(saveError, "The request could not be saved."));
     } finally {
       setBusy(false);
     }
@@ -98,7 +102,7 @@ export function VacationAdminControls({ backHref, row }: { backHref: string; row
       router.push(backHref);
       router.refresh();
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "The request could not be deleted.");
+      setError(saveFailureMessage(deleteError, "The request could not be deleted."));
       setBusy(false);
     }
   }
@@ -185,7 +189,7 @@ export function VacationAdminControls({ backHref, row }: { backHref: string; row
                   onClick={() => void save()}
                   type="button"
                 >
-                  {busy ? "Saving..." : "Save changes"}
+                  {busy ? "Saving…" : "Save changes"}
                 </Button>
               }
             />
@@ -204,7 +208,7 @@ export function VacationAdminControls({ backHref, row }: { backHref: string; row
                 onClick={() => void remove()}
                 type="button"
               >
-                {busy ? "Deleting..." : "Yes, delete this request"}
+                {busy ? "Deleting…" : "Yes, delete this request"}
               </Button>
               <Button
                 className="rounded-sm border border-slate-300 bg-white text-phx-sm font-bold text-slate-700 hover:bg-slate-50"

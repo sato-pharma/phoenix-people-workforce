@@ -565,7 +565,7 @@ export const HR_FUNCTIONS: readonly HrFunction[] = [
     label: "Team Reminders",
     summary:
       "Write notes and reminders for the HR team, choose who may see each, view them as a list, a week or a month, and join the conversation under any of them.",
-    // The owner, 2026-10-17: a small shared-notes module for "the HR team, Yasmin, Yomna, and me,
+    // The owner, 2026-10-17: a small shared-notes module for "the HR team, [two HR colleagues], and me,
     // and an office coordinator that will be hired". Held by EVERY HR seat, so whoever is given
     // one joins the team without a code change. The office coordinator took the HR Operations
     // Specialist seat (HR Administration) on 2026-10-28, the owner's pick over HR Operations.

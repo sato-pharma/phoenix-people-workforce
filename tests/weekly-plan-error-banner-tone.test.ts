@@ -15,7 +15,7 @@ export function runWeeklyPlanErrorBannerToneTests() {
 
   // ── The single failure path must report through the error tone ─────────────
   assert.ok(
-    src.includes('showError(friendlyError(error instanceof Error ? error.message : "Action failed."));'),
+    src.includes('showError(friendlyError(saveFailureMessage(error, "Action failed.")));'),
     "runAction's catch must report through showError so a failed action renders as a failure",
   );
 

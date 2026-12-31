@@ -6,6 +6,7 @@ import type { ChequePayee } from "@/lib/spotlight/cheque-people";
 import { CHEQUE_MAX_PER_REQUEST, blankChequeInput, type ChequeInput } from "@/lib/spotlight/cheque-request";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { useCspNonce } from "@/components/security/csp-nonce-provider";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { withScriptNonce } from "@/lib/security/csp-nonce";
 import { cn } from "@/lib/utils";
 
@@ -51,7 +52,7 @@ function cairoToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
 }
 
-/** "Muhammad Nasr Al-Sayed Ibrahim" -> "Muhammad Nasr Al-Sayed" - the first three names, the way the sheet is set for the video. */
+/** "Muhammad Fathy Al-Sayed Ibrahim" -> "Muhammad Fathy Al-Sayed" - the first three names, the way the sheet is set for the video. */
 function firstThreeNames(name: string): string {
   return name.trim().split(/\s+/).slice(0, 3).join(" ");
 }
@@ -219,7 +220,7 @@ export function ChequeWorkspace({ payees }: Props) {
       if (!response.ok) throw new Error(await readError(response, "The signature could not be saved."));
       setSignatureVersion((v) => v + 1);
     } catch (error) {
-      setSignatureError(error instanceof Error ? error.message : "The signature could not be saved.");
+      setSignatureError(saveFailureMessage(error, "The signature could not be saved."));
     } finally {
       setSignatureBusy(false);
     }
@@ -233,7 +234,7 @@ export function ChequeWorkspace({ payees }: Props) {
       if (!response.ok) throw new Error(await readError(response, "The signature could not be removed."));
       setSignatureVersion((v) => v + 1);
     } catch (error) {
-      setSignatureError(error instanceof Error ? error.message : "The signature could not be removed.");
+      setSignatureError(saveFailureMessage(error, "The signature could not be removed."));
     } finally {
       setSignatureBusy(false);
     }
@@ -258,7 +259,7 @@ export function ChequeWorkspace({ payees }: Props) {
         setPreviewError(null);
       } catch (error) {
         if (controller.signal.aborted) return;
-        setPreviewError(error instanceof Error ? error.message : "The preview could not be drawn.");
+        setPreviewError(readFailureMessage(error, "The preview could not be drawn."));
       } finally {
         if (!controller.signal.aborted) setPreviewing(false);
       }
@@ -299,7 +300,7 @@ export function ChequeWorkspace({ payees }: Props) {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (error) {
-      setDownloadError(error instanceof Error ? error.message : "The PDF could not be built.");
+      setDownloadError(readFailureMessage(error, "The PDF could not be built."));
     } finally {
       setDownloading(false);
     }
@@ -347,7 +348,7 @@ export function ChequeWorkspace({ payees }: Props) {
             {rows.length <= 1 ? "Clear this cheque" : "Remove this cheque"}
           </button>
           <span className="text-[12px] text-slate-500">
-            {rows.length} cheque{rows.length === 1 ? "" : "s"} in this run - up to {CHEQUE_MAX_PER_REQUEST}.
+            {rows.length} cheque{rows.length === 1 ? "" : "s"} in this run, up to {CHEQUE_MAX_PER_REQUEST}.
           </span>
         </div>
       </section>
@@ -364,7 +365,7 @@ export function ChequeWorkspace({ payees }: Props) {
                   id="ck-name"
                   list="ck-payees"
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Type a name, or pick from the list"
+                  placeholder="Type a name or pick one"
                   value={d.recipientName}
                 />
                 <button
@@ -534,8 +535,7 @@ export function ChequeWorkspace({ payees }: Props) {
               ) : null}
             </div>
             <p className="mt-2 text-[11px] text-slate-500">
-              A dark signature on white paper is enough - the paper is made clear here. It is stored privately and only
-              ever printed on a cheque.
+              A dark signature on white paper is enough; the paper is made clear here. It is stored privately and only ever printed on a cheque.
             </p>
             {signatureError ? <p className="mt-2 text-[12px] font-semibold text-red-700">{signatureError}</p> : null}
             <label className="mt-3 flex items-center gap-2 text-[13px] text-slate-700">
@@ -551,8 +551,8 @@ export function ChequeWorkspace({ payees }: Props) {
 
         <section className={`${CARD} min-w-0`}>
           <div className="mb-2 flex items-center justify-between gap-2">
-            <p className={LABEL}>Preview - cheque {selectedIndex + 1}</p>
-            <span className="text-[11px] text-slate-500">{previewing ? "Drawing..." : "Up to date"}</span>
+            <p className={LABEL}>Preview, cheque {selectedIndex + 1}</p>
+            <span className="text-[11px] text-slate-500">{previewing ? "Drawing…" : "Up to date"}</span>
           </div>
           <div className="relative w-full overflow-hidden border border-slate-200 bg-slate-100" ref={frameBox}
             style={{ height: scale > 0 ? Math.round(SHEET_H * scale) : undefined, aspectRatio: scale > 0 ? undefined : `${SHEET_W} / ${SHEET_H}` }}>
@@ -567,7 +567,7 @@ export function ChequeWorkspace({ payees }: Props) {
                 title="Cheque preview"
               />
             ) : (
-              <p className="p-4 text-[12px] text-slate-500">{previewError ? "" : "Drawing the cheque..."}</p>
+              <p className="p-4 text-[12px] text-slate-500">{previewError ? "" : "Drawing the cheque…"}</p>
             )}
           </div>
           {previewError ? <p className="mt-2 text-[12px] font-semibold text-red-700">{previewError}</p> : null}

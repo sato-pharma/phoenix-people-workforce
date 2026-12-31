@@ -5,7 +5,9 @@
 // portal-sos-dashboard.tsx already uses for the Source of Sales dashboard.
 import dynamic from "next/dynamic";
 
+import { DashboardLoading } from "@/components/ui/dashboard-loading";
+
 export const TerritoryTreeExplorer = dynamic(
   () => import("./territory-tree-explorer-impl").then((mod) => mod.TerritoryTreeExplorer),
-  { ssr: false },
+  { loading: () => <DashboardLoading />, ssr: false },
 );

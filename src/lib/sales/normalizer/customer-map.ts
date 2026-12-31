@@ -6,6 +6,8 @@ import { logError, logWarning } from "@/lib/observability/log";
 import { writeMappingAudit, writeMappingAuditBatch, type MappingAuditEntry } from "@/lib/sales/mapping-audit";
 import { SalesWorkflowError } from "@/lib/sales/contracts";
 import { loadSalesReferenceData } from "@/lib/sales/monthly-distributor-import";
+import { egdMatchNote, matchEgdLists } from "@/lib/sales/normalizer/egd-lists-match";
+import { IBN_SINA_ONE_BRICK_SOURCE } from "@/lib/sales/normalizer/ibn-sina-one-brick";
 import { BACKFILL_MAX_MAPPINGS, backfillCustomerRows } from "@/lib/sales/normalizer/mapping";
 import { normalizeCodeKey } from "@/lib/sales/normalizer/resolvers";
 import type { CustomerBrickCorrection } from "@/lib/sales/normalizer/types";
@@ -14,6 +16,7 @@ import { excelCellText, loadExcelWorkbook } from "@/lib/uploads/exceljs-rows";
 import { ilikeAnyFilter } from "@/lib/supabase/search-filter";
 import { spreadsheetTooLargeMessage, validateSpreadsheetFile, xlsxSpreadsheetValidation } from "@/lib/uploads/spreadsheets";
 import { writeStoreSplitNetForBatch } from "@/lib/sales/attribution-store-split-refresh";
+import { plural } from "@/lib/format/plural";
 
 // The customer -> brick crosswalk (code / name / address -> brick), for the read-only "Database
 // Validation" tab. Optionally filtered to one distributor. Fully paginated past PostgREST's 1000-row
@@ -240,6 +243,8 @@ export type CustomerMapImportResult = {
   updated: number;
   backfilled: number;
   backfillSkipped: boolean;
+  /** What was set in EGD's other list, in words; empty when nothing was. */
+  egdLists: string;
 };
 
 export type BrickRef = { areaCode: string; brickId: string; regionCode: string };
@@ -607,6 +612,11 @@ export async function importCustomerMap(input: { actorLoginId: string; file: Fil
   // summary row below stays: it is the batch header this trail hangs from.
   const audited = await writeMappingAuditBatch(auditEntries);
 
+  // Only the rows this sheet really changed: an untouched line of a downloaded sheet is not a decision.
+  const egdLists = egdMatchNote(await matchEgdLists(auditEntries.filter((entry) => entry.action === "add" || normalizeCodeKey(String(entry.before?.brick_id ?? "")) !== normalizeCodeKey(String(entry.after?.brick_id ?? ""))).map((entry) => ({
+    brickId: String(entry.after?.brick_id ?? ""), customerCode: entry.entityKey, distributorCode: String(entry.distributorCode ?? ""), list: "own" as const,
+  })), { actorLoginId: input.actorLoginId }));
+
   // The blocked rows ride on the summary record itself, so the list outlives the page that showed it.
   const blockedRecord = customerMapImportBlockedRecord(blockedRows);
   await writeAuditLog({
@@ -617,7 +627,7 @@ export async function importCustomerMap(input: { actorLoginId: string; file: Fil
     summary: `Customer map import — ${inserted} added, ${updated} updated, ${skipped} skipped, ${blockedRows.length} blocked${blockedRecord.note}${backfilled ? `, ${backfilled} historical rows healed` : ""}, ${audited} recorded in the mapping history.`,
   });
 
-  return { audited, backfillSkipped, backfilled, blockedRows, inserted, skipped, totalRead, updated };
+  return { audited, backfillSkipped, backfilled, blockedRows, egdLists, inserted, skipped, totalRead, updated };
 }
 
 // Add/update ONE customer->brick mapping from the inline "add by field" form (vs the bulk upload).
@@ -632,7 +642,7 @@ export async function addCustomerMapRow(input: {
   backfill?: boolean;
   /** A person's ruling on this row: it sticks at confidence 100, and the history keeps what it replaced. */
   ruling?: { before: Record<string, unknown>; source: string };
-}): Promise<{ backfilled: number }> {
+}): Promise<{ backfilled: number; egdLists: string }> {
   const refs = await loadSalesReferenceData({ includeCustomerBricks: false });
   const brickById = new Map<string, BrickRef>(
     (refs.bricks ?? []).map((b) => [normalizeCodeKey(b.brickId), { areaCode: b.areaCode, brickId: b.brickId, regionCode: b.regionCode }]),
@@ -690,14 +700,18 @@ export async function addCustomerMapRow(input: {
       { brick_id: result.payload.brick_id, customer_code: result.payload.customer_code, distributor_code: result.payload.distributor_code },
     ]);
   }
-  return { backfilled };
+  const match = await matchEgdLists([{
+    brickId: String(result.payload.brick_id), customerCode: String(result.payload.customer_code), distributorCode: String(result.payload.distributor_code), list: "own",
+  }], { actorLoginId: input.actorLoginId });
+  return { backfilled, egdLists: egdMatchNote(match) };
 }
 
 // Self-heal the customer->brick crosswalk from a LIVE upload: the sheet itself just resolved a
 // customer's brick directly (direct id or territory/brick-name text, never via the stored crosswalk —
 // see engine.ts's customerBrickCorrections). When that disagrees with (or is missing from) the stored
 // mapping, this keeps the crosswalk in sync so future rows for that customer resolve correctly even
-// when the territory text is blank or not yet a known alias. Source is "sheet-verified" so it's
+// when the territory text is blank or not yet a known alias. Source is "sheet-verified" (or, when it followed
+// the owner's ruling in another Ibn Sina list, IBN_SINA_ONE_BRICK_SOURCE) so it's
 // distinguishable in the Mapping Database from manual/admin-import/normalizer/auto entries. Called
 // only from a CONFIRMED import commit (persistNormalizedBatch), never from an Analyze/preview pass.
 export async function applyCustomerBrickCorrections(
@@ -731,6 +745,7 @@ export async function applyCustomerBrickCorrections(
   }
   if (error) throw new SalesWorkflowError("persist_failed", error.message, 500);
 
+  const followedRuling = rows.filter((r) => r.source === IBN_SINA_ONE_BRICK_SOURCE).length;
   await writeAuditLog({
     actorLoginId: options.actorLoginId,
     entityId: "source_of_sales_customer_map",
@@ -738,6 +753,7 @@ export async function applyCustomerBrickCorrections(
     newValues: {
       source: "sheet_verified_correction",
       count: rows.length,
+      followed_ruling: followedRuling,
       corrections: corrections.slice(0, 50).map((c) => ({
         distributor: c.distributorCode,
         customer: c.customerCode,
@@ -746,6 +762,7 @@ export async function applyCustomerBrickCorrections(
       })),
     },
     summary: `Sheet-verified brick correction — ${rows.length} customer${rows.length === 1 ? "" : "s"} updated from live upload data`
+      + (followedRuling > 0 ? `; ${followedRuling} of them follow your ruling in another Ibn Sina list` : "")
       + (skippedOwnerVerified > 0 ? `; ${skippedOwnerVerified} left untouched (owner-verified, confidence=100).` : "."),
   });
   // Audit only what was actually written. A correction skipped as owner-verified changed nothing,
@@ -901,7 +918,7 @@ export function selectCorrectionRows(
       distributor_code: distributorCode,
       mapped_by: actorLoginId,
       region_code: brick.regionCode,
-      source: "sheet-verified",
+      source: c.source === "ruling" ? IBN_SINA_ONE_BRICK_SOURCE : "sheet-verified",
     });
   }
   return { rows, skipped, skippedOwnerVerified };
@@ -1086,7 +1103,7 @@ export async function applyHistoricalReconciliation(input: {
       (step, message) =>
         new SalesWorkflowError(
           "reconcile_rollup_refresh_failed",
-          `${updatedRows} historical row(s) were corrected, but ${step} for batch ${batchId}: ${message}. Re-run the reconcile to retry the refresh.`,
+          `${updatedRows} historical ${plural(updatedRows, "row")} ${updatedRows === 1 ? "was" : "were"} corrected, but ${step} for batch ${batchId}: ${message}. Re-run the reconcile to retry the refresh.`,
           500,
         ),
     );
@@ -1100,7 +1117,7 @@ export async function applyHistoricalReconciliation(input: {
       entityId: "source_of_sales_import_rows",
       entityType: "sales_import_batch",
       newValues: { distributor_code: distributorCode, customer_code: customerCode, updated_rows: updatedRows, affected_batch_ids: affectedBatchIds },
-      summary: `Historical reconciliation — ${updatedRows} row(s) corrected for ${distributorCode} / ${customerCode} across ${affectedBatchIds.length} batch(es).`,
+      summary: `Historical reconciliation — ${updatedRows} ${plural(updatedRows, "row")} corrected for ${distributorCode} / ${customerCode} across ${affectedBatchIds.length} ${plural(affectedBatchIds.length, "batch", "batches")}.`,
     });
     await writeMappingAudit({
       entityType: "customer_map",

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 /**
  * CV LOOKUP — search the CV database and reach only what the search returned.
  *
- * Built 2026-09-30 at the owner's instruction, for Yasmeena Elsafory (`HR-009`, HR Operations):
+ * Built 2026-09-30 at the owner's instruction, for HR-009 (`HR-009`, HR Operations):
  * "i want to make something that she can search the cvs in admin account and finds only what it
  * search for i dont want her to have access to all cvs."
  *

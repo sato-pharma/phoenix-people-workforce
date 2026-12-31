@@ -63,7 +63,7 @@ import type { WirePlan, WirePlanRow, WireWorkspace } from "./wire";
 /** The yellow of a cell he is meant to type in. Distinct from the kit's AMBER total band. */
 const INPUT_FILL = "FFFFF2B2";
 /** How many columns the material table spans, and therefore how wide the brand band is. */
-const COLUMN_COUNT = 14;
+const COLUMN_COUNT = 16;
 
 /** A decimal string from the wire as a spreadsheet number. Never used for the module's arithmetic. */
 function num(text: string | null | undefined, fallback = 0): number {
@@ -172,7 +172,7 @@ function purchaseFormula(excelRow: number, minOrder: number | null, increment: n
 /** The derived cell a material's basis count reads, chosen by what the recipe is written per. */
 function basisCountRef(
   row: WirePlanRow,
-  refs: { boxes: string; doses: string; goodUnits: string; packagingSets: string; samples: string; strips: string | null },
+  refs: { allBoxes: string; boxes: string; doses: string; goodUnits: string; packagingSets: string; samples: string; strips: string | null },
 ) {
   switch (row.basis) {
     case "per_dose":
@@ -192,6 +192,8 @@ function basisCountRef(
       return refs.boxes;
     case "per_strip":
       return refs.strips;
+    case "per_any_box":
+      return refs.allBoxes;
     default:
       return null;
   }
@@ -507,12 +509,28 @@ export async function buildProductionPlanningWorkbook(
   row += 1;
 
   const refs = {
+    allBoxes: `$B$${boxesRow}`,
     boxes: `$B$${saleableBoxesRow ?? boxesRow}`,
     doses: `$B$${dosesRow}`,
     goodUnits: `$B$${yieldRow}`,
     packagingSets: `$B$${packagingSetsRow}`,
     samples: SAMPLES,
     strips: totalStripsRow === null ? null : `$B$${totalStripsRow}`,
+  };
+
+  // How many of each basis ONE full box and ONE batch with no samples hold — `consumption.ts`, as
+  // formulas over the same yellow cells, so changing the batch or the box moves both columns.
+  const goodUnitsPerBatch = `FLOOR(${RUN_VOLUME}/${GOOD_ML},1)`;
+  const boxesPerBatch = `ROUNDUP(${goodUnitsPerBatch}/${UNITS_PER_BOX},0)`;
+  const stripsPerBoxCell = stripsPerBoxRow === null ? null : `$B$${stripsPerBoxRow}`;
+  const consumptionCounts: Record<NonNullable<WirePlanRow["basis"]>, { box: string; batch: string } | null> = {
+    per_any_box: { batch: boxesPerBatch, box: "1" },
+    per_box: { batch: boxesPerBatch, box: "1" },
+    per_dose: { batch: `${RUN_VOLUME}/${DOSE_ML}`, box: `${GOOD_ML}/${DOSE_ML}*${UNITS_PER_BOX}` },
+    per_good_unit: { batch: goodUnitsPerBatch, box: UNITS_PER_BOX },
+    per_packaging_set: { batch: goodUnitsPerBatch, box: UNITS_PER_BOX },
+    per_sample_unit: null,
+    per_strip: stripsPerBoxCell ? { batch: `${boxesPerBatch}*${stripsPerBoxCell}`, box: stripsPerBoxCell } : null,
   };
 
   // ── The materials ──────────────────────────────────────────────────────────────────────────────
@@ -545,6 +563,20 @@ export async function buildProductionPlanningWorkbook(
         ? `${PPL.amountMeasuredRuns} (${S.unitLabel(material?.baseUnit)})`.trim()
         : PPL.chipNoComposition;
 
+    const counts = planRow.consumption == null || planRow.basis === null ? null : consumptionCounts[planRow.basis];
+    const perBox =
+      planRow.consumption == null
+        ? null
+        : measuredRow
+          ? `D${excelRow}/${boxesPerBatch}`
+          : counts && `D${excelRow}*${counts.box}`;
+    const perBatch =
+      planRow.consumption == null
+        ? null
+        : measuredRow
+          ? `D${excelRow}/${basePerDisplay}`
+          : counts && `D${excelRow}*${counts.batch}/${basePerDisplay}`;
+
     return [
       `${sheetMaterialName(S, planRow)} (${S.unitLabel(planRow.displayUnit)})`,
       planRow.supplier ? S.supplierLabels[planRow.supplier] : PPL.chipNoComposition,
@@ -575,6 +607,10 @@ export async function buildProductionPlanningWorkbook(
         : F(`I${excelRow}+L${excelRow}`, num(planRow.balanceAfter)),
       // Cover is what he HOLDS divided by one run's worth, not what is left afterwards.
       F(`IFERROR((I${excelRow}+J${excelRow})/(H${excelRow}/$B$${runsRow}),0)`, num(planRow.coverRuns)),
+      // One box and one batch on their own, net and with no samples (consumption.ts). LAST, so the
+      // letters every formula above is written against do not move.
+      perBox ? F(perBox, num(planRow.consumption?.perBox)) : "—",
+      perBatch ? F(perBatch, num(planRow.consumption?.perBatch)) : "—",
     ];
   });
 
@@ -594,6 +630,8 @@ export async function buildProductionPlanningWorkbook(
       { label: PPL.willSend, numFmt: VALUE_FMT, width: 14 },
       { label: PPL.balanceAfter, numFmt: VALUE_FMT, width: 16 },
       { label: PPL.coverRuns, numFmt: VALUE_FMT, width: 12 },
+      { label: PPL.sheetColPerBox, numFmt: "#,##0.000000", width: 16 },
+      { label: PPL.sheetColPerBatch, numFmt: "#,##0.000", width: 16 },
     ],
     note: PPL.exportHint,
     rows: tableRows,

@@ -11,6 +11,7 @@ import {
   type PeriodRows,
   type PharmacyActionRow,
 } from "../src/lib/sales/sos-pharmacy-actions.ts";
+import { linkedPharmaciesOf } from "../src/lib/sales/linked-pharmacies.ts";
 import { buildMonthPace } from "../src/lib/sales/sos-month-pace.ts";
 import {
   pharmacyActionSheetRows,
@@ -165,7 +166,7 @@ export function runSosPharmacyActionsTests() {
     const rows = pharmacyActionSheetRows({
       items: [sept!, ...sheet.stopped.filter((item) => item.key === "IBN|JUNE")],
       periods: [LATEST, P1, P2, P3],
-      peopleByArea: new Map([["CA1", { repName: "Mona Adel", managerName: "Hany Saad" }]]),
+      peopleByArea: new Map([["CA1", { repName: "Mona Adel", managerName: "Hafez Shehata" }]]),
       distributorNameOf: (code) => (code === "IBN" ? "Ibn Sina" : "Unnamed distributor"),
     });
     assert.equal(rows[0].distributor, "Ibn Sina", "the distributor by name, never its code");
@@ -175,7 +176,7 @@ export function runSosPharmacyActionsTests() {
       "one row per pharmacy AND product",
     );
     assert.equal(rows[0].rep, "Mona Adel");
-    assert.equal(rows[0].manager, "Hany Saad");
+    assert.equal(rows[0].manager, "Hafez Shehata");
     assert.deepEqual(
       rows.slice(0, 2).map((entry) => [entry[`u_${P1}`], entry[`v_${P1}`], entry[`u_${LATEST}`], entry[`v_${LATEST}`]]),
       [[10, 5, 0, 0], [7, 30, 0, 0]],
@@ -453,6 +454,85 @@ export function runSosPharmacyActionsTests() {
       }),
     });
     assert.equal(result.stopped.length, 0, "a city-split wholesaler never lands on the stopped list");
+  }
+
+  // ── A LINKED PHARMACY IS COUNTED ONCE (owner, 28 Dec 2026: "Count it once") ─────────────────
+  // It bought through Pharma Overseas until last month and through Ibn Sina now: it used to be stopped
+  // under one code and new under the other.
+  {
+    const shopOf = new Map([["PS|7", "shop-1"], ["IS-S|9", "shop-1"]]);
+    const moved = {
+      [LATEST]: [row({ clientCode: "9", distributorCode: "IS-S", salesValue: 170, clientName: "Now Name", effectiveUnits: 1 }), row({ clientCode: "KEEP", salesValue: 10 })],
+      [P1]: [row({ clientCode: "7", distributorCode: "PS", salesValue: 180, clientName: "Old Name", effectiveUnits: 3 }), row({ clientCode: "KEEP", salesValue: 10 }), row({ clientCode: "GONE", salesValue: 20 })],
+    };
+    const apart = buildPharmacyActions({ periods: periods(moved) });
+    assert.deepEqual(apart.stopped.map((item) => item.name), ["Old Name", "Pharmacy GONE"], "with no link, each account stands alone");
+    assert.deepEqual(apart.newPharmacies.map((item) => item.name), ["Now Name"]);
+
+    const once = buildPharmacyActions({ periods: periods(moved), shopOf, listLimit: Number.POSITIVE_INFINITY, includeHistory: true });
+    assert.deepEqual(once.stopped.map((item) => item.name), ["Pharmacy GONE"], "bought through a linked distributor = not stopped");
+    assert.deepEqual(once.newPharmacies, [], "and not a new buyer either");
+    assert.equal(once.counts.activePharmacies, 2, "one pharmacy, counted once");
+    assert.equal(once.latestTotals.pharmacies, apart.latestTotals.pharmacies, "no money is added or lost");
+    const one = once.top.find((item) => item.name === "Now Name");
+    assert.ok(one, "the newest account names it");
+    assert.deepEqual(one.history?.slice(0, 2), [{ period: LATEST, value: 170 }, { period: P1, value: 180 }], "both accounts' months in one row");
+    assert.deepEqual(one.productHistory?.[0]?.months.slice(0, 2).map((month) => month.units), [1, 3], "units of the SAME product only");
+    const names = new Map([["PS", "Pharma Overseas"], ["IS-S", "Ibn Sina"]]);
+    const sheet = pharmacyActionSheetRows({ items: [one], periods: [LATEST, P1], peopleByArea: new Map(), distributorNameOf: (code) => names.get(code) ?? "" });
+    assert.equal(sheet[0].distributor, "Ibn Sina, Pharma Overseas", "the sheet names every distributor it bought through");
+  }
+
+  // Linked accounts whose sum fell 30% are one dropping pharmacy; linked accounts that all went quiet are one stopped.
+  {
+    const shopOf = new Map([["PS|7", "s1"], ["IS-S|9", "s1"], ["PS|8", "s2"], ["IS-S|10", "s2"]]);
+    const result = buildPharmacyActions({
+      lookback: 1,
+      shopOf,
+      periods: periods({
+        [LATEST]: [row({ clientCode: "9", distributorCode: "IS-S", salesValue: 100 })],
+        [P1]: [
+          row({ clientCode: "7", distributorCode: "PS", salesValue: 100 }),
+          row({ clientCode: "9", distributorCode: "IS-S", salesValue: 100 }),
+          row({ clientCode: "8", distributorCode: "PS", salesValue: 30 }),
+          row({ clientCode: "10", distributorCode: "IS-S", salesValue: 30 }),
+        ],
+      }),
+    });
+    assert.deepEqual(result.dropping.map((item) => [item.priorAverage, item.latestValue]), [[200, 100]], "200 before, 100 now");
+    assert.deepEqual(result.stopped.map((item) => item.priorAverage), [60], "stopped at every distributor is listed once");
+  }
+
+  // Across two areas each area keeps its own money, and the pharmacy is still not stopped, even for a viewer who
+  // sees only the area it left.
+  {
+    const cairo2 = { areaCode: "CA2", sheetAreaCode: "CA2", areaName: "Cairo 2", sheetAreaName: "Cairo 2" };
+    const shopOf = new Map([["PS|7", "s1"], ["IS-S|9", "s1"]]);
+    const was = row({ clientCode: "7", distributorCode: "PS", salesValue: 100 });
+    const now = row({ clientCode: "9", distributorCode: "IS-S", salesValue: 100, ...cairo2 });
+    const both = buildPharmacyActions({ periods: periods({ [LATEST]: [now], [P1]: [was] }), shopOf });
+    assert.equal(both.counts.stopped, 0);
+    assert.equal(both.counts.newPharmacies, 0);
+    assert.equal(both.byArea.CA2.latestTotals.pharmacies, 100, "the money stays in the area the closing booked it to");
+    const rep = buildPharmacyActions({ shopOf, periods: [{ period: LATEST, rows: [], widerRows: [now] }, { period: P1, rows: [was], widerRows: [was] }] });
+    assert.equal(rep.counts.stopped, 0, "the rows outside his areas say it still buys");
+    assert.equal(rep.latestTotals.total, 0, "and add nothing to his figures");
+    assert.equal(rep.counts.activePharmacies, 0, "nor a pharmacy to his lists");
+  }
+
+  // Which accounts are one pharmacy: the records Potential vs sales reads, never a rule of this page's own.
+  {
+    const account = (key: string, distributorCode: string, codeKey: string) =>
+      ({ customerId: key, pharmacyKey: key, pharmacyName: key, waiting: false, pairs: [{ distributorCode, codeKey, brickId: null }] });
+    const code = (distributorCode: string, customerCode: string) => ({ distributorCode, customerCode, brickId: "B1", name: "الاوقاف", address: null, brickName: null });
+    const links = [account("PS|0007", "PS", "7"), account("IS|9", "IS", "9"), account("PS|11", "PS", "11")];
+    const groups = [{ kind: "register" as const, id: "1", codes: [code("PS", "0007"), code("IS", "9")] }];
+    const linked = linkedPharmaciesOf(links, groups);
+    assert.deepEqual([...linked.keys()].sort(), ["IS|9", "PS|0007"], "an account nothing links stands alone");
+    assert.equal(linked.get("IS|9"), linked.get("PS|0007"));
+    assert.equal(linkedPharmaciesOf(links, []).size, 0);
+    const loader = readFileSync(new URL("../src/lib/sales/sos-pharmacy-actions-loader.ts", import.meta.url), "utf8");
+    assert.ok(loader.includes("shopOf: await loadLinkedPharmacies("), "the lists are built with the links");
   }
 
   // The same code at two distributors is two pharmacies.

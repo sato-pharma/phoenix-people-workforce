@@ -3,7 +3,7 @@
  * he is told, and the steps that get him through. Pure — no I/O, no clock.
  *
  * WHY IT EXISTS (owner, 8 Dec 2026: "fix the double-visit confirm message to name both
- * precise-location switches and how to turn it on or recommend firefox browser"). Sahar Al-Jallad
+ * precise-location switches and how to turn it on or recommend firefox browser"). PD-0028
  * pressed Confirm on eight double visits in Belqas and every press answered "Your location is too
  * rough (2000 m). Step outside or wait a moment, then confirm again." Stepping outside could never
  * help: her phone sent the SAME point three times that day, seven hours apart, sitting exactly on
@@ -76,7 +76,7 @@ export function roughConfirmReason(latitude: number | null | undefined, longitud
 
 /**
  * The phone in his hand. With "Desktop site" ticked, Chrome and Firefox on Android report a Linux
- * computer and an iPhone reports a Mac — Sahar's own sessions read "X11; Linux x86_64" all week — so
+ * computer and an iPhone reports a Mac — PD-0028's own sessions read "X11; Linux x86_64" all week — so
  * a touch screen under one of those names is still the phone.
  */
 export function phoneFamilyOf(device: { maxTouchPoints?: number | null; userAgent?: string | null }): PhoneFamily {

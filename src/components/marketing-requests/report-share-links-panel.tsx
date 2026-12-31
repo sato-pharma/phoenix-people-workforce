@@ -9,6 +9,8 @@ import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { CheckTile } from "@/components/ui/form-kit";
 import { phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminPanelHeaderClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 const ENDPOINT = "/api/marketing-requests/report/share-links";
 
@@ -115,7 +117,7 @@ export function MarketingReportShareLinksPanel() {
       setLabel("");
       await load();
     } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Something went wrong.");
+      setError(saveFailureMessage(createError, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -133,7 +135,7 @@ export function MarketingReportShareLinksPanel() {
       if (!res.ok || !data.success) throw new Error(data.message || "Could not revoke.");
       await load();
     } catch (revokeError) {
-      setError(revokeError instanceof Error ? revokeError.message : "Something went wrong.");
+      setError(saveFailureMessage(revokeError, "Something went wrong."));
     }
   }
 
@@ -211,8 +213,8 @@ export function MarketingReportShareLinksPanel() {
               Copy this now — it is shown once and cannot be retrieved afterwards.
             </p>
             {/* `break-all`, not a scroll container: no horizontal scroll, and no ellipsis. */}
-            <code className="block break-all border border-emerald-200 bg-white px-2 py-1.5 text-phx-xs text-slate-900">
-              {created.token}
+            <code className="block [overflow-wrap:anywhere] border border-emerald-200 bg-white px-2 py-1.5 text-phx-xs text-slate-900">
+              <BreakableCode value={created.token} />
             </code>
             <button
               type="button"

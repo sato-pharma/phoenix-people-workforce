@@ -3,14 +3,14 @@
 // Training Passes screen"). Pure — no database — so the tests read the same mapping the server uses.
 
 import { hrIdsMatch } from "@/lib/hr-id";
-import { PV_TRAINING_SHEETS, type PvTrainingSheet } from "@/lib/pv-training/training-sheets";
+import { PV_TRAINING_SESSIONS, type PvTrainingSession } from "@/lib/pv-training/training-sheets";
 
 import { pvSheetIsoDay } from "./pv-training-badges";
 
 export type TrainingPassRow = {
   id: string;
-  /** "hr": recorded on this screen. "pv_sheet": a signed pharmacovigilance training sheet (PV-FM-008), read-only here. */
-  source: "hr" | "pv_sheet";
+  /** "hr": recorded on this screen. "pv_sheet": a signed pharmacovigilance training sheet (PV-FM-008), read-only here. "project": a finished project the Super Admin awarded. */
+  source: "hr" | "project" | "pv_sheet";
   trainingTitle: string;
   passedOn: string;
   personName: string;
@@ -28,9 +28,9 @@ type Person = { hr_id: string | null; full_name: string | null; job_title: strin
 export function pvSheetRows(
   badges: readonly PvBadgeRow[],
   employees: readonly Person[],
-  sheets: readonly PvTrainingSheet[] = PV_TRAINING_SHEETS,
+  sessions: readonly PvTrainingSession[] = PV_TRAINING_SESSIONS,
 ): TrainingPassRow[] {
-  const sheetBySerial = new Map(sheets.map((sheet) => [sheet.serial, sheet] as const));
+  const sheetBySerial = new Map(sessions.map((session) => [session.serial, session] as const));
   return badges.map((badge) => {
     const sheet = sheetBySerial.get(badge.source_id);
     const person = employees.find((row) => hrIdsMatch(row.hr_id, badge.hr_id)) ?? null;

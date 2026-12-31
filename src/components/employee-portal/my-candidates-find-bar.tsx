@@ -91,7 +91,7 @@ export function MyCandidatesFindBar({
           onKeyDown={(event) => {
             if (event.key === "Escape" && query) onQueryChange("");
           }}
-          placeholder="Find a CV — name, phone, town, university, employer"
+          placeholder="Name, phone, town or employer"
           ref={box}
           type="search"
           value={query}

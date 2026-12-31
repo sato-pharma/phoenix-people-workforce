@@ -1,6 +1,6 @@
 "use client";
 
-// Step 2 of the request flow, on the calendar: HR sees the requests waiting for a time ("Mina Masoud
+// Step 2 of the request flow, on the calendar: HR sees the requests waiting for a time ("Mina Mounir
 // sent 2 CVs for Tuesday"), phones the candidates, and gives each CV a real time — which turns it
 // into a booking on both the requester's and the interviewer's calendar. A requester sees their own
 // requests here too, so they can follow what HR has booked.
@@ -36,6 +36,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 const DURATION_OPTIONS = [30, 45, 60] as const;
 
@@ -289,7 +290,7 @@ function RequestCard({
         onClick={() => setOpen((value) => !value)}
         type="button"
       >
-        <span className="pt-0.5 text-slate-400">{open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</span>
+        <span className="pt-0.5 text-slate-500">{open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-baseline gap-x-2">
             <span className="inline-flex items-center gap-1 text-[14px] font-bold text-slate-900">
@@ -406,7 +407,7 @@ function RequestCard({
             <div className="mt-2">
               <NoteLine tone="emerald">
                 {selfLink.copied ? "Cal.com link copied. " : "Copy this link: "}
-                {selfLink.copied ? null : <span className="break-all font-mono text-[11px]">{selfLink.url} </span>}
+                {selfLink.copied ? null : <span className="[overflow-wrap:anywhere] font-mono text-[11px]"><BreakableCode value={selfLink.url} /> </span>}
                 Send it to {request.items.find((item) => item.id === selfLink.itemId)?.candidateName ?? "the candidate"} — the time they pick lands on this calendar by itself. Phoenix sends nothing.
               </NoteLine>
             </div>

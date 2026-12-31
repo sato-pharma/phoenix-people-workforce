@@ -38,6 +38,7 @@ import {
   type EgyptLiveStop,
   type EgyptLiveView,
 } from "@/lib/egypt-live/rules";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { MY_MAP_LAYERS, MY_MAP_LAYER_COLOUR, MY_MAP_LAYER_LABEL } from "@/lib/phoenix-crm/my-map-rules";
 import { HEXAGON_OPEN_DATA_SOURCE } from "@/lib/territory-management/hexagon-rules";
 import { cn } from "@/lib/utils";
@@ -56,10 +57,12 @@ const CLOSE_LOOK = { bearing: -14, pitch: 52 };
 
 type Loaded<T> = { data: T | null; error: string | null };
 
+const FIGURES_FAILED = "The figures could not be loaded. Try again in a moment.";
+
 async function readJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { cache: "no-store" });
   const body = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!response.ok || !body) throw new Error(body?.error ?? "The figures could not be loaded. Try again in a moment.");
+  if (!response.ok || !body) throw new Error(body?.error ?? FIGURES_FAILED);
   return body;
 }
 
@@ -106,8 +109,8 @@ export function EgyptLiveWorkspace() {
         setLine(data.months[0]?.views[0]?.line ?? ALL_LINES);
         setMonthIndex(Math.max(0, data.months.length - 1));
       })
-      .catch((cause: Error) => {
-        if (!cancelled) setSales({ data: null, error: cause.message });
+      .catch((cause: unknown) => {
+        if (!cancelled) setSales({ data: null, error: readFailureMessage(cause, FIGURES_FAILED) });
       });
     return () => {
       cancelled = true;
@@ -132,8 +135,8 @@ export function EgyptLiveWorkspace() {
         setPickedPerson(null);
         setPlaying(false);
       })
-      .catch((cause: Error) => {
-        if (!cancelled) setDay((current) => ({ data: current.data, error: cause.message }));
+      .catch((cause: unknown) => {
+        if (!cancelled) setDay((current) => ({ data: current.data, error: readFailureMessage(cause, FIGURES_FAILED) }));
       });
     return () => {
       cancelled = true;
@@ -148,8 +151,8 @@ export function EgyptLiveWorkspace() {
       .then((data) => {
         if (!cancelled) setPeople({ data, error: null });
       })
-      .catch((cause: Error) => {
-        if (!cancelled) setPeople({ data: null, error: cause.message });
+      .catch((cause: unknown) => {
+        if (!cancelled) setPeople({ data: null, error: readFailureMessage(cause, FIGURES_FAILED) });
       });
     return () => {
       cancelled = true;

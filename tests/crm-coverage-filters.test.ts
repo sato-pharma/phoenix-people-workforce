@@ -58,7 +58,7 @@ const MAP_ROWS: CoverageFilterMapRow[] = [
 ];
 
 const SEATS: CoverageFilterSeatRow[] = [
-  { fullName: "Omayma Wael", hrId: "AI-0009", seatId: "SEAT-1", seatTier: "REP" },
+  { fullName: "Omaima Wasiem", hrId: "AI-0009", seatId: "SEAT-1", seatTier: "REP" },
   { fullName: "Bishoy Nabil", hrId: "B-143", seatId: "SEAT-2", seatTier: "REP" },
   { fullName: "Mona Adel", hrId: "CN-0006", seatId: "SEAT-3", seatTier: "REP" },
   { fullName: "Karim Fouad", hrId: "B-58", seatId: "SEAT-4", seatTier: "REP" },
@@ -75,7 +75,7 @@ function testBuildsFromRealCombinations() {
   assert.equal(t.reps.length, 4, "four reps — the DM on a rep seat is not one of them");
   assert.deepEqual(
     t.reps.map((rep) => rep.repName),
-    ["Bishoy Nabil", "Karim Fouad", "Mona Adel", "Omayma Wael"],
+    ["Bishoy Nabil", "Karim Fouad", "Mona Adel", "Omaima Wasiem"],
     "reps come back sorted by name",
   );
 }
@@ -148,7 +148,7 @@ function testOptionsAndLabelsUseNames() {
   );
 
   const label = describeCoverageSelection(t, { area: "dokki", line: "anti_infective", region: "giza", rep: "hr:ai-0009" });
-  assert.equal(label, "Giza · Anti Infective · Dokki · Omayma Wael", "the on-screen scope line reads in names");
+  assert.equal(label, "Giza · Anti Infective · Dokki · Omaima Wasiem", "the on-screen scope line reads in names");
   for (const code of ["anti_infective", "giza", "dokki", "hr:ai-0009"]) {
     assert.ok(!label.includes(code), `the label must not leak the raw code ${code}`);
   }
@@ -192,7 +192,7 @@ function testCascadeNarrowsWithoutTrappingTheViewer() {
 
   const inGiza = narrowCoverageOptions(t, { region: "giza" });
   assert.equal(inGiza.regions.length, all.regions.length, "picking a region never hides the other regions");
-  assert.deepEqual(inGiza.reps.map((rep) => rep.name), ["Mona Adel", "Omayma Wael"], "and it narrows the reps");
+  assert.deepEqual(inGiza.reps.map((rep) => rep.name), ["Mona Adel", "Omaima Wasiem"], "and it narrows the reps");
 
   assert.equal(repKeysMatching(t, {}).size, 4, "an empty selection keeps everyone, rather than no one");
 }
@@ -223,7 +223,7 @@ function testVacanciesFollowWhatIsOnScreen() {
   assert.equal(
     vacanciesMatching(t, { rep: "hr:ai-0009" }).length,
     0,
-    "Omayma works Giza/Anti Infective, so a Giza/PEDIA gap is not hers to answer for",
+    "Omaima works Giza/Anti Infective, so a Giza/PEDIA gap is not hers to answer for",
   );
   assert.equal(
     vacanciesMatching(t, { rep: "hr:b-143" }).length,
@@ -270,9 +270,9 @@ function testRestrictionNarrowsThePickerToTheViewersOwnReps() {
 
   assert.equal(restrictCoverageFilterTree(t, null), t, "a company-scoped viewer is not restricted at all");
 
-  // Omayma works Giza / Anti Infective / Dokki, and nothing else.
+  // PD-0039 works Giza / Anti Infective / Dokki, and nothing else.
   const hers = restrictCoverageFilterTree(t, ["AI-0009"]);
-  assert.deepEqual(hers.reps.map((rep) => rep.repName), ["Omayma Wael"], "THE HEADLINE: the rep picker names only the people in scope — not the whole roster");
+  assert.deepEqual(hers.reps.map((rep) => rep.repName), ["Omaima Wasiem"], "THE HEADLINE: the rep picker names only the people in scope — not the whole roster");
   assert.deepEqual(hers.regions.map((r) => r.code), ["giza"], "and only the region she actually works");
   assert.deepEqual(hers.lines.map((l) => l.code), ["anti_infective"], "and only her line — no other line is offered at all");
   assert.deepEqual(hers.areas.map((a) => a.code), ["dokki"], "and only her area");
@@ -306,7 +306,7 @@ function testRestrictionNarrowsThePickerToTheViewersOwnReps() {
     ["haram"],
     "Mona works Giza/Pedia, so the vacant Giza/Pedia territory beside her is hers to see",
   );
-  assert.deepEqual(hers.vacancies, [], "Omayma is on another line, so that same gap is not offered to her");
+  assert.deepEqual(hers.vacancies, [], "Omaima is on another line, so that same gap is not offered to her");
 
   // A stale or hand-edited URL must not walk back out of the restriction.
   assert.deepEqual(

@@ -22,19 +22,23 @@ import { BottomNavCustomizer } from "@/components/employee-portal/bottom-nav-cus
 import { EmployeePhotoEditor } from "@/components/employee-portal/employee-photo-editor";
 import { BiometricDevicesCard } from "@/components/auth/biometric-devices-card";
 import { ChangePasswordForm } from "@/components/auth/change-password-form";
+import { MyBadgesCard } from "@/components/badges/my-badges-card";
 import { NotificationSettingsPanel } from "@/components/notifications/notification-settings-panel";
 import { Card } from "@/components/ui/card";
 import { employeeHasActiveDeviceMapping } from "@/lib/attendance/device-user-mapping";
 import { assertPermission, resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
+import { loadMyBadges } from "@/lib/badges/my-badges";
 import { formatDateOnly } from "@/lib/date-only";
 import { resolveEmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
 import { getEmployeePortalShellData } from "@/lib/employee-portal/service";
+import { storedEmployeePhotoUrl } from "@/lib/employees/employee-photo";
 import { employeeProfileImageForHrId } from "@/lib/employees/profile-images";
 import { formatHrIdForDisplay } from "@/lib/hr-id";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { NO_PHOENIX_CRM_ENTRIES, phoenixCrmSidebarEntries, type PhoenixCrmSidebarEntries } from "@/lib/phoenix-crm/server/sidebar-entries";
 import { hasInterviewCalendarAccess } from "@/lib/recruitment/interview-calendar";
+import { isNamedForCourse, showsMyTraining } from "@/lib/training-courses/named";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +55,7 @@ function renewalTone(daysUntilRenewal: number | null) {
   if (daysUntilRenewal === null) return "text-slate-600";
   if (daysUntilRenewal <= 0) return "text-rose-600";
   if (daysUntilRenewal <= 30) return "text-amber-600";
-  if (daysUntilRenewal <= 90) return "text-sky-600";
+  if (daysUntilRenewal <= 90) return "text-sky-700";
   return "text-emerald-600";
 }
 
@@ -89,6 +93,15 @@ export default async function EmployeePortalProfilePage() {
       ])
     : Promise.resolve<[boolean, boolean, PhoenixCrmSidebarEntries]>([false, false, NO_PHOENIX_CRM_ENTRIES]);
 
+  // Whether the owner put this person on My Training by name. It never rejects.
+  const namedForTraining = isNamedForCourse(access.hrId);
+
+  // Beside the rest, and never in its way: a failed read is null, and the card says so.
+  const badgesRead = loadMyBadges(access.hrId).catch((error: unknown) => {
+    logPortalFailure({ route: "/employee-portals/profile", module: "badges", role: access.role, hrId: access.hrId }, error);
+    return null;
+  });
+
   let data: Awaited<ReturnType<typeof getEmployeePortalShellData>> | null = null;
   try {
     data = await getEmployeePortalShellData(access);
@@ -103,7 +116,7 @@ export default async function EmployeePortalProfilePage() {
   if (!data) {
     return (
       <EmployeePortalPageShell
-        badge="My Profile"
+        badge="Account"
         description="We could not load your profile right now. Please refresh, or contact HR if the problem continues."
         title="My Profile"
       >
@@ -117,7 +130,8 @@ export default async function EmployeePortalProfilePage() {
 
   const { employee, hrContract } = data;
   const displayHrId = formatHrIdForDisplay(employee.hrId) ?? employee.hrId;
-  const uploadedPhoto = employee.photoUrl ?? null;
+  // Where a photo is changed it is shown as it is on file, never in the season's clothes.
+  const uploadedPhoto = await storedEmployeePhotoUrl(employee.hrId).catch(() => null);
   const currentPhotoUrl = uploadedPhoto ?? employeeProfileImageForHrId(employee.hrId);
   const photoInitials = employee.fullName
     .split(/\s+/)
@@ -126,6 +140,7 @@ export default async function EmployeePortalProfilePage() {
     .join("")
     .toUpperCase();
   const [hasDeviceMapping, sharedInterviewCalendar, phoenixCrm] = await navFlags;
+  const badges = await badgesRead;
   const navVisibility = resolveEmployeePortalNavVisibility(
     employee.roleLabel,
     access.role,
@@ -142,6 +157,10 @@ export default async function EmployeePortalProfilePage() {
     phoenixCrm.farVisitWeek,
     phoenixCrm.customerPotential,
     phoenixCrm.potentialSales,
+    phoenixCrm.suspicious,
+    phoenixCrm.prospection,
+    phoenixCrm.potentialSummary,
+    showsMyTraining(hrContract.hireDate, await namedForTraining),
   );
 
   const employmentRows: Array<{
@@ -195,7 +214,7 @@ export default async function EmployeePortalProfilePage() {
 
   return (
     <EmployeePortalPageShell
-      badge="My Profile"
+      badge="Account"
       description="Your identity, contract, and reporting details. Reach out to HR if anything looks wrong."
       title="My Profile"
     >
@@ -218,13 +237,13 @@ export default async function EmployeePortalProfilePage() {
               <span className="inline-flex rounded border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-phx-xs font-semibold uppercase tracking-wider text-orange-600">
                 Identity
               </span>
-              <span className="text-phx-xs font-medium text-slate-400">
+              <span className="text-phx-xs font-medium text-slate-500">
                 Phoenix employee record
               </span>
             </div>
             <dl className="grid gap-3 sm:grid-cols-2">
               <div className="min-w-0">
-                <dt className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                <dt className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                   Full name
                 </dt>
                 <dd className="mt-1 break-words text-sm font-bold text-slate-900">
@@ -232,7 +251,7 @@ export default async function EmployeePortalProfilePage() {
                 </dd>
               </div>
               <div className="min-w-0">
-                <dt className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                <dt className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                   HR ID
                 </dt>
                 <dd className="mt-1 flex items-center gap-2 break-words font-mono text-sm font-bold text-slate-900">
@@ -241,7 +260,7 @@ export default async function EmployeePortalProfilePage() {
                 </dd>
               </div>
               <div className="min-w-0 sm:col-span-2">
-                <dt className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                <dt className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                   Probation
                 </dt>
                 <dd className="mt-1">
@@ -261,7 +280,7 @@ export default async function EmployeePortalProfilePage() {
               <span className="inline-flex rounded border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-phx-xs font-semibold uppercase tracking-wider text-orange-600">
                 Employment
               </span>
-              <span className="text-phx-xs font-medium text-slate-400">
+              <span className="text-phx-xs font-medium text-slate-500">
                 Contract and tenure
               </span>
             </div>
@@ -274,7 +293,7 @@ export default async function EmployeePortalProfilePage() {
                       <Icon className="h-3.5 w-3.5" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                      <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                         {row.label}
                       </p>
                       <p
@@ -294,7 +313,7 @@ export default async function EmployeePortalProfilePage() {
               <span className="inline-flex rounded border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-phx-xs font-semibold uppercase tracking-wider text-orange-600">
                 Placement
               </span>
-              <span className="text-phx-xs font-medium text-slate-400">
+              <span className="text-phx-xs font-medium text-slate-500">
                 Role, line, area, and reporting
               </span>
             </div>
@@ -303,7 +322,7 @@ export default async function EmployeePortalProfilePage() {
                 const Icon = row.icon;
                 return (
                   <div className="min-w-0" key={row.label}>
-                    <dt className="flex items-center gap-2 text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <dt className="flex items-center gap-2 text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                       <Icon className="h-3.5 w-3.5 text-slate-400" />
                       {row.label}
                     </dt>
@@ -315,6 +334,8 @@ export default async function EmployeePortalProfilePage() {
               })}
             </dl>
           </Card>
+
+          <MyBadgesCard badges={badges} className="lg:col-span-2" />
 
           {/* ONE way to reach HR, and it goes somewhere. This used to be two identical
               "Contact HR to update this information" chips (here and beside the old scope chip) that

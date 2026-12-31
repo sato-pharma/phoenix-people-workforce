@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { adminPanelDepthClassName } from "@/components/admin/admin-design-tokens";
 import { phxButtonGhostClassName, phxFieldClassName, phxSelectClassName } from "@/components/ui/form-tokens";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import {
   filterHubRows,
   HUB_HAS_LABELS,
@@ -28,7 +30,7 @@ const VERDICT_TONE: Record<Verdict, string> = {
   whitelist: "border-emerald-300 bg-emerald-50 text-emerald-800",
 };
 
-const PAGE = 200;
+const PAGE_SIZE = 25;
 
 const egp = (value: number) => `${Math.round(value).toLocaleString("en-US")} EGP`;
 
@@ -82,12 +84,10 @@ export function Customer360HubList({
   );
   const shown = useMemo(() => sortHubRows(filterHubRows(rows, filters)), [rows, area, has, kind, line, query, verdict]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Two thousand rows drawn at once make a phone crawl; the list grows on request instead. The limit is
-  // kept with the filters it was raised for, so any filter change starts again at one page.
+  // Two thousand rows drawn at once make a phone crawl, so the list opens one page at a time. The page is
+  // kept with the filters it belongs to, so any filter change starts again at the first.
   const filterKey = JSON.stringify([tab, query, line, area, verdict, has]);
-  const [paging, setPaging] = useState({ key: filterKey, limit: PAGE });
-  const limit = paging.key === filterKey ? paging.limit : PAGE;
-  const visible = shown.slice(0, limit);
+  const [paged, markTop] = usePagedList(shown, PAGE_SIZE, filterKey);
 
   const params = new URLSearchParams();
   params.set("kind", kind);
@@ -122,7 +122,7 @@ export function Customer360HubList({
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="phx-tiles-6 [--tile-gap:0.75rem] gap-3">
         <Kpi label="Validated doctors" value={summary.doctors} />
         <Kpi label="Validated accounts" value={summary.accounts} />
         <Kpi label="Visited by two lines or more" value={summary.twoLines} />
@@ -160,7 +160,7 @@ export function Customer360HubList({
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder={kind === "doctor" ? "Search by doctor, speciality, area or brick" : "Search by account, area or brick"}
+                placeholder={kind === "doctor" ? "Doctor, speciality or brick" : "Search by account, area or brick"}
                 className={cn(phxFieldClassName, "pl-9")}
               />
             </label>
@@ -233,14 +233,10 @@ export function Customer360HubList({
               No {kind === "doctor" ? "doctor" : "account"} matches those filters.
             </div>
           ) : (
-            <div className="@container space-y-3">
-              <HubCards rows={visible} moneyVisible={moneyVisible} />
-              <HubTable rows={visible} moneyVisible={moneyVisible} />
-              {shown.length > visible.length ? (
-                <button type="button" onClick={() => setPaging({ key: filterKey, limit: limit + PAGE })} className={phxButtonGhostClassName}>
-                  Show {Math.min(PAGE, shown.length - visible.length)} more of the {shown.length - visible.length} left
-                </button>
-              ) : null}
+            <div className="@container scroll-mt-28 space-y-3" ref={markTop}>
+              <HubCards rows={paged.rows} moneyVisible={moneyVisible} />
+              <HubTable rows={paged.rows} moneyVisible={moneyVisible} />
+              <PaginationControls {...paged.controls} />
             </div>
           )}
         </>

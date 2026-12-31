@@ -8,6 +8,7 @@ import {
   phxFieldClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type HeldRequest = {
   blocker: string;
@@ -68,7 +69,7 @@ export function HeldRequestsPanel() {
       setRequests(payload.requests ?? []);
       setError(null);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Could not load held requests.");
+      setError(readFailureMessage(loadError, "Could not load held requests."));
       setRequests([]);
     }
   }, []);
@@ -114,7 +115,7 @@ export function HeldRequestsPanel() {
         // server is the only thing that knows whether it actually did.
         await load();
       } catch (actionError) {
-        setNotice(actionError instanceof Error ? actionError.message : "That did not work.");
+        setNotice(saveFailureMessage(actionError, "That did not work."));
       } finally {
         setBusyId(null);
       }
@@ -171,7 +172,7 @@ export function HeldRequestsPanel() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-bold text-slate-900">
-                  {request.employeeName} ({request.employeeHrId}) · {request.employeeRole}
+                  {request.employeeName} · {request.employeeRole}
                 </p>
                 <p className="mt-0.5 text-xs font-semibold text-slate-500">
                   {request.destination} · {formatDateValue(request.tripStartDate)} –{" "}

@@ -1,4 +1,4 @@
-// REP DEVELOPMENT — the list a manager or a company reader opens (owner, 9 Dec 2026, Salma Labib's
+// REP DEVELOPMENT — the list a manager or a company reader opens (owner, 9 Dec 2026, OF-0006's
 // three forms): every Medical Rep he may read, and where each of the Field Coaching Report, the MR
 // Competency Survey and the Performance Appraisal stands for the year. Under it, the Competency
 // Survey's last page — the Team Training Needs Analysis — worked out from the District Manager
@@ -206,11 +206,10 @@ export function RepDevelopmentWorkspace({
     </div>
   );
 
-  return data.viewer.canChangeSettings || data.viewer.canOpenBoard ? (
+  // The tabs are for whoever opens this list, and a rep never does: both pages send a rep to their own record.
+  return (
     <RepDevelopmentViews board={data.viewer.canOpenBoard} settings={data.viewer.canChangeSettings}>
       {list}
     </RepDevelopmentViews>
-  ) : (
-    list
   );
 }

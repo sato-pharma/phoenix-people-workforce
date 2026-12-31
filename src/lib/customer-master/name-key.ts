@@ -25,14 +25,7 @@
 export function foldCustomerName(value: string | null | undefined): string {
   if (!value) return "";
   let text = value.normalize("NFKD");
-  text = Array.from(text)
-    .filter((ch) => {
-      const code = ch.codePointAt(0) ?? 0;
-      const isLatinCombining = code >= 0x0300 && code <= 0x036f;
-      const isArabicHarakat = (code >= 0x064b && code <= 0x065f) || code === 0x0670;
-      return !isLatinCombining && !isArabicHarakat;
-    })
-    .join("");
+  text = text.replace(/[\u0300-\u036f\u064b-\u065f\u0670]/g, ""); // Latin combining marks, Arabic harakat
   text = text.replace(/ـ/g, ""); // tatweel
   text = text.replace(/[إأآا]/g, "ا");
   text = text.replace(/ى/g, "ي");
@@ -80,6 +73,12 @@ export type CustomerNameFoldThatDiffers = {
 };
 
 export const CUSTOMER_NAME_FOLDS_THAT_DIFFER: readonly CustomerNameFoldThatDiffers[] = [
+  {
+    name: "foldSheetText",
+    file: "src/lib/pharmacy-register/sheet-text.ts",
+    usedBy: "The pharmacy register: two distributors' sheet rows compared to say whether they are one pharmacy",
+    why: "Reads a sheet's name AND address: Arabic digits to Latin, ة→ه, ؤ→و, ئ→ي, ء dropped, punctuation kept because it parts the name from the place. Its keys are compared and never shown or stored.",
+  },
   {
     name: "pharmacyNameKey",
     file: "src/lib/phoenix-crm/pharmacy-call-rules.ts",
@@ -157,5 +156,11 @@ export const CUSTOMER_NAME_FOLDS_THAT_DIFFER: readonly CustomerNameFoldThatDiffe
     file: "src/lib/phoenix-crm/line-lookalikes.ts",
     usedBy: "Phoenix CRM's Same customer, other line list: an AM account on one line against a validated one on another",
     why: "Returns the name's WORDS, compared one by one with a typing-slip distance, never one key: the alef forms, ى and ة folded, the owner's spelling rulings (ذ and ز to د, خ to ح, the hamza seats), ال dropped, and the words every hospital carries and the descriptors (general, central…) left out. Switching it would change which pairs the Super Admin is shown.",
+  },
+  {
+    name: "foldPlaceName",
+    file: "src/lib/prospection/open-places.ts",
+    usedBy: "Prospection: a place of the free open map, sorted by its name and compared with the hospitals on our reps' lists",
+    why: "NFKC, also folds ٱ and ة→ه and keeps every Unicode letter, because the open map spells one word both ways. Switching it would change which places are left out as already ours.",
   },
 ];

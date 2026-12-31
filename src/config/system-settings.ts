@@ -19,14 +19,21 @@ export const systemIdentity = {
 export const systemAssets = {
   iconLogo: "/brand/phoenix-bird-icon.png",
   loginEmblem: "/brand/phoenix-login-emblem.png",
+  sharedLink: "/brand/phoenix-bird/shared-link.jpg",
   adminSidebarBadge: "/brand/phoenix-admin-intelligence-badge.png",
-  // Full admin sidebar lockup (phoenix emblem + wordmark on black). Renders as the
-  // expanded admin sidebar header in place of the icon + "PHOENIX / Workforce · Admin"
-  // text. Native size 640×288 (~2.22:1) — optimized via `pnpm run optimize:brand-assets`.
-  adminSidebarLockup: "/brand/phoenix-sidebar-lockup.png",
-  // Square phoenix mark on black — used for the COLLAPSED admin sidebar rail (no
-  // white background box). Native size 128×128 — optimized via `pnpm run optimize:brand-assets`.
-  adminRailMark: "/brand/phoenix-rail-mark.png",
+  // The admin menu's logo: the phoenix whose crest of fire runs over the gold name, on the menu's
+  // own black (owner, 25 Dec 2026). Native size 696×252.
+  adminSidebarLockup: "/brand/phoenix-menu-logo.png",
+  // The FOLDED admin menu: his wings, as on the portal's folded strip and in the top bar (owner,
+  // 25 Dec 2026). Clear ground, native size 206×144.
+  adminRailMark: "/brand/phoenix-wings-mark.webp",
+  // His big logo, the head between two open wings, beside the person's name in the top bar (owner,
+  // 25 Dec 2026). Clear ground, native size 206×144.
+  topbarMark: "/brand/phoenix-wings-mark.webp",
+  // Every notification Phoenix raises, on a computer and on a phone: his fire-crested head from the
+  // side, the picture of the browser tab (owner, 26 Dec 2026). Clear ground, 256×256. A new drawing
+  // needs a new `?v=`: phones and browsers keep a notification's picture by its address.
+  notificationIcon: "/brand/phoenix-notification-icon.png?v=phoenix-fire-1",
 } as const;
 
 export const systemDeployment = {
@@ -524,31 +531,14 @@ export const systemNotificationEmailText = {
 } as const;
 
 export const systemUiText = {
-  globalSearchPlaceholder: "Search employees, reports, pages...",
+  globalSearchPlaceholder: "Search employees, reports, pages",
   sidebarSearchPlaceholder: "Search modules...",
   loadingMessage: "Loading Phoenix Workforce...",
   routeErrorDescription: "Phoenix Workforce could not finish loading this workspace view. Retry the render before refreshing or changing routes.",
   notificationsSubtitle: "Only updates assigned to you.",
   internalMessageComposerDescription: "Send inside Phoenix Workforce and optionally email the recipient.",
   login: {
-    tagline: "People. Performance. Intelligence.",
-    statement: "Phoenix is more than a system",
-    statementSuffix: "it's your partner in performance and growth.",
-    motto: "Rise. Learn. Rebuild.",
-    features: [
-      {
-        description: "Data-driven intelligence at your fingertips.",
-        title: "Performance Insights",
-      },
-      {
-        description: "Enterprise-grade security you can trust.",
-        title: "Secure & Reliable",
-      },
-      {
-        description: "Empowering teams to achieve more.",
-        title: "Built for Excellence",
-      },
-    ],
+    tagline: "CRM - Sales - HR and more",
   },
   sidebar: {
     employeePortalKicker: "Portal",

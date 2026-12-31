@@ -102,7 +102,7 @@ export default async function AdminPayslipsCenterPage(
                 defaultValue={data.query}
                 name="employee"
               >
-                <option value="">Select employee...</option>
+                <option value="">Select employee…</option>
                 {employeeOptions.map((employee) => (
                   <option key={employee.value} value={employee.value}>
                     {employee.label}

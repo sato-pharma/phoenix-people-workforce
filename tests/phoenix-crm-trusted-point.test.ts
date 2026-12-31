@@ -22,7 +22,7 @@ import {
  * customer from the old crm until we find a trusted point or trusted average location... based on this
  * location we will extract the brick, area and all what we need").
  *
- * 1. The rule (`findTrustedPoint`), behaviourally: a tight cluster like Dr Bahaa Kamal's is trusted and the
+ * 1. The rule (`findTrustedPoint`), behaviourally: a tight cluster like Dr Bahgat Karim's is trusted and the
  *    600 m and 6 km strays are left out; scattered readings, or agreement on too few days, are not trusted
  *    and say why; a Phoenix reading rougher than the visit's line is dropped; the point is a MEDIAN.
  * 2. The merge (`mergeTrustedPointReadings`), behaviourally: a visit copied from iReports360 is never counted
@@ -68,7 +68,7 @@ function runRuleTests(): void {
   assert.equal(TRUSTED_MIN_READINGS, 5, "a trusted point stands on at least 5 readings");
   assert.equal(TRUSTED_MIN_DAYS, 3, "taken on at least 3 different days");
 
-  // A tight cluster like Dr Bahaa Kamal's: four Phoenix visits and three old-CRM check-ins within a few
+  // A tight cluster like Dr Bahgat Karim's: four Phoenix visits and three old-CRM check-ins within a few
   // metres, months apart, plus one Phoenix reading 600 m away and one old check-in 6 km away.
   const bahaa = [
     reading(2, -3, "2026-10-05", "phoenix", { repHrId: "C-2001" }),
@@ -156,7 +156,7 @@ function runRuleTests(): void {
   assert.ok(distanceMeters(BASE, median) < 2, `a median, never a mean, which would sit ~6 m north (${distanceMeters(BASE, median).toFixed(1)} m)`);
 
   // Old-CRM check-ins saved on the two-decimal grid (about 1 km) are not readings of the door. Found on
-  // production 8 Dec 2026 (Salma Sabry's list, Anti Infective, Menoufia 1): 16 check-ins at 30.56, 31.01 on
+  // production 8 Dec 2026 (AI-0032's list, Anti Infective, Menoufia 1): 16 check-ins at 30.56, 31.01 on
   // 11 days read as "16 agree, widest spread 0 m", on a grid corner about 500 m from the real door.
   const gridDays = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"].map((day) => `2025-03-${day}`);
   const onTheGrid: TrustedPointReading[] = Array.from({ length: 16 }, (_, index) => ({
@@ -343,7 +343,7 @@ function runSourceTests(): void {
     "the script's Read line says how many old-CRM check-ins were left out as rounded",
   );
 
-  // The customer's own archived copy on the territory lends its old-CRM contact (owner, 5 Dec 2026: Ibrahim Hawas's
+  // The customer's own archived copy on the territory lends its old-CRM contact (owner, 5 Dec 2026: PD-0038's
   // Pedia list read 0 readings for 44 doctors the previous rep had checked in on for months). Strict: same seat,
   // same test flag, imported_history only, the same name once spaces are folded — any list, since the old import
   // filed hospitals under PM.

@@ -18,8 +18,8 @@ import {
  * exclusion keys on employment STATUS, never on a date, and recording a resignation sets that status
  * at once. So a rep serving notice (status `resigned`, last working day still ahead) loses every
  * visit they logged, on every day of the period, the minute HR records it. Measured on production
- * the same day: Hana Abdelaziz Samir Abdelaziz (last working day 31 Oct, recorded 18 Oct) read 0 of
- * her 14 October visit days, and Georgette Hany Awad Aiad (17 Oct) 0 of 13.
+ * the same day: B-110 (last working day 31 Oct, recorded 18 Oct) read 0 of
+ * her 14 October visit days, and B-182 (17 Oct) 0 of 13.
  *
  * The money path that reads those visits for a leaver is the CRM day map. The fingerprint report
  * keeps a resigned or terminated person in scope up to the last working day, and a CRM field visit is

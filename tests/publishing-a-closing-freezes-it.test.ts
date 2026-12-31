@@ -131,11 +131,11 @@ export async function runPublishingFreezesClosingTests() {
   // Not an oversight: a month that was published was SENT, and re-stamping it afterwards would
   // rewrite a closing people already have.
   const sync = read("../src/lib/sales/territory/scheduled-sync.ts");
-  const listPeriods = sync.slice(sync.indexOf("export async function listPublishedClosingPeriods"));
+  const listPeriods = sync.slice(sync.indexOf("export async function listPublishedClosingLines"));
   const listBody = listPeriods.slice(0, listPeriods.indexOf("\n}"));
   assert.ok(
     !/\.is\("unpublished_at", null\)/.test(listBody),
-    "the territory re-stamp must withhold EVER-published periods, not only currently-published ones",
+    "the territory re-stamp must withhold EVER-published lines, not only currently-published ones",
   );
   assert.match(
     listBody,

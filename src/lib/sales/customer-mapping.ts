@@ -1,4 +1,5 @@
 import type { PhoenixRole } from "@/lib/auth/permissions";
+import { countDistributorCompanies } from "@/lib/sales/distributor-company";
 import {
   loadCustomerDirectoryFilterOptions,
   loadCustomerDirectoryRows,
@@ -102,12 +103,15 @@ export function stableGroupId(key: string): string {
 }
 
 // The consolidation key: customer NAME + BRICK + ADDRESS. A blank name means we cannot safely claim
-// it is "the same pharmacy", so it stays unmatchable (its own solo master).
+// it is "the same pharmacy", so it stays unmatchable (its own solo master). So does a name with NO brick
+// and NO address: the key would be the name alone, and two different pharmacies that share a common name
+// were shown as one matched customer holding both distributors' codes.
 export function customerMatchKey(input: { brickId: string; customerAddress: string; customerName: string }): string {
   const name = normalizeIdentityText(input.customerName);
   if (!name) return "";
   const brick = normalizeIdentityText(input.brickId);
   const address = normalizeIdentityText(input.customerAddress);
+  if (!brick && !address) return "";
   return [name, brick, address].join("|");
 }
 
@@ -132,7 +136,8 @@ export function consolidateCustomers(input: CustomerDirectoryRow[]): {
 
   for (const [groupKey, members] of groups) {
     const masterCustomerId = `MC-${stableGroupId(groupKey)}`;
-    const distributorSpan = new Set(members.map((member) => member.distributorCode)).size;
+    // Companies: a pharmacy in two of Ibn Sina's files is still one distributor's customer.
+    const distributorSpan = countDistributorCompanies(members.map((member) => member.distributorCode));
     const matched = distributorSpan > 1;
     // Representative record (drives the merged name/address/geography) = the biggest member by value.
     const representative = [...members].sort((left, right) => right.totalValue - left.totalValue)[0];

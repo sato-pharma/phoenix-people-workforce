@@ -4,6 +4,7 @@ import { resolveAccessContext } from "@/lib/auth/server";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import { setUnmappedCrmIdentityResolution } from "@/lib/crm/admin";
 import { canUseAdminCrmWorkspace } from "@/lib/crm/admin-access";
+import { hrIdForStorage } from "@/lib/hr-id";
 import type { UnmappedCrmResolutionAction } from "@/lib/visits-report/types";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 
@@ -49,7 +50,8 @@ export async function POST(request: Request) {
       crmId,
       crmName: typeof body.crmName === "string" ? body.crmName : null,
       mappedHrId: typeof body.mappedHrId === "string" ? body.mappedHrId : null,
-      resolvedByHrId: access.hrId ?? null,
+      // The stored form of the id, never the lowercase key the session compares with.
+      resolvedByHrId: hrIdForStorage(access.hrId),
     });
     return NextResponse.json({ success: true, ...result });
   } catch (error) {

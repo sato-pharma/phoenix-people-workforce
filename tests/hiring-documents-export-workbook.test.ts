@@ -17,7 +17,7 @@ import {
   readHiringDocumentFilters,
   type HiringDocumentFilterState,
 } from "../src/lib/hiring-documents/filters.ts";
-import { hiringDocumentApplies, hiringDocumentSignal } from "../src/lib/hiring-documents/readiness-signal.ts";
+import { hiringDocumentApplies, hiringDocumentSignal, startOfToday } from "../src/lib/hiring-documents/readiness-signal.ts";
 import type {
   HiringDocumentDefinition,
   HiringDocumentEmployeeRow,
@@ -102,7 +102,7 @@ const TICKED_NO_FILE = employee({ fullName: "Basma Nabil", hrId: "A-12", lineNam
   entry({ documentId: "doc-insurance", dueDate: "2026-10-15", status: "missing" }),
 ]);
 
-const OVERDUE = employee({ fullName: "Karim Adel", hrId: "A-13", lineName: "CNS", managerName: "Hany Saad" }, [
+const OVERDUE = employee({ fullName: "Karim Adel", hrId: "A-13", lineName: "CNS", managerName: "Hafez Shehata" }, [
   entry({ documentId: "doc-id", dueDate: "2026-09-01", status: "missing" }),
   entry({ documentId: "doc-contract", dueDate: "2026-09-20", status: "pending" }),
   entry({ documentId: "doc-degree", status: "missing" }),
@@ -185,6 +185,15 @@ export async function runHiringDocumentsExportWorkbookTests() {
     "complete",
     "a document that arrived after its deadline is finished, not late — chasing it wastes HR's morning",
   );
+  // "Today" is the Cairo calendar day. At 22:30 UTC on 23 December it is already 00:30 on the 24th in
+  // Cairo, and the server's clock is UTC: a paper due on the 24th is overdue then, not still to come.
+  const justPastCairoMidnight = startOfToday(new Date("2026-12-23T22:30:00.000Z"));
+  assert.deepEqual(
+    [justPastCairoMidnight.getFullYear(), justPastCairoMidnight.getMonth() + 1, justPastCairoMidnight.getDate()],
+    [2026, 12, 24],
+    "the day is Cairo's, whatever clock the server keeps",
+  );
+  assert.equal(hiringDocumentSignal({ dueDate: "2026-12-24", fileCount: 0, status: "missing" }, justPastCairoMidnight), "overdue");
 
   // ── 1b. an exit document only counts for somebody who has actually left (owner, 2026-09-29)
   const clearance = { isExitDocument: true };
@@ -269,7 +278,7 @@ export async function runHiringDocumentsExportWorkbookTests() {
     documents: DOCUMENTS,
     employees: EMPLOYEES,
     exportedByHrId: "B-10",
-    exportedByName: "Omar Gawish",
+    exportedByName: "Omayma Gaweesh",
     filters: { ...EMPTY_HIRING_DOCUMENT_FILTERS, line: "CNS" },
     generatedAtIso: "2026-09-29T09:00:00.000Z",
     role: "Super Admin",
@@ -471,7 +480,7 @@ export async function runHiringDocumentsExportWorkbookTests() {
     for (let row = 1; row <= cover.rowCount; row += 1) lines.push(rowValues(cover, row).join(" | "));
     return lines.join("\n");
   })();
-  assert.ok(coverText.includes("Omar Gawish (B-10)"), "the cover names the exporter, never only an HR code");
+  assert.ok(coverText.includes("Omayma Gaweesh (B-10)"), "the cover names the exporter, never only an HR code");
   assert.ok(coverText.includes("Line: CNS"), "the cover says which filters produced these rows");
   assert.ok(
     coverText.includes("12:00 PM") && !coverText.includes("09:00:00.000Z"),

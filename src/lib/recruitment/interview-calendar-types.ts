@@ -12,6 +12,7 @@
 //   viewer     sees the calendar and opens the CVs on it.
 // Everyone who can see it can export it. Nobody but an owner can share it.
 
+import type { InterviewFeedbackState } from "@/lib/recruitment/interview-feedback";
 import type { MrInterviewRound } from "@/lib/recruitment/mr-hiring/vocabulary";
 
 export type InterviewCalendarAccessLevel = "viewer" | "commenter" | "editor";
@@ -121,7 +122,7 @@ export function roleMeets(role: InterviewCalendarRole | null, need: InterviewCal
  * The calendar's owners: the Super Admin — the owner himself, the only account holding that role —
  * HR Operations, Talent Acquisition, and a system context (a job, not a person).
  *
- * HR OPERATIONS IS AN OWNER BY THE OWNER'S OWN RULING, 2026-09-21: "make Yasmeena HR Operations
+ * HR OPERATIONS IS AN OWNER BY THE OWNER'S OWN RULING, 2026-09-21: "make [HR-009] HR Operations
  * full access and control to it as admin". She is the only account holding that role. It is the
  * ROLE, not her HR id, for the same reason the Super Admin's is (interview-calendar.ts, "WHY THE
  * OWNER IS"); whoever holds the HR Operations seat runs the calendar with him. An owner outranks any
@@ -346,6 +347,8 @@ export function zoomStatusSentence(status: InterviewZoomStatus, error: string | 
 //   backup                    status → Back-up (a sixth candidate status, added the same day)
 //   rejected                  status → Rejected            — NOTHING is ever sent to the candidate
 //   prioritized               status → Shortlisted AND the 3-star "Top pick" rating
+//   selected                  the same as prioritized; the word says this is the one to send the offer to
+//                             and hire (owner, 2026-12-28). It makes no offer and hires nobody by itself.
 //
 // An outside person (no Recruitment record) has the interview marked and nothing more.
 
@@ -355,7 +358,7 @@ export function zoomStatusSentence(status: InterviewZoomStatus, error: string | 
 // decision yet); a follow-up REPLACES it, so one interview still carries exactly one word. Didn't
 // come's three reasons were his answer to "what should appear under it": they mark the interview only.
 export const interviewOutcomeGroups = {
-  attended: { followUps: ["shortlisted", "backup", "rejected", "prioritized"], parent: "attended" },
+  attended: { followUps: ["shortlisted", "backup", "rejected", "prioritized", "selected"], parent: "attended" },
   did_not_come: { followUps: ["will_reschedule", "no_answer", "withdrew"], parent: "did_not_come" },
 } as const;
 export type InterviewOutcomeGroup = keyof typeof interviewOutcomeGroups;
@@ -366,6 +369,7 @@ export const interviewOutcomes = [
   "backup",
   "rejected",
   "prioritized",
+  "selected",
   "did_not_come",
   "will_reschedule",
   "no_answer",
@@ -379,7 +383,10 @@ export const interviewOutcomeLabels: Record<InterviewOutcome, string> = {
   did_not_come: "Didn't come",
   no_answer: "No answer",
   prioritized: "Prioritized",
-  rejected: "Rejected",
+  // The owner, 2026-12-28: an interview's "Rejected" reads this way. The stored word is still
+  // `rejected`, and Recruitment's own status, which also covers CVs never interviewed, keeps its name.
+  rejected: "Not Selected – Retained in Talent Pool",
+  selected: "Selected",
   shortlisted: "Shortlisted",
   will_reschedule: "Will reschedule",
   withdrew: "Withdrew",
@@ -442,6 +449,7 @@ export function interviewOutcomeCandidateEffect(outcome: InterviewOutcome): Inte
     case "rejected":
       return { rating: null, status: "rejected" };
     case "prioritized":
+    case "selected":
       return { rating: 3, status: "shortlisted" };
     default:
       return { rating: null, status: null };
@@ -587,6 +595,11 @@ export type InterviewBooking = {
   outcomeSetAt: string | null;
   /** Whether THIS viewer may set the outcome: the interviewer, or the calendar's owner. */
   canSetOutcome: boolean;
+  /**
+   * The feedback for a rejected candidate (owner, 2026-12-28): null when there is none to send or this
+   * viewer may not send it; otherwise the last one that went, so the button can say so.
+   */
+  feedback: InterviewFeedbackState | null;
   /**
    * Whether THIS viewer may change the interview's day, time and place.
    *

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { DISTRIBUTORS_WHOSE_CODE_IS_NOT_PROOF } from "../src/lib/customer-identity/suggestions.ts";
 import type { PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
@@ -8,7 +8,9 @@ import {
   BRICK_NOT_KNOWN,
   brickMonths,
   buildPotentialSales,
+  buildPotentialSalesPaced,
   CODE_NEEDS_BRICK,
+  filedCodePairs,
   groupByBrick,
   NEVER_COUNTED,
   officeCellKey,
@@ -127,8 +129,34 @@ function theCodes() {
   assert.equal(salesPair("EP-PHS", "1234"), null);
   assert.equal(salesPair("EP-PHS", "1234", "BR-1")?.brickId, "BR-1");
   assert.equal(salesPair("IS", "1234", "BR-1")?.brickId, null, "any other distributor ignores the brick");
+  // Zeros alone are no code. Typed to get past the box, they made fourteen pharmacies one shop (24 Dec 2026).
+  for (const zeros of ["0", "0000", " 00 "]) assert.equal(salesPair("PS", zeros), null, `"${zeros}" is no code`);
+  assert.deepEqual(typedCodePairs("ibn_sina", "0/428628").map((pair) => pair.codeKey), ["428628", "428628", "428628"], "the real code beside it still counts");
   // El Qema is never counted.
   assert.equal(salesPair("QM", "1234"), null);
+
+  // Owner, 24 Dec 2026: "Count all three Ibn Sina channels in Potential vs sales". A code FILED under one Ibn Sina channel
+  // (a marketing pharmacy, a direct-order venue, a CRM distributor link) reaches all three, as a typed one always did.
+  for (const channel of ["IS", "IS-S", "is-l"]) {
+    assert.deepEqual(filedCodePairs(channel, "0428628").map((pair) => [pair.distributorCode, pair.codeKey]), [["IS", "428628"], ["IS-S", "428628"], ["IS-L", "428628"]], `filed under ${channel}`);
+  }
+  assert.deepEqual(filedCodePairs("IS-T", "1").map((pair) => pair.distributorCode), ["IS-T"], "the tender channel is not one of the three");
+  assert.deepEqual(filedCodePairs("PS", "1").map((pair) => pair.distributorCode), ["PS"], "any other distributor is read as it is filed");
+  assert.deepEqual(filedCodePairs("EP-PHS", "1234"), [], "EP-PHS still needs its brick");
+  assert.equal(filedCodePairs("EP-PHS", "1234", "BR-1")[0].brickId, "BR-1");
+  assert.deepEqual(filedCodePairs("QM", "1234"), [], "El Qema is still never counted");
+  // The case it was found on: filed under IS, its boxes billed on IS-S. Three channels are one shop, each box counted once.
+  const [billedElsewhere] = build(
+    [customer("a", { Saginkgo: 5 })],
+    [link("a", "p1", [], { pairs: filedCodePairs("IS", "428628") })],
+    [row("IS-S", "428628", "SG001", 3, 300), row("IS", "428628", "SG001", 1, 100)],
+  );
+  assert.equal(billedElsewhere.products[0].months["2026-07"].boxes, 4, "3 on IS-S and 1 on IS are 4 boxes");
+  assert.equal(billedElsewhere.pharmacies.length, 1);
+  // Every filed code goes through that door; the one salesPair left in the loader is the Sato code typed on the link.
+  const codeLoader = stripComments(readFileSync("src/lib/phoenix-crm/server/potential-sales.ts", "utf8"));
+  assert.equal((codeLoader.match(/\bfiledCodePairs\(/g) ?? []).length, 4, "the CRM links, the marketing codes, the venue codes and the merged Sato codes");
+  assert.equal((codeLoader.match(/\bsalesPair\(/g) ?? []).length, 1, "a filed code read by salesPair alone is one channel again");
 
   // The two lists are the repo's own, never a second copy that drifts.
   assert.deepEqual([...CODE_NEEDS_BRICK].sort(), [...DISTRIBUTORS_WHOSE_CODE_IS_NOT_PROOF].sort());
@@ -213,9 +241,9 @@ function theOfficeShare() {
   assert.ok(!/office-allocation/.test(loader), "the locked Office golden rule is never imported here");
   // His switch (07:46): off is the customer's own invoiced closing rows, so the Office is not even read.
   assert.match(loader, /input\.office \? readOffice\(periodsByLine\) : Promise\.resolve\(new Map/, "the Office is read only when the switch is on");
-  assert.match(loader, /figuresOf\(\{ links, customers, wanted, months, published, office: asked\.office, families \}\)/, "the page passes its own switch");
+  assert.match(loader, /figuresOf\(\{ links, grouping, customers, wanted, months, published, office: asked\.office, families \}\)/, "the page passes its own switch");
   // The approval windows (owner, 18 Dec 2026) read the page's default: the invoiced rows, the Office off.
-  assert.match(loader, /figuresOf\(\{ links, customers, wanted, months, published, office: false, families \}\)/, "the approval read keeps the switch off");
+  assert.match(loader, /figuresOf\(\{ links, grouping, customers, wanted, months, published, office: false, families \}\)/, "the approval read keeps the switch off");
 }
 
 function theBricks() {
@@ -409,7 +437,49 @@ async function theHeldCopy() {
   assert.equal((code.match(/forgetPotentialSalesBasis\(\);/g) ?? []).length, 7, "saved, linked, coded, and the four administered moves");
 }
 
+// The Find button stood 4px above its search box (owner, 26 Dec 2026: "fix the Find button on Potential vs sales"):
+// the box is h-10 and the button was min-h-11. Heights are compared in Tailwind's own steps, 4px each.
+function theFindButton() {
+  const folder = new URL("../src/components/phoenix-crm/", import.meta.url);
+  const field = readFileSync(new URL("../src/components/ui/form-tokens.ts", import.meta.url), "utf8").match(/phxFieldClassName =\s*"h-(\d+) /);
+  const button = readFileSync(new URL("crm-button.tsx", folder), "utf8").match(/^ {2}field: "min-h-(\d+) px-4 py-2 text-sm sm:min-h-(\d+)",$/m);
+  assert.ok(field && button, "the field's height and the button's field size are both readable");
+  assert.equal(button[2], field[1], "from a tablet up, a button beside a field is exactly as tall as the field");
+  assert.equal(button[1], "11", "on a phone it has a row of its own and keeps a thumb's 44px");
+
+  // Every search row that puts its button beside the box, wherever it is drawn next.
+  const rows: string[] = [];
+  for (const name of readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".tsx"))) {
+    const source = readFileSync(new URL(name.replaceAll("\\", "/"), folder), "utf8");
+    for (const [form] of source.matchAll(/<form className="[^"]*sm:flex-row sm:items-end[\s\S]*?<\/form>/g)) {
+      const buttons = form.split("<CrmButton").slice(1);
+      rows.push(name);
+      assert.ok(buttons.length > 0 && buttons.every((text) => /^[\s\S]{0,400}?size="field"/.test(text)), `${name}: every button on the search row is size="field"`);
+    }
+  }
+  assert.ok(rows.includes("potential-sales-view.tsx") && rows.includes("potential-detailed.tsx"), `the two Find rows were read, found ${rows.join(", ")}`);
+}
+
+/** The page works it out a little at a time (31 Dec 2026): in one go the company's held the page server for 1.4 s. */
+async function pacedIsTheSameAnswer() {
+  const input = {
+    customers: [customer("a", { Saginkgo: 5, Royafloxacin: 10 }), customer("b", { Saginkgo: 15 }), customer("c", {})],
+    familyOf,
+    links: [link("a", "p1", [["IS", "805681"]]), link("b", "p1", [["IS", "805681"]]), link("b", "p2", [["PS", "77"]]), link("a", "p3", [], { waiting: true })],
+    months: MONTHS,
+    published: PUBLISHED,
+    rows: [row("IS", "805681", "SG001", 4, 400), row("PS", "77", "SG001", 2, 200)],
+    seatSales: new Map(),
+    wanted: new Set(["a", "b", "c", "nobody"]),
+  };
+  const [paced, atOnce] = [await buildPotentialSalesPaced(input), buildPotentialSales(input)];
+  assert.equal(atOnce.length, 2, "the two with a potential");
+  assert.deepEqual(paced, atOnce);
+}
+
 export async function runPhoenixCrmPotentialSalesTests() {
+  await pacedIsTheSameAnswer();
+  theFindButton();
   theTargetAndTheSplit();
   theCodes();
   thePharmacyStates();

@@ -53,6 +53,7 @@ const PLACE_CHECKS = new Set([
   // Same customer, other line: the other line's validation photo, a Place checks tab for the Super Admin
   // alone (owner, 2026-11-17: "must render the validation photo and details").
   "src/components/phoenix-crm/line-lookalike-board.tsx",
+  "src/components/phoenix-crm/timetable-suggestion-board.tsx",
   // The one-by-one review IS Place checks, shown one photo at a time (owner, 2026-10-18).
   "src/components/place-review-deck/deck-parts.tsx",
   // Expense approvals: every ticket and trip photo the approver reads (owner, 2026-11-07, claim 338's

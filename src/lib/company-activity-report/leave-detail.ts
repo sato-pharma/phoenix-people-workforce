@@ -13,6 +13,7 @@
  * caller's roster happens in memory instead.
  */
 
+import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { listIsoDatesInRange } from "@/lib/attendance/working-days";
@@ -60,14 +61,23 @@ export async function loadCompanyActivityLeaveDetail(input: {
 }): Promise<Map<string, Map<string, CompanyActivityLeaveDetail>>> {
   const result = new Map<string, Map<string, CompanyActivityLeaveDetail>>();
 
-  const { data, error } = await getSupabaseAdmin()
-    .from("v2_vacation_requests")
-    .select(LEAVE_DETAIL_COLUMNS)
-    .lte("start_date", input.dateToIso)
-    .gte("end_date", input.dateFromIso);
-  if (error) throw new Error(`Failed to load leave requests: ${error.message}`);
+  // Paged to the last row and narrowed to the live statuses in the query: an unpaged read is cut at the
+  // API's row ceiling wherever one is set (src/lib/supabase/paginated.ts), and a dropped leave row reads
+  // as "No activity recorded". By keyset, never by offset: a request rejected between two pages leaves
+  // the status filter and would shift every later row up by one.
+  const rows = await fetchAllRowsKeyset<LeaveRequestRow>(
+    () =>
+      getSupabaseAdmin()
+        .from("v2_vacation_requests")
+        .select(LEAVE_DETAIL_COLUMNS)
+        .in("status", [...LIVE_LEAVE_STATUSES])
+        .lte("start_date", input.dateToIso)
+        .gte("end_date", input.dateFromIso),
+    { cursorColumn: "id", cursorOf: (row) => row.id },
+  ).catch((error: unknown) => {
+    throw new Error(`Failed to load leave requests: ${(error as { message?: string } | null)?.message ?? String(error)}`);
+  });
 
-  const rows = (data ?? []) as LeaveRequestRow[];
   for (const row of rows) {
     const status = (row.status ?? "").toLowerCase();
     if (!LIVE_LEAVE_STATUSES.has(status)) continue;

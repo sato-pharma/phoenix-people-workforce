@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { resolveAccessContext } from "@/lib/auth/server";
 import { canUseAdminCrmWorkspace } from "@/lib/crm/admin-access";
 import { getActiveBricksForTemplateReference, getAllCrmRegionsForTemplate } from "@/lib/crm/region-brick";
+import { cairoTodayIso } from "@/lib/crm/dates";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 
 export const runtime = "nodejs";
@@ -23,7 +24,7 @@ export const dynamic = "force-dynamic";
 // The core headers ("CRM regionID", "CRM region name", "Brick ID") still match the owner's own
 // manually-built mapping spreadsheet (2026-07-22) so that file uploads here unchanged.
 function fileName() {
-  return `phoenix-crm-region-brick-mapping-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  return `phoenix-crm-region-brick-mapping-${cairoTodayIso()}.xlsx`;
 }
 
 export async function GET(request: Request) {

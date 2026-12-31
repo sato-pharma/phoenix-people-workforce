@@ -19,7 +19,9 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
-import { cairoDate, cairoDateTime, cairoMonthDayTime12h, utcDate } from "@/lib/format/cairo-datetime";
+import { BreakableCode } from "@/components/ui/breakable-code";
+import { cairoDate, cairoDateTime, cairoDayMonthTime12h, utcDate } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import {
   CEO_APPROVAL_LISTED_AS_LABEL,
   CEO_APPROVALS_CARRY_PARAM,
@@ -40,7 +42,7 @@ const money = (value: number): string => Math.round(value).toLocaleString("en-US
 
 /** "11:03 AM" — built from digits by the shared formatter, never asked of the browser. */
 function cairoTime12h(iso: string | null | undefined): string {
-  return cairoMonthDayTime12h(iso).split(", ").at(-1) ?? "-";
+  return cairoDayMonthTime12h(iso).split(", ").at(-1) ?? "-";
 }
 
 /** Only the paint is decided here; the state itself is `buildCeoApprovalRows`, pinned by a test. */
@@ -111,8 +113,8 @@ function ListedAsCell({ range, row }: { range: CeoApprovalsRange; row: Marketing
 
 function RequestCodeLink({ row }: { row: MarketingCeoApprovalRow }) {
   return (
-    <Link className="break-all font-bold text-slate-900 hover:text-orange-700 hover:underline" href={row.href}>
-      {row.requestCode}
+    <Link className="break-words font-bold text-slate-900 hover:text-orange-700 hover:underline" href={row.href}>
+      <BreakableCode value={row.requestCode} />
     </Link>
   );
 }
@@ -514,7 +516,7 @@ export function MarketingCeoApprovalsReport({ canSend = false, report }: { canSe
     try {
       setSendState({ phase: "preview", preview: await postEmail(true) });
     } catch (error) {
-      setSendState({ phase: "error", message: error instanceof Error ? error.message : "The email could not be prepared." });
+      setSendState({ phase: "error", message: readFailureMessage(error, "The email could not be prepared.") });
     }
   }
 
@@ -524,7 +526,7 @@ export function MarketingCeoApprovalsReport({ canSend = false, report }: { canSe
     try {
       setSendState({ phase: "done", result: await postEmail(false) });
     } catch (error) {
-      setSendState({ phase: "error", message: error instanceof Error ? error.message : "The email could not be sent." });
+      setSendState({ phase: "error", message: saveFailureMessage(error, "The email could not be sent.") });
     }
   }
 

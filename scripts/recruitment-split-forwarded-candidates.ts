@@ -29,12 +29,12 @@ refuseUnknownFlags({
 // forwarded matched the FIRST record made from that address and piled in behind it. The other
 // 14 files are not applications and must not become candidates:
 //
-//   Dr Hatem Sorour RM JO.pdf / Nagwa Bahgat Job offer (2).pdf  job offers PHOENIX SENT, never read
+//   Dr Hatem Salem RM JO.pdf / Nagla Bahgat Job offer (2).pdf  job offers PHOENIX SENT, never read
 //   page 1 ultrasound.jpeg                                a maternity-leave document
 //   Plan A.png x2                                         0 extracted fields
 //   IMG_20260603_150349.jpg                               no name, 2 fields
 //   ymail-tmp-5013425966746647615.jpg                     the forwarding colleague herself
-//   27.jpg x6, Nabil Wassef.pdf x1                     byte-identical duplicate uploads
+//   27.jpg x6, Nabil Wadie.pdf x1                     byte-identical duplicate uploads
 //
 // They stay attached to the holder record, where they are visibly wrong rather than invisibly
 // wrong as five junk candidates.
@@ -48,7 +48,7 @@ refuseUnknownFlags({
 // file lookup — which is the correct outcome, and the entry is kept so the run's history stays
 // honest rather than quietly edited out).
 //
-// 27.jpg / "Mostafa Hisham Zaki" IS STILL UNRESOLVED. It arrived under the subject "Certificate
+// 27.jpg / "Mostafa Hisham Fikry" IS STILL UNRESOLVED. It arrived under the subject "Certificate
 // of Attendance - Pharmacy Promotion & OTC Campaign" and its extraction holds a full name and
 // NOTHING ELSE — the signature of a letterhead, not a CV. But omar.anwar's own hand-written note
 // calls that file a CV photo, so a human who looked disagreed. Do not delete it on the fingerprint;
@@ -115,7 +115,7 @@ const SPLITS: ReadonlyArray<{ fileId: string; holderId: string; fileName: string
     fileId: "a4bae64f-3607-4378-b4f2-4641116727a5",
     holderId: "8ebf318f-d44d-447c-b55a-056577aaf278",
     fileName: "Mirette.pdf",
-    expectName: "MIRETTE WAGIH MORCOS",
+    expectName: "MIRETTE WADIE MAKRAM",
   },
   {
     fileId: "3bd8af1e-75b7-4aee-a1cc-f01f54e65985",
@@ -126,8 +126,8 @@ const SPLITS: ReadonlyArray<{ fileId: string; holderId: string; fileName: string
   {
     fileId: "39ec34ae-0eac-48ca-9077-1a1b7d310263",
     holderId: "8ebf318f-d44d-447c-b55a-056577aaf278",
-    fileName: "Nabil Wassef.pdf",
-    expectName: "Nabil Wassef Gohar",
+    fileName: "Nabil Wadie.pdf",
+    expectName: "Nabil Wadie Gerges",
   },
   {
     fileId: "612337fc-46af-42ec-acb2-0411085f9d89",
@@ -139,7 +139,7 @@ const SPLITS: ReadonlyArray<{ fileId: string; holderId: string; fileName: string
     fileId: "08ccbb9b-c33f-4b7c-96e4-bc5ac2df9114",
     holderId: "7d53cde8-666b-4dd6-8fbe-cbe8b08cfdf3",
     fileName: "27.jpg",
-    expectName: "Mostafa Hisham Zaki",
+    expectName: "Mostafa Hisham Fikry",
   },
 ];
 

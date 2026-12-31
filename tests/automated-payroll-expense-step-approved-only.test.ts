@@ -73,38 +73,38 @@ const noDrafts = new Map<string, DraftRow>();
 
 export function runAutomatedPayrollExpenseStepApprovedOnlyTests() {
   // ---- the live September 2026 shape that prompted the change -------------------------------
-  // Dina Hamdy Fadel Mohamed Bdair (B-12) carried two trips into the September payout:
+  // B-12 carried two trips into the September payout:
   // OUTSTATION-99 approved at 541.90, and OUTSTATION-50 still undecided at 341.68.
-  const dina = [
+  const diaa = [
     trip({ tripId: "OUTSTATION-99", total: 541.9, hrApproved: true, expenseDate: "2026-08-24" }),
     trip({ tripId: "OUTSTATION-50", total: 341.68, hrApproved: false, expenseDate: "2026-08-05" }),
   ];
-  const [dinaRow] = buildExpenseStepRows([member("B-12", "Dina Hamdy Fadel Mohamed Bdair")], tripsFor("B-12", dina), noDrafts);
+  const [diaaRow] = buildExpenseStepRows([member("B-12", "Diaa Hayam Fikry Merna Bassem")], tripsFor("B-12", diaa), noDrafts);
 
-  assert.ok(dinaRow, "an employee with trips must still produce a row");
+  assert.ok(diaaRow, "an employee with trips must still produce a row");
   assert.equal(
-    dinaRow.recommended.expenses,
+    diaaRow.recommended.expenses,
     541.9,
     "THE HEADLINE: the step proposes only the approved trip — 541.90, never the 883.58 that summing both produces",
   );
   assert.equal(
-    dinaRow.values.expenses,
+    diaaRow.values.expenses,
     541.9,
     "with no saved draft the proposed figure is what the box shows",
   );
   assert.equal(
-    dinaRow.context["Awaiting Decision"],
+    diaaRow.context["Awaiting Decision"],
     341.68,
     "the undecided trip's value is surfaced, not discarded — this is what stops the exclusion reading as a refusal",
   );
-  assert.equal(dinaRow.context.Trips, 2, "the trip COUNT still covers every trip, decided or not");
+  assert.equal(diaaRow.context.Trips, 2, "the trip COUNT still covers every trip, decided or not");
   assert.equal(
-    (dinaRow.details ?? []).length,
+    (diaaRow.details ?? []).length,
     2,
     "both trips stay in the breakdown: HR must be able to see the one that is not being paid",
   );
   assert.equal(
-    (dinaRow.details ?? []).find((line) => line["Trip ID"] === "OUTSTATION-50")?.["HR Approved"],
+    (diaaRow.details ?? []).find((line) => line["Trip ID"] === "OUTSTATION-50")?.["HR Approved"],
     "Not yet approved",
     "and the undecided trip says so on its own line",
   );
@@ -116,7 +116,7 @@ export function runAutomatedPayrollExpenseStepApprovedOnlyTests() {
     trip({ tripId: "OUTSTATION-58", total: 344.6, hrApproved: false }),
     trip({ tripId: "OUTSTATION-59", total: 369.8, hrApproved: false }),
   ];
-  const [pendingRow] = buildExpenseStepRows([member("B-119", "Saad Mohamed Saad Salama")], tripsFor("B-119", allPending), noDrafts);
+  const [pendingRow] = buildExpenseStepRows([member("B-119", "Shehata Merna Shehata Samaa")], tripsFor("B-119", allPending), noDrafts);
 
   assert.ok(pendingRow, "an employee with only undecided trips must STILL be listed — a missing row is money nobody can see");
   assert.equal(pendingRow.recommended.expenses, 0, "nothing approved means nothing proposed");
@@ -133,14 +133,14 @@ export function runAutomatedPayrollExpenseStepApprovedOnlyTests() {
     trip({ tripId: "OUTSTATION-54", total: 1445, approvedAmount: 1120, hrApproved: true }),
     trip({ tripId: "OUTSTATION-55", total: 510.56, approvedAmount: null, hrApproved: true }),
   ];
-  const [nahed] = buildExpenseStepRows([member("A-10", "Nahed Tarek Hassan Omar Hattab")], tripsFor("A-10", reduced), noDrafts);
+  const [nermeen] = buildExpenseStepRows([member("A-10", "Nermeen Tawfik Hoseiny Omayma Hawas")], tripsFor("A-10", reduced), noDrafts);
 
   assert.equal(
-    nahed.recommended.expenses,
+    nermeen.recommended.expenses,
     2665.56,
     "narrowing to approved trips must not disturb the approved-amount rule: 1,035 + 1,120 + the untouched 510.56",
   );
-  assert.equal(nahed.context["Awaiting Decision"], 0, "nothing is waiting when every trip is decided");
+  assert.equal(nermeen.context["Awaiting Decision"], 0, "nothing is waiting when every trip is decided");
 
   // ---- a saved draft still wins over the proposal -------------------------------------------
   // HR typing a figure is the override that has always existed, and it must survive this change —
@@ -148,11 +148,11 @@ export function runAutomatedPayrollExpenseStepApprovedOnlyTests() {
   const drafts = new Map<string, DraftRow>([
     ["b12", { expenses: 900, expensesNote: "agreed with the DM" } as unknown as DraftRow],
   ]);
-  const [dinaOverridden] = buildExpenseStepRows([member("B-12", "Dina Hamdy Fadel Mohamed Bdair")], tripsFor("B-12", dina), drafts);
+  const [diaaOverridden] = buildExpenseStepRows([member("B-12", "Diaa Hayam Fikry Merna Bassem")], tripsFor("B-12", diaa), drafts);
 
-  assert.equal(dinaOverridden.values.expenses, 900, "a hand-typed figure still beats the proposal");
+  assert.equal(diaaOverridden.values.expenses, 900, "a hand-typed figure still beats the proposal");
   assert.equal(
-    dinaOverridden.recommended.expenses,
+    diaaOverridden.recommended.expenses,
     541.9,
     "and the proposal stays visible underneath it, so the grid's diff/reset still means something",
   );

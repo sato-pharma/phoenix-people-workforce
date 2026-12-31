@@ -131,7 +131,7 @@ export async function runWeeklyNsmDsmStockByBranchTests() {
   // truth is "nobody told us" — the one lie a stock sheet must not tell.
   const withSilent = await build([
     row({ stockUnits: 40 }),
-    row({ branchName: "POS Pharmacy", distributorName: "POS Purchasing Sales", stockUnits: 0 }),
+    row({ branchName: "POS Pharmacy", distributorCode: "POS", distributorName: "POS Purchasing Sales", stockUnits: 0 }),
   ]);
   const silentText = readRows(withSilent).map((line) => line.cells.join(" ")).join(" | ");
   assert.ok(
@@ -141,7 +141,17 @@ export async function runWeeklyNsmDsmStockByBranchTests() {
   );
   // ...and the strip says which distributors the sheet IS built from, so the absence is legible.
   const strip = String(withSilent.getCell(1, 1).value ?? "");
-  assert.match(strip, /Ibn Sina-Sato/, "the masthead names the distributors that do report stock");
+  assert.match(strip, /Ibn Sina/, "the masthead names the distributors that do report stock");
+
+  // Pharma Overseas sends stock in its main file and none in its purchasing sales file: one distributor, and still
+  // only the branches that hold something.
+  const oneCompanyTwoFiles = await build([
+    row({ branchName: "Overseas Depot", distributorCode: "PS", distributorName: "overseas", stockUnits: 25 }),
+    row({ branchName: "POS Pharmacy", distributorCode: "POS", distributorName: "POS Purchasing Sales", stockUnits: 0 }),
+  ]);
+  const twoFilesText = readRows(oneCompanyTwoFiles).map((line) => line.cells.join(" ")).join(" | ");
+  assert.ok(twoFilesText.includes("Overseas Depot"), twoFilesText);
+  assert.ok(!twoFilesText.includes("POS Pharmacy"), "a file that sends no stock adds no branch under its company's name");
 
   // ── 2. a branch holding NOTHING is dropped ─────────────────────────────────
   //

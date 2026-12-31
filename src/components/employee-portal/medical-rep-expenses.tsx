@@ -43,15 +43,19 @@ import {
 } from "@/components/ui/form-tokens";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { dataUrlToBlob, prepareTicketAttachment } from "@/components/outstation/prepare-ticket-attachment";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import {
   MEDICAL_REP_MAX_PHOTOS,
   MEDICAL_REP_MIN_PHOTOS,
   MEDICAL_REP_OTHER_MAX_FILES,
   isSameMedicalRepFile,
   medicalRepOtherFileProblem,
+  medicalRepOtherMissing,
   medicalRepPhotoProblem,
+  medicalRepTravelingMissing,
   type MedicalRepExpenseKind,
 } from "@/lib/outstation/medical-rep-expenses";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /** One photo on the form: the shrunk JPEG that is sent, and a local preview of it. */
 type PickedPhoto = { bytes: Uint8Array; file: File; key: string; previewUrl: string };
@@ -461,31 +465,45 @@ export function MedicalRepExpensesWorkspace({
 
   // AT LEAST TWO PHOTOS, EVERY ONE AN IMAGE (owner, 2026-11-11: "upload photo or multiple and all
   // required", answered "Minimum two photos"). The same function the server refuses with, so the
-  // button never lets through what the server would then send back.
-  const photoProblem = medicalRepPhotoProblem(attachments.map((photo) => ({ contentType: photo.file.type })));
+  // button never lets through what the server would then send back. With No ticket the photos are
+  // optional (owner, 2026-12-27).
+  const photoProblem = medicalRepPhotoProblem(
+    attachments.map((photo) => ({ contentType: photo.file.type })),
+    { noTicket },
+  );
 
-  const canSendTraveling =
-    canSubmit &&
-    !isSubmitting &&
-    !isPreparingPhotos &&
-    !photoProblem &&
-    Boolean(tripStartDate && tripEndDate && toLocation.trim() && notes.trim() && ticketTotal > 0);
-
-  // Other: the date, the amount, the comment and the invoice — all four required. The file check is
-  // the same function the server refuses with.
+  // Other: the invoice check is the same function the server refuses with.
   const invoiceProblem = medicalRepOtherFileProblem(
     invoices.map((invoice) => ({ contentType: invoice.file.type, size: invoice.file.size })),
   );
   const otherAmountValue = Number(otherAmount || 0);
   const today = todayInCairo();
-  const canSendOther =
-    canSubmitOther &&
-    !isSubmitting &&
-    !isPreparingInvoices &&
-    !invoiceProblem &&
-    Boolean(expenseDate && expenseDate <= today && otherNotes.trim() && otherAmountValue > 0);
 
-  const canSend = kind === "other" ? canSendOther : canSendTraveling;
+  // THE BUTTON IS DERIVED FROM THE LIST THAT NAMES WHAT IS MISSING (owner, 2026-12-27: "show what is
+  // missing beside the grey Submit Expense button"). Never add a condition beside it: add it to the list.
+  const missing =
+    kind === "other"
+      ? medicalRepOtherMissing({
+          amount: otherAmountValue,
+          canSubmit: canSubmitOther,
+          expenseDate,
+          files: invoices.map((invoice) => ({ contentType: invoice.file.type, size: invoice.file.size })),
+          notes: otherNotes,
+          today,
+        })
+      : medicalRepTravelingMissing({
+          canSubmit,
+          fare: fareQuote.status,
+          noTicket,
+          notes,
+          photos: attachments.map((photo) => ({ contentType: photo.file.type })),
+          ticketTotal,
+          toLocation,
+          tripEndDate,
+          tripStartDate,
+        });
+  const isPreparingFiles = kind === "other" ? isPreparingInvoices : isPreparingPhotos;
+  const canSend = missing.length === 0 && !isSubmitting && !isPreparingFiles;
   const formTotal = kind === "other" ? otherAmountValue : ticketTotal;
 
   /** Adds invoice files — a photo is shrunk to a JPEG, a PDF goes as it is (the wizard's own helper). */
@@ -518,7 +536,7 @@ export function MedicalRepExpensesWorkspace({
             previewUrl: isPdf ? null : URL.createObjectURL(ready),
           });
         } catch (error) {
-          refusal ??= error instanceof Error ? error.message : `"${file.name}" could not be added.`;
+          refusal ??= readFailureMessage(error, `"${file.name}" could not be added.`);
         }
       }
       setInvoices((current) => [...current, ...added].slice(0, MEDICAL_REP_OTHER_MAX_FILES));
@@ -568,7 +586,7 @@ export function MedicalRepExpensesWorkspace({
             previewUrl: URL.createObjectURL(shrunk),
           });
         } catch (error) {
-          refusal ??= error instanceof Error ? error.message : `"${file.name}" could not be added.`;
+          refusal ??= readFailureMessage(error, `"${file.name}" could not be added.`);
         }
       }
       setAttachments((current) => [...current, ...added].slice(0, MEDICAL_REP_MAX_PHOTOS));
@@ -594,9 +612,7 @@ export function MedicalRepExpensesWorkspace({
     setMessage(null);
 
     if (!canSend) {
-      setMessage(
-        (kind === "other" ? invoiceProblem : photoProblem) ?? "Complete the required fields before submitting.",
-      );
+      setMessage(missing.length > 0 ? `Still missing: ${missing.join(" · ")}` : "Your files are still being added.");
       return;
     }
 
@@ -827,7 +843,7 @@ export function MedicalRepExpensesWorkspace({
                               ) : (
                                 <div className="flex aspect-square w-full flex-col items-center justify-center gap-1 bg-slate-50 p-2 text-center">
                                   <FileText className="h-6 w-6 shrink-0 text-orange-500" />
-                                  <span className="break-all text-xs font-semibold text-slate-700">{invoice.file.name}</span>
+                                  <span className="[overflow-wrap:anywhere] text-xs font-semibold text-slate-700"><BreakableCode value={invoice.file.name} /></span>
                                 </div>
                               )}
                               <button
@@ -889,7 +905,7 @@ export function MedicalRepExpensesWorkspace({
               </div>
 
               <div className="md:col-span-4">
-                <FormField label={`Photos (at least ${MEDICAL_REP_MIN_PHOTOS})`}>
+                <FormField label={noTicket ? "Photos (optional)" : `Photos (at least ${MEDICAL_REP_MIN_PHOTOS})`}>
                   <label
                     className={cn(
                       "flex min-h-12 items-center justify-center gap-2 rounded-none border border-dashed border-orange-300 bg-orange-50 px-4 text-sm font-bold text-orange-700 transition",
@@ -947,11 +963,13 @@ export function MedicalRepExpensesWorkspace({
                   <p
                     className={cn(
                       "mt-2 text-sm font-semibold",
-                      photoProblem ? "text-amber-800" : "text-emerald-700",
+                      photoProblem ? "text-amber-800" : attachments.length === 0 ? "text-slate-600" : "text-emerald-700",
                     )}
                   >
                     {photoProblem ??
-                      `${countLabel(attachments.length, "photo", "photos")} ready. You can add up to ${MEDICAL_REP_MAX_PHOTOS}.`}
+                      (attachments.length === 0
+                        ? "With No ticket you can submit without photos."
+                        : `${countLabel(attachments.length, "photo", "photos")} ready. You can add up to ${MEDICAL_REP_MAX_PHOTOS}.`)}
                   </p>
                 </FormField>
               </div>
@@ -1050,7 +1068,7 @@ export function MedicalRepExpensesWorkspace({
                       setToPlaceId(prediction.placeId);
                       if (noTicket) void loadFare(prediction.placeId);
                     }}
-                    placeholder="Search destination…"
+                    placeholder="Search destination"
                     value={toLocation}
                   />
                 </FormField>
@@ -1139,7 +1157,16 @@ export function MedicalRepExpensesWorkspace({
                 <CalendarDays className="h-5 w-5 shrink-0 text-orange-500" />
                 <span>Total: {egp(formTotal)}</span>
               </div>
+              {missing.length > 0 && !isSubmitting ? (
+                <p
+                  className="w-full text-sm font-semibold text-amber-800 sm:w-auto sm:min-w-0 sm:flex-1 sm:text-right"
+                  id="medical-rep-expense-missing"
+                >
+                  Still missing: {missing.join(" · ")}
+                </p>
+              ) : null}
               <button
+                aria-describedby={missing.length > 0 && !isSubmitting ? "medical-rep-expense-missing" : undefined}
                 className={cn(phxButtonAccentClassName, "w-full sm:w-auto sm:min-w-[220px]")}
                 disabled={!canSend}
                 type="submit"
@@ -1177,7 +1204,7 @@ export function MedicalRepExpensesWorkspace({
                 <Input
                   className="pl-9"
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search by request, destination or note"
+                  placeholder="Request, destination or note"
                   value={query}
                 />
               </label>

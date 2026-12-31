@@ -32,12 +32,16 @@ export async function readDirectOrderLocationsByCustomerCode(
   const wanted = [...new Set(customerCodes.map((code) => code.trim()).filter(Boolean))];
   if (wanted.length === 0) return [];
   const supabase = getSupabaseAdmin();
-  const codes = await supabase
-    .from("direct_order_pharmacy_distributor_codes")
-    .select("pharmacy_id, distributor_code, customer_code")
-    .in("customer_code", wanted);
-  if (codes.error) throw codes.error;
-  const codeRows = (codes.data ?? []) as Row[];
+  // In parts: Customer Validation asks for a whole area's codes at once, more than one address line may carry.
+  const parts = Array.from({ length: Math.ceil(wanted.length / 200) }, (_, index) => wanted.slice(index * 200, index * 200 + 200));
+  const codeRows = (await Promise.all(parts.map(async (part) => {
+    const codes = await supabase
+      .from("direct_order_pharmacy_distributor_codes")
+      .select("pharmacy_id, distributor_code, customer_code")
+      .in("customer_code", part);
+    if (codes.error) throw codes.error;
+    return (codes.data ?? []) as Row[];
+  }))).flat();
   const pharmacyIds = [...new Set(codeRows.map((row) => String(row.pharmacy_id ?? "")).filter(Boolean))];
   if (pharmacyIds.length === 0) return [];
   const [pharmacies, claims] = await Promise.all([

@@ -56,7 +56,7 @@ export function ModuleLockedNotice({
         </p>
 
         <Link
-          className="mt-6 inline-flex items-center justify-center rounded-lg bg-phx-accent px-4 py-2 text-sm font-bold text-white shadow-[0_8px_16px_rgba(249,115,22,0.28)] transition hover:bg-phx-accent-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-phx-accent/60"
+          className="mt-6 inline-flex items-center justify-center rounded-lg bg-orange-600 px-4 py-2 text-sm font-bold text-white shadow-[0_8px_16px_rgba(249,115,22,0.28)] transition hover:bg-orange-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-phx-accent/60"
           href={homeHref}
         >
           Back to my home page

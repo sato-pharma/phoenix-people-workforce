@@ -32,8 +32,7 @@ import { CandidateRow, RowFlag } from "@/components/recruitment/workspace/candid
 import { managerWorkspaceRow } from "@/components/recruitment/workspace/manager-row";
 import { OpenedCv } from "@/components/recruitment/workspace/opened-cv";
 import { cairoDayLabel } from "@/components/recruitment/workspace/workspace-format";
-import { cairoDateTime } from "@/lib/format/cairo-datetime";
-import { dateOnly } from "@/lib/format/date-only";
+import { cairoDate, cairoDateTime } from "@/lib/format/cairo-datetime";
 import { APPLIED_FOR_SOURCE_LABEL, candidateRowAppliedFor } from "@/lib/recruitment/applied-for";
 import type { ApplicationWithContext } from "@/lib/recruitment/applications";
 import type { CandidateCallClaim, CandidateCallClaims } from "@/lib/recruitment/candidate-call-claims";
@@ -80,6 +79,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { adminPanelDepthClassName, adminRecessedDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = {
   /**
@@ -464,7 +464,7 @@ function CandidateCard({
       if (data.interview) setInterviews((prev) => [data.interview as Interview, ...prev]);
       onChanged();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to schedule the interview.");
+      setError(saveFailureMessage(caught, "Failed to schedule the interview."));
     } finally {
       setBusy(false);
     }
@@ -499,7 +499,7 @@ function CandidateCard({
       });
       onChanged();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to record the interview outcome.");
+      setError(saveFailureMessage(caught, "Failed to record the interview outcome."));
     } finally {
       setBusy(false);
     }
@@ -507,8 +507,9 @@ function CandidateCard({
 
   const tenureLine = [
     candidate.medicalRepEmployer,
-    [dateOnly(candidate.medicalRepExperienceFrom), dateOnly(candidate.medicalRepExperienceTo)]
+    [candidate.medicalRepExperienceFrom, candidate.medicalRepExperienceTo]
       .filter(Boolean)
+      .map((day) => cairoDate(day))
       .join(" – "),
   ]
     .filter(Boolean)
@@ -710,7 +711,7 @@ function SentCandidateCard({
       await sendJson(`/api/recruitment/hiring-manager/candidates/${candidate.id}/hide`, "POST", {});
       setHidden(true);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to hide that CV.");
+      setError(saveFailureMessage(caught, "Failed to hide that CV."));
     } finally {
       setBusy(false);
     }
@@ -763,7 +764,7 @@ function SentCandidateCard({
       // else holds it — so the card never has to work it out for itself.
       call.apply({ claim: (data.claim as CandidateCallClaim | null) ?? null, phone: null, whatsapp: null });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to record your answer.");
+      setError(saveFailureMessage(caught, "Failed to record your answer."));
     } finally {
       setBusy(false);
     }

@@ -211,7 +211,7 @@ function expenseRow(overrides: Partial<LateExpenseRow> & { id: string }): LateEx
     hr_status: "",
     status: "Approved",
     description: "",
-    specialist: "Dina Hamdy",
+    specialist: "Diaa Hayam",
     imported_payroll_batch_id: null,
     imported_to_payroll_at: null,
     ...overrides,
@@ -255,7 +255,7 @@ function trip(overrides: Partial<PayoutExpenseTrip> = {}): PayoutExpenseTrip {
 }
 
 const superAdmin = { hrId: "b10", role: "Super Admin", scope: "all", source: "session" } as unknown as AccessContext;
-const NAMES = new Map([["b12", "Dina Hamdy Fadel"], ["b77", "Omar Gawish"]]);
+const NAMES = new Map([["b12", "Diaa Hayam Fikry"], ["b77", "Omayma Gaweesh"]]);
 
 /** A published run as the plan reads it: covered list kept (empty) and the stamp settled, unless told otherwise. */
 function pub(
@@ -324,7 +324,7 @@ export async function runAutomatedPayrollLateExpensesTests() {
     expenseRow({ id: "sep-stamped-at", imported_to_payroll_at: "2026-10-01T00:00:00Z", expense_date: "2026-09-03" }),
     expenseRow({ id: "sep-pending", hr_approved: false, status: "Pending" }),
     expenseRow({ id: "sep-rejected", hr_approved: false, status: "Rejected" }),
-    expenseRow({ id: "oct-ok", payout_month: 10, hr_id: "B-77", specialist: "Omar" }),
+    expenseRow({ id: "oct-ok", payout_month: 10, hr_id: "B-77", specialist: "Omayma" }),
     expenseRow({ id: "nov-current", payout_month: 11, expense_date: "2026-11-02", to_date: "2026-11-02" }),
     expenseRow({ id: "jun-no-run", payout_month: 12, payout_year: 2025 }),
   ];
@@ -482,7 +482,7 @@ export async function runAutomatedPayrollLateExpensesTests() {
     "HEADLINE: a late trip identical to one already paid in its payout month is flagged as a likely duplicate",
   );
   assert.equal(flagged.find((entry) => entry.id === "sep-hr-reduced")?.duplicateOf, null, "a different day is not a duplicate");
-  const inRunTwin = expenseRow({ id: "nov-twin", payout_month: 11, hr_id: "B-77", specialist: "Omar" });
+  const inRunTwin = expenseRow({ id: "nov-twin", payout_month: 11, hr_id: "B-77", specialist: "Omayma" });
   assert.match(
     String(flagLateExpenseDuplicates(listed, [...rows, inRunTwin], NOVEMBER).find((entry) => entry.id === "oct-ok")?.duplicateOf),
     /already in this run's own month \(November 2026\)/,
@@ -534,14 +534,14 @@ export async function runAutomatedPayrollLateExpensesTests() {
       ],
     },
     outstation_expenses: { rows: rows as unknown as Array<Record<string, unknown>> },
-    employees: { rows: [{ hr_id: "B-12", full_name: "Dina Hamdy Fadel" }, { hr_id: "B-77", full_name: "Omar Gawish" }] },
+    employees: { rows: [{ hr_id: "B-12", full_name: "Diaa Hayam Fikry" }, { hr_id: "B-77", full_name: "Omayma Gaweesh" }] },
     automated_payroll_carried_expenses: { rows: [], primaryKey: "expense_id" },
   });
   const loaded = await loadLateApprovedExpenses(NOVEMBER, fakeDb(healthy()));
   assert.deepEqual(loaded.map((entry) => entry.id), ["sep-ok", "sep-hr-reduced", "oct-ok"], "the loader applies the plan to what it read");
   assert.deepEqual(
     [...new Set(loaded.map((entry) => entry.name))],
-    ["Dina Hamdy Fadel", "Omar Gawish"],
+    ["Diaa Hayam Fikry", "Omayma Gaweesh"],
     "the list carries names from the employee record, never codes",
   );
   assert.ok(loaded.every((entry) => entry.needsChecking === null), "a month with its covered list and a settled follow-up is listed as owed");
@@ -622,7 +622,7 @@ export async function runAutomatedPayrollLateExpensesTests() {
     { settled: true, differing: [{ compact: "b12", paid: 0, tripsTotal: 650 }] },
   );
 
-  // HELD IN THE CARRYING RUN (fix 1): the October run held Dina, so her carried trip sits in her held
+  // HELD IN THE CARRYING RUN (fix 1): the October run held B-12, so her carried trip sits in her held
   // balance. It is carried, and must never be listed again.
   {
     const tables = healthy();
@@ -797,8 +797,8 @@ export async function runAutomatedPayrollLateExpensesTests() {
   );
 
   // ---- 4. OFF leaves the Expenses step exactly as it was ------------------------------------------
-  const dina = member("B-12", "Dina Hamdy Fadel");
-  const members = [dina, member("B-77", "Omar Gawish")];
+  const diaa = member("B-12", "Diaa Hayam Fikry");
+  const members = [diaa, member("B-77", "Omayma Gaweesh")];
   const drafts = new Map<string, DraftRow>();
   const before = buildExpenseStepRows(members, own, drafts);
   assert.deepEqual(
@@ -809,8 +809,8 @@ export async function runAutomatedPayrollLateExpensesTests() {
   const stranger = loaded.find((entry) => entry.id === "oct-ok");
   assert.ok(stranger);
   assert.deepEqual(
-    buildExpenseStepRows([dina], mergeCarriedLateTrips(own, [stranger], new Set(["b12"])), drafts),
-    buildExpenseStepRows([dina], own, drafts),
+    buildExpenseStepRows([diaa], mergeCarriedLateTrips(own, [stranger], new Set(["b12"])), drafts),
+    buildExpenseStepRows([diaa], own, drafts),
     "a late trip of someone outside the run is never proposed — it stays on the list",
   );
   const recommendSource = stripComments(readFileSync("src/lib/automated-payroll/recommend.ts", "utf8"));
@@ -898,7 +898,7 @@ export async function runAutomatedPayrollLateExpensesTests() {
   assert.equal((await assertLateExpensesUnchanged(expected, NAMES, "confirm", live())).length, 2, "unchanged trips pass");
   await rejects(
     () => assertLateExpensesUnchanged(expected, NAMES, "confirm", live({ "sep-hr-reduced": { approved_amount: 150 } })),
-    /^Conflict: Dina Hamdy Fadel's trip of 2026-09-12 \(carried from September 2026\) now pays 150\.00, not 250\.00 since the Expenses step was confirmed\. Nothing was confirmed\. Reload the Expenses step/,
+    /^Conflict: Diaa Hayam Fikry's trip of 2026-09-12 \(carried from September 2026\) now pays 150\.00, not 250\.00 since the Expenses step was confirmed\. Nothing was confirmed\. Reload the Expenses step/,
     "HEADLINE: a carried trip cut after the Expenses step was confirmed refuses Part 2 confirm, naming the person and trip",
   );
   {
@@ -908,7 +908,7 @@ export async function runAutomatedPayrollLateExpensesTests() {
   }
   await rejects(
     () => assertLateExpensesUnchanged(expected, NAMES, "confirm", live({ "sep-ok": { hr_approved: false, status: "Rejected" } })),
-    /Dina Hamdy Fadel's trip of 2026-09-10 \(carried from September 2026\) is no longer approved/,
+    /Diaa Hayam Fikry's trip of 2026-09-10 \(carried from September 2026\) is no longer approved/,
     "HEADLINE: a carried trip rejected after the Expenses step was confirmed refuses Part 2 confirm",
   );
   await rejects(
@@ -973,12 +973,12 @@ export async function runAutomatedPayrollLateExpensesTests() {
   assert.deepEqual([typed.carried, typed.notCovered, typed.partial], [[], [], []], "and records nothing");
   assert.match(
     describeLateExpenseHandAdded(typed.handAdded, NAMES),
-    /^Conflict: Dina Hamdy Fadel's Expenses figure 1,500\.00 is more than their own approved trips this month \(500\.00\) plus the carried trip of 2026-09-10 \(carried from September 2026\), trip of 2026-09-12 \(carried from September 2026\) \(1,150\.00\)\. The extra was typed by hand/,
+    /^Conflict: Diaa Hayam Fikry's Expenses figure 1,500\.00 is more than their own approved trips this month \(500\.00\) plus the carried trip of 2026-09-10 \(carried from September 2026\), trip of 2026-09-12 \(carried from September 2026\) \(1,150\.00\)\. The extra was typed by hand/,
     "the refusal names the person, the figure and the carried trips",
   );
   assert.match(
     describeLateExpensePartialCoverage(part.partial, NAMES),
-    /^Conflict: Dina Hamdy Fadel's Expenses figure 900\.00 is above their own trips this month \(500\.00\) but short of those plus the carried trip of 2026-09-10 \(carried from September 2026\), trip of 2026-09-12 \(carried from September 2026\) \(1,150\.00\)\. .*either pay every carried trip in full or take them out/,
+    /^Conflict: Diaa Hayam Fikry's Expenses figure 900\.00 is above their own trips this month \(500\.00\) but short of those plus the carried trip of 2026-09-10 \(carried from September 2026\), trip of 2026-09-12 \(carried from September 2026\) \(1,150\.00\)\. .*either pay every carried trip in full or take them out/,
     "the refusal names the person, their figure and each carried trip",
   );
   assert.equal(
@@ -1011,7 +1011,7 @@ export async function runAutomatedPayrollLateExpensesTests() {
     };
     await rejects(
       () => reserveLateExpenses("run-nov", covered.carried, NAMES, fakeDb(tables)),
-      /^Conflict: Dina Hamdy Fadel's trip of 2026-09-10 \(carried from September 2026\) is already being paid by the December 2026 payroll run\. Nothing was confirmed/,
+      /^Conflict: Diaa Hayam Fikry's trip of 2026-09-10 \(carried from September 2026\) is already being paid by the December 2026 payroll run\. Nothing was confirmed/,
       "HEADLINE: a trip another run reserved at its Part 2 confirm refuses this run's confirm, naming the trip and that run's month",
     );
     {
@@ -1085,7 +1085,7 @@ export async function runAutomatedPayrollLateExpensesTests() {
     assert.deepEqual(calls, ["run-nov:b12,b77:part2"], "HEADLINE: a carried-trip refusal clears those people's figure in that run and reopens the step");
     assert.match(
       cleared.message,
-      /^Conflict: a carried trip changed\. Nothing was confirmed\. Dina Hamdy Fadel and Omar Gawish's saved Expenses figure in this run was cleared and the Expenses step was reopened/,
+      /^Conflict: a carried trip changed\. Nothing was confirmed\. Diaa Hayam Fikry and Omayma Gaweesh's saved Expenses figure in this run was cleared and the Expenses step was reopened/,
       "HEADLINE: and the refusal says the figure was cleared",
     );
     const failed = await clearAfterLateExpenseRefusal("run-nov", refusal, ["part2"], NAMES, async () => {
@@ -1263,9 +1263,9 @@ export async function runAutomatedPayrollLateExpensesTests() {
   assert.doesNotMatch(publish, /refuseAfterClearing\(|clearAfterLateExpenseRefusal\(|reopenExpensesStepForRun\(/, "publish never clears a figure");
   {
     const kept = refusalKeepingConfirmedFigures(
-      new LateExpenseRefusal("Conflict: Dina's trip is no longer approved. Nothing was published.", ["b12"]),
+      new LateExpenseRefusal("Conflict: Diaa's trip is no longer approved. Nothing was published.", ["b12"]),
     );
-    assert.match(kept.message, /^Conflict: Dina's trip is no longer approved\. Nothing was published\. No figure was cleared/, "the refusal keeps its words and its 409");
+    assert.match(kept.message, /^Conflict: Diaa's trip is no longer approved\. Nothing was published\. No figure was cleared/, "the refusal keeps its words and its 409");
     assert.match(kept.message, /bank files may already have been downloaded/, "and says why nothing was cleared");
   }
 

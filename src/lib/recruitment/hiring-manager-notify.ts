@@ -81,8 +81,7 @@ export type HiringManagerOption = {
    * Sales Manager · Delta (1)", two each on Cairo, Alex-BHR, Delta (2) and Upper Egypt, and two
    * "National Sales Manager · Egypt". The company runs one District Manager PER LINE PER REGION, so
    * the line is the ONLY thing that tells those pairs apart — and it was the one thing the label
-   * did not carry. A recruiter had to know by heart that Giza's Anti-Infective DM is Mahmoud
-   * Eldaly, its CNS DM is Sameh, and its Pedia DM is Taha.
+   * did not carry. A recruiter had to know by heart that Giza's Anti-Infective DM is AI-0007, its CNS DM is B-117, and its Pedia DM is PD-0018.
    *
    * Null for the head-office seats, and that is correct rather than missing: `au_v_org_tree` is the
    * SALES seat model, so Finance, HR, Marketing, R&D, SFE, Training and the Product Managers hold
@@ -127,7 +126,7 @@ const HEAD_OFFICE_TIER_RANK = 5;
  * sent TO. The owner caught it on sight: "Don't show medical reps."
  *
  * `ACTING_DM` IS included, and that is a judgement rather than an oversight. One person holds such a
- * seat — Nosiba Moussa, Upper Egypt 1 / Anti Infective — and her `employees.job_title` is literally
+ * seat — B-1, Upper Egypt 1 / Anti Infective — and her `employees.job_title` is literally
  * `Medical Representative`, because the owner's standing rule is that an acting district manager
  * keeps her real title and it is the REPS that move, not her title. Dropping her would leave that
  * district with no manager to send a CV to at all, so she is offered under the seat she actually
@@ -338,11 +337,11 @@ export async function listHiringManagerOptions(): Promise<HiringManagerOption[]>
        * Whether the organogram has anything to say about WHERE this seat is.
        *
        * The fallback below is all-or-nothing on purpose, and this flag is the whole reason. Falling
-       * back field by field mixes two different seats' geography into one label: Nosiba Moussa acts
+       * back field by field mixes two different seats' geography into one label: B-1 acts
        * as District Manager for **Upper Egypt 1** (the organogram's region, with no area — DM seats
        * are region-scoped) while her directory row still says **Minia 1**, the area she covers as a
        * medical representative. Per-field, the null seat area handed the label her rep's area and
-       * the picker read "Nosiba Moussa · Minia 1" under the Acting District Sales Manager heading —
+       * the picker read "B-1 · Minia 1" under the Acting District Sales Manager heading —
        * a real place, confidently wrong, and the one thing a recruiter would use to tell her seat
        * apart from somebody else's. Measured live 2026-08-31.
        *
@@ -530,6 +529,12 @@ export async function pushCandidatesToManager(input: {
    * the send exactly as the position does, and a send to a second manager can name a different one.
    */
   folderByCandidate?: Readonly<Record<string, string | null>>;
+  /**
+   * The open seat each candidate is sent for, by candidate id, where the folder named one (folder-seat.ts).
+   * Wins over `position`, which then holds the area and the job in words only: the caller never looks a seat
+   * up when the recruiter picked a vacancy.
+   */
+  positionByCandidate?: Readonly<Record<string, SentForPosition>>;
 }): Promise<{ count: number; managerHrId: string; managerName: string; sentAt: string }> {
   if (input.candidates.length === 0) {
     throw new Error("Choose at least one candidate to send.");
@@ -614,15 +619,18 @@ export async function pushCandidatesToManager(input: {
   // and frozen for the same reason: a vacancy that closes or is renamed next month must not re-file
   // a send made today under a folder nobody chose. Empty when no position was given, which is a
   // legitimate send — it was the only kind that existed before 2026-08-28.
-  const position = input.position
-    ? {
-        sent_for_area: input.position.areaName,
-        sent_for_job_title: input.position.jobTitle,
-        sent_for_line: input.position.lineName,
-        sent_for_region: input.position.regionName,
-        sent_for_vacancy_id: input.position.vacancyId,
-      }
-    : {};
+  const positionFor = (candidateId: string): SentForPosition | null =>
+    input.positionByCandidate?.[candidateId] ?? input.position ?? null;
+  const positionColumns = (position: SentForPosition | null) =>
+    position
+      ? {
+          sent_for_area: position.areaName,
+          sent_for_job_title: position.jobTitle,
+          sent_for_line: position.lineName,
+          sent_for_region: position.regionName,
+          sent_for_vacancy_id: position.vacancyId,
+        }
+      : {};
 
   // THREE tiers, not two, and they are ordered widest-first. The seat columns and the position
   // columns arrive in SEPARATE migrations, so a database can genuinely have one and not the other —
@@ -630,15 +638,28 @@ export async function pushCandidatesToManager(input: {
   // dropped the seat as well, undoing yesterday's work to fix today's. Each tier is tried once per
   // send, never once per batch: whether a column exists is a property of the schema, so re-asking
   // per batch would double every write on an un-migrated database.
-  const tiers = [
-    { ...identity, ...seat, ...position },
+  const tiersFor = (position: SentForPosition | null) => [
+    { ...identity, ...seat, ...positionColumns(position) },
     { ...identity, ...seat },
     identity,
   ];
 
+  // One stamp per SEAT, because the CVs of one push can be for different seats of the same manager.
+  const idsBySeat = new Map<string, { ids: string[]; position: SentForPosition | null }>();
+  for (const candidate of input.candidates) {
+    const position = positionFor(candidate.id);
+    const key = JSON.stringify(position);
+    const group = idsBySeat.get(key) ?? { ids: [], position };
+    group.ids.push(candidate.id);
+    idsBySeat.set(key, group);
+  }
+
   const supabase = getSupabaseAdmin();
   let tier = 0;
-  for (const batch of chunkIds(input.candidates.map((candidate) => candidate.id))) {
+  const batches = [...idsBySeat.values()].flatMap(({ ids, position }) =>
+    chunkIds(ids).map((batch) => ({ batch, tiers: tiersFor(position) })),
+  );
+  for (const { batch, tiers } of batches) {
     // One update per batch, every column of the chosen tier together — so a stamp is never
     // half-written and mapCandidate never has to render a send attributed to nobody.
     let lastError: unknown = null;
@@ -663,9 +684,8 @@ export async function pushCandidatesToManager(input: {
   //
   // The columns stamped above hold ONE manager. Sending the same CV to a second person overwrote
   // the first, and what was overwritten was the record of the first send, so it vanished with
-  // nothing left behind to notice. Confirmed in production on 2026-08-30: Salim Salim Abdo Ibrahim
-  // Gomaa was sent Sara Osama AbdAlfattah at 01:44:22 Cairo and got the alert for her; the same CV
-  // went to Hany Saad Mohamed Omar at 01:44:53 and Salim's list dropped to zero while his alert
+  // nothing left behind to notice. Confirmed in production on 2026-08-30: B-76 was sent Salma Osama AbdAlfattah at 01:44:22 Cairo and got the alert for her; the same CV
+  // went to PD-0001 at 01:44:53 and B-76's list dropped to zero while his alert
   // still named her. Owner, asked directly: "yes a CV can go to two managers".
   //
   // Written AFTER the stamp, not instead of it. The old columns still drive the 6-hourly intake
@@ -677,14 +697,18 @@ export async function pushCandidatesToManager(input: {
   // one tolerated case is the table not existing yet — recordManagerSends returns false rather than
   // throwing for that, because code ships minutes before its migration is applied.
   //
-  // One write per FOLDER: a send's folder is the area stored on its own row, and the candidates of one
-  // push can belong in different folders of the same manager's shelf.
-  const idsByFolder = new Map<string, string[]>();
+  // One write per FOLDER AND SEAT: a send's folder is the area stored on its own row, and the candidates of
+  // one push can belong in different folders of the same manager's shelf.
+  const sends = new Map<string, { candidateIds: string[]; folder: string; position: SentForPosition | null }>();
   for (const candidate of input.candidates) {
     const folder = input.folderByCandidate?.[candidate.id] ?? "";
-    idsByFolder.set(folder, [...(idsByFolder.get(folder) ?? []), candidate.id]);
+    const position = positionFor(candidate.id);
+    const key = JSON.stringify([folder, position]);
+    const group = sends.get(key) ?? { candidateIds: [], folder, position };
+    group.candidateIds.push(candidate.id);
+    sends.set(key, group);
   }
-  for (const [folder, candidateIds] of idsByFolder) {
+  for (const { candidateIds, folder, position } of sends.values()) {
     await recordManagerSends({
       actorHrId: input.actorHrId,
       candidateIds,
@@ -693,7 +717,7 @@ export async function pushCandidatesToManager(input: {
       managerJobTitle: manager.jobTitle,
       managerName,
       managerRegion: manager.regionName,
-      position: folder ? positionInFolder(input.position ?? null, folder) : (input.position ?? null),
+      position: folder ? positionInFolder(position, folder) : position,
       sentAt,
     });
   }

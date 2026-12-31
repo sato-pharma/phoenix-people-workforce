@@ -6,7 +6,7 @@
  *
  * 🔴 WHY THIS EXISTS AT ALL. Every other refusal on that board was decided by the server: the phone
  * sent a reading and a door turned it away. A blocked permission never produces a reading, so it
- * never reaches a door and never reached a row — on 10 and 12 October 2026 Norhan Gamal's iPhone
+ * never reaches a door and never reached a row — on 10 and 12 October 2026 AI-0025's iPhone
  * answered PERMISSION_DENIED five times, `phoenix_crm_refused_readings` held NOTHING for her seat,
  * and the only trace anywhere was the touch trail (since retired), which recorded the message only if
  * the rep happened to press it. So the one place that knows is the browser, and the browser now says so.
@@ -21,7 +21,7 @@
  * built for.
  */
 
-import { type BlockedPermission, type RefusedSubject } from "@/lib/phoenix-crm/refused-readings-rules";
+import { type BlockedPermission, type CaptureSubject } from "@/lib/phoenix-crm/refused-readings-rules";
 
 const ENDPOINT = "/api/phoenix-crm/refused-readings";
 
@@ -39,7 +39,7 @@ function seatFromPath(pathname: string): string | null {
 
 export function reportBlockedPermission(input: {
   permission: BlockedPermission;
-  subjectKind: RefusedSubject;
+  subjectKind: CaptureSubject;
   /** Passed by a screen that already holds one; otherwise it is read off the path. */
   seatId?: string | null;
   test?: boolean;

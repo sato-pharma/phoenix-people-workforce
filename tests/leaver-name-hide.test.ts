@@ -35,7 +35,7 @@ export function runLeaverNameHideTests() {
 
   // ── 2. Double-visit leaver-visitor helpers ───────────────────────────────────────
   const directory: EmployeeDirectoryRow[] = [
-    row({ hrId: "A-7", displayName: "Ahmed Elkawas", employmentStatus: "terminated" }),
+    row({ hrId: "A-7", displayName: "Abdelnaser Elsebaey", employmentStatus: "terminated" }),
     row({ hrId: "B-50", displayName: "Active Coach", employmentStatus: "active" }),
     row({ hrId: "B-97", displayName: "Resigned Coach", employmentStatus: "resigned" }),
     row({ hrId: "B-60", displayName: "On-leave Coach", employmentStatus: "on_leave" }),

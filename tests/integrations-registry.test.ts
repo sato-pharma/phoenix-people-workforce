@@ -5,6 +5,8 @@ import path from "node:path";
 import {
   INTEGRATIONS,
   INTEGRATION_CATEGORIES,
+  META_ADS_API,
+  META_ADS_API_VERSION_FILES,
   WHATSAPP_GRAPH_API,
   WHATSAPP_GRAPH_API_VERSION_FILES,
   findIntegration,
@@ -180,6 +182,12 @@ function filesUnder(dir: string, out: string[] = []): string[] {
 
 function messagingVersionAgreesEverywhere() {
   assert.match(WHATSAPP_GRAPH_API.version, /^v\d{2}\.\d$/);
+  assert.match(META_ADS_API.version, /^v\d{2}\.\d$/);
+  assert.ok(META_ADS_API_VERSION_FILES.length > 0, "the ads version names the files that carry it");
+  for (const file of META_ADS_API_VERSION_FILES) {
+    const versions = [...stripComments(read(file)).matchAll(/"(v\d{2}\.\d)"/g)].map((match) => match[1]);
+    assert.deepEqual([...new Set(versions)], [META_ADS_API.version], `${file} and META_ADS_API.version disagree: change the version and its dates together`);
+  }
   for (const file of WHATSAPP_GRAPH_API_VERSION_FILES) {
     const versions = [...stripComments(read(file)).matchAll(/"(v\d{2}\.\d)"/g)].map((match) => match[1]);
     assert.ok(versions.length > 0, `${file} still carries the messaging API version`);
@@ -197,7 +205,7 @@ function messagingVersionAgreesEverywhere() {
       const source = read(file);
       return /"v\d{2}\.\d"/.test(source) && /"v\d{2}\.\d"/.test(stripComments(source));
     });
-  assert.deepEqual(carriers.sort(), [...WHATSAPP_GRAPH_API_VERSION_FILES].sort(), "every file that writes a Graph API version is on the registry's list");
+  assert.deepEqual(carriers.sort(), [...WHATSAPP_GRAPH_API_VERSION_FILES, ...META_ADS_API_VERSION_FILES].sort(), "every file that writes a Graph API version is on the registry's list");
 
   const expires = Date.parse(`${WHATSAPP_GRAPH_API.expiresOn}T00:00:00Z`);
   const review = Date.parse(`${WHATSAPP_GRAPH_API.reviewBy}T00:00:00Z`);
@@ -211,6 +219,15 @@ function messagingVersionAgreesEverywhere() {
   assert.ok(note.includes(WHATSAPP_GRAPH_API.version), "the WhatsApp row names the version");
   assert.match(note, /8 October 2027/, "the WhatsApp row names the day Meta retires it");
   assert.match(note, /8 July 2027/, "the WhatsApp row names the review day");
+
+  const released = Date.parse(`${META_ADS_API.releasedOn}T00:00:00Z`);
+  const adsReview = Date.parse(`${META_ADS_API.reviewBy}T00:00:00Z`);
+  assert.ok(Number.isFinite(released) && Number.isFinite(adsReview), "both ads dates are real days");
+  const monthsHeld = (adsReview - released) / 86_400_000 / 30.4;
+  assert.ok(monthsHeld > 0 && monthsHeld <= 9, `the ads version is reviewed before a year is out (${monthsHeld.toFixed(1)} months)`);
+  const ads = (findIntegration("meta-marketing")?.notes ?? []).join(" ");
+  assert.ok(ads.includes(META_ADS_API.version), "the ad accounts row names the version");
+  assert.match(ads, /8 July 2027/, "the ad accounts row names the review day");
 }
 
 function voiceTranscriptionCarriesItsDataNote() {

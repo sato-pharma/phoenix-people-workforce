@@ -128,9 +128,8 @@ export async function runRecruitmentManagerInboxTests() {
   // Added 2026-08-30, and it closes a hole opened by the fan-out itself. Seeing a name in the list
   // and being allowed to open the CV are two different routes with two different checks, and this
   // one read ONLY manager_notified_hr_id — the column that holds the LAST manager. So the moment a
-  // CV went to a second person, the first was refused the file while still seeing the name. Salim
-  // Salim Abdo Ibrahim Gomaa is the live case: his send exists only in the send table, because the
-  // column moved to Hany Saad Mohamed Omar 31 seconds after he got it.
+  // CV went to a second person, the first was refused the file while still seeing the name. B-76 is the live case: his send exists only in the send table, because the
+  // column moved to PD-0001 31 seconds after he got it.
   assert.match(
     managerView,
     /isCandidateSentToManager\(candidateId, access\.hrId\)/,

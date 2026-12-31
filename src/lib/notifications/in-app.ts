@@ -31,7 +31,10 @@ import {
 import { quotedOrClause } from "@/lib/supabase/search-filter";
 import { todayInCairo } from "@/lib/date-only";
 import { noticeIsDue } from "@/lib/notifications/due-today";
+import { noticeAsk } from "@/lib/notifications/notice-asks";
+import { noticesStillWaiting, type AskedNotice } from "@/lib/notifications/notice-open-requests";
 import { afterResponse } from "@/lib/http/after-response";
+import { plural } from "@/lib/format/plural";
 
 export type InAppNotificationCategory = "coaching_report" | "general" | "internal_message";
 
@@ -53,11 +56,15 @@ export type InAppNotificationView = {
   actionLabel?: string;
   category: string;
   details: InAppNotificationDetail[];
+  /** What kind of notice it is, for a reader that words it itself (src/lib/fino/notices.ts). */
+  noticeType: string | null;
   href: string | null;
   id: string;
   isRead: boolean;
   message: string;
   module: string | null;
+  /** This reader must do something about it, and it is not done yet (notice-asks.ts). */
+  needsAction: boolean;
   primaryText?: string;
   priority: string;
   readAt: string | null;
@@ -757,23 +764,36 @@ export async function listInAppNoticeBundleForViewer(
       .map((row) => (typeof row.metadata.requestId === "string" ? row.metadata.requestId : ""))
       .filter((value) => value.length > 0);
 
-    let enrichmentByRequestId: ReadonlyMap<string, NotificationEnrichmentRecord> = new Map();
-    if (vacationRequestIds.length > 0) {
-      try {
-        enrichmentByRequestId = await fetchVacationNotificationEnrichments(vacationRequestIds);
-      } catch {
-        enrichmentByRequestId = new Map();
-      }
-    }
+    // Which of these notices ask this reader for something, and whether the request is still his: read
+    // beside the enrichment, so a bell with something to ask costs one round trip, not two.
+    const reader = { hrId: employeeHrId, role: access.role, today };
+    const asks = new Map(
+      rows.map((row, index) => {
+        const facts = { category: row.category, metadata: mappedRows[index]!.metadata, module: row.module, type: row.event_type };
+        return [mappedRows[index]!.id, { ask: noticeAsk(facts, reader), facts }] as const;
+      }),
+    );
+    const asked: AskedNotice[] = [...asks].flatMap(([id, { ask, facts }]) =>
+      ask.asks && ask.open && !archivedEventIds.has(id) ? [{ facts, id, open: ask.open }] : [],
+    );
+    const [enrichmentByRequestId, stillWaiting] = await Promise.all([
+      vacationRequestIds.length > 0
+        ? fetchVacationNotificationEnrichments(vacationRequestIds).catch((): ReadonlyMap<string, NotificationEnrichmentRecord> => new Map())
+        : (new Map() as ReadonlyMap<string, NotificationEnrichmentRecord>),
+      noticesStillWaiting(supabase, asked, reader),
+    ]);
 
     const views = mapInAppNotificationRows(mappedRows, employeeHrId, enrichmentByRequestId);
     const notices = views.filter((view) => !archivedEventIds.has(view.id)).map((view) => {
       const state = stateByEventId.get(view.id);
       const source = mappedRows.find((row) => row.id === view.id);
+      const ask = asks.get(view.id)?.ask;
       return {
         ...view,
+        noticeType: asks.get(view.id)?.facts.type ?? null,
         isRead: Boolean(state?.read_at),
         module: source?.module ?? null,
+        needsAction: ask?.asks === true && (ask.open ? stillWaiting.has(view.id) : ask.leaves || !state?.read_at),
         priority: source?.priority ?? "normal",
         readAt: state?.read_at ?? null,
       };
@@ -849,7 +869,7 @@ export async function markAllInAppNotificationsRead(access: AccessContext) {
   const failures = results.filter((result): result is PromiseRejectedResult => result.status === "rejected");
   if (failures.length > 0) {
     logError(
-      `markAllInAppNotificationsRead: ${failures.length}/${unread.length} notification(s) failed to mark read`,
+      `markAllInAppNotificationsRead: ${failures.length}/${unread.length} ${plural(unread.length, "notification")} failed to mark read`,
       {
         labels: { event: "in_app_mark_all_read_partial_failure", failed: failures.length, total: unread.length },
         error: failures[0].reason,
@@ -919,7 +939,7 @@ export async function archiveAllInAppNotifications(access: AccessContext) {
   const failures = results.filter((result): result is PromiseRejectedResult => result.status === "rejected");
   if (failures.length > 0) {
     logError(
-      `archiveAllInAppNotifications: ${failures.length}/${notifications.length} notification(s) failed to archive`,
+      `archiveAllInAppNotifications: ${failures.length}/${notifications.length} ${plural(notifications.length, "notification")} failed to archive`,
       {
         labels: { event: "in_app_archive_all_partial_failure", failed: failures.length, total: notifications.length },
         error: failures[0].reason,

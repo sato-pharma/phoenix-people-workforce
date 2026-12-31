@@ -10,7 +10,7 @@
 //     already OPEN, not a draft waiting for somebody to open it.
 //   • APPROVAL — "Nothing needs approval." So this calls the same service the New Requisition form
 //     calls, as the system, and the workflow registry's own rules still decide what is allowed.
-//   • OWNER — Yomna Gamal, the holder of the Talent Acquisition seat (HR Resourcing). Read from the
+//   • OWNER — HR-011, the holder of the Talent Acquisition seat (HR Resourcing). Read from the
 //     role, never from her id, so the seat's next holder inherits the work without a code change.
 //   • NOTICE — "No notice." Opening sends nothing; the requisition simply appears on her overview
 //     and in the requisition list, which is what `createRequisition` already does.
@@ -53,6 +53,7 @@ import { createRequisition, runRequisitionWorkflow } from "@/lib/recruitment/req
 import { getVacancyReport } from "@/lib/reports/vacancies";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 /** Statuses in which a requisition is still recruiting, or about to — a seat holding one is covered. */
 const ACTIVE_STATUSES = new Set(["req_draft", "req_open", "req_published", "req_on_hold"]);
@@ -449,7 +450,7 @@ export async function runRequisitionAutopilot(options: { dryRun?: boolean } = {}
 
   if (result.failed.length > 0) {
     throw new Error(
-      `Requisition autopilot: ${result.failed.length} change(s) failed — `
+      `Requisition autopilot: ${result.failed.length} ${plural(result.failed.length, "change")} failed — `
         + result.failed.map((entry) => `${entry.target}: ${entry.error}`).join("; ").slice(0, 600),
     );
   }

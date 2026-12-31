@@ -30,14 +30,14 @@ export type OffPlanAllowance = {
   /** The doctors already counted in the week: they stay open to him once `week` is full. */
   weekDoctors: string[];
   /**
-   * The customers that fall under a named exception (owner, 2026-10-17: Mostafa Mahmoud Mohamed Ali at مستشفي
+   * The customers that fall under a named exception (owner, 2026-10-17: CN-0001 at مستشفي
    * الجوي التخصصي) — the day and the week never block them and never count them. Absent means none.
    */
   exemptCustomerIds?: string[];
   /** The exception's own names, for the one sentence that tells him — "no daily or weekly limit at <venue>". */
   exemptLabels?: string[];
   /**
-   * A dated exception for the whole of the rep's out-of-plan visits (owner, 2026-10-26: Aya Mamdouh, a new hire,
+   * A dated exception for the whole of the rep's out-of-plan visits (owner, 2026-10-26: PD-0029, a new hire,
    * "no cap only during the first month then automatic return normal") — every customer is open, and `until`
    * is the last day it covers. Absent means none, and on the day after `until` it is absent by itself.
    */

@@ -627,7 +627,7 @@ export function LivePhotoCapture({
       (usedFix.accuracyMeters === null || (shutterFix.accuracy !== null && shutterFix.accuracy <= usedFix.accuracyMeters));
     // 🔴 OR the camera's reading arrived while the receiver was still COLD and the fresh one contradicts
     // it — two readings that cannot both be where the phone stood, of which the cold one is the network's
-    // first guess (photo-reading-rules.ts; Dr Tharwat Milad's signboard stamped 10 km off, 2026-10-20).
+    // first guess (photo-reading-rules.ts; Dr Raouf Halim's signboard stamped 10 km off, 2026-10-20).
     const shutterOverrules =
       hasPosition(shutterFix) &&
       !shutterIsSharper &&

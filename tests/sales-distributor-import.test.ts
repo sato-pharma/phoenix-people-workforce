@@ -10,6 +10,7 @@ import {
   filterMonthlyClosingMatrix,
   normalizeSourceOfSalesProductInput,
   parseDiscount,
+  uploaderLabel,
   validateDistributorSalesWorkbookBuffer,
   type SalesReferenceData,
 } from "../src/lib/sales/monthly-distributor-import.ts";
@@ -152,6 +153,12 @@ async function buildSatoWorkbookBuffer(rows: unknown[][]) {
 }
 
 export async function runSalesDistributorImportTests() {
+  // ── uploaderLabel: the uploads list names a person, and never prints a job's internal label ──
+  assert.equal(uploaderLabel("b-1", "Sample Person"), "Sample Person", "a known id is a name");
+  assert.equal(uploaderLabel("ZZ-0042", null), "ZZ-0042", "a person's id nobody holds now stays readable");
+  assert.equal(uploaderLabel("system", null), "System");
+  assert.equal(uploaderLabel("rerun-of-an-import-2026-08-26", null), "System", "a job's own label is not a person");
+
   // ── parseDiscount: clamp to [0,1] + out-of-range flag ──
   // The rate no longer multiplies anything — since 2026-09-07 a row is worth qty x factory price and
   // nothing else. The column is still parsed, still stored and still flagged when a sheet sends

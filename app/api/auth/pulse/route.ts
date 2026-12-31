@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { badgeCountsBrowserKey } from "@/lib/approvals-hub/badge-counts-cache";
 import { emptyBadgeCounts, loadBadgeCounts } from "@/lib/approvals-hub/badge-counts-payload";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { streamPulsePayload } from "@/lib/auth/pulse-response";
@@ -58,9 +59,10 @@ function flagged(request: Request, name: string): boolean {
  */
 async function badgesFor(access: AccessContext, startedAt: number) {
   try {
-    return await loadBadgeCounts(access, startedAt);
+    return { badges: await loadBadgeCounts(access, startedAt), viewer: badgeCountsBrowserKey(access) };
   } catch {
-    return emptyBadgeCounts();
+    // No viewer is named on the fallback, so the browser never keeps its zeros for the next page.
+    return { badges: emptyBadgeCounts(), viewer: null };
   }
 }
 
@@ -97,7 +99,11 @@ async function payloadFor(request: Request, access: AccessContext, startedAt: nu
     wantsNotices ? noticesFor(access) : Promise.resolve(null),
   ]);
   const payload: Record<string, unknown> = {};
-  if (badges) payload.badges = badges;
+  if (badges) {
+    payload.badges = badges.badges;
+    // Whose numbers these are, so the browser can show them at once on this person's next page only.
+    if (badges.viewer) payload.badgesViewer = badges.viewer;
+  }
   if (notices) payload.notices = notices;
   return payload;
 }

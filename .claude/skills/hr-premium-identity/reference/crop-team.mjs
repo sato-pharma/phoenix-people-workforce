@@ -17,25 +17,25 @@ const HEADROOM = 0.09;
 // [x0, y0, x1, y1] keeps the frame inside the real picture when the file has bars or borders.
 const photos = [
   ["anwar-fill.png", "anwar", 0.545, 0.06, 0.435],
-  ["maraghy.jpg", "maraghy", 0.53, 0.105, 0.73],
+  ["person-01.jpg", "person-01", 0.53, 0.105, 0.73],
   ["omar-studio.png", "omar", 0.5, 0.095, 0.61],
-  ["hossam.jpg", "hossam", 0.5, 0.13, 0.7],
-  ["sahar.jpg", "sahar", 0.54, 0.141, 0.415],
-  ["khaled.jpeg", "khaled", 0.49, 0.095, 0.415],
-  ["adel.jpg", "adel", 0.48, 0.158, 0.457],
-  ["yasmeena.jpg", "yasmeena", 0.35, 0.051, 0.249],
-  ["rasha.jpg", "rasha", 0.25, 0.069, 0.198],
-  ["magdy.jpg", "magdy", 0.44, 0.054, 0.35],
-  ["ali.jpg", "ali", 0.45, 0.04, 0.34],
-  ["amr.jpeg", "amr", 0.475, 0.05, 0.53],
-  ["sharaf.jpeg", "sharaf", 0.54, 0.11, 0.405],
-  ["samaa.jpeg", "samaa", 0.49, 0.08, 0.52],
-  ["ahmedamin.jpeg", "ahmedamin", 0.5, 0.11, 0.7],
-  ["mahmoud.jpg", "mahmoud", 0.48, 0.044, 0.34],
-  ["zain.jpeg", "zain", 0.55, 0.07, 0.36],
+  ["person-02.jpg", "person-02", 0.5, 0.13, 0.7],
+  ["person-03.jpg", "person-03", 0.54, 0.141, 0.415],
+  ["person-04.jpeg", "person-04", 0.49, 0.095, 0.415],
+  ["person-10.jpg", "person-10", 0.48, 0.158, 0.457],
+  ["person-11.jpg", "person-11", 0.35, 0.051, 0.249],
+  ["person-08.jpg", "person-08", 0.25, 0.069, 0.198],
+  ["person-05.jpg", "person-05", 0.44, 0.054, 0.35],
+  ["person-06.jpg", "person-06", 0.45, 0.04, 0.34],
+  ["person-07.jpeg", "person-07", 0.475, 0.05, 0.53],
+  ["person-09.jpeg", "person-09", 0.54, 0.11, 0.405],
+  ["person-13.jpeg", "person-13", 0.49, 0.08, 0.52],
+  ["person-14.jpeg", "person-14", 0.5, 0.11, 0.7],
+  ["person-15.jpg", "person-15", 0.48, 0.044, 0.34],
+  ["person-16.jpeg", "person-16", 0.55, 0.07, 0.36],
 ];
 
-// Dr Anwar's file is a round cut-out on white. Fill the white outside the circle by carrying the
+// The CEO's file is a round cut-out on white. Fill the white outside the circle by carrying the
 // blue backdrop at its rim outwards, so a rectangular frame has no white corners.
 {
   const { data, info } = await sharp(`${dir}/anwar.jpg`).rotate().removeAlpha().raw().toBuffer({ resolveWithObject: true });

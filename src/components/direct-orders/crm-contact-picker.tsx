@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { VenueContactOption } from "@/lib/direct-orders/venue-contact-options";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * Declare which CRM contact this venue IS, when registering it.
@@ -81,7 +82,7 @@ export function CrmContactPicker({
         .catch((error: unknown) => {
           if (seq !== requestSeq.current) return;
           setResults([]);
-          setSearchError(error instanceof Error ? error.message : "Could not search your CRM contacts.");
+          setSearchError(readFailureMessage(error, "Could not search your CRM contacts."));
         })
         .finally(() => {
           if (seq === requestSeq.current) setSearching(false);
@@ -128,7 +129,7 @@ export function CrmContactPicker({
             className={`${phxFieldClassName} mt-1`}
             disabled={disabled}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search your CRM contacts by name…"
+            placeholder="Search your CRM contacts by name"
             value={query}
           />
           {searching ? <p className="mt-0.5 text-phx-xs text-slate-400">Searching…</p> : null}

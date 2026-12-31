@@ -31,6 +31,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { secretFindings } from "../cloud-mirror/refresh.mjs";
 import { conflictsWithMain, foreignCommits, supersede } from "../lib/generated-pr.mjs";
 import { refuseUnknownFlags } from "../lib/refuse-arguments.mjs";
 
@@ -283,17 +284,18 @@ async function main() {
     return;
   }
 
-  // 🔴 THE BRANCH CARRIES THE CLOCK TIME, NOT ONLY THE DAY. It runs three times a day, and
-  // `git worktree add -b` fails outright on a branch that already exists — the local branch
-  // survives both the temporary worktree's removal and the PR's merge (GitHub deletes only the
-  // remote one). A day-only name broke every second run of a day that filed a note twice.
+  // 🔴 THE BRANCH CARRIES THE CLOCK TIME, NOT ONLY THE DAY. It runs three times a day, and a
+  // day-only name broke every second run of a day that filed a note twice. Since 23 Dec 2026 the
+  // worktree is DETACHED and the commit goes out as `HEAD:refs/heads/<branch>`: `worktree add -b`
+  // left a local branch behind on every run (89 of them in the primary), which outlived both the
+  // temporary worktree and the PR's merge.
   const now = new Date();
   const day = now.toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
   const clock = now.toLocaleTimeString("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const stamp = `${day}-${clock.replace(":", "")}`;
   const branch = `codex/memory-fold-${stamp}`;
   const wt = path.join(path.dirname(REPO), `_wt-memory-fold-${stamp}`);
-  git(["worktree", "add", "-q", "-b", branch, wt, "origin/main"]);
+  git(["worktree", "add", "-q", "--detach", wt, "origin/main"]);
   try {
     const assignments = { ...onMain };
     for (const f of filed) assignments[f.slug] = f.module;
@@ -321,6 +323,14 @@ async function main() {
         say(`closed #${openFold.number} — main already holds all of it`);
       }
       return;
+    }
+    // 🔴 THE STAGED TEXT IS SCANNED BEFORE IT CAN REACH A PUBLIC BRANCH (23 Dec 2026). This job commits
+    // and pushes from node, so the push guard's gitleaks (bash-guard C12 reads BASH commands) never sees
+    // it, and until this date nothing else did: a memory note quoting a key went to GitHub with the next
+    // fold. The same check the nightly mirror refresh runs on its own staged text.
+    const leaked = secretFindings(git(["diff", "--cached", "--unified=0", "--no-color"], wt));
+    if (leaked.length) {
+      throw new Error(`REFUSED — the fold carries ${leaked.join(" and ")}; nothing is pushed. Redact the note on the laptop, then run the fold again`);
     }
     if (!APPLY) {
       say(`dry run — ${changed.length} mirror file(s) have drifted from the laptop's notes; re-run with --apply to open the PR`);
@@ -383,7 +393,7 @@ async function main() {
       say(`rebuilt #${openFold.number} on today's main`);
       return;
     }
-    await withRetry("git push", () => git(["push", "-q", "-u", "origin", branch], wt));
+    await withRetry("git push", () => git(["push", "-q", "origin", `HEAD:refs/heads/${branch}`], wt));
     let url;
     try {
       url = await withRetry("gh pr create", () => execFileSync("gh", ["pr", "create", "--title", title, "--body", body, "--head", branch, "--base", "main"], { cwd: wt, encoding: "utf8" }).trim());

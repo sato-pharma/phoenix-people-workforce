@@ -121,7 +121,7 @@ export function runMonthlyClosingComparisonTests() {
 
   // coverage — reach vs master totals.
   const cov = coverage(rollup, 4, 10);
-  assert.equal(cov.find((c) => c.distributorName === "overseas")?.areasReached, 2);
+  assert.equal(cov.find((c) => c.distributorName === "Pharma Overseas")?.areasReached, 2);
 
   // insights — deterministic, non-empty for this data.
   const insights = buildInsights({

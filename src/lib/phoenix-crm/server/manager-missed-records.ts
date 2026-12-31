@@ -29,7 +29,7 @@
 import { conflictError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { fieldWeekStart } from "@/lib/phoenix-crm/calendar";
 import { cairoOffsetMinutes } from "@/lib/format/cairo-zone";
-import { singleVisitHalfOfHour, vacantVisitPlaceError } from "@/lib/phoenix-crm/manager-plan-rules";
+import { holdsPlannedDoctors, isClientRefCollision, singleVisitHalfOfHour, vacantVisitPlaceError } from "@/lib/phoenix-crm/manager-plan-rules";
 import { isMissedRecordDay, missedVisitInstant, parseMissedActivity, parseMissedManagerVisit } from "@/lib/phoenix-crm/missed-records";
 import { isPharmacyListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { personKey, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
@@ -38,11 +38,11 @@ import { canEnterMissedRecords, recordsOwnDayOn, type PhoenixCrmViewer } from "@
 import { loadDayActivityOn, mapDayActivityRow, type DayActivityRow } from "@/lib/phoenix-crm/server/day-activities";
 import { callPhoenixCrm, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { resolveManagerDaySubject, type ManagerDaySubject } from "@/lib/phoenix-crm/server/manager-day-detail";
-import { isVacantTerritory, loadManagerCustomerRow, loadManagerCustomers } from "@/lib/phoenix-crm/server/manager-customers";
+import { isVacantOwnListArea, isVacantTerritory, loadManagerCustomerRow, loadManagerCustomers } from "@/lib/phoenix-crm/server/manager-customers";
 import { managerPlanWriterFor } from "@/lib/phoenix-crm/server/manager-plan-reach";
 import { loadManagerSlotCustomers, loadManagerSlotRows } from "@/lib/phoenix-crm/server/manager-plan-rows";
 import { managerWriterReach } from "@/lib/phoenix-crm/server/manager-plan-writers";
-import { loadCompanionOffers, loadManagerVisits, MANAGER_VISIT_COMPANIONS_MAX, writerProductNames, type ManagerCompanionOffer } from "@/lib/phoenix-crm/server/manager-visits";
+import { loadCompanionOffers, loadManagerVisits, MANAGER_VISIT_COMPANIONS_MAX, writeCompanionsLeftOut, writerProductNames, type ManagerCompanionOffer } from "@/lib/phoenix-crm/server/manager-visits";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import type { ManagerPlanWriter } from "@/lib/phoenix-crm/manager-plan-rules";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
@@ -115,7 +115,11 @@ async function missedManager(viewer: PhoenixCrmViewer, rawKey: unknown): Promise
   return { subject, writer, daySeat };
 }
 
-/** The single-visit half-days of HIS plan on that day, by the customer each holds. */
+/**
+ * The half-days of HIS plan on that day that hold planned doctors, by the customer each holds: a single visit or
+ * With my manager (`holdsPlannedDoctors`, the one rule his own log reads), so a visit entered for him files on
+ * the same half-day as one he logged himself and spends none of his free single-visit half-days.
+ */
 async function plannedSlotsOn(managerHrId: string, date: string): Promise<Map<string, { slotId: string; half: "AM" | "PM" }>> {
   const out = new Map<string, { slotId: string; half: "AM" | "PM" }>();
   const plans = await fetchAllRowsKeyset<Row>(
@@ -123,7 +127,7 @@ async function plannedSlotsOn(managerHrId: string, date: string): Promise<Map<st
     { cursorColumn: "id", cursorOf: (row) => String(row.id) },
   );
   if (plans.length === 0) return out;
-  const slots = (await loadManagerSlotRows(plans.map((plan) => String(plan.id)))).filter((slot) => slot.date === date && slot.kind === "single_visit");
+  const slots = (await loadManagerSlotRows(plans.map((plan) => String(plan.id)))).filter((slot) => slot.date === date && holdsPlannedDoctors(slot.kind));
   if (slots.length === 0) return out;
   const halfOf = new Map(slots.map((slot) => [slot.slotId, slot.half]));
   for (const held of await loadManagerSlotCustomers(slots.map((slot) => slot.slotId))) {
@@ -162,7 +166,7 @@ export async function loadManagerMissedRecordForm(
   const [names, products, activity] = await Promise.all([
     loadPeopleNames([subject.hrId, ...reach.map((seat) => seat.occupantHrId)]),
     writerProductNames(viewer, writer),
-    daySeat ? loadDayActivityOn(daySeat.seatId, false, date) : Promise.resolve(null),
+    daySeat ? loadDayActivityOn(daySeat, false, date, subject.hrId) : Promise.resolve(null),
   ]);
 
   const lists: ManagerMissedRecordList[] = [
@@ -190,7 +194,7 @@ export async function loadManagerMissedRecordForm(
           speciality: customer.speciality,
           planned: slots.has(`m:${customer.id}`),
           visited: visited.has(`m:${customer.id}`),
-          vacant: isVacantTerritory(viewer.org.seats.get(customer.areaSeatId ?? "")),
+          vacant: isVacantOwnListArea(reach, viewer.org.seats.get(customer.areaSeatId ?? "")),
           knownAddress: customer.address,
         }));
     } else {
@@ -252,25 +256,6 @@ function missedCompanionsOf(value: unknown, offers: ReadonlyArray<ManagerCompani
   return out;
 }
 
-/**
- * 🔴 A SAVE CUT OFF BETWEEN THE VISIT AND WHO WENT ON IT IS COMPLETED BY ITS RETRY. The retry finds the visit by its
- * client reference and is answered "duplicate"; until 8 Dec 2026 it wrote nothing more, so the visit stayed credited
- * to the manager alone. Who went with him is written only where the visit holds NOBODY yet — a retry of a whole save
- * adds nothing, and never a second copy. Answers whether it wrote them.
- */
-export async function writeCompanionsLeftOut(visitId: string, companions: ReadonlyArray<Pick<ManagerCompanionOffer, "hrId" | "side">>): Promise<boolean> {
-  if (!visitId || companions.length === 0) return false;
-  const { data: held, error: readError } = await getSupabaseAdmin().from("phoenix_crm_visit_companions").select("hr_id").eq("manager_visit_id", visitId).limit(1);
-  if (readError) throw readError;
-  if ((held ?? []).length > 0) return false;
-  const { error } = await getSupabaseAdmin()
-    .from("phoenix_crm_visit_companions")
-    .insert(companions.map((companion, position) => ({ manager_visit_id: visitId, hr_id: companion.hrId, side: companion.side, position })));
-  // Another retry wrote them in the same moment (one person once per visit): they are there, which is all this asks.
-  if (error && (error as { code?: unknown }).code !== "23505") throw error;
-  return !error;
-}
-
 /** POST: one single visit of his own that he missed logging. */
 export async function enterManagerMissedVisit(viewer: PhoenixCrmViewer, raw: unknown): Promise<EnteredManagerMissedVisit> {
   const body = record(raw);
@@ -309,7 +294,7 @@ export async function enterManagerMissedVisit(viewer: PhoenixCrmViewer, raw: unk
     customerName = own.name;
   }
   const customerSeat = customerSeatId ? viewer.org.seats.get(customerSeatId) : undefined;
-  const vacant = customerSeatId !== null && isVacantTerritory(customerSeat);
+  const vacant = entry.customerId ? isVacantTerritory(customerSeat) : isVacantOwnListArea(reach, customerSeat);
   const placeError = vacantVisitPlaceError({ vacant, address: entry.address, captured: false });
   if (placeError) throw validationError(placeError);
 
@@ -341,6 +326,9 @@ export async function enterManagerMissedVisit(viewer: PhoenixCrmViewer, raw: unk
       client_ref: entry.clientRef,
       // Somebody other than the manager: that is the "Entered by the Super Admin" mark.
       entered_by_hr_id: viewer.hrId,
+      // Who went with him was answered on this entry, even as nobody (`logManagerVisit` keeps the same mark). An entry that
+      // names nobody never falls back to the people the half-day planned: nobody was asked (`ownVisitCompany`).
+      companions_answered: Array.isArray(body.companionHrIds),
       is_test: false,
     })
     .select("id")
@@ -348,9 +336,11 @@ export async function enterManagerMissedVisit(viewer: PhoenixCrmViewer, raw: unk
   if (error) {
     if ((error as { code?: unknown }).code !== "23505") throw error;
     const again = await fetchAllRowsKeyset<Row>(
-      () => getSupabaseAdmin().from("phoenix_crm_manager_visits").select("id").eq("client_ref", entry.clientRef),
+      // THIS manager's row only: the same client ref on another person's visit is not this record already saved.
+      () => getSupabaseAdmin().from("phoenix_crm_manager_visits").select("id").eq("client_ref", entry.clientRef).eq("manager_hr_id", subject.hrId).eq("is_test", false),
       { cursorColumn: "id", cursorOf: (row) => String(row.id) },
     );
+    if (again.length === 0 && isClientRefCollision(error)) throw conflictError("This record could not be saved. Reload the page and enter it again.");
     if (again.length === 0) throw conflictError("This manager already has a visit to this customer on that day.", "already_visited");
     await writeCompanionsLeftOut(String(again[0]!.id ?? ""), companions);
     return { customerName, planned: slot !== null, duplicate: true };
@@ -380,12 +370,14 @@ export async function enterManagerMissedActivity(viewer: PhoenixCrmViewer, raw: 
 
   // 🔴 His own record stays his: the Super Admin fills a day he left empty, and changes or clears only what
   // he entered himself.
-  const existing = await loadDayActivityOn(daySeat.seatId, false, entry.activityDate);
+  const existing = await loadDayActivityOn(daySeat, false, entry.activityDate, subject.hrId);
   if (existing && !existing.enteredByAdmin) throw conflictError("The manager recorded this day, so it stays as recorded.", "manager_recorded_day");
+  // Correcting an entry keeps the person it was entered for.
+  const personHrId = existing?.repHrId ?? subject.hrId;
 
   if (entry.clear) {
     await callPhoenixCrm("phoenix_crm_save_day_activity", {
-      p: { actor_hr_id: viewer.hrId, activity_date: entry.activityDate, is_test: false, seat_id: daySeat.seatId },
+      p: { actor_hr_id: viewer.hrId, activity_date: entry.activityDate, is_test: false, rep_hr_id: personHrId, seat_id: daySeat.seatId },
     });
     return { cleared: true, activity: null };
   }
@@ -398,12 +390,12 @@ export async function enterManagerMissedActivity(viewer: PhoenixCrmViewer, raw: 
       is_test: false,
       line_code: daySeat.lineCode,
       note: entry.draft.note,
-      rep_hr_id: subject.hrId,
+      rep_hr_id: personHrId,
       seat_id: daySeat.seatId,
     },
   });
-  const activity = mapDayActivityRow({ ...saved, entered_by_hr_id: viewer.hrId, rep_hr_id: subject.hrId });
-  return { cleared: false, activity: activity ?? (await loadDayActivityOn(daySeat.seatId, false, entry.activityDate)) };
+  const activity = mapDayActivityRow({ ...saved, entered_by_hr_id: viewer.hrId, rep_hr_id: personHrId });
+  return { cleared: false, activity: activity ?? (await loadDayActivityOn(daySeat, false, entry.activityDate, personHrId)) };
 }
 
 // ── The lists a calendar review request is matched against (owner, 5 Dec 2026) ──────────────────
@@ -490,7 +482,7 @@ export async function loadManagerNamedVisitList(viewer: PhoenixCrmViewer, manage
         tier: 0 as const,
         visited: visited.has(`m:${customer.id}`),
         planned: slots.has(`m:${customer.id}`),
-        vacant: isVacantTerritory(viewer.org.seats.get(customer.areaSeatId ?? "")),
+        vacant: isVacantOwnListArea(reach, viewer.org.seats.get(customer.areaSeatId ?? "")),
         knownAddress: customer.address,
       })),
     ...reached.map((row) => {

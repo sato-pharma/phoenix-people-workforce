@@ -9,7 +9,9 @@ import { Button } from "@/components/ui/button";
 import { CheckTile } from "@/components/ui/form-kit";
 import { Input } from "@/components/ui/input";
 import { CrmCard, CrmCardsOnPhone, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { TableRowDetail, rowDetailToggleProps } from "@/components/ui/table-row-detail";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { useDialogA11y } from "@/components/ui/use-dialog-a11y";
 import { PharmacyLicenseEvidence } from "@/components/venues/pharmacy-license-evidence";
 import type {
@@ -25,6 +27,8 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 // This component is intentionally standalone. It shares no state, props, or rendering with the
 // Customer Validation workspace (`marketing-validation-workspace.tsx`) and talks only to the
@@ -155,7 +159,7 @@ export function CustomerPharmacyMappingWorkspace() {
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Failed to load customer pharmacy mapping.");
+        setError(readFailureMessage(err, "Failed to load customer pharmacy mapping."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -191,6 +195,9 @@ export function CustomerPharmacyMappingWorkspace() {
     });
   }, [readiness.rows, search, bucketFilter, typeFilter, linkFlagFilter]);
 
+  // A decision reloads the list; it stays on the page it was made on.
+  const [paged, markTop] = usePagedList(filteredRows, 50, [search, bucketFilter, typeFilter, linkFlagFilter].join("|"));
+
   function toggleExpanded(customerId: string) {
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -217,7 +224,7 @@ export function CustomerPharmacyMappingWorkspace() {
   }
 
   if (loading) {
-    return <p className="text-sm font-medium text-slate-500">Loading customer pharmacy mapping…</p>;
+    return <LoadingLine className="text-sm font-medium text-slate-500">Loading customer pharmacy mapping…</LoadingLine>;
   }
 
   if (error) {
@@ -268,7 +275,7 @@ export function CustomerPharmacyMappingWorkspace() {
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search customer name or code…"
+            placeholder="Search customer name or code"
             aria-label="Search customer name or code"
           />
         </div>
@@ -277,7 +284,7 @@ export function CustomerPharmacyMappingWorkspace() {
             value={bucketFilter}
             onChange={(event) => setBucketFilter(event.target.value as BucketFilter)}
             aria-label="Filter by readiness bucket"
-            className={phxSelectClassName}
+            className={cn(phxSelectClassName, "sm:w-auto")}
           >
             <option value="all">All readiness</option>
             <option value="ready">Ready</option>
@@ -288,7 +295,7 @@ export function CustomerPharmacyMappingWorkspace() {
             value={typeFilter}
             onChange={(event) => setTypeFilter(event.target.value as TypeFilter)}
             aria-label="Filter by customer type"
-            className={phxSelectClassName}
+            className={cn(phxSelectClassName, "sm:w-auto")}
           >
             <option value="all">All types</option>
             {CUSTOMER_TYPES.map((type) => (
@@ -301,7 +308,7 @@ export function CustomerPharmacyMappingWorkspace() {
             value={linkFlagFilter}
             onChange={(event) => setLinkFlagFilter(event.target.value as LinkFlagFilter)}
             aria-label="Filter by link flags"
-            className={phxSelectClassName}
+            className={cn(phxSelectClassName, "sm:w-auto")}
           >
             <option value="all">All links</option>
             <option value="inferred">Inferred historical links</option>
@@ -310,7 +317,7 @@ export function CustomerPharmacyMappingWorkspace() {
         </div>
       </div>
 
-      <p className="text-xs font-medium text-slate-500">
+      <p className="scroll-mt-24 text-xs font-medium text-slate-500" ref={markTop}>
         Showing {filteredRows.length} of {summary.total} customers
         {summary.inferredCustomers > 0 ? ` · ${summary.inferredCustomers} with inferred historical links` : ""}
       </p>
@@ -321,7 +328,7 @@ export function CustomerPharmacyMappingWorkspace() {
         </p>
       ) : (
         <>
-          <CrmTable columns={["26%", "17%", "17%", "9%", "9%", "8%", "14%"]}>
+          <CrmTable columns={["21%", "16%", "16.5%", "13%", "11%", "8.5%", "14%"]}>
             <thead>
               <tr className="bg-slate-900 text-left text-phx-xs font-bold uppercase tracking-[0.1em] text-white">
                 <th className="px-3 py-2.5">Customer</th>
@@ -334,7 +341,7 @@ export function CustomerPharmacyMappingWorkspace() {
               </tr>
             </thead>
             <tbody>
-              {filteredRows.map((row) => (
+              {paged.rows.map((row) => (
                 <CustomerRow
                   key={row.customerId}
                   row={row}
@@ -346,7 +353,7 @@ export function CustomerPharmacyMappingWorkspace() {
             </tbody>
           </CrmTable>
           <CrmCardsOnPhone>
-            {filteredRows.map((row) => (
+            {paged.rows.map((row) => (
               <CustomerCard
                 key={row.customerId}
                 row={row}
@@ -356,6 +363,7 @@ export function CustomerPharmacyMappingWorkspace() {
               />
             ))}
           </CrmCardsOnPhone>
+          <PaginationControls {...paged.controls} />
         </>
       )}
 
@@ -627,7 +635,7 @@ function LinkDecisionDialog({ target, onClose, onDecided }: LinkDecisionDialogPr
       }
       onDecided();
     } catch (err) {
-      setRequestError(err instanceof Error ? err.message : "Failed to record the decision.");
+      setRequestError(saveFailureMessage(err, "Failed to record the decision."));
     } finally {
       setSubmitting(false);
     }

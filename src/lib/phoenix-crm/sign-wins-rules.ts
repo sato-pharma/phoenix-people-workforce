@@ -142,7 +142,7 @@ const places = (count: number) => `${count} ${count === 1 ? "place" : "places"}`
 /** What the page says about the rule, in one or two sentences. Never a count it cannot stand behind. */
 export function signWinsSentence(state: SignWinsSwitch): string {
   if (!state.on) {
-    return `The system has stopped approving by itself: you took back ${state.takeBacks} of the ${places(state.approvals)} it approved in the last ${SIGN_WINS_WINDOW_DAYS} days, which is more than 1 in ${SIGN_WINS_TAKE_BACK_ONE_IN}. Every such place waits for you until those take-backs are older than ${SIGN_WINS_WINDOW_DAYS} days.`;
+    return `The system has stopped approving by itself: you took back ${state.takeBacks} of the ${places(state.approvals)} it approved in the last ${SIGN_WINS_WINDOW_DAYS} days, which is more than 1 in ${SIGN_WINS_TAKE_BACK_ONE_IN}. Every such place waits for you until the approvals you took back are older than ${SIGN_WINS_WINDOW_DAYS} days.`;
   }
   if (state.approvals === 0) {
     return `The system approves a place by itself when only the Google check held it and the sign in the photo names the customer. It has approved none in the last ${SIGN_WINS_WINDOW_DAYS} days.`;

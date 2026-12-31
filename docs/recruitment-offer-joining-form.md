@@ -56,7 +56,7 @@ that sat between the last two was retired on 2026-11-07 with the vendor CRM.)
 ## Who is told when an offer is accepted
 
 Owner, 2026-10-09: *"send the notification to SFE and HR and manager and manager of manager"*, his
-example being "Omar Arwa (Sohag 1) accepted the offer. Hire date: 11-1-2026."
+example being "<Name> (Sohag 1) accepted the offer. Hire date: 11-1-2026."
 
 - HR (the `accepted_offer_alert` audience — Super Admin, HR Operations and, since 2026-10-16, the
   Talent Acquisition seat `HR Resourcing`, by default) keeps the fuller

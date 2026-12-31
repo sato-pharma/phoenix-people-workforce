@@ -27,7 +27,7 @@ export type PrivateCalendarPickerStatus = "working" | "left" | "all";
  * Who the admin desk's picker lists for each Status choice. `rows` MUST be the directory read WITH
  * inactive people (`getEmployeeDirectoryRows({ includeInactive: true })`).
  *
- * 🔴 WHY (owner, 2026-11-24: "I CANNOT FIND ESRAA AWAD PRIVATE CALENDAR"). The page read
+ * 🔴 WHY (owner, 2026-11-24: "I CANNOT FIND PD-0017 PRIVATE CALENDAR"). The page read
  * `getEmployeeDirectory()`, whose `employees` are ACTIVE ONLY, so "Left the company" listed
  * "0 employees found of 0" and "Everyone, leavers included" listed the 130 active people and no
  * leaver — the picker could never offer the leaver whose calendar `privateCalendarRosterForRequest`

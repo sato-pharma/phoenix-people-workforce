@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { heardWithin, useSilentFix, type SilentFixReader } from "../src/components/phoenix-crm/use-silent-fix.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 import {
@@ -12,6 +16,7 @@ import {
   canStartDay,
   DAY_START_BUTTON_LABEL,
   DAY_START_BUTTON_NOTE,
+  DAY_START_FIX_WITHIN_MS,
   DAY_START_LOCATION_NOTE,
   DAY_START_READ_LABEL,
   dayStartReadLine,
@@ -51,6 +56,8 @@ import { dayStartDeliveries } from "../src/lib/phoenix-crm/server/notifications.
  *       never required and never blocks a visit, so an "it was not confirmed" sentence would put a
  *       flag on every row before the first press of the morning — and on every day that passed before
  *       the button existed.
+ *   (g) THE PLACE IS WHERE HE IS NOW (owner, 31 Dec 2026: "fix the old location on I started working"). The day
+ *       screen can stay open on a sleeping phone until the next morning, holding the last position it was given.
  */
 
 const ROOT = new URL("../", import.meta.url);
@@ -86,7 +93,7 @@ const REPA = seat({ seatId: "SEAT-PED-REP-D21", tier: "REP", path: [...ADM.path,
 const org = buildOrgIndex([CEO, NSM, DM1, REP1, DMV, REPV, ADM, REPA]);
 const SFE = ["B-150", "B-151"];
 const NAMES = new Map([
-  ["B-7", "Aya Ibrahim"],
+  ["B-7", "Amir Ismaiel"],
   ["B-80", "Nour Hassan"],
   ["B-1", "Omar Sabry"],
 ]);
@@ -107,7 +114,95 @@ function notice(repSeat: OrgSeat, repHrId: string, plannedAmMinute: number | nul
   };
 }
 
-export function runPhoenixCrmDayStartTests(): void {
+const MINUTE = 60_000;
+const LAST_NIGHT = { lat: 30.05, lon: 31.25 };
+const THIS_MORNING = { lat: 30.56, lon: 31.02 };
+
+/** The real reader of the real screen, over a phone whose every answer is ours to give. */
+async function withReader(run: (phone: { read: SilentFixReader; answer: (point: { lat: number; lon: number }, accuracy?: number) => void; refuse: () => void; pass: (ms: number) => void; watches: () => number }) => Promise<void>): Promise<void> {
+  const saved = (["navigator", "window"] as const).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
+  const realNow = Date.now;
+  let now = Date.parse("2026-12-30T21:00:00.000Z");
+  let watches = 0;
+  let live: { ok: (position: unknown) => void; bad: (error: unknown) => void } | null = null;
+  const geolocation = {
+    clearWatch: () => void (live = null),
+    watchPosition: (ok: (position: unknown) => void, bad: (error: unknown) => void) => {
+      live = { ok, bad };
+      return (watches += 1);
+    },
+  };
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { geolocation } });
+  // Eight seconds of waiting are eight thousandths of one here.
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { clearTimeout, setTimeout: (done: () => void, ms: number) => setTimeout(done, ms / 1_000) } });
+  Date.now = () => now;
+  let read: SilentFixReader | null = null;
+  try {
+    renderToStaticMarkup(createElement(function Screen() {
+      read = useSilentFix();
+      return null;
+    }));
+    await run({
+      answer: (point, accuracy = 8) => live?.ok({ coords: { accuracy, latitude: point.lat, longitude: point.lon }, timestamp: now }),
+      pass: (ms) => void (now += ms),
+      read: read!,
+      refuse: () => live?.bad({ PERMISSION_DENIED: 1, code: 1 }),
+      watches: () => watches,
+    });
+  } finally {
+    Date.now = realNow;
+    for (const [name, was] of saved) {
+      if (was) Object.defineProperty(globalThis, name, was);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+  }
+}
+
+/** (g) The place is where he is now. */
+async function runFreshPlace(): Promise<void> {
+  const placeOf = (fix: { lat: number; lon: number } | null) => fix && { lat: fix.lat, lon: fix.lon };
+
+  await withReader(async (phone) => {
+    const lastNight = phone.read(8_000);
+    phone.answer(LAST_NIGHT);
+    assert.deepEqual(placeOf(await lastNight), LAST_NIGHT);
+    phone.pass(30_000);
+    assert.deepEqual(placeOf(await phone.read(8_000, MINUTE)), LAST_NIGHT, "one half a minute old is his place now, and he waits for nothing");
+    assert.equal(phone.watches(), 1);
+
+    // The phone sleeps, and the same screen is opened the next morning.
+    phone.pass(11 * 60 * MINUTE);
+    const pressed = phone.read(8_000, MINUTE);
+    assert.equal(phone.watches(), 2, "the phone is asked again from the start");
+    phone.answer(THIS_MORNING, 25);
+    assert.deepEqual(placeOf(await pressed), THIS_MORNING, "🔴 this morning's place, though last night's was the sharper reading");
+  });
+
+  // Nothing new in time: the old one is never taken for new, and he is told the truth about why.
+  await withReader(async (phone) => {
+    const first = phone.read(8_000);
+    phone.answer(LAST_NIGHT);
+    await first;
+    phone.pass(11 * 60 * MINUTE);
+    const slow = await phone.read(8_000, MINUTE);
+    assert.ok(slow && !heardWithin(slow, MINUTE), "🔴 the button can tell it is old");
+    const refused = phone.read(8_000, MINUTE);
+    phone.refuse();
+    assert.equal(await refused, null, "and a location switched off is still that, whatever the screen remembers");
+
+    // 🔴 A visit asks for no such thing: its reader answers as it always did, and can lose him nothing.
+    assert.deepEqual(placeOf(await phone.read(8_000)), LAST_NIGHT);
+  });
+
+  assert.equal(DAY_START_FIX_WITHIN_MS, MINUTE);
+  const button = source("src/components/phoenix-crm/day-start-button.tsx");
+  assert.match(button, /await readFix\(SILENT_FIX_WAIT_MS, DAY_START_FIX_WITHIN_MS\);\s*if \(!fix \|\| !heardWithin\(fix, DAY_START_FIX_WITHIN_MS\)\) \{\s*setProblem\(fix \? NO_NEW_FIX_FOR_A_DAY_START : NO_FIX_FOR_A_DAY_START\);\s*setSaving\(false\);\s*return;/);
+  assert.match(source("src/components/phoenix-crm/visit-log-form.tsx"), /\(await readFix\(\)\) \?\?/, "Log visit still asks for nothing newer");
+}
+
+export async function runPhoenixCrmDayStartTests(): Promise<void> {
+  await runFreshPlace();
+
   // ── (a) When the button exists ─────────────────────────────────────────────────────────────────
   {
     const base = { viewerIsRep: true, isToday: true, amVisits: 0, alreadyStarted: false };
@@ -185,8 +280,8 @@ export function runPhoenixCrmDayStartTests(): void {
   // ── The words the managers read ────────────────────────────────────────────────────────────────
   {
     const [dm] = dayStartDeliveries(notice(REP1, "B-7"), NAMES, SFE);
-    assert.match(dm.title, /^Started working: Aya Ibrahim$/, "the title names the person, never an id");
-    assert.match(dm.message, /Aya Ibrahim confirmed they started working at .+ \(Cairo\)/, "the time, in Cairo");
+    assert.match(dm.title, /^Started working: Amir Ismaiel$/, "the title names the person, never an id");
+    assert.match(dm.message, /Amir Ismaiel confirmed they started working at .+ \(Cairo\)/, "the time, in Cairo");
     assert.match(dm.message, /Their plan said they would start the morning at 08:00\./, "and what his plan said, so the manager reads planned against actual");
     assert.match(dm.message, /google\.com\/maps\/search\/\?api=1&query=30\.7865,31\.0004/, "and where he was — the owner's ruling that the location travels");
 

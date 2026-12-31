@@ -438,8 +438,19 @@ export async function runRepsWeeklyPlansTests() {
   // ---------------------------------------------------------------------------------------------
   {
     const pages = [
-      { path: "app/(admin)/admin/reps-list/page.tsx", what: "the admin door" },
-      { path: "app/employee-portals/reps-list/page.tsx", what: "the PORTAL door — the only one a district manager has" },
+      {
+        gate: "canAccessPlanVerification(access)",
+        path: "app/(admin)/admin/reps-list/page.tsx",
+        scope: "getPlanVerificationScope(access)",
+        what: "the admin door",
+      },
+      {
+        // The verifiers plus the read-only Training Manager (owner, 2026-12-30).
+        gate: "canReadRepsWeeklyPlans(access)",
+        path: "app/employee-portals/reps-list/page.tsx",
+        scope: "getRepsWeeklyPlansScope(access)",
+        what: "the PORTAL door — the only one a district manager has",
+      },
     ];
 
     for (const page of pages) {
@@ -450,7 +461,7 @@ export async function runRepsWeeklyPlansTests() {
         `${page.what} must render the plans tab at all`,
       );
       assert.ok(
-        source.includes("canAccessPlanVerification(access)") && source.includes('canAccess(access, "crm_plans", "read")'),
+        source.includes(page.gate) && source.includes('canAccess(access, "crm_plans", "read")'),
         `${page.what} must gate the plans tab on the PLAN role list and crm_plans:read — Reps List admits National Sales Manager and SFE Manager, and plan verification deliberately admits neither`,
       );
       assert.ok(
@@ -458,7 +469,7 @@ export async function runRepsWeeklyPlansTests() {
         `${page.what} must read Phoenix CRM's approve separately from read: more seats may read a plan than may approve one, and the decide route asks that same grant`,
       );
       assert.ok(
-        source.includes("getPlanVerificationScope(access)"),
+        source.includes(page.scope),
         `${page.what} must build the plans tab from the PLAN scope`,
       );
       assert.ok(

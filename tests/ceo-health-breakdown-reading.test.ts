@@ -49,11 +49,20 @@ export async function runCeoHealthBreakdownReadingTests() {
     assert.doesNotMatch(source, /\(value as number\) \/ target/, "the breakdown does not divide the rate by its goal for the printed figure");
   }
 
-  // ── The Share column is wide enough for its header on a phone ──────────────
+  // ── Every heading has room for its longest word, in a phone card and in a wide one ──
+  // At 375px (25 Dec 2026) the value column was 57px and "Amount (EGP)" broke over three lines, so in
+  // a narrow table Share is said under the value and its column is gone.
   {
     const source = stripComments(readFileSync("src/components/admin/ceo-top-movers-table.tsx", "utf8"));
-    const cols = [...source.matchAll(/<col className="w-\[(\d+)%\]" \/>/g)].map((match) => Number(match[1]));
-    assert.deepEqual(cols, [10, 46, 22, 22], "#, label, value and Share columns: Share holds its 56px header at 375px");
-    assert.equal(cols.reduce((sum, width) => sum + width, 0), 100, "the columns add to the table's full width");
+    const cols = [...source.matchAll(/<col className="([^"]+)" \/>/g)].map((match) => match[1]);
+    const narrow = cols.map((name) => (/(?:^|\s)hidden(?=\s|$)/.test(name) ? 0 : Number(/(?:^|\s)w-\[(\d+)%\]/.exec(name)?.[1])));
+    const wide = cols.map((name) => Number(/@md:w-\[(\d+)%\]/.exec(name)?.[1]));
+    assert.deepEqual(narrow, [11, 49, 40, 0], "#, label and value in a narrow table: 40% of a 261px card holds AMOUNT and its arrow");
+    assert.deepEqual(wide, [10, 46, 22, 22], "#, label, value and Share in a wide one: Share holds its 56px header");
+    for (const widths of [narrow, wide]) {
+      assert.equal(widths.reduce((sum, width) => sum + width, 0), 100, "the columns add to the table's full width");
+    }
+    assert.match(source, /<div className="@container">\s*<table/, "the table's own width decides, not the screen's");
+    assert.match(source, /@md:hidden">\{sharePct\(row\.value\)\} share</, "a narrow table still says each row's share, under its value");
   }
 }

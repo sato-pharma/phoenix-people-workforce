@@ -53,6 +53,8 @@ import {
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-detail";
 import { humanizeCode } from "@/lib/format/code-label";
+import { plural } from "@/lib/format/plural";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 
 function formatEGP(value: number) {
@@ -170,9 +172,12 @@ function expenseColumnLabel(key: ExpenseReviewColumnKey) {
 // Columns menu shows and hides. The HR ID is deliberately in none of them — a person is told
 // apart by name, never by id; a row with no HR id still says so in its Employee cell and in the
 // Validation line. `weight` is the group's share before the table is normalised to 100%.
+// The weights are sized word by word (25 Dec 2026): with the default columns showing, the table is
+// 864px on a laptop at 100% zoom, and each share holds its longest heading ("Destination",
+// "Allowance", "Workload") and its longest value whole. The dates share the expense type's column,
+// which is what made the room.
 type ExpenseReviewGroupKey =
   | "amounts"
-  | "dates"
   | "description"
   | "hrNotes"
   | "ref"
@@ -190,35 +195,34 @@ type ExpenseReviewGroup = {
 };
 
 const expenseReviewGroups: ExpenseReviewGroup[] = [
-  { key: "ref", label: "Check, source row & trip", members: ["validation", "row", "tripId"], weight: 8 },
-  { key: "type", label: "Expense & trip type", members: ["requestType", "tripType"], weight: 8 },
-  { key: "dates", label: "Start & end date", members: ["date", "toDate"], weight: 8 },
-  { key: "route", label: "From, to & destination", members: ["from", "to", "location"], weight: 14 },
-  { key: "transport", label: "Transport & KM", members: ["transportationType", "km"], weight: 7 },
-  { key: "amounts", label: "Amounts", members: ["travelCost", "meetingAmount", "allowance", "total"], weight: 11 },
-  { key: "workload", label: "Declared workload", members: ["amWorkload", "pmWorkload"], weight: 8 },
+  { key: "ref", label: "Check, source row & trip", members: ["validation", "row", "tripId"], weight: 14 },
+  { key: "type", label: "Expense, trip type & dates", members: ["requestType", "tripType", "date", "toDate"], weight: 9 },
+  { key: "route", label: "From, to & destination", members: ["from", "to", "location"], weight: 13 },
+  { key: "transport", label: "Transport & KM", members: ["transportationType", "km"], weight: 10 },
+  { key: "amounts", label: "Amounts", members: ["travelCost", "meetingAmount", "allowance", "total"], weight: 12 },
+  { key: "workload", label: "Declared workload", members: ["amWorkload", "pmWorkload"], weight: 11.5 },
   { key: "description", label: "Description", members: ["description"], weight: 12 },
-  { key: "status", label: "Status & HR status", members: ["status", "hr"], weight: 9 },
+  { key: "status", label: "Status & HR status", members: ["status", "hr"], weight: 8.5 },
   { key: "hrNotes", label: "HR notes", members: ["hrNotes"], weight: 12 },
 ];
 
 const expenseEmployeeWeight = 12;
-const expenseDecisionWeight = 22;
+const expenseDecisionWeight = 20;
 
 // Hidden by default: the long free-text columns and the transport detail. Every group stays one
 // click away in the Columns menu, and showing them all still fits — the colgroup re-divides 100%.
 const expenseDefaultHiddenGroups = new Set<ExpenseReviewGroupKey>(["description", "hrNotes", "transport"]);
 
 /**
- * Whole-number percentages for the Employee column, the visible groups and the HR-decision column,
+ * Percentages, to a tenth, for the Employee column, the visible groups and the HR-decision column,
  * always adding up to exactly 100 (the last column takes the rounding remainder).
  */
 function expenseColumnPercentages(groups: ExpenseReviewGroup[]) {
   const weights = [expenseEmployeeWeight, ...groups.map((group) => group.weight), expenseDecisionWeight];
   const total = weights.reduce((sum, weight) => sum + weight, 0);
-  const percentages = weights.map((weight) => Math.floor((weight / total) * 100));
-  percentages[percentages.length - 1] += 100 - percentages.reduce((sum, value) => sum + value, 0);
-  return percentages;
+  const tenths = weights.map((weight) => Math.floor((weight / total) * 1000));
+  tenths[tenths.length - 1] += 1000 - tenths.reduce((sum, value) => sum + value, 0);
+  return tenths.map((value) => value / 10);
 }
 
 const expenseColumnPrefsKey = "phoenix.outstation.expense-review.hidden-groups.v2";
@@ -496,7 +500,7 @@ function HrDecisionControls({
       <Input
         className={cn("h-8 text-xs", reasonMissing && "border-rose-400")}
         onChange={(event) => onUpdate({ hrComment: event.target.value })}
-        placeholder={amountChanged ? "Reason for adjusted amount (required)" : "Reason / comment"}
+        placeholder={amountChanged ? "Reason for the change (required)" : "Reason / comment"}
         value={approval.hrComment}
       />
       {reasonMissing ? (
@@ -733,7 +737,7 @@ export function ExpenseReport({
     } catch (error) {
       setEvidenceByTrip((current) => ({
         ...current,
-        [key]: { error: error instanceof Error ? error.message : "Workload lookup failed.", status: "error" },
+        [key]: { error: readFailureMessage(error, "Workload lookup failed."), status: "error" },
       }));
     }
   }
@@ -753,7 +757,7 @@ export function ExpenseReport({
     if (!record.hrId) {
       return (
         <p className="text-xs font-medium text-rose-600">
-          This trip has no HR ID, so its actual visits can&apos;t be verified against iReports360.
+          This trip names no employee, so its visits cannot be checked.
         </p>
       );
     }
@@ -1042,7 +1046,7 @@ export function ExpenseReport({
       workbook.created = new Date();
       sheet.properties.defaultRowHeight = 22;
       sheet.views = [{ state: "frozen", ySplit: 2 }];
-      const title = `Outstation expenses - ${records.length} trip(s)`;
+      const title = `Outstation expenses - ${records.length} ${records.length === 1 ? "trip" : "trips"}`;
 
       sheet.mergeCells(1, 1, 1, expenseTemplateHeaders.length);
       sheet.getCell("A1").value = title;
@@ -1177,7 +1181,7 @@ export function ExpenseReport({
         />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="relative z-10">
-            <p className="inline-flex rounded-full border border-phx-accent/35 bg-phx-accent/12 px-3 py-1 text-phx-xs font-black uppercase tracking-[0.22em] text-phx-accent">
+            <p className="inline-flex rounded-full border border-phx-accent/35 bg-phx-accent/12 px-3 py-1 text-phx-xs font-black uppercase tracking-[0.22em] text-phx-accent-press">
               Outstation Expense Operations
             </p>
             <h2 className="mt-3 text-2xl font-black tracking-tight text-white">Outstation Expenses Report</h2>
@@ -1213,7 +1217,7 @@ export function ExpenseReport({
             ) : (
               <Upload className="mr-2 h-4 w-4" />
             )}
-            Upload Historical Expenses
+            Upload historical expenses
           </Button>
           <Button
             className="rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-white shadow-[0_14px_30px_rgba(0,0,0,0.18)] hover:bg-white/16"
@@ -1222,10 +1226,10 @@ export function ExpenseReport({
             variant="secondary"
           >
             <Download className="mr-2 h-4 w-4" />
-            Download Outstation Expenses
+            Download outstation expenses
           </Button>
           <Button
-            className="rounded-2xl border border-phx-accent-line/40 bg-phx-accent px-3 py-2 text-xs text-white shadow-[0_14px_30px_rgba(249,115,22,0.22)] hover:bg-phx-accent-hover"
+            className="rounded-2xl border border-phx-accent-line/40 bg-orange-600 px-3 py-2 text-xs text-white shadow-[0_14px_30px_rgba(249,115,22,0.22)] hover:bg-orange-700"
             disabled={!analysis || savingApprovals || analysisRefused}
             onClick={saveApprovals}
             variant="secondary"
@@ -1235,7 +1239,7 @@ export function ExpenseReport({
             ) : (
               <FileCheck2 className="mr-2 h-4 w-4" />
             )}
-            Save HR/Admin Approvals
+            Save HR and admin approvals
           </Button>
           </div>
         </div>
@@ -1275,7 +1279,7 @@ export function ExpenseReport({
                 key={report.id}
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-text">{report.fileName}</p>
+                  <p className="min-w-0 break-words text-sm font-medium text-text">{report.fileName}</p>
                   <p className="text-xs text-text-secondary">
                     {formatNumber(report.rowCount)} rows - {formatPayrollDate(report.tripDateFrom)} to {formatPayrollDate(report.tripDateTo)} - uploaded {formatPayrollDate(report.createdAt)}
                   </p>
@@ -1338,7 +1342,7 @@ export function ExpenseReport({
             ].map((metric) => (
               <div className={cn("rounded-2xl border border-phx-line p-4", metric.tone)} key={metric.label}>
                 <p className="text-phx-sm font-bold uppercase tracking-[0.16em] opacity-70">{metric.label}</p>
-                <p className="mt-2 truncate font-mono text-lg font-bold">{metric.value}</p>
+                <p className="mt-2 min-w-0 break-words font-mono text-lg font-bold">{metric.value}</p>
               </div>
             ))}
           </div>
@@ -1421,7 +1425,7 @@ export function ExpenseReport({
               ) : (
                 <FileCheck2 className="mr-2 h-4 w-4" />
               )}
-              Import to Payroll
+              Import to payroll
             </Button>
             <p className="text-xs text-text-secondary">
               Import requires all rows to pass validation and uses only approvals already saved by HR/admin.
@@ -1431,7 +1435,7 @@ export function ExpenseReport({
           <div className="grid gap-3 rounded-[28px] border border-phx-line bg-phx-paper/80 p-3 md:grid-cols-[1fr_180px_180px_auto]">
             <Input
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search specialist, HR ID, route, trip, status..."
+              placeholder="Specialist, HR ID, route or trip"
               value={search}
             />
             <input
@@ -1491,7 +1495,7 @@ export function ExpenseReport({
                           </span>
                           <div className="flex items-center gap-2">
                             <button
-                              className="text-phx-xs font-semibold text-phx-accent-hover hover:underline"
+                              className="text-phx-xs font-semibold text-phx-accent-press hover:underline"
                               onClick={() => setHiddenColumns(new Set())}
                               type="button"
                             >
@@ -1530,7 +1534,7 @@ export function ExpenseReport({
             {unjustifiedAmountRows > 0 ? (
               <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
-                {formatNumber(unjustifiedAmountRows)} row(s) have an adjusted amount without a reason — add a reason so the change is auditable.
+                {formatNumber(unjustifiedAmountRows)} {plural(unjustifiedAmountRows, "row has", "rows have")} an adjusted amount without a reason — add a reason so the change is auditable.
               </div>
             ) : null}
 
@@ -1610,7 +1614,7 @@ export function ExpenseReport({
                   </colgroup>
                   <thead>
                     <tr className="text-xs uppercase tracking-[0.12em] text-phx-ink-soft">
-                      <th className="border-b border-phx-line bg-phx-paper px-3 py-3 align-top font-semibold">
+                      <th className="border-b border-phx-line bg-phx-paper px-2 py-3 align-top font-semibold">
                         <TableHeaderMenu
                           filterValue={columnFilters.specialist ?? ""}
                           label="Employee"
@@ -1622,7 +1626,7 @@ export function ExpenseReport({
                         />
                       </th>
                       {visibleGroups.map((group) => (
-                        <th className="border-b border-phx-line bg-phx-paper px-3 py-3 align-top font-semibold" key={group.key}>
+                        <th className="border-b border-phx-line bg-phx-paper px-2 py-3 align-top font-semibold" key={group.key}>
                           <div className="space-y-1">
                             {group.members.map((key) => (
                               <TableHeaderMenu
@@ -1642,9 +1646,9 @@ export function ExpenseReport({
                           </div>
                         </th>
                       ))}
-                      <th className="border-b border-phx-line bg-phx-paper px-3 py-3 text-left align-top font-semibold">
+                      <th className="border-b border-phx-line bg-phx-paper px-2 py-3 text-left align-top font-semibold">
                         HR Decision
-                        <span className="mt-1 block text-phx-sm font-medium normal-case tracking-normal text-text-secondary">
+                        <span className="mt-1 block text-phx-sm font-medium normal-case tracking-normal text-slate-300">
                           Approve · adjust amount · add reason
                         </span>
                       </th>
@@ -1674,7 +1678,7 @@ export function ExpenseReport({
                             the rule in HrDecisionControls). The header `<th>`s keep `py-3`; a column
                             heading is read once, a row is read 489 times.
                           */}
-                          <td className="min-w-0 break-words border-b border-slate-100 px-3 py-2 align-top group-hover:bg-phx-accent-soft">
+                          <td className="min-w-0 break-words border-b border-slate-100 px-2 py-2 align-top group-hover:bg-phx-accent-soft">
                             <p className="break-words font-semibold text-text">{record.specialist || "Unassigned"}</p>
                             {record.hrId ? null : (
                               <p className="mt-0.5 break-words text-phx-xs text-text-secondary">Not mapped to an employee</p>
@@ -1692,7 +1696,7 @@ export function ExpenseReport({
                           {visibleGroups.map((group) => (
                             <td
                               className={cn(
-                                "min-w-0 break-words border-b border-slate-100 px-3 py-2 align-top text-xs group-hover:bg-phx-accent-soft",
+                                "min-w-0 break-words border-b border-slate-100 px-2 py-2 align-top text-xs group-hover:bg-phx-accent-soft",
                                 group.key === "amounts" && "font-mono",
                               )}
                               key={group.key}
@@ -1702,7 +1706,7 @@ export function ExpenseReport({
                           ))}
                           <td
                             className={cn(
-                              "min-w-0 border-b border-slate-100 px-3 py-2 align-top group-hover:bg-phx-accent-soft",
+                              "min-w-0 border-b border-slate-100 px-2 py-2 align-top group-hover:bg-phx-accent-soft",
                               reasonMissing && "bg-rose-50/80 group-hover:bg-rose-50",
                             )}
                           >

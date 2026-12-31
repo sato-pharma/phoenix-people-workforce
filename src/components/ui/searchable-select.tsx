@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Check, Search } from "lucide-react";
 
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { optionWords } from "@/components/ui/option-words";
 import { filterOptionsByTypedText, isSameTypedText, searchKey } from "@/lib/text/option-search";
 import { cn } from "@/lib/utils";
 
@@ -27,9 +28,10 @@ type SearchableSelectProps = Omit<React.ComponentPropsWithoutRef<"select">, "chi
   onFocus?: React.FocusEventHandler<HTMLInputElement | HTMLSelectElement>;
   onKeyDown?: React.KeyboardEventHandler<HTMLInputElement | HTMLSelectElement>;
   /**
-   * Show the chosen value as WRAPPING text while the field is closed, so a narrow field (a table
-   * column) reads the whole value on as many lines as it needs instead of clipping it on one.
-   * Opt-in: a one-line input is still the right look in filter bars and forms.
+   * The chosen value is WRAPPING text while the field is closed, so a narrow field reads the whole
+   * value on as many lines as it needs instead of clipping it on one. ON for every field since
+   * 25 Dec 2026 (the owner's golden rule: a word is never cut): it was opt-in, and 261 of 297
+   * dropdowns had never asked for it. A value that fits is still one line, at the same height.
    */
   wrapValue?: boolean;
   /**
@@ -80,18 +82,6 @@ const OPTION_TONE_SQUARE: Readonly<Record<string, string>> = {
   waiting: "bg-amber-500",
 };
 
-function toDisplayText(node: React.ReactNode): string {
-  if (node == null) return "";
-  if (Array.isArray(node)) return node.map(toDisplayText).join(" ").trim();
-  if (typeof node === "string" || typeof node === "number") return String(node);
-  if (typeof node === "boolean") return "";
-  if (React.isValidElement(node)) {
-    const props = node.props as { children?: React.ReactNode };
-    return toDisplayText(props.children);
-  }
-  return "";
-}
-
 function parseOptions(children: React.ReactNode): ParsedOption[] {
   const options: ParsedOption[] = [];
 
@@ -117,7 +107,7 @@ function parseOptions(children: React.ReactNode): ParsedOption[] {
     if (node.type === "option") {
       const rawValue = props.value ?? props.children ?? "";
       const value = String(rawValue);
-      const label = toDisplayText(props.children);
+      const label = optionWords(props.children);
       const rawTone = props["data-tone"];
       options.push({
         value,
@@ -167,7 +157,7 @@ export function SearchableSelect({
   maxResults = 100,
   noResultsText = "No results",
   placeholder,
-  wrapValue = false,
+  wrapValue = true,
   freeTextValue,
   freeTextLabel,
   "aria-label": ariaLabel,
@@ -464,7 +454,7 @@ export function SearchableSelect({
           aria-hidden="true"
           className={cn(
             fieldClassName,
-            "pointer-events-none relative col-start-1 row-start-1 h-auto whitespace-normal break-words border-transparent bg-transparent py-2 pr-9 text-left shadow-none hover:bg-transparent disabled:bg-transparent",
+            "pointer-events-none relative col-start-1 row-start-1 h-auto whitespace-normal break-words border-transparent bg-transparent py-1.5 pr-9 text-left shadow-none hover:bg-transparent disabled:bg-transparent",
             open && "invisible",
           )}
           disabled={disabled}

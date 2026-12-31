@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { CUSTOMER_PHONE_ERROR, CUSTOMER_PHONE_PATTERN, parseCustomerPhone } from "../src/lib/phoenix-crm/entry-rules.ts";
+import {
+  CUSTOMER_LANDLINE_ERROR,
+  CUSTOMER_MOBILE_ERROR,
+  CUSTOMER_PHONE_ERROR,
+  CUSTOMER_PHONE_PATTERN,
+  CUSTOMER_PHONE_REPEATED_ERROR,
+  isSavedCustomerPhone,
+  parseCustomerPhone,
+} from "../src/lib/phoenix-crm/entry-rules.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
@@ -17,6 +25,9 @@ import { stripComments } from "./support/comment-strip.ts";
  *      the validation and by "Change the details".
  *   3. **"Yes, in Change the details."** The rep corrects it beside the name and speciality; emptying
  *      the box clears it. A caller that never sends the key — one release behind — leaves it alone.
+ *
+ *   4. **"Refuse fake phones"** (2026-12-26). A number nobody could answer is refused where it is typed;
+ *      one already on file never stops him changing something else on the same screen.
  *
  * And the one thing that would go wrong quietly: the form, the server and the database must agree on
  * what a phone IS, or a number the form accepts is refused by the database after the rep pressed Save.
@@ -63,6 +74,75 @@ export function runPhoenixCrmCustomerPhoneTests(): void {
     assert.equal(parseCustomerPhone(1012345678).ok, false, "a number that is not text is refused, not guessed at");
   }
 
+  // ── 1b. A phone nobody could answer is refused, and says why (owner, 2026-12-26) ────────────────
+  {
+    const refused: Array<[string, string]> = [
+      // One digit repeated, in every length the lists really held.
+      ["0100000000", CUSTOMER_PHONE_REPEATED_ERROR],
+      ["01000000000", CUSTOMER_PHONE_REPEATED_ERROR],
+      ["010222222222", CUSTOMER_PHONE_REPEATED_ERROR],
+      ["01111111111", CUSTOMER_PHONE_REPEATED_ERROR],
+      ["٠١٠٠٠٠٠٠٠٠٠", CUSTOMER_PHONE_REPEATED_ERROR],
+      ["0222222222", CUSTOMER_PHONE_REPEATED_ERROR],
+      ["2222222", CUSTOMER_PHONE_REPEATED_ERROR],
+      ["+0000000000000", CUSTOMER_PHONE_REPEATED_ERROR],
+      // A mobile with a digit missing, a digit too many, or a prefix no network has.
+      ["0105678245", CUSTOMER_MOBILE_ERROR],
+      ["01000000", CUSTOMER_MOBILE_ERROR],
+      ["010000590696", CUSTOMER_MOBILE_ERROR],
+      ["01412345678", CUSTOMER_MOBILE_ERROR],
+      ["122440156", CUSTOMER_MOBILE_ERROR],
+      ["+20105678245", CUSTOMER_MOBILE_ERROR],
+      // A landline that is short of a digit, or long by one.
+      ["047297222", CUSTOMER_LANDLINE_ERROR],
+      ["05049112400", CUSTOMER_LANDLINE_ERROR],
+      ["03574901", CUSTOMER_LANDLINE_ERROR],
+      ["02234567890", CUSTOMER_LANDLINE_ERROR],
+    ];
+    for (const [typed, error] of refused) {
+      assert.deepEqual(parseCustomerPhone(typed), { ok: false, error }, `${typed} cannot be answered, so it is refused`);
+    }
+    // 🔴 And nothing real is: each of these shapes is on a live list.
+    const kept: Array<[string, string]> = [
+      ["01512345678", "01512345678"],
+      ["01001111111", "01001111111"],
+      ["+201012345678", "+201012345678"],
+      ["0223456789", "0223456789"],
+      ["035613187", "035613187"],
+      ["0403354533", "0403354533"],
+      ["0132345678", "0132345678"],
+      ["+20227756203", "+20227756203"],
+      ["3229229", "3229229"],
+      ["26035014", "26035014"],
+      ["0216781", "0216781"],
+      ["0315016", "0315016"],
+      ["+20219700", "+20219700"],
+      ["08001234567", "08001234567"],
+      ["+966501234567", "+966501234567"],
+      // The slips only one number can be meant by are put right.
+      ["1012345678", "01012345678"],
+      ["201012345678", "+201012345678"],
+      ["+20 010 1234 5678", "+201012345678"],
+      ["403354533", "0403354533"],
+      ["223456789", "0223456789"],
+      ["20223456789", "+20223456789"],
+      ["2035613187", "+2035613187"],
+      // Eight digits starting with 3 is a Cairo number without its code as much as an Alexandria one
+      // without its 0, so it is kept as typed.
+      ["35613187", "35613187"],
+    ];
+    for (const [typed, saved] of kept) {
+      assert.deepEqual(parseCustomerPhone(typed), { ok: true, value: saved }, `${typed} is a phone and saves as ${saved}`);
+      assert.match(saved, CUSTOMER_PHONE_PATTERN, "and the database takes whatever the rule keeps");
+    }
+    // The box opens with the number on file: untouched, it holds nobody up.
+    assert.equal(isSavedCustomerPhone("0100000000", "0100000000"), true, "the number already saved, not touched");
+    assert.equal(isSavedCustomerPhone(" 010 0000 000 ", "0100000000"), true, "read the way it is saved");
+    assert.equal(isSavedCustomerPhone("0100000001", "0100000000"), false, "one he changed is held to the rule");
+    assert.equal(isSavedCustomerPhone("", null), false);
+    assert.equal(isSavedCustomerPhone("0100000000", null), false);
+  }
+
   // ── 2. The form, the server and the database agree on what a phone is ─────────────────────────
   {
     const sql = migrationSql();
@@ -102,13 +182,28 @@ export function runPhoenixCrmCustomerPhoneTests(): void {
 
     const list = source("src/lib/phoenix-crm/server/list.ts");
     const renameTs = list.slice(list.indexOf("export async function renameCustomer("), list.indexOf("export async function setPrimaryPharmacy("));
-    assert.match(renameTs, /Object\.prototype\.hasOwnProperty\.call\(body, "phone"\) \? parseCustomerPhone\(body\.phone\) : null/, "a body without the key sends no key");
-    assert.match(renameTs, /\.\.\.\(phone\?\.ok \? \{ phone: phone\.value \} : \{\}\)/, "and the key goes to the database only when the body had it");
+    assert.match(renameTs, /Object\.prototype\.hasOwnProperty\.call\(body, "phone"\)\s+\? await phoneOnFileOrTyped\(seat\.seatId, isTest, customerId, body\.phone\)\s+: null/, "a body without the key sends no key");
+    assert.match(renameTs, /\.\.\.\(phone \? \{ phone: phone\.value \} : \{\}\)/, "and the key goes to the database only when the body had it");
+    const onFile = list.slice(list.indexOf("async function phoneOnFileOrTyped("), list.indexOf("async function saveKindOnly("));
+    assert.match(onFile, /const phone = parseCustomerPhone\(typed\);\s+if \(phone\.ok\) return \{ value: phone\.value \};/, "the rule reads it first");
+    assert.match(onFile, /if \(isSavedCustomerPhone\(typed, saved\)\) return \{ value: saved \};\s+throw validationError\(phone\.error\);/, "a refused one passes only when it is the number on file");
+    assert.match(onFile, /\.eq\("seat_id", seatId\)\s+\.eq\("is_test", isTest\)/, "read on his own list alone");
+    const pharmacy = list.slice(list.indexOf("export async function setPharmacyDetails("), list.indexOf("export async function addPlace("));
+    assert.match(pharmacy, /const phone = await phoneOnFileOrTyped\(/, "a pharmacy's details screen sends its phone every time, so it is read the same way");
 
     const screens = source("src/components/phoenix-crm/list-screens.tsx");
     const details = screens.slice(screens.indexOf("export function EditDetailsScreen("), screens.indexOf("export function DropScreen("));
     assert.match(details, /phone: phoneCheck\.value,/, "the details screen always sends it, so emptying the box clears it");
     assert.match(details, /<CustomerPhoneField/, "and offers it beside the name and speciality");
+    assert.match(details, /isSavedCustomerPhone\(phone, customer\.phone\) \? \{ ok: true as const, value: customer\.phone \} : parseCustomerPhone\(phone\)/, "an old number he did not touch never holds the screen up");
+    assert.match(source("src/components/phoenix-crm/manager-customer-form.tsx"), /phoneRead\.ok \? null : phoneRead\.error/, "a manager reads the reason too, never one fixed sentence");
+  }
+
+  // ── 4b. The Phoenix camera's new customer is held to it too, and never blocks the approval ───────
+  {
+    const camera = source("src/lib/phoenix-crm/server/camera-items.ts");
+    assert.match(camera, /const phone = parseCustomerPhone\(proposed\.phone\);/, "the phone he typed in the camera is read by the one rule");
+    assert.match(camera, /phone: phone\.ok \? phone\.value : null,/, "a refused one is left off the customer, and the approval goes on");
   }
 
   // ── 5. Every validation asks for it, the same way ───────────────────────────────────────────────

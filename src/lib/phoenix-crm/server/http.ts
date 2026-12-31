@@ -11,7 +11,8 @@ import { NextResponse } from "next/server";
 
 import { isForbiddenError } from "@/lib/auth/server";
 import { isSignedOutRefusal } from "@/lib/auth/signed-out-refusal";
-import { ApiError, toApiError } from "@/lib/http/api-errors";
+import { ApiError, RecordedRefusalError, toApiError } from "@/lib/http/api-errors";
+import { REFUSAL_ID_HEADER } from "@/lib/error-monitor/screen-capture-rules";
 import { isAbandonedIncomingRequest } from "@/lib/error-monitor/benign-disconnect";
 import { logError, logInfo } from "@/lib/observability/log";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
@@ -48,7 +49,7 @@ export function phoenixCrmFailure(error: unknown, fallback: string): NextRespons
   }
   return NextResponse.json(
     { error: status === 403 ? "forbidden" : apiError.code, message: written ? apiError.message : fallback, success: false },
-    { status },
+    { ...(error instanceof RecordedRefusalError ? { headers: { [REFUSAL_ID_HEADER]: error.refusalId } } : {}), status },
   );
 }
 

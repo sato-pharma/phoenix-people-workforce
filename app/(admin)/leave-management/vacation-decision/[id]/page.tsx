@@ -13,11 +13,15 @@ import {
   vacationDecisionFormProblem,
   vacationDecisionRetryPath,
 } from "@/lib/vacation/decision-form";
+import { loadAegisDaysNote } from "@/lib/vacation/aegis-days";
 import { loadWhoElseIsOff } from "@/lib/vacation/who-else-is-off";
+import { AegisDaysNotice } from "@/components/approvals-hub/aegis-days-notice";
 import { WhoElseIsOffPanel } from "@/components/approvals-hub/who-else-is-off-panel";
 import { EarlierWaitingNotice } from "@/components/approvals-hub/earlier-waiting-notice";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { cairoDate } from "@/lib/format/cairo-datetime";
+import { humanizeCode } from "@/lib/format/code-label";
 
 export const dynamic = "force-dynamic";
 
@@ -100,15 +104,15 @@ export default async function VacationDecisionPage({
           <dl className="grid gap-3 text-sm text-slate-700 sm:grid-cols-2">
             <div>
               <dt className="font-semibold text-slate-950">Employee</dt>
-              <dd>{data.request.employeeName} ({data.request.employeeHrId})</dd>
+              <dd>{data.request.employeeName}</dd>
             </div>
             <div>
               <dt className="font-semibold text-slate-950">Approval step</dt>
-              <dd>{data.approvalStep.replace(/_/g, " ")}</dd>
+              <dd>{humanizeCode(data.approvalStep)}</dd>
             </div>
             <div>
               <dt className="font-semibold text-slate-950">Period</dt>
-              <dd>{data.request.startDate} - {data.request.endDate}</dd>
+              <dd>{cairoDate(data.request.startDate)} to {cairoDate(data.request.endDate)}</dd>
             </div>
             <div>
               <dt className="font-semibold text-slate-950">Type</dt>
@@ -121,6 +125,10 @@ export default async function VacationDecisionPage({
               <EarlierWaitingNotice message={data.earlierWaitingMessage} />
             </div>
           ) : null}
+
+          <div className="mt-5 empty:hidden">
+            <AegisDaysNotice note={loadAegisDaysNote(data.request)} />
+          </div>
 
           {whoElseIsOff ? (
             <div className="mt-5">

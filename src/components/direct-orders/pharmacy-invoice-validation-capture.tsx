@@ -17,6 +17,8 @@ import {
   phxLabelClassName,
 } from "@/components/ui/form-tokens";
 import { adminControlDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 type Props = {
   pharmacyId: string;
@@ -123,7 +125,7 @@ export function PharmacyInvoiceValidationCapture({ pharmacyId, pharmacyName, req
       onDone?.();
       router.refresh();
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Something went wrong.");
+      setError(saveFailureMessage(submitError, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -169,7 +171,7 @@ export function PharmacyInvoiceValidationCapture({ pharmacyId, pharmacyName, req
           rows={2}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="New pharmacy, opened recently, buys from a distributor not yet in the sheets…"
+          placeholder="New pharmacy, opened recently, buys from a distributor not yet in the sheets"
           dir="auto"
         />
       </div>
@@ -210,12 +212,12 @@ export function PharmacyInvoiceValidationCapture({ pharmacyId, pharmacyName, req
           >
             Choose file
           </button>
-          <span className="text-phx-xs font-medium text-slate-400">JPEG, PNG or PDF · up to 5 MB</span>
+          <span className="text-phx-xs font-medium text-slate-500">JPEG, PNG or PDF · up to 5 MB</span>
         </div>
         {invoice ? (
           <div className="mt-2 border border-emerald-300 bg-emerald-50 px-3 py-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="break-all text-phx-sm font-bold text-emerald-900" dir="auto">{invoice.fileName}</span>
+              <span className="[overflow-wrap:anywhere] text-phx-sm font-bold text-emerald-900" dir="auto"><BreakableCode value={invoice.fileName} /></span>
               <button type="button" onClick={clearInvoice} className="text-phx-xs font-bold text-orange-600">
                 Remove
               </button>

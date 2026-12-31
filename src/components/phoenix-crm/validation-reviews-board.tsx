@@ -51,6 +51,7 @@ import { PlaceChecksScorecardPanel } from "@/components/phoenix-crm/place-checks
 import { PlaceCheckTabStrip } from "@/components/phoenix-crm/place-checks/tab-strip";
 import { usePlaceCheckBoard } from "@/components/phoenix-crm/place-checks/use-place-check-board";
 import { CrmSurfaceProvider } from "@/components/phoenix-crm/surface";
+import { TimetableSuggestionBoardView } from "@/components/phoenix-crm/timetable-suggestion-board";
 
 export function ValidationReviewsBoard(props: PlaceCheckBoardProps) {
   const board = usePlaceCheckBoard(props);
@@ -66,6 +67,8 @@ export function ValidationReviewsBoard(props: PlaceCheckBoardProps) {
     inUseFigures,
     lanes,
     lineLookalikesOpened,
+    namedOnTimetableOpened,
+    setNamedOnTimetableLeft,
     onDemand,
     reading,
     reloadEverything,
@@ -89,7 +92,7 @@ export function ValidationReviewsBoard(props: PlaceCheckBoardProps) {
   const [slotsOpened, setSlotsOpened] = useState<ReadonlyArray<string>>([]);
   if (view.startsWith("slot:") && !slotsOpened.includes(view)) setSlotsOpened([...slotsOpened, view]);
   // The tabs that read for themselves, or are the page's own, never wait for the click's read.
-  const readsItself = view === "samePlace" || view === "sameCustomer" || view === "lineLookalikes" || view.startsWith("slot:");
+  const readsItself = view === "samePlace" || view === "sameCustomer" || view === "lineLookalikes" || view === "namedOnTimetable" || view.startsWith("slot:");
 
   return (
     <CrmSurfaceProvider surface="admin">
@@ -106,11 +109,13 @@ export function ValidationReviewsBoard(props: PlaceCheckBoardProps) {
           {/* Their re-read after a decision failed: the numbers on screen are the ones from before it. */}
           {summaryStale !== null && !complete ? <FiguresNotCounted error={summaryStale} onRetry={reloadSummary} stale /> : null}
 
+          {/* The filters run here, on the rows the read returned: they cannot reach a row it left out, and
+              the places in use are cut by id, not by age (code review, 23 Dec 2026). */}
           {capped.reviews || capped.validated || capped.reopened || capped.sharedPlaces ? (
             <AdminCallout tone="warning">
               <span>
-                This page is showing the newest rows only: there are more than it can hold in one read. Narrow the period or the
-                filters to reach the older ones.
+                Some rows are missing from this page: there are more than it can read at once. Narrowing the period or the
+                filters does not bring them back.
               </span>
             </AdminCallout>
           ) : null}
@@ -185,6 +190,12 @@ export function ValidationReviewsBoard(props: PlaceCheckBoardProps) {
           {!team && canRestore && lineLookalikesOpened ? (
             <div aria-labelledby="vr-tab-lineLookalikes" hidden={view !== "lineLookalikes"} id="vr-panel-lineLookalikes" role="tabpanel">
               <LineLookalikeBoardView filters={filters} />
+            </div>
+          ) : null}
+
+          {!team && canRestore && namedOnTimetableOpened ? (
+            <div aria-labelledby="vr-tab-namedOnTimetable" hidden={view !== "namedOnTimetable"} id="vr-panel-namedOnTimetable" role="tabpanel">
+              <TimetableSuggestionBoardView filters={filters} onLeft={setNamedOnTimetableLeft} />
             </div>
           ) : null}
 

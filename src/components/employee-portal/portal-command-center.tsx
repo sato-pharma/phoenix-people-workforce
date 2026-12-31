@@ -32,10 +32,9 @@ import {
 } from "lucide-react";
 
 import { IdentityCard } from "@/components/employee-portal/identity-card";
-import { PushOptInNudge } from "@/components/notifications/push-opt-in-nudge";
-import { TelegramHomeCard } from "@/components/notifications/telegram-home-card";
-import { RepKpiMonthPicker } from "@/components/employee-portal/rep-kpi-month-picker";
-import { RepHonourStrip } from "@/components/employee-portal/rep-honour-strip";
+import { HomeNoticeCards } from "@/components/notifications/home-notice-cards";
+import { ChristmasCardOffer } from "@/components/christmas-card/christmas-card-offer";
+import { RepIdentityPanel } from "@/components/employee-portal/rep-identity-panel";
 import { RepTodayPlanPanel, RepTodayUnreadNote } from "@/components/employee-portal/rep-today-plan-panel";
 import { StreamedDoubleVisitFocus } from "@/components/employee-portal/dashboards/double-visit-focus-stream";
 import { DsmCommandCenter } from "@/components/employee-portal/dashboards/dsm-command-center";
@@ -244,7 +243,7 @@ function IntelField({
     <div className={`flex min-w-0 flex-col gap-1 bg-white px-3 py-3 sm:px-7 sm:py-4 ${className}`}>
       <div className="flex items-center gap-1.5">
         <Icon className="h-3 w-3 shrink-0 text-orange-600" />
-        <span className="text-phx-xs font-black uppercase tracking-[0.18em] text-slate-400">{label}</span>
+        <span className="text-phx-xs font-black uppercase tracking-[0.18em] text-slate-500">{label}</span>
       </div>
       {/* Wraps rather than clips. The old value carried `whitespace-nowrap` inside an
           `overflow-hidden` band, which is the blindness the golden rule names: a long manager name
@@ -350,10 +349,14 @@ async function BandInterviews({ interviews }: { interviews: Streamed<PortalMyInt
 }
 
 export function PortalIdentityBand({
+  details,
   myInterviews,
   planAdherence,
   shell,
 }: {
+  /** What stands directly under the banner instead of the shared Line / Joined / Reports To rows. Only the
+   * Medical Rep's landing passes it: his rank and his KPI month live in the same piece as his details. */
+  details?: React.ReactNode;
   /** This person's own upcoming interviews. REQUIRED, like planAdherence, so no landing surface can
    * silently drop the card: every call site passes snapshot.myInterviews, and the card itself
    * renders nothing when the list is empty (which it is for almost everyone). */
@@ -364,7 +367,8 @@ export function PortalIdentityBand({
   return (
     <>
       <IdentityCard data={shell} />
-      <ProfileIntelBar shell={shell} />
+      {details ?? <ProfileIntelBar shell={shell} />}
+      <ChristmasCardOffer />
       {/* Each fills in on its own, and draws nothing until it does: most people have neither card, so a
           placeholder here would be an empty square for nearly everyone (2026-11-01, "fix the portal home
           slow opens"). Suspense adds no element, so they stay direct children of the caller's rhythm. */}
@@ -376,9 +380,8 @@ export function PortalIdentityBand({
       </Suspense>
       {/* Travels with the identity band, per the design note above — every role lands here, so
           this is the one place a push opt-in nudge reaches every employee-portal role's home in
-          a single edit. Renders nothing until it has checked this person's own state. */}
-      <PushOptInNudge />
-      <TelegramHomeCard />
+          a single edit. Drawn with the band and never after it: no Suspense of its own (home-notices.ts). */}
+      <HomeNoticeCards />
     </>
   );
 }
@@ -537,11 +540,11 @@ export function SectionMeta({ items }: { items: readonly (string | null | undefi
   const shown = items.filter((item): item is string => Boolean(item && item.trim()));
   if (shown.length === 0) return null;
   return (
-    <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-0.5 text-phx-xs font-bold uppercase tracking-widest text-slate-400">
+    <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-0.5 text-phx-xs font-bold uppercase tracking-widest text-slate-300">
       {shown.map((item, index) => (
         <span key={item} className="flex items-center gap-2">
           {index > 0 ? (
-            <span aria-hidden className="text-slate-600">
+            <span aria-hidden className="text-slate-400">
               ·
             </span>
           ) : null}
@@ -573,7 +576,7 @@ export function KeycardGrid({ cards }: { cards: Keycard[] }) {
             <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-slate-900 text-white">
               <card.icon className="h-3.5 w-3.5" />
             </span>
-            <p className="min-w-0 break-words text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+            <p className="min-w-0 break-words text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
               {card.label}
             </p>
           </div>
@@ -717,7 +720,7 @@ export function RankingPanel({
                         and the old ellipsis cut most of them off on a phone. */}
                     <p className="break-words text-sm font-semibold leading-snug text-slate-800">{row.name}</p>
                     {showManager && row.managerName ? (
-                      <p className="break-words text-phx-xs font-medium uppercase leading-snug tracking-wide text-slate-400">
+                      <p className="break-words text-phx-xs font-medium uppercase leading-snug tracking-wide text-slate-500">
                         {row.managerName}
                       </p>
                     ) : null}
@@ -732,7 +735,7 @@ export function RankingPanel({
                       </div>
                     </>
                   ) : (
-                    <p className="break-words text-right text-phx-xs font-bold uppercase leading-snug tracking-wide text-slate-400">
+                    <p className="break-words text-right text-phx-xs font-bold uppercase leading-snug tracking-wide text-slate-500">
                       No target
                     </p>
                   )}
@@ -753,13 +756,13 @@ export function RankingPanel({
                 <div className="min-w-0">
                   <p className="break-words text-sm font-semibold leading-snug text-slate-800">{person.name}</p>
                   {person.note ? (
-                    <p className="break-words text-phx-xs font-medium uppercase leading-snug tracking-wide text-slate-400">
+                    <p className="break-words text-phx-xs font-medium uppercase leading-snug tracking-wide text-slate-500">
                       {person.note}
                     </p>
                   ) : null}
                 </div>
               </div>
-              <p className="w-24 shrink-0 break-words text-right text-phx-xs font-bold uppercase leading-snug tracking-wide text-slate-400">
+              <p className="w-24 shrink-0 break-words text-right text-phx-xs font-bold uppercase leading-snug tracking-wide text-slate-500">
                 {NO_PUBLISHED_MONTH}
               </p>
             </div>
@@ -848,7 +851,7 @@ const PM_GPM_DASHBOARDS: readonly DashboardLink[] = [
   { href: "/employee-portals/plans", icon: CalendarDays, label: "My Plans" },
   { href: "/employee-portals/source-of-sales", icon: ChartColumnBig, label: "Source of Sales" },
   { href: "/employee-portals/weekly-sales", icon: CalendarRange, label: "Weekly Sales" },
-  { href: "/employee-portals/roi", icon: PieChart, label: "ROI Intelligence" },
+  { href: "/employee-portals/roi", icon: PieChart, label: "ROI Dashboard" },
   { href: "/employee-portals/coaching-analytics", icon: ClipboardCheck, label: "Coaching Analytics" },
   { href: "/employee-portals/double-visit-analytics", icon: Network, label: "Double-Visit Analytics" },
   { href: "/employee-portals/organogram", icon: Building2, label: "Organogram" },
@@ -986,10 +989,15 @@ function RepTile({
       <div aria-hidden="true" className={`h-0.5 w-full ${rail ?? "bg-slate-300"}`} />
       {/* A container, so what fits in the tile is decided by the TILE's width, not the window's. */}
       <div className="@container flex flex-1 flex-col p-3">
-        <div className="flex items-baseline gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-2">
           <span className="text-phx-sm font-bold uppercase tracking-[0.1em] text-slate-500">{label}</span>
+          {/* "ACHIEVEMENT" beside "NOV 2026" ran 6px past the card's own edge on a 375px phone (measured
+              24 Dec 2026). The month always stands; its year waits for a tile wide enough to hold both. */}
           {meta && (
-            <span className="ml-auto whitespace-nowrap text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-400">{meta}</span>
+            <span className="ml-auto whitespace-nowrap text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-500">
+              {meta.replace(/ \d{4}$/, "")}
+              <span className="hidden @[172px]:inline">{/ \d{4}$/.exec(meta)?.[0]}</span>
+            </span>
           )}
         </div>
         <div className="mt-2">{children}</div>
@@ -1030,6 +1038,9 @@ function RepPercent({ pct, note }: { pct: number; note?: React.ReactNode }) {
  *   - Below  (yellow) — seen at least once but FEWER times than planned (`underDoctors`).
  * The colours are the house emerald / rose / amber, the same scale every other tone on this page
  * uses, so a red here means the same as a red anywhere else.
+ *
+ * The count LEADS its row. This tile is the right-hand one on a phone, and a count at its right edge
+ * sat under the floating "+" button, so a rep could read "EXACT" but not how many (24 Dec 2026).
  */
 function RepFrequencyBreakdown({ exact, above, below }: { exact: number; above: number; below: number }) {
   const rows: { label: string; value: number; tone: string }[] = [
@@ -1040,9 +1051,9 @@ function RepFrequencyBreakdown({ exact, above, below }: { exact: number; above: 
   return (
     <dl className="mt-2.5 space-y-1 border-t border-slate-100 pt-2">
       {rows.map((r) => (
-        <div className="flex items-baseline justify-between gap-2" key={r.label}>
+        <div className="flex flex-row-reverse items-baseline justify-end gap-2" key={r.label}>
           <dt className={`text-phx-xs font-bold uppercase tracking-[0.08em] ${r.tone}`}>{r.label}</dt>
-          <dd className={`text-phx-base font-bold tabular-nums ${r.tone}`}>{r.value}</dd>
+          <dd className={`min-w-6 text-phx-base font-bold tabular-nums ${r.tone}`}>{r.value}</dd>
         </div>
       ))}
     </dl>
@@ -1076,12 +1087,12 @@ function RepCallHalf({
   return (
     <div className="relative min-w-0 pl-3">
       <div aria-hidden="true" className={`absolute inset-y-0 left-0 w-0.5 ${tone?.rail ?? "bg-slate-300"}`} />
-      <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="w-7 shrink-0 text-phx-sm font-black tracking-[0.06em] text-slate-900">{code}</span>
+      <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 @[13rem]:gap-x-2">
+        <span className="w-6 shrink-0 text-phx-sm font-black tracking-[0.06em] text-slate-900">{code}</span>
         <span className={`text-[26px] font-bold leading-none tracking-[-0.02em] tabular-nums ${tone?.text ?? "text-slate-700"}`}>
           {rate.toFixed(1)}
         </span>
-        <span className="text-phx-sm font-semibold tabular-nums text-slate-500">
+        <span className="whitespace-nowrap text-phx-xs font-semibold tabular-nums text-slate-500 @[13rem]:text-phx-sm">
           {target != null ? `of ${target}` : "no target"}
         </span>
         {/* Only where the tile itself has room for it (a container query on RepTile's body): the
@@ -1157,7 +1168,7 @@ function RepFact({ label, value, tone }: { label: string; value: string; tone?: 
   // and on a fixed grid an odd count left a solid grey cell — the "empty square" the owner banned.
   return (
     <div className="min-w-0 grow basis-[calc(50%-1px)] bg-white px-3 py-2 sm:basis-[calc(33.333%-1px)]">
-      <dt className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-400">{label}</dt>
+      <dt className="text-phx-sm font-bold uppercase tracking-[0.08em] text-slate-500">{label}</dt>
       <dd className={`mt-0.5 break-words text-phx-md font-bold tabular-nums ${tone ?? "text-slate-900"}`}>{value}</dd>
     </div>
   );
@@ -1336,25 +1347,19 @@ function MedicalRepCommandCenter({
 
   return (
     <div className="mx-auto w-full space-y-2" dir="auto">
-      <PortalIdentityBand shell={shell} planAdherence={snapshot.planAdherence} myInterviews={snapshot.myInterviews} />
-      {/* 🔒 ABOVE the context bar, at the TOP of the page and the FULL width of it — the owner's own
-          placement, 2026-10-03: "no, put it above Medical Representative / Field Performance". It
-          first shipped tucked under the four tiles, on the reasoning that the rank is earned by the
-          percentage printed above it; he moved it here, and this is where it stays. An honour is the
-          first thing he wants the rep to see, not a footnote to a keycard. It also no longer belongs
-          beside that keycard: the badge ranks the whole published window and the keycard shows one
-          month. Renders nothing at all when the rep is outside both bands, which is most reps most
-          months — by design, so for them the page simply goes on to the KPI month, nothing moves. */}
-      {/* 🔒 ONE STRIP — his rank in the company, his rank in his line, and the buttons that take the
-          card with him. Owner, 2026-10-03, after the first build: "the page became so crowded. I want
-          only a strip telling the rank in company and line, then buttons telling the export or share.
-          That simple, easy cake — not all over-engineered." It replaced two full-width medals and a
-          separate export panel, ~330px of a phone before he reached his own keycards. Renders nothing
-          when he is outside both bands, which is most reps most months — so it streams with NO
-          placeholder: a shimmer for a strip most reps never get would promise them a rank. */}
-      <Suspense fallback={null}>
-        <RepHonourCard standing={cards.rankStanding} />
-      </Suspense>
+      {/* 🔒 HIS RANK, HIS DETAILS AND THE KPI MONTH ARE ONE PIECE, directly under his banner (owner, 25 Dec
+          2026, drawn down with him from nine samples). The rank streams: until it lands, and for good when he
+          is outside both bands, the same panel draws his details with no figure and no promise of one. */}
+      <PortalIdentityBand
+        shell={shell}
+        planAdherence={snapshot.planAdherence}
+        myInterviews={snapshot.myInterviews}
+        details={
+          <Suspense fallback={<RepIdentityPanel kpiMonth={kpiMonth} kpiMonthOptions={kpiMonthOptions} shell={shell} standing={null} />}>
+            <RepHonourCard kpiMonth={kpiMonth} kpiMonthOptions={kpiMonthOptions} shell={shell} standing={cards.rankStanding} />
+          </Suspense>
+        }
+      />
       {/* The Field Coaching Reports shared with him that wait for his acknowledgement (owner, 20 Dec 2026:
           "Add the rep card"). Under its own Suspense with no placeholder: it renders nothing when none
           waits, which is most reps most days, and the landing never waits for it. */}
@@ -1365,8 +1370,7 @@ function MedicalRepCommandCenter({
       ) : null}
       {/* 🔒 NO "MEDICAL REPRESENTATIVE · FIELD PERFORMANCE" BAR — removed at the owner's instruction,
           2026-10-03: "remove this section, Medical Representative / Field Performance". The rep's
-          landing goes straight from the identity rows (and his rank strip, when he has one) to his KPI
-          month and keycards. The bar is still used by the other roles' landings; only this one dropped it.
+          landing goes straight from his identity panel to his keycards. The bar is still used by the other roles' landings; only this one dropped it.
           Do not put it back as a "section header" for the keycards. */}
 
       {/* Same reason: two columns only when the row itself has the width for them — and only when
@@ -1380,12 +1384,9 @@ function MedicalRepCommandCenter({
       <div className="@container">
         <div className="group/rep-day grid gap-2 @3xl:has-[>[data-rep-day]]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <div className="min-w-0 space-y-2">
-            {/* The month these four tiles are showing, and the box that changes it (owner, 2026-10-01).
-                It sits directly ABOVE them and nowhere else on the page, because it governs exactly
-                these four — not his day, not his double visits, not the alert rows, all of which stay
-                on the real calendar. One row, one label, one control: no hero, no sentence. */}
-            <RepKpiMonthPicker month={kpiMonth} options={kpiMonthOptions} />
-
+            {/* The box that names these four tiles' month is the last line of his identity panel, above. It
+                governs exactly these four — not his day, not his double visits, not the alert rows, all of
+                which stay on the real calendar (owner, 2026-10-01). */}
             {/* Four measurements, no ornament. Coverage and frequency stand apart on purpose: they
                 disagree by design — production has run 68% coverage against 39% frequency in one month —
                 and any blend of them hides exactly the gap they exist to expose.
@@ -1516,9 +1517,19 @@ async function RepDayColumn({ plan }: { plan: Promise<RepTodayPlan | RepTodayUnr
   );
 }
 
-async function RepHonourCard({ standing }: { standing: Promise<PortalHomeSnapshot["mrRankStanding"]> }) {
+async function RepHonourCard({
+  kpiMonth,
+  kpiMonthOptions,
+  shell,
+  standing,
+}: {
+  kpiMonth: string;
+  kpiMonthOptions: PortalHomeSnapshot["kpiMonthOptions"];
+  shell: EmployeePortalShellData;
+  standing: Promise<PortalHomeSnapshot["mrRankStanding"]>;
+}) {
   const mrRankStanding = await standing;
-  return <RepHonourStrip standing={mrRankStanding} />;
+  return <RepIdentityPanel kpiMonth={kpiMonth} kpiMonthOptions={kpiMonthOptions} shell={shell} standing={mrRankStanding} />;
 }
 
 async function RepAchievementCard({ sales, kpiMonth }: { sales: Promise<PortalHomeRepSales>; kpiMonth: string }) {

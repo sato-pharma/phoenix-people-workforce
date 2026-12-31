@@ -37,7 +37,7 @@ export default async function EmployeeExcusesPage() {
       error,
     );
     if (isExcusesSchemaMissing(error)) {
-      errorMessage = "Excuse database tables are not deployed yet. Run the latest Supabase migration.";
+      errorMessage = "This page is not set up yet. Tell the system administrator.";
     } else if (isForbiddenError(error) || excuseErrorMessage(error).toLowerCase().startsWith("forbidden:")) {
       errorMessage = "Excuses are available for Head Office employees and National Sales Managers only.";
     } else {

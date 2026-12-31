@@ -13,6 +13,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
 import { EXCUSE_ADMIN_STATUS_OPTIONS, EXCUSE_ADMIN_TYPE_OPTIONS } from "@/lib/excuses/admin-edit";
 import type { EmployeeExcuseRequest } from "@/lib/excuses/service";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /*
  * The Super Admin's tools on one excuse request — edit it or delete it — on the request's own page
@@ -24,6 +25,9 @@ import type { EmployeeExcuseRequest } from "@/lib/excuses/service";
 type FormState = {
   excuseDate: string;
   excuseType: string;
+  /** What the form showed when it opened, so the save can tell a choice from an old copy. */
+  openedReply: string;
+  openedStatus: string;
   reply: string;
   status: string;
 };
@@ -32,6 +36,8 @@ function formFromRow(row: EmployeeExcuseRequest): FormState {
   return {
     excuseDate: row.excuseDate,
     excuseType: row.excuseType,
+    openedReply: row.managerDecisionComment ?? "",
+    openedStatus: row.status,
     reply: row.managerDecisionComment ?? "",
     status: row.status,
   };
@@ -72,7 +78,7 @@ export function ExcuseAdminControls({ backHref, row }: { backHref: string; row: 
       setMode("idle");
       router.refresh();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "The request could not be saved.");
+      setError(saveFailureMessage(saveError, "The request could not be saved."));
     } finally {
       setBusy(false);
     }
@@ -90,7 +96,7 @@ export function ExcuseAdminControls({ backHref, row }: { backHref: string; row: 
       router.push(backHref);
       router.refresh();
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "The request could not be deleted.");
+      setError(saveFailureMessage(deleteError, "The request could not be deleted."));
       setBusy(false);
     }
   }
@@ -145,7 +151,7 @@ export function ExcuseAdminControls({ backHref, row }: { backHref: string; row: 
               <FormField className="sm:col-span-2" label="Reply to the employee">
                 <Input
                   disabled={replyDisabled}
-                  placeholder={replyDisabled ? "Cleared while the request waits for the manager" : "Required when the request is returned"}
+                  placeholder={replyDisabled ? "Empty while the manager decides" : "Required when it is returned"}
                   value={replyDisabled ? "" : form.reply}
                   onChange={(event) => update("reply", event.target.value)}
                 />
@@ -164,7 +170,7 @@ export function ExcuseAdminControls({ backHref, row }: { backHref: string; row: 
                   onClick={() => void save()}
                   type="button"
                 >
-                  {busy ? "Saving..." : "Save changes"}
+                  {busy ? "Saving…" : "Save changes"}
                 </Button>
               }
             />
@@ -183,7 +189,7 @@ export function ExcuseAdminControls({ backHref, row }: { backHref: string; row: 
                 onClick={() => void remove()}
                 type="button"
               >
-                {busy ? "Deleting..." : "Yes, delete this request"}
+                {busy ? "Deleting…" : "Yes, delete this request"}
               </Button>
               <Button className={quietButtonClassName} disabled={busy} onClick={() => setMode("idle")} type="button">
                 Cancel

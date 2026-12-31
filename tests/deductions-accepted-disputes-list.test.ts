@@ -37,7 +37,7 @@ function candidate(over: Partial<AcceptedDisputeCandidateRow> = {}): AcceptedDis
     dates: ["2026-10-17"],
     employee_hr_id: "B-204",
     employee_hr_id_compact: "b204",
-    employee_name: "DINA FADEL (stamped)",
+    employee_name: "DIAA FIKRY (stamped)",
     estimated_amount: "483.87",
     id: "cand-1",
     raw_value: "0.50",
@@ -80,7 +80,7 @@ function daily(over: Partial<AcceptedDailyDisputeListRow> = {}): AcceptedDailyDi
     decision_note: null,
     employee_hr_id: "PD-0021",
     employee_hr_id_compact: "pd0021",
-    employee_name: "Norhan Samir",
+    employee_name: "Nawar Soad",
     id: "daily-1",
     reason: "Approved vacation is unpaid",
     status: "accepted",
@@ -103,8 +103,8 @@ function refund(over: Partial<DisputeRefund> = {}): DisputeRefund {
 
 const labels: Record<string, string> = { crm_half_day: "Half Day (CRM)", unpaid_vacation: "Unpaid Vacation" };
 const names = new Map<string, string>([
-  ["b-204", "Dina Fadel"],
-  ["b-10", "Omar Gawish"],
+  ["b-204", "Diaa Fikry"],
+  ["b-10", "Omayma Gaweesh"],
 ]);
 
 function select(over: Partial<Parameters<typeof selectAcceptedDeductionDisputes>[0]> = {}) {
@@ -129,14 +129,14 @@ export async function runDeductionsAcceptedDisputesListTests(): Promise<void> {
     assert.equal(rest.length, 0);
     assert.deepEqual(row, {
       acceptedAt: "2026-12-01T14:32:00Z",
-      acceptedByName: "Omar Gawish",
+      acceptedByName: "Omayma Gaweesh",
       amount: 483.87,
       categoryLabel: "Half Day (CRM)",
       claim: "It was a double visit.",
       dates: ["2026-10-17"],
       days: 0.5,
       employeeKey: "b204",
-      employeeName: "Dina Fadel",
+      employeeName: "Diaa Fikry",
       kind: "deduction",
       note: null,
       reason: "Worked the afternoon only",
@@ -205,14 +205,14 @@ export async function runDeductionsAcceptedDisputesListTests(): Promise<void> {
     assert.equal(rows.length, 1, "an open daily dispute is not an accepted one");
     assert.deepEqual(rows[0], {
       acceptedAt: "2026-12-07T13:17:00Z",
-      acceptedByName: "Omar Gawish",
+      acceptedByName: "Omayma Gaweesh",
       amount: 583.33,
       categoryLabel: "Unpaid Vacation",
       claim: "Something else: surgery",
       dates: ["2026-11-14"],
       days: 1,
       employeeKey: "pd0021",
-      employeeName: "Norhan Samir",
+      employeeName: "Nawar Soad",
       kind: "daily",
       note: null,
       reason: "Approved vacation is unpaid",
@@ -272,7 +272,7 @@ export async function runDeductionsAcceptedDisputesListTests(): Promise<void> {
       /listAcceptedDeductionDisputes\(\{ categoryLabel: acceptedCategoryLabel \}\)\.catch\(\(\) => null\)/,
       "a failed accepted read is handed over as null (unknown), and never takes the inbox down",
     );
-    assert.match(route, /NextResponse\.json\(\{ accepted, success: true, threads \}\)/, "the tab's one read carries the accepted list");
+    assert.match(route, /NextResponse\.json\(\{ accepted, daily, success: true, threads \}\)/, "the tab's one read carries the accepted list");
     assert.ok(
       route.indexOf("assertDeductionsReadActor(access);") < route.indexOf("listAcceptedDeductionDisputes({"),
       "the list is read only after the module's read gate",
@@ -284,7 +284,7 @@ export async function runDeductionsAcceptedDisputesListTests(): Promise<void> {
     assert.match(tab, /if \(rows === null\) \{[\s\S]{0,400}could not be loaded/, "an unread list says so in words");
     const view = tab.slice(tab.indexOf("function AcceptedDisputes("), tab.indexOf("export function DisputesTab("));
     assert.match(view, /<table className="w-full table-fixed border-collapse">\s*<colgroup>/, "a fixed-layout table with its columns declared");
-    const shares = Array.from(view.matchAll(/<col className="w-\[(\d+)%\]" \/>/g)).map((match) => Number(match[1]));
+    const shares = Array.from(view.matchAll(/<col className="w-\[(\d+(?:\.\d+)?)%\]" \/>/g)).map((match) => Number(match[1]));
     assert.equal(shares.length, 5, "five columns");
     assert.equal(
       shares.reduce((sum, share) => sum + share, 0),

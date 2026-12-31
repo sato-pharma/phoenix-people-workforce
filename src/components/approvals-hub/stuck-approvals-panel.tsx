@@ -266,7 +266,7 @@ function CloseStrandedVacationRow(props: { vacation: StrandedVacationRow }) {
           {vacation.employeeName}
         </p>
         <p className="break-words text-xs text-slate-500">
-          {vacationTypeLabel(vacation.vacationType)} · {vacation.startDate} to {vacation.endDate} · {vacation.requestCode}
+          {vacationTypeLabel(vacation.vacationType)} · {cairoDate(vacation.startDate)} to {cairoDate(vacation.endDate)} · {vacation.requestCode}
         </p>
         <p className="mt-0.5 break-words text-xs text-rose-600">
           {vacation.employeeName} is {(employmentStatusLabel(vacation.employeeEmploymentStatus) || "no longer active").toLowerCase()}
@@ -341,7 +341,7 @@ export function StuckApprovalsPanel({
           mid-workflow.
         </p>
         {canCloseStrandedDirectOrders ? null : (
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-2 text-xs text-slate-500">
             Stranded direct orders and vacation requests are listed for a Super Admin only, because
             closing one decides the request rather than re-routing it.
           </p>

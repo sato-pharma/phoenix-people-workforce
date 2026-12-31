@@ -17,6 +17,7 @@ import {
   PortalRecordCard,
   PortalRecordFields,
 } from "@/components/employee-portal/portal-primitives";
+import { downloadRefusalMessage } from "@/lib/http/download-refusal";
 import { currentCairoDateOnlyIso, currentCairoDateParts } from "@/lib/i18n/format";
 import {
   groupPlanItemsByRegion,
@@ -27,8 +28,13 @@ import {
   type PlanningCalendarPlanItem,
   type PlanningCalendarWorkspace,
 } from "@/lib/weekly-planning/calendar";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { formatStableEnGb } from "@/lib/format/cairo-datetime";
+import { utcWeekdayDay } from "@/lib/format/weekday-day";
 
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -63,12 +69,7 @@ function monthDateIso(year: number, month: number, preferredDay = 1) {
 }
 
 function dayLabel(value: string) {
-  return new Intl.DateTimeFormat("en", {
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-    weekday: "long",
-  }).format(new Date(`${value}T00:00:00Z`));
+  return utcWeekdayDay(value);
 }
 
 function isPlanItem(item: PlanningCalendarItem): item is PlanningCalendarPlanItem {
@@ -165,8 +166,8 @@ function PlanningMetric({
   value: number;
 }) {
   return (
-    <div className={`rounded-sm border p-4 ${tone === "info" ? "border-sky-100 bg-sky-50/60" : "border-slate-200 bg-slate-50/60"}`}>
-      <p className="text-3xl font-black text-slate-950">{value}</p>
+    <div className={`rounded-sm border p-3 sm:p-4 ${tone === "info" ? "border-sky-100 bg-sky-50/60" : "border-slate-200 bg-slate-50/60"}`}>
+      <p className="text-2xl font-black tabular-nums text-slate-950 sm:text-3xl">{value}</p>
       <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">{label}</p>
     </div>
   );
@@ -214,6 +215,7 @@ export function PlanningCalendar({
   const [viewMode, setViewModeState] = useState<"month" | "week" | "list">("month");
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [exporting, setExporting] = useState(false);
 
   // Track whether the user has manually chosen a view. Once they have, the
   // mobile-default effect must never override their choice.
@@ -306,9 +308,7 @@ export function PlanningCalendar({
     // DATE-ONLY (the week's day keys, "YYYY-MM-DD"), parsed as UTC midnight — same reason as
     // monthLabel/dayLabel above: UTC is what stops the calendar day being shifted by a zone offset.
     const fmt = (value: string) =>
-      new Intl.DateTimeFormat("en", { day: "numeric", month: "short", timeZone: "UTC" }).format(
-        new Date(`${value}T00:00:00Z`),
-      );
+      formatStableEnGb(new Date(`${value}T00:00:00Z`), { day: "numeric", month: "short", timeZone: "UTC" });
     return `${fmt(weekDays[0].date)} – ${fmt(weekDays[weekDays.length - 1].date)}`;
   }, [weekDays]);
 
@@ -376,7 +376,7 @@ export function PlanningCalendar({
         const nextMonth = base.getUTCMonth() + 1;
         await loadMonth(nextYear, nextMonth, monthDateIso(nextYear, nextMonth, preferredDay));
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Unable to load planning calendar.");
+        setMessage(readFailureMessage(error, "Unable to load planning calendar."));
       }
     });
   }
@@ -389,9 +389,35 @@ export function PlanningCalendar({
       try {
         await loadMonth(todayYear, todayMonth, todayIso());
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Unable to load planning calendar.");
+        setMessage(readFailureMessage(error, "Unable to load planning calendar."));
       }
     });
+  }
+
+  // Fetched, never a plain link: a refusal (too many exports, a failed build) would replace the whole
+  // calendar with the server's raw answer.
+  async function exportMonth() {
+    if (exporting) return;
+    setExporting(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/weekly-plans/calendar/export?year=${year}&month=${month}`);
+      if (!response.ok) throw new Error(await downloadRefusalMessage(response, "Unable to export the planning calendar."));
+      const blob = await response.blob();
+      const match = /filename="(.+?)"/.exec(response.headers.get("Content-Disposition") ?? "");
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = match?.[1] ?? `Phoenix Planning Calendar ${year}-${String(month).padStart(2, "0")}.xlsx`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setMessage(readFailureMessage(error, "Unable to export the planning calendar."));
+    } finally {
+      setExporting(false);
+    }
   }
 
   function resetFilters() {
@@ -444,14 +470,16 @@ export function PlanningCalendar({
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {canExport ? (
-                <a
-                  className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-sm bg-white/10 px-3.5 text-xs font-black uppercase tracking-[0.1em] text-white/80 ring-1 ring-white/20 transition hover:bg-white/20"
-                  href={`/api/weekly-plans/calendar/export?year=${year}&month=${month}`}
+                <button
+                  className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-sm bg-white/10 px-3.5 text-xs font-black uppercase tracking-[0.1em] text-white/80 ring-1 ring-white/20 transition hover:bg-white/20 disabled:opacity-40"
+                  disabled={exporting}
+                  onClick={exportMonth}
                   title="Download the detailed plans per user for this month as a styled Excel workbook"
+                  type="button"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Export XLSX
-                </a>
+                </button>
               ) : null}
               <div className="inline-flex rounded-sm border border-white/20 bg-white/10 p-0.5">
                 {(["month", "week", "list"] as const).map((mode) => (
@@ -497,7 +525,7 @@ export function PlanningCalendar({
           </div>
         </div>
 
-        <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 p-3 sm:gap-3 sm:p-4 xl:grid-cols-4">
           <PlanningMetric label="Plan entries" value={summary.planCount} />
           <PlanningMetric label="Planning owners" value={summary.submittedOwnerCount} />
           <PlanningMetric label="Chain visits" tone={summary.conflictCount > 0 ? "info" : "neutral"} value={summary.conflictCount} />
@@ -515,7 +543,7 @@ export function PlanningCalendar({
       {/* ── Filters ── */}
       <section className="overflow-hidden rounded-sm bg-white shadow-md ring-1 ring-slate-200/60">
         <div className="border-b border-slate-100 px-5 py-3">
-          <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">Filter &amp; Search</p>
+          <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Filter and search</p>
         </div>
         <div className="grid gap-4 p-5 lg:grid-cols-[minmax(180px,1fr)_minmax(160px,220px)_minmax(160px,220px)_auto_auto] lg:items-end">
           <label className="block">
@@ -607,7 +635,7 @@ export function PlanningCalendar({
 
       <section className="space-y-5">
         {viewMode === "list" ? (
-          <PlanningCalendarAgenda agendaDays={agendaDays} onSelectDate={setSelectedDate} />
+          <PlanningCalendarAgenda agendaDays={agendaDays} onSelectDate={setSelectedDate} selectedDate={selectedDate} />
         ) : viewMode === "week" ? (
           <div className="space-y-3">
             <div className={`flex flex-wrap items-center justify-between gap-2 rounded-sm border border-slate-200 bg-slate-50 px-4 py-2.5 ${adminSoftDepthClassName}`}>
@@ -660,7 +688,7 @@ export function PlanningCalendar({
               const isToday = date === today;
               return (
                 <button
-                  className={`min-h-[86px] bg-white p-2 text-left align-top transition-colors sm:min-h-[150px] ${
+                  className={`min-h-[86px] bg-white p-1.5 text-left align-top transition-colors sm:min-h-[150px] sm:p-2 ${
                     day.inMonth ? "text-slate-900 hover:bg-orange-50/50" : "bg-slate-50/40 text-slate-300 hover:bg-orange-50/20"
                   } ${isSelected ? "ring-2 ring-inset ring-orange-400" : ""}`}
                   disabled={!date}
@@ -683,10 +711,28 @@ export function PlanningCalendar({
                     ) : null}
                   </span>
 
-                  <span className="mt-1.5 block space-y-1">
+                  {/* A PHONE'S DAY IS 49px WIDE: "HEAD OFFICE" and a name ran 29px past it into the next day
+                      (measured 24 Dec 2026). Below sm the day says how much it holds, in the holiday's and the
+                      plan's own colours, and the names are in "Selected day" under the grid, one tap away. */}
+                  {dayHolidays.length > 0 || dayPlans.length > 0 ? (
+                    <span className="mt-1.5 flex flex-col gap-1 sm:hidden">
+                      {dayHolidays.length > 0 ? (
+                        <span className="flex h-6 w-full items-center justify-center bg-emerald-100 text-phx-xs font-black text-emerald-700">
+                          Off
+                        </span>
+                      ) : null}
+                      {dayPlans.length > 0 ? (
+                        <span className="flex h-6 w-full items-center justify-center bg-slate-900 text-phx-sm font-black tabular-nums text-white">
+                          <span className="sr-only">Plans: </span>
+                          {dayPlans.length}
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : null}
+                  <span className="mt-1.5 hidden space-y-1 sm:block">
                     {dayHolidays.map((holiday) => (
                       <span
-                        className="block whitespace-nowrap rounded bg-emerald-100 px-1.5 py-0.5 text-phx-sm font-normal text-emerald-700"
+                        className="block break-words rounded bg-emerald-100 px-1.5 py-0.5 text-phx-sm font-normal text-emerald-700"
                         key={holiday.id}
                       >
                         {holiday.title}
@@ -702,7 +748,7 @@ export function PlanningCalendar({
                             const hue = employeeHueFor(dayHues, item.employeeHrId);
                             return (
                               <span
-                                className={`block whitespace-nowrap rounded px-1.5 py-0.5 text-phx-sm font-normal leading-tight ${planChipTone(item, hue)}`}
+                                className={`block break-words rounded px-1.5 py-0.5 text-phx-sm font-normal leading-tight ${planChipTone(item, hue)}`}
                                 key={key}
                                 title={personItems.map((personItem) => personItem.title).join("\n")}
                               >
@@ -724,7 +770,7 @@ export function PlanningCalendar({
         <section className="overflow-hidden rounded-sm bg-white shadow-lg ring-1 ring-slate-200/60">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
             <div>
-              <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">Selected day</p>
+              <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Selected day</p>
               <h3 className="mt-1 text-lg font-black text-slate-950">{dayLabel(selectedDate)}</h3>
             </div>
             <span className="rounded-full bg-phx-paper px-4 py-1.5 text-xs font-black text-phx-ink-soft">
@@ -740,13 +786,25 @@ export function PlanningCalendar({
   );
 }
 
+// Seven days at a time, opening on the ones around the chosen day: a whole month ran to 55,000 pixels
+// on a phone.
+const AGENDA_DAYS_SHOWN = 7;
+
 function PlanningCalendarAgenda({
   agendaDays,
   onSelectDate,
+  selectedDate,
 }: {
   agendaDays: { date: string; dayItems: PlanningCalendarItem[] }[];
   onSelectDate: (date: string) => void;
+  selectedDate: string;
 }) {
+  const [paged, markTop] = usePagedList(
+    agendaDays,
+    AGENDA_DAYS_SHOWN,
+    agendaDays[0]?.date.slice(0, 7) ?? "",
+    agendaDays.findIndex((day) => day.date >= selectedDate),
+  );
   if (agendaDays.length === 0) {
     return (
       <div className="overflow-hidden rounded-sm bg-white shadow-sm ring-1 ring-slate-200/60">
@@ -755,10 +813,11 @@ function PlanningCalendarAgenda({
     );
   }
   return (
-    <div className="space-y-3">
-      {agendaDays.map(({ date, dayItems }) => (
+    <div className="scroll-mt-28 space-y-3" ref={markTop}>
+      {paged.rows.map(({ date, dayItems }) => (
         <AgendaDayBlock date={date} dayItems={dayItems} key={date} onSelectDate={onSelectDate} />
       ))}
+      <PaginationControls {...paged.controls} />
     </div>
   );
 }
@@ -793,33 +852,34 @@ function AgendaDayBlock({
       </button>
       {dayItems.length === 0 ? (
         showEmpty ? (
-          <p className="px-4 py-3 text-xs font-bold text-slate-400">No activities</p>
+          <p className="px-4 py-3 text-xs font-bold text-slate-500">No activities</p>
         ) : null
       ) : (
         <div className="divide-y divide-slate-100">
           {dayItems.map((item) => {
             if (!isPlanItem(item)) {
               return (
-                <div className="flex items-center gap-2 px-4 py-3" key={item.id}>
+                <div className="flex flex-wrap items-center gap-2 px-4 py-3" key={item.id}>
                   <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" />
-                  <span className="whitespace-nowrap text-sm font-black text-slate-900">{item.title}</span>
-                  <span className="ml-auto inline-flex items-center whitespace-nowrap rounded-full bg-phx-ok-bg px-2 py-0.5 text-phx-sm font-black uppercase tracking-wide text-phx-ok">
+                  <span className="min-w-0 flex-1 basis-40 break-words text-sm font-black text-slate-900">{item.title}</span>
+                  <span className="ml-auto min-w-0 break-words rounded-full bg-phx-ok-bg px-2 py-0.5 text-phx-sm font-black uppercase tracking-wide text-phx-ok">
                     National vacation
                   </span>
                 </div>
               );
             }
             const meta = [item.employeeDisplayName || item.employeeName, item.region, item.area, item.medicalRepDisplayName || item.medicalRepName, item.time].filter(
-              (value) => value && value !== "-",
+              // The title already names the manager, the region and the area: a tag says only what it does not.
+              (value, index, all) => value && value !== "-" && !item.title.includes(value) && all.indexOf(value) === index,
             ) as string[];
             return (
               <div className="px-4 py-3" key={item.id}>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${employeeHueFor(dayHues, item.employeeHrId).dot}`}
                   />
-                  <span className="whitespace-nowrap text-sm font-black text-slate-900">{item.title}</span>
-                  <span className="ml-auto inline-flex items-center whitespace-nowrap rounded-full bg-phx-paper px-2 py-0.5 text-phx-sm font-black uppercase tracking-wide text-phx-ink-soft">
+                  <span className="min-w-0 flex-1 basis-40 break-words text-sm font-black text-slate-900">{item.title}</span>
+                  <span className="ml-auto min-w-0 break-words rounded-full bg-phx-paper px-2 py-0.5 text-phx-sm font-black uppercase tracking-wide text-phx-ink-soft">
                     {planStatusLabels[item.status] ?? item.status}
                   </span>
                 </div>
@@ -827,7 +887,7 @@ function AgendaDayBlock({
                   <div className="mt-1.5 flex flex-wrap gap-1.5 pl-[18px]">
                     {meta.map((value, index) => (
                       <span
-                        className="inline-flex items-center whitespace-nowrap rounded-sm bg-slate-50 px-1.5 py-0.5 text-phx-xs font-semibold text-slate-600"
+                        className="min-w-0 break-words rounded-sm bg-slate-50 px-1.5 py-0.5 text-phx-xs font-semibold text-slate-600"
                         key={`${item.id}-meta-${index}`}
                       >
                         {value}

@@ -12,6 +12,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -37,6 +38,7 @@ import {
   Award,
   Trophy,
   X,
+  UserSearch,
   Users,
   BriefcaseBusiness,
   ClipboardCheck,
@@ -74,6 +76,8 @@ import {
   Waypoints,
   Globe2,
   BookUser,
+  ShieldAlert,
+  TableProperties,
   TrendingUp,
   Repeat2,
   Radar,
@@ -87,6 +91,7 @@ import {
   PanelLeftOpen,
   WifiOff,
   Command,
+  Compass,
   Keyboard,
   Maximize2,
   Minimize2,
@@ -98,14 +103,17 @@ import {
   Map as MapIcon,
   BadgeCheck,
   Eye,
+  GraduationCap,
   ShoppingBag,
   MessageCircle,
+  MessageSquareReply,
 } from "lucide-react";
 import { EmployeePortalBottomNav } from "@/components/employee-portal/employee-portal-bottom-nav";
 import { SessionSecurityGuard } from "@/components/auth/session-security-guard";
 import { OneSignalProvider } from "@/components/notifications/onesignal-provider";
 import { useVisitsCanBeHeld } from "@/components/phoenix-crm/visit-hold-signal";
 import { VisitOutboxRunner } from "@/components/phoenix-crm/visit-outbox-runner";
+import { ChristmasCardDoor } from "@/components/christmas-card/christmas-card-door";
 import { signOutAndLeave } from "@/lib/auth/sign-out-client";
 import { DisplayScaleControl } from "@/components/layout/display-scale-control";
 import { usePortalThemeScope } from "@/components/layout/theme-provider";
@@ -117,16 +125,21 @@ import {
   isNavItemLockedFor,
   useLockedModuleKeys,
 } from "@/components/layout/module-lock-context";
+import { hasNewPage, NameWithNewDot, NewPageDot, NewPagesProvider, useNewPages } from "@/components/layout/new-page-dot";
 import { announceRouteTransition, isRouteOnItsWay, RouteTransitionProvider } from "@/components/layout/route-transition-provider";
 import { PageTransition } from "@/components/ui/page-transition";
 import { useDismissOnOutsideInteraction } from "@/hooks/use-dismiss-on-outside-interaction";
+import { usePortalTour } from "@/components/employee-portal/use-portal-tour";
 import type { EmployeePortalShellData } from "@/lib/employee-portal/service";
 import type { EmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
 import { isEmployeePortalOwnedRoute } from "@/lib/employee-portal/routes";
+import { rememberNavBadgePages } from "@/lib/nav-badge-store";
 import { resolveDeepestActiveHref } from "@/lib/navigation/active-path";
+import type { NewPage } from "@/lib/navigation/module-launches";
 import { HEADER_PANEL_MAX_HEIGHT } from "@/lib/navigation/panel-position";
 import { employeeProfileImageForHrId } from "@/lib/employees/profile-images";
 import {
+  PORTAL_BADGE_SOURCES,
   PORTAL_COLLAPSED_SECTIONS_KEY,
   PORTAL_RECENT_PAGES_KEY,
   availableGoShortcuts,
@@ -140,6 +153,7 @@ import {
   togglePinnedHref,
   waitingQueues,
 } from "@/lib/employee-portal/portal-chrome";
+import { portalMenuCookie } from "@/lib/employee-portal/portal-menu-cookie";
 import {
   readStoredListNow,
   useCollapsePreferenceSet,
@@ -164,10 +178,14 @@ import { useBottomNavPreference } from "@/components/employee-portal/use-bottom-
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { adminChipDepthClassName, adminControlDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 
 /** The default fold set: EMPTY — every section opens expanded (owner, 2026-10-03). Module-level so
  *  its identity is stable across renders, exactly as the useMemo it replaced was. */
 const NO_SECTIONS_FOLDED: readonly string[] = [];
+
+/** The short tour, loaded only when somebody opens it (portal-tour.tsx). */
+const PortalTour = dynamic(() => import("@/components/employee-portal/portal-tour"), { ssr: false });
 
 const EMPLOYEE_SIDEBAR_COLLAPSED_KEY = "phoenix-employee-sidebar-collapsed";
 const EMPLOYEE_SIDEBAR_COLLAPSED_EVENT = "phoenix-employee-sidebar-collapsed-change";
@@ -201,8 +219,13 @@ function getEmployeeSidebarCollapsedSnapshot() {
   }
 }
 
-function getEmployeeSidebarCollapsedServerSnapshot() {
-  return true;
+/** Repeats the menu's state for the server, which draws the next page with it (portal-menu-cookie.ts). */
+function tellServerAboutEmployeeSidebar(collapsed: boolean) {
+  try {
+    document.cookie = portalMenuCookie(!collapsed, window.location.protocol === "https:");
+  } catch {
+    // Cookies refused: the next page is drawn folded and opens by itself, as it always did.
+  }
 }
 
 /** Fold or unfold the desktop sidebar — from its buttons and from the `[` shortcut alike. */
@@ -271,6 +294,8 @@ function resolveActivePortalHref(pathname: string, sections: readonly EmployeePo
 
 type EmployeePortalNavProps = {
   activePathOverride?: string;
+  /** Who this page is drawn for, so the menu can show their last numbers at once (SessionSecurityGuard). */
+  badgeViewer?: string | null;
   data: EmployeePortalShellData;
   disableSessionGuard?: boolean;
   visibility: EmployeePortalNavVisibility;
@@ -394,6 +419,9 @@ function buildEmployeePortalSections({
   showFarVisitWeekTab = false,
   showCustomerPotentialTab = false,
   showPotentialSalesTab = false,
+  showSuspiciousTab = false,
+  showProspectionTab = false,
+  showPotentialSummaryTab = false,
   showDailyForecastTab = false,
   showDeductionsTab = true,
   showMyCoachingTab: _showMyCoachingTab = false,
@@ -403,6 +431,7 @@ function buildEmployeePortalSections({
   showTrainingManagerWeeklyPlanTab = false,
   showCoachingSkillsSurveyTab = false,
   showRepDevelopmentTab = false,
+  showWrittenCoachingReportsTab = false,
   showReportItTab = false,
   showReportItDashboardTab = false,
   showRoiIntelligenceTab = false,
@@ -424,6 +453,7 @@ function buildEmployeePortalSections({
   showDoubleVisitAnalyticsTab: _showDoubleVisitAnalyticsTab = false,
   showDoubleVisitReportTab = false,
   showFieldActivityTab = false,
+  showVisitsReportTab = false,
   showYounisTab = false,
   showEarlyBirdsTab = false,
   showRanksTab = false,
@@ -435,8 +465,10 @@ function buildEmployeePortalSections({
   showProductionPlanningTab = false,
   showMarketingWatchedProductsTab = false,
   showPvTrainingEvidenceTab = false,
+  showMyTrainingTab = false,
   showSatoslimTab = false,
   showSatoslimChatsTab = false,
+  showSatoslimCommentsTab = false,
   showVacationApprovalsTab = false,
   showExcuseApprovalsTab = false,
   showPlanApprovalsTab = false,
@@ -515,15 +547,24 @@ function buildEmployeePortalSections({
         // in their own colours (owner, 2026-10-27). `canReadMyMap` through `phoenixCrmSidebarEntries`; the page
         // gates again. `MapIcon`, never `Map`: this file builds `new Map` lookups. No `highlight`.
         ...(showMyMapTab ? [{ href: "/employee-portals/my-map", label: "My map", icon: MapIcon }] : []),
+        // Prospection — the hospitals, clinics and doctors of his area on none of our reps' lists (owner, 25 Dec 2026).
+        // `canReadProspection` through `phoenixCrmSidebarEntries`; the page gates again.
+        ...(showProspectionTab ? [{ href: "/employee-portals/prospection", label: "Prospection", icon: UserSearch }] : []),
         // Far-visit week — each rep's week, clean or rejected day by day, with the map behind a rejected visit
         // (owner, 28 Nov 2026). `canReadFarVisitWeekReport` through `phoenixCrmSidebarEntries`; the page gates again.
         ...(showFarVisitWeekTab ? [{ href: "/employee-portals/far-visit-week", label: "Far-visit week", icon: CalendarRange }] : []),
+        // Potential summary — how many customers each rep put at each range of prescriptions, one product at a time (the CEO,
+        // 27 Dec 2026). `canReadPotentialRanges` through `phoenixCrmSidebarEntries`; the page gates again.
+        ...(showPotentialSummaryTab ? [{ href: "/employee-portals/potential-summary", label: "Potential summary", icon: TableProperties }] : []),
         // Customer potential — each PM customer's prescriptions a month per product and his pharmacies, read only
         // (owner, 13 Dec 2026). `canReadPotentialBoard` through `phoenixCrmSidebarEntries`; the page gates again.
         ...(showCustomerPotentialTab ? [{ href: "/employee-portals/customer-potential", label: "Customer potential", icon: Pill }] : []),
         // Potential vs sales — each customer's prescriptions as a target in boxes against what his pharmacies bought (owner,
         // 17 Dec 2026). `canReadPotentialSales` through `phoenixCrmSidebarEntries`; the page gates again.
         ...(showPotentialSalesTab ? [{ href: "/employee-portals/potential-sales", label: "Potential vs sales", icon: TrendingUp }] : []),
+        // Suspicious — the visits Phoenix blocked for a fake location that were sent to this manager (owner, 26 Dec 2026).
+        // `canReadSuspiciousVisits` through `phoenixCrmSidebarEntries`; the page gates again. Never drawn for a rep.
+        ...(showSuspiciousTab ? [{ href: "/employee-portals/suspicious", label: "Suspicious", icon: ShieldAlert }] : []),
       ],
     },
     {
@@ -547,6 +588,9 @@ function buildEmployeePortalSections({
         // by HR id rather than by role (the Toll Manufacturing Manager and the R&D Supervisor are the two who sit
         // in this shell). The flag carries the named list in; the page re-asks the database.
         ...(showProductionPlanningTab ? [{ href: "/employee-portals/production-planning", label: "Production Planner", icon: FlaskConical }] : []),
+        // My Training — the training video and assessment of the first month (owner, 27 Dec 2026). The flag carries the day
+        // the person joined; the page asks again.
+        ...(showMyTrainingTab ? [{ href: "/employee-portals/my-training", label: "My Training", icon: GraduationCap }] : []),
         // PV Training Evidence — the signed PV training sheets, for the QPPV alone (owner, 2026-11-09). The flag
         // carries her HR id in; the page asks the same helper again.
         ...(showPvTrainingEvidenceTab ? [{ href: "/employee-portals/pv-training-evidence", label: "PV Training Evidence", icon: FileText }] : []),
@@ -594,12 +638,15 @@ function buildEmployeePortalSections({
         // A Medical Rep's VIEW-ONLY window onto the direct orders their District Manager booked on
         // pharmacies in the rep's own area (owner, 2026-09-24).
         ...(showAreaDirectOrdersTab ? [{ href: "/employee-portals/direct-orders-in-my-area", label: "Area Direct Orders", icon: PackageSearch }] : []),
-        // Satoslim Online Sales — the confidential online-store dashboard: the Marketing Manager and Ahmed Amin
+        // Satoslim Online Sales — the confidential online-store dashboard: the Marketing Manager and OF-0001
         // (owner, 7 Dec 2026). The flag carries canViewSatoslimDashboard in; the page asks it again.
         ...(showSatoslimTab ? [{ href: "/employee-portals/satoslim", label: "Satoslim Online Sales", icon: ShoppingBag }] : []),
-        // Satoslim WhatsApp chats — Ahmed Amin, by HR id (owner, 8 Dec 2026). The flag carries canViewSatoslimChats in;
+        // Satoslim WhatsApp chats — OF-0001, by HR id (owner, 8 Dec 2026). The flag carries canViewSatoslimChats in;
         // the page asks it again.
         ...(showSatoslimChatsTab ? [{ href: "/employee-portals/satoslim/chats", label: "Satoslim WhatsApp Chats", icon: MessageCircle }] : []),
+        // Satoslim comments — A-9, by HR id (owner, 23 Dec 2026). The flag carries canAnswerSatoslimComments in;
+        // the page asks it again.
+        ...(showSatoslimCommentsTab ? [{ href: "/employee-portals/satoslim/comments", label: "Satoslim Comments", icon: MessageSquareReply }] : []),
       ],
     },
     {
@@ -624,6 +671,8 @@ function buildEmployeePortalSections({
         // the MR Performance Appraisal. A Medical Rep opens his own three forms from the same row once it
         // is opened to the reps (rollout.ts holds the one switch; showRepDevelopmentTab reads it).
         ...(showRepDevelopmentTab ? [{ href: "/employee-portals/rep-development", label: "Rep Development", icon: ClipboardList }] : []),
+        // The reports he wrote and who has acknowledged each (owner, 28 Dec 2026): District and Training Managers.
+        ...(showWrittenCoachingReportsTab ? [{ href: "/employee-portals/my-coaching-reports", label: "My Coaching Reports", icon: ClipboardCheck }] : []),
       ],
     },
     {
@@ -677,9 +726,9 @@ function buildEmployeePortalSections({
         // It arrived on main (#4700) AFTER the owner filled in his sidebar-placement sheet, so the
         // sheet has no answer for it — it keeps the place main gave it, here under Field Work.
         ...(showFieldActivityTab ? [{ href: "/employee-portals/field-activity", label: "Field Activity", icon: MapPinned }] : []),
-        // Visits Report (owner, 6 Dec 2026) — the same audience as Field Activity, so the same flag.
-        ...(showFieldActivityTab ? [{ href: "/employee-portals/visits-list", label: "Visits Report", icon: ListChecks }] : []),
-        // Younis (owner, 18 Dec 2026) — Field Activity's audience plus Marketing and Training, so its own flag.
+        // Visits Report (owner, 6 Dec 2026) — Field Activity's audience plus the rep on his own visits, so its own flag.
+        ...(showVisitsReportTab ? [{ href: "/employee-portals/visits-list", label: "Visits Report", icon: ListChecks }] : []),
+        // Younis (owner, 18 Dec 2026) — Field Activity's audience plus Marketing, Training and the rep, so its own flag.
         ...(showYounisTab ? [{ href: "/employee-portals/younis", label: "Younis", icon: CalendarCheck2 }] : []),
         // The field and its sales on one 3D map of Egypt (owner, 16 Dec 2026) — the Territory Management audience.
         ...(showEgyptLiveTab ? [{ href: "/employee-portals/egypt-live", label: "Egypt Live", icon: Globe2 }] : []),
@@ -720,10 +769,12 @@ function buildEmployeePortalSections({
           ? [{ href: "/employee-portals/roi-tracker", label: "ROI Tracker", icon: Target }]
           : []),
         ...(showMarketAwarenessTab ? [{ href: "/employee-portals/market-awareness", label: "Market Awareness", icon: Sparkles }] : []),
-        // Dr. Rasha's two sheets (2026-11-10): the Product Manager fills both; his managers read them.
+        // A-8's two sheets (2026-11-10): the Product Manager fills both; his managers read them.
         ...(showMarketingFunctionsTab ? [{ href: "/employee-portals/marketing-functions", label: "Marketing Functions", icon: ClipboardList }] : []),
         ...(showMarketingFeedbackTab ? [{ href: "/employee-portals/marketing-feedback", label: "Field Visit Feedback", icon: ClipboardCheck }] : []),
-        // The Sales-Marketing-Intelligence module — distinct from ROI Tracker above.
+        ...(showMarketingFunctionsTab ? [{ href: "/employee-portals/clinical-trials", label: "Clinical Trials", icon: FlaskConical }] : []),
+        ...(showMarketingFunctionsTab ? [{ href: "/employee-portals/market-watch", label: "Market Watch", icon: Radar }] : []),
+        // The ROI Dashboard — distinct from ROI Tracker above.
         ...(showRoiIntelligenceTab ? [{ href: "/employee-portals/roi", label: "ROI Dashboard", icon: Target }] : []),
         ...(showMarketingControlTab ? [{ href: "/employee-portals/marketing-requests/control", label: "Marketing Control", icon: Settings2 }] : []),
         // Company-wide register — every request and where it is stopped.
@@ -809,12 +860,7 @@ function EmployeePortalHeaderDate() {
     const tick = () => {
       const now = new Date();
       setLabel(
-        now.toLocaleDateString("en-US", {
-          day: "numeric",
-          month: "short",
-          timeZone: "Africa/Cairo",
-          weekday: "short",
-        }),
+        formatStableEnGb(now, { day: "numeric", month: "short", timeZone: "Africa/Cairo", weekday: "short" }),
       );
       setTime(
         now.toLocaleTimeString("en-US", {
@@ -844,12 +890,13 @@ function EmployeePortalHeaderDate() {
 }
 
 /**
- * "Good morning, Ahmed" by Cairo's clock — and, when the connection drops, the warning instead,
+ * "Good morning, OF-0001" by Cairo's clock — and, when the connection drops, the warning instead,
  * because a rep in the field needs to know BEFORE he taps Save. Before mount it reads "Employee
  * Portal" exactly as the server rendered it, so the first client pass matches the HTML.
  *
- * On a phone the greeting stays "Employee Portal": the header's identity column has ~126px at 320px
- * wide, and a name that long would push the role label to three lines inside a 56px bar.
+ * On a phone the line is the one word "Phoenix". The five buttons leave this column ~85px on a 360px
+ * phone, where "Employee Portal" broke in two and "District Sales Manager" in two more: four lines in
+ * a 56px bar, the first and the last cut off (seen on the live page, 23 Dec 2026).
  */
 function EmployeePortalGreeting({ firstName }: { firstName: string }) {
   const online = useIsOnline();
@@ -868,7 +915,7 @@ function EmployeePortalGreeting({ firstName }: { firstName: string }) {
 
   if (!online) {
     return (
-      <p className="flex items-center gap-1 text-phx-xs font-black uppercase tracking-[0.14em] text-red-600 sm:text-phx-xs" role="status">
+      <p className="flex items-center gap-1 text-phx-xs font-black uppercase leading-tight tracking-[0.04em] text-red-600 sm:tracking-[0.14em]" data-offline="" role="status">
         <WifiOff className="h-3 w-3 shrink-0" />
         {/* 🔴 Never "nothing will save" above "Saved on this phone": the press on staging showed the two together, and a rep who reads this line may not press at all. */}
         {visitsCanBeHeld ? "Offline — only visits will save" : "Offline — nothing will save"}
@@ -877,13 +924,15 @@ function EmployeePortalGreeting({ firstName }: { firstName: string }) {
   }
 
   return (
-    <p className="text-phx-xs font-black uppercase tracking-[0.22em] text-orange-600 sm:text-phx-xs sm:tracking-[0.26em]">
-      <span className={greeting ? "sm:hidden" : undefined}>Employee Portal</span>
+    <p className="text-phx-xs font-black uppercase leading-tight tracking-[0.14em] text-orange-600 sm:tracking-[0.26em]">
+      <span className="hidden min-[360px]:inline sm:hidden">Phoenix</span>
       {greeting ? (
         <span className="hidden normal-case tracking-[0.02em] sm:inline">
           {greeting}, {firstName}
         </span>
-      ) : null}
+      ) : (
+        <span className="hidden sm:inline">Employee Portal</span>
+      )}
     </p>
   );
 }
@@ -998,7 +1047,7 @@ function EmployeePortalInbox({ mailboxConnected }: { mailboxConnected: boolean }
         {total > 0 ? (
           <span
             aria-hidden="true"
-            className="nav-badge-alarm absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center bg-phx-accent px-1 text-phx-xs font-black text-white"
+            className="nav-badge-alarm absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center bg-orange-600 px-1 text-phx-xs font-black text-white"
             ref={alarmGlowRef}
           >
             {total > 99 ? "99+" : total}
@@ -1056,6 +1105,9 @@ function EmployeePortalInbox({ mailboxConnected }: { mailboxConnected: boolean }
  * already offers, surfaced as one tap so a field user never needs the keyboard to start them. Each
  * action is gated by the same visibility flag its sidebar row is, so this can never offer something
  * the person cannot do. Renders nothing when the viewer has no action at all.
+ *
+ * From `lg` up only: where the bottom bar and its floating button, which carry this exact list, are gone.
+ * A phone showed two orange "+" at once until 24 Dec 2026, and a tablet held upright until 25 Dec.
  */
 function PortalQuickActions({
   onNavigate,
@@ -1076,12 +1128,13 @@ function PortalQuickActions({
   if (actions.length === 0) return null;
 
   return (
-    <div className="relative shrink-0" ref={ref}>
+    <div className="relative hidden shrink-0 lg:block" ref={ref}>
       <button
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label="New — start something"
         className="flex h-9 items-center gap-1.5 border border-[#F05A1A] bg-[#F05A1A] px-2.5 text-phx-xs font-black text-white shadow-[0_8px_20px_rgba(240,90,26,0.22)] transition hover:bg-[#d94e14] focus:outline-none focus:ring-2 focus:ring-orange-400/40 sm:px-3"
+        data-tour="start"
         onClick={() => setOpen((current) => !current)}
         type="button"
       >
@@ -1090,7 +1143,7 @@ function PortalQuickActions({
       </button>
       {open ? (
         <div className="absolute right-0 top-full z-50 mt-1.5 w-60 border border-slate-200 bg-white shadow-[0_18px_46px_rgba(15,23,42,0.16)]" role="menu">
-          <p className="border-b border-slate-100 px-3.5 py-2 text-phx-xs font-black uppercase tracking-[0.18em] text-slate-400">Start something</p>
+          <p className="border-b border-slate-100 px-3.5 py-2 text-phx-xs font-black uppercase tracking-[0.18em] text-slate-500">Start something</p>
           {actions.map((action) => {
             const ActionIcon = PORTAL_QUICK_ACTION_ICONS[action.id];
             return (
@@ -1185,6 +1238,7 @@ function EmployeePortalMenu({
   // behind a row is resolved from its ADDRESS, through the very same map the page-level check uses.
   // One map, one answer: a padlocked row and the page it opens can never disagree.
   const lockedModuleKeys = useLockedModuleKeys();
+  const newPages = useNewPages();
   const storedCollapsedSections = useCollapsedSections();
   const collapsePreferenceSet = useCollapsePreferenceSet();
   // 🔴 THE DEFAULT FOLD STATE IS NOW *NOTHING FOLDED* (owner, 2026-10-03: "make the sidebar titles in
@@ -1304,7 +1358,7 @@ function EmployeePortalMenu({
                           : "text-phx-xs font-black uppercase tracking-[0.18em] text-[#344073]"
                       }
                     >
-                      {section.title}
+                      {folded && hasNewPage(newPages, section.items) ? <NameWithNewDot>{section.title}</NameWithNewDot> : section.title}
                     </span>
                     {folded && badged.length > 0 ? <PortalPendingCount navBadges={badged} tone="inline" /> : null}
                   </span>
@@ -1389,7 +1443,7 @@ function EmployeePortalMenu({
                           isMobile ? "text-phx-md font-semibold duration-200" : "text-phx-sm font-bold duration-150"
                         } transition ${
                           pending
-                            ? "bg-phx-accent-soft text-phx-accent-hover ring-1 ring-orange-200/80"
+                            ? "bg-phx-accent-soft text-phx-accent-press ring-1 ring-orange-200/80"
                             : highlighted && !active
                               ? NAV_HIGHLIGHT_CLASS
                               : navItemClass(active)
@@ -1449,7 +1503,13 @@ function EmployeePortalMenu({
                             the siblings' size and weight are kept deliberately. A face or a size of
                             its own was already tried on this row and thrown out — the polish is in the
                             plate, the emblem and the spacing, never in a different typeface. */}
-                        <span className={`${highlighted ? "tracking-[0.015em]" : ""} ${locked ? "opacity-70" : ""}`.trim() || undefined}>{item.label}</span>
+                        {!locked && hasNewPage(newPages, [item]) ? (
+                          <NameWithNewDot>
+                            <span className={highlighted ? "tracking-[0.015em]" : undefined}>{item.label}</span>
+                          </NameWithNewDot>
+                        ) : (
+                          <span className={`${highlighted ? "tracking-[0.015em]" : ""} ${locked ? "opacity-70" : ""}`.trim() || undefined}>{item.label}</span>
+                        )}
                         <RowNavBadge navBadge={item.navBadge} />
                         {pending ? <span className="ml-auto h-1.5 w-1.5 rounded-full bg-orange-500 employee-portal-nav-pending-dot" ref={alarmGlowRef} /> : null}
                       </Link>
@@ -1491,17 +1551,21 @@ function EmployeePortalMenu({
 
 export function EmployeePortalTopNav({
   activePathOverride,
+  badgeViewer = null,
   data,
   disableSessionGuard = false,
   focusMode = false,
   onOpenCommandBar,
   onShowShortcuts,
+  onShowTour,
   visibility,
 }: EmployeePortalNavProps & {
   /** Focus mode hides the bar — it stays MOUNTED, so the session guard and push binding keep running. */
   focusMode?: boolean;
   onOpenCommandBar?: () => void;
   onShowShortcuts?: () => void;
+  /** Opens the short tour of the frame (portal-tour.tsx). */
+  onShowTour?: () => void;
 }) {
   const currentPathname = usePathname();
   const router = useRouter();
@@ -1595,10 +1659,10 @@ export function EmployeePortalTopNav({
 
   return (
     <>
-      {disableSessionGuard ? null : <SessionSecurityGuard />}
+      {disableSessionGuard ? null : <SessionSecurityGuard badgeViewer={badgeViewer} />}
       <OneSignalProvider pushHrId={data.pushHrId} />
       <header
-        className={`fixed inset-x-0 top-0 z-30 w-full border-b border-slate-200/80 bg-white/96 shadow-[0_12px_34px_rgba(15,23,42,0.10)] backdrop-blur-2xl ${
+        className={`fixed inset-x-0 top-0 z-30 w-full border-b border-slate-200/80 bg-white/96 shadow-[0_12px_34px_rgba(15,23,42,0.10)] backdrop-blur-2xl phx-chrome-edge ${
           focusMode ? "hidden" : ""
         }`}
       >
@@ -1610,6 +1674,7 @@ export function EmployeePortalTopNav({
             aria-controls="employee-portal-mobile-sidebar"
             aria-expanded={mobileMenuOpen}
             className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded border border-orange-200 bg-orange-50 text-orange-700 shadow-[0_6px_16px_rgba(249,115,22,0.10)] transition hover:border-orange-300 hover:bg-orange-100 focus:outline-none focus:ring-2 focus:ring-orange-500/20 lg:hidden"
+            data-tour="menu"
             onClick={() => {
               setPinMode(false);
               setMobileMenuOpen((open) => !open);
@@ -1630,9 +1695,10 @@ export function EmployeePortalTopNav({
               title ever arrives it must WRAP (hence `leading-tight`, which keeps two lines inside the
               56px bar), never clip. */}
           <div className="flex min-w-0 flex-1 items-center md:flex-none">
-            <div className="min-w-0">
+            {/* Offline on a phone the warning takes the bar's whole height, so the role steps aside for it. */}
+            <div className="group/identity min-w-0">
               <EmployeePortalGreeting firstName={firstName} />
-              <p className="text-phx-sm font-bold leading-tight text-slate-500 sm:text-phx-xs">{data.employee.roleLabel}</p>
+              <p className="text-phx-sm font-bold leading-tight text-slate-500 max-sm:group-has-[[data-offline]]/identity:hidden sm:text-phx-xs">{data.employee.roleLabel}</p>
             </div>
           </div>
 
@@ -1641,7 +1707,7 @@ export function EmployeePortalTopNav({
           {crumb ? (
             <p
               aria-label={`You are here: ${crumb.section}, ${crumb.label}`}
-              className="hidden max-w-[260px] shrink-0 border-l border-slate-200 pl-3 text-phx-xs font-bold leading-tight text-slate-400 xl:block"
+              className="hidden max-w-[260px] shrink-0 border-l border-slate-200 pl-3 text-phx-xs font-bold leading-tight text-slate-500 xl:block"
             >
               {crumb.section}
               <ChevronRight className="mx-1 inline h-3 w-3 align-[-2px] text-orange-500" />
@@ -1649,7 +1715,7 @@ export function EmployeePortalTopNav({
             </p>
           ) : null}
 
-          <div className="relative ml-auto hidden w-full max-w-sm items-center md:flex">
+          <div className="relative ml-auto hidden w-full max-w-sm items-center md:flex" data-tour="search">
             <Search className="pointer-events-none absolute left-3 h-4 w-4 text-slate-400" />
             <input
               aria-activedescendant={searchListOpen && searchMatches.length > 0 ? `employee-portal-search-option-${activeSearchIndex}` : undefined}
@@ -1689,7 +1755,7 @@ export function EmployeePortalTopNav({
                   navigateToSearchResult(chosen.href);
                 }
               }}
-              placeholder="Search portal pages..."
+              placeholder="Search pages"
               role="combobox"
               value={searchQuery}
               type="text"
@@ -1746,7 +1812,7 @@ export function EmployeePortalTopNav({
                           ellipsis to show it. */}
                       <span className={`min-w-0 ${locked ? "opacity-70" : ""}`}>
                         <span className="block text-sm font-bold text-slate-800">{item.label}</span>
-                        <span className="block text-phx-xs font-semibold uppercase tracking-[0.12em] text-slate-400">{item.section}</span>
+                        <span className="block text-phx-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{item.section}</span>
                       </span>
                     </button>
                     );
@@ -1769,6 +1835,7 @@ export function EmployeePortalTopNav({
               className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-phx-ink-soft hover:bg-phx-paper hover:text-phx-ink md:hidden"
               onClick={onOpenCommandBar}
               type="button"
+              data-tour="search"
             >
               <Search className="h-[18px] w-[18px]" />
             </button>
@@ -1786,7 +1853,7 @@ export function EmployeePortalTopNav({
               notifications and messages — with hairline dividers, so they read as one control group at
               even 36px targets rather than floating buttons. The theme switch lives here, not in the
               account menu (owner, 18 Dec 2026: "add a switch to change between light and dark"). */}
-          <div className={`flex shrink-0 items-center border border-slate-200 bg-white [&>*:not(:first-child)]:border-l [&>*]:border-slate-200 ${adminSoftDepthClassName}`}>
+          <div className={`flex shrink-0 items-center border border-slate-200 bg-white [&>*:not(:first-child)]:border-l [&>*]:border-slate-200 ${adminSoftDepthClassName}`} data-tour="tools">
             <DisplayScaleControl isAdminMode={false} />
             <PortalThemeSwitch />
             <EmployeePortalInbox mailboxConnected={data.mailboxConnected} />
@@ -1797,6 +1864,7 @@ export function EmployeePortalTopNav({
               aria-haspopup="menu"
               aria-label={`Account menu for ${employeeName}`}
               className="flex items-center gap-1.5 rounded-sm border border-slate-200 bg-white px-1.5 py-1 shadow-[0_8px_20px_rgba(15,23,42,0.06)] transition hover:border-orange-200 hover:bg-orange-50/70 sm:px-2"
+              data-tour="account"
               onClick={() => setUserMenuOpen((open) => !open)}
               type="button"
             >
@@ -1826,6 +1894,7 @@ export function EmployeePortalTopNav({
                   <UserCog className="h-4 w-4" />
                   My Profile
                 </Link>
+                <ChristmasCardDoor className={userMenuLinkClass} onOpen={() => setUserMenuOpen(false)} role="menuitem" />
                 <Link className={userMenuLinkClass} href="/employee-portals/payslips" onClick={() => setUserMenuOpen(false)} role="menuitem">
                   <FileText className="h-4 w-4" />
                   Payslips
@@ -1848,6 +1917,20 @@ export function EmployeePortalTopNav({
                     Keyboard shortcuts
                   </button>
                 ) : null}
+                {onShowTour ? (
+                  <button
+                    className={userMenuLinkClass}
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      onShowTour();
+                    }}
+                    role="menuitem"
+                    type="button"
+                  >
+                    <Compass className="h-4 w-4" />
+                    Show me around
+                  </button>
+                ) : null}
                 <div className="mx-3 h-px bg-slate-100" />
                 <button
                   className={userMenuLinkClass}
@@ -1859,7 +1942,7 @@ export function EmployeePortalTopNav({
                   type="button"
                 >
                   <LogOut className="h-4 w-4" />
-                  Log Out
+                  Log out
                 </button>
               </div>
             ) : null}
@@ -1989,7 +2072,7 @@ export function EmployeePortalTopNav({
               type="button"
             >
               <LogOut className="h-4 w-4" />
-              <span>Log Out</span>
+              <span>Log out</span>
             </button>
           </div>
         </nav>
@@ -2000,9 +2083,12 @@ export function EmployeePortalTopNav({
 
 export function EmployeePortalSidebar({
   activePathOverride,
+  menuOpen = false,
   visibility,
 }: {
   activePathOverride?: string;
+  /** How this browser left the menu, read by the server from its cookie: what the page is drawn with. */
+  menuOpen?: boolean;
   visibility: EmployeePortalNavVisibility;
 }) {
   const currentPathname = usePathname();
@@ -2012,11 +2098,13 @@ export function EmployeePortalSidebar({
   const collapsed = useSyncExternalStore(
     subscribeToEmployeeSidebarCollapsed,
     getEmployeeSidebarCollapsedSnapshot,
-    getEmployeeSidebarCollapsedServerSnapshot,
+    () => !menuOpen,
   );
+  useEffect(() => tellServerAboutEmployeeSidebar(collapsed), [collapsed]);
   const [filter, setFilter] = useState("");
   const [pinnedHrefs, setPinnedHrefs] = useBottomNavPreference();
   const lockedModuleKeys = useLockedModuleKeys();
+  const newPages = useNewPages();
 
   const sections = buildEmployeePortalSections(visibility);
   const shellActiveHref = resolveActivePortalHref(pathname, sections);
@@ -2100,25 +2188,24 @@ export function EmployeePortalSidebar({
 
   return (
     <aside className={`hidden shrink-0 self-stretch transition-[width] duration-200 lg:block ${collapsed ? "w-[78px]" : "w-[324px]"}`}>
-      <div className="sticky top-[78px] flex max-h-[calc(100vh-104px)] w-full overflow-hidden rounded-sm border border-slate-200/90 bg-white/96 shadow-[0_24px_70px_rgba(15,23,42,0.14)] ring-1 ring-white/80 backdrop-blur">
+      <div data-tour="menu" className="sticky top-[78px] flex max-h-[calc(100vh-104px)] w-full overflow-hidden rounded-sm border border-slate-200/90 bg-white/96 shadow-[0_24px_70px_rgba(15,23,42,0.14)] ring-1 ring-white/80 backdrop-blur">
         <div className={`${collapsed ? "w-full" : "w-[58px]"} shrink-0 bg-[#101a31]`}>
-          <div className="flex h-full min-h-0 flex-col items-center py-4">
+          <div className="flex h-full min-h-0 flex-col items-center py-4 phx-side-foot">
             {/* The brand at the top of the collapsed rail (owner, 2026-09-29). The rail opens folded
                 by default, so without this the narrow strip had no Phoenix mark at all — only the
-                icons. The full logo + wordmark still shows in the expanded panel's header; here, at
-                78px, the bird alone reads cleanly. */}
+                icons. The full logo still shows in the expanded panel's header. */}
             {collapsed ? (
-              // phoenix-notification-icon.png, not phoenix-bird-icon.png: the bird icon carries a white
-              // rounded tile baked into the artwork, which showed as a white box on the navy rail. This
-              // one is a genuinely transparent phoenix emblem (transparent background), so it reads
-              // straight on the navy (owner, 2026-09-29 — "logo transparent background").
+              // HIS WINGS, not the flame face (owner, 25 Dec 2026: "remove this logo and put the wings
+              // up one"). The same picture that stands beside the name in the top bar, on its clear
+              // ground, as wide as the 78px rail allows with air on both sides.
               <Image
                 alt="Phoenix Workforce"
-                className="mb-3 h-9 w-9 object-contain"
-                height={36}
+                className="mb-3 h-[43px] w-[62px] object-contain"
+                height={43}
                 priority
-                src="/brand/phoenix-notification-icon.png"
-                width={36}
+                src="/brand/phoenix-wings-mark.webp"
+                unoptimized
+                width={62}
               />
             ) : null}
             <button
@@ -2149,9 +2236,11 @@ export function EmployeePortalSidebar({
                 const active = section.title === activeSectionTitle;
                 const firstItem = section.items[0];
                 const badged = section.items.flatMap((item) => (item.navBadge ? [item.navBadge] : []));
+                // Folded, this strip of icons is all there is, so a new page has to show from here.
+                const holdsNew = hasNewPage(newPages, section.items);
                 return (
                   <Link
-                    aria-label={section.title}
+                    aria-label={holdsNew ? `${section.title} — has a new page` : section.title}
                     className={`flex h-10 w-[52px] shrink-0 items-center justify-center rounded transition ${
                       active ? "bg-white/10 text-white" : "text-white/58 hover:bg-white/8 hover:text-white"
                     }`}
@@ -2187,6 +2276,7 @@ export function EmployeePortalSidebar({
                     <span className="relative flex h-[16px] w-[16px] items-center justify-center">
                       <Icon className="h-[16px] w-[16px]" />
                       {badged.length > 0 ? <PortalPendingCount navBadges={badged} tone="rail" /> : null}
+                      {holdsNew ? <NewPageDot className="-bottom-1 -right-1" dark /> : null}
                     </span>
                   </Link>
                 );
@@ -2207,25 +2297,18 @@ export function EmployeePortalSidebar({
         </div>
 
         <div className={`${collapsed ? "hidden" : "flex"} min-h-0 flex-1 flex-col bg-[linear-gradient(180deg,#ffffff_0%,#fbfcff_100%)] px-4 py-5`}>
-          <div className="mb-4 flex items-start justify-between pl-1 pr-0">
-            <div className="flex items-center gap-2.5">
-              <Image
-                alt="Phoenix Workforce logo"
-                className="h-8 w-8 rounded-sm border border-orange-100 bg-orange-50 object-contain p-1 shadow-[0_8px_18px_rgba(249,115,22,0.12)]"
-                height={32}
-                priority
-                src="/brand/phoenix-bird-icon.png"
-                width={32}
-              />
-              <div>
-                <div className="text-phx-xs font-black leading-none tracking-[0.30em] text-[#25314A]">
-                  PHOENIX
-                </div>
-                <div className="mt-1 text-phx-4xs font-black leading-none tracking-[0.34em] text-[#F05A1A]">
-                  WORKFORCE
-                </div>
-              </div>
-            </div>
+          <div className="mb-4 flex items-start justify-between gap-2">
+            {/* The owner's logo drawn for a white ground. In dark mode portal-dark-design.css swaps it for
+                its gold twin, and it finds this picture by its exact src: keep it unoptimized. */}
+            <Image
+              alt="Phoenix Workforce"
+              className="h-auto w-[192px] shrink-0 object-contain"
+              height={241}
+              priority
+              src="/brand/phoenix-portal-logo.webp"
+              unoptimized
+              width={640}
+            />
             <button
               aria-label="Collapse sidebar"
               className="flex h-7 w-7 items-center justify-center rounded-sm bg-slate-100 text-[#293268] transition hover:bg-orange-50 hover:text-orange-700"
@@ -2285,7 +2368,7 @@ export function EmployeePortalSidebar({
               type="button"
             >
               <LogOut className="h-[15px] w-[15px] shrink-0" />
-              <span>Log Out</span>
+              <span>Log out</span>
             </button>
           </div>
         </div>
@@ -2303,7 +2386,7 @@ export function EmployeePortalSidebar({
         >
           <p className="flex items-center justify-between gap-2 px-4 pb-1.5 pt-1 text-phx-xs font-black uppercase tracking-[0.18em] text-[#344073]">
             {flyoutSection.title}
-            <span className="tabular-nums text-slate-400">{flyoutSection.items.length}</span>
+            <span className="tabular-nums text-slate-500">{flyoutSection.items.length}</span>
           </p>
           {flyoutSection.items.map((item) => {
             const active = item.href.split("#")[0] === shellActiveHref;
@@ -2325,7 +2408,11 @@ export function EmployeePortalSidebar({
                 role="menuitem"
               >
                 <ItemIcon className={`h-4 w-4 shrink-0 ${locked ? "text-amber-600" : active ? "text-[#F05A1A]" : "text-[#25314A]/76"}`} />
-                <span className={locked ? "opacity-70" : undefined}>{item.label}</span>
+                {!locked && hasNewPage(newPages, [item]) ? (
+                  <NameWithNewDot>{item.label}</NameWithNewDot>
+                ) : (
+                  <span className={locked ? "opacity-70" : undefined}>{item.label}</span>
+                )}
                 <RowNavBadge navBadge={item.navBadge} />
               </Link>
             );
@@ -2346,10 +2433,13 @@ function isTypingTarget(target: EventTarget | null) {
 export function EmployeePortalChrome({
   activePathOverride,
   appShell = false,
+  badgeViewer = null,
   children,
   data,
   disableSessionGuard = false,
   lockedModuleKeys,
+  menuOpen,
+  newPages,
   visibility,
 }: {
   activePathOverride?: string;
@@ -2360,6 +2450,8 @@ export function EmployeePortalChrome({
    * (NATIVE_WEB_APP_SHELL_COOKIE); false for every ordinary browser, so the web portal is unchanged.
    */
   appShell?: boolean;
+  /** Who this page is drawn for, resolved server-side (badgeCountsBrowserKey). */
+  badgeViewer?: string | null;
   children: ReactNode;
   data: EmployeePortalShellData;
   disableSessionGuard?: boolean;
@@ -2371,6 +2463,10 @@ export function EmployeePortalChrome({
    * would not look broken; it would look UNLOCKED, which is the one thing this must never show.
    */
   lockedModuleKeys?: readonly string[];
+  /** Whether this browser left the desktop menu open (portal-menu-cookie.ts); folded when nobody says. */
+  menuOpen?: boolean;
+  /** The pages live for less than 72 hours, for the small dot (new-page-dot.tsx). */
+  newPages?: readonly NewPage[];
   visibility: EmployeePortalNavVisibility;
 }) {
   const currentPathname = usePathname();
@@ -2380,6 +2476,12 @@ export function EmployeePortalChrome({
   usePortalThemeScope();
   const [commandOpen, setCommandOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const { closeTour, openTour, tourOpen } = usePortalTour({
+    hireDate: data.hrContract?.hireDate,
+    // Null while somebody looks through another person's seat: it is never offered there.
+    hrId: data.pushHrId ?? null,
+    onHome: !appShell && pathname === "/employee-portals",
+  });
   // Focus mode: the sidebar, the top bar and the phone bar step away so a wide table gets the whole
   // screen. Not remembered — every page load starts with the chrome in place, and the floating
   // button and Esc are always there to bring it back.
@@ -2390,6 +2492,12 @@ export function EmployeePortalChrome({
   const wideScreen = useIsWideScreen();
   const sections = useMemo(() => buildEmployeePortalSections(visibility), [visibility]);
   const goShortcuts = useMemo(() => availableGoShortcuts(sections), [sections]);
+  // Pressing a "new items are awaiting your approval" notification opens the queue it is about.
+  useEffect(() => {
+    rememberNavBadgePages(
+      waitingQueues(sections).map((row) => ({ href: row.href, src: row.navBadge ? PORTAL_BADGE_SOURCES[row.navBadge] : null })),
+    );
+  }, [sections]);
   // The `G` of a `G` + letter shortcut, and when it was pressed. A ref, not state: it changes
   // nothing on screen.
   const goPressedAt = useRef<number | null>(null);
@@ -2534,6 +2642,7 @@ export function EmployeePortalChrome({
   return (
     <RouteTransitionProvider>
       <ModuleLockProvider lockedModuleKeys={lockedModuleKeys}>
+      <NewPagesProvider pages={newPages}>
       {/* The root's className stays a LITERAL: every portal rule in globals.css selects on
           `employee-portal-shell`, two tests read the literal to prove it is still here, and the
           square-edge rule travels with the class.
@@ -2577,16 +2686,18 @@ export function EmployeePortalChrome({
         {appShell ? null : (
           <EmployeePortalTopNav
             activePathOverride={activePathOverride}
+            badgeViewer={badgeViewer}
             data={data}
             disableSessionGuard={disableSessionGuard}
             focusMode={focusMode}
             onOpenCommandBar={() => setCommandOpen(true)}
             onShowShortcuts={() => setShortcutsOpen(true)}
+            onShowTour={focusMode ? undefined : openTour}
             visibility={visibility}
           />
         )}
         <div className="relative mx-auto flex w-full max-w-[1580px] items-start gap-4 px-3 py-4 sm:px-4 sm:py-5 lg:gap-4 lg:py-7 lg:pl-8 lg:pr-4">
-          {focusMode ? null : <EmployeePortalSidebar activePathOverride={activePathOverride} visibility={visibility} />}
+          {focusMode ? null : <EmployeePortalSidebar activePathOverride={activePathOverride} menuOpen={menuOpen} visibility={visibility} />}
           <div className="flex min-w-0 flex-1 flex-col">
             {/* pb-[8.5rem] clears the phone bar AND the action button floating above it. It must
                 match the .employee-portal-mobile-safe rule in enterprise-shell.tsx, which only
@@ -2637,7 +2748,9 @@ export function EmployeePortalChrome({
           />
         ) : null}
         {shortcutsOpen ? <PortalShortcutsCard onClose={closeShortcuts} sections={sections} /> : null}
+        {tourOpen ? <PortalTour firstName={data.employee.fullName.split(/\s+/)[0] ?? ""} onClose={closeTour} /> : null}
       </div>
+      </NewPagesProvider>
       </ModuleLockProvider>
     </RouteTransitionProvider>
   );

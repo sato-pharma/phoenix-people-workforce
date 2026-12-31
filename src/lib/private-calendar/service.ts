@@ -163,7 +163,7 @@ function decorateItemsWithEmployeeMetadata(items: PrivateCalendarItem[], employe
       employeeJobTitle: employee.jobTitle,
       employeeLineName: employee.lineName,
       // The directory's display name wins over the one a source row carries: a vacation row
-      // stores the legal name the request was filed under ("Mina Farouk Nawar Rizkallah"),
+      // stores the legal name the request was filed under ("B-116"),
       // which made one person read as two different people across a team calendar.
       employeeName: employee.fullName || item.employeeName,
       managerName: employee.managerName,
@@ -300,7 +300,8 @@ async function loadAttendanceItems(employeeHrIds: string[], start: string, end: 
       getFingerprintAttendanceReport(
         employeeHrIds.length === 1
           ? { dateFrom: start, dateTo: end, exactEmployeeHrId: employeeHrIds[0] }
-          : { dateFrom: start, dateTo: end },
+          : // A TEAM → ITS OWN REPORT (25 Dec 2026, "fix the Team Calendar"): the same boundary for several people.
+            { dateFrom: start, dateTo: end, employeeHrIds },
       ),
       getAttendanceExceptionMap(employeeHrIds, start, end),
     ]);
@@ -514,7 +515,8 @@ export async function getPrivateCalendarWorkspace(input: {
       loadFieldVisitPrivateCalendarItems(scopeHrIds, start, end, scopeEmployees.map((employee) => employee.crmId)),
       // The Phoenix CRM work the read door above does NOT carry — a team the Super Admin has not
       // started yet. Without it those days render empty and read as "No Activity Recorded".
-      loadPhoenixWorkEvidencePrivateCalendarItems(scopeHrIds, start, end),
+      // It also carries a day another manager named him on his own visits (24 Dec 2026), each listed in full here.
+      loadPhoenixWorkEvidencePrivateCalendarItems(scopeHrIds, start, end, { details: true }),
       // His OWN single visits (owner, 2026-10-19): since 16 Oct they are written to his own record,
       // which no door above reads — a manager's whole day of them rendered empty here.
       // The workspace names every visit in full (owner, 2026-10-20); the company-wide pass below stays a count.
@@ -536,8 +538,7 @@ export async function getPrivateCalendarWorkspace(input: {
       // employee and date range alone — nothing loaded beside it feeds it — so it loads with the
       // sources instead of after them. Each employee's read still falls back to none on failure.
       disputesPromise,
-      // EVERY Phoenix CRM visit in full, not only a manager's own (owner, 2026-10-21: "everyone, exactly as Mina
-      // Farouk") — hung on the entry that already counts it, never an entry of its own. Best-effort: none on failure.
+      // EVERY Phoenix CRM visit in full, not only a manager's own (owner, 2026-10-21: "everyone, exactly as B-116") — hung on the entry that already counts it, never an entry of its own. Best-effort: none on failure.
       loadPrivateCalendarVisitDetails(scopeHrIds, start, end),
       deductionCorrectionsPromise,
       messagesPromise,
@@ -874,7 +875,7 @@ export async function getPrivateCalendarDayEvidence(
     // Load-bearing on THIS pass above all: this is what a reviewer reads for a disputed day, and
     // without it a day the rep spent logging Phoenix CRM visits renders as "Phoenix has nothing for
     // this day" — the confident blank that makes a reviewer reject a true claim.
-    loadPhoenixWorkEvidencePrivateCalendarItems(hrIds, start, end),
+    loadPhoenixWorkEvidencePrivateCalendarItems(hrIds, start, end, { details: true }),
     // Load-bearing here for the same reason: a district manager disputing a day he spent on his own
     // single visits would otherwise be read against a blank (owner, 2026-10-19).
     loadManagerOwnVisitPrivateCalendarItems(hrIds, start, end, { details: true }),
@@ -976,7 +977,7 @@ export async function loadPrivateCalendarEntriesForPhoenixCrm(
     settle(loadAttendanceItems(people, start, end), none),
     settle(loadVacationItems(people, start, end), none),
     settle(loadExcuseItems(people, start, end), none),
-    settle(loadPlanPrivateCalendarItems(people, start, end), none),
+    settle(loadPlanPrivateCalendarItems(people, start, end, { customerCounts: false }), none),
     settle(loadOutstationTripPrivateCalendarItems(people, start, end), none),
     settle(loadInterviewPrivateCalendarItems(people, start, end), none),
     settle(loadDayRecordPrivateCalendarItems(people, start, end), none),

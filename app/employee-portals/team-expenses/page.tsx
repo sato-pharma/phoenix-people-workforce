@@ -111,7 +111,7 @@ export default async function TeamExpensesPage(
             <span className="inline-flex rounded border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-phx-xs font-semibold uppercase tracking-wider text-orange-600">
               Filters
             </span>
-            <span className="text-phx-xs font-medium text-slate-400">
+            <span className="text-phx-xs font-medium text-slate-500">
               {validPeriods.length > 0 ? `${validPeriods.length} periods` : "All periods"} / {validDsm ? "1 DSM" : `${data.dsms.length} DSMs`}
             </span>
           </div>

@@ -1,6 +1,7 @@
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
+import { hrIdAliasSources, hrIdLookupKeys } from "@/lib/hr-id";
 import {
   normalizeAttendanceHrId,
   resolveActiveAttendancePolicy,
@@ -182,6 +183,45 @@ type HalfDayVacationDbRow = {
 type HalfDayVacationPart = "am_only" | "pm_only";
 
 /**
+ * The half each employee-day has on approved leave. A day with BOTH halves approved is a whole day off,
+ * so it is left out: it is then judged as a full-day leave (hasApprovedLeave with no half), never as one
+ * half still owed.
+ */
+export function approvedHalfDayParts(
+  rows: ReadonlyArray<HalfDayVacationDbRow>,
+  dateFrom: string,
+  dateTo: string,
+): Map<string, HalfDayVacationPart> {
+  const map = new Map<string, HalfDayVacationPart>();
+  const wholeDays = new Set<string>();
+  for (const row of rows) {
+    const hrId = normalizeHrId(row.employee_hr_id);
+    const part = row.day_part as HalfDayVacationPart;
+    if (!hrId || (part !== "am_only" && part !== "pm_only")) continue;
+    // A half-day vacation is, by definition, a single date — but iterate the
+    // (start, end) range defensively rather than assuming start === end.
+    const start = row.start_date;
+    const end = row.end_date || row.start_date;
+    let cursor = start;
+    let guard = 0;
+    while (cursor <= end && guard < 31) {
+      if (cursor >= dateFrom && cursor <= dateTo) {
+        const key = `${hrId}|${cursor}`;
+        const known = map.get(key);
+        if (known && known !== part) wholeDays.add(key);
+        map.set(key, part);
+      }
+      const next = new Date(`${cursor}T00:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      cursor = next.toISOString().slice(0, 10);
+      guard += 1;
+    }
+  }
+  for (const key of wholeDays) map.delete(key);
+  return map;
+}
+
+/**
  * Approved half-day (Am/Pm Only) vacations, keyed by `${normalizedHrId}|${dateIso}`.
  * An approved half-day vacation covers exactly one half of the shift — the other
  * half is expected to carry a punch and must not be judged against the FULL day's
@@ -197,8 +237,7 @@ async function loadApprovedHalfDayVacationMap(
   dateFrom: string,
   dateTo: string,
 ): Promise<Map<string, HalfDayVacationPart>> {
-  const map = new Map<string, HalfDayVacationPart>();
-  if (employeeHrIds.length === 0) return map;
+  if (employeeHrIds.length === 0) return new Map();
   try {
     const supabase = getSupabaseAdmin();
     // Paged: a fixed cap would drop later half-day vacations, and their days would be judged as full days.
@@ -214,29 +253,12 @@ async function loadApprovedHalfDayVacationMap(
       "id",
     );
 
-    for (const row of data) {
-      const hrId = normalizeHrId(row.employee_hr_id);
-      const part = row.day_part as HalfDayVacationPart;
-      if (!hrId || (part !== "am_only" && part !== "pm_only")) continue;
-      // A half-day vacation is, by definition, a single date — but iterate the
-      // (start, end) range defensively rather than assuming start === end.
-      const start = row.start_date;
-      const end = row.end_date || row.start_date;
-      let cursor = start;
-      let guard = 0;
-      while (cursor <= end && guard < 31) {
-        if (cursor >= dateFrom && cursor <= dateTo) map.set(`${hrId}|${cursor}`, part);
-        const next = new Date(`${cursor}T00:00:00Z`);
-        next.setUTCDate(next.getUTCDate() + 1);
-        cursor = next.toISOString().slice(0, 10);
-        guard += 1;
-      }
-    }
+    return approvedHalfDayParts(data, dateFrom, dateTo);
   } catch {
     // Best-effort: if v2_vacation_requests is unavailable, fall back to judging
     // the full day rather than failing the whole report.
+    return new Map();
   }
-  return map;
 }
 
 const fingerprintReportColumns: FingerprintReportColumn[] = [
@@ -543,6 +565,51 @@ function statusFromFlexibleHours(input: {
 // ceiling cut it, and the rest of the month would vanish without a word.
 const PUNCH_PAGE = 1000;
 
+/** Above this many scoped people the punches are read company-wide and filtered here: their names would crowd the address. */
+export const SCOPED_PUNCH_READ_LIMIT = 100;
+
+/** The CRM left unread. Only for a reader that hands back no money and no explanation of a day. */
+const noCrmActivity: typeof getCrmActivityDayMaps = async () => ({ detailMap: new Map(), fieldVisitMap: new Map(), leaveMap: new Map() });
+
+/** What a day's punches say about one person: present, and whether late or short. Carries no money. */
+export type FingerprintDayStatus = Pick<FingerprintReportRow, "dateIso" | "employeeHrId" | "lateMinutes" | "status">;
+
+/**
+ * The report's days for a screen that shows attendance only, without the CRM.
+ *
+ * The CRM explains a day and cancels its DEDUCTION; it never changes the four fields handed back here.
+ * Reading it costs every visit of every medical rep in the range (30,500 rows for eight weeks), which the
+ * /admin attendance trend waited 16 seconds for and showed nowhere (25 Dec 2026). The money and the labels
+ * are left out on purpose: without the CRM they would charge a day a real visit excuses.
+ */
+export async function getFingerprintDayStatuses(range: { dateFrom: string; dateTo: string }): Promise<{ rows: FingerprintDayStatus[]; truncated: boolean }> {
+  const report = await getFingerprintAttendanceReport(range, noCrmActivity);
+  return {
+    rows: report.rows.map(({ dateIso, employeeHrId, lateMinutes, status }) => ({ dateIso, employeeHrId, lateMinutes, status })),
+    truncated: report.truncated,
+  };
+}
+
+/**
+ * One person's recorded days and approved exceptions in a range, for a screen that shows those two numbers alone.
+ *
+ * A recorded day is a day with a punch and an exception is an approved one, so the CRM decides neither. The HR
+ * landing page read the whole report for them, and with it every rep's visits of the month (2.5 MB, 15 requests one
+ * after another), which was the last thing the page waited for (25 Dec 2026). Two counts leave here and no row, so
+ * nobody can read a deduction the CRM did not get to cancel.
+ */
+export async function getFingerprintDayCounts(input: {
+  dateFrom: string;
+  dateTo: string;
+  hrId: string;
+}): Promise<{ exceptions: number; recordedDays: number }> {
+  const report = await getFingerprintAttendanceReport(
+    { dateFrom: input.dateFrom, dateTo: input.dateTo, exactEmployeeHrId: input.hrId },
+    noCrmActivity,
+  );
+  return { exceptions: report.rows.filter((row) => row.hasException).length, recordedDays: report.rows.length };
+}
+
 export async function getFingerprintAttendanceReport(input: {
   dateFrom?: string;
   dateTo?: string;
@@ -559,7 +626,7 @@ export async function getFingerprintAttendanceReport(input: {
   jobTitle?: string;
   search?: string;
   status?: string;
-} = {}): Promise<FingerprintReportData> {
+} = {}, readCrmActivity: typeof getCrmActivityDayMaps = getCrmActivityDayMaps): Promise<FingerprintReportData> {
   const hasDateRange = isDateInput(input.dateFrom) && isDateInput(input.dateTo);
   const dateFrom = normalizeDateInput(input.dateFrom, "");
   const dateTo = normalizeDateInput(input.dateTo, "");
@@ -702,7 +769,14 @@ export async function getFingerprintAttendanceReport(input: {
   let pageOffset = 0;
   // Safety ceiling so a runaway range can't loop forever; surfaced as `truncated`.
   const MAX_PUNCHES = 200000;
-  while (true) {
+  // A SCOPED REPORT READS ITS OWN PEOPLE'S PUNCHES (25 Dec 2026, "fix the Team Calendar"). A team's calendar read
+  // everyone's, then asked leave, excuses, plans and every CRM visit for people whose rows it dropped at the end. Every
+  // spelling a punch could be stored under is asked for; `employeeMap` below is still what keeps a row.
+  const scopedSpellings =
+    scopeHrIds && scopeHrIds.size <= SCOPED_PUNCH_READ_LIMIT
+      ? [...new Set([...scopeHrIds].flatMap((hrId) => [hrId, ...hrIdAliasSources(hrId)].flatMap(hrIdLookupKeys)))]
+      : null;
+  while (scopedSpellings?.length !== 0) {
     let punchQuery = supabase
       .from("attendance_raw_punches")
       .select("device_user_id,employee_hr_id,punch_time")
@@ -711,6 +785,8 @@ export async function getFingerprintAttendanceReport(input: {
       .lt("punch_time", cairoMidnightUtcIso(dateTo, 1));
     if (filters.exactEmployeeHrId) {
       punchQuery = punchQuery.eq("employee_hr_id", filters.exactEmployeeHrId);
+    } else if (scopedSpellings) {
+      punchQuery = punchQuery.in("employee_hr_id", scopedSpellings);
     }
     // The id tiebreak keeps punches with the same time from being lost or repeated between pages.
     const { data: punchPage, error: punchError } = await punchQuery
@@ -742,7 +818,7 @@ export async function getFingerprintAttendanceReport(input: {
     loadApprovedHalfDayVacationMap(employeeHrIds, dateFrom, dateTo),
     getApprovedLeaveDayMap({ dateFromIso: dateFrom, dateToIso: dateTo, employeeHrIds }),
     getApprovedExcuseDayMap({ dateFromIso: dateFrom, dateToIso: dateTo, employeeHrIds }),
-    getCrmActivityDayMaps({ dateFromIso: dateFrom, dateToIso: dateTo, employeeHrIds }),
+    readCrmActivity({ dateFromIso: dateFrom, dateToIso: dateTo, employeeHrIds }),
     getPlanOfficeDayDetailMap({ dateFromIso: dateFrom, dateToIso: dateTo, employeeHrIds }),
   ]);
 

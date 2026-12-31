@@ -29,10 +29,12 @@ import {
   directOrderRejectionWasOnlyRedundant,
   type DirectOrderFieldEvidenceGap,
 } from "@/lib/direct-orders/field-evidence-gap";
+import { fillMissingEvidenceAddress } from "@/lib/evidence/location-service";
 import { readAccuracyInput, readCoordinateInput } from "@/lib/geo/coordinate-input";
 import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
 import { canonicalHrIdKey, hrIdForStorage, hrIdLookupKeys } from "@/lib/hr-id";
 import { logError } from "@/lib/observability/log";
+import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import {
@@ -92,6 +94,9 @@ const EVIDENCE_SIGNED_URL_TTL_SECONDS = 60 * 60;
  * territory now has to explain a number, on the record.
  */
 const AREA_PROXIMITY_FLAG_KM = 25;
+
+/** How many claims a list works on at once; each one signs up to three storage links. */
+const VALIDATION_ROWS_AT_ONCE = 12;
 
 export type DirectOrderValidationStatus = "pending" | "approved_new" | "matched_existing" | "rejected";
 
@@ -257,19 +262,16 @@ export function parseDirectOrderEvidencePhotoDataUrl(dataUrl: string): { bytes: 
   return { bytes };
 }
 
+/** Where an area's bricks stand. Empty means "not known", so the distance is not known either. */
+type AreaBrickPoints = ReadonlyArray<{ lat: number; lon: number }>;
+
 /**
- * Resolve how far the capture sits from the requester's own area, using the brick centroids that
- * area's customers map to. Returns null when either side is unknown — an unknown distance must
- * read as unknown on the desk, never as "inside".
+ * The points of every brick an area's customers map to.
+ *
+ * ONE area is up to 4,346 customer rows, read a page at a time, so a list asks this once per AREA and
+ * never once per claim: 190 claims read 536,341 rows for 33 areas, and the photos took minutes.
  */
-export async function resolveAreaProximity(input: {
-  areaCode: string | null;
-  latitude: number | null;
-  longitude: number | null;
-}): Promise<{ distanceKm: number | null; inside: boolean | null }> {
-  if (!input.areaCode || input.latitude == null || input.longitude == null) {
-    return { distanceKm: null, inside: null };
-  }
+async function loadAreaBrickPoints(areaCode: string): Promise<AreaBrickPoints> {
   const supabase = getSupabaseAdmin();
   // EVERY active customer row of the area, page by page, so the set of bricks is the area's whole set.
   // It used to stop at an unordered 500 rows; an area holds more customers than that, and a brick whose
@@ -283,17 +285,17 @@ export async function resolveAreaProximity(input: {
           .from("source_of_sales_customer_map")
           .select("brick_id")
           .eq("active", true)
-          .eq("area_code", input.areaCode)
+          .eq("area_code", areaCode)
           .not("brick_id", "is", null),
       "id",
     );
   } catch {
-    return { distanceKm: null, inside: null };
+    return [];
   }
   const brickIds = Array.from(
     new Set(((bricks ?? []) as Array<{ brick_id: string | null }>).map((r) => r.brick_id).filter(Boolean) as string[]),
   );
-  if (brickIds.length === 0) return { distanceKm: null, inside: null };
+  if (brickIds.length === 0) return [];
 
   const { data: centroids } = await supabase
     .from("geo_locations")
@@ -301,9 +303,30 @@ export async function resolveAreaProximity(input: {
     .eq("source_type", "brick_centroid")
     .eq("geocode_status", "success")
     .in("source_key", brickIds.slice(0, 200));
-  const points = ((centroids ?? []) as Array<{ latitude: number | null; longitude: number | null }>)
+  return ((centroids ?? []) as Array<{ latitude: number | null; longitude: number | null }>)
     .filter((r) => r.latitude != null && r.longitude != null)
     .map((r) => ({ lat: Number(r.latitude), lon: Number(r.longitude) }));
+}
+
+/**
+ * Resolve how far the capture sits from the requester's own area, using the brick centroids that
+ * area's customers map to. Returns null when either side is unknown — an unknown distance must
+ * read as unknown on the desk, never as "inside".
+ *
+ * `areaPoints` is for a caller that lists many captures and holds each area's points already.
+ */
+export async function resolveAreaProximity(
+  input: {
+    areaCode: string | null;
+    latitude: number | null;
+    longitude: number | null;
+  },
+  areaPoints: (areaCode: string) => Promise<AreaBrickPoints> = loadAreaBrickPoints,
+): Promise<{ distanceKm: number | null; inside: boolean | null }> {
+  if (!input.areaCode || input.latitude == null || input.longitude == null) {
+    return { distanceKm: null, inside: null };
+  }
+  const points = await areaPoints(input.areaCode);
   if (points.length === 0) return { distanceKm: null, inside: null };
 
   const here = { lat: Number(input.latitude), lon: Number(input.longitude) };
@@ -603,19 +626,29 @@ export async function requestDirectOrderPharmacyValidation(
   }
 
   const areaCode = (pharmacy as { area_code?: string | null }).area_code ?? null;
-  // Resolved SERVER-SIDE from the stored geography — never taken from the browser, which is the
-  // one place a rep could otherwise assert their own compliance.
-  const proximity = await resolveAreaProximity({
-    areaCode,
-    latitude: capturedLatitude,
-    longitude: capturedLongitude,
-  });
-
-  // What Phoenix offered before this claim was accepted (spec B4). Resolved server-side at
-  // submission rather than trusted from the browser: the record has to say what the system WOULD
-  // have shown, not what a client claims it showed. `suggestions_refused` is therefore simply
-  // "candidates existed and the rep submitted anyway" — the honest reading of the act.
-  const suggestions = await suggestDirectOrderPharmacies(access, { name: claimedName, limit: 5 }).catch(() => []);
+  // Asked together, so looking up an address the phone could not fetch runs beside the two reads the
+  // save already made instead of after them.
+  const [proximity, suggestions, capturedAddress] = await Promise.all([
+    // Resolved SERVER-SIDE from the stored geography — never taken from the browser, which is the
+    // one place a rep could otherwise assert their own compliance.
+    resolveAreaProximity({
+      areaCode,
+      latitude: capturedLatitude,
+      longitude: capturedLongitude,
+    }),
+    // What Phoenix offered before this claim was accepted (spec B4). Resolved server-side at
+    // submission rather than trusted from the browser: the record has to say what the system WOULD
+    // have shown, not what a client claims it showed. `suggestions_refused` is therefore simply
+    // "candidates existed and the rep submitted anyway" — the honest reading of the act.
+    suggestDirectOrderPharmacies(access, { name: claimedName, limit: 5 }).catch(() => []),
+    // The phone's own address, or the one looked up here when the phone got no answer.
+    fillMissingEvidenceAddress({
+      accuracyMeters: capturedAccuracyMeters,
+      address: input.capturedAddress,
+      latitude: capturedLatitude,
+      longitude: capturedLongitude,
+    }),
+  ]);
 
   const { data: inserted, error } = await supabase
     .from("direct_order_pharmacy_validations")
@@ -633,7 +666,7 @@ export async function requestDirectOrderPharmacyValidation(
       captured_longitude: capturedLongitude,
       captured_accuracy_meters: capturedAccuracyMeters,
       captured_at: input.capturedAt ?? null,
-      captured_address: input.capturedAddress?.trim() || null,
+      captured_address: capturedAddress,
       photo_latitude: photoLatitude,
       photo_longitude: photoLongitude,
       photo_accuracy_meters: photoAccuracyMeters,
@@ -1038,67 +1071,60 @@ async function mapValidationRow(
    */
   hasDistributorCode?: boolean,
   /**
-   * The desk resolves both of these for every row in a few queries; the single-row caller passes
-   * nothing and they are resolved here.
+   * The desk resolves these for every row in a few queries; the single-row caller passes nothing and
+   * they are resolved here. `areaPoints: null` is a list that never shows the distance.
    */
-  context?: { invoiceSlotsUsed?: number; upgradesInvoiceValidation?: boolean },
+  context?: {
+    areaPoints?: ((areaCode: string) => Promise<AreaBrickPoints>) | null;
+    invoiceSlotsUsed?: number;
+    upgradesInvoiceValidation?: boolean;
+  },
 ): Promise<DirectOrderValidationRow> {
-  const bucket = String(row.storage_bucket ?? DIRECT_ORDER_EVIDENCE_BUCKET);
-  const storagePath = row.storage_path ? String(row.storage_path) : null;
-  let photoUrl: string | null = null;
-  if (storagePath) {
-    const { data: signed } = await supabase.storage
-      .from(bucket)
-      .createSignedUrl(storagePath, EVIDENCE_SIGNED_URL_TTL_SECONDS);
-    photoUrl = signed?.signedUrl ?? null;
-  }
-  // Read from the licence bucket, NOT from `bucket` above. `storage_bucket` on this row describes
-  // the storefront photo and only that; the licence has always lived in `pharmacy-licenses`, which
-  // is one fixed name rather than a per-row value, so there is nothing on the row to consult.
-  const licensePath = row.license_storage_path ? String(row.license_storage_path) : null;
-  let licenseUrl: string | null = null;
-  if (licensePath) {
-    const { data: signedLicense } = await supabase.storage
-      .from(PHARMACY_LICENSE_BUCKET)
-      .createSignedUrl(licensePath, EVIDENCE_SIGNED_URL_TTL_SECONDS);
-    licenseUrl = signedLicense?.signedUrl ?? null;
-  }
-  // The distributor invoice lives in its own bucket, one fixed name — same reasoning as the licence.
+  const signedLink = async (bucket: string, path: unknown): Promise<string | null> => {
+    if (!path) return null;
+    const { data: signed } = await supabase.storage.from(bucket).createSignedUrl(String(path), EVIDENCE_SIGNED_URL_TTL_SECONDS);
+    return signed?.signedUrl ?? null;
+  };
   const validationRoute = normalizeDirectOrderValidationRoute(row.validation_route);
-  const invoicePath = row.invoice_storage_path ? String(row.invoice_storage_path) : null;
-  let invoiceUrl: string | null = null;
-  if (invoicePath) {
-    const { data: signedInvoice } = await supabase.storage
-      .from(DIRECT_ORDER_INVOICE_BUCKET)
-      .createSignedUrl(invoicePath, EVIDENCE_SIGNED_URL_TTL_SECONDS);
-    invoiceUrl = signedInvoice?.signedUrl ?? null;
-  }
-  let invoiceSlotsUsed = context?.invoiceSlotsUsed;
-  if (validationRoute === "invoice" && invoiceSlotsUsed === undefined) {
-    const requester = String(row.requested_by_hr_id ?? "");
-    const slots = await loadOpenInvoiceSlots(supabase, [requester]);
-    invoiceSlotsUsed = (slots.get(canonicalHrIdKey(requester) ?? "") ?? []).length;
-  }
-  let upgradesInvoiceValidation = context?.upgradesInvoiceValidation;
-  if (validationRoute === "field" && upgradesInvoiceValidation === undefined) {
-    upgradesInvoiceValidation = await pharmacyHasConfirmedInvoiceValidation(supabase, String(row.pharmacy_id));
-  }
-
-  // Resolved here only for the single-row caller. `head: true` sends no rows — this asks whether
-  // ANY code exists, and the answer is a boolean either way.
-  let codeKnown = hasDistributorCode;
-  if (codeKnown === undefined) {
-    const { count } = await supabase
-      .from("direct_order_pharmacy_distributor_codes")
-      .select("pharmacy_id", { count: "exact", head: true })
-      .eq("pharmacy_id", String(row.pharmacy_id));
-    codeKnown = (count ?? 0) > 0;
-  }
-  const proximity = await resolveAreaProximity({
-    areaCode: row.requester_area_code ? String(row.requester_area_code) : null,
-    latitude: row.captured_latitude == null ? null : Number(row.captured_latitude),
-    longitude: row.captured_longitude == null ? null : Number(row.captured_longitude),
-  });
+  // None of these needs another's answer, so they are asked for together.
+  const [photoUrl, licenseUrl, invoiceUrl, invoiceSlotsUsed, upgradesInvoiceValidation, codeKnown, proximity] = await Promise.all([
+    signedLink(String(row.storage_bucket ?? DIRECT_ORDER_EVIDENCE_BUCKET), row.storage_path),
+    // Read from the licence bucket, NOT from `storage_bucket`. That column describes the storefront
+    // photo and only that; the licence has always lived in `pharmacy-licenses`, which is one fixed
+    // name rather than a per-row value, so there is nothing on the row to consult.
+    signedLink(PHARMACY_LICENSE_BUCKET, row.license_storage_path),
+    // The distributor invoice lives in its own bucket, one fixed name — same reasoning as the licence.
+    signedLink(DIRECT_ORDER_INVOICE_BUCKET, row.invoice_storage_path),
+    (async () => {
+      if (validationRoute !== "invoice" || context?.invoiceSlotsUsed !== undefined) return context?.invoiceSlotsUsed;
+      const requester = String(row.requested_by_hr_id ?? "");
+      const slots = await loadOpenInvoiceSlots(supabase, [requester]);
+      return (slots.get(canonicalHrIdKey(requester) ?? "") ?? []).length;
+    })(),
+    validationRoute === "field" && context?.upgradesInvoiceValidation === undefined
+      ? pharmacyHasConfirmedInvoiceValidation(supabase, String(row.pharmacy_id))
+      : context?.upgradesInvoiceValidation,
+    // Resolved here only for the single-row caller. `head: true` sends no rows — this asks whether
+    // ANY code exists, and the answer is a boolean either way.
+    (async () => {
+      if (hasDistributorCode !== undefined) return hasDistributorCode;
+      const { count } = await supabase
+        .from("direct_order_pharmacy_distributor_codes")
+        .select("pharmacy_id", { count: "exact", head: true })
+        .eq("pharmacy_id", String(row.pharmacy_id));
+      return (count ?? 0) > 0;
+    })(),
+    context?.areaPoints === null
+      ? { distanceKm: null }
+      : resolveAreaProximity(
+          {
+            areaCode: row.requester_area_code ? String(row.requester_area_code) : null,
+            latitude: row.captured_latitude == null ? null : Number(row.captured_latitude),
+            longitude: row.captured_longitude == null ? null : Number(row.captured_longitude),
+          },
+          context?.areaPoints,
+        ),
+  ]);
   const hr = String(row.requested_by_hr_id ?? "");
   return {
     id: String(row.id),
@@ -1193,7 +1219,15 @@ export async function countDirectOrderPendingValidations(access: AccessContext):
 /** The Super Admin's validation desk: every pending claim, with its evidence. */
 export async function listDirectOrderPharmacyValidations(
   access: AccessContext,
-  options?: { status?: DirectOrderValidationStatus },
+  options?: {
+    status?: DirectOrderValidationStatus;
+    /**
+     * The Verified Captures gallery, where nothing is decided: whoever may open it sees every route
+     * (owner, 2026-12-26, "Show all 189"), and `areaDistanceKm` comes back null, because it is never
+     * shown there and working it out reads whole areas.
+     */
+    gallery?: boolean;
+  },
 ): Promise<DirectOrderValidationRow[]> {
   assertValidationDeskAccess(access);
   const supabase = getSupabaseAdmin();
@@ -1203,7 +1237,9 @@ export async function listDirectOrderPharmacyValidations(
     .order("requested_at", { ascending: true });
   if (options?.status) query = query.eq("status", options.status);
   // An SFE Manager's desk holds the claims they may decide — invoice claims — and nothing else.
-  if (!canDecideDirectOrderPharmacyValidations(access)) query = query.eq("validation_route", "invoice");
+  if (!options?.gallery) {
+    if (!canDecideDirectOrderPharmacyValidations(access)) query = query.eq("validation_route", "invoice");
+  }
   const { data, error } = await query;
   if (error) throw error;
 
@@ -1294,8 +1330,15 @@ export async function listDirectOrderPharmacyValidations(
   // a pin silences it by itself.
   const venueEvidence = await loadDirectOrderVenueFieldEvidenceBatch(pharmacyIds);
 
-  const out: DirectOrderValidationRow[] = [];
-  for (const row of rows) {
+  // Each area's bricks are read once, whoever asks first; every other claim of that area waits for the
+  // same answer. The claims themselves go a few at a time, in the order they were filed.
+  const pointsByArea = new Map<string, Promise<AreaBrickPoints>>();
+  const areaPoints = (areaCode: string): Promise<AreaBrickPoints> => {
+    const known = pointsByArea.get(areaCode) ?? loadAreaBrickPoints(areaCode);
+    pointsByArea.set(areaCode, known);
+    return known;
+  };
+  return mapWithConcurrency(rows, VALIDATION_ROWS_AT_ONCE, async (row): Promise<DirectOrderValidationRow> => {
     const pharmacy = pharmacyById.get(String(row.pharmacy_id));
     const hr = String(row.requested_by_hr_id ?? "");
     const mapped = await mapValidationRow(
@@ -1305,17 +1348,17 @@ export async function listDirectOrderPharmacyValidations(
       nameByHr.get(hr.toUpperCase()) ?? hr,
       pharmaciesWithCode.has(String(row.pharmacy_id)),
       {
+        areaPoints: options?.gallery ? null : areaPoints,
         invoiceSlotsUsed: (slotsByRequester.get(canonicalHrIdKey(hr) ?? "") ?? []).length,
         upgradesInvoiceValidation: confirmedByInvoice.has(String(row.pharmacy_id)),
       },
     );
     const evidence = venueEvidence.get(String(row.pharmacy_id));
-    out.push({
+    return {
       ...mapped,
       fieldEvidenceGap: evidence ? directOrderFieldEvidenceGap(evidence) : null,
-    });
-  }
-  return out;
+    };
+  });
 }
 
 /**
@@ -1334,39 +1377,29 @@ export async function getDirectOrderPharmacyValidationForRequest(
   pharmacyId: string,
 ): Promise<DirectOrderValidationRow | null> {
   const supabase = getSupabaseAdmin();
-  let row: Record<string, unknown> | null = null;
-  if (requestId) {
+  const latestClaim = async (column: "request_id" | "pharmacy_id", id: string): Promise<Record<string, unknown> | null> => {
+    if (!id) return null;
     const { data } = await supabase
       .from("direct_order_pharmacy_validations")
       .select("*")
-      .eq("request_id", requestId)
+      .eq(column, id)
       .order("requested_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    row = (data as Record<string, unknown> | null) ?? null;
-  }
-  // Fallback for rows filed before request linkage existed: the most recent claim on this pharmacy.
-  if (!row && pharmacyId) {
-    const { data } = await supabase
-      .from("direct_order_pharmacy_validations")
-      .select("*")
-      .eq("pharmacy_id", pharmacyId)
-      .order("requested_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    row = (data as Record<string, unknown> | null) ?? null;
-  }
+    return (data as Record<string, unknown> | null) ?? null;
+  };
+  const [ownClaim, pharmacyClaim, { data: pharmacyRow }] = await Promise.all([
+    latestClaim("request_id", requestId),
+    // Fallback for rows filed before request linkage existed: the most recent claim on this pharmacy.
+    latestClaim("pharmacy_id", pharmacyId),
+    supabase.from("direct_order_pharmacies").select("pharmacy_name, phoenix_pharmacy_code, venue_type").eq("id", pharmacyId).maybeSingle(),
+  ]);
+  const row = ownClaim ?? pharmacyClaim;
   if (!row) return null;
 
-  const { data: pharmacyRow } = await supabase
-    .from("direct_order_pharmacies")
-    .select("pharmacy_name, phoenix_pharmacy_code, venue_type")
-    .eq("id", pharmacyId)
-    .maybeSingle();
-
   const hr = String(row.requested_by_hr_id ?? "");
-  let requesterName = hr;
-  if (hr) {
+  const loadRequesterName = async (): Promise<string> => {
+    if (!hr) return hr;
     // Case-insensitive on purpose: requester_hr_id has shipped lower-cased on other direct-order
     // tables before, and an exact-cased join against employees.hr_id silently returns nothing.
     const { data: employeeRow } = await supabase
@@ -1375,10 +1408,13 @@ export async function getDirectOrderPharmacyValidationForRequest(
       .ilike("hr_id", hr)
       .maybeSingle();
     const requester = employeeRow as { full_name?: string | null; nickname?: string | null } | null;
-    requesterName = resolveEmployeeDisplayName(requester?.full_name ?? hr, requester?.nickname, hr);
-  }
-
-  return mapValidationRow(supabase, row, (pharmacyRow as ValidationPharmacyRow | null) ?? undefined, requesterName);
+    return resolveEmployeeDisplayName(requester?.full_name ?? hr, requester?.nickname, hr);
+  };
+  const [requesterName, mapped] = await Promise.all([
+    loadRequesterName(),
+    mapValidationRow(supabase, row, (pharmacyRow as ValidationPharmacyRow | null) ?? undefined, hr),
+  ]);
+  return { ...mapped, requestedByName: requesterName || hr };
 }
 
 /**

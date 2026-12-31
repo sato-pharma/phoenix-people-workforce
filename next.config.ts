@@ -144,7 +144,7 @@ const managedPlayCsp = contentSecurityPolicy
   )
   .concat("; frame-src 'self' https://play.google.com https://apis.google.com");
 
-// A CSP for the Telegram Mini App ONLY — /telegram-app, the Approvals screen the Phoenix bot's menu button
+// A CSP for the Telegram Mini App ONLY — /telegram-app, the Requests screen the Phoenix bot's menu button
 // opens (15 Dec 2026). Telegram's WEB client (web.telegram.org) shows a Mini App inside an <iframe>, which
 // the site-wide `frame-ancestors 'none'` refuses; the phone and desktop apps use their own webview and need
 // nothing. So exactly one directive changes, for one page: Telegram Web may frame it, nobody else (not even
@@ -220,6 +220,13 @@ const securityHeaders = [
   {
     key: "Permissions-Policy",
     value: "camera=(self), microphone=(self), geolocation=(self), payment=()",
+  },
+  // Asks an Android browser for the exact phone model ("SM-A155F") with every request after the page: Chrome's own
+  // user agent has said only "Android 10; K" since 2023. It tells one phone from another when a visit is saved on
+  // somebody else's account (owner, 26 Dec 2026; src/lib/phoenix-crm/server/visit-phones.ts). An iPhone ignores it.
+  {
+    key: "Accept-CH",
+    value: "Sec-CH-UA-Model",
   },
   {
     key: "Cross-Origin-Opener-Policy",
@@ -334,10 +341,6 @@ const nextConfig: NextConfig = {
   // matches nothing is exactly how the first attempt shipped green, so tests/pdf-canvas-trace.test.ts
   // asserts these globs resolve to real files rather than merely being present.
   outputFileTracingIncludes: {
-    // The signed PV training sheets (src/lib/pv-training/server.ts), read by the QPPV's page alone.
-    // Deliberately NOT in `public/`: every scan carries real signatures. Server-read only, so it ships
-    // only if it is traced — and this page is not under /api, hence its own key.
-    "/employee-portals/pv-training-evidence": ["./assets/pv-training-sheets/*.jpg"],
     "/api/**/*": [
       "./node_modules/.pnpm/pdfjs-dist@*/node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
       "./assets/tessdata/*.traineddata.gz",
@@ -353,8 +356,18 @@ const nextConfig: NextConfig = {
       // Same reasoning as the signature: the owner's card artwork is read by the server, never served.
       "./assets/business-cards/*.pdf",
       "./assets/business-cards/*.ttf",
-      "./node_modules/.pnpm/tesseract.js@*/node_modules/tesseract.js/src/worker-script/**",
-      "./node_modules/.pnpm/tesseract.js-core@*/node_modules/tesseract.js-core/**",
+      // The free OCR worker is started by file path, so the tracer never follows what it require()s: its own
+      // library's files (the WHOLE src folder — worker-script/** alone left out src/constants/imageType.js)
+      // and five packages, each named at the path the worker looks in, its own sibling folder. The core's own
+      // store path (the entry here until 24 Dec 2026) shipped the bytes without the link. With any one of
+      // them missing the worker dies on start-up and every free read of a photographed CV waits out its 60 s
+      // deadline. tests/pdf-canvas-trace.test.ts follows every require() from the worker script.
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/tesseract.js/src/**",
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/bmp-js/**",
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/is-url/**",
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/regenerator-runtime/**",
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/tesseract.js-core/**",
+      "./node_modules/.pnpm/tesseract.js@*/node_modules/wasm-feature-detect/**",
       "./node_modules/@napi-rs/*/**",
       // The isolated CV reader (src/lib/recruitment/cv-text-isolation.ts) runs in a worker thread that
       // require()s its library BY BARE NAME from /app/node_modules. Next links a package there only when
@@ -586,6 +599,10 @@ const nextConfig: NextConfig = {
       // measured in production 2026-08-28, every one of which 404'd when tapped.
       { source: "/contracts/renewals", destination: "/contracts", permanent: true },
       { source: "/admin/attendance/holiday-calendar", destination: "/attendance/holiday-calendar", permanent: true },
+      // The ROI Dashboard's address until 23 Dec 2026 (owner: "rename anything that name have the word
+      // intelligence"). Bookmarks and sent links keep opening, with their filters. Pinned by
+      // tests/no-intelligence-names.test.ts.
+      { source: "/admin/sales-marketing-intelligence", destination: "/admin/roi-dashboard", permanent: true },
       // Sales Analytics retirement (owner, 2026-09-17: "drop and retire the sales analytics module").
       // An old address lands on the nearest page that stays: the weekly dashboards on Weekly Sales,
       // everything else on Monthly Closing, in each shell. ONE page survives inside the admin module,
@@ -611,6 +628,11 @@ const nextConfig: NextConfig = {
       {
         headers: securityHeaders,
         source: "/:path*",
+      },
+      // Fino's drawings: a file never changes under its name (a new set goes in a new folder), so a browser asks once.
+      {
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+        source: "/fino/art/:path*",
       },
       // /whatsapp-connect — the WhatsApp coexistence onboarding page. Two per-key overrides of the
       // site-wide security headers, and ONLY for this one path:
@@ -725,6 +747,11 @@ const nextConfig: NextConfig = {
             // replaced file shows from the second load after the hour is up. Not `immutable`: the
             // names are not content-hashed.
             { source: "/brand/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=3600, stale-while-revalidate=86400" }] },
+            // The map's Arabic shaper (src/lib/maps/rtl-text-plugin.ts) carries its version in its name, so a
+            // new version is a new file and the browser may keep this one for a year. With public/'s default
+            // (max-age=0) every map load asked again, and a rep on a weak line could lose that request and
+            // get a map with no place names (19 Dec 2026, 3G at 0.05 Mbps).
+            { source: "/maplibre/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
           ]
         : []),
     ];

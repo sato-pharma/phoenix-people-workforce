@@ -96,6 +96,26 @@ export async function getLinesForReports(reportIds: readonly string[], columns: 
   return decidedElsewhere ? withDecidedElsewhere(lines) : lines;
 }
 
+/**
+ * The lines of several reports that somebody has to answer, or has answered: a flag, or her review. Every count but
+ * a report's row total and its carried rows comes from these alone (rules.ts `needsReview`, `isDecidable`), and they
+ * are about one row in ten, so the HR landing page reads them in one request instead of the reports whole. Marked as
+ * decided elsewhere, always.
+ */
+export async function getAnswerableLinesForReports(reportIds: readonly string[], columns: string): Promise<HrOpsReportLineRow[]> {
+  if (reportIds.length === 0) return [];
+  let lines: HrOpsReportLineRow[];
+  try {
+    lines = await fetchAllRowsKeyset<HrOpsReportLineRow>(
+      () => getSupabaseAdmin().from(LINES_TABLE).select(columns).in("report_id", [...reportIds]).or("flags.neq.{},review_action.not.is.null"),
+      { cursorColumn: "id", cursorOf: (row) => row.id },
+    );
+  } catch (error) {
+    throw storeError(error as DbError, "read the reports' rows");
+  }
+  return withDecidedElsewhere(lines);
+}
+
 /** The named reports, by id. */
 export async function getReportsByIds(ids: readonly string[]): Promise<HrOpsReportRow[]> {
   if (ids.length === 0) return [];

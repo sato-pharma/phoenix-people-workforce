@@ -49,7 +49,10 @@ import {
   type PersonalLayoutRowSet,
   type PersonalNavigationLayout,
 } from "@/lib/navigation/personal-layout";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
+import { cn } from "@/lib/utils";
 
 /** Everything a row needs to be moved without dragging it. */
 type RowControls = {
@@ -287,7 +290,7 @@ function DraggableRow({
       // touchscreen pans the page instead of starting the drag, so the row simply never moves and
       // the screen reads as "drag and drop is broken" while working perfectly with a mouse.
       style={{ touchAction: "none", transform: CSS.Transform.toString(transform), transition }}
-      className={`flex w-max min-w-full items-center gap-2 border border-slate-200 bg-white px-2.5 py-2 ${
+      className={`flex w-full min-w-0 flex-wrap items-center gap-2 border border-slate-200 bg-white px-2.5 py-2 ${
         isDragging ? "cursor-grabbing opacity-40" : "cursor-grab hover:border-slate-300"
       }`}
       {...attributes}
@@ -297,16 +300,18 @@ function DraggableRow({
           this 14px icon alone, which said "drag me here" about the one part you are least likely to
           aim at. */}
       <GripVertical className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-      {/* Owner rule: never truncate with an ellipsis and never let a label wrap. The row grows
-          instead, and the column scrolls sideways if it must. */}
-      <span className="whitespace-nowrap text-phx-md font-medium text-slate-700">{label}</span>
-      <span className="whitespace-nowrap pl-3 text-phx-xs text-slate-400">{href}</span>
+      {/* The name over its address, both wrapping: a long one takes a second line, never a sideways
+          scroll and never an ellipsis (the fits-the-screen rule, 2026-09-01). */}
+      <span className="min-w-0 flex-1 basis-32">
+        <span className="block break-words text-phx-md font-medium text-slate-700">{label}</span>
+        <span className="block break-words text-phx-xs text-slate-500"><BreakableCode value={href} /></span>
+      </span>
 
       {/* The controls sit INSIDE the draggable row, so a pointer-down on them would otherwise start
           a drag instead of pressing the button. Stopping propagation here — and only here — keeps
           the whole row draggable while leaving these genuinely clickable. */}
       <div
-        className="ml-auto flex shrink-0 items-center gap-1 pl-3"
+        className="ml-auto flex shrink-0 items-center gap-1"
         onPointerDown={(event) => event.stopPropagation()}
       >
         <button
@@ -329,7 +334,7 @@ function DraggableRow({
         </button>
         <select
           aria-label={`Move ${label} to another row`}
-          className={`${phxSelectClassName} whitespace-nowrap`}
+          className={cn(phxSelectClassName, "w-32")}
           onChange={(event) => {
             const to = event.target.value;
             // Reset first: the control is a verb, not a value. Left showing the destination it
@@ -395,14 +400,12 @@ function DropColumn({
         ) : (
           <span className="whitespace-nowrap text-phx-md font-bold text-slate-800">{title}</span>
         )}
-        <span className="ml-auto whitespace-nowrap text-phx-xs text-slate-400">{items.length}</span>
+        <span className="ml-auto whitespace-nowrap text-phx-xs text-slate-500">{items.length}</span>
       </div>
       {hint ? (
-        <div className="overflow-x-auto px-3 pt-2">
-          <p className="whitespace-nowrap text-phx-xs text-slate-500">{hint}</p>
-        </div>
+        <p className="break-words px-3 pt-2 text-phx-xs text-slate-500">{hint}</p>
       ) : null}
-      <div ref={setNodeRef} className="min-h-[64px] space-y-1.5 overflow-x-auto p-2">
+      <div ref={setNodeRef} className="min-h-[64px] space-y-1.5 p-2">
         <SortableContext items={items} strategy={verticalListSortingStrategy}>
           {items.map((href, index) => (
             <DraggableRow
@@ -417,7 +420,7 @@ function DropColumn({
           ))}
         </SortableContext>
         {items.length === 0 ? (
-          <p className="whitespace-nowrap px-1 py-3 text-phx-xs text-slate-400">
+          <p className="px-1 py-3 text-phx-xs text-slate-400">
             Empty. Use Move to on any page, or drag one here.
           </p>
         ) : null}
@@ -685,7 +688,7 @@ export function SidebarLayoutEditor({
       // change on a refresh — without this the editor would say "saved" beside an unchanged nav.
       router.refresh();
     } catch (error) {
-      setStatus({ tone: "error", text: error instanceof Error ? error.message : "The layout could not be saved." });
+      setStatus({ tone: "error", text: saveFailureMessage(error, "The layout could not be saved.") });
     } finally {
       setBusy(false);
     }
@@ -713,7 +716,7 @@ export function SidebarLayoutEditor({
       setDirty(false);
       router.refresh();
     } catch (error) {
-      setStatus({ tone: "error", text: error instanceof Error ? error.message : "The layout could not be reset." });
+      setStatus({ tone: "error", text: saveFailureMessage(error, "The layout could not be reset.") });
     } finally {
       setBusy(false);
     }
@@ -749,7 +752,7 @@ export function SidebarLayoutEditor({
     } catch (error) {
       setStatus({
         tone: "error",
-        text: error instanceof Error ? error.message : "The company default could not be published.",
+        text: saveFailureMessage(error, "The company default could not be published."),
       });
     } finally {
       setBusy(false);
@@ -773,7 +776,7 @@ export function SidebarLayoutEditor({
     } catch (error) {
       setStatus({
         tone: "error",
-        text: error instanceof Error ? error.message : "The company default could not be withdrawn.",
+        text: saveFailureMessage(error, "The company default could not be withdrawn."),
       });
     } finally {
       setBusy(false);
@@ -791,14 +794,14 @@ export function SidebarLayoutEditor({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3 border border-slate-200 bg-white px-4 py-3">
-        <span className="whitespace-nowrap text-phx-md text-slate-600">
+        <span className="text-phx-md text-slate-600">
           {pageCount} pages you can reach, across {catalogue.length} modules.
         </span>
         {/* Say whose arrangement is on screen. Without this, someone who has never touched this page
             sees a layout they did not make and reads it as their own — and then "Reset" appears to
             do nothing, because it resets to the very thing already showing. */}
         {layoutSource === "company" ? (
-          <span className="whitespace-nowrap bg-slate-100 px-2 py-0.5 text-phx-xs font-semibold text-slate-600">
+          <span className="bg-slate-100 px-2 py-0.5 text-phx-xs font-semibold text-slate-600">
             Showing the company default. Save to make it yours.
           </span>
         ) : null}
@@ -816,7 +819,7 @@ export function SidebarLayoutEditor({
             {status.text}
           </span>
         ) : null}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {/* Super Admin only, and hidden rather than disabled for everyone else — there is nothing
               useful a non-admin could do with a greyed-out company-wide control. The gate that
               matters is server-side in /api/navigation/company-layout; this is only the UX half. */}
@@ -873,15 +876,15 @@ export function SidebarLayoutEditor({
           is on screen rather than left for him to work out. */}
       {storedConflicts.length > 0 ? (
         <div className="border border-[#F8B56B] bg-[#FFF7ED] px-4 py-3">
-          <div className="overflow-x-auto">
-            <p className="whitespace-nowrap text-phx-md font-bold text-[#92400E]">
+          <div className="min-w-0 break-words">
+            <p className="text-phx-md font-bold text-[#92400E]">
               {storedConflicts.map((href) => labelOf.get(href) ?? href).join(", ")}
               {storedConflicts.length === 1 ? " was" : " were"} in the Top strip and in a nav row at the same time.
             </p>
-            <p className="mt-1 whitespace-nowrap text-phx-sm text-[#92400E]">
+            <p className="mt-1 text-phx-sm text-[#92400E]">
               A page shows in one place only, and the Top strip outranks both rows, so the row could never show it. The row entry has been cleared.
             </p>
-            <p className="mt-1 whitespace-nowrap text-phx-sm text-[#92400E]">
+            <p className="mt-1 text-phx-sm text-[#92400E]">
               To show it above the page title instead, find it in the Top strip column below, use Move to, pick Upper nav row, and save.
             </p>
           </div>
@@ -929,8 +932,8 @@ export function SidebarLayoutEditor({
             );
           })}
         </div>
-        <div className="mt-2 overflow-x-auto">
-          <p className="whitespace-nowrap text-phx-xs text-slate-500">
+        <div className="mt-2">
+          <p className="break-words text-phx-xs text-slate-500">
             {scope === null
               ? "The default pair of rows — shown in every module that has no arrangement of its own. A module with one is marked ·"
               : scopeHasOwnRows

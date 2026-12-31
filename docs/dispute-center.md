@@ -51,7 +51,7 @@ write a `dispute_case_events` row and no line in the conversation, and both the 
 reply" and the Deduction Disputes sidebar badge read the conversation alone — "the newest line came
 from the employee's side". So a rejected dispute stayed waiting on both, for ever. Read on production
 that night with the tab's own list: two disputes listed, both called waiting, both already rejected
-(Toka Zaki's November unpaid vacation, rejected 01:58 Cairo that night; Mahmoud Eldaly's October one,
+(CN-0015's November unpaid vacation, rejected 01:58 Cairo that night; AI-0007's October one,
 rejected 22 November), and a badge of 1. With the fix the same read gives none waiting and a badge
 of 0.
 
@@ -347,7 +347,7 @@ Until then a category tab said only what the **module** decided — Pending, App
 Action. Whether the employee had argued with the deduction, and what he was answered, lived on the Disputes tab
 and in the Dispute Center. So a row reading "Do Not Take Action" could be a deduction cleared outright or one
 whose dispute was accepted, and the tab could not tell the two apart. The row he pointed at was exactly that:
-Ahmed Farag's CRM day of 19 November 2026 carried two dispute messages and an accept decided on 22 November
+AI-0020's CRM day of 19 November 2026 carried two dispute messages and an accept decided on 22 November
 at 22:58 Cairo, and the tab showed none of it.
 
 **What a row shows now.** Under its status badge, on the desktop table and on the phone card alike:
@@ -480,7 +480,7 @@ the missing part of a day, so a half-day choice would have meant re-pricing the 
 
 ## Visits named in a request (5 December 2026)
 
-> "In calendar disputes … find all people that are submitting real visits, example Yara Yusuf and others,
+> "In calendar disputes … find all people that are submitting real visits, example PD-0043 and others,
 > and add those visits in her visit record to count as visits." Then: "make this a concept. Whenever anyone
 > submit doctors in calendar disputes, and they can be, you find them in their list, add them, count them
 > as visits, instead of me then taking them manual doing."
@@ -681,3 +681,25 @@ table, `attendance_digest_dispute_messages`, the append-only `dispute_case_event
 `dispute_assist_entries`, `dispute_refunds` (one live recommendation per case),
 `automated_payroll_draft_rows.other_additions`, reversing entries in
 `attendance_annual_balance_charges`, and `phx_attendance_revise_digest_dispute`.
+
+## Released daily deductions on the deductions screens (26 December 2026)
+
+Owner, 26 December 2026, about a regional manager's released daily deductions: *"He disputed. Why I can't find
+this dispute? … Although I went to deduction disputes … I also didn't find it."* Three disputes had been open since
+the day before. They were in the Dispute Center, and the bell and the phone notice had linked there, but the two
+pages where he looked could not show them. A dispute on a released daily deduction keeps its own table
+(`daily_deductions_disputes`); the Deduction Disputes page, its sidebar number and the Needs You board read the
+month deductions' comment threads alone, and Daily Deductions read no dispute at all.
+
+Now:
+
+- **Deduction Disputes** lists every daily dispute that is not accepted as a card in the same inbox, newest word
+  first, counted in the same tiles. The record, the conversation and the decision are the Dispute Center's own
+  parts on its own routes (`src/components/admin/deductions-daily-dispute-card.tsx`), so a decision made here is
+  the decision made there. An accepted one is listed under Accepted, as before.
+- **The number** (sidebar and Needs You) adds `countDailyDisputesAwaitingReviewer`: open with the employee's word
+  last, asked to be reopened, or stopped half-way.
+- **Daily Deductions** marks the disputed line and links to the case (`loadReleasedLineDisputes`), on the table
+  and on the phone card.
+
+A read that fails is said on the screen, and fails the number; it is never shown as "no dispute".

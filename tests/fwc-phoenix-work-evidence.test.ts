@@ -65,8 +65,8 @@ export function runFwcPhoenixWorkEvidenceTests() {
 
   // The month preview feeds both: HR leave, and a manager's own single visits as worked days.
   const source = readFileSync("src/lib/field-workforce-compliance/ireports360-source.ts", "utf8");
-  assert.ok(source.includes("const { days } = await loadFieldLeaveDaysFromHr({"), "the preview reads approved HR leave");
-  assert.ok(source.replace(/\s+/g, " ").includes("employees: directory, hrLeaveKeys, month, phoenixWorkedKeys,"), "and hands it to the matrix");
-  assert.ok(source.includes("for (const day of await loadManagerOwnVisitDays({ end: endDate, start: startDate })) {"), "a manager's own visits are read");
+  assert.ok(source.includes("loadFieldLeaveDaysFromHr({") && source.includes("const { days } = await readHrLeave();"), "the preview reads approved HR leave");
+  assert.ok(source.replace(/\s+/g, " ").includes("employees: directory, hrLeaveKeys, month, onlyHrKeys: asked?.keys, phoenixWorkedKeys,"), "and hands it to the matrix");
+  assert.ok(source.includes("source(() => loadManagerOwnVisitDays({ end: endDate, managerHrIds: asked?.hrIds, start: startDate }))") && source.includes("for (const day of await readManagerOwnVisits()) {"), "a manager's own visits are read");
   assert.ok(source.includes("if (hrKey) phoenixWorkedKeys.add(`${hrKey}|${day.date}`);"), "into the worked days");
 }

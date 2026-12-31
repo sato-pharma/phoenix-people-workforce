@@ -2,7 +2,7 @@
 // The name printed on an employee's national ID card, read from the card they uploaded when they accepted the
 // offer (owner, 27 Nov 2026: "anyone who accepts the offer uploads the ID card; when they upload it, extract the
 // name"). Libano-Suisse's Additions sheet wants a first, father and last name, and a Phoenix name of two words
-// ("Nourhan Abdelmoniem") sent the Father Name blank. The card always carries the full name, so the sheet reads it
+// ("AI-0037") sent the Father Name blank. The card always carries the full name, so the sheet reads it
 // from here.
 //
 // One row per employee in public.employee_id_card_names: the Arabic name as printed, and the three parts in

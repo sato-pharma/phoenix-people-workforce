@@ -1778,6 +1778,17 @@ export function runRollupPrsTests(): void {
     answers.set(`${repo}/pulls/7/files?per_page=100&page=1`, [{ filename: "scripts/a.mjs" }, { filename: "docs/b.md" }]);
     answers.set(`${repo}/commits/${sha}`, { sha, commit: { committer: { date: "2026-12-06T03:23:34Z" } } });
     assert.deepEqual(readPrPathsAndHeadDate(7, sha, { run }), { paths: ["scripts/a.mjs", "docs/b.md"], headCommittedAt: "2026-12-06T03:23:34Z" });
+    // A rename or a move counts at BOTH names: GitHub lists it under the new one only, and the old path
+    // is the one a protected file, a migration or another PR's edit is known by.
+    answers.set(`${repo}/pulls/11/files?per_page=100&page=1`, [
+      { filename: "src/lib/payroll/rules/policy.ts", previous_filename: "src/lib/payroll/policy.ts", status: "renamed" },
+      { filename: "docs/b.md" },
+    ]);
+    assert.deepEqual(
+      readPrPathsAndHeadDate(11, sha, { run }).paths,
+      ["src/lib/payroll/rules/policy.ts", "src/lib/payroll/policy.ts", "docs/b.md"],
+      "🔒 a moved file is read at its old path too, so a protected file cannot leave its own approval by being moved",
+    );
 
     answers.set(`${repo}/pulls/9`, pull(9, { state: "closed", merged_at: "2026-12-06T04:00:00Z", body: null }));
     const nine = readPr(9, { run });

@@ -34,7 +34,7 @@
 //
 // One shape is NOT auto-applied: a candidate whose REGION is already filled but disagrees with
 // the region_code on their latest completed session. That is not a gap — it is a live value that
-// would be overwritten by a different live value (Mina Magdy Khamies, candidate
+// would be overwritten by a different live value (one applicant, candidate
 // 257dd5e0-b15f-4d5b-8b28-9f3bff4b8608, is the one case found on 2026-09-12: her candidate holds
 // D1/Gharbia 1 from an 2026-08-29 completion; a later 2026-09-01 completion says CA/Cairo East 1,
 // whose write landed on a since-merged-away duplicate and was never carried onto her survivor
@@ -326,7 +326,7 @@ const FIELD_LABELS: Record<string, string> = {
   preferred_region_code: "the region",
   // Both region columns must be listed. A tapped region lands in the code column and a free-typed
   // one ("my region is not listed") lands in the name column, so omitting either makes the history
-  // line under-report what the run actually changed — which is how Micheal Nasser Shawky's line on
+  // line under-report what the run actually changed — which is how another applicant's line on
   // 2026-09-12 recorded only a timestamp for a run that also filled his region name.
   preferred_region_name: "the region they typed",
   preferred_area_name: "the area",

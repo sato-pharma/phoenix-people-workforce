@@ -90,11 +90,11 @@ export function RgTile({ label, sub, tone = "slate", value }: {
 }) {
   return (
     <div className="border border-slate-200 bg-white px-4 py-3">
-      <p className="whitespace-nowrap text-phx-3xs font-black uppercase tracking-[0.16em] text-slate-400">
+      <p className="whitespace-nowrap text-phx-3xs font-black uppercase tracking-[0.16em] text-slate-500">
         {label}
       </p>
       <p className={`mt-2 text-2xl font-black leading-none ${toneText[tone]}`}>{value}</p>
-      <p className="mt-1.5 whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.1em] text-slate-400">
+      <p className="mt-1.5 whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.1em] text-slate-500">
         {sub}
       </p>
     </div>
@@ -125,7 +125,8 @@ export function RgPanel({ action, children, title }: {
 
 export function RgTabs<T extends string>({ onChange, tabs, value }: {
   onChange: (id: T) => void;
-  tabs: ReadonlyArray<{ count: number; id: T; label: string }>;
+  /** A tab that holds no list has no count: null draws no figure. */
+  tabs: ReadonlyArray<{ count: number | null; id: T; label: string }>;
   value: T;
 }) {
   return (
@@ -148,13 +149,15 @@ export function RgTabs<T extends string>({ onChange, tabs, value }: {
             type="button"
           >
             {tab.label}
-            <span
-              className={`ml-2 px-1.5 py-0.5 text-phx-2xs font-black ${
-                active ? "bg-orange-500 text-white" : "bg-slate-100 text-slate-500"
-              }`}
-            >
-              {tab.count}
-            </span>
+            {tab.count === null ? null : (
+              <span
+                className={`ml-2 px-1.5 py-0.5 text-phx-2xs font-black ${
+                  active ? "bg-orange-500 text-white" : "bg-slate-100 text-slate-500"
+                }`}
+              >
+                {tab.count}
+              </span>
+            )}
           </button>
         );
       })}
@@ -407,7 +410,7 @@ export function RgPager({ onPage, page, pageSize, total }: {
       </span>
       <div className="flex items-center gap-1">
         <RgButton disabled={page === 0} onClick={() => onPage(page - 1)}>
-          Prev
+          Previous
         </RgButton>
         <span className="px-2 text-phx-2xs font-bold text-slate-500">
           {page + 1} / {pages}

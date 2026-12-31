@@ -104,7 +104,7 @@ import {
   type RepDoctorListDoctorRow,
   type RepDoctorListRepRow,
 } from "@/lib/crm/rep-doctor-lists";
-import { loadRepKpiReports } from "@/lib/crm/rep-kpi-reports-data";
+import { loadPanelRows, loadRepKpiReports, readRepKpiReportVisits } from "@/lib/crm/rep-kpi-reports-data";
 import { resolveRepKpiStandards, type RepKpiReports } from "@/lib/crm/rep-kpi-reports";
 import { CALL_RATE_THROUGH_YESTERDAY, repsPlansRange, repsPlansWeeks, type RepsPlansRange } from "@/lib/crm/reps-plans";
 import {
@@ -440,14 +440,15 @@ export function kpiCoverageRepKey(row: Pick<KpiRepRow, "agentCrmId" | "agentHrId
  * Which rep's doctor list the Coverage tab opens.
  *
  * Only ever one of `reps` — the rows the viewer's scope and filters already let through — so a `rep`
- * typed into the URL for anybody outside that set opens nothing. A board showing ONE rep (a Medical
+ * typed into the URL for anybody outside that set opens nothing. A rep opens by the key on the row, or by `hr:` and the
+ * HR ID for a caller that knows the person and not the CRM id. A board showing ONE rep (a Medical
  * Rep looking at himself, or a filter down to one person) opens his list unasked, because there is
  * nobody else to choose.
  */
 export function selectKpiCoverageRep(reps: readonly KpiRepRow[], requested: string | null | undefined): KpiRepRow | null {
   if (reps.length === 1) return reps[0] ?? null;
   if (!requested) return null;
-  return reps.find((row) => row.coverageRepKey != null && row.coverageRepKey === requested) ?? null;
+  return reps.find((row) => row.coverageRepKey != null && (row.coverageRepKey === requested || repDoctorListRepKey(null, row.agentHrId) === requested)) ?? null;
 }
 
 /**
@@ -900,9 +901,8 @@ export function joinKpiRows(input: {
   /**
    * Every rep the board must show even with no visit and no planned doctor yet (owner, 2026-11-09:
    * "y are not pulling data of these reports from phoenix crm"). The board was built only from the
-   * reps whose rows the doors returned, so a rep with nothing yet was simply absent: Hany Saad's
-   * Coverage read "9 of 9 medical reps in your reach" against 13 on his Phoenix CRM seats, and Sahar El
-   * Gallad's whole district (three November hires) was missing from the manager rows. A rep named here
+   * reps whose rows the doors returned, so a rep with nothing yet was simply absent: PD-0001's
+   * Coverage read "9 of 9 medical reps in your reach" against 13 on his Phoenix CRM seats, and PD-0028's whole district (three November hires) was missing from the manager rows. A rep named here
    * with no row gets a blank one, keyed by hr id as a post-cutover hire is, and the scope filter below
    * still decides — the roster can never widen what the viewer sees. Optional so the join stays testable.
    */
@@ -1192,8 +1192,7 @@ export function stampKpiJustStarted(
 }
 
 /**
- * Takes the morning visit off every rep contracted for afternoons only (owner, 2026-12-17: "leave Ahmed
- * Farag and Mohamed Gamal out of the morning visit KPI"). Run AFTER both rules have scored the row, since
+ * Takes the morning visit off every rep contracted for afternoons only (owner, 2026-12-17: "leave AI-0020 and CN-0017 out of the morning visit KPI"). Run AFTER both rules have scored the row, since
  * the Phoenix restamp writes the AM figures again, and BEFORE the manager rows, facets, filters, podium
  * and totals, so not one of them holds him to 2 a day. `pmOnly` is keyed in `normalizeHrIdForAccess` form.
  */
@@ -1438,20 +1437,18 @@ export async function getKpisBoard(input: {
   // ONLY THESE REPS' ROWS, when the scope is a few people (2026-10-01): a medical rep's landing tile
   // read the whole company's month for his one row. crm/kpi-board-agents.ts says why the narrowed
   // rows are the same rows; null keeps the company-wide read. The window spans both loaders' reads.
-  // NOT FOR THE COVERAGE TAB: its doctor list names an off-plan doctor from ANOTHER rep's plan row
-  // (buildRepDoctorListsBoard, "a doctor off THIS rep's plan is usually on another's"), and a read
-  // of these reps alone would print that doctor as a bare id. Every other output of the doctor
-  // lists the board reads is per rep, so only that tab keeps the company-wide read.
+  // THE COVERAGE AND FREQUENCY TABS TOO (25 Dec 2026, "Fix Coverage"). They kept the company-wide read
+  // so an off-plan doctor could be named from another rep's plan row, but groupLegacyKpiCoverageDoctors
+  // drops every off-plan doctor before the list is drawn, and the Phoenix list holds planned doctors
+  // only. So 71,130 rows were read to name nobody: 16.5 s for one rep's page, 19.4 s for a manager's.
   // ONE BOARD, ONE ASK (2 Nov 2026, "fix the portal home slow opens"): the doctor lists and the Phoenix
   // half ask the same discovery and read the same plan rows, so they share them (PlanChunkMemo).
   const planChunks: PlanChunkMemo = new Map();
   const discover = kpiBoardDiscovery(planChunks);
-  const agentsRead = input.coverageDoctors
-    ? Promise.resolve(null)
-    : discover(scope, {
-        from: callRange.dateFrom < range.dateFrom ? callRange.dateFrom : range.dateFrom,
-        to: callRange.dateTo > range.windowEnd ? callRange.dateTo : range.windowEnd,
-      });
+  const agentsRead = discover(scope, {
+    from: callRange.dateFrom < range.dateFrom ? callRange.dateFrom : range.dateFrom,
+    to: callRange.dateTo > range.windowEnd ? callRange.dateTo : range.windowEnd,
+  });
   const employeesRead = getEmployeeDirectoryRows({ includeInactive: true });
   // An unreadable setting is "no cutover": see the note where it is awaited below.
   const cutoverRead = getCrmCutoverSetting().catch(() => NO_CRM_CUTOVER);
@@ -1480,9 +1477,8 @@ export async function getKpisBoard(input: {
           month: { start: `${input.month}-01`, end: range.monthEnd },
           today: input.todayIso,
           employees,
-          // Only the scope's reps when it is a few people, as the doctor-list half above reads —
-          // and, like it, the Coverage tab keeps the company-wide read (crm/phoenix-kpi-data.ts).
-          narrowToScope: !input.coverageDoctors,
+          // Only the scope's reps when it is a few people, as the doctor-list half above reads.
+          narrowToScope: true,
           reuseRecentWindow: true,
           boardReads: { discover, planChunks },
         })
@@ -1504,6 +1500,15 @@ export async function getKpisBoard(input: {
   );
   // Awaited below; a failure here must not surface as unhandled while the first half is still running.
   phoenixBeside.catch(() => undefined);
+  // THE REPORTS' VISITS TOO (25 Dec 2026, "Fix KPIs"), for a board of named people: they were asked last, once
+  // everything else had been counted, though only the counting needs the call rate's working days. The open lists every
+  // half reads are one shared copy, so asking for them now makes nobody wait for them later.
+  if (scope.kind === "agents") loadPanelRows({ reuseRecentWindow: true }).catch(() => undefined);
+  const reportVisitsBeside =
+    input.includeReports === false
+      ? null
+      : agentsRead.then((agents) => (agents ? readRepKpiReportVisits({ dateFrom: range.dateFrom, dateTo: range.dateTo, agents }) : null));
+  reportVisitsBeside?.catch(() => undefined);
   const [callRate, docList, employees, windowHolidays, cutover, startedWindows] = await Promise.all([
     // Through YESTERDAY (ruling C1): its working days are the denominator every rate on this board
     // divides by, the rep KPI reports below included.
@@ -1650,7 +1655,7 @@ export async function getKpisBoard(input: {
   // THE DOCTOR LISTS, for every rep on screen, when the Coverage or Frequency tab asked for them. Read
   // from whichever rules scored EACH rep's row — a board can hold both at once, and a rep still on
   // the vendor's rules must get the plan-basis list that adds up to his row. The reads behind them are
-  // already uncapped and company-wide on these tabs, so every list here is complete.
+  // uncapped on these tabs and hold every row of every rep on screen, so every list here is complete.
   const legacyLists = input.coverageDoctors ? groupLegacyKpiCoverageDoctors(docList.doctors) : null;
   const repLists: KpiRepDoctorList[] = input.coverageDoctors
     ? reps.flatMap((row) =>
@@ -1716,6 +1721,7 @@ export async function getKpisBoard(input: {
           callRateTo: callRange.dateTo,
           workingDays: callRate.workingDays,
           reuseRecentWindow: true,
+          visits: (await reportVisitsBeside) ?? undefined,
           holidays: windowHolidays.dates,
           // Rule 2: the 8-12 PM band is gone under the Phoenix rules — PM passes at 10 or more.
           standards: phoenix ? withoutPmBand() : undefined,

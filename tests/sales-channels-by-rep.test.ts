@@ -69,13 +69,13 @@ export async function runSalesChannelsByRepTests() {
   // because a per-rep table that adds to less than the company total is a table that gets
   // questioned — and the gap is the interesting part, not noise to hide.
   const rep = mapChannelsByRepRow({
-    seat_id: "SEAT-1", rep_hr_id: "HR-1", rep_name: "Adel Srour",
+    seat_id: "SEAT-1", rep_hr_id: "HR-1", rep_name: "Abdelazim Saiid",
     line_code: "cns", area_code: "A1", area_name: "Cairo East",
     hospital_value: 10, store_value: 20, pharmacy_value: 70, total_value: 100,
     hospital_customers: 1, store_customers: 2, pharmacy_customers: 7,
   });
   assert.equal(rep.attribution, "rep");
-  assert.equal(rep.label, "Adel Srour", "a rep row is labelled with the person's name");
+  assert.equal(rep.label, "Abdelazim Saiid", "a rep row is labelled with the person's name");
 
   // The tab prints this field on the table and the phone card; it printed "cns" until it did.
   assert.equal(rep.lineName, "CNS", "the line reads as its name, never its code");

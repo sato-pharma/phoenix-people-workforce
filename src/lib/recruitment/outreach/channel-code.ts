@@ -18,6 +18,9 @@
  */
 export const CHANNEL_CODE_PREFIX = "PX-";
 
+/** The "LinkedIn Jobs" row of ats_job_post_channels: the source a LinkedIn post's apply link carries. */
+export const LINKEDIN_JOBS_CHANNEL_CODE = "PX-LNKD";
+
 const CODE_BODY = "[A-Z0-9]{2,10}";
 
 /** Anchored, for validating a code we already hold. */

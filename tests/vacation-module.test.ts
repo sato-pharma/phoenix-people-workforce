@@ -158,7 +158,7 @@ export function runVacationModuleTests() {
   // from TEAM), this must fail.
   assert.match(
     serviceSource,
-    /import \{ getVacationVisibilityScope, isAllVacationVisibilityAccess \} from "@\/lib\/vacation\/visibility-scope";/,
+    /import \{ getVacationVisibilityScope, isAllVacationVisibilityAccess, seesLeaveYearsEnding \} from "@\/lib\/vacation\/visibility-scope";/,
     "the vacation service reads its visibility scope from the one switch in visibility-scope.ts",
   );
   assert.doesNotMatch(
@@ -479,11 +479,11 @@ export function runVacationModuleTests() {
   assert.match(vacationReportSource, />To</);
   assert.match(vacationReportSource, /SortableHeader/);
   assert.match(vacationReportSource, /requestId: initialData\?\.filters\.requestId/);
-  assert.match(vacationReportSource, /Add Vacation/);
+  assert.match(vacationReportSource, /Add vacation/);
   // Owner, 2026-10-08: any leave is edited or deleted in the Leave Approvals hub, NEVER in this report.
   assert.doesNotMatch(
     vacationReportSource,
-    /Save Changes|deleteAdminRequest|startAdminEdit|method: adminMode === "edit"|Delete vacation request/,
+    /Save changes|deleteAdminRequest|startAdminEdit|method: adminMode === "edit"|Delete vacation request/,
     "the Vacation requests report must carry no Edit or Delete — they live on the request page in Leave Approvals",
   );
   const vacationAdminControlsSource = readFileSync(
@@ -496,6 +496,7 @@ export function runVacationModuleTests() {
   );
   assert.match(vacationAdminControlsSource, /method: "PATCH"/, "the hub edits a request through the PATCH route");
   assert.match(vacationAdminControlsSource, /method: "DELETE"/, "the hub deletes a request through the DELETE route");
+  assert.match(vacationAdminControlsSource, /openedStatus: row\.status,/, "the form names the status it was opened on, or an old form undoes an approval (VAC-0930)");
   assert.match(
     vacationRequestDetailSource,
     /detail\.canAdminManage \? <VacationAdminControls/,
@@ -508,7 +509,7 @@ export function runVacationModuleTests() {
   assert.match(vacationReportSource, /status: "pending_manager"/);
   assert.match(vacationReportSource, /Evidence review/);
   assert.match(vacationReportSource, /Approval timeline/);
-  assert.match(vacationReportSource, /Overlap intelligence/);
+  assert.match(vacationReportSource, /Leave overlap/);
   assert.match(vacationReportSource, /Daily SLA run/);
   // Owner, 2026-10-08: Approve and Reject are not on this report either — every leave decision is made on
   // the request's page in Leave Approvals, and a request waiting on the viewer links there.

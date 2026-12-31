@@ -24,6 +24,7 @@
 // (phase 4b) and asserted in tests without a Supabase client.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { RequestHold } from "@/lib/approvals/fake-location-hold-words";
 import type { PhoenixRole } from "@/lib/auth/permissions";
 import type { RoiConfidence } from "@/lib/marketing-requests/roi-confidence";
 import type { RoiLifecycleStage } from "@/lib/marketing-requests/roi-live-stages";
@@ -503,6 +504,8 @@ export type MarketingRequestCaseFile = {
   customer: CaseFileBlock<MarketingCaseFileCustomer>;
   /** Null unless the request is on finance hold. */
   financeHold: MarketingCaseFileFinanceHold | null;
+  /** On hold with the administrator, or null. Its `reasons` are the Super Admin's alone (fake-location-hold-words.ts). */
+  hold: RequestHold | null;
   /** ISO. Render in Africa/Cairo. */
   generatedAt: string;
   header: MarketingCaseFileHeader;

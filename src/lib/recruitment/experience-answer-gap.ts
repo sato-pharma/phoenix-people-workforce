@@ -2,9 +2,9 @@
 //
 // Owner, 2026-10-19 ("Flag CV vs WhatsApp gaps"): the pool shows both side by side — the band they
 // tapped ("3 - 5 years") over the CV reader's count ("~12 yrs") — and a screener reading forty rows
-// does not do that arithmetic for every one. Hossam Abdelrouf Abdelfattah answered "3 - 5 years"
-// with a CV that counts about twelve: either the CV reader miscounted or the answer undersells him,
-// and both are worth a phone call before he is sent anywhere.
+// does not do that arithmetic for every one. One applicant answered "3 - 5 years"
+// with a CV that counts about twelve: either the CV reader miscounted or the answer undersells them,
+// and both are worth a phone call before they are sent anywhere.
 //
 // Pure, so the table cell, the phone card and the tests read one rule. It never says WHICH side is
 // right — the CV count is hedged far more often than not — only that the two cannot both be.

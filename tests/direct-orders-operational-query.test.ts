@@ -299,35 +299,35 @@ export async function runDirectOrderOperationalQueryTests() {
   // and id. Moving it into SQL could quietly narrow it to the three columns this table happens to
   // hold — and nobody would file that as a bug. They would just stop trusting the box.
   assert.ok(
-    body.includes("findPharmacyIdsMatchingSearch(q)") && body.includes("findRequesterHrIdsMatchingSearch(q)"),
-    "searching by pharmacy and by person must survive the move to the server — neither is a column " +
-      "on direct_order_requests, so both have to be resolved to ids first",
-  );
-  assert.ok(
-    body.includes("pharmacy_id.in.(") && body.includes("requester_hr_id.in.("),
-    "the resolved ids must reach the query as predicates on the columns this table does hold",
+    body.includes('ilikeAnyFilter(["pharmacy_name", "phoenix_pharmacy_code"], q)') && body.includes("findRequesterHrIdsMatchingSearch(q)"),
+    "searching by pharmacy and by person must survive the move to the server — neither is a column on direct_order_requests",
   );
 
-  // Overflow is REFUSED, not truncated. A capped list looks exactly like "no such order".
+  // ── REGRESSION: one letter, and the page answered with an error (28 Dec 2026) ─
+  //
+  // Finance typed "h". It matched 208 pharmacies and 226 names, every one of their ids went into the
+  // address of the query, and past 16 KB the database's gateway refuses the answer. The pharmacy is
+  // matched by the database through the order's own link; the only list left is of people who have
+  // raised an order.
   assert.ok(
-    body.includes("overflowed") && body.includes("badRequest("),
-    "a search term matching more than the limit must say so, not silently return a partial set",
+    !body.includes("pharmacy_id.in.("),
+    "a search must never list pharmacy ids in the query — the list grows with what the letters match",
   );
-  const overflowAt = body.indexOf("pharmacies.overflowed");
-  const usesAt = body.indexOf("pharmacy_id.in.(");
   assert.ok(
-    overflowAt > -1 && overflowAt < usesAt,
-    "the overflow check must come BEFORE the values are used, or the truncated list is already in " +
-      "the query by the time anyone notices",
+    body.includes("query.or(pharmacyFilter, { referencedTable: SEARCHED_PHARMACY })") && body.includes("`${SEARCHED_PHARMACY}.not.is.null`"),
+    "the pharmacy is filtered through the join, and an order is kept by still having one",
   );
-
   const helpers = service.slice(
     service.indexOf("async function findRequesterHrIdsMatchingSearch"),
     service.indexOf("export async function listDirectOrderOperationalPage("),
   );
   assert.ok(
+    helpers.includes('.select("requester_hr_id")') && helpers.includes("return [...requesters].filter("),
+    "only people who raised an order may be listed — a letter is in most of the company's names",
+  );
+  assert.ok(
     helpers.includes("hrIdLookupKeys(employee.hrId)"),
-    "matched people must be expanded through hrIdLookupKeys — the stored casing is not guaranteed, " +
+    "matched people must be compared through hrIdLookupKeys — the stored casing is not guaranteed, " +
       "and an exact match silently loses rows (the same reason the scope predicate expands)",
   );
 

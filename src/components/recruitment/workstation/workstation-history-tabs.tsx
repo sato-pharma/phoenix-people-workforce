@@ -25,6 +25,8 @@ import type { CandidateTimelineEvent, CandidateTimelineKind } from "@/lib/recrui
 import { cn } from "@/lib/utils";
 import { phxButtonAccentClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 import { adminControlDepthClassName, adminRecessedDepthClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 /** The dot beside each line. Colour is the only thing carrying the kind, so it stays semantic. */
 const kindTone: Record<CandidateTimelineKind, string> = {
@@ -59,7 +61,7 @@ export function WorkstationTimelineTab({ candidateId }: { candidateId: string })
       } catch (caught) {
         if (active) {
           setLoaded({
-            error: caught instanceof Error ? caught.message : "Could not load this candidate's history.",
+            error: readFailureMessage(caught, "Could not load this candidate's history."),
             events: null,
             id: candidateId,
           });
@@ -150,7 +152,7 @@ export function WorkstationNotesTab({
       } catch (caught) {
         if (active) {
           setLoaded({
-            error: caught instanceof Error ? caught.message : "Could not load the notes on this candidate.",
+            error: readFailureMessage(caught, "Could not load the notes on this candidate."),
             id: candidateId,
             notes: null,
           });
@@ -174,14 +176,14 @@ export function WorkstationNotesTab({
         method: "POST",
       });
       const data = (await res.json().catch(() => ({}))) as { note?: CandidateComment; message?: string; error?: string };
-      if (!res.ok || !data.note) throw new Error(data.message ?? data.error ?? "Could not save the note.");
+      if (!res.ok || !data.note) throw new Error(replyMessage(data, "Could not save the note."));
       // Newest first, matching what the route returns on a reload — a note that jumps position the
       // next time the tab opens reads as a second note.
       report([data.note, ...(notes ?? [])]);
       setTyped({ id: candidateId, text: "" });
     } catch (caught) {
       setLoaded({
-        error: caught instanceof Error ? caught.message : "Could not save the note.",
+        error: saveFailureMessage(caught, "Could not save the note."),
         id: candidateId,
         notes,
       });

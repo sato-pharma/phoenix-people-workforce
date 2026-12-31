@@ -557,11 +557,13 @@ export async function notifyDmDoubleVisitToConfirm(input: {
   try {
     const manager = String(input.managerHrId ?? "").trim();
     if (!manager || input.isTest) return;
-    const { data } = await getSupabaseAdmin()
+    const { data, error } = await getSupabaseAdmin()
       .from("employees")
       .select("hr_id, job_title")
       .in("hr_id", hrIdLookupKeys(manager))
       .limit(1);
+    // A failed read is not "not a District Manager": thrown to the catch below, which logs it.
+    if (error) throw new Error(`The manager's job title could not be read: ${error.message}`);
     const jobTitle = ((data ?? []) as Row[])[0]?.job_title;
     const { resolveJobFunctionRole } = await import("@/lib/employees/job-function");
     if (!isDistrictManagerRole(resolveJobFunctionRole(jobTitle ? String(jobTitle) : null))) return;
@@ -570,7 +572,8 @@ export async function notifyDmDoubleVisitToConfirm(input: {
     let arrivalDue = false;
     if (!onTrip && input.lat !== null && input.lon !== null) {
       const { getResidenceLocationForEmployee } = await import("@/lib/outstation/service");
-      const home = await getResidenceLocationForEmployee(manager).catch(() => null);
+      // Not caught here: a failed read is not "he is at home". The catch below logs it.
+      const home = await getResidenceLocationForEmployee(manager);
       if (home?.residenceLatitude != null && home.residenceLongitude != null) {
         const km = distanceKm(
           { latitude: home.residenceLatitude, longitude: home.residenceLongitude },

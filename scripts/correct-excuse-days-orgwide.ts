@@ -42,14 +42,14 @@ const MARKER = "EXCUSE_RULE_2026-08-03";
 type Row = { date: string; dayPart: string; hours: number; hrId: string; name: string; punchIn: string; punchOut: string };
 
 const targets: Row[] = [
-  { date: "2026-03-09", dayPart: "full_day", hours: 6.15, hrId: "A-2", name: "Khaled Mohamed Ali Bedair", punchIn: "09:56", punchOut: "16:05" },
-  { date: "2026-03-10", dayPart: "full_day", hours: 6.19, hrId: "A-2", name: "Khaled Mohamed Ali Bedair", punchIn: "09:58", punchOut: "16:09" },
-  { date: "2026-03-11", dayPart: "full_day", hours: 6.12, hrId: "A-2", name: "Khaled Mohamed Ali Bedair", punchIn: "10:02", punchOut: "16:10" },
-  { date: "2026-03-12", dayPart: "full_day", hours: 6.36, hrId: "A-2", name: "Khaled Mohamed Ali Bedair", punchIn: "09:46", punchOut: "16:07" },
-  { date: "2026-03-15", dayPart: "full_day", hours: 6.27, hrId: "A-2", name: "Khaled Mohamed Ali Bedair", punchIn: "09:49", punchOut: "16:05" },
-  { date: "2026-03-16", dayPart: "full_day", hours: 6.73, hrId: "A-2", name: "Khaled Mohamed Ali Bedair", punchIn: "09:51", punchOut: "16:34" },
-  { date: "2026-03-17", dayPart: "full_day", hours: 6.21, hrId: "A-2", name: "Khaled Mohamed Ali Bedair", punchIn: "09:54", punchOut: "16:07" },
-  { date: "2026-03-04", dayPart: "pm_only", hours: 6.04, hrId: "B-10", name: "Omar Anwar Ibrahim Ahmed Gawish", punchIn: "10:04", punchOut: "16:07" },
+  { date: "2026-03-09", dayPart: "full_day", hours: 6.15, hrId: "A-2", name: "A-2", punchIn: "09:56", punchOut: "16:05" },
+  { date: "2026-03-10", dayPart: "full_day", hours: 6.19, hrId: "A-2", name: "A-2", punchIn: "09:58", punchOut: "16:09" },
+  { date: "2026-03-11", dayPart: "full_day", hours: 6.12, hrId: "A-2", name: "A-2", punchIn: "10:02", punchOut: "16:10" },
+  { date: "2026-03-12", dayPart: "full_day", hours: 6.36, hrId: "A-2", name: "A-2", punchIn: "09:46", punchOut: "16:07" },
+  { date: "2026-03-15", dayPart: "full_day", hours: 6.27, hrId: "A-2", name: "A-2", punchIn: "09:49", punchOut: "16:05" },
+  { date: "2026-03-16", dayPart: "full_day", hours: 6.73, hrId: "A-2", name: "A-2", punchIn: "09:51", punchOut: "16:34" },
+  { date: "2026-03-17", dayPart: "full_day", hours: 6.21, hrId: "A-2", name: "A-2", punchIn: "09:54", punchOut: "16:07" },
+  { date: "2026-03-04", dayPart: "pm_only", hours: 6.04, hrId: "B-10", name: "the owner", punchIn: "10:04", punchOut: "16:07" },
 ];
 
 const affected = [...new Set(targets.map((t) => t.hrId))];

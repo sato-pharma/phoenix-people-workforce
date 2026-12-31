@@ -4,7 +4,12 @@ import ExcelJS from "exceljs";
 
 import type { SalesReferenceData } from "../src/lib/sales/monthly-distributor-import.ts";
 import { weeklyContractByCode } from "../src/lib/sales/weekly/column-contract.ts";
-import { WEEKLY_DISTRIBUTORS, weeklyDistributorOptions } from "../src/lib/sales/weekly/distributors.ts";
+import {
+  WEEKLY_DISTRIBUTORS,
+  weeklyChecklistDistributors,
+  weeklyChecklistWeeks,
+  weeklyDistributorOptions,
+} from "../src/lib/sales/weekly/distributors.ts";
 // Imported as a namespace on purpose: the guard below asserts that a deleted export has NOT come
 // back, and a named import of a missing binding would fail to load rather than fail an assertion.
 import * as weeklyTemplates from "../src/lib/sales/weekly/templates.ts";
@@ -366,7 +371,7 @@ async function isWorkbook(): Promise<ExcelJS.Buffer> {
 }
 
 // ── PS (Overseas) two matrix files ──────────────────────────────────────────────────────────────
-async function psSalesWorkbook(opts?: { driftTotal?: boolean }): Promise<ExcelJS.Buffer> {
+async function psSalesWorkbook(opts?: { driftTotal?: boolean; total?: number | "" }): Promise<ExcelJS.Buffer> {
   return bufferOf((wb) => {
     const sheet = wb.addWorksheet("Data");
     const header = new Array(121).fill("");
@@ -383,7 +388,7 @@ async function psSalesWorkbook(opts?: { driftTotal?: boolean }): Promise<ExcelJS
     r[3] = "SAGINKGO";
     r[4] = 5; // Retail Cairo net
     r[5] = 3; // Super KA Delta net
-    r[118] = opts?.driftTotal ? 10 : 8; // Total Qty: 10 → +2 unallocated; 8 → reconciled exactly
+    r[118] = opts?.total ?? (opts?.driftTotal ? 10 : 8); // Total Qty: 10 → +2 unallocated; 8 → reconciled exactly
     r[119] = 99; // bonus (ignored)
     r[120] = 99999; // total val (ignored)
     sheet.addRow(r);
@@ -899,6 +904,32 @@ export async function runWeeklySalesImportTests() {
     });
     assert.equal(missing.ok, true, "PS parses with missing stock file");
     if (missing.ok) assert.equal(missing.result.status, "blocked", "PS blocks when one file is missing");
+
+    // A zero or blank total over outlets that sold cancels nothing: the outlets stand and the uploader is
+    // told (Lacto Advanced 1 and 2, week 4 of November 2026: 648 and 460 units read as zero).
+    for (const total of [0, ""] as const) {
+      const zeroTotal = await parseWeeklyWorkbookBuffer({
+        salesBuffer: await psSalesWorkbook({ total }),
+        stockBuffer: await psStockWorkbook(),
+        distributorCode: "PS",
+        distributorName: "Overseas",
+        fileName: "PS.xlsx",
+        references: references(),
+        aliasIndex: aliases,
+        branchMapIndex: branch,
+        periodDate: "2026-06-06",
+      });
+      const what = total === "" ? "blank" : "zero";
+      assert.equal(zeroTotal.ok, true);
+      if (!zeroTotal.ok) continue;
+      assert.equal(zeroTotal.result.status, "validated", `PS: a ${what} total is reported, never blocks the upload`);
+      assert.equal(zeroTotal.rows.reduce((sum, row) => sum + row.netQty, 0), 8, `PS: a ${what} total keeps what the outlets sold`);
+      assert.ok(!zeroTotal.rows.some((row) => row.branchCode === "UNALLOCATED_POS"), `PS: a ${what} total writes no cancelling line`);
+      assert.ok(
+        (zeroTotal.result.advisories ?? []).some((line) => line.includes('"Total Qty" for SAGINKGO') && line.includes("says 0") && line.includes("read 8")),
+        `PS: the uploader is told the ${what} total disagrees with the outlets`,
+      );
+    }
 
     // Both files, Total Qty matches outlet sum exactly (no unallocated row).
     const exact = await parseWeeklyWorkbookBuffer({
@@ -1534,5 +1565,21 @@ export async function runWeeklySalesImportTests() {
       WEEKLY_DISTRIBUTORS.length,
       "the live mapping dropdowns offer every registry distributor, nothing curated out",
     );
+  }
+
+  // ════════════ the month checklist waits only for the files that come ════════════
+  // Owner, 2026-12-24: "take both off the weekly checklist" (Pharma Overseas purchasing sales, Sofico),
+  // then "Take Ramco off too".
+  {
+    const codes = (uploaded: string[]) => weeklyChecklistDistributors(new Set(uploaded)).map((d) => d.code);
+    assert.deepEqual(codes([]), ["IS", "IS-S", "IS-L", "PS", "EG", "Direct"], "POS, SF and RM are not waited for");
+    assert.equal(
+      weeklyChecklistDistributors(new Set()).reduce((sum, d) => sum + weeklyChecklistWeeks(d).length, 0),
+      22,
+      "five weekly files and EGD twice a month: 22 sheets a month, where it used to be 30",
+    );
+    assert.ok(codes(["SF"]).includes("SF"), "a sheet that does arrive still shows");
+    assert.deepEqual(weeklyChecklistWeeks(WEEKLY_DISTRIBUTORS.find((d) => d.code === "SF")!), [], "and never turns its other weeks amber");
+    assert.ok(WEEKLY_DISTRIBUTORS.some((d) => d.code === "POS"), "the upload itself still takes the file");
   }
 }

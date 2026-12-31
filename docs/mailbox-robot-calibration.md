@@ -11,13 +11,11 @@ purpose. This is the order we arm it — the safe steps first, and each destruct
 2. **Dry run is the default once enabled.** With the robot enabled it runs every gate against the
    real register and reports the *plan* — what it would reset, what it refused and why — touching
    nothing. A live run is opt-in: only `PHOENIX_TURBIFY_ROBOT_DRY_RUN=false` arms it.
-3. **The console driver — RESET now calibrated (2026-09-25), DELETE still locked.** Two flags in
-   `src/lib/mailbox-offboarding/robot/turbify-console.ts`: `TURBIFY_RESET_CALIBRATED` (now `true` —
-   the reset flow was read from the live console) and `TURBIFY_DELETE_CALIBRATED` (still `false`).
-   `createTurbifyConsoleDriver()` builds only when reset is calibrated and re-checks that no reset
-   selector is still a placeholder; `deleteMailbox()` throws `TurbifyDeleteNotCalibratedError` until
-   the delete flow is observed live. So a live run can reset, but any delete-due task fails loudly (a
-   person looks) rather than guessing a permanent action. Dry run still touches nothing regardless.
+3. **The console driver — RESET calibrated (2026-09-25), and there is no DELETE.** The flag
+   `TURBIFY_RESET_CALIBRATED` in `src/lib/mailbox-offboarding/robot/turbify-console.ts` is `true`: the
+   reset flow was read from the live console. `createTurbifyConsoleDriver()` builds only when it is, and
+   re-checks that no reset selector is still a placeholder. The driver holds no way to delete a mailbox
+   (step 4). Dry run still touches nothing regardless.
 
 ## Environment variables (set in Railway `production`, never in the repo)
 
@@ -55,7 +53,6 @@ sweep keeps alerting. The real selectors now live in `turbify-console.ts`:
 | Reset (direct row button) | `button[aria-label="Reset password"]` |
 | Success dialog | `div.modal-container` headed "One-time password", must name the mailbox |
 | Close dialog | `button[aria-label="Close modal"]` |
-| More actions (kebab — for DELETE later) | `button[aria-label="More actions"]` |
 
 🔴 **A dry run does NOT prove these selectors.** Dry run uses the touch-nothing driver
 (`createDryRunDriver`), so it exercises the register, gates and plan — never the browser. The reset
@@ -68,23 +65,32 @@ Set `PHOENIX_TURBIFY_ROBOT_DRY_RUN=false`. Because a dry run cannot exercise the
 live sweep **is** the proof of the selectors — so watch it. It resets up to five overdue leavers per
 run (`ROBOT_DEFAULT_MAX_PER_RUN`), and records each reset only after the "One-time password" dialog
 named that mailbox; confirm the register moved those rows to `in_progress` and the mailboxes can no
-longer log in. Reset is reversible; deletion is not, and cannot happen yet — the delete flow is still
-uncalibrated, and a reset mailbox is not eligible to delete until 30 days after the robot reset it.
-The 13 overdue clear over three runs.
+longer log in. Reset is reversible. The 13 overdue clear over three runs.
 
-## Step 4 — calibrate DELETE (about 30 days later, first supervised deletion)
+The owner asked for it on 24 Dec 2026, and what had to change first is the last section of this document.
+The variable is set on the ROBOT SERVICE, where the robots run.
 
-The delete-confirmation behaviour was deliberately never guessed — the console executes destructive
-actions with no "are you sure", and a delete is permanent with no backup. When the first
-robot-reset mailbox reaches its 30-day grace, we calibrate the delete flow on that first supervised
-deletion: run `phxDump("delete-confirm")` at the confirmation step and confirm the address is gone
-from the list afterward. I then write the `deleteMailbox` implementation and its selectors.
+## Step 4 — a mailbox due for deletion is NAMED, never deleted (24 Dec 2026)
 
-**The calibration flags are split (done 2026-09-25).** `TURBIFY_RESET_CALIBRATED` (now `true`) and
-`TURBIFY_DELETE_CALIBRATED` (still `false`) replace the single `TURBIFY_SELECTORS_CALIBRATED` boolean,
-which is kept as a back-compat alias of the reset flag. Reset can go live in step 3 while delete stays
-locked until step 4 — the two-phase reality the robot already models. `deleteMailbox()` throws
-`TurbifyDeleteNotCalibratedError` until step 4 writes its selectors and flips the delete flag.
+This step was going to teach the robot to delete. The owner ruled out automated deletion on 23 Dec 2026,
+and on 24 Dec chose a list instead ("Make it a list").
+
+- **Due** means the robot reset the password at least 7 days ago, every gate in `safety.ts` passes again on
+  the live employee record, nobody recorded a decision about the mailbox, and Turbify still has it.
+- **The morning somebody falls due, and once a week while any is left,** the website names them all to the Super
+  Admin, in the app, on Telegram and by push, never by email (`src/lib/turbify/mailboxes-due-for-deletion.ts`).
+- **Seven days, not thirty** (his choice, the same evening). A phone already set up keeps getting company email
+  until the mailbox is deleted, and nothing else a robot may do stops it. He had asked for the phones to be cut
+  off with the reset ("Cut their phones off"), and that cannot be automated: it needs a sign-in as the leaver,
+  which after a reset stops on Yahoo's terms. Turbify's help pages offer no way to suspend a mailbox, and say a
+  password change "does not invalidate previously created app passwords" (read 24 Dec 2026).
+- **He deletes them** in Turbify (More actions, then Delete; its screen says every message is permanently
+  deleted) and records it on Mailbox Revocation. "Left running deliberately" takes a mailbox off the list.
+- **A mailbox a person reset is never on it.** They may be managing it by hand.
+
+The unbuilt delete step is gone from the robot, with its cap of two a run. It would have failed on every due
+mailbox, up to two each morning from 23 Jan 2027, and turned `phoenix-mailbox-robots` red over it, the same
+heartbeat that says the missing-mailbox check could not run.
 
 ## The console's search is a SUBSTRING match, and a row count cannot see that
 
@@ -132,7 +138,7 @@ dialog; a create makes the mailbox **`Pending`** and hands the password over thr
 dialog, threw, and reported `provisioned: 0`.
 
 The mailboxes were nevertheless there. `ahmed.mohamed@satopharma.com` and
-`asmaa.zaghloul@satopharma.com` both existed, `Pending`, with the display names Phoenix holds and the
+`<PD-0022's address>` both existed, `Pending`, with the display names Phoenix holds and the
 actions `Resend invitation` / `Delete`.
 
 Every check that said otherwise was blind in the same way:
@@ -142,7 +148,7 @@ Every check that said otherwise was blind in the same way:
   move across any attempt, which read as proof that nothing had been created.
 - a `Pending` row carries **no `Reset password` button**, so counting those buttons reports it absent.
 - reading the address out of the row's **concatenated text** fails too: the display name runs
-  straight into it, so `Ahmed Mohamed Abd-Elnaim` + `ahmed.mohamed@satopharma.com` parses as
+  straight into it, so `AI-0026` + `ahmed.mohamed@satopharma.com` parses as
   `Abd-Elnaimahmed.mohamed@satopharma.com`, an address belonging to nobody. The address must come
   from its **own cell**.
 
@@ -193,7 +199,7 @@ house shape (of 173 company mailboxes on 2026-09-18, 107 were `first.second`). I
 shape and it is the wrong mechanism, because the robot creates what it is handed on a **live mail
 domain**:
 
-- `"El Sayed Rady"` → `el.sayed@satopharma.com`. His first name is **Elsayed**, one word. The
+- `"PD-0023"` → `el.sayed@satopharma.com`. His first name is **Elsayed**, one word. The
   generator split it and the register carried the wrong address from the moment the hire was saved.
 - The robot then created that mailbox for real, and the only way back was a deletion in the console.
 - The register row said `source: manual_add`, which reads as "a human typed this". Nobody had.
@@ -214,7 +220,7 @@ reintroduced "as a suggestion the person can edit" is exactly the shape the old 
 who accepts through the offer email's button gets his address made for him — *"generate it
 automatically but if it couldn't, it tell it couldn't … and if couldn't the HR can address
 manual"*. `joiningFormMailboxAddress` is deliberately not the old generator: it builds only two
-plain Latin words neither of which is a particle (so "El Sayed Rady" is refused, not split),
+plain Latin words neither of which is a particle (so "PD-0023" is refused, not split),
 tries `first.second` then `first.last` against every address in use or queued, and otherwise
 returns a reason. The address reaches the register as the hire's `work_email`, so
 `openNewHireMailboxTasks` stores it through the same typed-address line above; a refused name
@@ -1507,14 +1513,14 @@ rehearsal row exists, so this one run is the observation the four controls were 
 
 - **No `nth-of-type` is kept.** The container sat at position 2 after the removal and position 3
   while the confirm was open, so a position would have matched one stage and missed the other.
-- **The page listed one app password at a time.** It read one Remove before the mint and one after
-  it. Whether Turbify keeps only one per mailbox is not proven by one run; the clear step must loop
-  until the empty state shows, never press Remove a counted number of times.
+- **Corrected 23 Dec 2026: this run minted nothing, and the row it removed was Phoenix's own.** The page
+  read one Remove before Generate, one after it, and none after the removal. See "2026-12-23" below. The
+  clear step must still loop until the empty state shows, never press Remove a counted number of times.
 
 `APP_PASSWORD_CLEAR_CALIBRATED` is now `true`. 🔴 **That lifts the refusal and nothing else.**
-`runAppPasswordClear` still has no live console driver and no caller, so nothing clears a
-leaver's app passwords automatically yet. The register's "App passwords live" list is what tracks
-them until the driver exists.
+`runAppPasswordClear` has no live console driver and no caller, and may not be given one: the sign-in it
+needs stops on Yahoo's terms after a reset ("The setup page is Yahoo's Terms of Service", above). The
+register's "App passwords live" list is what tracks them.
 
 ## The mailbox Edit form: a one-time, read-only look (2026-11-13)
 
@@ -1640,20 +1646,18 @@ Both are pinned by real cases in §2 of that test.
 come first, up to 15 lookups and 3 creates a run. A mailbox Turbify already holds is skipped as `exists`.
 One that does not exist is created at the address typed on the record.
 
-The 11 existing mailboxes keep their open tasks: Mostafa Ahmed Mahmoud Mohamed, Esraa Ibrahim Saad, Ahmed
-Mohamed Abd-Elnaim, Norhan Samir Selim Ramla, Snagik Ayman ElSayed Mohamed Ali, Norhan Gamal Hamed Abdelaziz,
-Osama Mohamed Ali, Mariam Younan Gaber Kends, Farah Mossad Al-Sayed Mahmoud Al-Sheikh, Taha Sheeba Alhammed
-Mohamed Abdelkhaleq and Jonia Wageh. Their mailboxes work but Phoenix holds no app password for them. Closing
+The 11 existing mailboxes keep their open tasks: PD-0025, CN-0009, AI-0026, PD-0021, CN-0008, AI-0025,
+AI-0024, AI-0023, AI-0022, PD-0018 and PD-0016. Their mailboxes work but Phoenix holds no app password for them. Closing
 those tasks is adoption, which resets a working mailbox's password, so it stays the owner's decision.
 
 ## 2026-12-05, 08:20 Cairo: two mailboxes created and left Pending, because the invite inbox could not be read
 
 **What the run did.** The first scheduled run with the fixes of 4 Dec looked up 15 hires. 13 mailboxes
-already existed (`existing: 13`). For the other two, Samar Kamel Abd ELall Ali and Nourhan Abdelmoniem, it
+already existed (`existing: 13`). For the other two, AI-0038 and AI-0037, it
 saved the create form, Turbify made both mailboxes, and then the robot could not read
 `hr.mailbox@satopharma.com`, the inbox Turbify sends each new mailbox's only password to. Both errors read
 "The mailbox WAS CREATED and is PENDING … Could not read hr.mailbox … (Command failed)". The heartbeat
-`phoenix-mailbox-robots` went red with "failed on 2 mailbox(es) in the Turbify console". Samar Kamel's record
+`phoenix-mailbox-robots` went red with "failed on 2 mailbox(es) in the Turbify console". AI-0038's record
 was marked as a leaver at 11:51 that day, after the run, so the gate was right to let her through at 08:20.
 
 **Cause.** The inbox's `mailbox_monitors` row was `failing` with "Command failed". Its last good read was
@@ -1687,5 +1691,97 @@ fired.
 
 **Left for the owner.** Reconnecting the inbox needs his sign-in to `hr.mailbox@`, Turbify's terms accepted
 and a new app password saved on the Mailbox Monitor page. What happens to the two Pending mailboxes is his
-call too. Samar Kamel has left. Nourhan Abdelmoniem is still active, and her mailbox needs its invitation
+call too. AI-0038 has left. AI-0037 is still active, and her mailbox needs its invitation
 read or sent again.
+
+## 2026-12-23: the rehearsal had removed the password Phoenix reads the invite inbox with
+
+**What broke the inbox.** The rehearsal of 4 Oct 2026, 19:23 Cairo. Its own audit row
+(`350b7480-a532-46eb-a4e9-5e98b523685d`) holds the proof:
+
+| stage | what the page listed |
+| --- | --- |
+| `before` | one app password (also at 10:30, 18:55, 19:17 and 19:21 that day) |
+| `listed`, after Generate | still one, so Generate had added nothing |
+| `after`, once Remove and Delete were pressed | "You haven’t added any apps yet." |
+
+The one row was the app password Phoenix had stored on 3 Oct at 23:37 and last used at 08:15 that morning.
+The run reported `minted: true, removed: true, outstanding: false` because it took the press for the result.
+Nothing read the inbox again until 5 Dec, and no new mailbox was created after that.
+
+**What changed.** `rehearseAppPasswordRemoval` counts the rows before Generate (`appPasswordRows`) and stops
+unless the page itself says there are none. A page it cannot read also stops it.
+
+**The three refusals of 23 Dec.** New app passwords pasted at 23:11, 23:14 and 23:21 were refused with
+"AUTHENTICATE Invalid credentials". Their cause is NOT proven: nothing recorded what had been pasted. The
+company's two working app passwords are each 16 small letters. A refusal now says the length and kinds of
+character Phoenix received (`describeRefusedAppPassword`), never the value, on the screen and in the access
+log, and the clean-up also drops invisible formatting characters.
+
+**The robot could not look for itself.** The read-only capture that evening met a captcha on
+`mail.turbify.com/login`. The robot never answers one, so it cannot mint this password either.
+
+## 2026-12-24: the leaver robot is asked to go live, and its press could have landed on somebody else
+
+**Why now.** The Leavers list showed 27 mailboxes still `pending` in the register since 11 October, and 2 more
+with a password reset only. The leaver robot ran every morning, on a dry run. The owner said to turn it on.
+
+**What reading it first found.** `resetPassword` had never run live, and three things in it were wrong:
+
+1. **It pressed the first "Reset password" on the page.** `rowIdentityRefusal` proves that the leaver's row is
+   on the page. It passes on the whole unfiltered list, and on two rows the substring search both matched. The
+   next line was `page.click('button[aria-label="Reset password"]')`, which takes the first button in the
+   document, and one press resets with no confirm step. There was no pause between typing the search and
+   reading the rows. A filter that was a moment late would have locked a working employee out of their mail,
+   and the dialog check would have refused to record it only after it had happened. The new-hire driver was
+   never exposed: `resolveOne` refuses more than one matching button.
+2. **It searched twice on one page.** Only the first search after a page load filters, so the second person of
+   every run would have been refused.
+3. **The same five could have filled every run.** A mailbox the console refuses stays at the front of the queue.
+
+The review before the merge found two more, in who is due:
+
+4. **The last working day was the task's copy only.** An exit is filed in advance, so a person whose notice HR
+   extended is already `resigned`, still at work, and still on the first date in the task. The LATER of the two
+   dates decides now, and a leaver's record that no longer carries the task's address is refused.
+5. **A mailbox a person had recorded as left running or forwarded was still reset.** Any recorded disposition
+   stops both phases now.
+
+**What changed.** Each reset loads the list afresh, waits for the leaver's own row, and then checks and presses in
+ONE in-page call on the button that sits in that row (`pressIfOwnRowInPage`). Nothing can come between the
+check and the press, and no banner can take the press. The reset queue moves on each day (`rotateForToday`, now
+in `src/lib/turbify/daily-window.ts` for both robots). `runOwnRowCases` in
+`tests/mailbox-offboarding-robot.test.ts` drives the reset against a page that behaves as measured. Eight
+breaks were made by hand there, and five more in `runLiveRecordCases`, and each one failed a case. Putting the first-button press back pressed a working
+employee's button.
+
+**What a live run still does not do.**
+
+- **It deletes nothing**, and never will. 7 days after its reset a mailbox is named to the Super Admin (step 4).
+- **It does not end a phone that is already connected.** An app password survives a reset. The register's
+  "App passwords live" list keeps every one of them until the app passwords are cleared or the mailbox is deleted.
+- **It leaves alone** a mailbox a person reset, and anyone whose live status is not resigned or terminated.
+
+## 2026-12-24, 10:44 Cairo: the leaver robot's first live run
+
+**It works.** `PHOENIX_TURBIFY_ROBOT_DRY_RUN=false` was set on the robot service at 10:43 and one run was started
+by hand. It signed in, looked up five leavers and reset one, PD-0013. The dialog named that mailbox, and the register
+moved to `in_progress` under `system:turbify-robot` at 10:45. The run took 106 seconds.
+
+**The other four had no password to reset.** Three (AI-0038, AI-0036, PD-0037) were Pending: created, never
+activated. One (B-117) was not in the console at all. All four were counted as failures, so they used four of the
+five places, wrote four error rows and turned `phoenix-mailbox-robots` red.
+
+**What changed.**
+
+- Those two answers are `NothingToResetError` now, `never_activated` or `not_in_turbify`. The report names each one.
+  They are not failures and they take no place, so a run goes on to the next leaver, up to 15 look-ups
+  (`ROBOT_MAX_LOOKUPS_PER_RUN`). A real console failure still takes a place.
+- The list must be seen drawn before the search. A page that never draws its list would otherwise read as "no such
+  mailbox".
+
+**The register keeps them open.** `not_in_turbify` can mean the mailbox was deleted by hand, or that the address on
+the employee record is misspelled and the real mailbox is still live. Only a person can tell which.
+
+The new-hire robot refused its whole pass in the same run, because `hr.mailbox@` could not be read. The recruitment
+inboxes had been answering "Command failed" since 10:14, before this change was live.

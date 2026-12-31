@@ -41,6 +41,7 @@ import {
 import { canonicalHrIdKey, hrIdLookupKeys } from "@/lib/hr-id";
 import { logError } from "@/lib/observability/log";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
+import { isOwnVisitWithAManager } from "@/lib/phoenix-crm/manager-visit-detail";
 import { managerPlanAdherence } from "@/lib/phoenix-crm/server/manager-plan-readers";
 import { loadManagerVisitDetails } from "@/lib/phoenix-crm/server/manager-visit-details";
 import { getProbationCaseByEmployee } from "@/lib/probation/intelligence/cases";
@@ -532,7 +533,7 @@ async function readVisits(input: {
     };
   });
 
-  const ownAlone = own.phoenix.filter((visit) => visit.source === "own" && visit.kind !== "with_senior");
+  const ownAlone = own.phoenix.filter((visit) => visit.source === "own" && !isOwnVisitWithAManager(visit));
   return {
     doubleVisits: {
       days: own.conducted.days,

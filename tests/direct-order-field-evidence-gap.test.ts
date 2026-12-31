@@ -192,7 +192,7 @@ function serviceWiring() {
   assert.match(source, /loadDirectOrderVenueFieldEvidence,/);
   assert.match(source, /import \{ directOrderFieldEvidenceGap \} from "@\/lib\/direct-orders\/field-evidence-gap"/);
   assert.match(source, /loadDirectOrderVenueFieldEvidence\(request\.pharmacyId\)/);
-  assert.match(source, /directOrderFieldEvidenceGap\(await loadDirectOrderVenueFieldEvidence\(/);
+  assert.match(source, /loadDirectOrderVenueFieldEvidence\(request\.pharmacyId\)\.then\(directOrderFieldEvidenceGap\)/);
   assert.match(source, /\n {4}pharmacyFieldEvidenceGap,\n/);
   // NEVER derived from `pharmacyEvidence` — that is the most recent claim only, so a venue captured
   // in the field earlier and re-filed on an invoice would read as uncaptured.
@@ -297,7 +297,7 @@ function approverOnlyNeverThePortal() {
   assert.match(service, /navigationMode: resolveNavigationMode\(access\)/);
   assert.match(
     service,
-    /const pharmacyFieldEvidenceGap = showFieldEvidenceGap\s*\?\s*directOrderFieldEvidenceGap\(await loadDirectOrderVenueFieldEvidence\(request\.pharmacyId\)\)\s*:\s*null/,
+    /\sshowFieldEvidenceGap\s*\?\s*loadDirectOrderVenueFieldEvidence\(request\.pharmacyId\)\.then\(directOrderFieldEvidenceGap\)\s*:\s*null/,
   );
   // The screen is NOT the gate. A component-level check would ship the fact to the browser and
   // hide it, which is not what "not the portal" means.

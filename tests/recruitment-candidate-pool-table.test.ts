@@ -296,7 +296,7 @@ export async function runRecruitmentCandidatePoolTableTests() {
   // The four answer columns after Applying for (graduated in, region · area, experience, expected
   // salary) each keep at least 9% — at 7% Expected salary was 84px at a 1280px window, too narrow
   // for its own answer editor (owner, 2026-10-19: "fix the cramped Expected salary column").
-  const answerShares = [...colgroup.slice(colgroup.indexOf("<col />")).matchAll(/w-\[(\d+)%\]/g)]
+  const answerShares = [...colgroup.slice(colgroup.indexOf("<col />")).matchAll(/w-\[(\d+(?:\.\d+)?)%\]/g)]
     .map((match) => Number(match[1]))
     .slice(0, 4);
   assert.equal(answerShares.length, 4, "the four answer columns each carry a percentage width");
@@ -437,7 +437,7 @@ export async function runRecruitmentCandidatePoolTableTests() {
   // What must hold is that "Not stated" prints only when the cell has nothing else to show AND the
   // badge is not about to say the same nothing directly underneath it.
   const notStatedGuard = workspace.match(
-    /\{([^{}]*)\?\s*\(\s*<span className="text-slate-300">Not stated<\/span>/,
+    /\{([^{}]*)\?\s*\(\s*<span className="[^"]*">Not stated<\/span>/,
   );
   assert.ok(notStatedGuard, "the desktop 'Not stated' fallback must still be a guarded branch");
   assert.match(

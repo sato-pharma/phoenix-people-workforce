@@ -15,8 +15,13 @@ import {
   emptyCustomerDirectoryFilterState,
   type CustomerDirectoryFilterState,
 } from "@/components/sales/customer-directory-filters";
+import { WholeCurrency } from "@/components/sales/whole-currency";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
-import { formatCurrency, formatNumber } from "@/lib/sales/format";
+import { usePagedList } from "@/components/ui/use-paged-list";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { formatNumber } from "@/lib/sales/format";
 import type {
   CustomerDirectoryFilterOptions,
   CustomerDirectoryListResult,
@@ -36,6 +41,9 @@ type DirectoryResponse = {
 };
 
 const headerCell = "break-words px-3 py-2 text-left text-xs font-black uppercase tracking-[0.12em]";
+
+/** Customers on one page: the loaded thousand on one screen was a page 95,000 pixels tall. */
+const PAGE_SIZE = 100;
 
 function customerHref(row: CustomerDirectoryRow) {
   return `/sales/customer-directory/${encodeURIComponent(row.distributorCode)}/${encodeURIComponent(row.clientCode)}`;
@@ -78,7 +86,7 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Export failed.");
+      setError(readFailureMessage(caught, "Export failed."));
     } finally {
       setIsExporting(false);
     }
@@ -103,10 +111,10 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
       if (payload.success && payload.data) {
         setResult(payload.data);
       } else {
-        setError(payload.error ?? "Failed to load Customer Directory.");
+        setError(replyMessage(payload, "Failed to load Customer Directory."));
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to load Customer Directory.");
+      setError(readFailureMessage(caught, "Failed to load Customer Directory."));
     } finally {
       setIsLoading(false);
     }
@@ -139,6 +147,8 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
     ],
     initialSort: null,
   });
+  // The sorted list is rebuilt on every render, so the page belongs to the search, the sort and the filters.
+  const [paged, markTop] = usePagedList(table.rows, PAGE_SIZE, JSON.stringify([table.query, table.sort, filter]));
 
   if (initialError && !result) {
     return (
@@ -165,7 +175,7 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
                 ? `Customers: ${formatNumber(customers.length)}+ (list capped)`
                 : `Customers: ${formatNumber(customers.length)}`}
             </AdminInsightChip>
-            <AdminInsightChip tone="orange">Each row = one customer per distributor</AdminInsightChip>
+            <AdminInsightChip tone="orange">Each row = one customer in one file</AdminInsightChip>
             <AdminInsightChip tone="slate">Value = Qty × factory price</AdminInsightChip>
           </>
         )}
@@ -187,7 +197,7 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
             Export XLSX
           </button>
         )}
-        description="One row per customer + distributor. The same pharmacy across different distributors stays separate."
+        description="One row for each customer in each file. A pharmacy named in two files has a row for each."
         title="Customers"
       >
         <div className="border-b border-slate-100 px-4 py-4 md:px-5">
@@ -213,44 +223,46 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
                 {table.isFiltered ? (
                   <span className="text-xs font-semibold text-slate-500">{table.visible} of {table.total} loaded</span>
                 ) : null}
-                <div className="w-56">
+                <div className="min-w-0">
                   <TableSearchInput
                     value={table.query}
                     onChange={table.setQuery}
                     onClear={table.clearQuery}
-                    placeholder="Quick-filter loaded rows…"
+                    placeholder="Quick-filter loaded rows"
                     size="md"
                   />
                 </div>
               </div>
             </div>
-            <div className="overflow-hidden border border-phx-line">
+            <div className="scroll-mt-28 overflow-hidden border border-phx-line" ref={markTop}>
               {/* Ten columns cannot divide a screen, so two pairs are MERGED rather than shrunk:
                   Brick ID rides under Brick, Region under Territory. table-fixed + a percentage
-                  colgroup then makes a sideways scroll impossible whatever the data. */}
+                  colgroup then makes a sideways scroll impossible whatever the data.
+                  Units and Value hold ten characters ("12,345,678") at every width, sidebar open
+                  included: a figure that splits across two lines reads as two figures. */}
               <table className="w-full table-fixed text-sm">
                 <colgroup>
-                  <col className="w-[46%] md:w-[20%] lg:w-[18%]" />
-                  <col className="hidden md:table-column md:w-[14%] lg:w-[16%]" />
-                  <col className="hidden md:table-column md:w-[12%] lg:w-[13%]" />
-                  <col className="hidden md:table-column md:w-[12%] lg:w-[13%]" />
-                  <col className="hidden md:table-column md:w-[12%] lg:w-[13%]" />
-                  <col className="hidden md:table-column md:w-[9%] lg:w-[9%]" />
-                  <col className="w-[26%] md:w-[10%] lg:w-[10%]" />
+                  <col className="w-[43%] xl:w-[15%]" />
+                  <col className="hidden xl:table-column xl:w-[15%]" />
+                  <col className="hidden xl:table-column xl:w-[14.5%]" />
+                  <col className="hidden xl:table-column xl:w-[11.5%]" />
+                  <col className="hidden xl:table-column xl:w-[12.5%]" />
+                  <col className="hidden xl:table-column xl:w-[9.5%]" />
+                  <col className="w-[29%] xl:w-[12.5%]" />
                   {/* The View link cannot shrink below about 75px, so the action column keeps a
                       wider share as the screen narrows — a fixed column narrower than its own
                       button CLIPS it, measured at 768px before this floor went in. */}
-                  <col className="w-[28%] md:w-[11%] lg:w-[8%]" />
+                  <col className="w-[28%] xl:w-[9.5%]" />
                 </colgroup>
                 <thead className="bg-[#0B0B0B] text-slate-100">
                   <tr>
                     <SortableTh label="Customer" sortKey="clientName" sort={table.sort} onSort={table.toggleSort} variant="dark" className="break-words text-xs tracking-[0.12em]" />
-                    <SortableTh label="Address" sortKey="clientAddress" sort={table.sort} onSort={table.toggleSort} variant="dark" className="hidden break-words text-xs tracking-[0.12em] md:table-cell" />
-                    <SortableTh label="Distributor" sortKey="distributorName" sort={table.sort} onSort={table.toggleSort} variant="dark" className="hidden break-words text-xs tracking-[0.12em] md:table-cell" />
-                    <SortableTh label="Brick" sortKey="brickName" sort={table.sort} onSort={table.toggleSort} variant="dark" className="hidden break-words text-xs tracking-[0.12em] md:table-cell" />
-                    <SortableTh label="Territory" sortKey="areaName" sort={table.sort} onSort={table.toggleSort} variant="dark" className="hidden break-words text-xs tracking-[0.12em] md:table-cell" />
-                    <SortableTh label="Units" sortKey="totalUnits" sort={table.sort} onSort={table.toggleSort} align="right" variant="dark" className="hidden break-words text-xs tracking-[0.12em] md:table-cell" />
-                    <SortableTh label="Value" sortKey="totalValue" sort={table.sort} onSort={table.toggleSort} align="right" variant="dark" className="break-words text-xs tracking-[0.12em]" />
+                    <SortableTh label="Address" sortKey="clientAddress" sort={table.sort} onSort={table.toggleSort} variant="dark" className="hidden break-words text-xs tracking-[0.12em] xl:table-cell" />
+                    <SortableTh label="Distributor" sortKey="distributorName" sort={table.sort} onSort={table.toggleSort} variant="dark" className="hidden break-words text-xs tracking-[0.12em] xl:table-cell" />
+                    <SortableTh label="Brick" sortKey="brickName" sort={table.sort} onSort={table.toggleSort} variant="dark" className="hidden break-words text-xs tracking-[0.12em] xl:table-cell" />
+                    <SortableTh label="Territory" sortKey="areaName" sort={table.sort} onSort={table.toggleSort} variant="dark" className="hidden break-words text-xs tracking-[0.12em] xl:table-cell" />
+                    <SortableTh label="Units" sortKey="totalUnits" sort={table.sort} onSort={table.toggleSort} align="right" variant="dark" className="hidden break-words px-2 text-xs tracking-[0.12em] xl:table-cell" />
+                    <SortableTh label="Value" sortKey="totalValue" sort={table.sort} onSort={table.toggleSort} align="right" variant="dark" className="break-words px-2 text-xs tracking-[0.12em]" />
                     <th className={headerCell}></th>
                   </tr>
                 </thead>
@@ -270,36 +282,36 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
                       <TableNoResults colSpan={8} filtered label="customers" />
                     )
                   ) : (
-                    table.rows.map((row) => (
+                    paged.rows.map((row) => (
                       <tr className="transition-colors hover:bg-orange-50/50" key={`${row.distributorCode}:${row.clientCode}`}>
                         <td className="break-words px-3 py-2.5 align-top">
                           <Link className="block" href={customerHref(row)}>
                             <span className="block font-semibold text-phx-ink hover:text-phx-accent">{row.clientName || "—"}</span>
                             <span className="block text-xs text-slate-400">{row.clientCode}</span>
                           </Link>
-                          {/* Below `md` the five folded columns come back here, so a phone loses nothing. */}
-                          <span className="mt-1 block text-xs text-slate-500 md:hidden">{row.clientAddress || "—"}</span>
-                          <span className="block text-xs text-slate-500 md:hidden">
+                          {/* Below `xl` the five folded columns come back here, so a phone and a tablet lose nothing. */}
+                          <span className="mt-1 block text-xs text-slate-500 xl:hidden">{row.clientAddress || "—"}</span>
+                          <span className="block text-xs text-slate-500 xl:hidden">
                             {`${row.distributorName} · ${row.brickName || row.brickId || "—"} · ${row.areaName} / ${row.regionName}`}
                           </span>
-                          <span className="block text-xs tabular-nums text-slate-500 md:hidden">
+                          <span className="block text-xs tabular-nums text-slate-500 xl:hidden">
                             {`${formatNumber(row.totalUnits)} units`}
                           </span>
                         </td>
                         {/* The address WRAPS — it used to be clamped to two lines, which is the
                             ellipsis the owner's rule forbids. */}
-                        <td className="hidden break-words px-3 py-2.5 align-top text-slate-500 md:table-cell">{row.clientAddress || "—"}</td>
-                        <td className="hidden break-words px-3 py-2.5 align-top text-slate-600 md:table-cell">{row.distributorName}</td>
-                        <td className="hidden break-words px-3 py-2.5 align-top text-slate-600 md:table-cell">
+                        <td className="hidden break-words px-3 py-2.5 align-top text-slate-500 xl:table-cell">{row.clientAddress || "—"}</td>
+                        <td className="hidden break-words px-3 py-2.5 align-top text-slate-600 xl:table-cell">{row.distributorName}</td>
+                        <td className="hidden break-words px-3 py-2.5 align-top text-slate-600 xl:table-cell">
                           <span className="block">{row.brickName || "—"}</span>
                           <span className="block text-xs text-slate-400">{row.brickId}</span>
                         </td>
-                        <td className="hidden break-words px-3 py-2.5 align-top text-slate-600 md:table-cell">
+                        <td className="hidden break-words px-3 py-2.5 align-top text-slate-600 xl:table-cell">
                           <span className="block">{row.areaName}</span>
                           <span className="block text-xs text-slate-400">{row.regionName}</span>
                         </td>
-                        <td className="hidden break-words px-3 py-2.5 text-right align-top tabular-nums font-semibold text-slate-900 md:table-cell">{formatNumber(row.totalUnits)}</td>
-                        <td className="break-words px-3 py-2.5 text-right align-top tabular-nums font-semibold text-slate-900">{formatCurrency(row.totalValue)}</td>
+                        <td className="hidden whitespace-nowrap px-2 py-2.5 text-right align-top tabular-nums font-semibold text-slate-900 xl:table-cell">{formatNumber(row.totalUnits)}</td>
+                        <td className="px-2 py-2.5 text-right align-top tabular-nums font-semibold text-slate-900"><WholeCurrency value={row.totalValue} /></td>
                         <td className="px-3 py-2.5 align-top">
                           <Link className="inline-flex items-center gap-1 border border-slate-200 bg-white px-2.5 py-1.5 text-phx-xs font-bold text-slate-700 transition hover:border-phx-accent-line hover:text-phx-accent" href={customerHref(row)}>
                             View <ArrowUpRight className="h-3 w-3" />
@@ -310,6 +322,7 @@ export function CustomerDirectoryWorkspace({ initialError, initialResult, option
                   )}
                 </tbody>
               </table>
+              <PaginationControls {...paged.controls} />
             </div>
           </div>
         )}

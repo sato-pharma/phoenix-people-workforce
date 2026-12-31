@@ -49,7 +49,7 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
 
   ```json
   {
-    "onBehalfOfHrId": "<the employee, e.g. PD-0028 Sahar ElGallad>",
+    "onBehalfOfHrId": "<the employee, e.g. PD-0028>",
     "customers": [{
       "customerType": "clinic",
       "existingCustomerId": "<the doctor's marketing customer id, when the employee already holds them>",
@@ -73,12 +73,12 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
   doctor she holds under the same `crmCustomerId`, and only his pharmacies are written. The runner
   announces that join. A doctor of the same NAME held under no CRM id, or under another one, is still
   minted again by the app, so the runner refuses that body. Send it with `existingCustomerId` instead.
-  This is how Dr Othman El Shewehy was saved twice for Sahar ElGallad on 25 Nov 2026 (22:49 and 23:12
+  This is how Dr Osman El Sherify was saved twice for PD-0028 on 25 Nov 2026 (22:49 and 23:12
   Cairo). The 23:12 copy is merged into the original since then (below).
 - **`existingCustomerId` with no capture of the doctor only adds pharmacies** (`isDeskAttachEntry`,
   since 26 Nov 2026): his row, validation and contacts are left as they stand. Before that fix it
   "completed" him instead: it re-stamped his validation and added one more copy of his contact on
-  every save. That is how Dr Othman got a third identical contact when Salah El Hol was linked at
+  every save. That is how Dr Osman got a third identical contact when Salah El Hol was linked at
   00:06; the two copies were switched off (audit rows), and one contact stands.
 - **Distributor ids:** read `marketing_distributors` (`display_name`, never `name`). 26 Nov 2026: EGD 14,
   Ibn Sina 17, Overseas (POS) 19, Ramco 20, Sofico 21.
@@ -88,8 +88,8 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
   seat. Send it as a new venue with its codes, then merge the old copy into it (below).
 - **Proof:** the employee's workspace lists the doctor, and `pharmaciesByCustomer[<customer id>]`
   holds every pharmacy.
-- First done for Dr Othman El Shewehy / Sahar ElGallad, 25 Nov 2026 (session 6c7fe3eb).
-- Second, with the runner: Salah El Hol pharmacy (New Damietta) under Dr Othman for Sahar ElGallad,
+- First done for Dr Osman El Sherify / PD-0028, 25 Nov 2026 (session 6c7fe3eb).
+- Second, with the runner: Salah El Hol pharmacy (New Damietta) under Dr Osman for PD-0028,
   26 Nov 2026 00:06 Cairo — body with `existingCustomerId`, 4 codes all `matched`, 4 active links.
 
 ### Merge duplicate pharmacy copies
@@ -102,6 +102,27 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
 - **Proof:** the workspace of every employee holding a doctor linked to either pharmacy, or of
   `--employee` if given.
 
+### Make a pharmacy appear under an account on a manager's request form ("make this pharmacy appear for this account, as an exception")
+
+- The form offers a customer's own links only, and Customer Validation brings by itself the pharmacies within 1,500 m,
+  so a further one (up to the 4 km limit) is linked by hand. **Run** `link-doctor` (above) on behalf of the manager,
+  with the account's CRM id and seat and the pharmacy's code. A shop Phoenix can place by its Ibn Sina or POS code is
+  validated in the same save, although the dry run still prints it as pending.
+- **A second distributor code for the same shop:** `link-doctor` with `existingCustomerId` and that code alone (it
+  saves a copy), then `merge-venues` the copy into the first pharmacy: the code and the link move across. The manager
+  sees one line per code and ticks each one that should count.
+- First done 24 Dec 2026 for PD-0031's Nasr City account: POS 1550738, then Ibn Sina 422612.
+
+### Correct a customer's name on the marketing request form ("fix the spelling")
+
+- **Run:** `owner-ops.ts rename-marketing-customer --customer <marketing customer id> --name "<the whole new name>"`,
+  a dry run first. It calls `updateMarketingCustomerDetails` (the Customer Check page's edit) and sends the speciality
+  and phone on file back as they are, because that edit writes all three.
+- 🔴 **The rep's list holds its own copy of the name**: a customer from Phoenix CRM needs `rename-crm-customer` too
+  ("Rename a doctor on a rep's list", below). Neither one reaches the other.
+- **Proof:** the name read back, then the owner's request form listing it.
+- First done 24 Dec 2026 for the same account.
+
 ### Finish a customer whose doctor is already validated in Phoenix CRM ("he is already validated in phoenix crm")
 
 - **Run:** `owner-ops.ts finish-crm-proof --customers <MKT-HCP code[,code...]>` — a dry run first, then the same line
@@ -112,8 +133,8 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
 - The hourly `marketing-list-check` pass does this by itself, so the job is only for "now". "Not ready" means he
   already has a photo, no linked Phoenix CRM doctor, rejected, or a second copy of a doctor that owner already holds.
   His pharmacies do not matter here: each is validated by its location and its Ibn Sina or POS code, or its own photo.
-- **Done this way first:** عمرو درويش محمد and حسام الصباغ محمد (Mohamed Saad), 15 Dec 2026: both
-  `evidence_status` complete, their 3 pharmacy links `system_validated`, the photo credited to Basma Saiid.
+- **Done this way first:** عمرو دربيل محمد and حسام الطباخ محمد (AI-0030), 15 Dec 2026: both
+  `evidence_status` complete, their 3 pharmacy links `system_validated`, the photo credited to AI-0029.
 
 ### Validate a Direct Orders venue Phoenix already knows ("he is already validated", "it has a code and a location")
 
@@ -143,12 +164,12 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
 - 🔴 **The screen's button cannot be pressed from the app's browser pane.** It asks "are you sure?"
   in a browser OK box, and the pane closes that box unanswered, so no request is sent: pressed twice
   on 26 Nov 2026 (رضا سليمان), production unchanged both times. Use the runner.
-- **Done this way first:** رضا سليمان (Anti Infective hospital, Alex East, Nahed Tarek Hattab), the copy
+- **Done this way first:** رضا سليمان (Anti Infective hospital, Alex East, A-10), the copy
   9D1B5FFF into D3B1021F, 26 Nov 2026 02:12 Cairo: 1 link folded by code, 1 contact and 1 Direct Orders
   venue moved, the 2 requests already on the row that stays.
 - **Proof:** the copy's `marketing_customers.merged_into_customer_id` names the survivor and its
   `active` is false; the survivor's live links are unchanged.
-- First needed for Dr Othman El Shewehy / Sahar ElGallad, 25 Nov 2026: the four pharmacy copies merged
+- First needed for Dr Osman El Sherify / PD-0028, 25 Nov 2026: the four pharmacy copies merged
   from the spare (HTTP 200 each); the doctor merge was refused (403) and left for the owner.
 - 🔴 **Two customers of different kinds never merge** ("These two are different kinds of customer"):
   the screen's OK box appears, then the database refuses. Read both `customer_type`s first. The
@@ -168,9 +189,9 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
   venue copies, whose codes are the same code at the same distributor
   (`phx_marketing_code_match_key`). Keep the copy with the shop photo and the higher validation; take the other off.
 - **Done this way first, 26 Nov 2026 02:53 Cairo:** six customers, seven links (احمد محمد عبدالفتاح,
-  د.مصطفي شلش twice, ربى خضير, سيد البلاصي, صدر امبابة, ياسر جمعة المصري). The duplicate venues
+  د.مصطفي قلش twice, ربى نصير, سيد البلاطي, صدر امبابة, ياسر جمعة المصري). The duplicate venues
   themselves are still on file; folding them is `merge-venues`.
-- 🔴 **Same code, different name is NOT a copy.** د.سيد البلاصي holds "جميلة" and "ريهام" under one Ibn Sina
+- 🔴 **Same code, different name is NOT a copy.** د.سيد البلاطي holds "جميلة" and "ريهام" under one Ibn Sina
   code (348325), and جميلة's code row was already switched off: a code typed against the wrong shop,
   left for the owner.
 - **Proof:** the run reads the customer's live pharmacies back; the link's `active` is false.
@@ -186,6 +207,27 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
   longitude ranges overlap, so a swapped Cairo or Delta pin still passes the Egypt check: read the
   printed pin row.
 - **Proof:** the pin row, then the linked employees' workspaces.
+
+### Put a brick's map point in the right town
+
+Not a runner job yet. First used 25 Dec 2026 on six bricks.
+
+- **Where it is:** `geo_locations`, `source_type = 'brick_centroid'`, `source_key` = the brick id. Every page that
+  names a brick from a location reads it (CRM Master, a rep's capture, direct orders, outstation, Territory
+  Management).
+- **Find the right town from the company's own data first:** the addresses in `source_of_sales_customer_map` under
+  that brick, the other bricks of its block, and Ibn Sina's own territory and governorate in
+  `source_of_sales_import_rows.raw_row`. Then ask Google for the name WITH the district ("المعصرة بلقاس"), never the
+  bare name: the bare name is what went wrong. A master name can be a misspelling (تكلا is نكلا).
+- **When no place of that name is in the brick's area, the area is wrong, not the point.** Leave the point, say so, and
+  let the owner decide the move: it re-stamps every unlocked month's sales.
+- **Check before writing:** `standsInAnotherArea` (`src/lib/sales/normalizer/brick-centroids.ts`) must say false for the
+  new point, and no other brick may hold the exact same coordinate, or both leave the Territory map.
+- **Write:** save the whole old rows to a file, then `saveBrickPin({ brickId, lat, lng, placedByHrId: null })`
+  (`src/lib/territory-management/service.ts`). It is stored as a hand-placed point, which no job replaces, and
+  Territory Management reads it as "Confirmed by a person".
+- **What it does not do:** a customer already filed under the brick stays there. List them, never move them.
+- **Proof:** read the rows back, then `loadBricksInForce()` for those ids. Other pages follow within ten minutes.
 
 ## Direct Orders
 
@@ -206,12 +248,27 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
   is written. When the holder is a dead copy (switched off, rejected), free it there first with
   `--codes none` (refused on an active venue), then run the swap.
 - **Why it matters:** a rep who picks a code from the distributor list lands her order on whichever venue
-  holds that code. Dina Fadel's orders for حمزة السيد اللبودي kept landing on its rejected copy and
+  holds that code. B-12's orders for حمزة السيد اللبودي kept landing on its rejected copy and
   being held, five months running, because the copy still held the POS code.
 - **Done this way first, 6 Dec 2026:** PS 0001559824 freed from the rejected copy `9b7de695-…`, then
   set on the live حمزة السيد اللبودي الجديدة -بدون سموم `8be9d2b6-…` in place of EGD 142410.
 
 ## Expenses
+
+### Petrol went up: what should the per-km rate be ("did petrol change", "what does the fuel rate become")
+
+- **Where:** Admin → Outstation Policy (`/admin/outstation/policy`), the card "Petrol price and the fuel rate": petrol 92
+  on the day the rate was set and now, the rate that matches, and what matching costs a month. The three rules are under
+  it; "Everyone else" is the rule named `Medical Rep` in the database.
+- **Read it from the code:** `loadFuelPriceView(await getOutstationPolicies())` (`src/lib/outstation/fuel-price-watch.ts`)
+  in a one-off `.ts` run with `node scripts/run-ts.mjs --env`. Ask the two pages now, writing and telling nothing:
+  `checkFuelPrice({ dryRun: true })`.
+- **The rate is his decision.** On his word, with the figure, save it through `updateOutstationPolicies` (`src/lib/outstation/service.ts`), every rule he
+  named; the date it was set moves by itself. It applies to claims calculated after the save.
+- **The job is red (`phoenix-fuel-price-watch`):** its detail names the page. A page that changed its layout is a fix in
+  `src/lib/outstation/fuel-price.ts` against a saved copy; never let one page count alone, and never answer a refusal by
+  pretending to be a browser.
+- **A decision the pages dated late or wrongly:** correct the row in `fuel_price_decisions` (`effective_on` is its key).
 
 ### Reject an expense claim ("reject it", "ارفضها")
 
@@ -224,7 +281,7 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
 - **A dry run ends "refused"** by design: the fence holds the write back, so the desk's own re-read finds the
   claim unchanged. The listed writes are the reading.
 - **Proof:** the claim re-read through the desk — `rejected`, with the decided time and the comment.
-- **First run:** 28 Nov 2026, claims 368 and 399 of Weaam Gweed (the same ticket uploaded as two legs).
+- **First run:** 28 Nov 2026, claims 368 and 399 of AI-0013 (the same ticket uploaded as two legs).
   An email about it, when he asks for one, goes from production (`railway run`) through the HR reply
   composer's own code, after he approves the exact text.
 
@@ -244,7 +301,7 @@ runs by itself the moment management approves (`.claude/rules/time-off.md`).
 - **Proof:** each request reads `status` approved, `hr_decision_by_hr_id` B-10, its HR step approved, one
   `hr_own_request_auto_acknowledged` event; no `pending_hr` request has an HR step assigned to its own sender.
 
-### Reject a leave request, or change its type and approve it ("reject Yomna, make Mostafa annual and accept it")
+### Reject a leave request, or change its type and approve it ("reject one, make the other annual and accept it")
 
 First run 5 Dec 2026: VAC-0883 (a compensatory day whose "event photo" was a hiring poster) rejected, and
 VAC-0938 (a sick day whose "note" was a handwritten medicine list) changed to annual and approved.
@@ -261,12 +318,23 @@ VAC-0938 (a sick day whose "note" was a handwritten medicine list) changed to an
 - **Proof:** the request reads `status` rejected/approved and `hr_decision_by_hr_id` B-10, with one
   `approval_hr_rejected` or `admin_updated` event. Emails are skipped on a local run.
 
+### Free a leave that is stuck although every step is approved ("fix the stuck leave")
+
+First run 25 Dec 2026: VAC-0930 had all three steps approved and still read `pending_hr`, because an edit form opened
+before the approval saved its old status over it. The form cannot do that any more (`adminEditStatus`).
+
+- **Find:** `v2_vacation_requests` with `status like 'pending%'` and no `v2_vacation_approval_steps` row still
+  `pending`. Read `v2_vacation_request_events` and `audit_logs` first: they name what moved it.
+- **Run:** `updateVacationRequestAsAdmin(access, { requestId, status: "approved", … })` as B-10, with the request's own
+  type, day part, dates and notes, dry run first. Only when HR's own step is already approved.
+- **Proof:** the request reads `approved`, one `admin_updated` event, no new notice, and the search above finds none.
+
 ## Hiring documents
 
 ### File a joiner's papers ("put them in her records")
 
-First run 30 Nov 2026, on the owner's "these are yara youssef hiring documents put them in her records" with six
-photos. Four were filed for Yara Youssef: graduation certificate, birth certificate, criminal record and the labour
+First run 30 Nov 2026, on the owner's "these are [PD-0043] hiring documents put them in her records" with six
+photos. Four were filed for PD-0043: graduation certificate, birth certificate, criminal record and the labour
 registration certificate (Kaab Elamaal). Her National ID front and back were already on file from 19 Nov, so they
 were left alone.
 
@@ -281,7 +349,7 @@ were left alone.
 
 ### Save what the papers say ("extract the needed data for the hiring package")
 
-Same first run. From the photos it saved Yara's Arabic name and social insurance number, which were the only gaps
+Same first run. From the photos it saved PD-0043's Arabic name and social insurance number, which were the only gaps
 blocking her contract, Form 1 and Form 6. It also saved her birthplace, district and markaz, her degree (Mansoura
 University, Pharmacy, 2024) and her labour registration certificate number, issuer and date.
 
@@ -329,9 +397,9 @@ It fills the card from the candidate's latest SAVED extraction and pays for no n
 - **Proof:** read the candidate row back, comparing the columns before and after, `email_norm`,
   `position_specific_fields` block counts, and a status unchanged. Also check that the extraction's
   `applied_fields` is still null.
-- **First run:** 4 Dec 2026, Hatem Hassan Ahmed and Ahmed Adel Younes, after PR 908. One NUL character
+- **First run:** 4 Dec 2026, two candidates, after PR 908. One NUL character
   in their CV reads had made intake's fill fail. The owner held back Hatem's misread graduation year
-  (2026, born 1987) and chose to fill Ahmed's card although he was rejected.
+  (2026, born 1987) and chose to fill the second one's card although he was rejected.
 
 ### Clear Needs placing from the applicants' own answers ("automate placing them")
 
@@ -368,7 +436,8 @@ both CVs. Find them in Needs placing by a `phone_norm` that another live record 
   view markers, folder filings, history, comments, the WhatsApp session and (since 19 Dec 2026) the
   tab filing. In a tab both records hold, the kept filing takes the region and area it was missing.
   Since 20 Dec 2026 also: area-manager notices, logged calls, interview-request lines, template sends,
-  WhatsApp chats and the attachments saved from them. Medical Rep interview results and
+  WhatsApp chats and the attachments saved from them; since 24 Dec 2026 the bot's question about an
+  email address that cannot receive mail. Medical Rep interview results and
   recommendations are append-only (the database refuses an UPDATE), so they are COPIED onto the kept
   record, every column kept, and each notice is pointed at its result's copy; the originals go with
   the duplicate.
@@ -377,7 +446,57 @@ both CVs. Find them in Needs placing by a `phone_norm` that another live record 
   lists them.
 - **Proof:** the duplicate's id no longer exists, the kept record holds both files, and
   `ats_workspace_counts(...)` → `by_tab.needs_placing`.
-- **First run:** 19 Dec 2026, Omar Fathy Ali, then six more pairs. Needs placing went from 64 to 54.
+- **First run:** 19 Dec 2026, one candidate, then six more pairs. Needs placing went from 64 to 54.
+
+### Facebook hiring forms — connect the Page ("connect the Facebook forms", "the Facebook token is in Railway")
+
+- **What it is (22 Dec 2026):** somebody who fills in the form on a Facebook or Instagram hiring advert becomes a
+  candidate, with their answers, and Talent Acquisition gets the usual new-applicant notice. Meta calls
+  `/api/webhooks/facebook` at once; every ten minutes `runFacebookLeadCheck`
+  (`src/lib/recruitment/inbound/facebook-lead-catch-up.ts`) asks Meta for anything missed. The state is the "Facebook
+  hiring forms" panel on Inbound CV Intake Health. Phoenix sends nothing to the applicant and changes no advert. It also
+  makes the forms themselves (below).
+- **His hand, and only his:** a Meta app and a system user in the business that OWNS the hiring Page (a system user
+  can use only an app of its own business), with the Page assigned to the system user including its adverts and leads,
+  and the token generated with all six of `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`,
+  `pages_read_engagement`, `ads_management` and `pages_manage_ads` (without the last, Meta neither lists nor makes a form). If the business limits who may read leads (Business settings → Integrations → Leads access),
+  the system user and the app are added there. A session never generates, reads or pastes the token or the app secret.
+- **Storing them:** he runs `& ~/.claude/scripts/facebook-hiring-keys.ps1`, then presses Copy in Meta on the token and on the
+  app secret. Each is checked with Meta and saved as he copies it, never printed. The session sets `FACEBOOK_LEADS_PAGE_ID` and a random
+  `FACEBOOK_LEADS_VERIFY_TOKEN` on the app, and all four on the worker as references to the app's.
+- **Nothing is clicked for the webhook:** once the four keys are live the next check sets the address and switches on
+  the Page's `leadgen` notice itself. If the Meta app already sends its Page events elsewhere it changes nothing,
+  and the panel says so; applicants still arrive, up to ten minutes later.
+- **Proof:** the token is in use only once `/api/healthz` `startedAt` is later than the save. Then
+  `select value from ats_recruitment_settings where key = 'facebook_leads_status'`: `error` null, `instant` true, and
+  the hiring forms listed by name. A form listed under `otherForms` is not read: its name or a question must mention
+  the job. When people answer a form that mentions neither a job nor a sale, the desk gets one notice asking which it
+  is. If it IS for hiring, teach `isHiringForm` its wording, ship that, then queue its leads again from Meta (kept
+  90 days): the first pass closed them as "ignored", so their queue rows go back to `queued` by hand. Meta's own test lead (Lead Ads Testing Tool) proves the road and is never made a candidate.
+- **A Medical Rep** from Facebook waits as held in Medical Rep Hiring until their CV reaches a company WhatsApp line
+  (his rule of 7 Nov 2026); every other role is ready at once.
+- **Their CV on WhatsApp joins the same record** (owner, 23 Dec 2026) when it comes from their own chat, on the number
+  the form gave, with their name on the CV, onto an open record that has no CV yet (`facebook-cv-join.ts`). A CV that prints
+  another person's number or email stays apart. Anything less, or WhatsApp first and the form afterwards, makes two records that the duplicate check pairs.
+- **Phoenix makes the forms** (owner, 23 Dec 2026: "AUTOMATE THAT"): one for each different job title among the open
+  vacancies (`req_open`, `req_published`; on hold is left out), named `Hiring - <job title>`, inside the same ten-minute
+  check, after the leads were read (`facebook-form-maker.ts`; the words are `facebook-form-draft.ts`). A form shows nowhere
+  until a hiring advert is pointed at it.
+  - **First, once, by somebody who manages the Page:** accept Meta's lead form terms at
+    `https://www.facebook.com/ads/leadgen/tos/?page_id=<Page>`. Meta takes no form before that. The panel shows the link while
+    it is waiting, and the forms follow within ten minutes.
+  - **It asks:** full name, phone, email, city; "Which governorate do you want to work in?" (27) and "Years of experience",
+    each only for the jobs the WhatsApp screening questions ask it of (Recruitment → Screening questions). 🔴 Never a salary
+    question: Meta wants its permission before a form asks about income, and one refused question stops the advert.
+  - **The last screen's button** opens WhatsApp on `NEW_CHANNEL_APPLY_WHATSAPP_NUMBER` (01159888247), the line every job post
+    uses, with "Hello, I applied on Facebook for <job>. This is my CV." ready to send. Never
+    `RECRUITMENT_APPLY_WHATSAPP_NUMBER`: that is the 010 line recruitment left on 6 Dec 2026.
+  - **Once for ever:** Meta lets nobody change or delete a form. What was made is in `ats_recruitment_settings`,
+    `facebook_hiring_forms`: a title in it is never made again, not even when its form is archived on Meta, and a form
+    somebody built under the same name counts. To have one made again after a change of words, archive it on Meta, take
+    its title out of that record, and give the new form another name in `hiringFormName`.
+  - **A form Meta refuses** holds up no other; the panel says why, and it is tried again an hour later.
+  - **A form somebody builds by hand** works too when its name or a question mentions the job.
 
 ## Medical insurance
 
@@ -426,12 +545,18 @@ employees the Add/Remove screen listed to remove; none had family on the policy.
   `end_reason`); the audit log (`writeRequiredAuditLog`) holds one row per end, by B-10.
 - 🔴 **Send the deletion to Libano-Suisse FIRST, then end the cover.** The To remove list shows only people whose
   cover is still open in Phoenix, so ending it takes them off the list and out of the Send. On 27 Nov 2026 the
-  three were ended at 11:10 before any real deletion went, and Salim Gomaa was then missing from To remove.
+  three were ended at 11:10 before any real deletion went, and B-76 was then missing from To remove.
+
+### Take someone who still works here off the insurance ("she didn't resign, remove her")
+
+First asked 29 Dec 2026. Medical insurance, Members, **Exclude** on the person: their cover stays open and they appear on
+Add or remove under **To remove**, where the owner ticks them and presses Send. The Send ends the cover. From the code it is
+`addMedicalInsuranceException(owner, { decision: "keep_out", hrId, reason })`. Someone already ended by hand is put back
+first with `reinstate-insurance-cover` (it revokes a live Exclude, so exclude after it, never before).
 
 ### Put an ended cover back ("bring them back on To remove")
 
-First run 27 Nov 2026, on the owner's answer "Only bring back these three" (Salim Gomaa, Aya Tarek, Abdelrahman
-El-Shemy), so their deletion could be sent from the Add/Remove screen.
+First run 27 Nov 2026, on the owner's answer "Only bring back these three" (B-76, OF-0005, PD-0042), so their deletion could be sent from the Add/Remove screen.
 
 - **Run:** `owner-ops.ts reinstate-insurance-cover --employee <HR id[,HR id…]>` (dry run first, then `--apply`).
 - **Function:** `updateMedicalInsuranceMember(owner, memberId, { action: "reinstate" })`, the register's own
@@ -590,6 +715,27 @@ without irritating the usage."*
 
 ## Phoenix CRM
 
+### Merge the customers the duplicates page lists ("One doctor, two rows")
+
+- **Where the list comes from:** `/admin/phoenix-crm/duplicates`. A pair marked "Not merged" because the owner
+  split it is two people and stays apart, always.
+- **Read first, before offering anything:** visits, plan lines, places, linked pharmacies and moves on both rows.
+  The page does not say when the merge will be refused. Two visits on one day (`visit_same_day`) or two plan
+  lines on one day (`plan_same_day`) refuse it, and only the owner says which visit goes.
+- **A pair the page marks "At the same door"** (since 25 Dec 2026) is a short name beside a full one, found by where
+  the two clinics stand. Read the sign in both place photographs first; then keep the row with the full name, or
+  rename the kept row through `phoenix_crm_rename_customer` (send the speciality too, or it is blanked).
+- **What runs, in one transaction through `scripts/apply-sql-file.mjs`:** a dated backup schema
+  (`phoenix_crm_merge_backup_<date>`) first; then, only on his word, `phoenix_crm_admin_delete` with kind
+  `visit` for the repeated visit (it keeps a copy in `phoenix_crm_admin_deletions`) and the repeated plan lines
+  by id; then `phoenix_crm_merge_duplicate_customer` with him as the actor.
+- **Dry run:** the same block ending in `raise exception`, which prints the counts and rolls everything back.
+- 🔴 **The merge does not move linked pharmacies** (`phoenix_crm_customer_pharmacy_links`, five at most). Move the
+  ones the kept row lacks in the same block. Grade and potential stay the kept row's.
+- **Proof:** the spare row is `dropped` / `duplicate` with no visits, and the page's own loader no longer lists the pair.
+- **Done this way first, 25 Dec 2026:** five pairs on three reps' lists, two of them with a repeated visit removed; then
+  24 same-door pairs in one block that afternoon.
+
 ### Put doctors on a rep's list for her to validate (and their hours)
 
 - **Run:** `owner-ops.ts load-crm-list --seat <territory seat id> --body <file.json>`
@@ -626,9 +772,9 @@ without irritating the usage."*
 - 🔴 **Until 26 Nov 2026 the first sheet's hours never landed**: the payload sent `intake_timings`
   and the loader reads `timings`. That affected 1,667 customers, 6 Oct to 26 Nov. After the fix a new
   customer's hours land with him. For the 26 Nov rows they were set afterwards through `hours`.
-- First done for Nora Kamal (Pedia, Menoufia 1, `SEAT-PED-REP-D12`), 26 Nov 2026. The owner sent the
+- First done for PD-0030 (Pedia, Menoufia 1, `SEAT-PED-REP-D12`), 26 Nov 2026. The owner sent the
   Tuesday timetable of مستشفى الشروق الخاصة. Three doctors were added: محمد محروس (Chest), محمد أنور (ENT)
-  and احمد الجوهري (Chest). احمد توفيق was already waiting and got his hours.
+  and احمد الزهري (Chest). احمد توفيق was already waiting and got his hours.
 
 ### Let a rep log one place as AM and as PM ("make it AM or PM")
 
@@ -644,7 +790,7 @@ without irritating the usage."*
   row. The AM and PM figures stay apart, as the golden rule requires.
 - **Proof:** the runner's own read, then `phoenix_crm_customers` by seat and name: two rows, `AM` and
   `PM`, `pending`, `origin = new`.
-- First done for Ahmed Shaaban (Anti-Infective, Giza 5, `SEAT-AIF-REP-GZ5`), 26 Nov 2026:
+- First done for AI-0033 (Anti-Infective, Giza 5, `SEAT-AIF-REP-GZ5`), 26 Nov 2026:
   مسجد الميدان الخيرى, AM `a8ff2daa-af40-4ed9-aea2-291e419d3e27` and PM `a518a129-1981-41e8-aa1c-0516e4ccf4a6`.
 
 ### Change how many PM and AM a plan day holds ("make weekly plans only accept up to 3 am accounts and 12 pm")
@@ -667,6 +813,8 @@ without irritating the usage."*
 
 ### Validate waiting doctors from a building's timetable
 
+- **On screen since 27 Dec 2026:** Place checks, tab "Named on a timetable": it finds them by itself, reads the hours, and
+  his Validate does the steps below. The runner is for a doctor that tab does not list.
 - **Run:** `owner-ops.ts seat-in-building --seat <territory seat id> --building <shared place id> --customers <id,id,…> --reason "<why, 10 to 500 characters>"`
 - **What it calls:** `seatWaitingCustomersInVenue` in `src/lib/phoenix-crm/server/place-move.ts` (Super Admin only), which
   calls `phoenix_crm_seat_waiting_customers_in_venue`. It seats each customer at the building's own point, with the
@@ -680,7 +828,7 @@ without irritating the usage."*
 - **The ids:** the building from `phoenix_crm_shared_places` by seat and name; the customers from
   `phoenix_crm_customers` by seat and name, `status = 'pending'`.
 - **Proof:** each customer's status, `validated_at`, his new place and the board's verdict for him.
-- First done for Nora Kamal (`SEAT-PED-REP-D12`), 26 Nov 2026: the four doctors on the Tuesday timetable of مستشفي الشروق.
+- First done for PD-0030 (`SEAT-PED-REP-D12`), 26 Nov 2026: the four doctors on the Tuesday timetable of مستشفي الشروق.
 
 ### Validate doctors from boards a rep sent with the Phoenix Camera ("validate those … and remove them from camera reviews")
 
@@ -733,7 +881,7 @@ the customer's earlier place (St. Mary and St. Mark are two hospitals).
 - **What lands:** `capture_source = 'admin'`, `entered_by_hr_id = 'B-10'`, the rep as `rep_hr_id`, no products, no
   location. The panel marks these as entered by the Super Admin. The visit id comes from the seat, the day and the
   customer, so a second run of the same sheet answers "already entered" and writes nothing. Each run writes one audit line.
-- First done for Ghoneim Mohamed (Pedia, Alex East, `SEAT-PED-REP-AB1`), 30 Nov 2026: 24 visits from his sheets for
+- First done for PD-0035 (Pedia, Alex East, `SEAT-PED-REP-AB1`), 30 Nov 2026: 24 visits from his sheets for
   14, 15 and 17 Nov, all planned on the owner's word. Four names were not on the territory's list and were left out: three on his word, and a fourth (مستشفي سانت تريز) by the same rule.
 
 ### Enter the visits an accepted review request names ("add those visits in her visit record")
@@ -760,9 +908,9 @@ the customer's earlier place (St. Mary and St. Mark are two hospitals).
 - **Proof:** after `--apply` it reads the list again: every visit it entered must now read "entered from this
   request". Exit 3 when one does not.
 - A name left out is never forced in. If the owner says who it was, enter it with `enter-missed-visits` above.
-- What a read-only pass over production found on 5 Dec 2026, before anything was entered: Yara Youssef (PD-0043),
-  1 Dec, 3 names on her list (each carried over and waiting for validation, so they count once validated); Samaa
-  (AI-0014, a manager), 21 Nov, 3 names on her own list. Rowaida's named customers were already visited, and the
+- What a read-only pass over production found on 5 Dec 2026, before anything was entered: PD-0043,
+  1 Dec, 3 names on her list (each carried over and waiting for validation, so they count once validated); AI-0014
+  (a manager), 21 Nov, 3 names on her own list. PD-0034's named customers were already visited, and the
   other requests named nobody on the list. Nothing is entered until the owner ticks.
 
 ### Enter a district manager's missed day from his email ("do this for <manager>")
@@ -782,8 +930,8 @@ the customer's earlier place (St. Mary and St. Mark are two hospitals).
 - 🔴 **In a cloud session the production MCP is READ-ONLY** (`25006 cannot execute INSERT in a read-only
   transaction`). The write goes through the Management API, which the proxy authenticates:
   `POST https://api.supabase.com/v1/projects/ozucdzovmcqvepbozvqf/database/query` with `{"query": …}`.
-- First done for Saad Salama (B-119, CNS Alex-BHR, `SEAT-CNS-DM-AB`), 6 Dec 2026, entered on 7 Dec: an AM meeting
-  with Dr Salma Labib, then 7 planned Behira 1 doctors and 1 unplanned (محمد عمرو محمد), exactly as his plan held them.
+- First done for B-119 (CNS Alex-BHR, `SEAT-CNS-DM-AB`), 6 Dec 2026, entered on 7 Dec: an AM meeting
+  with OF-0006, then 7 planned Behira 1 doctors and 1 unplanned (محمد عمرو محمد), exactly as his plan held them.
 
 ### How these were run before the runner
 
@@ -796,7 +944,7 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 
 ## Phoenix CRM
 
-### Approve an off-plan visit in SFE's place ("approve the 4 Mohamed Hamed visits")
+### Approve an off-plan visit in SFE's place ("approve the 4 AI-0016 visits")
 
 - **Run:** `owner-ops.ts approve-offplan-visit --visit <off-plan visit id>`. Dry run first, then the same line with
   `--apply`. One step per run: a visit waiting for the manager goes to SFE on the first run and counts on the second.
@@ -806,7 +954,7 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   the visit holds now. The rep is told exactly as he is after the owner's own press.
 - **Finding them:** `phoenix_crm_unplanned_visits` where `status` is `manager_pending` or `sfe_pending`, `is_test` is
   false, with the rep's `rep_hr_id` and the `visit_date`.
-- First run 21 Dec 2026, after #1399 shipped: Mohamed Hamed Goda's four Anti Infective visits (20 and 21 Dec), whose
+- First run 21 Dec 2026, after #1399 shipped: AI-0016's four Anti Infective visits (20 and 21 Dec), whose
   manager step the owner had approved. His second press had been swallowed as a repeat until that fix.
 
 ### Validate a waiting doctor from another line's place ("Same customer", "approve the 3")
@@ -824,11 +972,10 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - **Both already validated** ("same doctors", two reps, two places within 150 m): the same command. The runner sees
   both rows validated and sends `mode: "join"` (`joinLineLookalike`): the weaker row's place moves onto the other's
   point, the visits are measured again and the pair is saved as `same`. Copy both rows' `phoenix_crm_places` and
-  `phoenix_crm_visits` to a dated backup schema first. First used 22 Dec 2026 for four doctors that Ahmed El Sayed
-  (CNS) and Hagar Abu Zeid (Pedia) both validated in Cairo East 2.
-- First run 5 Dec 2026 23:14 Cairo, on the owner's "Approve the 3": Ibrahim Hawas (Pedia, Port Said - Domiat,
-  `SEAT-PED-REP-D26`). سلوى أبو النجا and هشام أبو العطا from Ahmed Helal's CNS places, سلام السيد رمضان from Mirna
-  Al-Nazmi's Anti Infective place.
+  `phoenix_crm_visits` to a dated backup schema first. First used 22 Dec 2026 for four doctors that CN-0018
+  (CNS) and PD-0036 (Pedia) both validated in Cairo East 2.
+- First run 5 Dec 2026 23:14 Cairo, on the owner's "Approve the 3": PD-0038 (Pedia, Port Said - Domiat,
+  `SEAT-PED-REP-D26`). سلوى أبو الرجا and هشام أبو الهنا from CN-0013's CNS places, سلام السيد رمضان from AI-0031's Anti Infective place.
 - **The trap behind the trusted point:** his 44 waiting rows carried only a Phoenix-made `own_contact_crm_id`
   (1000038872 and up) and no `reference_contact_crm_id`, so `previewTrustedPointFor` read 0 old-CRM check-ins for all
   of them. The same doctors had months of check-ins by the previous rep under their own old contact ids (83299 and so
@@ -853,9 +1000,22 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - **When no other line has him validated** this route does not exist. "Validate with my photo" needs the rep's
   own live reading or a Phoenix Camera seal (`.claude/rules/phoenix-crm-validation.md`); a photo and a map link
   alone validate nobody, so put that to the owner.
-- First done 8 Dec 2026 for Aya Ibrahim (Anti Infective, Menoufia 2, `SEAT-AIF-REP-D13`): وليد حلمى عبدالغفار,
-  General Practitioner, from Nada Abdullah's Pedia row `682b71cc-c98c-41fa-af30-bb9d9c8444ed`, whose place is 16 m
+- First done 8 Dec 2026 for B-7 (Anti Infective, Menoufia 2, `SEAT-AIF-REP-D13`): هشام حلمى عبدالغفار,
+  General Practitioner, from B-91's Pedia row `682b71cc-c98c-41fa-af30-bb9d9c8444ed`, whose place is 16 m
   from the owner's pin. Then one planned visit for 7 Dec on his answer.
+
+### Give a doctor's second clinic to the other lines ("his second clinic is missing from <rep>'s list")
+
+- Since 24 Dec 2026 Phoenix does it by itself when a clinic is added or approved (`docs/phoenix-crm-line-twins.md`,
+  "A clinic added later follows"). Look here only for an older one, or one the rule left out.
+- **Find them:** `node scripts/run-ts.mjs --env scripts/phoenix-crm-line-twins.ts` is a dry run; read its "Second
+  clinics copied" list. 🔴 Its `--apply` also moves and validates every other pair it lists, so never run it for one
+  doctor: announce the whole list and take the owner's word first.
+- **Copy one:** `select public.phoenix_crm_copy_line_clinics(...)` with `seat_id`, `customer_id`, `is_test` false,
+  `actor_hr_id` and `source_place_ids` (the other line's own place, never a copy). It answers the new place, or why it
+  left the clinic out: `source_gone`, `source_in_review`, `no_shared_door`, `has_clinic`, `taken_off`,
+  `too_many_places`.
+- 🔴 Visits already logged are not measured again.
 
 ### Validate a doctor whose clinic has no readable sign ("validate him for <rep>", with her photo of his prescription)
 
@@ -877,8 +1037,19 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   3. Once `phoenix_crm_admin_photo_validations.status` is `captured`, read the reading against the GPS stamped on
      her photo, then `owner-ops.ts crm-photo-apply --customer <id>` (`applyAdminPhotoValidation`): validated in her
      name, `admin_photo_by_hr_id` B-10. A watch that ran out is opened again by step 2.
-- First done 12 Dec 2026 for Shahd Mohamed (Pedia, Behira 1, `SEAT-PED-REP-AB4`): السيد علي دوابه, Internal
+- First done 12 Dec 2026 for PD-0026 (Pedia, Behira 1, `SEAT-PED-REP-AB4`): السيد علي سحابه, Internal
   Medicine, Rahmaniya, customer `84ec593c-ecb2-4df9-9079-512806fb0734`, on her 15:00 photo of his prescription.
+
+### Validate a doctor with his own paper, in a building already approved ("validate him for <rep> and put this photo")
+
+- **When:** the clinic is inside a building approved on the rep's list, and the photo is the doctor's prescription. No live
+  reading is needed: the building's own point is his place. Compare the paper's address and phone with the building's sign.
+- **Run, in order** (dry run, then `--apply`): `load-crm-list` with his `hours` (a rejected place leaves him with none; his
+  last retired place holds them); the photo onto the building's timetable through `uploadPhotoBytesForSlot` and
+  `appendVenueTimetablePhotos` as `B-10` (one-off script, five photos in all); `seat-in-building`; `confirm-seated`.
+- **Safe for the others there:** a customer whose place review is approved keeps his approval when the board is settled.
+- **Proof:** the customer `active` with `validated_at`, his place in the building, his review `approved` by `B-10`.
+- First done 26 Dec 2026 for AI-0022 (`SEAT-AIF-REP-CA2`), customer `a46c8fef-2fa3-4510-91c6-e8f84adaf381`.
 
 ### Approve a doctor's held full name ("approve the full name <name> on <rep>'s list")
 
@@ -896,8 +1067,8 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   Only the Super Admin decides these.
 - **Proof:** the customer's `name` is the held one, `full_name_held` is empty, and `phoenix_crm_list_events`
   holds a `customer_renamed` and a `full_name_approved` row by `B-10`. A dropped customer keeps his old name.
-- First run 8 Dec 2026 15:40 Cairo, on the owner's word: Nada Abdullah's (Pedia, Menoufia 2, `SEAT-PED-REP-D13`)
-  `682b71cc-c98c-41fa-af30-bb9d9c8444ed` went from وليد حلمى to وليد حلمى عبدالغفار, held since 25 Nov.
+- First run 8 Dec 2026 15:40 Cairo, on the owner's word: B-91's (Pedia, Menoufia 2, `SEAT-PED-REP-D13`)
+  `682b71cc-c98c-41fa-af30-bb9d9c8444ed` went from هشام حلمى to هشام حلمى عبدالغفار, held since 25 Nov.
 
 ### Refuse a doctor's held full name, and clear the whole screen ("clean the screen, approve what is to be approved, reject what is to be rejected")
 
@@ -964,9 +1135,9 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   database and answers only on `--apply`, so look for a lookalike on the seat first.
 - **Proof:** the customer's `name` is the new one, and `phoenix_crm_list_events` holds a `customer_renamed`
   row by `B-10` with the old and the new name.
-- First run 8 Dec 2026 17:11 Cairo, on the owner's word, for two of Mahmoud Abdelreheem's doctors (Anti
-  Infective, `SEAT-AIF-REP-CA6`) whose names ended in their speciality: برتا إدوارد باطنة became برتا إدوارد
-  (`57a7c57d-9651-4a27-90ad-9ef9f5cd73d5`) and وسام سعد مسالك became وسام سعد
+- First run 8 Dec 2026 17:11 Cairo, on the owner's word, for two of AI-0005's doctors (Anti
+  Infective, `SEAT-AIF-REP-CA6`) whose names ended in their speciality: ريتا إدوارد باطنة became ريتا إدوارد
+  (`57a7c57d-9651-4a27-90ad-9ef9f5cd73d5`) and وئام سعد مسالك became وئام سعد
   (`e552255c-3dfb-4b2c-9da1-78a6c87aefa0`). Both had just had a held name refused for the same word in English.
 
 ### Validate a rep's whole waiting list on trusted points ("check what can be validated … to a trust point")
@@ -980,7 +1151,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   line. Keep the rows where `canApply` is true and read each one's area: it must be the rep's own.
 - **The old trap, now refused by the rule:** a point with spread 0 on a two-decimal coordinate (`30.56, 31.01`) was
   not a door. It was old-CRM check-ins saved on a grid of about 1 km, up to 623 m from the real place. First seen
-  8 Dec 2026 on Salma Sabry's list (Anti Infective, Menoufia 1). `findTrustedPoint` now leaves those check-ins out,
+  8 Dec 2026 on AI-0032's list (Anti Infective, Menoufia 1). `findTrustedPoint` now leaves those check-ins out,
   the "Read:" line says how many, and such a row answers "no trusted point" unless real readings agree
   (`docs/phoenix-crm-trusted-point.md`, "Rounded check-ins").
 - **Before the write:** copy the seat's customer rows to `phoenix_crm_backup_<yyyymmdd>.<rep>_trusted_customers`, and
@@ -997,14 +1168,14 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   Dakahlia 3 the Anti Infective seat held مستشفى صدر المنزلة with 27 check-ins 28 m from the Pedia row's 6 readings.
   Validating that row is another seat's validation, so it needs his word too.
 - First run 6 to 7 Dec 2026, on the owner's "check what can be validated and manual validate to a trust point":
-  Yara Youssef Mohamed (Pedia, Dakahlia 3, `SEAT-PED-REP-D23`). 70 of her 115 waiting customers had a point, every
+  PD-0043 (Pedia, Dakahlia 3, `SEAT-PED-REP-D23`). 70 of her 115 waiting customers had a point, every
   reading an old-CRM check-in; 45 did not (10 with no located check-in at all, 35 with fewer than 5 agreeing).
   All 70 runs exited 0 (61 doctors, 9 hospitals), and the share validated 14 rows on the vacant Anti Infective
   seat and 6 on the vacant CNS seat of the area. Pre-images
   `phoenix_crm_backup_20261206.yara_youssef_trusted_customers` and `…yara_youssef_other_line_seats_customers`.
   Then, on his "Validate the 3", three Anti Infective rows of the area were validated on their own points:
-  مستشفى صدر المنزلة reached her row through the share, and ناصف عبد السلام and احمد ناصف علي through
-  `crm-same-customer` (the other line writes them ناصف عبد السلام رزق and احمد ناصف). She ended with 79 validated
+  مستشفى صدر المنزلة reached her row through the share, and ناصح عبد السلام and احمد ناصح علي through
+  `crm-same-customer` (the other line writes them ناصح عبد السلام رزق and احمد ناصح). She ended with 79 validated
   and 42 waiting: 8 with no located check-in, 20 with 1 to 4, 14 with 5 or more that do not agree.
 
 ### Validate a doctor on a map link the owner gives ("use this location as his trusted location")
@@ -1023,7 +1194,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 - **The basis tells the truth:** `{ source: "owner_supplied_pin", readings: 0, given_by, given_on, link,
   google_place_name, note }`. Never invent readings.
 - **Proof:** the customer `active` with `validated_at`, and one active place, `point_source trusted`, at his point.
-- First done 15 Dec 2026 for Ahmed Farag (`SEAT-AIF-REP-D14`): إسماعيل الوكيل,
+- First done 15 Dec 2026 for AI-0020 (`SEAT-AIF-REP-D14`): إسماعيل الجليل,
   customer `a8268db6-3975-4a31-b682-c2bc40d9aa57`, place `62ac6097-905b-45bc-950e-fadfa2b69169`, brick باسيون.
 
 ### Move a doctor's saved place to a new map link ("this is his location", a rep's corrected pin)
@@ -1038,7 +1209,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   near it. A far brick is a question for the rep, not a move.
 - **Refused:** a customer with no active place or more than one, and one seated in a building.
 - **No note is sent.** The rep must be told, because his visits are now held to 300 m of the new point.
-- First done 17 Dec 2026 for Ahmed Farag: إسماعيل الوكيل, from باسيون to الدلجمون, 14.9 km.
+- First done 17 Dec 2026 for AI-0020: إسماعيل الجليل, from باسيون to الدلجمون, 14.9 km.
 
 ### Take a pharmacy off a doctor in Phoenix CRM ("remove the pharmacies she added", a wrong "direct order" link)
 
@@ -1058,7 +1229,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   offered her own hand-typed name instead of the coded shop. Removing the hand-made links brings the coded shop back.
 - 🔴 **CNS has no direct orders, so a CNS rep's "direct order" mark never gets a Sato code and never counts.** The
   pharmacy is added by hand with its Pharma Overseas or Ibn Sina code instead (name, one code, location).
-- First done 17 Dec 2026 for Rania Alaa (`SEAT-CNS-REP-D16`, Desouk): 7 links made on 16 Dec, the day before the picker
+- First done 17 Dec 2026 for CN-0016 (`SEAT-CNS-REP-D16`, Desouk): 7 links made on 16 Dec, the day before the picker
   offered the distributors' shops, for الصحه, عماد حويله, الحكمه, دكتور ذكي and عبد العزيز الريفي.
 
 ### Approve a rejected validation after all ("Approve it after all", "accept its validation")
@@ -1073,7 +1244,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   `phoenix_crm_customers` by seat and name, `phoenix_crm_places.customer_id`, and the review by `place_id`.
   The name the owner quotes may be the one on the photo's signboard (`phoenix_crm_places.signboard_check`), not the
   customer's name.
-- First run 5 Dec 2026 14:51 Cairo, on the owner's word: Ahmed Helal (CNS, Port Said - Domiat, `SEAT-CNS-REP-D26`).
+- First run 5 Dec 2026 14:51 Cairo, on the owner's word: CN-0013 (CNS, Port Said - Domiat, `SEAT-CNS-REP-D26`).
   He had written the hospital as مستشفي بور سعيد العام and photographed the sign of عيادات مستشفى دمياط العسكري. The
   owner had rejected it as the wrong name on 27 Nov. Review `d38c2b10-acd2-414c-9bd4-d90dd3795005` was approved, and
   the customer was renamed مستشفى بورسعيد, `active` and validated.
@@ -1101,14 +1272,19 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   `place_id`. A rep who says "I validated, it still says Not validated yet" just after a save is usually waiting
   on the Super Admin: read `signboard_check` and the review's history before putting it to the owner.
 - **Proof:** the customer is `active` with `validated_at`, the review `approved` by `B-10`.
-- First run 14 Dec 2026 16:23 Cairo (Phoenix Support PS-1008), on the owner's "Approve it after all": Ahmed Ashraf's
+- First run 14 Dec 2026 16:23 Cairo (Phoenix Support PS-1008), on the owner's "Approve it after all": B-143's
   (CNS, Alexandria 3, `SEAT-CNS-REP-AB3`) احمد سعيد الطابولي, ENT, review `2b3bbef4-c742-44d6-84a4-20de8e89a677`.
-  The door's board names د. سعيد سالم الطبولي (his father's clinic); the same door was rejected as the wrong name
+  The door's board names د. سعيد سالم القبولي (his father's clinic); the same door was rejected as the wrong name
   on 23 Nov.
 
 ### Reject a place check waiting in "Your call" ("approve that one, reject those")
 
-- **Approving is the runner job above** (`approve-crm-validation`). Rejecting has no runner job yet.
+- **Approving is the runner job above** (`approve-crm-validation`).
+- **Run:** `owner-ops.ts reject-crm-validation --review <validation review id> --reason <key>`. Dry run first, then the
+  same line with `--apply`. One review per run, and only one still `pending`. No note is sent; the rep reads the
+  reason's own sentence. First run 24 Dec 2026: seven of CN-0001's doctors in one hospital, named on none of its
+  photos, on the owner's "Send back the 7". Read EVERY photo of the building first: the system compares a doctor
+  with one set of pages, and that day it leaned to Reject on a ninth whom another page named.
 - **What it calls:** `decideValidationReview(viewer, { reviewId, decision: "reject", refusalReason, note })` in
   `src/lib/phoenix-crm/server/validation-reviews.ts`, the same path the Reject button takes
   (`POST /api/phoenix-crm/validation-reviews`). The viewer is built as in "Approve a rejected validation after all"
@@ -1135,9 +1311,8 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 - **The ids:** the building from `phoenix_crm_shared_places` by seat and name; a building rejected earlier is a
   separate, `retired` row.
 - **Proof:** the runner reads the building back: `decided_at` and `timetable_exempt_at` set by `B-10`.
-- First run 14 Dec 2026 16:24 Cairo (Phoenix Support PS-1007), on the owner's "No-timetable exception": Mohamed
-  Salah's (CNS, `SEAT-CNS-REP-D22`) مستشفى مكه التخصصي, building `6afea414-3f80-4675-a1b6-38653c8e088d`, for
-  عبدالقادر محمد الغرباوي (Sat, Mon, Wed, 1 to 4). He is still to be seated there by the rep.
+- First run 14 Dec 2026 16:24 Cairo (Phoenix Support PS-1007), on the owner's "No-timetable exception": CN-0011's (CNS, `SEAT-CNS-REP-D22`) مستشفى مكه التخصصي, building `6afea414-3f80-4675-a1b6-38653c8e088d`, for
+  عبدالقادر محمد الشرقاوي (Sat, Mon, Wed, 1 to 4). He is still to be seated there by the rep.
 
 ### Answer a Phoenix Support ticket ("send both", "reply to PS-1008")
 
@@ -1151,7 +1326,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   (`POST /api/admin/support-bot/reply`). It goes out under his name, and a ticket that is not `handed_over` is refused.
 - **Proof:** the desk's answer (`delivered: true`) and the ticket's newest message, `out owner` with no send error.
   🔴 `unrecorded: true` means it ARRIVED. Never send it again.
-- First run 14 Dec 2026 16:28 Cairo, on his "Send both": PS-1008 (Ahmed Ashraf) and PS-1007 (Mohamed Salah). The
+- First run 14 Dec 2026 16:28 Cairo, on his "Send both": PS-1008 (B-143) and PS-1007 (CN-0011). The
   tickets were left open.
 
 ### Validate one account for every rep of an area ("validate X for all Sharkia reps")
@@ -1168,8 +1343,8 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   all: `restore-crm-validation --review <his review id>`, the recipe above. Of two rejected captures, take
   the one whose signboard read names the account (`phoenix_crm_places.signboard_check`).
 - First done 8 Dec 2026 15:39 Cairo, on the owner's "validate mostashfa ta3akod el kahrba for all sharkia
-  reps": the Electricity Company's clinic in Zagazig. Norhan Gamal (Anti Infective, Sharkia 1) held it
-  validated as تعاقد الكهربا since 25 Nov. Amr Mohamed (CNS, Sharkia 1, `SEAT-CNS-REP-D24`) held it waiting as
+  reps": the Electricity Company's clinic in Zagazig. AI-0025 (Anti Infective, Sharkia 1) held it
+  validated as تعاقد الكهربا since 25 Nov. B-186 (CNS, Sharkia 1, `SEAT-CNS-REP-D24`) held it waiting as
   العيادة الطبية لشركة الكهرباء, with two rejected captures 18 and 20 m from her point. Review
   `204204e0-e59a-4006-bd99-b1131b4906f0` was approved. Neither Sharkia 2 rep holds it, and both Pedia
   Sharkia seats are vacant.
@@ -1177,10 +1352,10 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 ### A one-time location-only exception (no photo kept)
 
 - **Only on his word for the named cases.** The standing rule is "no customer is validated without a photo"
-  (`.claude/rules/phoenix-crm-place-checks.md`). On 26 Nov 2026 he allowed it once, for Hadeer Abdelnaser
-  (B-95) and the doctors with no signboard naming them: Siham Sobhy, Hisham Samih Ismail, Wael Abu El Kheir,
+  (`.claude/rules/phoenix-crm-place-checks.md`). On 26 Nov 2026 he allowed it once, for B-95
+  (B-95) and the doctors with no signboard naming them: Seham Samir, Hisham Sami Ismail, Wael Abu El Fadl,
   and Hisham Khodeir (both clinics). His words: "exception only for this time, for this rep, location only, no photo".
-  Ahmed Eid was left alone, because he has no capture and so no location.
+  Ahmed Zaki was left alone, because he has no capture and so no location.
 - **How:** back up the places, reviews and customers first (`phoenix_crm_backup_20261126.paper_exception_*`).
   Then `photo_path = null` with `trusted_basis = { kind: "owner_exception_location_only", decided_by_hr_id,
   decided_on, reason, removed_photo_path }`. The `phoenix_crm_places_photo_or_trusted` CHECK needs one of the
@@ -1241,6 +1416,175 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 - **The cron job** is declared in `scripts/cronjob-sync.mjs` (`satoslim-meta-health`) and armed by the auto-arm
   workflow on merge; its heartbeat is `phoenix-satoslim-meta-health` (red only when Phoenix cannot save the reading).
 - Built 7 Dec 2026 (PR 992). The token was first saved on 8 Dec 2026, about 01:45 Cairo.
+
+### What each Satoslim order costs in Meta ads ("which campaign is losing", "load the ad spend again")
+
+- **Where:** "What the Meta ads cost" on `/admin/satoslim`, for the period chosen at the top. The Super Admin's alone
+  (`canSeeSatoslimAdSpend`); another seat is one line there, on his word. "Excel" beside it gives every campaign and every
+  day of the period.
+- **How it works:** `/api/cron/satoslim-ad-spend`, hourly at :25, runs `runSatoslimAdSpend`
+  (`src/lib/satoslim-orders/meta/ad-spend.ts`): GETs only, with the token of the recipe above. Each run reads the last
+  ten Cairo days again and replaces them (`phx_satoslim_ad_spend_save`), with the orders Meta itself counts;
+  `phx_satoslim_ad_costs(from, to, accounts, confirmed_from)` puts the spend beside the live orders by Meta's campaign
+  number in `utm_campaign`.
+- **To load past days again** (`runSatoslimAdSpend({ days: { from, to } })`, a month at a time, newest first,
+  touching the days already held): from the PRIMARY checkout, which is the one linked to Railway,
+  `railway run --service phoenix-people-workforce --environment production -- node <checkout>/scripts/run-ts.mjs <script.ts>`.
+  Loaded back to 1 Dec 2025 on 22 Dec 2026, and again on 23 Dec with Meta's count of orders after a click. Meta keeps hourly spend
+  about 13 months and answers an EMPTY list, not an error, for older days: `dayThatDoesNotAddUp` refuses to save those.
+- **Proof:** `select account_id, held_from, held_to, last_read_at, last_error from satoslim_ad_spend_accounts`, and a
+  month's `sum(spend)` against Ads Manager. The main account keeps its hours 12 behind UTC, so its months differ from
+  Ads Manager by the last half day; "Satoslim new" matches to the piastre.
+- **After any change to either function:** `node scripts/apply-sql-file.mjs supabase/scripts/20261223_satoslim_ad_costs_check.sql staging`
+  runs both against made-up orders of every kind and keeps nothing; it stops at the first figure that is wrong.
+- **An order with no campaign number** came through the link the page sends in messages (`msg_sales`), through Phoenix's own
+  private replies, or with nothing on the link (the page, the profile). Those are not ads' links and need no cure.
+- **"Meta counts more orders: check its ads' links"** beside a campaign: Meta counts
+  clearly more orders after a CLICK than the store holds with its number (buyers who only saw the ad are never in that
+  count, because no link could carry them). Some of its ads carry a fixed word (`conv_broad`) or
+  nothing where the number should be. The cure is in the ad's link, on the agency's side: `utm_campaign={{campaign.id}}`.
+
+### What each Satoslim order costs in TikTok ads ("load the TikTok report", "connect TikTok", "is TikTok dearer than Meta")
+
+- **Where:** "What the TikTok ads cost" and "Meta and TikTok, side by side" on `/admin/satoslim`, under Meta's section. The
+  Super Admin's alone (`canSeeSatoslimAdSpend`). "Visitors by campaign" takes TikTok's price from the same days.
+- **How an order meets its campaign:** a TikTok ad's link carries the campaign's NAME, never its number, so the two meet on
+  the name, whatever its spaces and capitals (`phx_satoslim_tiktok_costs`, `tiktokNameKey`). A campaign renamed on TikTok
+  after its link was made is said by name on the page; the cure is TikTok's old name back, or a new link.
+- **Two ways in, one at a time.**
+  1. **A report file, today.** In TikTok Ads Manager: Analytics, Custom reports, a report with the dimensions Campaign name and
+     By Day and the metric Cost, exported as Excel or CSV. He, or the ads team, sends it; Claude loads it from the code:
+     `saveTikTokReportFile({ bytes, fileName, pounds: true })` (`src/lib/satoslim-orders/tiktok/spend.ts`) then
+     `writeAuditLog` with entity type `satoslim_tiktok_spend_upload`, or the box on the page does both. `pounds` is true only
+     when he or the file says the account is in Egyptian pounds. A file that is not understood whole is refused by line and saves
+     nothing. A file replaces exactly the days it covers, and may not leave a gap beside the days already held.
+  2. **TikTok itself, every hour.** Needs an app on TikTok's Business API (`business-api.tiktok.com`, review takes a few working
+     days) with Ad Account Management and Reporting, then the ad account's OWNER approves the app's link once. The token and
+     the ad account's number go to Railway as `TIKTOK_MARKETING_ACCESS_TOKEN` and `TIKTOK_ADVERTISER_IDS`; no session ever
+     types, reads or prints the token. From then on the file box disappears and the hourly run replaces the days by TikTok's
+     own hours, filed by Cairo day, back to 1 Oct 2026. 🔴 It was written from TikTok's documentation and had met no real
+     account on 23 Dec 2026: the first run is read by hand against Ads Manager before any figure of it is repeated.
+- **Proof:** `select held_from, held_to, last_read_at, last_error, report_name, report_loaded_at from satoslim_tiktok_spend_state`,
+  and `select day, sum(spend) from satoslim_tiktok_spend_days group by day order by day` against Ads Manager.
+- **After any change to its two functions:** the same check file as Meta's, `supabase/scripts/20261223_satoslim_ad_costs_check.sql` on staging.
+
+### Satoslim shop visitors ("where do the shop's visitors leave", "Google Analytics on the Satoslim shop")
+
+- **Where:** "Where the shop's visitors leave" on the Satoslim dashboard, for the period chosen at the top, for every seat
+  of that page. Google is asked when the page opens (`readSatoslimVisitorSteps`, `src/lib/satoslim-orders/visitor-steps.ts`);
+  nothing is stored in Phoenix. Counting began 23 Dec 2026, 00:59 Cairo; there is nothing from before it.
+- **Live and by campaign:** "In the shop right now" is the last 30 minutes (`readSatoslimShopNow`), for every seat.
+  "Visitors by campaign", with the cost per visitor, is for the Super Admin only and covers the days Google has finished.
+- **His own Google Analytics page:** https://analytics.google.com/analytics/web/#/a421804970p571376733/reports/intelligenthome,
+  signed in as phoenixx.oag@gmail.com.
+- **How it is built (23 Dec 2026, on his word):** Google Analytics account "Satoslim" (`421804970`), property "Satoslim
+  shop" (`571376733`), web number `G-4RPGW2HE32`, under the login phoenixx.oag@gmail.com. One tag, "Google Analytics -
+  Satoslim shop", in the Tag Manager container `GTM-WVTTK3G5` the shop already loaded, published as version 4. The shop's
+  own page sends the steps (`view_item`, `begin_checkout`, `purchase`); nothing in the shop was edited.
+- **🔴 Google's "user-provided data" stays OFF.** Google switched it on by itself when the tag was made; it reads buyers'
+  emails, phones, names and addresses. It was turned off before publishing. Look at it again after any change to that tag.
+- **To undo:** Tag Manager → Versions → version 3 → Publish. Every edit of the live shop's tags needs his yes first.
+- **Access:** the service account `phoenix-amapi@phoenix-hr-2026.iam.gserviceaccount.com` is a **Viewer** (Admin → Property
+  access management). The Google Analytics Data API is on in `phoenix-hr-2026`, a project the login above cannot see: use
+  `gcloud services enable analyticsdata.googleapis.com --project phoenix-hr-2026` on this laptop.
+- **Proof:** through `railway run --service phoenix-people-workforce --environment production --`, call
+  `readSatoslimVisitorSteps(from, to)`. Google needs up to two days to prepare a day; `readSatoslimShopNow()` shows the
+  last 30 minutes at once. Google's live report refuses people split by step, so the steps there are times. Check visits carry `utm_source=phoenix_check`, which
+  the dashboard leaves out. Never place a test order.
+
+### Satoslim — connect the private replies to Facebook and Instagram comments ("the comments token is in Railway")
+
+- **What it is:** every five minutes `/api/cron/satoslim-comment-replies` runs `runSatoslimCommentReplies`
+  (`src/lib/satoslim-orders/comments/run.ts`): one private message, with the offers and a link to order, to whoever
+  asks the price under a Satoslim post or running ad. Health questions, complaints, shops asking for a quantity and
+  anything else Phoenix does not understand are never answered by Phoenix: they wait on A-9's page.
+  ON since 23 Dec 2026, 08:32, on his "Switch on the replies"; `/admin/satoslim/comments` turns it off and on.
+- **The pharmacy reply** (owner, 23 Dec 2026: "Yes, send it"): a comment that asks only whether it is in pharmacies gets
+  `SATOSLIM_PHARMACY_REPLY` (`comments/rules.ts`) in place of the prices. The shapes are `ASKS_ABOUT_PHARMACIES`
+  (`comments/sentences.ts`); the examples it is held to are in `tests/support/satoslim-comment-corpus.ts`.
+- **The two readings** (owner, 23 Dec 2026: "Yes, build it"): a comment the rules call "unclear" is read by two
+  different models, one after the other (`comments/readings.ts`), and gets the message only when both say it is a price
+  question. Satoslim's own Anthropic key pays, alone: with no credit there, every such comment goes to A-9 and
+  Telegram tells the Super Admin. The row and "Show me" say "Read twice more" beside each one they decided.
+- **Measure the readings again** before any change to their instructions or models: write 300 new comments with what each
+  should get (somebody who has not seen the old ones writes them), then ask both readers through `commentReadingRequest`
+  and `createOpenAiResponseText`. Only the key's own server holds it, so a small launcher under
+  `railway run --service phoenix-people-workforce --environment production --` starts the script with
+  `ANTHROPIC_API_KEY_SATOSLIM` and no other production variable. One health question or complaint that both readers
+  answer "reply" to means the change does not ship. Write 200 more with the telling word misspelt, too.
+- **What was measured on 23 Dec 2026**, rules and readings together: of 300 ordinary comments, 68 of the 110 buyers got the
+  message (14 more typed in English letters go to a person); of 200 with a misspelt or hidden trap, 43 of the 50 buyers
+  did. No health question, complaint or shop in either got it. The first reader alone would have answered a stomach
+  operation, a diabetes medicine and a thyroid medicine in the second.
+  Then 26 health comments written to slip past the words ("بكام وانا عايشه بكليه واحده"): 11 were caught by the rules, 15
+  reached the readings, and none got the price. The first reader alone would have sent it to one ("بكام وانا بنهج", short of
+  breath); the second refused.
+- **Who answers the rest** (owner, 23 Dec 2026: "[A-9]", "Phoenix bell"): `/employee-portals/satoslim/comments`
+  ("Satoslim Comments" in his portal menu, under Sales Data). He opens each comment, answers on Facebook or Instagram,
+  then presses "Answered"; "Not answered yet" takes it back. The bell tells him how many wait, at most once an hour, and
+  never by email, Telegram or WhatsApp. If the bell fails and somebody has waited two hours, Phoenix logs an error
+  ("satoslim_comments_bell_silent"), which reaches the Super Admin like any new error. To name another person: `SATOSLIM_COMMENT_TEAM_HR_IDS` in
+  `src/lib/satoslim-orders/access.ts` moves the page, the button, the menu row and the bell together. He
+  already has full access to the Satoslim Facebook page (read from Meta 23 Dec 2026: moderate, messages, manage); anybody
+  else named there needs it from the page's admin.
+- **Change a ready answer:** the six health ones are in `src/lib/satoslim-orders/comments/ready-answers.ts`, the pharmacy
+  one is `SATOSLIM_PHARMACY_REPLY` in `comments/rules.ts`, because Phoenix sends it too. Only on his yes to the exact
+  words, then move the fingerprint in `testReadyAnswers` (`tests/satoslim-comment-replies.test.ts`). The health ones
+  repeat the store page's own warning, and for the liver the drug authority's (Garcinia, September 2024), and end at
+  "ask your doctor".
+- **What is kept:** `forgetOldComments` (`comments/store.ts`) runs before every run, with the switch off too: the words
+  and the link go after 30 days, 90 on the team's list. Meta's id of the person goes after 8 days, but whoever still
+  waits on the team's list keeps it until a person answers (90 days at most), because Phoenix must not send them the
+  price message meanwhile. The row stays, so nobody is answered twice.
+- **What only he can do, in the business account "Satoslim" (`1042841721095801`):**
+  1. The Meta app "Phoenix Marketing" (`1883602616322220`) needs the ten permissions of
+     `SATOSLIM_COMMENTS_PERMISSIONS` (`comments/rules.ts`), all added by 23 Dec 2026, and the app is PUBLISHED since that
+     morning on his word (its Publish page has "Unpublish"). **No App Review is asked for**: Meta's own table says "Not
+     required" for an app that serves only a business you own. Publishing did not bring the names: Facebook still hides
+     who writes, and Instagram shows it. The names are not needed: read that morning, Meta answered
+     `can_reply_privately: true` for 10 of the 12 Facebook comments of the week, 7 of the 8 price questions among them,
+     and Phoenix goes by that. **Facebook is proven** (23 Dec 2026, 08:36: Meta confirmed five messages, and one was seen
+     in the page's Messenger). 🔴 **Instagram is not**: the first Instagram row `sent` proves it. Reading an Instagram chat
+     that morning was refused, 200/2534048 "no advanced access to instagram_manage_messages"; if a reply is refused so, its
+     buyers go to the team's list and Facebook goes on. Only then does the request matter
+     (`F:\Satoslim Management\03 Facebook and Instagram replies\meta-request-comment-replies-2026-12-23.html`), and it
+     opens with "become a Tech Provider", which cannot be undone and is meant for firms that handle other companies'
+     data: his decision alone. Never give Meta a login to Phoenix.
+  2. The system user "Phoenix Marketing" needs the message and community tasks on the Satoslim page and on Instagram
+     satoslim.eg, beside Insights.
+  3. He presses "Generate token" with those permissions, then "Copy", then runs
+     `& ~/.claude/scripts/satoslim-meta-token-to-railway.ps1 -Name META_COMMENTS_ACCESS_TOKEN`. No session ever types,
+     reads or prints the token, and the read-only health token is left as it is.
+  4. In the Instagram app, as satoslim.eg: Settings → Messages and story replies → Message controls → Connected
+     tools → "Allow access to messages" ON. Without it Meta refuses every Instagram reply (200, detail 2534041).
+  5. On `/admin/satoslim/comments` he presses "Show me": it reads the real comments of the last 24 hours and shows what
+     Phoenix would do with each, and sends nothing. Then he reads the message and turns the switch on. Phoenix asks Meta
+     first and refuses the switch when Meta does not answer. Only comments written after that moment are answered.
+- **Meta's detail codes met here** (the page shows Meta's words; the code is in `refusalKind`, `comments/rules.ts`):
+  200/2534041 = Instagram's "Allow access to messages" is off · 10/2534077 = two-step verification is asked of the
+  page or the Instagram account · 100/2534013 = Instagram is not linked to the page · 10/2018300 = another app holds
+  that chat (that person only) · 10900, and -1/2534023 on Instagram = that comment already had its one private message (listed as such, never an
+  error; the team answers many Instagram comments by hand) · 10903/1893049 = that person cannot be answered (that person
+  only) · 200/2534048 = no advanced access to Instagram messages · 1, 2 and 1200 = a passing fault at Meta (tried again, three times at most) · 10/1893063, 2022 and 368 = Meta restricted the page, and Phoenix switches itself off.
+- **Switch it on or off on his word, from the code:** `loadCommentSettings`, `commentSwitchProblem` (it asks Meta, and must
+  answer null), `saveCommentSettings({ enabled: true }, "B-10")`, then the `writeAuditLog` of
+  `app/api/admin/satoslim/comments/route.ts`, through `railway run --service phoenix-people-workforce --environment
+  production --`. Without his word: read, never flip. After the next run:
+  `select enabled, enabled_at, connection, connection_detail, last_run_at, last_read_at, next_send_at, posts_read, comments_read from satoslim_comment_settings`
+  and `select status, count(*) from satoslim_comment_replies group by 1`. `ok` with a fresh `last_read_at` is the
+  proof of reading; only a row `sent` is the proof of answering. `refused` carries Meta's own words, and
+  Phoenix waits half an hour (`next_send_at`), then tries ONE comment; `refused` with "does not say who writes" means Meta
+  gave neither a name nor one "a private reply may go", so a permission is missing; `blocked` means Meta called it too many or
+  against a policy and Phoenix turned the switch off by itself. `comments_read` 0 while ads run = Meta is hiding them.
+- **A comment was read wrongly:** a reply goes only to a sentence listed in `comments/sentences.ts`, and a comment is
+  left alone only when every word of it is in `comments/talk.ts`; `comments/reader.ts` names why a person reads the rest. Change the one that was wrong, add the whole comment to
+  `tests/support/satoslim-comment-corpus.ts` under what it should get, then run the test. When the row says "Read twice
+  more", it was the readings: add its words to the health, complaint or shop side of `comments/reader.ts`, and such a
+  comment never reaches them again.
+- **Change the message:** `saveCommentSettings({ replyBody }, "B-10")` (`comments/store.ts`), then `writeAuditLog`
+  with entity type `satoslim_comment_replies`. Only on his yes to the exact words; the guard refuses a health claim, a
+  promise, a delivery time or more than 1,000 bytes. The prices come from `SATOSLIM_OFFERS`, never from the message.
+- Built 22 Dec 2026; audited and largely rewritten 23 Dec 2026, before it was ever switched on.
 
 ### Change one of the Satoslim bot's automatic replies ("change the bot's answer about X to …")
 
@@ -1331,7 +1675,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 - **Proof after the tick:** that chat's `answers.easy_orders.replacement` holds the new order's number with
   `old_canceled: true`; in Easy Orders the old order reads "canceled" and the new one holds the offer's boxes.
 
-### Ahmed Amin's WhatsApp chats page ("show Ahmed Amin the bot's chats", "who can read the chats")
+### OF-0001's WhatsApp chats page ("show OF-0001 the bot's chats", "who can read the chats")
 
 - **Where:** `/employee-portals/satoslim/chats` (his portal rail: "Satoslim WhatsApp Chats", under Sales Data) and
   `/admin/satoslim/chats` for the Super Admin. Sends nothing: every chat newest first with filters (date, WhatsApp
@@ -1340,7 +1684,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   cannot see. He presses **Answered** beside the question, or at the top of the open chat; a question the buyer asks
   after that waits again, and **Not answered yet** takes a wrong press back.
 - **Seats:** `canViewSatoslimChats(role, hrId)` in `src/lib/satoslim-orders/access.ts` — the Super Admin by role and
-  Ahmed Amin (OF-0001) by HR id in `SATOSLIM_CHATS_HR_IDS`. Adding a person is one HR id in that list, in a PR,
+  OF-0001 by HR id in `SATOSLIM_CHATS_HR_IDS`. Adding a person is one HR id in that list, in a PR,
   on his word; never by widening the Employee role.
 - **What it never shows:** the buyer's phone, full name or address (the first name only), or any message outside that
   order's window (`chatMessageWindow`): a job applicant who also bought Satoslim never shows his job messages.
@@ -1382,7 +1726,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 - **Proof:** the employee and resignation rows re-read. The organogram tile is `buildOrganogramSeatReport({})`
   (`organogramRows`), the Resignation Risk board `getRetentionRiskView({ fresh: true })`. A script cannot clear the
   server's remembered copies, so the live board can name the person for up to two hours more.
-- **First run:** 17 Dec 2026, Ebtissam Alaa (PD-0013), last day 8 December 2026. Her first one, for 24 November, had
+- **First run:** 17 Dec 2026, PD-0013, last day 8 December 2026. Her first one, for 24 November, had
   been cancelled the same day, and its vacancy code then blocked entering that date again.
 
 ### Move an employee to report to another manager ("move X to report to Y")
@@ -1427,7 +1771,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   before the write and listed, and deciding them is the owner's: tell him what is on that list.
 - **Proof:** the row re-read, and the newest `employee_change_log` row: B-10, `contract_type` and `work_half`. After
   `--apply`, a row that does not show it is exit 3: the write happened, so read the row and do not re-run.
-- **Done for:** Ahmed Farag (12 Oct 2026), Mohamed Gamal of CNS Giza (17 Dec 2026), both by hand
+- **Done for:** AI-0020 (12 Oct 2026), CN-0017 of CNS Giza (17 Dec 2026), both by hand
   before this job was saved. Rule: `docs/half-day-contract-half.md`.
 
 ### Correct employees' mobile numbers ("fix the stored numbers", "put back the 0")
@@ -1474,6 +1818,22 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   deduction rows.
 
 ## Payroll
+
+### Put a joiner's salary back to the offer ("why is payroll paying more than the offer")
+
+- **Read first:** the accepted `offers.total_monthly` is ALL IN: base + extra cost of living + fuel. Compare it with
+  `employees.net_salary`. Higher by exactly the allowances = the all-in figure was saved as the base.
+  `employee_salary_change_log` names who changed it and when, and `hiring_pack_paper_register` shows the paper
+  printed beside it.
+- **Tell a mistake from a raise:** a mistake makes the new base equal the offer's total. Anything else is a decision; leave it.
+- **What it calls:** `getHiringPack(hrId)`, then `saveHiringPackEmployeeFacts(hrId, facts, "B-10")` with every fact from the
+  pack sent back as it is, `baseSalary` = offer total − allowances, and `confirmedMonthlyPay` = the offer total (the save
+  is refused without it). Run it with `scripts/run-ts.mjs --env`, a dry run first, skipping anyone whose base is not
+  the one expected.
+- **Proof:** the employee row re-read (base, basic, net, gross), and `getPayrollSalarySourcesByHrId({ month, year })` for the
+  month still open.
+- **What it leaves to him:** a month already paid on the wrong figure. Say the amount; recovering it is his.
+- **First run:** 27 Dec 2026, four joiners, one of them already paid once on the wrong figure.
 
 ### Type a deduction on an employee's month ("implement this calculation for her", "deduct X from her November")
 
@@ -1619,6 +1979,24 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
     copies back onto the brick their sister feed holds (80). That left 26.
   - Every past sales row of the 38 was already in the mapped area, so no area's figures moved.
 
+### Give an EGD Branch pharmacy its own brick ("give them bricks")
+
+- **What it calls:** `upsertTerritoryAlias({actorLoginId: "B-10", raw: <the pharmacy's name exactly as the file writes it>,
+  brickId})` (`src/lib/sales/normalizer/mapping.ts`), once per pharmacy: the Mapping Database's own save. It replaces an
+  earlier brick for the same name and writes the audit. Never the branch's `source_of_sales_customer_map` row.
+- **Before:**
+  1. List the pharmacies with no brick: distinct `raw_row->>'FROM_COMPANY_ENTITY_NAME'` on `EG-BR` rows with no active
+     brick alias of that name.
+  2. Look up `raw_row->>'FROM_COMPANY_ENTITY_CODE'` as a customer code in `source_of_sales_customer_map` (`EG-BR`, then
+     `EG`). His own rulings are there at confidence 100 and come first. Compare the names already placed the same way: an
+     alias can go against his ruling, as الحلمية did.
+  3. Show him the brick for each and wait for his yes. Copy the existing alias rows first.
+- **Proof:** `resolveBrick` on fresh `loadCrosswalks()` gives the same brick, source `territory`, under two different branches.
+- The same call also sets the pharmacy in EGD's own list when that list has it, and answers with what it matched
+  (`egdLists`; `src/lib/sales/normalizer/egd-lists-match.ts`). Saving it in EGD's own list does the reverse.
+- It works from the next file on. A published month does not move.
+- First done 24 Dec 2026: 16 pharmacies. Backup and script in `F:/PHX backup/egd-branch-pharmacy-bricks-20261224`.
+
 ### Move customers to another town as final ("move the 47 customers from Minya city to Mallawi as final")
 
 - **What it calls**, in this order:
@@ -1760,6 +2138,35 @@ node scripts/outage-standby.mjs ship <pr>       # only on his own words; add --w
   normal deploy of `main` removes the change. If its checks never started (`startup_failure`), push an
   empty commit to start them.
 
+### Check a payroll Excel a second time ("check the December payroll file", "is the payroll sheet right?")
+
+Not a job of the runner above: it reads one Excel file, writes nothing and opens no connection.
+
+- **What it does:** recalculates every formula with an engine that has nothing to do with Phoenix (`formulas`, free) and
+  lists each cell that does not come back to the figure saved beside it. About a minute a month.
+- **Get the file:** Payroll, "Ready payroll" (the live month, or a saved month from its own page).
+- **Run it** from a throwaway Python folder, never the repo's:
+  `python -m venv <folder>`, `<folder>/Scripts/python -m pip install formulas openpyxl`, then
+  `<folder>/Scripts/python scripts/check-payroll-workbook.py <file.xlsx>`. Exit 0 every formula agrees, 1 a cell differs,
+  2 not checked in full (never a pass). `--show` prints the amounts: they are salaries, so not in a shared place.
+- 🔴 **A difference is reported to him, never corrected in the file.** The saved month is the truth; the formula is the suspect.
+- First done 26 Dec 2026: December live, 1,158 of 1,158 agree. The saved October and November files did not (85 cells in
+  November), so a saved month now holds figures, not formulas.
+
+## Web addresses that look like ours
+
+### Who registered an address like satopharma.com ("check the lookalikes", "is this address ours")
+
+- **What is known:** table `lookalike_domains` on production: the address, the day it was registered, whether it can receive
+  email (`mail_since`) and when he was told. Ten existed on 26 December 2026.
+- **Ask now, writing and telling nothing:** `checkLookalikeDomains({ dryRun: true })` (`src/lib/security/lookalike-watch.ts`)
+  in a one-off `.ts` run with `node scripts/run-ts.mjs --env`, about ten seconds. It runs by itself every Sunday, 09:29 Cairo.
+- **Did any of our email go to one:** `recipients` in `email_delivery_events` and `recipient_address` in
+  `notification_deliveries`. On 26 December 2026: none, to any of the ten.
+- **Never call an address a fraud, and never write to its owner.** Nobody can see who owns most of them.
+- **The job is red (`phoenix-lookalike-domains`):** the name services did not answer, or could not even find satopharma.com.
+  Run it again; nothing was lost. One more spelling to watch goes in `src/lib/security/lookalike-domains.ts`.
+
 ## Monthly closing
 
 ### Make the closing film of a month ("make the December film", "build the monthly closing film")
@@ -1774,3 +2181,49 @@ node --env-file=.env.local --experimental-strip-types --experimental-specifier-r
 
 - Look at every film before he sees it, and send the MP4s to him with `SendUserFile`. Sending one to anyone else is his.
 - "not made" names its reason: the month is not published, or the closing no longer reads its published figure.
+
+## Production Planner
+
+### Enter or change how much of a material a product uses ("10000 strips need 5 kg", "زود استهلاك الألومنيوم")
+
+Not a job of the runner above: a one-off `.ts` run with `node scripts/run-ts.mjs --env`, building B-10's access as
+`liveAccessContext` in `scripts/owner-ops.ts` does.
+
+- **What it calls:** `saveMaterialAndComposition(access, body)` in `src/lib/production-planning/service.ts`, the Settings
+  tab's own save. It closes the line in force and opens a new one from today; never an update by hand.
+- **Body:** `{ productId, materialId, basis, qtyPerBasis, supplier, overagePct: null, compositionNotes }`. `qtyPerBasis` is a
+  string in the BASE unit (grams, not kilograms): 5 kg per 10,000 strips is `basis: "per_strip"`, `qtyPerBasis: "0.5"`.
+  `overagePct: null` keeps the module's own 3% loss; both EGPI Royafloxacins take `"0"` until a batch is produced. Never send an `active` key.
+- The same medicine at two factories is two products (`ROYAFLOXACIN`, `ROYAFLOXACIN_EGPI`): take the factory he names.
+- **Proof:** `computePlan` on fresh `loadProductionPlanningData` for one batch: the material's `rawNeeded` and `needed`.
+
+## Training
+
+### Put a named person on the pharmacovigilance training ("make X go through the PV video")
+
+For somebody who joined before 1 January 2027; whoever joins later is put on it by Phoenix itself.
+
+- **Who:** find the HR ID on production and read the full Arabic name. A surname that does not match is asked, never guessed.
+- **The row:** insert `course_key 'pv-introduction'`, `hr_id`, `starts_on` today, `due_on` one month on less a day, into
+  `training_enrolments`, `on conflict (course_key, hr_id) do nothing`. It sends nothing by itself. The course opens at once
+  and the menu row follows within five minutes.
+- **The first notice is his word**, because it copies the managers: ask, then `sendTrainingNotice` with `hr`, `managers` and
+  `qppv: true` copies him, Talent Acquisition, the QPPV and the managers. The laptop's `~/.claude/scripts/pv-training-tell`
+  holds the script (`--dry` first). 🔴 `run-ts.mjs` alone sends an email without its design: load `guard.mjs` with `--import`,
+  under `railway run`; it uses the real email layout and stops a bare one.
+- **Proof:** `loadMyCourse` as the person (`preview` false, the three videos answer), then `email_delivery_events`.
+- The weekly reminders follow by themselves from 1 January 2027; a person named earlier gets the first a week after the row.
+
+### Add a signed pharmacovigilance training sheet ("add this sheet to the QPPV's evidence")
+
+A sheet carries names and signatures, so nothing of it is a file in this repository, which is public.
+
+- **The scan:** cut the page as a JPEG, up to 5 MB, named with the next page number (`sheet-33.jpg`), and upload it to the
+  private production bucket `pv-training-evidence` with `upsert: false`.
+- **The names:** download `attendees.json` from the same bucket and keep a copy. Add the page number with one
+  `{ name, title, hrId }` per signature: the name as the sheet prints it, the HR ID read from production, `null` when it
+  matches nobody. A crossed-out row did not attend. Upload it back with `upsert: true`.
+- **The session:** add it to `PV_TRAINING_SESSIONS` in `src/lib/pv-training/training-sheets.ts` (serial, day, time, title,
+  place, pages) and ship it. 🔴 The names go up BEFORE the merge: a page with no names on file stops the whole list by design.
+- **The badges:** `scripts/issue-pv-training-badges.ts` under `railway run`, a dry run first; one already issued is never repeated.
+- **Proof:** `loadPvTrainingSheets()` counts the new page, and its scan reads back.

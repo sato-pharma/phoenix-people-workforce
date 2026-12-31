@@ -11,6 +11,7 @@ import {
   phxLabelClassName,
 } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminPanelHeaderClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = {
   /** The reader's current filter slice, captured into the link so it matches their screen. */
@@ -139,7 +140,7 @@ export function ReportShareLinksPanel({ filters, productionUrl }: Props) {
       setLabel("");
       await load();
     } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Something went wrong.");
+      setError(saveFailureMessage(createError, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -157,7 +158,7 @@ export function ReportShareLinksPanel({ filters, productionUrl }: Props) {
       if (!res.ok || !data.success) throw new Error(data.message || "Could not revoke.");
       await load();
     } catch (revokeError) {
-      setError(revokeError instanceof Error ? revokeError.message : "Something went wrong.");
+      setError(saveFailureMessage(revokeError, "Something went wrong."));
     }
   }
 
@@ -262,7 +263,7 @@ export function ReportShareLinksPanel({ filters, productionUrl }: Props) {
                 </p>
                 {/* `break-all`, not a scroll container: the golden rule forbids a horizontal
                     scroll and the ellipsis ban forbids cutting it, so a long formula wraps. */}
-                <code className="block break-all border border-emerald-200 bg-white px-2 py-1.5 text-phx-xs">
+                <code className="block [overflow-wrap:anywhere] border border-emerald-200 bg-white px-2 py-1.5 text-phx-xs">
                   {formula(created.token)}
                 </code>
                 <button type="button" onClick={() => copy(formula(created.token), "formula")} className="bg-slate-900 px-3 py-1.5 text-phx-xs font-bold text-white">
@@ -281,7 +282,7 @@ export function ReportShareLinksPanel({ filters, productionUrl }: Props) {
               <>
                 <p className="text-phx-sm font-black text-emerald-900">Send this link, and the passcode separately:</p>
                 {/* Same reason as the formula above — a long share URL wraps, never scrolls. */}
-                <code className="block break-all border border-emerald-200 bg-white px-2 py-1.5 text-phx-xs">
+                <code className="block [overflow-wrap:anywhere] border border-emerald-200 bg-white px-2 py-1.5 text-phx-xs">
                   {liveUrl(created.token)}
                 </code>
                 <button type="button" onClick={() => copy(liveUrl(created.token), "link")} className="bg-slate-900 px-3 py-1.5 text-phx-xs font-bold text-white">

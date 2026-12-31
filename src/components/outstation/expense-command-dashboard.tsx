@@ -24,6 +24,7 @@ import type {
   ExpenseSource,
   OutstationExpenseCommandData,
 } from "@/components/outstation/expense-shared/types";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 const DEFAULT_DATA_PATH = "/api/admin/outstation/expense-command";
 const DEFAULT_EXPORT_PATH = "/api/admin/outstation/expense-command/export";
@@ -80,7 +81,7 @@ export function ExpenseCommandDashboard({
         setError(null);
       } catch (cause) {
         if (cancelled) return;
-        setError(cause instanceof Error ? cause.message : "Could not load expense intelligence.");
+        setError(readFailureMessage(cause, "Could not load the outstation expenses."));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -128,7 +129,7 @@ export function ExpenseCommandDashboard({
   return (
     <div className="space-y-5">
       <AdminPageHero
-        eyebrow="Outstation Intelligence"
+        eyebrow="Outstation Expenses"
         icon={<Radar className="h-3.5 w-3.5" />}
         title="Outstation Expense Command Center"
         description="Every outstation expense — historical uploads, live employee submissions, and admin manual entries — unified with a live spend heatmap, cross-filters, and one-click export."
@@ -149,7 +150,7 @@ export function ExpenseCommandDashboard({
             <div className="flex flex-wrap gap-2">
               <AdminInsightChip tone="slate">Window: {data.windowLabel}</AdminInsightChip>
               <AdminInsightChip tone="orange">Spend: {egp(data.kpis.totalAmount)}</AdminInsightChip>
-              <AdminInsightChip tone="emerald">{data.kpis.totalRows.toLocaleString()} trips</AdminInsightChip>
+              <AdminInsightChip tone="emerald">{data.kpis.totalRows.toLocaleString("en-US")} trips</AdminInsightChip>
             </div>
           ) : null
         }
@@ -211,7 +212,7 @@ export function ExpenseCommandDashboard({
         </>
       ) : !error ? (
         <AdminCallout tone="neutral">
-          <span>Loading outstation expense intelligence…</span>
+          <span>Loading outstation expenses…</span>
         </AdminCallout>
       ) : null}
     </div>

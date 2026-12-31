@@ -3,7 +3,19 @@ import { cache } from "react";
 import { canonicalHrIdForDisplay, hrIdsMatch } from "@/lib/hr-id";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { currentCairoDateParts } from "@/lib/i18n/format";
-import { describeIncompleteWindow, resolveIncentiveWindow } from "@/lib/incentives/semester";
+import {
+  describeIncompleteWindow,
+  incentiveSemesterMonths,
+  isSemesterFinished,
+  periodMonthLabel,
+  resolveIncentiveWindow,
+  resolveSemesterKey,
+  semesterPayPeriod,
+  type IncentiveWindow,
+} from "@/lib/incentives/semester";
+import { describeOpenTargets, describeOwnMonths, measureRepSemester } from "@/lib/incentives/rep-own-months";
+import { resolveIncentiveSalary } from "@/lib/incentives/salary-month";
+import { getIncentiveSalaryMonths } from "@/lib/incentives/salary-month-store";
 import { measurePediaAchievement } from "@/lib/incentives/pedia-achievement";
 import { calculatePediaSplitIncentive, pediaSplitApplies } from "@/lib/incentives/pedia-split";
 import {
@@ -49,7 +61,7 @@ import {
   loadPublishedClosingRowsForViewer,
   type SosCompanyLineMeta,
 } from "@/lib/employee-portal/sos-team-performance";
-import { closingPeriodsOf, measureClosingSemesterAchievement } from "@/lib/incentives/closing-semester-achievement";
+import { closingPeriodsOf, measureClosingSemesterAchievement, measureManagerSemester } from "@/lib/incentives/closing-semester-achievement";
 import { SALES_LINES, resolveTargetLineCode } from "@/lib/sales/monthly-targets";
 import { periodLabel } from "@/lib/business-review/period-format";
 import { applyAchievementAreaMerges } from "@/lib/sales/closing-area-merges";
@@ -114,6 +126,7 @@ import { getVacationPlatformMetricRows } from "@/lib/vacation/service";
 import {
   loadCanonicalPortalSalesRows,
   selectCanonicalRowsForHrIds,
+  loadRepIncentiveSalesRows,
 } from "@/lib/employee-portal/portal-sales-canonical";
 
 // ---------------------------------------------------------------------------
@@ -276,6 +289,8 @@ type EmployeePortalPayrollDashboard = {
   previousRecords: SalaryRecord[];
   records: PortalPayrollRecord[];
   scope: "all_time" | "batch";
+  /** The payslip read failed: `records` is empty because nothing was read, not because there are none. */
+  unread?: boolean;
 };
 
 type PortalCurrentUser = {
@@ -286,16 +301,6 @@ type PortalCurrentUser = {
   name: string | null;
   salesScopeOverride: string | null;
   role: string;
-};
-
-type PortalAuthRow = {
-  hr_id: string | null;
-  line: string | null;
-  login_id: string | null;
-  manager_hr_id: string | null;
-  name: string | null;
-  role: string | null;
-  sales_scope_override: string | null;
 };
 
 export const EMPLOYEE_PORTAL_PROFILE_NOT_LINKED_MESSAGE =
@@ -1089,44 +1094,21 @@ function resolveSalesFilterValues(filters: PortalSalesFilters) {
 // one to two app_auth_users reads apiece on every navigation. `access` is the request-cached object
 // resolveAccessContextFromPage hands every caller by reference, so it is a stable key. No caller
 // mutates the returned object (it is only read), and cache() never spans two requests.
+//
+// NO ACCOUNT READ HERE (26 Dec 2026, "speed up portal home"). Until then it asked app_auth_users for this person
+// twice, one read after the other, by a login and an HR id folded to small letters, and every account in that table
+// is stored in capitals: 0 of 281 could ever match. Every portal page waited two round trips for an answer that was
+// always empty, and the person came from the session and the directory, exactly as below.
 const resolvePortalCurrentUser = cache(async (access: AccessContext): Promise<PortalCurrentUser> => {
-  const supabase = getSupabaseAdmin();
-  const fallbackHr = normalizeHrId(resolveEmployeeIdentityId(access));
-  const loginId = normalizeHrId(access.loginId);
-
-  let row: PortalAuthRow | null = null;
-  if (loginId) {
-    const { data: loginData } = await supabase
-      .from("app_auth_users")
-      .select("login_id,hr_id,line,manager_hr_id,name,role,sales_scope_override")
-      .eq("login_id", loginId)
-      .maybeSingle();
-    if (loginData) row = loginData as PortalAuthRow;
-  }
-
-  if (!row && fallbackHr) {
-    const { data: hrData } = await supabase
-      .from("app_auth_users")
-      .select("login_id,hr_id,line,manager_hr_id,name,role,sales_scope_override")
-      .eq("hr_id", fallbackHr)
-      .maybeSingle();
-    if (hrData) row = hrData as PortalAuthRow;
-  }
-
-  const resolvedHrId = normalizeHrId(row?.hr_id) ?? normalizeHrId(fallbackHr);
-  const resolvedSalesScopeOverride = normalizeFilter(row?.sales_scope_override);
-  const scopedRole = row?.role ? normalizeRole(row.role) : normalizeRole(access.role);
-
-  const currentUser = {
-    hrId: resolvedHrId ? resolvedHrId.toUpperCase().trim() : null,
-    line: normalizeFilter(row?.line) || null,
-    loginId: (row?.login_id || access.loginId || "") as string,
-    managerHrId: normalizeFilter(row?.manager_hr_id),
-    name: normalizeFilter(row?.name),
-    role: (scopedRole || access.role) as PhoenixRole,
-    salesScopeOverride: (resolvedSalesScopeOverride
-      ? resolvedSalesScopeOverride.toUpperCase()
-      : null) as BusinessScope | null,
+  const hrId = normalizeHrId(resolveEmployeeIdentityId(access));
+  const currentUser: PortalCurrentUser = {
+    hrId: hrId ? hrId.toUpperCase().trim() : null,
+    line: null,
+    loginId: access.loginId || "",
+    managerHrId: null,
+    name: null,
+    role: normalizeRole(access.role) || access.role,
+    salesScopeOverride: null,
   };
 
   try {
@@ -1149,7 +1131,7 @@ const resolvePortalCurrentUser = cache(async (access: AccessContext): Promise<Po
   return currentUser;
 });
 
-async function fetchPortalPayslipsForOneRecord(hrId: string): Promise<PortalPayrollRecord[]> {
+async function fetchPortalPayslipsForOneRecord(hrId: string, onUnread?: () => void): Promise<PortalPayrollRecord[]> {
   const supabase = getSupabaseAdmin();
   const normalizedHrId = normalizeHrId(hrId) ?? "";
   const canonicalHrId = normalizeHrIdForAccess(normalizedHrId);
@@ -1229,6 +1211,7 @@ async function fetchPortalPayslipsForOneRecord(hrId: string): Promise<PortalPayr
     return mapped;
   } catch (error) {
     logPortalFailure("payroll query exception", { error, hr_id: normalizedHrId });
+    onUnread?.();
     return [];
   }
 }
@@ -1237,12 +1220,90 @@ async function fetchPortalPayslipsForOneRecord(hrId: string): Promise<PortalPayr
  * The employee's own payslips, and those paid under an earlier record of theirs before a re-hire
  * (src/lib/employees/continuous-service.ts) — each row keeps the HR id it was paid under. Newest first.
  */
-async function fetchPortalPayslips(hrId: string): Promise<PortalPayrollRecord[]> {
+async function fetchPortalPayslips(hrId: string, onUnread?: () => void): Promise<PortalPayrollRecord[]> {
   const hrIds = ownAndEarlierRecordHrIds(hrId);
-  if (hrIds.length <= 1) return fetchPortalPayslipsForOneRecord(hrId);
-  const lists = await Promise.all(hrIds.map((value) => fetchPortalPayslipsForOneRecord(value)));
+  if (hrIds.length <= 1) return fetchPortalPayslipsForOneRecord(hrId, onUnread);
+  const lists = await Promise.all(hrIds.map((value) => fetchPortalPayslipsForOneRecord(value, onUnread)));
   const period = (record: PortalPayrollRecord) => (record.year ?? 0) * 100 + (record.month ?? 0);
   return lists.flat().sort((left, right) => period(right) - period(left));
+}
+
+export type IncentiveSalaryInputs = {
+  fixedSalary: FixedSalaryReference;
+  /** The payslips of the asked month, newest first. Empty when no month was asked for. */
+  payslips: PortalPayrollRecord[];
+};
+
+/**
+ * The salary the Incentive tab works one person's figure out on, for MANY people in two reads: today's fixed
+ * salary through `resolveFixedSalaryReference`, and the payslips of one month through the payslip mapper.
+ * The Incentives board (src/lib/incentives/incentive-board-page.ts) reads it, so its EGP cannot follow a
+ * second rule. Keyed by HR id as given. A failed read THROWS: a salary is never guessed for a whole board.
+ */
+export async function loadIncentiveSalaryInputs(input: {
+  employees: readonly EmployeeDirectoryRow[];
+  payslipMonth: string | null;
+}): Promise<Map<string, IncentiveSalaryInputs>> {
+  const supabase = getSupabaseAdmin();
+  const [year, month] = (input.payslipMonth ?? "").split("-").map(Number);
+  const [structures, payslips] = await Promise.all([
+    supabase
+      .from("employee_salary_structure")
+      .select("employee_hr_id,base_salary,cost_of_living,fuel_allowance,social_insurance,income_taxes")
+      .order("effective_from", { ascending: false }),
+    input.payslipMonth
+      ? supabase
+          .from("salary_records")
+          .select("*, salary_batches!inner(year, month, status)")
+          .in("salary_batches.status", ["approved", "locked"])
+          .eq("salary_batches.year", year)
+          .eq("salary_batches.month", month)
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] as Array<Record<string, unknown>>, error: null }),
+  ]);
+  if (structures.error) throw structures.error;
+  if (payslips.error) throw payslips.error;
+
+  const structureByHrId = new Map<string, NonNullable<EmployeeSalaryStructureRead>>();
+  for (const row of toSafeArray(structures.data) as Array<Record<string, unknown>>) {
+    const hrId = String(row.employee_hr_id ?? "");
+    if (!hrId || structureByHrId.has(hrId)) continue;
+    structureByHrId.set(hrId, {
+      baseSalary: Number(row.base_salary),
+      costOfLiving: Number(row.cost_of_living ?? 0),
+      fuelAllowance: Number(row.fuel_allowance ?? 0),
+      incomeTaxes: Number(row.income_taxes ?? 0),
+      socialInsurance: Number(row.social_insurance ?? 0),
+    });
+  }
+  const payslipRows = (toSafeArray(payslips.data) as Array<Record<string, unknown>>).map((row) => ({
+    ...row,
+    month,
+    status: (row.salary_batches as Record<string, unknown> | undefined)?.status,
+    year,
+  })) as unknown as PortalPayrollSourceRow[];
+
+  return new Map(
+    input.employees.map((employee): [string, IncentiveSalaryInputs] => [
+      employee.hrId,
+      {
+        fixedSalary: resolveFixedSalaryReference({
+          employee,
+          fallbackAllowances: resolveStandardSalaryAllowances({
+            departmentName: employee.departmentName,
+            employeeHrId: employee.hrId,
+            jobTitle: employee.jobTitle,
+            lineName: employee.lineName,
+            positionTitle: employee.positionTitle,
+          }),
+          salaryStructure: structureByHrId.get(canonicalHrIdForDisplay(employee.hrId) ?? employee.hrId.toUpperCase()) ?? null,
+        }),
+        payslips: payslipRows
+          .filter((row) => isPayrollRowForCurrentEmployee(row, normalizeHrId(employee.hrId)))
+          .map(mapPayrollRecordFromPayslipView),
+      },
+    ]),
+  );
 }
 
 function resolvePortalBatchLabel(row: {
@@ -1463,7 +1524,10 @@ async function selectPortalSalesSeatContinuityRecords({
 }
 
 async function getEmployeePortalPayrollDashboard(hrId: string): Promise<EmployeePortalPayrollDashboard> {
-  const records = await fetchPortalPayslips(hrId);
+  let unread = false;
+  const records = await fetchPortalPayslips(hrId, () => {
+    unread = true;
+  });
   const sortedRecords = [...records].sort((left, right) => {
     const leftValue = (left.year ?? 0) * 12 + (left.month ?? 0);
     const rightValue = (right.year ?? 0) * 12 + (right.month ?? 0);
@@ -1478,6 +1542,7 @@ async function getEmployeePortalPayrollDashboard(hrId: string): Promise<Employee
     previousRecords: sortedRecords.slice(1) as SalaryRecord[],
     records: sortedRecords,
     scope: "batch",
+    unread,
   };
 }
 
@@ -2158,7 +2223,11 @@ export type MedicalRepPortalData = {
       deductionsVsLastMonth: number | null;
       bonus: number;
       incentive: number;
+      /** The incentive's basic: 70% of `incentiveBaseSalary`. */
       basicSalary: number;
+      /** The base salary the incentive is worked out on: today's, or the chosen month's once a semester
+       * has ended (src/lib/incentives/salary-month.ts). */
+      incentiveBaseSalary?: number;
       incentiveTarget: number;
       allPeriodsIncentive: number;
       allPeriodsIncentiveTarget: number;
@@ -2188,6 +2257,24 @@ export type MedicalRepPortalData = {
     currentMonthTarget: number;
     /** The semester the incentive figures are computed over, e.g. "Semester 2 2026". */
     incentiveSemesterLabel: string | null;
+    /** Set while that semester has ENDED and waits for its pay month. `closed`: every month is in. */
+    finishedSemester?: { closed: boolean; paidIn: string } | null;
+    /** Which salary a finished semester uses, in words. */
+    incentiveSalaryNote?: string | null;
+    /** The line the incentive was worked out on, when a finished semester reads it from a payslip. */
+    incentiveLine?: string | null;
+    /** The semester now running, shown apart while the finished one above is still on the tab. */
+    runningSemester?: {
+      label: string;
+      /** The published months counted, by name. */
+      months: string[];
+      sales: number;
+      target: number;
+      achievementPercent: number;
+      /** Pedia only: the Sato half's own achievement. */
+      sato: { achievementPercent: number; target: number } | null;
+      notice: string | null;
+    } | null;
     /**
      * The Pedia split incentive, or NULL on every other line and before Semester 2 2026.
      *
@@ -2225,7 +2312,9 @@ export type MedicalRepPortalData = {
     /** Non-null when that semester is not fully loaded — names the months, so a rep can never read
      * a partial figure as their settled payout. See describeIncompleteWindow. */
     incentiveWindowNotice: string | null;
-    /** A manager's published closing could not be read, or his seat resolves no reach. Set only then. */
+    /** Which of the semester's months are the rep's own, in words, when not all of them are. */
+    incentiveOwnMonthsNote?: string | null;
+    /** The rows the figure is scored on could not be read (a manager's closing, a rep's own months). Set only then. */
     incentiveClosingUnread?: boolean;
     overviewAchievementPercent: number;
     overviewSales: number;
@@ -3671,6 +3760,19 @@ export async function getMedicalRepPortalData(
       targetSalesHrIds.push(...teamHrIds);
     }
 
+    // STARTED WITH THE SALES WAVE (25 Dec 2026, Employee 360's incentive section): the rows the semester is
+    // scored on, and the manager's name, need only who he is, yet each waited for everything above it. Both
+    // are awaited where they always were. See the two "scored on" comments below for whose rows these are.
+    const cairoNow = currentCairoDateParts();
+    const todayPeriod = `${cairoNow.year}-${String(cairoNow.month).padStart(2, "0")}`;
+    const isManagerScope = salesScope === "LINE" || salesScope === "TEAM" || salesScope === "HIERARCHY";
+    const isRep = salesScope === "SELF" && currentUser.role === "Medical Rep" && Boolean(currentHrId);
+    const closingRowsRead = isManagerScope
+      ? startedEarly(loadPublishedClosingRowsForViewer(access, incentiveSemesterMonths(todayPeriod)))
+      : null;
+    const repRowsRead = isRep && currentEmployee ? startedEarly(loadRepIncentiveSalesRows(currentEmployee.hrId)) : null;
+    const managerNameRead = currentEmployee ? startedEarly(resolveDirectManagerName(currentEmployee.hrId)) : null;
+
     // Prefetch dashboards to avoid double fetching inside getEmployeePortalData
     const [scopedSales, payrollDashboard, historicalExpenses, liveOutstationExpenses, expenseReports] = await devSafePromiseAll([
       () => getScopedEmployeePortalSalesDashboard({
@@ -3786,44 +3888,114 @@ export async function getMedicalRepPortalData(
         .filter((item) => item.period)
     : [];
 
-  // The payout window is the DECLARED CALENDAR semester — today that is Semester 2 2026 (Jul–Dec)
+  // The payout window is the DECLARED CALENDAR semester — the finished one until the month it is
+  // paid in (August, February), then the running one (`resolveIncentiveSemesterKey`)
   // — not "the last six rows that happen to exist" and not the rep's own latest month. `slice(-6)`
   // gave different-length semesters to different reps (June 2026 was half-loaded: 26 reps had five
   // periods and one had four while 56 colleagues had six) and would silently straddle the
   // Semester 1 / Semester 2 boundary the moment a July sheet landed, quietly changing everyone's
   // payout. See src/lib/incentives/semester.ts. The 2026 payout curve itself is untouched.
-  const cairoNow = currentCairoDateParts();
-  const todayPeriod = `${cairoNow.year}-${String(cairoNow.month).padStart(2, "0")}`;
   // A MANAGER scored on a line or on his seat's areas (NSM, DM, RM) is scored on the PUBLISHED CLOSING for
   // that reach — the rows every sales page totals — not on the portal's per-person sales view, which
   // leaves out direct orders and vacant seats and so read 60.5% for a line the closing puts at 55.8%.
   // A rep (own bound) and a closed bound keep the portal view. See closing-semester-achievement.ts.
-  const closingIncentive =
-    salesScope === "LINE" || salesScope === "TEAM" || salesScope === "HIERARCHY"
-      ? await loadPublishedClosingRowsForViewer(access).catch((error) => {
-          logPortalFailure("closing rows for the incentive tab failed", { error });
-          return null;
-        })
-      : null;
+  const closingIncentive = closingRowsRead
+    ? await closingRowsRead.catch((error) => {
+        logPortalFailure("closing rows for the incentive tab failed", { error });
+        return null;
+      })
+    : null;
   const closingRows =
     closingIncentive && (closingIncentive.boundKind === "line" || closingIncentive.boundKind === "areas")
       ? closingIncentive.rows
       : null;
-  const incentiveWindow = resolveIncentiveWindow({
-    periods: closingRows ? closingPeriodsOf(closingRows) : allTimeTrend.map((point) => point.period),
-    todayPeriod,
-  });
+  // A REP is scored on the rep's OWN months against the whole semester's target, never on the months the
+  // previous rep worked in the same seat (owner, 24 Dec 2026). See rep-own-months.ts.
+  const repIncentive = isRep
+    ? await (repRowsRead ?? loadRepIncentiveSalesRows(employee.hrId)).catch((error) => {
+        logPortalFailure("a rep's own months for the incentive tab failed", { error, hr_id: employee.hrId });
+        return null;
+      })
+    : null;
+  const incentivePeriods = closingRows ? closingPeriodsOf(closingRows) : (repIncentive?.rows ?? allTimeTrend).map((point) => point.period);
+  // A month before the person joined is not a gap, and a semester that ended before they joined is not theirs.
+  // THIS record's own hire date, never the linked earlier one: sales never read a re-hired person's earlier
+  // record (continuous-service.ts), so its months must not read as a gap here either.
+  const serviceStart = employee.hireDate;
+  const incentiveWindow = resolveIncentiveWindow({ periods: incentivePeriods, serviceStart, todayPeriod });
+  const incentiveSemesterFinished = incentiveWindow ? isSemesterFinished(incentiveWindow.semester, todayPeriod) : false;
   // A manager whose closing could not be read, or whose seat resolves no reach (the 2026-10-26 closed
   // bound), must NOT fall back to the per-person view this change calls wrong: that would print the
   // very figure the closing contradicts, as a pay number, with no notice. He gets "No target yet".
   const closingUnavailable =
-    (salesScope === "LINE" || salesScope === "TEAM" || salesScope === "HIERARCHY") &&
-    (closingIncentive === null || closingIncentive.boundKind === "none");
+    (isManagerScope &&
+      (closingIncentive === null || closingIncentive.boundKind === "none")) ||
+    // A rep whose own months could not be read is never shown the seat's figure instead.
+    (isRep && repIncentive === null);
+  // Reps and managers alike are measured over the WHOLE semester's target: a month whose closing is not published
+  // brings its target and no sales (owner, 24 Dec 2026 for reps, 25 Dec 2026 for managers: "Yes, count December").
+  const measureOwnSemester = (own: NonNullable<typeof repIncentive>, span: IncentiveWindow | null) =>
+    span
+      ? measureRepSemester({ openTargets: own.openTargets, rows: own.rows, semester: span.semester })
+      : measurePediaAchievement({ rows: [], windowPeriods: [] });
+  const openTargets = (closingRows ? closingIncentive?.openTargets : repIncentive?.openTargets) ?? [];
+  const measureClosingRows = (rows: NonNullable<typeof closingRows>, span: IncentiveWindow | null) =>
+    span
+      ? measureManagerSemester({ openTargets: closingIncentive?.openTargets ?? [], rows, semester: span.semester })
+      : measureClosingSemesterAchievement({ rows: [], windowPeriods: [] });
   const closingSemester = closingRows
-    ? measureClosingSemesterAchievement({ rows: closingRows, windowPeriods: incentiveWindow?.present ?? [] })
+    ? measureClosingRows(closingRows, incentiveWindow)
     : closingUnavailable
       ? measureClosingSemesterAchievement({ rows: [], windowPeriods: [] })
+      : repIncentive
+        ? measureOwnSemester(repIncentive, incentiveWindow)
+        : null;
+  // While a finished semester waits for its pay month, the running one is shown apart (owner, 23 Dec 2026).
+  const runningWindow =
+    incentiveSemesterFinished && !closingUnavailable
+      ? resolveIncentiveWindow({ periods: incentivePeriods, semester: resolveSemesterKey(todayPeriod), serviceStart, todayPeriod })
       : null;
+  const runningClosing = !runningWindow
+    ? null
+    : closingRows
+      ? measureClosingRows(closingRows, runningWindow)
+      : repIncentive
+        ? measureOwnSemester(repIncentive, runningWindow)
+        : null;
+  // Which months' targets are counted before their closing is published (owner, 24 Dec 2026).
+  const openTargetsNote = (span: IncentiveWindow | null) =>
+    span ? describeOpenTargets({ openTargets, unpublished: [...span.missing, ...span.remaining] }) : null;
+  const ownMonthsNote = (periods: readonly string[]) =>
+    repIncentive
+      ? describeOwnMonths({
+          held: repIncentive.held,
+          lines: new Map(repIncentive.rows.filter((row) => row.line).map((row) => [row.period, row.line as string])),
+          windowPeriods: periods,
+        })
+      : null;
+  const runningTrend = runningWindow ? allTimeTrend.filter((point) => runningWindow.present.includes(point.period)) : [];
+  const runningSales = runningClosing ? runningClosing.totalSales : runningTrend.reduce((sum, p) => sum + p.sales, 0);
+  const runningTarget = runningClosing ? runningClosing.totalTarget : runningTrend.reduce((sum, p) => sum + p.target, 0);
+  const runningPedia =
+    runningWindow && pediaSplitApplies({ line: employee.lineName, semester: runningWindow.semester })
+      ? (runningClosing ?? measurePediaAchievement({ rows: portalSalesRecords, windowPeriods: runningWindow.present }))
+      : null;
+  const runningSemester = runningWindow
+    ? {
+        achievementPercent: runningClosing
+          ? runningClosing.totalAchievementPercent
+          : runningTarget > 0
+            ? (runningSales / runningTarget) * 100
+            : 0,
+        label: runningWindow.semesterLabel,
+        months: runningWindow.present.map(periodMonthLabel),
+        notice:
+          [describeIncompleteWindow(runningWindow), openTargetsNote(runningWindow), ownMonthsNote(runningWindow.present)].filter(Boolean).join(" ") || null,
+        sales: runningSales,
+        sato: runningPedia ? { achievementPercent: runningPedia.satoAchievementPercent, target: runningPedia.satoTarget } : null,
+        target: runningTarget,
+      }
+    : null;
   // The semester window governs the INCENTIVE figures and nothing else. Every other sales surface
   // on this payload — the trend chart, the team-comparison period picker, the latest-month ring,
   // the "no sales data" empty state — describes what the rep actually HAS, and must keep seeing
@@ -4154,8 +4326,28 @@ export async function getMedicalRepPortalData(
     workingDays: latestRecord?.workingDays ?? 0,
   };
 
+  // A finished semester is worked out on the month the Super Admin chose for everyone, never on a raise or a
+  // line move that came after it (owner, 23 Dec 2026). The choice is read only when it applies.
+  const incentiveSalary = resolveIncentiveSalary({
+    months: incentiveSemesterFinished
+      ? await getIncentiveSalaryMonths().catch((error) => {
+          logPortalFailure("the incentive salary month could not be read", { error });
+          return null;
+        })
+      : {},
+    // The payslips of this record only: a re-hired person's earlier job is not what this incentive is for.
+    payslips: payrollDashboard?.unread
+      ? null
+      : (payrollDashboard?.records ?? []).filter(
+          (row) => !serviceStart || `${row.year}-${String(row.month ?? "").padStart(2, "0")}` >= serviceStart.slice(0, 7),
+        ),
+    salesFollowTodaysLine: closingRows !== null,
+    semester: incentiveWindow?.semester,
+    today: { baseSalary: fixedSalary.baseSalary, line: employee.lineName },
+    todayPeriod,
+  });
   const fixedIncentiveSalary = {
-    baseSalary: fixedSalary.baseSalary,
+    baseSalary: incentiveSalary.baseSalary,
     basicSalary: fixedSalary.basicSalary,
     extraCostOfLiving: fixedSalary.extraCostOfLiving,
     fuelAllowance: fixedSalary.fuelAllowance,
@@ -4189,7 +4381,7 @@ export async function getMedicalRepPortalData(
   // Everything below stays null for every other line and for a closed semester, and the payload
   // keeps `incentive` as the single figure in that case — this is additive, not a replacement.
   const pediaSplitEligible = pediaSplitApplies({
-    line: employee.lineName,
+    line: incentiveSalary.line,
     semester: incentiveWindow?.semester,
   });
   const pediaAchievement = pediaSplitEligible
@@ -4223,7 +4415,7 @@ export async function getMedicalRepPortalData(
       fullName: employee.displayName,
       hrId: employee.hrId,
       line: employee.lineName,
-      manager: (await resolveDirectManagerName(employee.hrId)) ?? employee.managerName,
+      manager: (await (managerNameRead ?? resolveDirectManagerName(employee.hrId))) ?? employee.managerName,
       roleLabel: employee.jobTitle || employee.positionTitle || "Medical Representative",
       status: employee.employmentStatus ?? "active",
       territory: portalTerritoryLabel(employee, directory.employees, currentUser.role),
@@ -4276,6 +4468,7 @@ export async function getMedicalRepPortalData(
       bonus: latestRecord?.bonus ?? 0,
       incentive: effectiveIncentiveAmount,
       basicSalary: incentiveCalc.basicSalary,
+      incentiveBaseSalary: incentiveSalary.baseSalary,
       allPeriodsIncentive: effectiveIncentiveAmount,
       allPeriodsIncentiveTarget: incentiveCalc.semesterTargetIncentive,
       allPeriodsAchievementPercent: allPeriodsAchievementPercent,
@@ -4288,21 +4481,31 @@ export async function getMedicalRepPortalData(
       extraCostOfLiving: fixedSalary.extraCostOfLiving,
     },
     sales: {
-      // Resolved at the top of this function from the viewer's own auth row, so an explicit
-      // sales_scope_override is honoured here exactly as every other consumer honours it.
+      // The ROLE's scope, resolved at the top of this function. A per-account sales_scope_override never
+      // reaches it (resolvePortalCurrentUser, 26 Dec 2026); the sales engine reads that setting for itself.
       viewerSalesScope: salesScope,
       achievementPercent: Number.isFinite(achievementPercent) ? achievementPercent : 0,
       currentMonthLabel: latestTrend ? toPeriodLabel(latestTrend.period) : "No period",
       currentMonthSales,
       currentMonthTarget,
       incentiveSemesterLabel: incentiveWindow?.semesterLabel ?? null,
+      finishedSemester:
+        incentiveWindow && incentiveSemesterFinished
+          ? { closed: incentiveWindow.complete && !closingUnavailable, paidIn: periodMonthLabel(semesterPayPeriod(incentiveWindow.semester)) }
+          : null,
+      incentiveLine: incentiveSalary.line,
+      incentiveSalaryNote: incentiveSalary.note,
+      runningSemester,
       incentiveSemesterSales: semesterSales,
       incentiveSemesterTarget: semesterTarget,
       incentiveSemesterPeriods: [...(incentiveWindow?.present ?? [])],
       incentiveWindowNotice: closingUnavailable
-        ? "The published closing could not be read for your reach, so no incentive figure is shown."
-        : describeIncompleteWindow(incentiveWindow),
+        ? isRep
+          ? "The months you worked could not be read just now, so no incentive figure is shown. Reload the page to try again."
+          : "The published closing could not be read for your reach, so no incentive figure is shown."
+        : [describeIncompleteWindow(incentiveWindow), openTargetsNote(incentiveWindow)].filter(Boolean).join(" ") || null,
       incentiveClosingUnread: closingUnavailable,
+      incentiveOwnMonthsNote: ownMonthsNote(incentiveWindow?.present ?? []),
       // The Pedia split, or null on every other line and in a closed semester. Null is what tells
       // the tab to render the single-figure presentation — it must never be read as "a split worth
       // zero", which is why the whole object is absent rather than its numbers being 0.
@@ -4899,7 +5102,7 @@ export type EmployeePortalVacancyRow = {
   positionTitle: string | null;
   /**
    * WHY the seat is open, in plain English, built from the predecessor's own `employees` row —
-   * "Replacing Bahaa Gamal, who resigned. Last working day 9 Aug 2026."
+   * "Replacing PD-0007, who resigned. Last working day 9 Aug 2026."
    *
    * This is what a manager reads. `note` beside it is the ENGINE JOURNAL and is rendered only to
    * the Super Admin / HR seats that hold `vacancies:create` (owner, 2026-10-26). Null when the
@@ -5085,7 +5288,7 @@ export async function getEmployeePortalVacancies(
         ? regionsWithinManagerHierarchy(directory.employees, currentCanonicalHrId, normalizeHrIdForAccess)
         : null;
 
-    // Multi-line override: when set, the viewer spans multiple lines (e.g. Ahmed Sharaf).
+    // Multi-line override: when set, the viewer spans multiple lines (e.g. B-155).
     const hasMultiLineOverride = isLineScoped && viewerAllowedLines && viewerAllowedLines.length > 1;
     const allowedLineNamesNormalized = hasMultiLineOverride
       ? viewerAllowedLines!.map((l) => normalizeLineName(l)).filter(Boolean)

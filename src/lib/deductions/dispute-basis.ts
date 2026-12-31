@@ -14,6 +14,7 @@
 // a WHITELIST of keys per source, never from walking the object: an unknown key is left out rather
 // than printed, which is the safe direction for a screen the owner reads names on.
 
+import { EMERGENCY_CUTOFF_LABEL } from "@/lib/vacation/calculations.ts";
 import type {
   DeductionDisputeBasis,
   DeductionDisputeDecision,
@@ -81,7 +82,7 @@ const SOURCE_PROFILES: Record<string, SourceProfile> = {
   crm_half_day: {
     detectedBy: "Field CRM — a half day left unaccounted for",
     explanation:
-      "On a working day exactly one half (morning or afternoon) was accounted for, and nothing covers the other half: no visit, GPS check-in, approved vacation or request. An approved weekly plan is not coverage — owner, 2026-10-12.",
+      "On a working day exactly one half (morning or afternoon) was accounted for, and nothing covers the other half: no visit, GPS check-in, approved vacation or request. An approved weekly plan is not coverage.",
   },
   crm_vacation_signal: {
     detectedBy: "CRM vacation record against the leave balance",
@@ -89,9 +90,9 @@ const SOURCE_PROFILES: Record<string, SourceProfile> = {
       "The CRM recorded the person on vacation, and the leave balance did not cover it, so those days are unpaid.",
   },
   vacation_balance: {
-    detectedBy: "Leave balance — vacation beyond the entitlement",
+    detectedBy: "Leave request — approved with unpaid days",
     explanation:
-      "An approved vacation request used more days than the leave balance allowed. The days beyond the entitlement are unpaid and are charged to the month they fall in.",
+      "An approved vacation request has unpaid days, for the reason given here. They are charged to the month they fall in.",
   },
   holiday_bridge: {
     detectedBy: "Holiday bridge",
@@ -146,6 +147,7 @@ const UNPAID_REASON_LABELS: Record<string, string> = {
   first_six_months: "Still inside the first six months of service, so there is no paid entitlement yet",
   missing_hire_date: "No hire date on record, so the entitlement could not be worked out",
   insufficient_balance: "The leave balance did not cover the request",
+  late_emergency: `Leave for the same day, sent after ${EMERGENCY_CUTOFF_LABEL}`,
   no_balance: "No leave balance was available",
 };
 
@@ -282,6 +284,7 @@ const FACT_SPECS: Record<string, FactSpec[]> = {
     { key: "requestStartDate", label: "Request starts", format: asDate },
     { key: "requestEndDate", label: "Request ends", format: asDate },
     { key: "totalUnpaidDaysOnRequest", label: "Unpaid days on the whole request" },
+    { key: "alsoWorked", label: "Work recorded on the leave day", format: plainList },
     { key: "apportionment", label: "Share charged to this month" },
     { key: "paymentStatus", label: "Payment status", format: (value) => (str(value) ? humanize(String(value)) : null) },
   ],

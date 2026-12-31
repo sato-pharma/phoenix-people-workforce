@@ -41,6 +41,7 @@ import { readFileSync } from "node:fs";
 // and failed only on the box. The shapes now come from JSDoc on slow-audit.mjs itself.
 import {
   HOOK_PROBES,
+  probePayloads,
   HOOKS,
   MACHINE_COUNTERS,
   THRESHOLDS,
@@ -243,6 +244,17 @@ function theAuditOnlyEverObserves(): void {
     HOOKS("F:/Phoenix Workforce/phoenix-workforce").length <= declared.length,
     "HOOKS() must be the declaration filtered by existence, never a superset of it",
   );
+  assert.ok(
+    declared.some(([, script, args]) => /hook-dispatch\.mjs$/.test(script) && args[0] === "PreToolUse"),
+    "the project's hooks are timed as they run, all inside the dispatcher",
+  );
+  // The dispatcher runs the session-lock beat, which takes the lock of the folder it is given: timed in the
+  // real project it told the next session that a live one was already there.
+  for (const [kind, payload] of Object.entries(probePayloads("/throwaway"))) {
+    assert.equal(JSON.parse(payload as string).cwd, "/throwaway", `the ${kind} probe names the throwaway folder`);
+  }
+  assert.match(source, /CLAUDE_PROJECT_DIR: probeDir/, "and so does the environment the hooks run in");
+  assert.doesNotMatch(source, /CLAUDE_PROJECT_DIR: projectDir|cwd: projectDir, env/, "no hook is ever timed against the real project");
 
   // Every externally-spawned command, by name. The script may start PowerShell (counters), gh (CI)
   // and node (hook probes, via process.execPath) and nothing else.

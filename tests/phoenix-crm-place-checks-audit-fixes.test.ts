@@ -191,8 +191,9 @@ function checkDecisionPaths() {
   // ── B3: an approval is rejected on its own row, whatever screen sends it ─────────────────────────
   const reviews = placeCheckSplitSource("validation-reviews", code);
   const refuse = fn(reviews, "export async function refuseValidatedPlace(");
-  const branch = refuse.indexOf('if (earlierRow?.status === "approved" && typeof earlierRow.id === "string") {');
-  assert.ok(branch > -1, "🔴 an approved review is caught before the upsert");
+  // A review still waiting takes the same road since 23 Dec 2026: it is a row the reject can decide as it stands.
+  const branch = refuse.indexOf('if ((earlierRow?.status === "approved" || earlierRow?.status === "pending") && typeof earlierRow.id === "string") {');
+  assert.ok(branch > -1, "🔴 an approved review, and one still waiting, is caught before the upsert");
   assert.ok(branch < refuse.indexOf(".upsert("), "BEFORE the upsert that would overwrite who approved it");
   assert.ok(refuse.includes('decideValidationReview(viewer, { reviewId: earlierRow.id, decision: "reject", note, refusalReason })'), "and goes through the review route, which keeps the record");
   assert.ok(refuse.indexOf("approvalLockFor(viewer)") < branch, "the Super Admin's approval lock is still asked first");
@@ -331,7 +332,7 @@ function checkBackgroundRuns() {
   assert.ok(panelsHold > -1 && panelsHold < shell.indexOf('id="vr-panel-ready"'), "🔴 every row's own buttons wait too: the panels sit in a second hold, the Ready lane first");
   assert.ok(shell.indexOf('id="vr-panel-ready"') < shell.indexOf('id="vr-panel-needs"'), "then what is his call");
   assert.ok(shell.lastIndexOf("</fieldset>") > shell.indexOf('id="vr-panel-history"'), "down to the last panel, History");
-  assert.equal((shell.match(/role="tabpanel"/g) ?? []).length, 11, "🔴 eleven panels, and every one of them is in the frame, so none is drawn outside the hold");
+  assert.equal((shell.match(/role="tabpanel"/g) ?? []).length, 12, "🔴 twelve panels, and every one of them is in the frame, so none is drawn outside the hold");
   assert.ok(shell.includes("The tabs, the filters and every other decision wait until it is done."), "and the status line says so");
   for (const control of ["disabled={bulkRunning}\n              onClick={() => setChip(key)}", "<CrmButton disabled={bulkRunning} onClick={() => setOnlyBuilding(null)}", "checked={showRejectedBuildings} disabled={bulkRunning}"]) {
     assert.ok(board.includes(control), `every switch that redraws a list waits too: ${control.split("\n")[0]}`);
@@ -551,9 +552,9 @@ function checkOwedReads(board: string) {
 // hour on production — so the new row read exactly like the one just decided. ──────────────────────────
 function checkEarlierDecision() {
   const decided = [
-    { customerId: "c1", status: "approved" as const, decidedAt: "2026-11-10T08:00:00.000Z", deciderName: "Omar Gawish", refusalLabel: null },
-    { customerId: "c1", status: "rejected" as const, decidedAt: "2026-11-22T19:10:00.000Z", deciderName: "Omar Gawish", refusalLabel: "No timetable in the photo" },
-    { customerId: "c1", status: "approved" as const, decidedAt: "2026-11-22T19:30:00.000Z", deciderName: "Omar Gawish", refusalLabel: null },
+    { customerId: "c1", status: "approved" as const, decidedAt: "2026-11-10T08:00:00.000Z", deciderName: "Omayma Gaweesh", refusalLabel: null },
+    { customerId: "c1", status: "rejected" as const, decidedAt: "2026-11-22T19:10:00.000Z", deciderName: "Omayma Gaweesh", refusalLabel: "No timetable in the photo" },
+    { customerId: "c1", status: "approved" as const, decidedAt: "2026-11-22T19:30:00.000Z", deciderName: "Omayma Gaweesh", refusalLabel: null },
     { customerId: "c2", status: "rejected" as const, decidedAt: "2026-11-22T19:00:00.000Z", deciderName: null, refusalLabel: null },
     { customerId: "c1", status: "rejected" as const, decidedAt: "not a date", deciderName: null, refusalLabel: null },
   ];
@@ -568,7 +569,7 @@ function checkEarlierDecision() {
   const text = earlierDecisionText({ ...(earlier as NonNullable<typeof earlier>), decidedAtText: "22 Nov 2026, 9:10 PM" });
   assert.equal(
     text,
-    "An earlier photo of this customer was rejected by Omar Gawish on 22 Nov 2026, 9:10 PM (No timetable in the photo). This is a new capture.",
+    "An earlier photo of this customer was rejected by Omayma Gaweesh on 22 Nov 2026, 9:10 PM (No timetable in the photo). This is a new capture.",
   );
   assert.equal(
     earlierDecisionText({ status: "approved", decidedAt: "x", decidedAtText: "10 Nov", deciderName: null, refusalLabel: "ignored" }),
@@ -578,8 +579,8 @@ function checkEarlierDecision() {
 
   const loader = placeCheckSplitSource("validation-reviews", code);
   assert.ok(
-    /await Promise\.all\(\[markDoorsCapturedAgain\(rows, reviews, placeById\), markEarlierDecisions\(rows, reviews, decides\)\]\);/.test(loader),
-    "🔴 the board's read marks every waiting review with the decision before it",
+    /await Promise\.all\(\[markDoorsCapturedAgain\(rows, reviews, placeById\), markEarlierDecisions\(rows, reviews, decides\), markOtherTimetablePhotos\(rows, decides\)\]\);/.test(loader),
+    "🔴 the board's read marks every waiting review with the decision before it, and with another timetable photo naming the customer",
   );
   const mark = fn(loader, "async function markEarlierDecisions(");
   assert.ok(mark.includes('row.status === "pending"'), "only a waiting review is marked");

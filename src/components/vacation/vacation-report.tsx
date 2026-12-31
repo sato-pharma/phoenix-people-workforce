@@ -83,6 +83,7 @@ import {
 } from "@/lib/vacation/calculations";
 import type {
   VacationEmployeeEligibilityRow,
+  VacationLeaveYearEndingRow,
   VacationPaymentStatus,
   VacationReportData,
   VacationRequestRecord,
@@ -92,7 +93,7 @@ import type {
 import { VACATION_DAY_PARTS, VACATION_PAYMENT_STATUSES, VACATION_STATUSES, VACATION_TYPES } from "@/lib/vacation/types";
 import { cn } from "@/lib/utils";
 import { cairoDateTime12h, utcDate } from "@/lib/format/cairo-datetime";
-import { annualBalanceLabel, overlapWarningsLabel, showsDailySlaRunCard, vacationDaysLabel, vacationReportStatusLabel } from "@/lib/vacation/report-display";
+import { annualBalanceLabel, leaveYearEndingNotes, leaveYearLastDayLabel, movedInLeaveLabel, overlapWarningsLabel, showsDailySlaRunCard, vacationDaysLabel, vacationReportStatusLabel } from "@/lib/vacation/report-display";
 import { CSV_BOM, csvLine } from "@/lib/export/spreadsheet-safe";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
@@ -102,6 +103,8 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 /* ═══════════════════════════════════════════════════════════════════ */
@@ -323,16 +326,31 @@ function downloadCsv(filename: string, csvContent: string) {
   URL.revokeObjectURL(url);
 }
 
+/** Why a year holds more than its own days. A plain line, not a review flag: nothing is wrong with the row. */
+function MovedInLeaveLine({ days }: { days: number }) {
+  const label = movedInLeaveLabel(days);
+  return label ? <p className="mt-1 text-phx-xs font-medium text-slate-500">{label}</p> : null;
+}
+
 function exportEntitlementsCSV(data: VacationEmployeeEligibilityRow[]) {
-  const header = ["HR ID", "Full Name", "Department", "Line", "Hire Date", "Days Since Hire", "6-Month Date", "Eligibility", "Entitlement Days", "Used Days", "Balance Days", "Manager", "Review Flags"];
+  const header = ["HR ID", "Full Name", "Department", "Line", "Hire Date", "Days Since Hire", "6-Month Date", "Eligibility", "Entitlement Days", "Used Days", "Balance Days", "Manager", "Review Flags", "Days From The Leave Year Before"];
   const rows = data.map((r) => csvLine([
     r.hrId, r.displayName, r.departmentName, r.lineName,
     r.hireDate, r.daysSinceHire, r.sixMonthAnniversary,
     eligibilityStatusLabel(r.eligibilityStatus),
     r.annualEntitlementDays, r.annualUsedDays, r.annualBalanceDays,
-    r.managerName, r.reviewFlags.join("; "),
+    r.managerName, r.reviewFlags.join("; "), r.annualMovedInDays,
   ]));
   downloadCsv(`entitlements-${new Date().toISOString().slice(0, 10)}.csv`, [csvLine(header), ...rows].join("\n"));
+}
+
+function exportLeaveYearsEndingCSV(data: NonNullable<VacationReportData["leaveYearsEnding"]>) {
+  const header = ["HR ID", "Full Name", "Department", "Line", "Manager", "Leave Year Ends", "Days To Go", "Days Left Now", "Still Building Up", "Waiting For Approval", `Days Above ${data.daysThatMove}`];
+  const rows = data.rows.map((r) => csvLine([
+    r.hrId, r.displayName, r.departmentName, r.lineName, r.managerName,
+    r.lastDay, r.daysUntilLastDay, r.leftDays, r.stillBuildingDays, r.waitingDays, r.daysAboveMoving,
+  ]));
+  downloadCsv(`leave-years-ending-${new Date().toISOString().slice(0, 10)}.csv`, [csvLine(header), ...rows].join("\n"));
 }
 
 function exportRequestsCSV(data: VacationRequestRecord[]) {
@@ -557,7 +575,7 @@ function FilterPanel({
               type="button"
             >
               <Filter className="h-3 w-3" />
-              Apply Filters
+              Apply filters
             </Button>
           </div>
         </div>
@@ -602,6 +620,7 @@ function EntitlementCard({ row }: { row: VacationEmployeeEligibilityRow }) {
           <span>Used {formatDays(row.annualUsedDays)}</span>
           <span>of {formatDays(row.annualEntitlementDays)}</span>
         </div>
+        <MovedInLeaveLine days={row.annualMovedInDays} />
       </div>
 
       <div className="mt-3 grid grid-cols-3 gap-2">
@@ -636,7 +655,7 @@ function EntitlementCard({ row }: { row: VacationEmployeeEligibilityRow }) {
 function SelfLeaveFact({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="min-w-0 bg-white px-3 py-2.5">
-      <dt className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">{label}</dt>
+      <dt className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">{label}</dt>
       <dd className={cn("mt-0.5 break-words text-phx-md font-bold text-slate-900", tone)}>{value}</dd>
     </div>
   );
@@ -738,6 +757,140 @@ function LeaveBalanceDeductionsPanel({
   );
 }
 
+/** How many people the ending-years list opens with. The rest are one press away, and always printed. */
+const LEAVE_YEARS_ENDING_SHOWN_FIRST = 5;
+
+/**
+ * Whose leave year ends soon with more days left than can move into the next one (owner, 2026-12-31:
+ * "Show HR the list"). It stands ABOVE the register because it is the one part of this tab with a date
+ * on it. Only a viewer the server admits is handed the data at all (seesLeaveYearsEnding). It never says
+ * the days above three are lost: the law keeps them owed.
+ */
+function LeaveYearsEndingPanel({ data }: { data: NonNullable<VacationReportData["leaveYearsEnding"]> }) {
+  const [showAll, setShowAll] = useState(false);
+  const isLater = (index: number) => index >= LEAVE_YEARS_ENDING_SHOWN_FIRST;
+  const aboveLabel = `Days above ${data.daysThatMove}`;
+  const under = (row: VacationLeaveYearEndingRow) => [row.departmentName, row.lineName].filter(Boolean).join(" / ") || "—";
+  const daysLeft = (row: VacationLeaveYearEndingRow) => (
+    <>
+      <p className="font-bold tabular-nums text-slate-900">{annualBalanceLabel(row.leftDays, "left")}</p>
+      {leaveYearEndingNotes(row).map((note) => (
+        <p className="mt-0.5 text-phx-xs font-medium text-slate-500" key={note}>{note}</p>
+      ))}
+    </>
+  );
+  const lastDay = (row: VacationLeaveYearEndingRow) => (
+    <>
+      <p className="font-semibold tabular-nums text-slate-700">{formatDate(row.lastDay)}</p>
+      <p className={cn("mt-0.5 text-phx-xs font-bold", row.daysUntilLastDay <= 14 ? "text-amber-700" : "text-slate-500")}>
+        {leaveYearLastDayLabel(row.daysUntilLastDay)}
+      </p>
+    </>
+  );
+
+  return (
+    <ReportPanel
+      actions={
+        data.rows.length > 0 ? (
+          <button
+            className={reportBandActionClassName}
+            onClick={() => exportLeaveYearsEndingCSV(data)}
+            title="Export this list to CSV"
+            type="button"
+          >
+            <Download className="h-3 w-3" /> CSV
+          </button>
+        ) : null
+      }
+      bodyClassName="@container"
+      count={data.failed ? undefined : data.rows.length}
+      description={`Leave year ends within ${data.windowDays} days, with more than ${data.daysThatMove} annual days left. Up to ${data.daysThatMove} days move into the new leave year.`}
+      title="Leave years ending soon"
+    >
+      {data.failed ? (
+        <p className="px-4 py-4 text-phx-sm font-semibold text-amber-700 sm:px-5">
+          The annual leave balances could not be read in full right now, so nobody is listed. Reload the page to try again.
+        </p>
+      ) : data.rows.length === 0 ? (
+        <p className="px-4 py-4 text-phx-sm font-medium text-slate-500 sm:px-5">
+          Nobody in this view has a leave year ending within {data.windowDays} days with more than {data.daysThatMove} days left.
+        </p>
+      ) : (
+        <>
+          {/* On the panel's own width, not the window's: the side menu takes a third of it. */}
+          <div className="hidden @4xl:block">
+            <table className="w-full table-fixed border-collapse text-left text-phx-sm">
+              <colgroup>
+                <col className="w-[30%]" />
+                <col className="w-[20%]" />
+                <col className="w-[16%]" />
+                <col className="w-[20%]" />
+                <col className="w-[14%]" />
+              </colgroup>
+              <thead className={reportTableHeadClassName}>
+                <tr>
+                  <th className={reportTableHeadCellClassName}>Employee</th>
+                  <th className={reportTableHeadCellClassName}>Manager</th>
+                  <th className={reportTableHeadCellClassName}>Leave year ends</th>
+                  <th className={reportTableHeadCellClassName}>Days left</th>
+                  <th className="border-b border-slate-100 px-4 py-2.5">{aboveLabel}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.rows.map((row, index) => (
+                  <tr className={cn(reportTableRowClassName, isLater(index) && !showAll ? "hidden print:table-row" : null)} key={row.hrId}>
+                    <td className={reportTableCellClassName}>
+                      <p className="break-words font-bold text-slate-900">{row.displayName}</p>
+                      <p className="mt-0.5 break-words text-phx-xs font-medium text-slate-500">{under(row)}</p>
+                    </td>
+                    <td className={reportTableCellClassName}>
+                      <p className="break-words font-semibold text-slate-700">{row.managerName ?? "—"}</p>
+                    </td>
+                    <td className={reportTableCellClassName}>{lastDay(row)}</td>
+                    <td className={reportTableCellClassName}>{daysLeft(row)}</td>
+                    <td className="px-4 py-3">
+                      <p className="font-bold tabular-nums text-slate-900">{vacationDaysLabel(row.daysAboveMoving)}</p>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className="grid gap-2.5 bg-slate-50/60 p-3 @xl:grid-cols-2 @4xl:hidden">
+            {data.rows.map((row, index) => (
+              <li className={cn("p-3.5", reportCardSurfaceClassName, isLater(index) && !showAll ? "hidden print:block" : null)} key={row.hrId}>
+                <p className="break-words text-phx-md font-bold text-slate-900">{row.displayName}</p>
+                <p className="mt-0.5 break-words text-phx-xs font-medium text-slate-500">{under(row)}</p>
+                <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-phx-sm">
+                  <ReportFact label="Leave year ends">{lastDay(row)}</ReportFact>
+                  <ReportFact label="Days left">{daysLeft(row)}</ReportFact>
+                  <ReportFact label="Manager">{row.managerName ?? "—"}</ReportFact>
+                  <ReportFact label={aboveLabel}>
+                    <span className="font-bold text-slate-900">{vacationDaysLabel(row.daysAboveMoving)}</span>
+                  </ReportFact>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {data.rows.length > LEAVE_YEARS_ENDING_SHOWN_FIRST ? (
+            <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-2.5 sm:px-5 print:hidden">
+              <button
+                aria-expanded={showAll}
+                className={cn(reportQuietActionClassName, "min-h-9 px-3 text-phx-xs sm:min-h-8")}
+                onClick={() => setShowAll((current) => !current)}
+                type="button"
+              >
+                {showAll ? `Show the first ${LEAVE_YEARS_ENDING_SHOWN_FIRST}` : `Show all ${data.rows.length}`}
+                <ChevronDown className={cn("h-3 w-3 transition-transform duration-200", showAll ? "rotate-180" : "")} />
+              </button>
+            </div>
+          ) : null}
+        </>
+      )}
+    </ReportPanel>
+  );
+}
+
 /**
  * The Entitlements tab for a viewer who can see nobody but themselves — every Medical Rep, and any
  * employee without a team. The team report it replaces for them (five population counters, an
@@ -792,6 +945,7 @@ function SelfLeaveBalancePanel({
               <span>of {formatDays(row.annualEntitlementDays)} this leave year</span>
             </div>
             <ReportUsedMeter className="mt-1 h-2" entitlementDays={row.annualEntitlementDays} usedDays={row.annualUsedDays} />
+            <MovedInLeaveLine days={row.annualMovedInDays} />
           </div>
           <div className="mt-5 grid gap-2 sm:grid-cols-2">
             <Link
@@ -881,7 +1035,7 @@ function RequestCard({
   return (
     <div className={cn("flex flex-col p-3.5", reportCardSurfaceClassName)}>
       {/*
-        The name keeps at least 10rem. A long status ("Waiting for Saad Salama approval") used to sit
+        The name keeps at least 10rem. A long status ("Waiting for B-119 approval") used to sit
         beside it at full width and squeeze it to one letter a line on a phone (9 Dec 2026); the badges
         now drop to their own line when they would leave the name less.
       */}
@@ -1228,7 +1382,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
       setAdminMode(null);
       router.refresh();
     } catch (error) {
-      setAdminError(error instanceof Error ? error.message : "Vacation admin update failed.");
+      setAdminError(saveFailureMessage(error, "Vacation admin update failed."));
     } finally {
       setActingId(null);
     }
@@ -1259,7 +1413,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
       }
       router.refresh();
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Resubmit failed.");
+      setActionError(saveFailureMessage(error, "Resubmit failed."));
     } finally {
       setActingId(null);
     }
@@ -1276,7 +1430,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
       if (!response.ok) throw new Error(typeof payload.message === "string" ? payload.message : "Timeline failed.");
       setTimeline(Array.isArray(payload.timeline) ? payload.timeline : []);
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Timeline failed.");
+      setActionError(readFailureMessage(error, "Timeline failed."));
     } finally {
       setTimelineLoading(false);
     }
@@ -1297,7 +1451,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
       router.refresh();
       await openRequestReview(selectedRequest);
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Evidence review failed.");
+      setActionError(saveFailureMessage(error, "Evidence review failed."));
     } finally {
       setActingId(null);
     }
@@ -1433,7 +1587,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                 <Input
                   className="pl-9"
-                  placeholder="Name, HR ID, department..."
+                  placeholder="Name, HR ID, department"
                   value={filters.search}
                   onChange={(event) => updateFilter("search", event.target.value)}
                 />
@@ -1636,6 +1790,8 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
               />
             ) : null}
 
+            {initialData?.leaveYearsEnding ? <LeaveYearsEndingPanel data={initialData.leaveYearsEnding} /> : null}
+
             {/* The register */}
             <ReportPanel
               actions={
@@ -1717,6 +1873,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                           <p className="mt-1 text-phx-xs font-medium tabular-nums text-slate-500">
                             {formatDays(row.annualEntitlementDays)} total / {formatDays(row.annualUsedDays)} used
                           </p>
+                          <MovedInLeaveLine days={row.annualMovedInDays} />
                         </td>
                         <td className={reportTableCellClassName}>
                           <p className="break-words font-semibold text-slate-700">{row.managerName ?? "—"}</p>
@@ -1929,7 +2086,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                       type="button"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      Add Vacation
+                      Add vacation
                     </Button>
                   ) : null}
                   <button
@@ -2008,7 +2165,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                       onClick={submitAdminForm}
                       type="button"
                     >
-                      Create Vacation
+                      Create vacation
                     </Button>
                     <Button
                       className="h-9 border border-slate-200 bg-white text-phx-sm font-bold text-slate-700 hover:bg-slate-50"
@@ -2032,14 +2189,14 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
               <div className="hidden xl:block">
                 <table className="w-full table-fixed border-collapse text-left text-phx-sm">
                   <colgroup>
-                    <col className="w-[15%]" />
+                    <col className="w-[14.3%]" />
+                    <col className="w-[12.5%]" />
+                    <col className="w-[14.5%]" />
                     <col className="w-[11%]" />
-                    <col className="w-[14%]" />
+                    <col className="w-[11.2%]" />
                     <col className="w-[12%]" />
-                    <col className="w-[13%]" />
-                    <col className="w-[12%]" />
-                    <col className="w-[9%]" />
-                    <col className="w-[14%]" />
+                    <col className="w-[11.7%]" />
+                    <col className="w-[12.8%]" />
                   </colgroup>
                   <thead className={reportTableHeadClassName}>
                     <tr>
@@ -2206,7 +2363,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
             </div>
             <div className="flex-1 space-y-3 overflow-y-auto p-4">
               {selectedRequest.overlapWarnings.length > 0 ? (
-                <ReportDrawerSection title="Overlap intelligence" tone="warning">
+                <ReportDrawerSection title="Leave overlap" tone="warning">
                   <div className="mt-2 space-y-1.5">
                     {selectedRequest.overlapWarnings.map((warning) => (
                       <p className="break-words text-phx-sm font-semibold text-amber-900" key={`${warning.code}-${warning.relatedRequestIds.join("-")}`}>{warning.message}</p>
@@ -2258,7 +2415,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
 
               <ReportDrawerSection title="Approval timeline">
                 {timelineLoading ? (
-                  <p className="mt-3 text-sm font-semibold text-slate-500">Loading timeline...</p>
+                  <LoadingLine className="mt-3 text-sm font-semibold text-slate-500">Loading timeline…</LoadingLine>
                 ) : (
                   <div className="mt-3 space-y-3">
                     {timeline.map((event) => (

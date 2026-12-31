@@ -23,12 +23,12 @@
 // identifies the issue… if he cannot, he loop it to me").
 //
 // AND IT HANDS OVER AS LITTLE AS IT CAN (owner, 6 Dec 2026: "when I was testing every question, it was looping
-// it to Omar Gawish… I want at the narrowest scale that it loops it to me"). What a person writes after
+// it to the owner… I want at the narrowest scale that it loops it to me"). What a person writes after
 // "Something else" or after "Still not working" is their question in their own words, the same kind of message
 // as the first one, so it is labelled like the first one (`SUPPORT_LABELLED_DETAILS`) and answered when the
 // label is sure and leads to an answer — never the answer that was just sent and did not work. A question the
 // bot has no page for shows the menu once before it is handed over. What stays unread is what was asked FOR
-// the owner: a customer's details for a place the bot cannot place, and "I want Omar Gawish".
+// the owner: a customer's details for a place the bot cannot place, and "I want the owner".
 //
 // PHASE 2 — EVERYTHING ELSE EMPLOYEES ASK. "Something else" opens a menu of what the bot answers by itself
 // (signing in, leave, a request's status, the payslip page, a guide page) and of the two questions that are
@@ -363,7 +363,7 @@ function guide(state: CoachState, key: SupportWordingKey, buttons: CoachButton[]
   };
 }
 
-/** A fixed answer to an everyday question, with "That solved it / Still not working / Talk to Omar Gawish". */
+/** A fixed answer to an everyday question, with "That solved it / Still not working / Talk to the owner". */
 function answer(state: CoachState, service: SupportService, reply: CoachReply, buttons: CoachButton[] = AFTER, lastPage: string | null = null): CoachOutcome {
   return {
     effect: null,
@@ -483,7 +483,7 @@ function stuckReason(state: CoachState): SupportHandoverReason {
  * saved answer. Each is the person's own question in their own words, so the label step reads it and the bot
  * answers it when it can (owner, 6 Dec 2026). Every other ask stays the owner's, unread: the customer's details
  * for a place the bot cannot place (the no-sign, no-timetable, name-not-on-board and no-sign-building asks),
- * and "I want Omar Gawish" — which says who, not what.
+ * and "I want the owner" — which says who, not what.
  */
 export const SUPPORT_LABELLED_DETAILS: readonly SupportHandoverReason[] = ["other_topic", "validation_other", "still_stuck", "saved_answer_not_enough", "cannot_sign_in"];
 
@@ -644,7 +644,7 @@ function said(state: CoachState, understanding: SupportUnderstanding | null): Co
     case "greeting":
       return mainMenu({ ...heard, heard: state.heard }, "welcome");
     case "talk_to_owner":
-      // "I want Omar" says who, not what: ask once what it is about, unless they already said.
+      // "I want the owner" says who, not what: ask once what it is about, unless they already said.
       return state.heard ? handover(heard, "asked_for_owner") : askForDetails({ ...heard, heard: false }, "owner_ask", "asked_for_owner");
     case "validation_again":
       return understanding.reason ? reasonGuide(heard, understanding.reason) : validationItem(heard, "again");

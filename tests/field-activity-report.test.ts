@@ -338,8 +338,10 @@ export async function runFieldActivityReportTests() {
     const wide = resolvePeriod("2026-01-01", "2026-12-31");
     assert.ok(!wide.ok && wide.reason.includes(String(MAX_PERIOD_DAYS)), "and the refusal names the cap");
     const week = defaultPeriod("2026-09-28");
-    assert.equal(week.fromIso, "2026-09-20", "the page opens on the last full week, Sunday first");
-    assert.equal(week.toIso, "2026-09-26", "six days later");
+    assert.equal(week.fromIso, "2026-09-19", "the page opens on the last full field week, Saturday first");
+    assert.equal(week.toIso, "2026-09-25", "six days later, the Friday");
+    assert.deepEqual(defaultPeriod("2026-12-23"), { fromIso: "2026-12-12", toIso: "2026-12-18" }, "a Wednesday: the Saturday of that week is in, the next Saturday is not");
+    assert.deepEqual(defaultPeriod("2026-12-19"), { fromIso: "2026-12-12", toIso: "2026-12-18" }, "on a Saturday the week that ended yesterday");
   }
 
   // ── 🔴 THE MEDICAL REP IS NOT IN THIS MODULE (CRM golden rule #1 — his app is blind) ─────────

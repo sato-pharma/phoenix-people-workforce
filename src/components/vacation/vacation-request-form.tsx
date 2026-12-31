@@ -31,11 +31,16 @@ import { addDaysToDateOnly, parseDateOnly, toDateOnlyString } from "@/lib/date-o
 import {
   availableBalanceAfterPending,
   calculateVacationDurationDays,
+  EMERGENCY_CUTOFF_HOUR,
+  EMERGENCY_CUTOFF_LABEL,
   getAnnualVacationMinimumStartDate,
   getVacationPolicyWarnings,
   getVacationPolicyToday,
+  LATE_TODAY_WITH_LATER_DAYS,
+  lateTodayWithLaterDays,
   vacationUnpaidReasonLabel,
 } from "@/lib/vacation/calculations";
+import { movedInLeaveLabel } from "@/lib/vacation/report-display";
 import type {
   VacationBalanceSnapshot,
   VacationDayPart,
@@ -52,6 +57,7 @@ import {
   phxLabelTextClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 /* ═══════════════════════════════════════════════════════════════════ */
@@ -224,7 +230,7 @@ function useOfflineQueue(onReplay: (payload: QueuedVacationPayload) => Promise<v
           await deleteQueuedVacationSubmission(item.id);
           setQueue((current) => current.filter((q) => q.id !== item.id));
         } catch (error) {
-          const failed = { ...item, lastSyncError: error instanceof Error ? error.message : "Replay failed.", retryCount: item.retryCount + 1 };
+          const failed = { ...item, lastSyncError: saveFailureMessage(error, "Replay failed."), retryCount: item.retryCount + 1 };
           await putQueuedVacationSubmission(failed).catch(() => undefined);
           setQueue((current) => current.map((q) => q.id === item.id ? failed : q));
           break; // Stop on first failure — will retry next online event
@@ -462,6 +468,7 @@ function VacationBalanceCard({
 }) {
   const isFirstSixMonthsLock = balance?.unpaidReason === "first_six_months";
   const headlineLabel = isFirstSixMonthsLock ? "Accrued balance" : "Available balance";
+  const movedInLabel = movedInLeaveLabel(balance?.movedInDays);
   // The headline counts leave the employee has already taken but nobody has decided yet. Without
   // this, someone who books a week and is still waiting on an approver sees an untouched balance
   // and books it again — the number only moved on approval, which can be weeks later.
@@ -481,7 +488,7 @@ function VacationBalanceCard({
     <div className="border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-phx-2xs font-bold uppercase tracking-[0.10em] text-slate-400">
+          <p className="text-phx-2xs font-bold uppercase tracking-[0.10em] text-slate-500">
             {headlineLabel}
           </p>
           <p className="mt-1.5 text-[1.75rem] font-extrabold leading-none tracking-[-0.04em] text-slate-900">
@@ -496,6 +503,8 @@ function VacationBalanceCard({
       <p className="mt-2 text-phx-sm font-medium leading-5 text-slate-500">{description}</p>
 
       <BalanceUsageBar balance={balance} pendingPaidDays={pendingPaidDays} />
+
+      {movedInLabel ? <p className="mt-1.5 text-phx-sm font-medium leading-5 text-slate-500">{movedInLabel}</p> : null}
 
       {pendingPaidDays > 0 ? (
         <p className="mt-2 text-phx-sm font-semibold leading-5 text-amber-700">
@@ -527,7 +536,7 @@ function VacationSummaryPerson({
 }) {
   return (
     <div className="border border-slate-100 bg-slate-50/50 px-3 py-3">
-      <p className="text-phx-2xs font-bold uppercase tracking-[0.10em] text-slate-400">
+      <p className="text-phx-2xs font-bold uppercase tracking-[0.10em] text-slate-500">
         {label}
       </p>
       <p className="mt-1 break-words text-phx-md font-semibold leading-5 text-slate-900">
@@ -762,7 +771,7 @@ function VacationDatePicker({
             </SearchableSelect>
           </div>
 
-          <div className="mt-2 grid grid-cols-7 gap-0.5 text-center text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">
+          <div className="mt-2 grid grid-cols-7 gap-0.5 text-center text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
               <span className={day === "Fri" ? "text-rose-500" : ""} key={day}>{day}</span>
             ))}
@@ -813,7 +822,7 @@ function VacationDatePicker({
               );
             })}
           </div>
-          <p className="mt-2 text-phx-xs font-medium leading-4 text-slate-400">
+          <p className="mt-2 text-phx-xs font-medium leading-4 text-slate-500">
             Fridays in red. Grey dates outside current vacation policy.
           </p>
         </div>
@@ -842,8 +851,8 @@ const applicationPolicyItems = [
     tone: "yellow",
   },
   {
-    example: "Example: a full-day Emergency request submitted at 9:30 AM can remain paid if balance and eligibility allow it. The same request submitted at 10:15 AM is submitted as unpaid for review. PM-only Emergency can be submitted later.",
-    rule: "Emergency requests must be for today only. Full-day and AM-only Emergency should be submitted before 10:00 AM Cairo time. PM-only Emergency can be submitted later.",
+    example: `Example: a full-day Emergency request submitted at ${EMERGENCY_CUTOFF_HOUR - 1}:30 AM can remain paid if balance and eligibility allow it. The same request submitted at ${EMERGENCY_CUTOFF_HOUR}:15 AM is unpaid, and stays unpaid after it is approved. PM-only Emergency can be submitted later.`,
+    rule: `Emergency requests must be for today only. Full-day and AM-only Emergency must be submitted before ${EMERGENCY_CUTOFF_LABEL} Cairo time; from then on the day is unpaid. PM-only Emergency can be submitted later.`,
     situation: "Use this when the employee needs same-day leave.",
     title: "Emergency same-day rule",
     tone: "red",
@@ -960,7 +969,7 @@ function VacationPolicyPanel() {
                   <p className="mt-1 text-phx-sm font-medium leading-5 text-slate-700">{item.rule}</p>
                   <div className="mt-2 grid gap-1.5 lg:grid-cols-2">
                     <div className="border border-slate-100 bg-slate-50 px-2.5 py-2">
-                      <p className="text-phx-2xs font-bold uppercase tracking-[0.10em] text-slate-400">Situation</p>
+                      <p className="text-phx-2xs font-bold uppercase tracking-[0.10em] text-slate-500">Situation</p>
                       <p className="mt-0.5 text-phx-xs font-medium leading-4 text-slate-600">{item.situation}</p>
                     </div>
                     <div className={cn("border px-2.5 py-2", toneClasses[item.tone].card)}>
@@ -1008,7 +1017,7 @@ function NationalEgyptianVacationPanel() {
         })
         .catch((loadError) => {
           if (controller.signal.aborted) return;
-          setError(loadError instanceof Error ? loadError.message : "Unable to load Egyptian national holidays.");
+          setError(readFailureMessage(loadError, "Unable to load Egyptian national holidays."));
           setData(null);
         })
         .finally(() => {
@@ -1172,15 +1181,15 @@ function NationalEgyptianVacationPanel() {
                   ) : null}
                   <div className="mt-2 grid grid-cols-3 gap-2">
                     <div>
-                      <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Start</p>
+                      <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">Start</p>
                       <p className="mt-0.5 text-phx-sm font-medium text-slate-700">{formatHolidayDate(holiday.startDate)}</p>
                     </div>
                     <div>
-                      <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">End</p>
+                      <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">End</p>
                       <p className="mt-0.5 text-phx-sm font-medium text-slate-700">{formatHolidayDate(holiday.endDate ?? holiday.startDate)}</p>
                     </div>
                     <div>
-                      <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Duration</p>
+                      <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">Duration</p>
                       <Badge className="mt-0.5 w-fit border border-emerald-200 bg-emerald-50 text-emerald-700">
                         {formatDays(holiday.durationDays)}
                       </Badge>
@@ -1340,6 +1349,7 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
     setSickDocuments((current) => current.filter((_, position) => position !== index));
   }
 
+  const weeklyOffPolicy = initialData?.weeklyOffPolicy;
   const durationPreview = useMemo(() => {
     try {
       return {
@@ -1347,22 +1357,30 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
           dayPart,
           endDate,
           startDate,
-          weeklyOffPolicy: initialData?.weeklyOffPolicy,
+          weeklyOffPolicy,
         }),
         error: null,
       };
     } catch (previewError) {
       return {
         days: 0,
-        error: previewError instanceof Error ? previewError.message : "Invalid vacation dates.",
+        error: readFailureMessage(previewError, "Invalid vacation dates."),
       };
     }
-  }, [dayPart, endDate, initialData?.weeklyOffPolicy, startDate]);
+  }, [dayPart, endDate, startDate, weeklyOffPolicy]);
 
-  const policyWarnings = useMemo(
-    () => getVacationPolicyWarnings({ dayPart, endDate, startDate, vacationType }),
-    [dayPart, endDate, startDate, vacationType],
-  );
+  // An Annual request for today alone is filed as Emergency (resolveSubmittedVacationType), so it is warned as
+  // one: judged as Annual it said nothing, and the person learned the day was unpaid after sending it. Not kept
+  // between renders, because it depends on the hour: a form opened at 10:50 must not still say so at 11:05.
+  const today = getVacationPolicyToday();
+  const policyWarnings = getVacationPolicyWarnings({
+    dayPart,
+    endDate,
+    startDate,
+    vacationType: vacationType === "annual" && startDate === today && endDate === today ? "emergency" : vacationType,
+  });
+  // A request the service refuses is said here first, and not sent.
+  const datesError = durationPreview.error ?? (lateTodayWithLaterDays({ dayPart, endDate, startDate, vacationType }) ? LATE_TODAY_WITH_LATER_DAYS : null);
 
   function buildFormData(storagePaths: { sick?: string[] | null; compensatory?: string | null } = {}) {
     const formData = new FormData();
@@ -1490,7 +1508,7 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
         router.refresh();
       }, 1200);
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Vacation request failed.");
+      setError(saveFailureMessage(submitError, "Vacation request failed."));
     } finally {
       setSubmitting(false);
     }
@@ -1519,7 +1537,7 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
     !initialData ||
     !initialData.balance ||
     submitting ||
-    Boolean(durationPreview.error) ||
+    Boolean(datesError) ||
     (isSick && sickDocuments.length === 0) ||
     (isOther && !otherReason.trim()) ||
     (isCompensatory && (
@@ -1598,7 +1616,7 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
           <div className="flex items-center gap-2 border border-amber-200 bg-amber-50 px-3 py-2.5 text-phx-md font-bold text-amber-800">
             <WifiOff className="h-4 w-4 shrink-0 text-amber-600" />
             <span>
-              You are offline. Annual, emergency, and other requests are saved in this browser and sent automatically when you reconnect. Evidence requests require online upload.
+              You are offline. Annual, emergency, and other requests are saved in this browser and sent automatically when you reconnect. Leave for today counts from the hour it is sent, not the hour it was saved. Evidence requests require online upload.
               {queueLength > 0 ? ` (${queueLength} queued)` : ""}
             </span>
           </div>
@@ -1608,7 +1626,7 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
         {submitSuccess ? (
           <div className="flex items-center gap-2.5 border border-emerald-200 bg-emerald-50 px-4 py-3 text-phx-md font-bold text-emerald-800 animate-in fade-in duration-300">
             <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-            <span>{isOnline ? "Request submitted successfully. Redirecting..." : "Request queued in this browser. It will retry when you are back online."}</span>
+            <span>{isOnline ? "Request sent. Opening your requests…" : "Request queued in this browser. It will retry when you are back online."}</span>
           </div>
         ) : null}
 
@@ -1725,8 +1743,8 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
                   </div>
                 </div>
 
-                {/* Day part */}
-                <div className="space-y-1.5">
+                {/* Day part: a row of its own, so the first and the last day stand side by side. */}
+                <div className="space-y-1.5 sm:col-span-2">
                   <span className={phxLabelTextClassName}>Day part</span>
                   <ChoiceGroup
                     aria-label="Day part"
@@ -1781,7 +1799,7 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
                       </Badge>
                     ) : null}
                   </div>
-                  {durationPreview.error ? <p className="mt-2 text-phx-sm font-semibold text-rose-700">{durationPreview.error}</p> : null}
+                  {datesError ? <p className="mt-2 text-phx-sm font-semibold text-rose-700">{datesError}</p> : null}
                   {policyWarnings.length > 0 ? (
                     <div className="mt-2 border border-amber-200 bg-amber-50 px-2.5 py-2 text-phx-xs font-bold leading-4 text-amber-800">
                       {policyWarnings.map((warning) => (
@@ -1959,7 +1977,7 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
                 ) : null}
                 {/* Optional employee note */}
                 <label className="space-y-1.5 sm:col-span-2">
-                  <span className={phxLabelTextClassName}>Note <span className="font-medium normal-case tracking-normal text-slate-400">(optional)</span></span>
+                  <span className={phxLabelTextClassName}>Note <span className="font-medium normal-case tracking-normal text-slate-500">(optional)</span></span>
                   <textarea
                     className={cn(phxTextareaClassName, "min-h-16")}
                     maxLength={500}
@@ -1968,7 +1986,7 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
                     onChange={(event) => setEmployeeNote(event.target.value)}
                   />
                   {employeeNote.length > 0 && (
-                    <p className="text-phx-xs font-medium text-slate-400">{employeeNote.length}/500</p>
+                    <p className="text-phx-xs font-medium text-slate-500">{employeeNote.length}/500</p>
                   )}
                 </label>
               </div>
@@ -1994,9 +2012,9 @@ function VacationRequestFormInner({ initialData, initialError, showHero = true }
                   {submitSuccess
                     ? "Submitted"
                     : submitting
-                      ? "Submitting..."
+                      ? "Submitting…"
                       : !isOnline
-                        ? "Queue Request"
+                        ? "Queue request"
                         : "Submit Request"}
                 </button>
               </div>

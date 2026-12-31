@@ -19,8 +19,11 @@
  * (`vacantVisitPlaceError`, and the database's `phoenix_crm_manager_visits_vacant_place`). It binds the
  * visit only — adding a customer to Manager's own list stays as it was (his choice, the same day).
  *
- * 🔴 VACANT IS READ OFF THE CUSTOMER'S OWN TERRITORY, WHICHEVER LIST HE CAME FROM — a rep customer's seat,
- * and a Manager's-own-list customer's `area_seat_id`. The own list used to be flatly "not vacant", so the
+ * 🔴 A MANAGER NAMED IN `SINGLE_VISIT_LOCATION_REQUIRED_HR_IDS` LOGS NONE WITHOUT A CAPTURED LOCATION, and his
+ * address is optional everywhere (owner, 28 Dec 2026).
+ *
+ * 🔴 VACANT IS READ OFF WHERE THE CUSTOMER IS FILED, WHICHEVER LIST HE CAME FROM — a rep customer's seat, and
+ * the whole area of a Manager's-own-list customer's `area_seat_id` (`isVacantOwnListArea`). The own list used to be flatly "not vacant", so the
  * area screen demanded an address for a customer the form then never asked one for (owner, 2026-10-20).
  *
  * 🔴 THESE VISITS COUNT IN HIS OWN REPORT AND NOWHERE ELSE. `phoenix_crm_manager_visits` is a table of its
@@ -37,12 +40,13 @@ import { personKey } from "@/lib/phoenix-crm/scope";
 import { testModeFor, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { dedupeIds, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { customerKindText } from "@/lib/phoenix-crm/speciality-list";
-import { holdsPlannedDoctors, joinPeopleNames, MANAGER_CUSTOMER_ADDRESS_MAX, managerSeniorPeople, vacantVisitPlaceError, visitPlaceText, type ManagerPlanWriter } from "@/lib/phoenix-crm/manager-plan-rules";
+import { holdsPlannedDoctors, isClientRefCollision, joinPeopleNames, MANAGER_CUSTOMER_ADDRESS_MAX, managerSeniorPeople, SINGLE_VISIT_LOCATION_NEEDED, singleVisitLocationRequired, vacantVisitPlaceError, visitPlaceText, type ManagerPlanWriter } from "@/lib/phoenix-crm/manager-plan-rules";
 import { managerVisitDetailEditable, parseManagerVisitDetail } from "@/lib/phoenix-crm/manager-visit-detail-rules";
 import { assertManagerPlanWriter } from "@/lib/phoenix-crm/server/manager-plan-reach";
 import { managerWriterReach } from "@/lib/phoenix-crm/server/manager-plan-writers";
 import {
   areaChoiceSeatOf,
+  isVacantOwnListArea,
   isVacantTerritory,
   loadManagerCustomerRow,
   loadManagerCustomers,
@@ -58,6 +62,7 @@ import { loadManagerSlotCustomers, loadManagerSlotRows, MANAGER_PLAN_COLUMNS, ma
 import { lineProductsByFamily } from "@/lib/phoenix-crm/server/products";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { loadManagerVisitCompanionIds } from "@/lib/phoenix-crm/server/visit-companions";
+import { assertLoggedFromPhoneOrTablet } from "@/lib/phoenix-crm/server/visit-device";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
@@ -228,8 +233,8 @@ export type ManagerTodayCustomer = {
    */
   withSenior: string | null;
   /**
-   * Everyone that half-day goes with, the first person first (owner, 2026-11-17: Mohamed Eleiwa with Hany Saad and Ali
-   * Mohamed) — the form starts with them ticked under "Who went with you". Empty off such a half-day.
+   * Everyone that half-day goes with, the first person first (owner, 2026-11-17: PD-0012 with PD-0001 and Ali
+   * PD-0012) — the form starts with them ticked under "Who went with you". Empty off such a half-day.
    */
   withSeniorHrIds: string[];
   /** Once logged: everyone who went with him, by name and title (owner, 2026-10-27). Empty when he went alone. */
@@ -258,6 +263,8 @@ export type ManagerTodayView = {
   singleVisitLimit: SingleVisitAllowance | null;
   /** Who he may say went with him — the people above him and his line's product side, each by title. */
   companionOffers: ManagerCompanionOffer[];
+  /** This manager's every single visit needs a captured location, and the address is optional (`singleVisitLocationRequired`). */
+  locationRequired: boolean;
   /**
    * Whose phone holds a visit he logs when the signal drops, or null when none may: a test login or the off switch
    * (owner, 24 Nov 2026: "never any visit to be lost from either a rep or from the manager").
@@ -355,7 +362,7 @@ export async function loadManagerToday(viewer: PhoenixCrmViewer, raw: { test: un
     const own = managerCustomerId ? ownById.get(managerCustomerId) : undefined;
     const seatId = customerId ? (repCustomers.get(customerId)?.seatId ?? null) : (own?.areaSeatId ?? null);
     return {
-      vacant: seatId !== null && isVacantTerritory(viewer.org.seats.get(seatId)),
+      vacant: customerId ? isVacantTerritory(viewer.org.seats.get(seatId ?? "")) : isVacantOwnListArea(reach, viewer.org.seats.get(seatId ?? "")),
       seatId,
       // The AREA's own seat, not the rep's: the form's area drop-list lists one seat per area.
       areaSeatId: areaChoiceSeatOf(reach, seatId),
@@ -427,11 +434,12 @@ export async function loadManagerToday(viewer: PhoenixCrmViewer, raw: { test: un
     plannedAreas,
     ownList: ownList
       .filter((customer) => customer.status === "active")
-      .map((customer) => ({ ...customer, vacant: isVacantTerritory(viewer.org.seats.get(customer.areaSeatId ?? "")) })),
+      .map((customer) => ({ ...customer, vacant: isVacantOwnListArea(reach, viewer.org.seats.get(customer.areaSeatId ?? "")) })),
     areas: managerAreaChoices(reach, names),
     products,
     singleVisitLimit,
     companionOffers,
+    locationRequired: singleVisitLocationRequired(viewer.hrId),
     visitQueueOwnerHrId: !isTest && viewer.config.settings.visitResendEnabled ? viewer.hrId : null,
     heldVisitsOwnerHrId: isTest ? null : viewer.hrId,
   };
@@ -478,6 +486,25 @@ export async function plannedSingleVisitSlotFor(viewer: PhoenixCrmViewer, custom
 }
 
 /**
+ * 🔴 A SAVE CUT OFF BETWEEN THE VISIT AND WHO WENT ON IT IS COMPLETED BY ITS RETRY. The retry finds the visit by its
+ * client reference and is answered "duplicate"; until 8 Dec 2026 it wrote nothing more, so the visit stayed credited
+ * to the manager alone. Who went with him is written only where the visit holds NOBODY yet — a retry of a whole save
+ * adds nothing, and never a second copy. Answers whether it wrote them.
+ */
+export async function writeCompanionsLeftOut(visitId: string, companions: ReadonlyArray<Pick<ManagerCompanionOffer, "hrId" | "side">>): Promise<boolean> {
+  if (!visitId || companions.length === 0) return false;
+  const { data: held, error: readError } = await getSupabaseAdmin().from("phoenix_crm_visit_companions").select("hr_id").eq("manager_visit_id", visitId).limit(1);
+  if (readError) throw readError;
+  if ((held ?? []).length > 0) return false;
+  const { error } = await getSupabaseAdmin()
+    .from("phoenix_crm_visit_companions")
+    .insert(companions.map((companion, position) => ({ manager_visit_id: visitId, hr_id: companion.hrId, side: companion.side, position })));
+  // Another retry wrote them in the same moment (one person once per visit): they are there, which is all this asks.
+  if (error && (error as { code?: unknown }).code !== "23505") throw error;
+  return !error;
+}
+
+/**
  * POST: one single visit he logs himself, on the visit day. Planned when it names a single-visit half-day
  * of today that holds the customer; unplanned otherwise — a customer of his district's rep lists or of his
  * own list. One visit per customer and day: a second save answers that it is already logged.
@@ -486,6 +513,7 @@ export async function logManagerVisit(viewer: PhoenixCrmViewer, raw: unknown): P
   const writer = assertManagerPlanWriter(viewer);
   const body = record(raw);
   const isTest = testModeFor(viewer, body.test);
+  await assertLoggedFromPhoneOrTablet(viewer, body);
   const clientRef = typeof body.clientRef === "string" ? body.clientRef.trim() : "";
   if (clientRef.length < 8 || clientRef.length > 100) throw validationError("This visit could not be read. Reload the page.");
   const customerId = textOrNull(body.customerId);
@@ -535,7 +563,7 @@ export async function logManagerVisit(viewer: PhoenixCrmViewer, raw: unknown): P
     // then never offered him (owner, 2026-10-20).
     customerSeatId = own.areaSeatId;
     customerLineCode = customerSeatId ? (viewer.org.seats.get(customerSeatId)?.lineCode ?? null) : null;
-    vacant = customerSeatId !== null && isVacantTerritory(viewer.org.seats.get(customerSeatId));
+    vacant = isVacantOwnListArea(reach, viewer.org.seats.get(customerSeatId ?? ""));
   }
 
   // Planned: a single-visit or with-my-manager half-day of TODAY that holds this customer.
@@ -574,7 +602,8 @@ export async function logManagerVisit(viewer: PhoenixCrmViewer, raw: unknown): P
   // address he typed, the area and brick he chose, and the location he captured. All of it optional, EXCEPT
   // in a vacant area, where the address or the capture is required — one or the other, never neither
   // (owner, 2026-10-19). What he sent is what is stored: the capture only fills what he left empty.
-  const orTyped = vacant ? "or type the address" : "or log the visit without it";
+  const locationRequired = singleVisitLocationRequired(viewer.hrId);
+  const orTyped = locationRequired ? "standing at the customer" : vacant ? "or type the address" : "or log the visit without it";
   let address: string | null = null;
   if (body.address !== undefined && body.address !== null) {
     if (typeof body.address !== "string") throw validationError("The address could not be read.");
@@ -605,6 +634,7 @@ export async function logManagerVisit(viewer: PhoenixCrmViewer, raw: unknown): P
     brick_id: chosen.brickId ?? located?.brickId ?? null,
     brick_name: chosen.brickName ?? located?.brickName ?? null,
   };
+  if (locationRequired && pin.lat === undefined) throw validationError(SINGLE_VISIT_LOCATION_NEEDED);
   const placeError = vacantVisitPlaceError({ vacant, address, captured: pin.lat !== undefined });
   if (placeError) throw validationError(placeError);
 
@@ -630,6 +660,9 @@ export async function logManagerVisit(viewer: PhoenixCrmViewer, raw: unknown): P
       ...place,
       client_ref: clientRef,
       entered_by_hr_id: viewer.hrId,
+      // "Who went with you" was answered, even as nobody: a visit he made alone on a With my manager half-day is
+      // never read back as a visit with the managers he had planned (`loadManagerOwnVisitDetails`).
+      companions_answered: Array.isArray(body.companionHrIds),
       is_test: isTest,
     })
     .select("id")
@@ -638,10 +671,13 @@ export async function logManagerVisit(viewer: PhoenixCrmViewer, raw: unknown): P
     if ((error as { code?: unknown }).code === "23505") {
       // The same save sent twice (its client ref) answers as saved; a second visit to the customer today is refused.
       const again = await fetchAllRowsKeyset<Row>(
-        () => getSupabaseAdmin().from("phoenix_crm_manager_visits").select("id").eq("client_ref", clientRef),
+        // HIS row only: another person's visit under the same client ref (a restored or copied install) is not his save.
+        () => getSupabaseAdmin().from("phoenix_crm_manager_visits").select("id").eq("client_ref", clientRef).eq("manager_hr_id", viewer.hrId).eq("is_test", isTest),
         { cursorColumn: "id", cursorOf: (row) => String(row.id) },
       );
+      if (again.length === 0 && isClientRefCollision(error)) throw conflictError("This visit could not be saved. Reload the page and log it again.");
       if (again.length === 0) throw conflictError("You already logged a visit to this customer today.");
+      await writeCompanionsLeftOut(String(again[0]!.id ?? ""), companions);
     } else {
       throw error;
     }

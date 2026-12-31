@@ -52,6 +52,10 @@ import {
   skillsSurveyYearsNotFilled,
   type SkillsSurveyTab,
 } from "@/lib/coaching/skills-survey/vocabulary";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
+import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 import {
@@ -90,12 +94,12 @@ function useSettingsSave() {
           method: "PUT",
         });
         const data = (await response.json().catch(() => ({}))) as { error?: string };
-        if (!response.ok) throw new Error(data.error ?? "The settings could not be saved.");
+        if (!response.ok) throw new Error(replyMessage(data, "The settings could not be saved."));
         setMessage("Saved. The ranking and the analysis now use it.");
         router.refresh();
         return true;
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The settings could not be saved.");
+        setError(saveFailureMessage(cause, "The settings could not be saved."));
         return false;
       } finally {
         setSaving(false);
@@ -252,6 +256,8 @@ function TeamTable({ data, memberHrefBase }: { data: SkillsSurveyWorkspaceData; 
   );
 }
 
+const SURVEYS_PAGE_SIZE = 25;
+
 function SurveysTable({
   entries,
   memberHrefBase,
@@ -269,9 +275,10 @@ function SurveysTable({
   const href = (entry: SkillsSurveyEntry) =>
     `${memberHrefBase}/${encodeURIComponent(entry.memberHrId)}?quarter=${quarterKey}`;
   const average = (entry: SkillsSurveyEntry) => capabilityAverage(entry.scores);
+  const [paged, markTop] = usePagedList(sorted, SURVEYS_PAGE_SIZE, quarterKey);
 
   return (
-    <div className="@container min-w-0">
+    <div className="@container min-w-0 scroll-mt-28" ref={markTop}>
       <table className="hidden w-full table-fixed border-collapse text-xs @min-[1080px]:table">
         <colgroup>
           <col className="w-[10%]" />
@@ -298,7 +305,7 @@ function SurveysTable({
           </tr>
         </thead>
         <tbody>
-          {sorted.map((entry) => (
+          {paged.rows.map((entry) => (
             <tr className={surveyBodyRow} key={entry.id}>
               <td className={cn(surveyBodyCell, "tabular-nums text-slate-700")}>{formatSurveyDate(entry.surveyDate)}</td>
               <td className={cn(surveyBodyCell, "text-slate-700")}>{entry.districtName ?? "-"}</td>
@@ -345,7 +352,7 @@ function SurveysTable({
           </tr>
         </thead>
         <tbody>
-          {sorted.map((entry) => (
+          {paged.rows.map((entry) => (
             <tr className={surveyBodyRow} key={entry.id}>
               <td className={surveyBodyCell}>
                 <p className="font-bold text-slate-900">{entry.memberName}</p>
@@ -373,7 +380,7 @@ function SurveysTable({
       </table>
 
       <ul className="space-y-2 @min-[700px]:hidden">
-        {sorted.map((entry) => (
+        {paged.rows.map((entry) => (
           <li className="border border-slate-200 bg-white p-3 text-xs" key={entry.id}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -403,6 +410,7 @@ function SurveysTable({
           </li>
         ))}
       </ul>
+      <PaginationControls {...paged.controls} />
     </div>
   );
 }
@@ -722,7 +730,7 @@ function Figure({ label, children, note }: { label: string; children: ReactNode;
     <div className="min-w-0 border border-slate-200 bg-white px-4 py-3">
       <p className="text-phx-2xs font-black uppercase tracking-[0.18em] text-slate-500">{label}</p>
       <div className="mt-1 text-2xl font-black tabular-nums text-slate-900">{children}</div>
-      {note ? <p className="mt-1 text-xs leading-relaxed text-slate-400">{note}</p> : null}
+      {note ? <p className="mt-1 text-xs leading-relaxed text-slate-500">{note}</p> : null}
     </div>
   );
 }
@@ -764,7 +772,7 @@ function TargetFigure({ data }: { data: SkillsSurveyWorkspaceData }) {
           {saving ? "Saving" : "Save"}
         </button>
       </div>
-      <p className="mt-1 text-xs leading-relaxed text-slate-400">{labels.targetScoreNote}</p>
+      <p className="mt-1 text-xs leading-relaxed text-slate-500">{labels.targetScoreNote}</p>
       {error ? <FormError className="mt-2">{error}</FormError> : null}
       {message && !error ? <p className="mt-2 text-xs font-bold text-emerald-700">{message}</p> : null}
     </div>
@@ -804,11 +812,11 @@ function GroupAverages({
         <li className="border border-slate-200 bg-white text-xs" key={row.label}>
           <div className="flex flex-col gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2.5 @min-[560px]:flex-row @min-[560px]:items-center @min-[560px]:justify-between">
             <div className="min-w-0">
-              <p className="text-phx-2xs font-bold uppercase text-slate-400">{groupLabel}</p>
+              <p className="text-phx-2xs font-bold uppercase text-slate-500">{groupLabel}</p>
               <p className="break-words text-sm font-black text-slate-900">
                 {row.label}
                 {bandNote && row.from !== undefined && row.to !== undefined ? (
-                  <span className="ml-2 text-xs font-bold text-slate-400">
+                  <span className="ml-2 text-xs font-bold text-slate-500">
                     {row.from} to {row.to} years
                   </span>
                 ) : null}
@@ -816,11 +824,11 @@ function GroupAverages({
             </div>
             <dl className="flex shrink-0 gap-6">
               <div>
-                <dt className="text-phx-2xs font-bold uppercase text-slate-400">{labels.teamMembers}</dt>
+                <dt className="text-phx-2xs font-bold uppercase text-slate-500">{labels.teamMembers}</dt>
                 <dd className="text-sm font-black tabular-nums text-slate-900">{row.teamMembers}</dd>
               </div>
               <div>
-                <dt className="text-phx-2xs font-bold uppercase text-slate-400">{labels.overallAverage}</dt>
+                <dt className="text-phx-2xs font-bold uppercase text-slate-500">{labels.overallAverage}</dt>
                 <dd className="text-sm font-black text-slate-900">
                   <Score value={row.overallAverage} />
                 </dd>
@@ -1114,7 +1122,7 @@ function SkillsEditor({ data }: { data: SkillsSurveyWorkspaceData }) {
             }
             label={
               <span className="break-words">
-                <span className="tabular-nums text-slate-400">{String(index + 1).padStart(2, "0")}</span>{" "}
+                <span className="tabular-nums text-slate-500">{String(index + 1).padStart(2, "0")}</span>{" "}
                 {draft.name || "New skill"}
               </span>
             }
@@ -1228,8 +1236,8 @@ function SkillsTab({ data }: { data: SkillsSurveyWorkspaceData }) {
             {skills.map((skill, index) => (
               <li className="border border-slate-200 bg-white p-3 text-xs" key={skill.key}>
                 <p className="text-sm font-black text-slate-900">
-                  <span className="tabular-nums text-slate-400">{index + 1}.</span> {skill.name}
-                  {!skill.isActive ? <span className="ml-1 text-xs font-bold text-slate-400">(turned off)</span> : null}
+                  <span className="tabular-nums text-slate-500">{index + 1}.</span> {skill.name}
+                  {!skill.isActive ? <span className="ml-1 text-xs font-bold text-slate-500">(turned off)</span> : null}
                 </p>
                 <p className="mt-1 leading-relaxed text-slate-700">{skill.goodLooksLike}</p>
               </li>
@@ -1277,7 +1285,7 @@ export function SkillsSurveyWorkspace({
               <button
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative px-3 py-3 text-center text-phx-xs font-black uppercase tracking-wide transition sm:px-6",
+                  "relative px-1 py-3 text-center text-phx-xs font-black uppercase tracking-wide transition sm:px-6",
                   active ? "bg-orange-50 text-slate-900" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800",
                 )}
                 key={key}

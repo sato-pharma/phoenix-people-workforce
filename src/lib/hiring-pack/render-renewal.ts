@@ -207,7 +207,8 @@ export function buildRenewalValues(
     // would read as a pay change nobody agreed.
     SALARY_FIGURES: formatMoney(employee.baseSalary),
     SALARY_WORDS: spellEgyptianAmount(employee.baseSalary),
-    INSURANCE_WAGE: formatMoney(insuranceWageFromBase(employee.baseSalary)),
+    // The ceiling of the day the NEW term begins, not of the contract it renews.
+    INSURANCE_WAGE: formatMoney(insuranceWageFromBase(employee.baseSalary, newStart)),
 
     NOTICE_DATE: pinLtr(formatDayMonthYear(annexDate)),
     LAST_WORKING_DATE:

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   SUPPORT_ASSISTANT_HISTORY_MAX,
@@ -21,8 +22,10 @@ import {
   supportCustomerPath,
   supportCustomerStatus,
   supportMatchCustomers,
+  supportOwnListCustomers,
   type SupportListCustomer,
 } from "../src/lib/support-bot/assistant-customers.ts";
+import { territoryForView, type PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
 import { SUPPORT_REP_GUIDE_KEYS, supportRepGuideFacts } from "../src/lib/support-bot/assistant-guide.ts";
 import { supportAssistantRequest } from "../src/lib/support-bot/assistant-reader.ts";
 import { SUPPORT_GUIDES, findSupportGuide, supportGuideFingerprint, type SupportGuideApproval } from "../src/lib/support-bot/guides.ts";
@@ -32,7 +35,7 @@ import type { AchievementRow } from "../src/lib/sales/monthly-targets.ts";
 // THE PHOENIX SUPPORT ASSISTANT — the pure rules (owner, 9 Dec 2026).
 //
 // "The bot ask him what the problem you are facing. The rep tell him, for example, I cannot validate Dr.
-// Muhammad Morsi. And then the bot go with him step by step, click by click, with links." And, of the closing,
+// Muhammad Borsi. And then the bot go with him step by step, click by click, with links." And, of the closing,
 // "Also for managers". Claude writes the reply; what is pinned here is everything that keeps it honest:
 //   1. a reply with a link Phoenix did not hand it, a word the rep's-app golden rule forbids, an ask for a
 //      password, or an over-long or empty reply is NO answer — the desk hands the chat over instead;
@@ -80,7 +83,7 @@ function testTheAnswerIsCheckedBeforeItIsSent() {
 }
 
 function testTheConversationKeepsItsThread() {
-  let state = initialSupportAssistant("validation", { id: "c-1", name: "Dr. Mohamed Morsi" });
+  let state = initialSupportAssistant("validation", { id: "c-1", name: "Dr. Mohamed Borsi" });
   for (let index = 0; index < SUPPORT_ASSISTANT_HISTORY_MAX + 4; index += 1) state = supportAssistantRemember(state, { text: `line ${index}`, who: index % 2 ? "bot" : "person" });
   assert.equal(state.history.length, SUPPORT_ASSISTANT_HISTORY_MAX, "only the newest lines are kept");
   assert.equal(state.history[state.history.length - 1]!.text, `line ${SUPPORT_ASSISTANT_HISTORY_MAX + 3}`);
@@ -92,12 +95,12 @@ function testTheConversationKeepsItsThread() {
 
 function testThePromptCarriesOnlyWhatPhoenixRead() {
   const facts: SupportAssistantFacts = {
-    customers: { matches: [{ appSays: null, id: "c-1", link: url(SUPPORT_CRM_LIST_PATH), listType: "AM", name: "Dr. Mohamed Morsi", status: "Not validated yet", where: "Doctor" }], readable: true },
+    customers: { matches: [{ appSays: null, id: "c-1", link: url(SUPPORT_CRM_LIST_PATH), listType: "AM", name: "Dr. Mohamed Borsi", status: "Not validated yet", where: "Doctor" }], readable: true },
     guide: supportValidationGuide(new Map()),
     mode: "validation",
     validationLink: url(SUPPORT_CRM_LIST_PATH),
   };
-  const state = supportAssistantRemember(initialSupportAssistant("validation"), { text: "I cannot validate Dr. Muhammad Morsi", who: "person" });
+  const state = supportAssistantRemember(initialSupportAssistant("validation"), { text: "I cannot validate Dr. Muhammad Borsi", who: "person" });
   const prompt = JSON.parse(supportAssistantPrompt({ facts, firstName: "Mona", language: "ar", state })) as Record<string, unknown>;
   assert.equal(prompt.reply_language, "Egyptian Arabic");
   assert.equal(prompt.employee_first_name, "Mona", "the first name, and nothing else about the person");
@@ -111,14 +114,47 @@ function testThePromptCarriesOnlyWhatPhoenixRead() {
 }
 
 function testTheCustomerIsFoundOnHisOwnList() {
-  assert.equal(supportCustomerMatchScore("I cannot validate Dr. Muhammad Morsi", "د. محمد مرسي عبد الله"), 2, "English letters find the Arabic name");
-  assert.equal(supportCustomerMatchScore("مش قادر اوثق د محمد مرسي", "د. محمد مرسي عبد الله"), 2);
+  assert.equal(supportCustomerMatchScore("I cannot validate Dr. Muhammad Borsi", "د. محمد برسي عبد الله"), 2, "English letters find the Arabic name");
+  assert.equal(supportCustomerMatchScore("مش قادر اوثق د محمد برسي", "د. محمد برسي عبد الله"), 2);
   assert.equal(supportCustomerMatchScore("mona abdelsalam", "د/ منى عبد السلام"), 3, "a joined name matches its two words");
-  assert.equal(supportCustomerMatchScore("محمد", "د. محمد مرسي عبد الله"), 0, "one common word names half of every list, so it names nobody");
-  assert.equal(supportCustomerMatchScore("hello", "د. محمد مرسي عبد الله"), 0);
+  assert.equal(supportCustomerMatchScore("محمد", "د. محمد برسي عبد الله"), 0, "one common word names half of every list, so it names nobody");
+  assert.equal(supportCustomerMatchScore("hello", "د. محمد برسي عبد الله"), 0);
 
-  const list = [customer({ customerId: "a", name: "Dr. Mohamed Morsi", status: "active" }), customer({ customerId: "b", name: "Dr. Mohamed Morsy" }), customer({ customerId: "c", name: "Dr. Ahmed Fathy" })];
-  assert.deepEqual(supportMatchCustomers("help with mohamed morsi", list).map((entry) => entry.customerId), ["b", "a"], "on a tie the customer still to validate comes first");
+  const list = [customer({ customerId: "a", name: "Dr. Mohamed Borsi", status: "active" }), customer({ customerId: "b", name: "Dr. Mohamed Borsy" }), customer({ customerId: "c", name: "Dr. Abdelnaser Farag" })];
+  assert.deepEqual(supportMatchCustomers("help with mohamed borsi", list).map((entry) => entry.customerId), ["b", "a"], "on a tie the customer still to validate comes first");
+}
+
+// A read that names no territory is refused by the CRM for EVERY rep, so the bot never once found a customer.
+async function testTheRepsOwnTerritoryIsTheOneRead() {
+  const seat = (seatId: string) => ({ lineCode: "TST", seatId, tier: "REP" });
+  const mine = seat("seat-mine");
+  const alsoMine = seat("seat-also-mine");
+  const teammates = seat("seat-teammate");
+  const seats = new Map([mine, alsoMine, teammates].map((entry) => [entry.seatId, entry]));
+  const viewerOf = (own: Array<typeof mine>, scope: Array<typeof mine>) =>
+    ({ isTestPersona: false, org: { seats }, ownTerritories: own, scopeTerritories: scope, waitingTerritories: [] }) as unknown as PhoenixCrmViewer;
+  const read: string[] = [];
+  // The CRM's own gate stands in front of the rows, exactly as `loadTerritoryList` puts it there.
+  const listOf = (viewer: PhoenixCrmViewer) => async (seatId: string) => {
+    const { seat: allowed } = territoryForView(viewer, seatId, false);
+    read.push(allowed.seatId);
+    return { customers: [customer({ name: `Dr. Test ${allowed.seatId}` })] };
+  };
+
+  assert.throws(() => territoryForView(viewerOf([mine], [mine]), null, false), /not in the organogram/, "the CRM has no default territory");
+
+  const rep = viewerOf([mine, alsoMine], [mine, alsoMine, teammates]);
+  const found = await supportOwnListCustomers(rep, listOf(rep));
+  assert.deepEqual(read, ["seat-mine", "seat-also-mine"], "🔴 every territory the rep holds is read by its own id, and nobody else's");
+  assert.deepEqual(found?.map((entry) => entry.name), ["Dr. Test seat-mine", "Dr. Test seat-also-mine"]);
+
+  read.length = 0;
+  const manager = viewerOf([], [mine, teammates]);
+  assert.equal(await supportOwnListCustomers(manager, listOf(manager)), null, "a manager holds no List of their own: it could not be read, never empty");
+  assert.deepEqual(read, [], "🔴 a rep's List is never read for the manager above them");
+
+  const live = readFileSync(new URL("../src/lib/support-bot/assistant-live.ts", import.meta.url), "utf8");
+  assert.match(live, /supportOwnListCustomers\(viewer, \(seatId\) => loadTerritoryList\(viewer, seatId, false\)\)/, "the live port reads the List through it");
 }
 
 function testTheStatusIsTheListsOwnWords() {
@@ -178,10 +214,10 @@ function testTheClosingLines() {
 
 function testAClosingQuestionIsFoundByItsWords() {
   for (const question of ["What were my team's sales in November?", "achievement of Delta this month", "كام مبيعات التيم الشهر ده", "التارجت اتحقق ولا لا"]) assert.ok(supportAsksAboutClosing(question), question);
-  for (const question of ["How do I approve my team's leave?", "I cannot validate Dr. Mohamed Morsi", "مش عارف افتح فينيكس"]) assert.equal(supportAsksAboutClosing(question), false, question);
+  for (const question of ["How do I approve my team's leave?", "I cannot validate Dr. Mohamed Borsi", "مش عارف افتح فينيكس"]) assert.equal(supportAsksAboutClosing(question), false, question);
 }
 
-// "Either you answer him, or you help him, or you guide him, and the last thing, you make him talk to Omar Gawish."
+// "Either you answer him, or you help him, or you guide him, and the last thing, you make him talk to the owner."
 function testTheGuideModeUsesOnlyApprovedRepPages() {
   const approved = (keys: readonly string[], edit: Partial<Record<string, string>> = {}) =>
     new Map<string, SupportGuideApproval>(keys.map((key) => [key, { bodyAr: null, bodyEn: edit[key] ?? null, fingerprint: supportGuideFingerprint(findSupportGuide(key)!) }]));
@@ -235,6 +271,7 @@ export async function runSupportBotAssistantTests(): Promise<void> {
   testTheConversationKeepsItsThread();
   testThePromptCarriesOnlyWhatPhoenixRead();
   testTheCustomerIsFoundOnHisOwnList();
+  await testTheRepsOwnTerritoryIsTheOneRead();
   testTheStatusIsTheListsOwnWords();
   testTheClosingLines();
   testAClosingQuestionIsFoundByItsWords();

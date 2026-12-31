@@ -18,7 +18,7 @@ import {
  * manager may not see, a legacy .doc) stay out of it.
  */
 export function runCvPreviewFailureReportTests() {
-  const fileName = "Ahmed Mohamed Hassan CV.pdf";
+  const fileName = "Abdelnaser Merna Hoseiny CV.pdf";
   const candidateId = "3f2c4a1e-9b7d-4c2e-8a11-0d5e6f7a8b9c";
   const route = `/employee-portals/hiring/candidates/${candidateId}/cv`;
 
@@ -103,8 +103,8 @@ export function runCvPreviewFailureReportTests() {
   assert.match(catchBlock, /if \(report\) reportClientError\(report\);/, "the viewer's catch must send it to the error monitor");
   assert.match(
     catchBlock,
-    /setError\(caught instanceof Error \? caught\.message : "This document couldn't be previewed\."\);/,
-    "what the manager sees must not change",
+    /setError\(readFailureMessage\(caught, "This document couldn't be previewed\."\)\);/,
+    "the manager still reads the reason, and a dropped connection in plain words (connection-words.ts)",
   );
   assert.match(viewer, /throw new CvPreviewNotice\(\s*"This CV is a photograph/, "the photograph notice is thrown as a notice, so it is not reported");
   // Until 2026-09-27 the notice here read "This is an older Word (.doc) format that can't be

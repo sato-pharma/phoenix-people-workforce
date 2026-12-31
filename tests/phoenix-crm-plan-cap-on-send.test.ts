@@ -13,7 +13,7 @@ import { PHOENIX_CRM_DEFAULT_SETTINGS } from "../src/lib/phoenix-crm/types.ts";
 /**
  * Phoenix CRM — THE DAILY CAPS ARE RE-CHECKED WHEN THE REP SENDS THE WEEK, not only when he saves a day.
  *
- * Measured on production 2026-10-03: rep Yasmeen Samy Shawky Mahdy's seat SEAT-CNS-REP-D11, week of
+ * Measured on production 2026-10-03: rep B-130's seat SEAT-CNS-REP-D11, week of
  * Saturday 3 October, held **18 PM** on its Saturday against `phoenix_crm_settings.pm_daily_cap` 15 —
  * sent 2026-10-02 21:30 Cairo and approved by her district manager at 22:35. The cap had not moved
  * (settings last touched 2026-09-17 13:33 Cairo, pm_daily_cap 15), and 62 of that plan's items carry a
@@ -108,7 +108,7 @@ export function runPhoenixCrmPlanCapOnSendTests(): void {
 
   // ── 2. The send counts the whole week — the day he never touched included ────────────────────────
   {
-    // Yasmeen's week as production holds it: Saturday 18 PM + 2 AM, every other day inside the caps.
+    // B-130's week as production holds it: Saturday 18 PM + 2 AM, every other day inside the caps.
     const week = [
       ...day(SAT, "PM", 18),
       ...day(SAT, "AM", 2),

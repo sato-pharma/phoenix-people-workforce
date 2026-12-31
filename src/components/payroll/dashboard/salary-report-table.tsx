@@ -67,6 +67,7 @@ export function SalaryReportTable({
         checked={isOnHold}
         label={isOnHold ? "Remove hold" : "Put on hold"}
         onChange={(checked) => onHoldChange(record.hrId, checked)}
+        tone="danger"
       />
       {isOnHold && <Badge variant="danger">Hold</Badge>}
     </div>
@@ -79,6 +80,7 @@ export function SalaryReportTable({
     <>
       <div className="border border-phx-line bg-white">
         <PortalResponsiveDataList
+          breakpoint="xl"
           empty={
             <p className="px-4 py-8 text-center text-sm text-text-secondary">No salary rows match the current filters.</p>
           }
@@ -113,16 +115,17 @@ export function SalaryReportTable({
           }}
           renderTable={() => (
             <PortalDesktopTable
+              breakpoint="xl"
               cols={
                 <colgroup>
-                  <col className="w-[20%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[14%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[12%]" />
-                  <col className="w-[10%]" />
+                  <col className="w-[14.2%]" />
+                  <col className="w-[11.3%]" />
+                  <col className="w-[9.8%]" />
+                  <col className="w-[14.5%]" />
+                  <col className="w-[15.9%]" />
+                  <col className="w-[12.4%]" />
+                  <col className="w-[12.3%]" />
+                  <col className="w-[9.6%]" />
                 </colgroup>
               }
             >
@@ -136,7 +139,7 @@ export function SalaryReportTable({
                   {headerCell(["netSalary"], "")}
                   {headerCell(["firstPart", "secondPart"], "")}
                   <th className="px-3 py-3 align-top font-semibold">
-                    <span className="text-xs uppercase tracking-[0.12em] text-text-secondary">Salary Status</span>
+                    <span className="text-xs uppercase tracking-[0.12em] text-slate-300">Salary Status</span>
                   </th>
                 </tr>
               </thead>

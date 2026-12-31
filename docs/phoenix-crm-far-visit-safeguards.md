@@ -8,7 +8,7 @@ line he chose *"500 m"*. Rules: `src/lib/phoenix-crm/far-visit-safeguards.ts` (p
 
 ## What happened
 
-On 10 November 2026 Momen Fathy validated Dr. Doria Darraz indoors, on a stairwell. With no sky his phone
+On 10 November 2026 PD-0005 validated Dr. Dalia Shaker indoors, on a stairwell. With no sky his phone
 placed him from nearby Wi-Fi in Moharam Bek, 8.3 km from the clinic in El Raml, and claimed 46 m accuracy.
 The photo's reading and the Capture-location pin were the same wrong point to the seventh decimal, so the
 two-reading check caught nothing, and 46 m sits inside the place's 250 m line. Five minutes earlier his
@@ -16,7 +16,7 @@ visit to Al Hilal Hospital had saved in El Raml: 8.3 km in 5.3 minutes is 93 km/
 
 From then on every visit he logged to her was measured against the wrong place and refused as away from the
 place: 51 refusals while he stood at her door. Nothing told anybody. The place was moved by hand that
-afternoon (Dr. Doria Darraz and Dr. Suzan Hamed, to his 13:06 El Raml reading).
+afternoon (Dr. Dalia Shaker and Dr. Suzy Halim, to his 13:06 El Raml reading).
 
 ## The four safeguards
 
@@ -32,7 +32,7 @@ C bends the owner's 2026-10-20 rule that a rep's visit past the line is refused;
 ## Why these numbers
 
 Measured on production over the 30 days to 10 November 2026: of 12,244 consecutive readings within an hour
-of each other (accuracy 50 m or better), 5 pairs implied more than 60 km/h over 3 km or more, Momen's
+of each other (accuracy 50 m or better), 5 pairs implied more than 60 km/h over 3 km or more, one rep's
 93 km/h among them. So 3 km and 80 km/h refuse almost nobody honest, and the refusal clears itself within
 minutes (8.3 km is reachable again after about six).
 
@@ -168,7 +168,7 @@ repair was read back on production.
 
 **His words:** "Close the gap", answering whether five quick presses should still be enough to put a visit on hold.
 
-**What happened.** On 23 November Esraa Ibrahim's card showed four doctors as not visited this month, although she
+**What happened.** On 23 November CN-0009's card showed four doctors as not visited this month, although she
 had visited them on 16 November. All four visits had been saved and held as `stuck`, so they counted nowhere. What
 the readings show:
 - She had saved all four places herself (21 October and 2 November), and had logged visits 8, 23, 85 and 235 m from them before, so the places were right.
@@ -179,7 +179,7 @@ The Super Admin approved the four visits in chat the same day. They now count.
 
 **The gap.** "Stuck" counted five sharp tries at one spot and never asked when they were made. On production that
 day, 8 of the 13 stuck holds ever written came from tries under two minutes apart: 7 of them hers (10, 15, 17, 21,
-93, 10 and 8 s) and one by Ahmed Shaaban (27 s). The other 5 spanned 136 seconds to three days, which is a rep
+93, 10 and 8 s) and one by AI-0033 (27 s). The other 5 spanned 136 seconds to three days, which is a rep
 really coming back to a door.
 
 **The rule now.** The five tries must also be spread over at least two minutes, from the first to the last
@@ -193,7 +193,7 @@ by themselves. The alert (B) and the hold (C) read the same function, so they mo
 `tests/phoenix-crm-far-visit-safeguards.test.ts`: the 16 November burst, 119 against 120 seconds, untimed tries,
 and the loader reading `refused_at`.
 
-**Still open.** About 89 holds from other reps, and three more of Esraa's (17, 18 and 22 November), wait on
+**Still open.** About 89 holds from other reps, and three more of one rep's (17, 18 and 22 November), wait on
 **Visits Held for SFE**. They were held under the old rule, and nothing here re-decides them.
 
 ## 9 December 2026 — a far visit is refused by default, and the page only shows who tried
@@ -246,3 +246,49 @@ second pass follows the deploy, for any hold the older code writes in between.
 **Pinned by** `tests/phoenix-crm-far-visit-safeguards.test.ts` (a hold is written refused; no decide function,
 route or button; the page keeps its map), `tests/owner-queue-shortcuts.test.ts` (six shortcuts) and
 `tests/phoenix-crm-far-visit-hold-filters.test.ts`.
+
+## 28 December 2026 — a rejected visit does not use up the day
+
+**What happened.** A rep was rejected at 17:31, about 370 m from a doctor's clinic. An hour later she stood at the
+clinic's own door and photographed its sign, and could not log him: the rejected visit was a row like any other, so
+the form said "already saved" and the save answered `already_visited`. His words: "Allow second try".
+
+**The rule now.** `phoenix_crm_visits.far_refused` marks a rejected visit. It is set as the visit is saved, and by a
+trigger on `phoenix_crm_far_visit_holds` for a visit held later.
+- One visit a customer a day holds among the visits that are **not** rejected (`phoenix_crm_visits_one_a_day` is
+  partial). An `on conflict` on those four columns must say `where not far_refused`, or it fails.
+- The rejected try stays on the rep's day with its map, on Far Visits Held and in the Far-Visit Week, and counts in
+  nothing. Nobody approves it.
+- The rep is told at the save that he can log the customer again today from the customer's place
+  (`FAR_VISIT_REJECTED_SAVE_NOTE`). Today keeps the stop to do, and Add visit offers the customer.
+- One rejected visit a customer a day is kept. A later try from the wrong place is refused at the door.
+- The Super Admin's missed visit, the calendar's unlogged visits and the Phoenix Camera treat the day as free too.
+- Plan against actual counts the planned customer once: the rejected row steps aside when the real one exists. With
+  no second try it reads as it always did.
+
+Pinned by `tests/phoenix-crm-far-visit-safeguards.test.ts`.
+
+## 31 December 2026 — a closer line for one rep at one customer
+
+The owner asked for a stricter distance for one rep at one customer only. The 500 m of an account fits a big hospital;
+at a small centre it can reach a home, and a visit saved there passes.
+
+- **The row.** `phoenix_crm_rep_customer_far_lines`: the rep, the customer, the metres (50 to 500), who set it. It is
+  ended (`ended_at`, `ended_by_hr_id`), never deleted. One line in force a rep and customer. No screen writes it. Who
+  has one is in the table, never here: this repository is public.
+- **Who sees it.** The rep reads the same sentence as anybody refused, with no distance in it. The people who read refused
+  tries (Refused readings and the far-visit week) see the line that refused this one, 150 m for example.
+- **What reads it.** `loadOwnFarLines` and `ownFarLineOf`, then `farRefusalLineFor(listType, settings, ownMeters)`: the
+  smaller of the two lines. The save asks it for the rep's own visit, and the re-stamp for a visit logged before the
+  place. A table that cannot be read leaves the line everybody has.
+- **What it switches off, for that rep there alone.** A try the closer line refused raises no stuck alert and keeps no
+  refused attempt at the door, and Places to re-check reads neither those tries nor that rep's visits there: it would offer
+  the spot the rep stood at as the place's new home. Another rep's tries at the same customer still do all three. A row
+  that narrows nothing switches nothing off. A visit logged before the customer had a place is still kept as refused when
+  it turns out to be past the line, as for anybody.
+- **A customer listed twice** on a territory needs a row for each record, or the second one stays at the usual line.
+- **To set one:** `insert into phoenix_crm_rep_customer_far_lines (rep_hr_id, customer_id, max_meters, set_by_hr_id) values (...)`,
+  on the owner's word. **To end it:** set `ended_at` and `ended_by_hr_id`. Both act on the next save, with no release.
+
+Migration: `20261231022510_phoenix_crm_visit_line_for_one_rep`. Pinned by section G of
+`tests/phoenix-crm-far-visit-safeguards.test.ts`.

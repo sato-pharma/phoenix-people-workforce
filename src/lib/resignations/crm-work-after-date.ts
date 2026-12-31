@@ -7,10 +7,10 @@ import { getUnstampedAgentAccounts, queryVisits } from "@/lib/crm/reads";
  * CRM work a person did AFTER a last working day that is about to be recorded.
  *
  * WHY (owner, 2026-10-22). Two exits were recorded with a last working day before work the CRM
- * already held. Shimaa Ibrahim (Sharkia 1, Anti-Infective) worked seven days and then declined the
+ * already held. AI-0017 (Sharkia 1, Anti-Infective) worked seven days and then declined the
  * offer, but the declined-offer form was saved with her hire day as the last day and "Include in
  * payroll: no"; the CRM held 37 of her visits from 5 to 10 September, a district manager beside her
- * on the first day. Ahmed Nabil (Alex East) moved to Pedia on 1 October, and a resignation dated
+ * on the first day. AI-0002 (Alex East) moved to Pedia on 1 October, and a resignation dated
  * 30 September then closed his Pedia seat the day it opened while the CRM held 35 of his visits from
  * 1 to 6 October, six with the Pedia district manager. Nothing in the exit forms looked. This is the
  * look: the three exit forms (Resign, Declined Offer, the Resignations date edit) show it beside the
@@ -19,7 +19,7 @@ import { getUnstampedAgentAccounts, queryVisits } from "@/lib/crm/reads";
  * WHOSE ROWS COUNT. A CRM account is reused for the replacement in the same area and line (memory
  * `crm-resigned-slot-reused-for-new-hire`), so a row on the person's account after the date may be the
  * successor's. A row counts when it is stamped to this person, when it is UNSTAMPED on one of this
- * person's CRM accounts (the sync stamps nobody once the record has ended — Shimaa's 37 visits carry
+ * person's CRM accounts (the sync stamps nobody once the record has ended — AI-0017's 37 visits carry
  * no HR number at all), or when this person is the manager beside the rep. A row stamped to anybody
  * else is that person's and never counts.
  */
@@ -137,7 +137,7 @@ export function crmLabelMatchesSeat(
 /**
  * The CRM accounts with UNSTAMPED visits after the date whose label names this person's area and
  * line. Needed because a hire often inherits a predecessor's account and the sync then stamps
- * nobody on it once the record ends — Shimaa Ibrahim's record never carried a CRM id, and her 37
+ * nobody on it once the record ends — AI-0017's record never carried a CRM id, and her 37
  * visits sit unstamped on the Sharkia 1 / Anti-Infective account. Only finds ACCOUNTS; the visits
  * themselves are then read through the door.
  */

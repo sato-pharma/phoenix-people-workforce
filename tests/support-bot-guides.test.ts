@@ -4,7 +4,10 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { loginLockoutMinutes, loginThrottleMaxFailures } from "../src/lib/auth/login-throttle-policy.ts";
 import { passwordResetCodeExpiryMs, passwordResetCodeLength, passwordResetCodeMaxAttempts } from "../src/lib/auth/password-reset-code.ts";
 import { passwordWeakness } from "../src/lib/auth/password-strength.ts";
+import { OWN_GUIDES } from "../src/lib/fino/own-guides.ts";
+import { TURBIFY_IMAP, TURBIFY_SMTP } from "../src/lib/personal-mailbox/rules.ts";
 import { PHOENIX_CRM_PORTAL_BASE, phoenixCrmModuleForSlug } from "../src/lib/phoenix-crm/modules.ts";
+import { SHARED_PLACE_TITLE } from "../src/lib/phoenix-crm/shared-place-cap.ts";
 import {
   SUPPORT_GUIDES,
   SUPPORT_GUIDE_BODY_MAX,
@@ -126,6 +129,12 @@ function quotedNames(text: string): string[] {
 
 const count = (text: string, mark: string): number => text.split(mark).length - 1;
 
+/** Fino's own guides are written in the same shape, so a renamed button leaves none of them behind either. */
+const QUOTING = [...SUPPORT_GUIDES, ...OWN_GUIDES];
+/** The one label a screen builds from a constant: read as the code writes it, with the constant's own words. */
+const BUILT_LABEL = { code: "`In a ${SHARED_PLACE_TITLE.toLowerCase()}`", label: `In a ${SHARED_PLACE_TITLE.toLowerCase()}` };
+const isPrinted = (file: string, label: string): boolean => printsLabel(codeOf(file), label) || (label === BUILT_LABEL.label && codeOf(file).includes(BUILT_LABEL.code));
+
 function testEveryQuotedNameIsStillOnItsScreen() {
   // The reading itself, on made-up lines: what counts as printed, and what must not.
   const printed = (source: string, label: string): boolean => printsLabel(stripComments(source), label);
@@ -150,7 +159,7 @@ function testEveryQuotedNameIsStillOnItsScreen() {
   // First the list: `labels` is exactly the on-screen names the page quotes, in both languages. A name
   // quoted in the text and missing from the list would be a name nothing checks against the screen.
   const listProblems: string[] = [];
-  for (const guide of SUPPORT_GUIDES) {
+  for (const guide of QUOTING) {
     assert.ok(guide.labels.length > 0, `${named(guide)} lists the on-screen names it quotes`);
     assert.equal(new Set(guide.labels).size, guide.labels.length, `${named(guide)} lists each on-screen name once`);
     for (const label of guide.labels) {
@@ -180,7 +189,7 @@ function testEveryQuotedNameIsStillOnItsScreen() {
 
   // Then the screen: every one of those names is still printed by a file the page was written from.
   const screenProblems: string[] = [];
-  for (const guide of SUPPORT_GUIDES) {
+  for (const guide of QUOTING) {
     assert.ok(guide.screens.length > 0, `${named(guide)} names the files it was written from`);
     assert.equal(new Set(guide.screens).size, guide.screens.length, `${named(guide)} names each file once`);
     for (const file of guide.screens) {
@@ -189,7 +198,7 @@ function testEveryQuotedNameIsStillOnItsScreen() {
     }
     const screens = guide.screens.filter(isFile);
     for (const label of guide.labels) {
-      if (!screens.some((file) => printsLabel(codeOf(file), label))) {
+      if (!screens.some((file) => isPrinted(file, label))) {
         screenProblems.push(`${named(guide)} quotes “${label}”, and none of its screens prints that any more (${guide.screens.join(", ")})`);
       }
     }
@@ -766,6 +775,31 @@ function testTheNumbersAPageStatesAndEveryAddress() {
 // page". With no floor under it the title gave all its room to the buttons and was left about 57 px, so
 // "Recording a visit to a customer" broke in the middle of its words (seen on 6 Dec 2026). The floor sends
 // the buttons to their own row instead.
+/**
+ * The page on putting Sato email on a phone hands people two servers and two ports to type by hand. They are
+ * the ones Phoenix itself signs in to every mailbox with, so a changed server names the lines to rewrite.
+ * 🔴 The outgoing one is the trap: Yahoo's consumer server takes the sign-in and then refuses every email sent
+ * as @satopharma.com (8 Nov 2026), so a phone set up with it receives and never sends.
+ */
+function testThePhoneEmailPageGivesTheServersPhoenixUses() {
+  const page = findSupportGuide("email_on_phone");
+  assert.ok(page, 'the guide page "email_on_phone" is one of the pages');
+  const lines: Readonly<Record<Language, readonly [string, string]>> = {
+    ar: [`• الوارد: «${TURBIFY_IMAP.host}»، المنفذ ${TURBIFY_IMAP.port}، مع تشغيل SSL.`, `• الصادر: «${TURBIFY_SMTP.host}»، المنفذ ${TURBIFY_SMTP.port}، مع تشغيل SSL.`],
+    en: [`• Incoming: “${TURBIFY_IMAP.host}”, port ${TURBIFY_IMAP.port}, SSL on.`, `• Outgoing: “${TURBIFY_SMTP.host}”, port ${TURBIFY_SMTP.port}, SSL on.`],
+  };
+  assert.ok(TURBIFY_IMAP.secure && TURBIFY_SMTP.secure, "both servers are reached over SSL from the first byte, which is what “SSL on” tells people");
+  for (const language of LANGUAGES) {
+    const said: string[] = page.body[language].split("\n");
+    for (const line of lines[language]) {
+      assert.ok(said.includes(line), `🔴 HEADLINE H: ${named(page)} (${LANGUAGE_NAME[language]}) no longer gives the mail server Phoenix itself uses — it should read "${line}"`);
+    }
+    assert.ok(!page.body[language].includes("smtp.mail.yahoo.com"), `🔴 HEADLINE H: ${named(page)} (${LANGUAGE_NAME[language]}) names Yahoo's consumer server, which refuses every email sent as @satopharma.com`);
+    const at = (name: string): number => page.body[language].indexOf(name);
+    assert.ok(at("Sign in with Yahoo") > 0 && at("Sign in with Yahoo") < at("Manage App Passwords"), `${named(page)} (${LANGUAGE_NAME[language]}) gives the way with no app password first`);
+  }
+}
+
 function testAGuideTitleKeepsRoomOnAPhone() {
   const code = codeOf("src/components/support-bot/support-bot-guides.tsx");
   const titleBlock = /<div className="([^"]*)">\s*<p className="[^"]*">\{guide\.title\.en\}<\/p>/.exec(code);
@@ -785,5 +819,6 @@ export async function runSupportBotGuidesTests(): Promise<void> {
   testTheOwnersOwnEdit();
   testTheSignInTextsQuoteTheResetPagesOwnButton();
   testTheNumbersAPageStatesAndEveryAddress();
+  testThePhoneEmailPageGivesTheServersPhoenixUses();
   testAGuideTitleKeepsRoomOnAPhone();
 }

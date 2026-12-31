@@ -40,8 +40,7 @@ import { emailKeepsLineBreaks } from "@/lib/notifications/attendance-digest-chan
 
 export const emailNotificationTypes = [
   "probation",
-  // The Day 30/60/75 milestone emails ONLY (owner, 2026-09-29: To Yasmeena Elsafory, BCC Omar
-  // Gawish; since 2026-10-20 To Omar Gawish alone). Deliberately its OWN type rather than riding "probation": that policy is off by the
+  // The Day 30/60/75 milestone emails ONLY (owner, 2026-09-29: To HR-009, BCC the owner; since 2026-10-20 To the owner alone). Deliberately its OWN type rather than riding "probation": that policy is off by the
   // owner's 2026-07-19 decision and still governs the legacy per-manager probation reminders, so
   // turning the milestones on must not turn those back on with them. See
   // src/lib/probation/intelligence/milestone-emails.ts.
@@ -325,7 +324,7 @@ export const defaultEmailNotificationPolicies: EmailNotificationPolicy[] = [
     type: "probation",
   },
   {
-    description: "Probation Day 30 / 60 / 75 milestone emails — To Omar Gawish alone.",
+    description: "Probation Day 30 / 60 / 75 milestone emails — To the HR Manager alone.",
     enabled: true,
     // The recipient is fixed in code (owner, 2026-10-20: "To you only"; from 2026-09-29 it was the
     // HR Generalist with him on BCC), so the shared HR inbox is NOT added and
@@ -2055,7 +2054,7 @@ async function sendNotificationEmailDirect(input: NotificationEmailInput): Promi
         // (sendPasswordSetupLink passes recipientName = the employee's name; see
         // system.ts buildChannelEmailInput). Fall back to the generic "Phoenix User"
         // only for login-only accounts with no name on file — never an HR_ID. The
-        // honorific (line above) already flows, so this yields e.g. "Dear Dr. Omar …"
+        // honorific (line above) already flows, so this yields e.g. "Dear the owner …"
         // instead of "Dear Phoenix User".
         recipientName: isAuthTemplateKey(migratedTemplateKey)
           ? input.recipientName?.trim() || systemNotificationEmailText.userRecipientName

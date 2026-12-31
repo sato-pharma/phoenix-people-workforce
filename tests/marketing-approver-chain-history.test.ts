@@ -27,10 +27,10 @@ function step(partial: Partial<MarketingRequestApprovalStep>): MarketingRequestA
 
 function directory(): EmployeeDirectoryRow[] {
   return [
-    { hrId: "B-122", displayName: "Amr Mohamed Naguib Elsabey" },
-    { hrId: "A-2", displayName: "Khaled Mohamed Ali Bedair" },
-    { hrId: "A-9", displayName: "Hossam Mohamed Reda AboElftouh" },
-    { hrId: "AA", displayName: "Anwar Gaweesh" },
+    { hrId: "B-122", displayName: "Alhammed Merna Nazmi Elsabey" },
+    { hrId: "A-2", displayName: "Kareem Merna Abdelhady Bahaa" },
+    { hrId: "A-9", displayName: "Hamed Merna Rowaida AboElftouh" },
+    { hrId: "AA", displayName: "Atta Gehad" },
   ] as unknown as EmployeeDirectoryRow[];
 }
 
@@ -105,10 +105,10 @@ export function runMarketingApproverChainHistoryTests() {
   assert.equal(chain[3].isCurrent, true, "the CEO rung is the one currently waiting");
 
   // ── Names credit whoever DECIDED, not whoever currently holds the step ──────────────────────
-  assert.equal(chain[0].approverName, "Amr Mohamed Naguib Elsabey", "rung 1 names its decider");
-  assert.equal(chain[2].approverName, "Hossam Mohamed Reda AboElftouh", "rung 3 names its decider");
+  assert.equal(chain[0].approverName, "Alhammed Merna Nazmi Elsabey", "rung 1 names its decider");
+  assert.equal(chain[2].approverName, "Hamed Merna Rowaida AboElftouh", "rung 3 names its decider");
   // The CEO rung has no decision yet, so it falls back to the assignee.
-  assert.equal(chain[3].approverName, "Anwar Gaweesh", "an undecided rung names its assignee");
+  assert.equal(chain[3].approverName, "Atta Gehad", "an undecided rung names its assignee");
 
   // A re-assigned step must still credit the person who actually approved it.
   const reassigned = buildMarketingApproverChain(
@@ -118,7 +118,7 @@ export function runMarketingApproverChainHistoryTests() {
   );
   assert.equal(
     reassigned[0].approverName,
-    "Khaled Mohamed Ali Bedair",
+    "Kareem Merna Abdelhady Bahaa",
     "a step re-assigned after its decision still credits the approver who decided it, never the new holder",
   );
 

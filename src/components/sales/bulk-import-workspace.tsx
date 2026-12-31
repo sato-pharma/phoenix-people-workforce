@@ -9,6 +9,7 @@ import type { DistributorProfileSummary, SalesDistributorEntry } from "@/lib/sal
 import { cn } from "@/lib/utils";
 import {
   BreakdownTable,
+  TotalsGrid,
   MONTHS,
   MonthlyUpload,
   UPLOAD_YEARS,
@@ -23,6 +24,8 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { askConfirm } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 
 // ── Bulk Import mode ────────────────────────────────────────────────────────────────────────────
 // One shared month, every monthly distributor listed as a horizontal card. Clicking a card opens
@@ -37,6 +40,8 @@ type Props = {
   productOptions: MapOption[];
   brickOptions: MapOption[];
   aiEnabled: boolean;
+  /** Called after each distributor's sheet goes in. */
+  onImported: () => void;
 };
 
 const STAGE_STYLE: Record<BulkSlotStage, { dot: string; card: string; text: string; label: string }> = {
@@ -66,7 +71,7 @@ function consolidateByProduct(rowsList: BreakdownRow[][]): BreakdownRow[] {
   return [...merged.values()].sort((a, b) => b.totalValue - a.totalValue);
 }
 
-export function BulkImportWorkspace({ distributors, summaries, productOptions, brickOptions, aiEnabled }: Props) {
+export function BulkImportWorkspace({ distributors, summaries, productOptions, brickOptions, aiEnabled, onImported }: Props) {
   const monthly = useMemo(() => distributors.filter((d) => d.monthlySupported), [distributors]);
   const [query, setQuery] = useState("");
   const filtered = useMemo(() => {
@@ -106,9 +111,9 @@ export function BulkImportWorkspace({ distributors, summaries, productOptions, b
     refsMap.current = {};
   }
 
-  function applyPeriod(nextMonth: string, nextYear: string) {
+  async function applyPeriod(nextMonth: string, nextYear: string) {
     if (touchedCodes.length > 0 && (nextMonth !== periodMonth || nextYear !== periodYear)) {
-      const ok = window.confirm("Changing the month clears every distributor's progress in this bulk session (files picked, validation, everything). Continue?");
+      const ok = await askConfirm("Changing the month clears every distributor's progress in this bulk session (files picked, validation, everything). Continue?", { title: "Change the month", confirmLabel: "Change month", tone: "danger" });
       if (!ok) return;
       resetSession();
     }
@@ -125,9 +130,9 @@ export function BulkImportWorkspace({ distributors, summaries, productOptions, b
   // to import it this round) without touching anyone else's progress — the only other way to shed a
   // touched code is resetSession(), which wipes every distributor. Confirms only when a file was
   // actually picked (statuses[code] already exists at "idle" the instant the slot mounts).
-  function removeCard(code: string) {
+  async function removeCard(code: string) {
     const hasProgress = Boolean(statuses[code]?.fileName);
-    if (hasProgress && !window.confirm(`Remove ${code} from this bulk session? Its picked file and progress will be discarded — the other distributors are unaffected.`)) return;
+    if (hasProgress && !(await askConfirm(`Remove ${code} from this bulk session? Its picked file and progress will be discarded — the other files are unaffected.`, { title: "Remove distributor", confirmLabel: "Remove", tone: "danger" }))) return;
     setTouchedCodes((prev) => prev.filter((c) => c !== code));
     setStatuses((prev) => { const next = { ...prev }; delete next[code]; return next; });
     delete refsMap.current[code];
@@ -175,7 +180,7 @@ export function BulkImportWorkspace({ distributors, summaries, productOptions, b
       {/* Horizontal distributor grid */}
       <Card className="space-y-3 rounded-[6px] border border-phx-line bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">Distributors ({filtered.length})</span>
+          <span className="text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">Distributor files ({filtered.length})</span>
           <div className="relative w-56">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-phx-ink-faint" />
             <input className={cn(phxFieldClassName, "pl-8")} onChange={(e) => setQuery(e.target.value)} placeholder="Search distributor" value={query} />
@@ -202,7 +207,7 @@ export function BulkImportWorkspace({ distributors, summaries, productOptions, b
               >
                 <div className="flex items-center gap-1.5">
                   <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", style.dot)} />
-                  <span className="truncate text-xs font-black text-phx-ink">{d.name}</span>
+                  <span className="min-w-0 break-words text-xs font-black text-phx-ink">{d.name}</span>
                 </div>
                 <span className="font-mono text-phx-sm text-phx-ink-faint">{d.code}</span>
                 <span className={cn("text-phx-sm font-bold", style.text)}>{style.label}</span>
@@ -246,6 +251,7 @@ export function BulkImportWorkspace({ distributors, summaries, productOptions, b
                 hasProfile={Boolean(summary)}
                 initialPeriod={period}
                 onStatusChange={statusHandlers[code]}
+                onUploaded={onImported}
                 productOptions={productOptions}
                 ref={(h) => { refsMap.current[code] = h; }}
               />
@@ -260,7 +266,7 @@ export function BulkImportWorkspace({ distributors, summaries, productOptions, b
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-black tracking-tight text-slate-950">Confirm & Import All</h3>
             {blockingCodes.length > 0 ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-phx-warn-bg px-2.5 py-0.5 text-phx-xs font-bold text-phx-warn"><AlertTriangle className="h-3 w-3" /> {blockingCodes.length} distributor(s) not ready yet</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-phx-warn-bg px-2.5 py-0.5 text-phx-xs font-bold text-phx-warn"><AlertTriangle className="h-3 w-3" /> {blockingCodes.length} {plural(blockingCodes.length, "distributor")} not ready yet</span>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-full bg-phx-ok-bg px-2.5 py-0.5 text-phx-xs font-bold text-phx-ok"><CheckCircle2 className="h-3 w-3" /> Every distributor here is validated</span>
             )}
@@ -269,18 +275,18 @@ export function BulkImportWorkspace({ distributors, summaries, productOptions, b
           {consolidated.length > 0 ? <BreakdownTable headLabel="Product" rows={consolidated} title="Consolidated — all distributors, by product" /> : null}
 
           {readyForTables.length > 0 ? (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <TotalsGrid>
               {readyForTables.map((code) => {
                 const distributor = monthly.find((d) => d.code === code);
                 const rows = statuses[code]?.breakdowns?.byProduct ?? [];
                 return <BreakdownTable headLabel="Product" key={code} rows={rows} title={`${distributor?.name ?? code} — by product`} />;
               })}
-            </div>
+            </TotalsGrid>
           ) : null}
 
           <div className="flex flex-wrap items-center gap-3 border-t border-phx-line pt-4">
             <button
-              className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-phx-accent px-5 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:cursor-not-allowed disabled:bg-phx-line-strong"
+              className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-orange-600 px-5 text-sm font-black text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:bg-phx-line-strong"
               disabled={!canConfirmAll || confirmBusy}
               onClick={() => void confirmAll()}
               type="button"

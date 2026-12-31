@@ -3,12 +3,15 @@ import { readFileSync } from "node:fs";
 
 import ExcelJS from "exceljs";
 
+import { dbRowToProfile } from "@/lib/sales/normalizer/distributor-profile-store";
 import { normalizeRows, sheetCarriesDate, validateSheetHeaders } from "@/lib/sales/normalizer/engine";
+import { distinctUnknowns } from "@/lib/sales/normalizer/mapping";
 import { formUndatedPeriod } from "@/lib/sales/normalizer/multi-file";
 import { RAW_DISTRIBUTOR_PROFILES, rawProfileForDistributor } from "@/lib/sales/normalizer/profiles";
 import { normalizeAliasKey, normalizeCodeKey } from "@/lib/sales/normalizer/resolvers";
 import type { Crosswalks, DistributorProfile } from "@/lib/sales/normalizer/types";
 import { SalesWorkflowError } from "@/lib/sales/contracts";
+import { exceptionToIssue } from "@/lib/sales/source-of-sales-upload";
 import { stripComments } from "./support/comment-strip.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -157,7 +160,45 @@ function egdBranchReadsNetUnits() {
   assert.deepEqual(normalizeRows(grossOnly, egbr, crosswalks("EG-BR"), { undatedPeriod: "2026-11" }).coded.map((r) => r.qty), [4], "a sheet with no net qty still reads its QTY");
 }
 
+// An EGD Branch row's customer is the EGD branch that shipped; the pharmacy is FROM_COMPANY_ENTITY_NAME.
+// The owner, 2026-12-24 ("Stop it at Validate"): a pharmacy with no brick of its own waits for one, it
+// never borrows the branch's (15 pharmacies, EGP 74,873 of November 2026, were placed that way).
+function aPharmacyWithNoBrickStopsAtValidate() {
+  const egbr = rawProfileForDistributor("EG-BR");
+  assert.ok(egbr);
+  const headers = ["FROM_COMPANY_ENTITY_NAME", "TO_COMPANY_ENTITY_CODE", "TO_COMPANY_ENTITY_NAME", "ITEM_CODE", "ITEM_NAME_ENG", "net qty"];
+  const row = (seller: string, customer: string) => [seller, CUSTOMER, customer, 3116, PRODUCT_SHEET_NAME, 1];
+  const read = (rows: unknown[][], maps = crosswalks("EG-BR"), profile = egbr) => normalizeRows(sheetOf(headers, rows), profile, maps, { undatedPeriod: "2026-12" });
+
+  for (const branch of ["فرع العباسية", " فرع  جاردن سيتي", "مستودع بحرى الاقليمى"]) {
+    const stopped = read([row("صيدلية جديدة", branch), row("صيدلية جديدة", branch)]);
+    assert.equal(stopped.coded.length, 0, `🔴 ${branch}: the branch's stored brick never places a pharmacy with none`);
+    const unknown = distinctUnknowns(stopped.exceptions, []);
+    assert.deepEqual(unknown.territories.map((u) => [u.raw, u.count]), [["صيدلية جديدة", 2]], "Validate lists the pharmacy once, with its rows");
+    assert.deepEqual(unknown.customers, [], "🔴 the branch is never offered for mapping: that would place every pharmacy it ships to");
+    assert.equal(unknown.darkCount, 0, "and the file is not called unreadable");
+    assert.match(exceptionToIssue(stopped.exceptions[0]).message, /"صيدلية جديدة" is not mapped/, "the refusal names the pharmacy");
+  }
+
+  const known = { ...crosswalks("EG-BR"), territoryAliasByKey: new Map([[normalizeAliasKey("صيدلية جديدة"), { targetCode: BRICK, targetType: "brick" }]]) } as Crosswalks;
+  const placed = read([row("صيدلية جديدة", "فرع العباسية")], known);
+  assert.deepEqual([placed.coded.map((r) => r.brickId), placed.exceptions.length], [[BRICK], 0], "once mapped, the same row goes in");
+
+  const ruled = { ...crosswalks("EG-BR"), ownerVerifiedCustomerKeys: new Set([`EG-BR ${CUSTOMER}`]) } as Crosswalks;
+  assert.equal(read([row("صيدلية جديدة", "فرع المهندسين")], ruled).coded.length, 1, "an owner ruling on the branch still places its rows");
+  assert.equal(read([row("فرع النصر", "صيدلية قديمة")]).coded.length, 1, "a month with the two sides swapped: the customer is the pharmacy, placed by its own mapping");
+  assert.equal(read([row("", "فرع العباسية")]).coded.length, 1, "a sheet that names no pharmacy is read as before");
+  assert.equal(read([row("صيدلية جديدة", "فرعون")]).coded.length, 1, "a name that only begins with the same letters is not a branch");
+
+  const stored = dbRowToProfile({ distributor_code: "EG-BR" } as Parameters<typeof dbRowToProfile>[0]);
+  assert.deepEqual(stored?.branchNamePrefixes, egbr.branchNamePrefixes, "🔴 an edited profile keeps the rule");
+  for (const profile of RAW_DISTRIBUTOR_PROFILES) {
+    if (profile.distributorCode !== "EG-BR") assert.equal(profile.branchNamePrefixes, undefined, `${profile.distributorCode} places a customer by its own mapping, as before`);
+  }
+}
+
 export function runNormalizerEgdOldLayoutsTests() {
+  aPharmacyWithNoBrickStopsAtValidate();
   egdBranchReadsNetUnits();
   theJanuaryLayoutReadsAsEgd();
   theSummaryNeedsAPickedMonth();

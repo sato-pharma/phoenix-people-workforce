@@ -10,7 +10,7 @@ import { isMarketingProductWatcher } from "@/lib/marketing-requests/product-watc
 import { isDirectOrderRequesterRole } from "@/lib/direct-orders/types";
 import { isNamedProductionPlanningPerson } from "@/lib/production-planning/access";
 import { canOpenPvTrainingEvidence } from "@/lib/pv-training/access";
-import { canViewSatoslimChats, canViewSatoslimDashboard } from "@/lib/satoslim-orders/access";
+import { canAnswerSatoslimComments, canViewSatoslimChats, canViewSatoslimDashboard } from "@/lib/satoslim-orders/access";
 import { isFullOrganogramPinnedHrId } from "@/lib/reports/organogram-pinned-accounts";
 import { VISUAL_AIDS_PORTAL_ROLES } from "@/lib/visual-aids/rules";
 import { FIELD_FEEDBACK_PORTAL_ROLES, MARKETING_FUNCTIONS_PORTAL_ROLES } from "@/lib/marketing-functions/scope";
@@ -32,7 +32,7 @@ export type EmployeePortalNavVisibility = {
   showMarketAwarenessTab?: boolean;
   /** The Market Awareness approvals queue — its own inbox under Approvals Hub, beside Marketing. */
   showMarketAwarenessInboxTab?: boolean;
-  // Dr. Rasha's two sheets (owner, 2026-11-10): the Product Manager's Monthly Marketing Functions and
+  // A-8's two sheets (owner, 2026-11-10): the Product Manager's Monthly Marketing Functions and
   // the Marketing Field Visit Feedback. UX only; the pages and routes gate on their own resources.
   showMarketingFunctionsTab?: boolean;
   showMarketingFeedbackTab?: boolean;
@@ -136,13 +136,20 @@ export type EmployeePortalNavVisibility = {
    */
   showCoachingSkillsSurveyTab?: boolean;
   /**
-   * Rep Development (owner, 9 Dec 2026, Salma Labib's three forms): the Field Coaching Report, the MR
+   * Rep Development (owner, 9 Dec 2026, OF-0006's three forms): the Field Coaching Report, the MR
    * Competency Survey and the MR Performance Appraisal. The District Manager fills them; the Regional
    * Manager, the National Sales Manager and the Training Manager read; a Medical Rep opens his OWN
    * three forms from the same row once it is opened to the reps (rollout.ts). Mirrors canOpenRepDevelopment
    * (src/lib/coaching/rep-development/access.ts); the page enforces it.
    */
   showRepDevelopmentTab?: boolean;
+  /**
+   * My Coaching Reports (owner, 28 Dec 2026): the Field Coaching Reports the viewer wrote and who has
+   * acknowledged each. The District Manager and the Training Manager only — mirrors writesFieldCoachingReports
+   * (src/lib/coaching/rep-development/access.ts); the page enforces it. Not `showMyCoachingTab`, which is
+   * the Medical Rep's older page.
+   */
+  showWrittenCoachingReportsTab?: boolean;
   showReportItTab?: boolean;
   showReportItDashboardTab?: boolean;
   showFingerprintReportTab?: boolean;
@@ -198,7 +205,13 @@ export type EmployeePortalNavVisibility = {
   showCustomerPotentialTab?: boolean;
   /** Potential vs sales (owner, 17 Dec 2026), answered by the page's own `canReadPotentialSales`. */
   showPotentialSalesTab?: boolean;
-  // Sales Intelligence (Product / Group Product Managers): line- or product-scoped
+  /** The Suspicious report (owner, 26 Dec 2026), answered by the page's own `canReadSuspiciousVisits`. */
+  showSuspiciousTab?: boolean;
+  /** Prospection (owner, 25 Dec 2026), answered by the page's own `canReadProspection`. */
+  showProspectionTab?: boolean;
+  /** The Potential summary (the CEO, 27 Dec 2026), answered by the page's own `canReadPotentialRanges`. */
+  showPotentialSummaryTab?: boolean;
+  // Sales pages (Product / Group Product Managers): line- or product-scoped
   // analytics surfaces that mirror the admin dashboards inside the employee portal.
   showRoiIntelligenceTab?: boolean;
   // Source of Sales — distributor sell-in dashboard, scope-aware. Shown to the field sales
@@ -281,7 +294,11 @@ export type EmployeePortalNavVisibility = {
   // The three roles absent here (SFE Manager, Super Admin, CEO) are ADMIN-mode and keep the
   // /admin/field-activity page with its own row in adminNavigationSectionSeeds.
   showFieldActivityTab?: boolean;
-  // Younis — Field Activity's portal seats plus the Marketing and Training Managers (YOUNIS_ROLES, owner 18 Dec 2026).
+  // Visits Report — Field Activity's portal seats and the Medical Rep on his own visits (owner, 24 Dec 2026): the
+  // portal half of VISITS_REPORT_ROLES.
+  showVisitsReportTab?: boolean;
+  // Younis — Field Activity's portal seats, the Marketing and Training Managers (owner, 18 Dec 2026) and the Medical
+  // Rep on his own month (owner, 24 Dec 2026): the portal half of YOUNIS_ROLES.
   showYounisTab?: boolean;
   // Early Birds — the fortnightly field-discipline board at /employee-portals/early-birds.
   //
@@ -328,7 +345,7 @@ export type EmployeePortalNavVisibility = {
   // asks the database (resolveProductionPlanningLevel), so this row is UX only.
   showProductionPlanningTab?: boolean;
   // Watched Products — every marketing request for the products a named person follows without a
-  // rung (owner, 2026-11-19: Ahmed SharafEldeen, Guamusin and Ivyronc). BY HR ID, never by role:
+  // rung (owner, 2026-11-19: B-155, Guamusin and Ivyronc). BY HR ID, never by role:
   // `Product Manager` is shared by every PM on every line. The page and its service re-ask the same
   // list (src/lib/marketing-requests/product-watchers.ts), so this row is UX only.
   showMarketingWatchedProductsTab?: boolean;
@@ -336,14 +353,20 @@ export type EmployeePortalNavVisibility = {
   // 2026-11-09: "only in Dr. Sama account"). By HR id, never by role: her `Manager` role is shared
   // with the Toll Manufacturing Manager. The page re-asks the same helper (src/lib/pv-training/access.ts).
   showPvTrainingEvidenceTab?: boolean;
+  // My Training — the training of the first month (owner, 27 Dec 2026: everybody who joins from 1 January 2027). By the day
+  // the person joined (takesCourse); it stays afterwards, with their score and certificate. The page asks again.
+  showMyTrainingTab?: boolean;
   // Satoslim Online Sales — the confidential online-store dashboard (owner, 6 and 7 Dec 2026): the Marketing
-  // Manager by role, and Ahmed Amin by HR id (his app role is the plain Employee). The page and the returns route
+  // Manager by role, and OF-0001 by HR id (his app role is the plain Employee). The page and the returns route
   // re-ask the same helper (src/lib/satoslim-orders/access.ts), so this row is UX only.
   showSatoslimTab?: boolean;
-  // Satoslim WhatsApp chats — every chat the order-confirmation bot had, for Ahmed Amin by HR id (owner, 8 Dec 2026:
-  // "a page for Ahmed Amin with all the WhatsApp conversations"). Never by role: his app role is the plain Employee.
+  // Satoslim WhatsApp chats — every chat the order-confirmation bot had, for OF-0001 by HR id (owner, 8 Dec 2026:
+  // "a page for OF-0001 with all the WhatsApp conversations"). Never by role: his app role is the plain Employee.
   // The page re-asks canViewSatoslimChats (src/lib/satoslim-orders/access.ts), so this row is UX only.
   showSatoslimChatsTab?: boolean;
+  // Satoslim comments — the comments a person must answer, for A-9 by HR id (owner, 23 Dec 2026). The page
+  // re-asks canAnswerSatoslimComments (src/lib/satoslim-orders/access.ts), so this row is UX only.
+  showSatoslimCommentsTab?: boolean;
   showVacationApprovalsTab?: boolean;
   // Excuse has its own flag (distinct from vacation) so a module can be hidden for one role
   // without touching the other — e.g. National Sales Manager sees Vacation but not Excuse.
@@ -639,6 +662,21 @@ export function canUseEmployeePortalMarketingCoverageReport(
   return canViewMarketingCoverageReport(resolvePortalRole(roleLabel, accessRole));
 }
 
+/**
+ * Who gets the Coverage TAB on the ROI Tracker: every portal viewer of the report except the Medical Rep
+ * (owner, 2026-12-26). The report counts the requests a person raised, and reps raise none, so the tab was a
+ * page of zeros for all of them. This hides the tab; what the report's own route answers a rep is unchanged.
+ */
+export function canOpenEmployeePortalCoverageTab(
+  roleLabel: string | null | undefined,
+  accessRole?: string | null | undefined,
+) {
+  return (
+    canUseEmployeePortalMarketingCoverageReport(roleLabel, accessRole) &&
+    resolvePortalRole(roleLabel, accessRole) !== "Medical Rep"
+  );
+}
+
 export function resolveEmployeePortalNavVisibility(
   roleLabel: string | null | undefined,
   accessRole?: string | null | undefined,
@@ -655,6 +693,10 @@ export function resolveEmployeePortalNavVisibility(
   hasFarVisitWeek?: boolean,
   hasCustomerPotential?: boolean,
   hasPotentialSales?: boolean,
+  hasSuspicious?: boolean,
+  hasProspection?: boolean,
+  hasPotentialSummary?: boolean,
+  hasMyTraining?: boolean,
 ): EmployeePortalNavVisibility {
   const resolvedRole = resolvePortalRole(roleLabel, accessRole);
   const normalizedLine = String(employeeLineName ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -825,10 +867,10 @@ export function resolveEmployeePortalNavVisibility(
   const baseShowMyPerformanceTab = !hideMyPerformanceTab;
   const baseShowIncentiveTab = !isTrainingManager && !isMarketingManager && !isPortalHrOfficeStaff;
   // Product / Group Product Managers (and their line manager, Marketing Manager) get the
-  // line/product-scoped Sales Intelligence analytics surfaces. Each page enforces its own
+  // line/product-scoped sales analytics surfaces. Each page enforces its own
   // server-side scope; the sidebar visibility just mirrors that access.
   const showSalesIntelligence = isProductManager || isGroupProductManager || isMarketingManager;
-  // National Sales Manager also gets the ROI/Marketing Intelligence dashboard (their business
+  // National Sales Manager also gets the ROI Dashboard (their business
   // scope is LINE — see getSalesScope — so the page + service already bound them to their own
   // line's data). Deliberately NOT folded into showSalesIntelligence: that flag also drives
   // Coaching Analytics and Double-Visit Analytics, which NSM was not asked to gain here.
@@ -848,8 +890,10 @@ export function resolveEmployeePortalNavVisibility(
   const showPvTrainingEvidenceTab = canOpenPvTrainingEvidence(viewerHrId);
   // Satoslim Online Sales — the dashboard's own gate, role or named HR id (see the field's comment above).
   const showSatoslimTab = canViewSatoslimDashboard(resolvedRole, viewerHrId);
-  // Satoslim WhatsApp chats — Ahmed Amin by HR id (see the field's comment above).
+  // Satoslim WhatsApp chats — OF-0001 by HR id (see the field's comment above).
   const showSatoslimChatsTab = canViewSatoslimChats(resolvedRole, viewerHrId);
+  // Satoslim comments — A-9 by HR id (see the field's comment above).
+  const showSatoslimCommentsTab = canAnswerSatoslimComments(resolvedRole, viewerHrId);
 
   return {
     showDashboardTab: !isTrainingManager,
@@ -1016,6 +1060,7 @@ export function resolveEmployeePortalNavVisibility(
       isNationalSalesManager ||
       isTrainingManager ||
       (isMedicalRep && REP_DEVELOPMENT_REP_DOOR_OPEN),
+    showWrittenCoachingReportsTab: resolvedRole === "District Manager" || isTrainingManager,
     // Regional Manager included: getEmployeePortalVacancies already has an RM branch that bounds
     // open seats to the RM's own line AND the regions in their management subtree, so the data was
     // there — the missing `vacancies` grant (added to defaultPermissionMatrix) and this flag were
@@ -1097,6 +1142,12 @@ export function resolveEmployeePortalNavVisibility(
     showCustomerPotentialTab: hasCustomerPotential === true,
     // And Potential vs sales (owner, 17 Dec 2026), answered by the page's own `canReadPotentialSales`.
     showPotentialSalesTab: hasPotentialSales === true,
+    // And the Suspicious report (owner, 26 Dec 2026), answered by the page's own `canReadSuspiciousVisits`.
+    showSuspiciousTab: hasSuspicious === true,
+    // And Prospection (owner, 25 Dec 2026), answered by the page's own `canReadProspection`.
+    showProspectionTab: hasProspection === true,
+    // And the Potential summary (the CEO, 27 Dec 2026), answered by the page's own `canReadPotentialRanges`.
+    showPotentialSummaryTab: hasPotentialSummary === true,
     showRoiIntelligenceTab,
     // Mirrors PORTAL_SOS_ACTION_ROLES (portal-sos-dashboard.ts). Medical Rep added 2026-09-14 (owner):
     // he sees his own area's pharmacy action lists only, never the distributor dashboard.
@@ -1261,9 +1312,21 @@ export function resolveEmployeePortalNavVisibility(
       resolvedRole === "National Sales Manager" ||
       resolvedRole === "Product Manager" ||
       resolvedRole === "Group Product Manager",
+    // Visits Report — the portal half of VISITS_REPORT_ROLES: Field Activity's five field seats over their own people,
+    // and the Medical Rep on his own visits only (owner, 24 Dec 2026: "show it to reps and dsms based on their
+    // scopes"). resolveVisitsReportAccess re-checks the role and the grant.
+    showVisitsReportTab:
+      isMedicalRep ||
+      resolvedRole === "District Manager" ||
+      resolvedRole === "Regional Manager" ||
+      resolvedRole === "National Sales Manager" ||
+      resolvedRole === "Product Manager" ||
+      resolvedRole === "Group Product Manager",
     // Younis — the portal half of YOUNIS_ROLES: Field Activity's five field seats plus Marketing and Training, which
-    // read visit counts and never a person's day. resolveYounisAccess re-checks the role and the grant.
+    // read visit counts and never a person's day, and the Medical Rep, who reads his own month only (owner, 24 Dec
+    // 2026: "show Younis to reps"). resolveYounisAccess re-checks the role and the grant.
     showYounisTab:
+      isMedicalRep ||
       resolvedRole === "District Manager" ||
       resolvedRole === "Regional Manager" ||
       resolvedRole === "National Sales Manager" ||
@@ -1325,8 +1388,10 @@ export function resolveEmployeePortalNavVisibility(
     showProductionPlanningTab,
     showMarketingWatchedProductsTab,
     showPvTrainingEvidenceTab,
+    showMyTrainingTab: Boolean(hasMyTraining),
     showSatoslimTab,
     showSatoslimChatsTab,
+    showSatoslimCommentsTab,
     // Vacation Approvals — confirmed portal-shell approver roles.
     showVacationApprovalsTab:
       resolvedRole === "District Manager" ||

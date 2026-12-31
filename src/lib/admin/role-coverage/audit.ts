@@ -14,6 +14,7 @@ import {
   type RoleCoverageModuleResult,
 } from "./coverage-roles";
 import { ROLE_COVERAGE_MODULES, roleCoverageAccessContext, type RoleCoverageModule } from "./registry";
+import { plural } from "@/lib/format/plural";
 
 /**
  * The Role Coverage audit on /admin/data-health. For every module in the registry it calls the
@@ -148,7 +149,7 @@ const getRoleCoverageAuditCached = unstable_cache(
     // A probe that failed or timed out is not a measurement. Served to this render, never kept for
     // five minutes as if that module had been measured; the next load runs it again.
     if (audit.totals.probeFailed > 0) {
-      serveWithoutCaching(audit, `${audit.totals.probeFailed} role-coverage probe(s) failed`);
+      serveWithoutCaching(audit, `${audit.totals.probeFailed} role-coverage ${plural(audit.totals.probeFailed, "probe")} failed`);
     }
     return audit;
   },

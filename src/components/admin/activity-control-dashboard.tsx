@@ -46,6 +46,8 @@ import type {
 import { ENGAGEMENT_BAND_THRESHOLDS, type EngagementBand } from "@/lib/activity/engagement";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 const RANGE_OPTIONS = [
   { days: 1, label: "Today" },
@@ -185,7 +187,7 @@ function SectionCard({
     <section className="overflow-hidden rounded-[14px] border border-phx-line bg-white shadow-[0_8px_22px_rgba(15,23,42,0.04)]">
       <div className="flex flex-col gap-3 border-b border-[#EEF2F7] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#FFF4EA] text-phx-accent-hover">
+          <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#FFF4EA] text-phx-accent-press">
             {icon}
           </span>
           <div>
@@ -915,7 +917,7 @@ export function ActivityControlDashboard({
       // Refresh live feed immediately.
       setTimeout(fetchLive, 1000);
     } catch (caught) {
-      setForceLogoutFeedback(caught instanceof Error ? caught.message : "Force logout failed.");
+      setForceLogoutFeedback(saveFailureMessage(caught, "Force logout failed."));
     } finally {
       setForceLogoutPending(false);
     }
@@ -948,7 +950,7 @@ export function ActivityControlDashboard({
         const body = (await res.json()) as { timeline: UserTimeline };
         setTimeline(body.timeline);
       } catch (caught) {
-        setTimelineError(caught instanceof Error ? caught.message : "Failed to load timeline.");
+        setTimelineError(readFailureMessage(caught, "Failed to load timeline."));
       } finally {
         setTimelineLoading(false);
       }
@@ -964,8 +966,7 @@ export function ActivityControlDashboard({
   // Prefer live data for the online section when available.
   const displayedOnline = liveData?.online ?? overview?.online ?? [];
 
-  // Search by name, folded and accent-stripped so "Yasmeena" finds "Yasmeena
-  // Elsafory" and a typed Arabic name finds the Arabic spelling. Hoisted once so
+  // Search by name, folded and accent-stripped so "HR-009" finds "HR-009" and a typed Arabic name finds the Arabic spelling. Hoisted once so
   // the table, the count chip and the empty state can never disagree about who
   // matched. An empty query is NOT a filter — it returns everyone.
   const filteredPeople = useMemo(() => {
@@ -990,7 +991,7 @@ export function ActivityControlDashboard({
             type="button"
             onClick={() => changeRange(option.days)}
             className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-              option.days === days ? "bg-phx-accent text-white" : "text-phx-ink-2 hover:text-phx-ink"
+              option.days === days ? "bg-orange-600 text-white" : "text-phx-ink-2 hover:text-phx-ink"
             }`}
           >
             {option.label}
@@ -999,7 +1000,7 @@ export function ActivityControlDashboard({
       </div>
       <a
         href={`/api/admin/activity/export?days=${days}`}
-        className="inline-flex items-center gap-2 rounded-full bg-phx-accent px-4 py-2 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(249,115,22,0.32)] transition hover:bg-phx-accent-hover"
+        className="inline-flex items-center gap-2 rounded-full bg-orange-600 px-4 py-2 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(249,115,22,0.32)] transition hover:bg-orange-700"
       >
         <Download className="h-4 w-4" />
         Export
@@ -1112,7 +1113,7 @@ export function ActivityControlDashboard({
               {overview.excludedAccounts
                 .map(
                   (account) =>
-                    `${account.name} — ${account.sessions.toLocaleString()} ${account.sessions === 1 ? "session" : "sessions"}, ${account.pageViews.toLocaleString()} page ${account.pageViews === 1 ? "view" : "views"}`,
+                    `${account.name} — ${account.sessions.toLocaleString("en-US")} ${account.sessions === 1 ? "session" : "sessions"}, ${account.pageViews.toLocaleString("en-US")} page ${account.pageViews === 1 ? "view" : "views"}`,
                 )
                 .join(" · ")}
               . These are left out of every figure on this page.
@@ -1312,7 +1313,7 @@ export function ActivityControlDashboard({
                   </p>
                 </>
               ) : (
-                <p className="px-5 py-8 text-center text-sm text-phx-ink-faint">Every account has been active recently. 🎉</p>
+                <p className="px-5 py-8 text-center text-sm text-phx-ink-faint">Every account has been active recently.</p>
               )}
             </SectionCard>
 
@@ -1373,6 +1374,8 @@ export function ActivityControlDashboard({
                   </button>
                 ) : null}
                 <button
+                  aria-label="Close"
+                  title="Close"
                   type="button"
                   onClick={() => setSelectedUser(null)}
                   className="rounded-full p-2 text-slate-300 transition hover:bg-white/10 hover:text-white"
@@ -1499,12 +1502,12 @@ function SessionTimelineCard({ session }: { session: TimelineSession }) {
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Laptop className="h-3.5 w-3.5 shrink-0 text-phx-ink-faint" />
           <span className="break-words font-semibold text-phx-ink-2">{session.deviceLabel ?? "Device not recorded"}</span>
-          {session.ip ? <span className="break-all font-mono text-phx-ink-soft">{session.ip}</span> : null}
+          {session.ip ? <span className="[overflow-wrap:anywhere] font-mono text-phx-ink-soft"><BreakableCode value={session.ip} /></span> : null}
         </div>
         {session.userAgent ? (
           <details className="mt-1">
             <summary className="cursor-pointer select-none text-phx-accent-press">Show the full browser string</summary>
-            <p className="mt-1 break-all font-mono text-phx-ink-soft">{session.userAgent}</p>
+            <p className="mt-1 [overflow-wrap:anywhere] font-mono text-phx-ink-soft"><BreakableCode value={session.userAgent} /></p>
           </details>
         ) : null}
       </div>
@@ -1539,7 +1542,7 @@ function SessionTimelineCard({ session }: { session: TimelineSession }) {
                       <span className="font-semibold text-phx-ink">{formatDateTime(event.atIso)}</span> ·{" "}
                       {event.moduleLabel} · {formatSeconds(event.dwellSeconds)}
                     </p>
-                    <p className="block w-full break-all font-mono text-phx-sm text-phx-ink-soft">{event.path}</p>
+                    <p className="block w-full [overflow-wrap:anywhere] font-mono text-phx-sm text-phx-ink-soft"><BreakableCode value={event.path} /></p>
                   </li>
                 ))}
               </ol>

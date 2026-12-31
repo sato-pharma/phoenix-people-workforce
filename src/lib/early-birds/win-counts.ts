@@ -1,7 +1,6 @@
 // How many fortnights each rep has won — keyed on the EMPLOYEE, never on the printed name.
 //
-// The same rep is stored under different spellings ("Mostafa Saied" and "Mostafa Saied Basiouny
-// Hamd"; one rep under three), because a winner row freezes the name it carried on the day. A count
+// The same rep is stored under different spellings ("B-177" and "B-177"; one rep under three), because a winner row freezes the name it carried on the day. A count
 // keyed on the name would split one rep's wins across spellings and crown nobody ×N. The key is the
 // normalised hr id, so spelling, case and punctuation of the NAME cannot move a count.
 

@@ -17,6 +17,7 @@ import {
   portalStackingTableClassName,
 } from "@/components/employee-portal/portal-primitives";
 import type { AttendanceAnalyticsData } from "@/lib/attendance/analytics";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type Props = {
   initialData: AttendanceAnalyticsData | null;
@@ -50,8 +51,8 @@ export function AttendanceAnalyticsDashboard({ initialData, initialError }: Prop
       <AdminPageHero
         badges={(
           <>
-            <AdminInsightChip>{today?.dateIso ?? ""}</AdminInsightChip>
-            <AdminInsightChip tone="slate">{initialData?.windowFrom ?? ""} → {initialData?.windowTo ?? ""}</AdminInsightChip>
+            {today ? <AdminInsightChip>{cairoDate(today.dateIso)}</AdminInsightChip> : null}
+            {initialData ? <AdminInsightChip tone="slate">{cairoDate(initialData.windowFrom)} → {cairoDate(initialData.windowTo)}</AdminInsightChip> : null}
             {today && !today.isWorkingDay ? (
               <AdminInsightChip tone="orange">{today.holidayName ?? "Weekly off"} — no attendance expected today</AdminInsightChip>
             ) : null}

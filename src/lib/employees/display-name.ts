@@ -21,10 +21,10 @@ export function resolveEmployeeDisplayName(
 }
 
 /**
- * Display only. A name stored ENTIRELY in capitals — "SAHAR EL GALLAD", the way the Source of Sales
- * files carry every manager and a few HR rows were typed — reads as "Sahar El Gallad". In a name that
- * is otherwise capitalised, a word typed all in lower case gets its capital ("Aya Mamdouh sdeek Ali"
- * → "Aya Mamdouh Sdeek Ali", owner's NSM audit 2026-10-26). A word with a capital inside it is a
+ * Display only. A name stored ENTIRELY in capitals — "PD-0028", the way the Source of Sales
+ * files carry every manager and a few HR rows were typed — reads as "PD-0028". In a name that
+ * is otherwise capitalised, a word typed all in lower case gets its capital ("PD-0029 sdeek Ali"
+ * → "PD-0029", owner's NSM audit 2026-10-26). A word with a capital inside it is a
  * spelling somebody chose ("AboElftouh", "ElSayed") and is kept exactly as stored; a name with no
  * Latin letters (Arabic) is untouched.
  *

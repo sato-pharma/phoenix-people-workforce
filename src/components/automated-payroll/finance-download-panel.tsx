@@ -12,6 +12,8 @@ import { downloadFromApiRoute } from "@/lib/navigation/browser-navigation";
 import { SectionHeading } from "./section-shell";
 import { SelectField } from "./select-field";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 const MONTHS = [
   "January",
@@ -66,12 +68,12 @@ export function FinanceDownloadPanel({ initialMonth, initialYear }: { initialMon
         throw new Error(`The server did not answer properly (${res.status}). Check again in a moment.`);
       });
       if (seq !== loadSeq.current) return;
-      if (!res.ok) throw new Error(data.error ?? "Failed to load.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load."));
       setAvailability(data.availability as Availability);
       setLoadState("loaded");
     } catch (loadError) {
       if (seq !== loadSeq.current) return;
-      setError(loadError instanceof Error ? loadError.message : "Failed to load.");
+      setError(readFailureMessage(loadError, "Failed to load."));
       setLoadState("failed");
     } finally {
       if (seq === loadSeq.current) setBusy(false);
@@ -209,7 +211,7 @@ export function FinanceDownloadPanel({ initialMonth, initialYear }: { initialMon
                 onClick={() => download("full")}
                 className="w-full border border-orange-600 bg-orange-600 text-white hover:bg-orange-700"
               >
-                Download Full sheet (locked)
+                Download full sheet (locked)
               </Button>
             </div>
           </AdminTableShell>

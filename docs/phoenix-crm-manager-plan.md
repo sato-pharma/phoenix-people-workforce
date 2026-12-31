@@ -39,9 +39,9 @@ stay, and the visit report reads that row beside the new with-rep half-days.
 |---|---|
 | Legacy DM plan items | 854 over 42 days: Double Visit 53% (444 of 450 already name a rep), Single Visit 19%, the admin family 26%, Coaching 0. The three new kinds cover 98% of what DMs already did. |
 | DM approver | All 19 DM seats have the same manager in the organogram and the HR record. |
-| Live teams | 18 of 19 DM teams are live. Mohamed Alaa Eleiwa's (Pedia) is not. |
+| Live teams | 18 of 19 DM teams are live. PD-0012's (Pedia) is not. |
 | Existing "My own visit" entries | 25, by 2 managers, since 3 Oct. They counted in territory KPIs. |
-| Acting DM who also holds a rep seat | Exactly one person: Nosiba Salah. |
+| Acting DM who also holds a rep seat | Exactly one person: B-1. |
 | Payroll | No exposure. The no-weekly-plan deduction applies only to Product Manager and Group Product Manager. |
 
 ## Why a separate table family
@@ -84,7 +84,7 @@ replacement.
   2026-10-17: *"if regional manager applicable then after the rm approve the nsm also must approve
   never skip"*. `managerPlanApprovers` reads it from the organogram: when the first approver holds an
   RSM seat, the second is the NSM seat above it. So a regional seat filled tomorrow gets the step with
-  no list to update. Today that is Hany Saad, then Ali Mohamed Ali — the one named pair in
+  no list to update. Today that is PD-0001, then A-12 — the one named pair in
   `src/lib/workforce/plan-second-approver.ts`, which the legacy plan still reads and which this rule
   replaced for the Phoenix CRM week.
   - **An empty NSM seat** passes the step up to the CEO, the way every vacant seat passes upward. The
@@ -148,8 +148,10 @@ it; an unreadable switch keeps it open too, because a refused save loses a real 
 with no rep the visit form does not pre-pick Double visit — it says where his visit goes instead. The
 25 visits already logged stay as they were.
 
-Re-saving a single-visit half-day writes it afresh, so the visits he already logged against it are
-handed to the new half-day (`relinkPlannedVisits`) — planned ones of that day and half only. With a
+Re-saving a half-day writes it afresh, so the visits he already logged on it lose their half-day. Each
+visit remembers what it was planned on (`planned_kind`, `planned_with_hr_ids`), and after every save
+`settlePlannedVisitsOfDay` puts it back on the half of that day that lists its customer, is the same
+kind and names the same people; one that fits none reads unplanned until a later save lists it. With a
 rep, a new tick must be on that rep's own half-day (`assertOnTheRepsHalf`); a customer he ticked
 before the rep dropped him stays, flagged, and the board keeps that rep selectable so the tick can be
 seen and taken off.
@@ -196,7 +198,7 @@ its two half-days — but one of them could be a phantom. A visit logged at 00:0
 before (`cairoBusinessDay` subtracts the 2-hour `VISIT_DAY_CUTOFF_HOURS`), while `singleVisitHalfOfHour`
 read the clock hour, 0, as a MORNING. So a manager who worked one evening into the night held that day's
 afternoon AND a morning he never worked: "2 of 2", and the button gone for the rest of the week. On 20 Oct
-the test persona Dina Hamdy was in exactly that state. Hours before the cutoff now read as the afternoon;
+the test persona B-12 was in exactly that state. Hours before the cutoff now read as the afternoon;
 the cap, the actual-versus-planned report and the visit details all read through that one function.
 
 And the full week no longer hides the button silently: a warn note stands where it was, saying the
@@ -257,10 +259,10 @@ running (plans 22:06, visits 22:14) and 42 reps were still logging visits there.
 - **🔴 It reads the vendor's rows, never `crm_plan_entries_unified` (2026-10-18).** The view anti-joins every
   iReports360 plan entry of a rep in a STARTED team from his `counted_from` on, and all 21 teams are started,
   so the first version of this read (#6064) answered zero for every rep it was built for. Found when a
-  product manager could not pick Gehad Alaaeldin (Pedia, Minia): the mirror held 22 reps' weeks for 17 Oct
+  product manager could not pick B-166 (Pedia, Minia): the mirror held 22 reps' weeks for 17 Oct
   (synced 14:04 Cairo; her plan 27550, 59 calls) and the view held none, so the board printed "No plan this
   week" and greyed each rep out. After the fix, run through the board's own loader on production, 22 of 22 reps
-  read, Gehad's week gives 10 half-days with 59 of 59 customers tickable. The sync was never down. A reader that
+  read, B-166's week gives 10 half-days with 59 of 59 customers tickable. The sync was never down. A reader that
   asks "what did this rep file in the old app" reads the vendor's rows, as plan verification did until the
   vendor write left (`getPlanForVerification`, deleted 6 Nov 2026); the counting views are for counting. Pinned by
   `tests/crm-cutover.test.ts` (five unified-view reads, one raw one in `plan-board.ts`) and
@@ -365,7 +367,7 @@ seat holder being charged for a plan he was not allowed to file. When it is true
 
 Plans already filed stay readable and decidable.
 
-Mohamed Alaa Eleiwa switches over by himself the day his team starts. Nosiba Salah files both her
+PD-0012 switches over by himself the day his team starts. B-1 files both her
 rep week and her manager week; a switch on the Plan tab chooses between "My territory" and "My
 district".
 
@@ -387,8 +389,8 @@ evening, recommended options first:
   today, and then HR acknowledges by itself.
 - **When the district manager is chosen:** *"once per day by default but have the option to half-day
   when choosing area"*.
-- **Which product managers:** Rasha Sabry and Ahmed SharafEldeen. Their legacy form stays, because the
-  no-weekly-plan deduction reads it. Hossam Reda (Marketing Manager) is out — he has never filed a plan.
+- **Which product managers:** A-8 and B-155. Their legacy form stays, because the
+  no-weekly-plan deduction reads it. A-9 (Marketing Manager) is out — he has never filed a plan.
 - **A product manager's scope:** *"make him choose between the 2 lines pedia and anti infective
   whever he he chooses from both appear its district managers and make product managers able to skip
   districyt managers and choose a rep with out district manager"*; asked whether that held for both,
@@ -403,9 +405,9 @@ Manager or Group Product Manager role (`plansAsProductManager`, read from the li
 
 | Kind | Production, 17 Oct | Chooses from |
 | --- | --- | --- |
-| Regional sales manager | Hany Saad (Pedia) | the three district managers below his seat |
-| National sales manager | Ali Mohamed Ali (Pedia), Amr Mohamed Naguib (CNS), Magdy El Senosey (Anti Infective) | every district below his seat; those under a regional manager are grouped under "Hany Saad's region" |
-| Product manager | Rasha Sabry, Ahmed SharafEldeen | the line first (Pedia or Anti Infective), then its district managers, or "Any rep in the line" |
+| Regional sales manager | PD-0001 (Pedia) | the three district managers below his seat |
+| National sales manager | A-12 (Pedia), B-122 (CNS), AI-0008 (Anti Infective) | every district below his seat; those under a regional manager are grouped under "PD-0001's region" |
+| Product manager | A-8, B-155 | the line first (Pedia or Anti Infective), then its district managers, or "Any rep in the line" |
 
 A vacant district is offered by its place, reading "No district manager". The per-line "Others"
 buckets are never offered: they hold no reps.
@@ -427,8 +429,8 @@ buckets are never offered: they hold no reps.
   manager.
 - **Everyone else: "as today".** `legacyStyleApprovers` — the first approver is the manager his HR
   record names; when that is the CEO, or nobody, the CEO approves alone; otherwise the CEO approves
-  second. Hany Saad → Ali Mohamed Ali → the CEO; each NSM → the CEO; Ahmed SharafEldeen → Rasha Sabry →
-  the CEO; Rasha Sabry → Hossam Reda → the CEO. The week, the edit asks and the own-list removals all
+  second. PD-0001 → A-12 → the CEO; each NSM → the CEO; B-155 → A-8 →
+  the CEO; A-8 → A-9 → the CEO. The week, the edit asks and the own-list removals all
   store the same pair, so #6032's two-step machinery is reused unchanged.
 - **HR acknowledges by itself.** When the last approval lands on a non-district-manager week, the
   transition writes an `hr_acknowledged` event and stamps `hr_acknowledged_at` as `SYSTEM-AUTO-HR-ACK`,
@@ -440,7 +442,7 @@ buckets are never offered: they hold no reps.
 
 ### Office, and the attendance day
 
-Ali Mohamed Ali, Amr Mohamed Naguib, Rasha Sabry and Ahmed SharafEldeen are judged on "office days
+A-12, B-122, A-8 and B-155 are judged on "office days
 only": the Day-by-Day Report counts only the days their plan marks Office. Office was the largest
 legacy item for these managers (the NSMs: 59 of 120 half-days). So Admin offers **Office** to everyone
 but a district manager (the database refuses it for one), and `attendance/plan-office-days.ts` reads
@@ -476,7 +478,7 @@ Migration `20261017213000` (staging and production, 17 Oct). Pinned in section 1
 
 ## A product manager's title comes from the HR record (2026-11-01)
 
-His words: *"in phoenix crm plan the title shown for rasha sabry is produyctr manager and she is group productr
+His words: *"in phoenix crm plan the title shown for [A-8] is produyctr manager and she is group productr
 manager fixn trhis and update her title everywhere in system"*.
 
 Every stored title was already right when this was read on production: `employees.job_title`, her login and access
@@ -536,6 +538,15 @@ a multiple choice whether that binds the visit log, adding a customer to his own
 
 Migration `20261019103745` (staging and production, 19 Oct; additive, the 6 visits already logged keep
 `in_vacant_territory` false). Pinned at the end of `tests/phoenix-crm-manager-plan.test.ts`.
+
+## One manager's single visits need the location (28 Dec 2026)
+
+Owner, about the Anti Infective district manager of Giza (AI-0007) alone: *"in his single visits … capture
+location make it required and address optional"*. The list is `SINGLE_VISIT_LOCATION_REQUIRED_HR_IDS`
+(`manager-plan-rules.ts`). For him every single visit, planned or not, in a vacant area or not, is refused
+without a captured location, on the form and at the save; the address is never required and never stands in for
+it. Before this, 6 of his 93 visits had no location, all in an area with a rep. Every other manager is unchanged.
+Pinned in `tests/phoenix-crm-manager-plan-review-fixes.test.ts`.
 
 ## The place block: the Add-a-customer screen's, on every single visit (2026-10-20)
 
@@ -612,8 +623,7 @@ territory's, and that half is unchanged. But nothing in that ruling was about wh
 the two questions shared one source: when the visit left the visits door it left the Field Absence
 Calendar, the private calendar and the deduction engine with it.
 
-**Measured on production, 19 Oct 2026.** Mina Farouk Nawar Rizkallah (B-116) and Mohamed Alaa Eleiwa
-Abozaid (PD-0012) each spent the day on their own single visits and held **no other record at all** —
+**Measured on production, 19 Oct 2026.** B-116 and PD-0012 each spent the day on their own single visits and held **no other record at all** —
 no row in the visits door, no day-activity row, no old-CRM row, no fingerprint punch, no filed vacation,
 no business trip. Both were heading for "No Activity Recorded", which is exactly the exception the Daily
 Deductions no-records connector adjudicates. All 12 rows in the table carry a canonical upper-case
@@ -694,7 +704,7 @@ Owner, 23 Oct 2026: *"let a district manager write up his own logged single visi
 ### Why it was asked for
 
 Logging a single visit is one tap and everything on the form is optional, deliberately — he is standing at a
-door. On 19 Oct 2026 Mina Farouk Nawar Rizkallah logged a visit at 20:17 Cairo on the vacant Cairo West area
+door. On 19 Oct 2026 B-116 logged a visit at 20:17 Cairo on the vacant Cairo West area
 (brick ش المسره) with Conviban and Tebofortin and no comment: the words he meant to leave were typed into the
 territory form, which refused them, and the visit saved without them. There was no way back into a logged
 single visit at all, so that comment had to be written into `phoenix_crm_manager_visits` by hand (`update …
@@ -833,7 +843,7 @@ chat the same day:
 - **A visit she makes with a rep:** *"a visit for the rep and a visit for salma the training manager"*.
 - **Her half-day choices:** *"Rep, area or Office"*.
 
-Measured on production first: one active Training Manager, Salma Labib, holding no organogram seat;
+Measured on production first: one active Training Manager, OF-0006, holding no organogram seat;
 reps sit in nine regions (AB, CA, D1, D2, D3, GZ, UE, UE-1, UE-2).
 
 ### What she plans
@@ -943,18 +953,34 @@ send is refused. Pinned by `tests/phoenix-crm-manager-admin-work.test.ts`.
 
 ## Managers' plans and the Conflict Request (owner, 2026-12-13)
 
-**What he asked.** Hossam Reda (Marketing Manager) wrote "Plan alignment" on 13 Dec 2026 to the owner and the CEO, copying the three national sales managers, the Group Product Manager, the Training Manager and two product managers: a tab or a button in the calendar plan that shows the other team plans; whoever submits a plan and gets it approved is shown to the other managers; they either plan around it or send a **Conflict Request** ("he/she have a plan in the same day with the same person"); the sales manager's plan "would have an upper hand". The owner pasted it and wrote *"implement this"*.
+**What he asked.** A-9 (Marketing Manager) wrote "Plan alignment" on 13 Dec 2026 to the owner and the CEO, copying the three national sales managers, the Group Product Manager, the Training Manager and two product managers: a tab or a button in the calendar plan that shows the other team plans; whoever submits a plan and gets it approved is shown to the other managers; they either plan around it or send a **Conflict Request** ("he/she have a plan in the same day with the same person"); the sales manager's plan "would have an upper hand". The owner pasted it and wrote *"implement this"*.
 
-**Who is in it.** The planners the email names are regional and national sales managers (`rsm`, `nsm`), product managers (`pm`, the Group Product Manager included) and the Training Manager (`tm`); every planner of those four kinds is in the circle, so a regional sales manager the email does not name (Hany Saad) is in it too. The CEO and the Marketing Manager — the two people the email is addressed to who plan nothing here — read it, as does the Super Admin. A district manager is not in it: nobody in the email is one, and district managers already have District Managers' Plans.
+**Who is in it.** The planners the email names are regional and national sales managers (`rsm`, `nsm`), product managers (`pm`, the Group Product Manager included) and the Training Manager (`tm`); every planner of those four kinds is in the circle, so a regional sales manager the email does not name (PD-0001) is in it too. The CEO and the Marketing Manager — the two people the email is addressed to who plan nothing here — read it, as does the Super Admin. A district manager is not in it: nobody in the email is one, and district managers already have District Managers' Plans.
 
 **Where it is.** `/employee-portals/plans/managers`, a button on the Planning Calendar (the circle only) and an "Other managers' plans" button on the week step of Plan your week in Phoenix CRM (the four planner kinds only). One week at a time: four weeks back, this week and the coming one; it opens on the coming week.
 
 **What it shows.** Every planner of the circle with an APPROVED week, the viewer first, then the sales managers, then by name; the viewer's own week in whatever state it is. Each day's morning and afternoon with the half-day's kind edge, as on District Managers' Plans. Where two managers are with the same person — the same rep, the same district manager or an area in common — on the same DATE (either half), each half-day carries a sky line naming the other: never red, never a warning (the 2026-10-24 rule for chain visits).
 
-**The Conflict Request.** A planner sends one from another manager's approved half-day that is with a person and not yet passed, with an optional message (500 characters); one open request per half-day per sender. The recipient answers I will change my plan, We go together, or My plan stays, with an optional note; the sender may withdraw it while it is open. Each step tells the other side in-app, by Telegram and on the phone — never email, as every Phoenix CRM notice. Nothing in it changes either plan: the plan changes only through the plan's own edit flow.
+**The Conflict Request.** A planner sends one from another manager's approved half-day that is with a person and not yet passed, with an optional message (500 characters); one open request per half-day per sender, and once that half-day is about somebody else his new request takes the old one's place. The recipient answers I will change my plan, We go together, or My plan stays, with an optional note; the sender may withdraw it while it is open. Each step tells the other side in-app, by Telegram and on the phone — never email, as every Phoenix CRM notice. Nothing in it changes either plan: the plan changes only through the plan's own edit flow.
 
 **The sales manager first.** When the sender is a regional or national sales manager and the recipient a product manager or the Training Manager, "My plan stays" is not offered and the server refuses it; when the sender is the product manager or Training Manager, the sales manager may answer "My plan stays". Two sales managers, or two of the other side: all three answers. Both sides read one line saying whose plan comes first.
 
 **The table.** `phoenix_crm_manager_plan_conflicts` (`20261213160611`): sender and recipient with their planner kinds, the plan and half-day (cascading with the plan), the date and half, the subject line as it read when sent, the message, the status (open, answered, withdrawn), the answer and its note, `is_test`. RLS on, revoked from anon and authenticated; the service role through `server/manager-plan-sharing.ts` is the only reader.
 
 **The company browser (owner, 13 Dec 2026, on the same email).** His words: *"marketing and training managers see all company plans … filter by district manager, medical rep, regional manager … the product manager, the same, but for the line, national sales manager, the same, but for the line … a drop list … choose whatever week you want … the line, after the line, cascading the managers … when you show a plan for a rep, show it with the doctor full data. Visits, location, clickable."* Above the week tabs the page carries a **Week** drop list — every field week from the first plan anyone filed to the coming one, two years at most (`planBrowseWeeks`) — and the cascade **Line → Regional manager → District manager → Medical rep** (`planBrowseCascade`): a lower list appears once the one above is picked, a regional manager narrows the district managers to his own, and a pick that does not stand under the one above it is dropped from the address. **Reach** (`planBrowseReach`): the Super Admin, the CEO, the Marketing Manager and the Training Manager read the whole company; a product manager and a national sales manager read their line(s); a regional manager reads his own tree; always on open lines only. Stopping at a regional manager shows his week once approved; at a district manager, his week once sent; at a rep, his week through the daily plan report (`loadDailyPlanReport`, read for that one territory) — each doctor's grade, speciality, phone, place, brick, area, address, hours, whether he was visited that day, his last visit, his visits this month and in total, and a **Directions** link to the validated place (`directionsUrl`, added to the report for every reader). A rep's day he has not sent shows its state and no doctors: a draft is still his own. A picked line also narrows the circle below to that line's planners.
+
+## Seven faults a code review found (23 December 2026)
+
+**A visit nobody came on.** "Who went with you" opens with the planned managers ticked. A manager who unticked everyone stored no companion, which is also what a visit saved before 27 October 2026 looks like, so the reader named the managers he had planned. `phoenix_crm_manager_visits.companions_answered` (`20261223213906`) records that the question was answered. An answered visit names whoever was ticked, even nobody, and then reads "Single visit, alone"; it still answers the With my manager half-day and spends no single-visit half-day. The 753 visits logged before the column keep the old reading.
+
+**The other week picked while a half-day saves.** A save answers with the board of the week it saved. The board now takes that answer only when it is the week on screen (`weekRef`), and a run keeps its own board (`held`) for the version of its next half-day.
+
+**Send pressed during an autosave** waits for that save, then saves what is left (`saveWaiting({ wait: true })`).
+
+**A missed visit entered by the Super Admin** files on a With my manager half-day as well as a single-visit one, through `holdsPlannedDoctors`, the rule the manager's own log reads.
+
+**The daily pass that closes asks to edit** gives each ask its own attempt: the asks are already closed in the database, so one failed read used to leave every manager after it untold.
+
+**A test account on Managers' plans** reads the real managers' approved weeks (`regionalReportWorlds`, real first) and its own week from the test world. A real week offers it no Conflict Request, since that is a save.
+
+**A customer stored under one or two letters** is no longer offered for almost any typed name: `matchCustomerName` asks four letters of both names.

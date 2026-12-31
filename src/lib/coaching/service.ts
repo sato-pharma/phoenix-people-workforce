@@ -197,7 +197,7 @@ function actorId(access: AccessContext) {
 function requireActorHrId(access: AccessContext) {
   const hrId = normalizeHrId(access.hrId);
   if (!hrId) {
-    throw new Error("A linked employee HR_ID is required for coaching actions.");
+    throw new Error("A linked employee HR ID is required for coaching actions.");
   }
   return hrId;
 }
@@ -523,7 +523,7 @@ export async function createDraftCoachingReport(input: CoachingReportCreateInput
   const coachHrId = requireActorHrId(access);
   const directory = await getEmployeeDirectoryRows();
   const medicalRepHrId = cleanText(input.medicalRepHrId)?.toUpperCase();
-  if (!medicalRepHrId) throw new Error("Medical Rep HR_ID is required.");
+  if (!medicalRepHrId) throw new Error("Medical Rep HR ID is required.");
 
   const medicalRep = findEmployee(directory, medicalRepHrId);
   if (!medicalRep) throw new Error("Medical Rep was not found in employees.");

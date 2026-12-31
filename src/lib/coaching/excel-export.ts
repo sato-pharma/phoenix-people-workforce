@@ -566,7 +566,7 @@ function addScoreItemsSheet(workbook: ExcelJS.Workbook, reports: CoachingExportR
 function addQuarterlySummarySheet(workbook: ExcelJS.Workbook, reports: CoachingExportReport[]) {
   const worksheet = workbook.addWorksheet(safeWorksheetName("Quarterly Summary", "Quarterly"));
   applySheetBase(worksheet);
-  addTitle(workbook, worksheet, "Quarterly Coaching Summary", "Filtered quarterly coaching performance summary", 13, "Quarterly intelligence");
+  addTitle(workbook, worksheet, "Quarterly Coaching Summary", "Filtered quarterly coaching performance summary", 13, "Quarterly results");
 
   const headers = [
     "Medical Rep HR ID",

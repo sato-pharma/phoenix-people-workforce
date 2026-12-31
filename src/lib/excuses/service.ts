@@ -10,6 +10,8 @@ import {
 import { writeAuditLog, writeRequiredAuditLog, type AuditEntityType } from "@/lib/admin/audit";
 import {
   canManageExcuseRecordsFor,
+  EXCUSE_ADMIN_STATUS_OPTIONS,
+  excuseAdminChangeNow,
   excuseAdminDecisionColumns,
   excuseAdminEditRefusal,
   parseExcuseAdminStatus,
@@ -28,6 +30,7 @@ import { afterResponse } from "@/lib/http/after-response";
 import { getConfiguredHrNotificationEmails } from "@/lib/notifications/recipients";
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 export type EmployeeExcuseType = "morning" | "afternoon";
 export type EmployeeExcuseDecision = "approve" | "reject" | "return";
@@ -493,7 +496,7 @@ async function deliverManagerOfExcuseNotice(input: {
   const managerActionUrl = actionCenterHref(input.request.id);
   const title = input.type === "resubmitted" ? "Excuse resubmitted for approval" : "Excuse approval required";
   const verb = input.type === "resubmitted" ? "resubmitted" : "submitted";
-  const message = `${input.employee.displayName} ${verb} a ${typeLabel} for ${input.request.excuseDate}.`;
+  const message = `${input.employee.displayName} ${verb} a ${typeLabel} for ${cairoDate(input.request.excuseDate)}.`;
   const occurrenceKey = input.occurrenceKey ?? input.request.createdAt;
   await raiseApproval({ module: "excuse", step: "waiting" }, { via: "notice", notice: {
     actionUrl: managerActionUrl,
@@ -581,7 +584,7 @@ async function deliverDecisionNotices(input: {
   const actionUrl = actionCenterHref(input.request.id);
   const managerNote = cleanText(input.request.managerDecisionComment);
   const noteSuffix = managerNote ? ` Manager reply/reason: ${managerNote}` : "";
-  const summary = `Your ${input.request.excuseType} excuse for ${input.request.excuseDate} was ${managerAction} by your direct manager.${noteSuffix}`;
+  const summary = `Your ${input.request.excuseType} excuse for ${cairoDate(input.request.excuseDate)} was ${managerAction} by your direct manager.${noteSuffix}`;
   const title = `Excuse request ${requestStatusLabel}`;
   try {
     // Best-effort — the manager's decision (DB update + audit log) has already committed by
@@ -645,7 +648,7 @@ async function deliverDecisionNotices(input: {
     actionUrl,
     directory: input.directory,
     eventType: "request_decided",
-    message: `${findEmployeeByHrId(input.directory, input.request.employeeHrId)?.displayName ?? input.request.employeeName}'s ${input.request.excuseType} excuse for ${input.request.excuseDate} was ${managerAction} by the direct manager.${noteSuffix}`,
+    message: `${findEmployeeByHrId(input.directory, input.request.employeeHrId)?.displayName ?? input.request.employeeName}'s ${input.request.excuseType} excuse for ${cairoDate(input.request.excuseDate)} was ${managerAction} by the direct manager.${noteSuffix}`,
     metadata: {
       employeeHrId: input.request.employeeHrId,
       idempotencyKey: `excuse:hr-decision:${input.request.id}:${input.request.status}:${input.request.managerDecisionAt ?? ""}`,
@@ -965,7 +968,16 @@ function assertExcuseAdmin(access: AccessContext) {
 
 export async function updateExcuseRequestAsAdmin(
   access: AccessContext,
-  input: { excuseDate?: unknown; excuseType?: unknown; reply?: unknown; requestId: string; status?: unknown },
+  input: {
+    excuseDate?: unknown;
+    excuseType?: unknown;
+    /** The reply and the status the edit form was opened on (excuseAdminChangeNow). */
+    openedReply?: unknown;
+    openedStatus?: unknown;
+    reply?: unknown;
+    requestId: string;
+    status?: unknown;
+  },
 ): Promise<EmployeeExcuseRequest> {
   assertExcuseAdmin(access);
   const existing = await fetchRequestById(input.requestId);
@@ -975,18 +987,25 @@ export async function updateExcuseRequestAsAdmin(
   if (!excuseType) throw new Error("Excuse type must be morning or afternoon.");
   const status = parseExcuseAdminStatus(input.status);
   if (!status) throw new Error("Choose a valid status.");
-  const next: ExcuseAdminChange = {
-    excuseDate: validateDateOnly(input.excuseDate),
-    excuseType,
-    reply: typeof input.reply === "string" ? cleanText(input.reply) : null,
-    status,
-  };
+  const replyText = (value: unknown) => (typeof value === "string" ? cleanText(value) : null);
+  const openedStatus = parseExcuseAdminStatus(input.openedStatus);
   const current = {
     excuseDate: existing.excuse_date,
     excuseType: existing.excuse_type,
     managerDecisionComment: existing.manager_decision_comment,
     status: existing.status,
   };
+  const next = excuseAdminChangeNow({
+    current,
+    next: { excuseDate: validateDateOnly(input.excuseDate), excuseType, reply: replyText(input.reply), status },
+    opened: openedStatus ? { reply: replyText(input.openedReply), status: openedStatus } : null,
+  });
+  if (!next) {
+    const now = EXCUSE_ADMIN_STATUS_OPTIONS.find((option) => option.value === current.status)?.label ?? current.status;
+    throw conflictError(
+      `This request changed while the form was open: it is now "${now}". Nothing was saved. Reload the page and check it before changing its status.`,
+    );
+  }
   const actorHrId = resolveEmployeeIdentityId(access);
   const refusal = excuseAdminEditRefusal({
     current,
@@ -1183,7 +1202,8 @@ export function isExcusesSchemaMissing(error: unknown) {
 }
 
 export async function runExcuseSlaDaily(): Promise<{ processed: number; errors: number }> {
-  const today = new Date().toISOString().slice(0, 10);
+  // CAIRO's day: the once-a-day key below. The UTC date is still yesterday until 02:00 or 03:00 Cairo.
+  const today = currentCairoDateOnlyIso();
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("v2_excuse_requests")

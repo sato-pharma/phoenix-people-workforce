@@ -38,6 +38,7 @@ import { describeDirectOrderAutoLinkRefusal } from "@/lib/direct-orders/hold-dec
 import type { DirectOrderApprovalDetail } from "@/lib/direct-orders/types";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { DirectOrderVenueValidationPhotos } from "@/components/approvals-hub/direct-order-venue-validation-photos";
+import { FakeLocationHoldBand } from "@/components/approvals-hub/fake-location-hold-band";
 import { SamePharmacyCrossUseNotice } from "@/components/approvals-hub/same-pharmacy-cross-use-flag";
 import { CustomerPotentialApprovalPanel } from "@/components/approvals-hub/customer-potential-approval-panel";
 import { PharmacyLicenseEvidence } from "@/components/venues/pharmacy-license-evidence";
@@ -48,6 +49,7 @@ import { ValidatedEvidenceLink } from "@/components/validation/validated-evidenc
 import { NotFieldValidatedLine } from "@/components/validation/not-field-validated-line";
 import { directOrderInvoiceSlotLabel } from "@/lib/direct-orders/invoice-evidence";
 import { pharmacyLicenseVerdictLabel } from "@/lib/venues/pharmacy-license";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 const money = (value: number) => `${Math.round(value).toLocaleString("en-US")} EGP`;
 
@@ -184,6 +186,7 @@ export function DirectOrderRequestDetail({
     pharmacyFieldEvidenceGap = null,
     venueValidationPhotos = [],
     samePharmacyMarketingRequests = null,
+    fakeLocationHold = null,
     possibleDistributorMatches,
     autoLinkRefusal,
     productPharmacyPrice,
@@ -329,6 +332,8 @@ export function DirectOrderRequestDetail({
           </Link>
         ) : null}
       </div>
+
+      <FakeLocationHoldBand hold={fakeLocationHold} />
 
       <section className={adminPanelClassName}>
         <header className={`flex flex-wrap items-center justify-between gap-2 ${adminPanelHeaderClassName} px-4 py-3`}>
@@ -921,7 +926,7 @@ export function DirectOrderRequestDetail({
           ) : (
             <>
               <div className="mt-1.5 hidden md:block">
-                <table className="w-full table-fixed border-collapse text-sm"><colgroup><col style={{ width: "20%" }} /><col style={{ width: "14%" }} /><col style={{ width: "14%" }} /><col style={{ width: "17%" }} /><col style={{ width: "17%" }} /><col style={{ width: "18%" }} /></colgroup>
+                <table className="w-full table-fixed border-collapse text-sm"><colgroup><col style={{ width: "19%" }} /><col style={{ width: "15%" }} /><col style={{ width: "14%" }} /><col style={{ width: "17%" }} /><col style={{ width: "17%" }} /><col style={{ width: "18%" }} /></colgroup>
                   <thead>
                     <tr className="border-b border-[#eef1f3] text-left text-phx-xs font-black uppercase tracking-wider text-slate-500">
                       <th className="break-words px-2 py-1">Distributor</th>
@@ -1062,7 +1067,7 @@ export function DirectOrderRequestDetail({
                   <th className="bg-slate-50 px-3 py-2">Product</th>
                   {salesMatrix.months.map((month) => (
                     <th key={month} className="break-words px-3 py-2 text-right">
-                      {month}
+                      {periodShortLabel(month)}
                     </th>
                   ))}
                   <th className="break-words px-3 py-2 text-right">Total units</th>
@@ -1094,7 +1099,7 @@ export function DirectOrderRequestDetail({
                         ) : (
                           // A month with no purchase is a real fact about the relationship, so it
                           // reads as an explicit nothing rather than an empty cell.
-                          <span className="text-slate-300">—</span>
+                          <span className="text-slate-400">—</span>
                         )}
                       </td>
                     ))}
@@ -1218,7 +1223,7 @@ export function DirectOrderRequestDetail({
                 {pharmacyHistory.map((row) => (
                   <tr key={`${row.month}-${row.productCode}`} className="border-b border-[#eef1f3]">
                     <td className="break-words px-3 py-1.5 font-semibold text-slate-900">
-                      {row.month}
+                      {periodShortLabel(row.month)}
                       {row.monthIsProvisional ? (
                         <span className="ml-1.5 text-phx-2xs font-bold uppercase tracking-wide text-amber-700">
                           not final
@@ -1270,7 +1275,7 @@ export function DirectOrderRequestDetail({
             {pharmacyHistory.map((row) => (
               <article key={`${row.month}-${row.productCode}`} className="block border border-phx-line p-3">
                 <p className="text-sm font-black text-slate-900">
-                  {row.month}
+                  {periodShortLabel(row.month)}
                   {row.monthIsProvisional ? (
                     <span className="ml-1.5 text-phx-2xs font-bold uppercase tracking-wide text-amber-700">
                       not final

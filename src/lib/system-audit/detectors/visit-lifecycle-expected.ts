@@ -111,8 +111,9 @@ export type DoorRow = {
   speciality: string | null;
   phoenix_customer_validated: boolean | null;
   /**
-   * The door's `counts_in_kpi`: whether a visit figure counts the row (`kpiOnly`). Always true on a Phoenix
-   * row; false on an old-CRM campaign, archived or uncounted copied visit. Absent or null: not read, counted.
+   * The door's `counts_in_kpi`: whether a visit figure counts the row (`kpiOnly`). On a Phoenix row,
+   * false only for a visit the owner ruled out (phoenix_crm_visits_left_out, 26 Dec 2026); false on an old-CRM
+   * campaign, archived or uncounted copied visit. Absent or null: not read, counted.
    */
   counts_in_kpi?: boolean | null;
 };
@@ -528,7 +529,7 @@ export function evaluateRepDay(input: RepDayInputs): RepDayVerdict {
   for (const visit of countable) {
     // A counted copy is served as the old-CRM row it was converted from (`counts_in_kpi`), never under its
     // own id — the door's Phoenix arm keeps `imported_from_ireports360_at is null` only. Expecting it there
-    // read every counted copy as lost at S2 and a call-rate shortfall (Nahla Youssef, 1–2 Nov 2026).
+    // read every counted copy as lost at S2 and a call-rate shortfall (B-108, 1–2 Nov 2026).
     if (visit.importedFromIreports360At) {
       bump(excluded, "ireports360_copy_served_as_old_row");
       continue;
@@ -761,7 +762,11 @@ export function kpiExpectation(input: {
   const rows: KpiRowInput[] = [];
   const lostById = new Map<string, string>();
   for (const day of input.days) {
-    for (const row of day.should.values()) rows.push({ row, mandatory: true });
+    for (const row of day.should.values()) {
+      // Ruled out of the KPIs (phoenix_crm_visits_left_out): it reaches every door and no KPI figure.
+      if (row.counts_in_kpi === false) note("kpi_visit_left_out");
+      else rows.push({ row, mandatory: true });
+    }
     for (const id of day.lostIds) lostById.set(id, day.date);
   }
   // The board reads the door with `kpiOnly` (`counts_in_kpi = true`) and collapses what it got, so an

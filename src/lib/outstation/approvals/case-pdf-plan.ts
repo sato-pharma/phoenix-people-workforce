@@ -56,9 +56,9 @@ export function casePdfPagePath(requestId: number): string {
   return `${CASE_PDF_PAGE}?trip=${requestId}`;
 }
 
-/** The three reads an open case makes, and nothing else under /api. */
+/** The four reads an open case makes, and nothing else under /api. */
 export function casePdfReads(requestId: number): readonly string[] {
-  return ["/api/admin/outstation/approvals", `/api/admin/outstation/approvals/${requestId}`, "/api/outstation/visit-workload"];
+  return ["/api/admin/outstation/approvals", `/api/admin/outstation/approvals/${requestId}`, `/api/admin/outstation/approvals/${requestId}/roads`, "/api/outstation/visit-workload"];
 }
 
 /** The hosts Phoenix is served from: production's and staging's. No other host is ever handed the print session. */

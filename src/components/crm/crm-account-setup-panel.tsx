@@ -15,6 +15,7 @@ import {
 import type { CrmAccountSetupTaskRow } from "@/lib/crm/account-setup";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -84,7 +85,7 @@ function CvDownload({ subject }: { subject: CrmAccountSetupSubject }) {
       <Download aria-hidden="true" className="h-3.5 w-3.5" />
       {/* The filename is shown, never truncated — it wraps. The owner's ellipsis ban is absolute,
           and the name is how the reader knows which document this is before opening it. */}
-      <span className="break-all text-left">{`${CRM_ACCOUNT_SETUP_CV_CTA_LABEL} — ${String(subject.cvFileName).trim()}`}</span>
+      <span className="[overflow-wrap:anywhere] text-left">{`${CRM_ACCOUNT_SETUP_CV_CTA_LABEL} — ${String(subject.cvFileName).trim()}`}</span>
     </a>
   );
 }
@@ -132,7 +133,7 @@ function PendingCard({
           : `${task.subject.displayName} marked as needing no CRM account.`,
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save.");
+      setError(saveFailureMessage(err, "Failed to save."));
     } finally {
       setSaving(null);
     }
@@ -206,7 +207,7 @@ function PendingCard({
             <input
               className={phxFieldClassName}
               onChange={(event) => setNote(event.target.value)}
-              placeholder="e.g. Head office finance role — never visits customers"
+              placeholder="e.g. Finance, never visits"
               type="text"
               value={note}
             />
@@ -321,7 +322,7 @@ export function CrmAccountSetupPanel({
           <input
             className={cn(phxFieldClassName, "pl-8")}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by name, HR ID, line or area"
+            placeholder="Name, HR ID, line or area"
             type="text"
             value={search}
           />
@@ -457,7 +458,7 @@ export function CrmAccountSetupPanel({
                           {task.crmId ? <span className="block text-xs text-slate-500">Code {task.crmId}</span> : null}
                         </>
                       ) : (
-                        <span className="text-slate-400">{NOT_RECORDED}</span>
+                        <span className="text-slate-500">{NOT_RECORDED}</span>
                       )}
                     </td>
                     <td className="break-words px-3 py-2.5 align-top text-sm text-slate-700">

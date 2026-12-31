@@ -20,6 +20,7 @@
 
 import assert from "node:assert/strict";
 
+import { appPasswordRows } from "../src/lib/turbify/control-report.ts";
 import { APP_PASSWORD_WORDINGS } from "../src/lib/turbify/locators.ts";
 import { JOINER_STEP_ORDER, createDryRunJoinerDriver } from "../src/lib/new-hire-mailbox/robot/driver.ts";
 import { INVITE_INBOX_ADDRESS } from "../src/lib/new-hire-mailbox/robot/invite-inbox.ts";
@@ -118,6 +119,28 @@ function runOutstandingCases(): void {
     "the minted password must never be returned from the rehearsal");
 }
 
+function runExistingPasswordCases(): void {
+  // The two readings of 4 Oct 2026, as the audit row holds them.
+  const held = "button: Remove @ div.flex.items-center:nth-of-type(2) > button.turbify-btn-error:nth-of-type(1)";
+  const none = "region: Generated passwords | You haven’t added any apps yet. Add one now. @ div.inset-0:nth-of-type(2) ×2";
+  assert.equal(appPasswordRows({ controls: ["button: Generate", held], reached: true }), 1);
+  assert.equal(appPasswordRows({ controls: ["button: Remove"], reached: true }), 1, "a row with no path still counts");
+  assert.equal(appPasswordRows({ controls: ["button: Generate", none], reached: true }), 0);
+  assert.equal(appPasswordRows({ controls: ["button: Generate"], reached: true }), null,
+    "a page that shows neither a row nor its empty message is unknown, never empty");
+  assert.equal(appPasswordRows({ controls: [none], reached: false }), null);
+
+  // 🔴 THE STOP COMES BEFORE GENERATE AND BEFORE REMOVE. On 4 Oct Generate added nothing, so Remove took
+  // the only row there was: the password Phoenix reads its invite inbox with.
+  const driver = readable("../src/lib/new-hire-mailbox/robot/turbify-joiner.ts");
+  const start = driver.indexOf("async rehearseAppPasswordRemoval(");
+  const body = driver.slice(start, driver.indexOf("async close()", start));
+  const guard = body.search(/const heldBefore = appPasswordRows\(before\); if \(heldBefore !== 0\) \{ return \{/);
+  assert.notEqual(guard, -1, "the rehearsal must stop unless the page says it holds no app password");
+  assert.ok(guard < body.indexOf("APP_PASSWORD_WORDINGS.generate"), "and it must stop before Generate");
+  assert.ok(guard < body.indexOf("APP_PASSWORD_WORDINGS.removeAppPassword"), "and before Remove");
+}
+
 function runWordingCases(): void {
   // The remove control is measured; the confirm is honestly marked as a guess by being a list that
   // fails closed. Both must exist, and the confirm must offer more than one candidate.
@@ -210,6 +233,7 @@ function runRouteCases(): void {
 export async function runNewHireMailboxAppPasswordRehearsalTests(): Promise<void> {
   runAddressScopeCases();
   runOutstandingCases();
+  runExistingPasswordCases();
   runWordingCases();
   runNotInTheSweepCases();
   await runDryRunCases();

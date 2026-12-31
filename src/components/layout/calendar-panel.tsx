@@ -92,7 +92,7 @@ export function CalendarPanel({ isAdminMode, onClose, onTogglePin, pinned }: Des
     selected: isAdminMode ? "border-[#F8B56B] text-[#F8B56B]" : "border-phx-accent text-phx-accent",
     tabOff: isAdminMode ? "text-[#D4DDE8] hover:bg-[#141414]" : "text-phx-ink-soft hover:bg-phx-paper",
     tabOn: isAdminMode ? "border-b-[#F8B56B] text-[#F8B56B]" : "border-b-phx-accent text-phx-accent",
-    today: isAdminMode ? "bg-[#F8B56B] text-[#1a1200] hover:bg-[#ffc98c]" : "bg-phx-accent text-white hover:brightness-110",
+    today: isAdminMode ? "bg-[#F8B56B] text-[#1a1200] hover:bg-[#ffc98c]" : "bg-orange-600 text-white hover:brightness-110",
   };
 
   const stepButtonClassName = cn("inline-flex h-7 w-7 shrink-0 items-center justify-center", tone.muted, tone.iconButton);

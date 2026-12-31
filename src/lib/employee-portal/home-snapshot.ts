@@ -47,11 +47,12 @@ import { approvedMarketingRequestStatuses, getMarketingOverview, type MarketingO
 import { countPlanAwaiting } from "@/lib/approvals-hub/service";
 import { getDoubleVisitPortalFocus } from "@/lib/double-visit-analytics/service";
 import type { DoubleVisitPortalFocus } from "@/lib/double-visit-analytics/types";
+import { startAfter } from "@/lib/employee-portal/frame-first";
 import { getNsmCrmCompliance, nsmCrmComplianceUnavailable, type NsmCrmComplianceData } from "@/lib/employee-portal/nsm-crm-compliance";
 import { loadRepRankStanding, type RepRankStanding } from "@/lib/employee-portal/rep-rank";
 import { resolveServingRoster, servingRosterManagers } from "@/lib/employee-portal/serving-roster";
 import { managersWithoutPublishedMonth, type UnrankedManager } from "@/lib/employee-portal/unranked-managers";
-import { getLatestLineEarlyBirds, type EarlyBirdsWinnerRecord } from "@/lib/early-birds/service";
+import { getLatestLineEarlyBirds, type EarlyBirdStar } from "@/lib/early-birds/service";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { logError } from "@/lib/observability/log";
 import { recordTiming } from "@/lib/observability/timings";
@@ -173,8 +174,7 @@ const CV_FOLDER_ROLES = new Set(["District Manager", "Regional Manager", "Nation
  * The rosters handed to getNsmCrmCompliance come from the sales-performance services
  * (getDsmTeamPerformance / national / regional), which are membership-by-sales-history and
  * legitimately keep a leaver who booked sales in the period. A compliance board is a different
- * question — "who started work today" — and a leaver can only ever answer it in red. B-97 Nada
- * Elsharkawy sat on her manager's red list for six weeks after resigning on 2026-06-28.
+ * question — "who started work today" — and a leaver can only ever answer it in red. B-97 sat on her manager's red list for six weeks after resigning on 2026-06-28.
  *
  * Guarded on a NON-EMPTY directory on purpose: getEmployeeDirectoryRows is called with
  * `.catch(() => [])` at every one of these call sites, and filtering against an empty active-set
@@ -404,7 +404,7 @@ export type PortalHomeSnapshot = {
   /** This fortnight's stars, one per line, shown as a compact card on every audience's landing
    * page. Empty until the first fortnight is confirmed — the card renders nothing rather than an
    * empty box. */
-  earlyBirdStars: Streamed<EarlyBirdsWinnerRecord[]>;
+  earlyBirdStars: Streamed<EarlyBirdStar[]>;
   pendingVacationCount: number;
   pendingExcuseCount: number;
   /**
@@ -618,14 +618,14 @@ export type PortalHomeSnapshot = {
    */
   roleCards?: Promise<PortalHomeRoleExtras> | null;
   /**
-   * District, Regional and National Sales Manager, Product Manager and Group Product Manager only,
+   * District, Regional and National Sales Manager, Product, Group Product and Training Manager only,
    * and only when the page asked for it (`streamDvFocus`): the double-visit focus — the trend, the
    * scope coverage and the probation watchlist at the foot of the landing — handed over STILL
    * RUNNING. It walks every double visit in the company since the trend's first month, and the whole
    * landing used to wait for that walk before it could draw its identity band. While this is set,
    * `dvFocus` on the snapshot itself is null and must be read from here. It never rejects (a failed
    * read resolves null, the same as the awaited field). Absent everywhere else, so the home API route
-   * and the Training Manager page still get `dvFocus` whole.
+   * still gets `dvFocus` whole.
    */
   dvFocusCard?: Promise<DoubleVisitPortalFocus | null> | null;
 };
@@ -677,9 +677,10 @@ const STREAM_ROLE_EXTRAS_ROLES = new Set([
 ]);
 
 /**
- * The roles whose landing streams the double-visit focus: exactly the PortalCommandCenter layouts
- * that draw it through `StreamedDoubleVisitFocus`. The Training Manager holds a focus too but is left
- * awaited: her landing never draws it, and her own page reads `dvFocus` off a whole snapshot.
+ * The roles whose page streams the double-visit focus: exactly the PortalCommandCenter layouts that draw
+ * it through `StreamedDoubleVisitFocus`, and the Training Manager's own page (25 Dec 2026, "Fix Training
+ * Manager": the whole page waited 2.5 s for it). The Training Manager's landing never draws it, so it is
+ * not read there at all (`landingSkips`).
  */
 const STREAM_DV_FOCUS_ROLES = new Set([
   "District Manager",
@@ -687,6 +688,7 @@ const STREAM_DV_FOCUS_ROLES = new Set([
   "Regional Manager",
   "Product Manager",
   "Group Product Manager",
+  "Training Manager",
 ]);
 
 /**
@@ -718,7 +720,7 @@ export function landingSkips(role: string): LandingSkips {
     planCount: LANDING_WITHOUT_PLAN_COUNT.has(role),
     leaveLeft: LANDING_WITHOUT_LEAVE_LEFT.has(role),
     earlyBirds: !LANDING_WITH_EARLY_BIRDS.has(role),
-    dvFocus: DV_FOCUS_ROLES.has(role) && !STREAM_DV_FOCUS_ROLES.has(role),
+    dvFocus: role === "Training Manager",
   };
 }
 
@@ -1061,7 +1063,7 @@ async function loadMrFieldKpis(access: AccessContext, hrId: string, month: strin
   let board = await getKpisBoard({ access, includeReports: false, month, todayIso });
   let row = rowOf(board, hrId);
   // A re-hired rep's month from before this record began is scored on her earlier record
-  // (continuous-service.ts, owner 2026-11-05: field work carries over, sales never). Omayma's October
+  // (continuous-service.ts, owner 2026-11-05: field work carries over, sales never). PD-0039's October
   // read blank on PD-0039 while AI-0009 held it: 72 planned, 31 seen. Only a month with NO row of her
   // own falls back, and the earlier board is her own one-person panel, so nothing wider is opened.
   for (const earlierHrId of row ? [] : earlierRecordHrIds(hrId)) {
@@ -1238,7 +1240,7 @@ export async function getPortalHomeSnapshot(
      */
     streamRoleExtras?: boolean;
     /**
-     * The landing's double-visit managers only (see STREAM_DV_FOCUS_ROLES): hand the double-visit
+     * The double-visit managers' own pages only (see STREAM_DV_FOCUS_ROLES): hand the double-visit
      * focus back unawaited, on `dvFocusCard`. The same rule as `streamRepCards` — only a caller that
      * renders the promise through Suspense may ask; the JSON home route must not.
      */
@@ -1258,6 +1260,12 @@ export async function getPortalHomeSnapshot(
      * route and the Training Manager's page read the whole snapshot and must not ask.
      */
     landing?: boolean;
+    /**
+     * The landing page only: what the STREAMED cards wait for before they start, the portal's frame
+     * (frame-first.ts). A card the page itself waits for never waits for this, so the page body is not
+     * held back. Null or left out: every card starts at once.
+     */
+    cardsAfter?: Promise<void> | null;
   },
 ): Promise<PortalHomeSnapshot> {
   // STARTED, NOT AWAITED (2026-10-01, "slow to transfer between page and page"). Nothing below needs
@@ -1285,6 +1293,9 @@ export async function getPortalHomeSnapshot(
   const streamDvFocus = options?.streamDvFocus === true && STREAM_DV_FOCUS_ROLES.has(role);
   // And the four cards any landing may draw, none of which anything above them on the page reads.
   const streamLandingCards = options?.streamLandingCards === true;
+  // A streamed card starts once the frame has its data; one this function awaits below starts at once.
+  const card = <T>(streamed: boolean, start: () => Promise<T>): Promise<T> =>
+    startAfter(streamed ? options?.cardsAfter : null, start);
   // What this role's LANDING never draws (portal-command-center.tsx and dashboards/*, read 2026-10-31,
   // "fix the slowest five pages"): the home page waited on these reads and then threw them away.
   const skippedOnLanding = options?.landing === true ? landingSkips(role) : NO_LANDING_SKIPS;
@@ -1321,7 +1332,7 @@ export async function getPortalHomeSnapshot(
     : runningMonth;
 
   // One canonical load serves BOTH the hero and the 4-month trend — they are the same window.
-  const mrSalesPromise = isMr && hrId ? timedCard("sales", loadMrCanonicalSales(hrId, kpiMonth)) : Promise.resolve(null);
+  const mrSalesPromise = isMr && hrId ? card(streamRepCards, () => timedCard("sales", loadMrCanonicalSales(hrId, kpiMonth))) : Promise.resolve(null);
   // The honour badges, started BESIDE the sales load, not after it. They rank the whole PUBLISHED
   // window — July and August today, July/August/September the day he publishes September (owner,
   // 2026-10-03) — so they depend on nothing this page computes and have no reason to wait. It costs
@@ -1330,12 +1341,12 @@ export async function getPortalHomeSnapshot(
   // filter is TTL-cached. Never rejects — a badge is an ornament on a landing page and must not be
   // able to fail one.
   const mrRankPromise: Promise<RepRankStanding | null> =
-    isMr && hrId ? timedCard("rank", loadRepRankStanding(hrId).catch(() => null)) : Promise.resolve(null);
+    isMr && hrId ? card(streamRepCards, () => timedCard("rank", loadRepRankStanding(hrId).catch(() => null))) : Promise.resolve(null);
   const fieldKpisPromise: Promise<MrFieldKpis | null> =
-    isMr && hrId ? timedCard("field_kpis", loadMrFieldKpis(access, hrId, kpiMonth).catch(() => null)) : Promise.resolve(null);
-  const roleExtrasPromise = timedCard("role_extras", getRoleSpecificExtras(access, role, hrId));
+    isMr && hrId ? card(streamRepCards, () => timedCard("field_kpis", loadMrFieldKpis(access, hrId, kpiMonth).catch(() => null))) : Promise.resolve(null);
+  const roleExtrasPromise = card(streamRoleExtras, () => timedCard("role_extras", getRoleSpecificExtras(access, role, hrId)));
   const dvFocusPromise: Promise<DoubleVisitPortalFocus | null> = DV_FOCUS_ROLES.has(role) && !skippedOnLanding.dvFocus
-    ? timedCard("double_visit_focus", getDoubleVisitPortalFocus(access).catch(() => null))
+    ? card(streamDvFocus, () => timedCard("double_visit_focus", getDoubleVisitPortalFocus(access).catch(() => null)))
     : Promise.resolve(null);
   // STARTED HERE WITH THE REST (2026-10-01, "slow to transfer between page and page"). These four
   // were only started once every read above had been awaited, so the page paid for them AFTER the
@@ -1347,29 +1358,29 @@ export async function getPortalHomeSnapshot(
   // Not read at all on the streamed rep landing: the Early Bird card is retired from the Medical
   // Rep's page (owner, 2026-09-30, see the note where it was in portal-command-center.tsx), so
   // waiting for it there was pure cost.
-  const earlyBirdStarsPromise: Promise<EarlyBirdsWinnerRecord[]> = streamRepCards || skippedOnLanding.earlyBirds
+  const earlyBirdStarsPromise: Promise<EarlyBirdStar[]> = streamRepCards || skippedOnLanding.earlyBirds
     ? Promise.resolve([])
-    : timedCard("early_birds", getLatestLineEarlyBirds().catch(() => []));
+    : card(streamLandingCards, () => timedCard("early_birds", getLatestLineEarlyBirds().catch(() => [])));
   // Also outside the role branches, and for a stronger reason: the plan module's population does not
   // follow the role map. It is DSM, NSM, Product Manager, Group Product Manager AND Training Manager
   // today, and an acting DSM keeps the job title "Medical Representative" (her authority is her app
   // role, not her title). Gating this on a role list would silently drop her. Whether a person has
   // plans is the only honest test, so that is the test — the loader returns null for everyone who
   // has none.
-  const planAdherencePromise = hrId ? timedCard("plan_adherence", loadPortalPlanAdherence(hrId).catch(() => null)) : Promise.resolve(null);
+  const planAdherencePromise = hrId ? card(streamLandingCards, () => timedCard("plan_adherence", loadPortalPlanAdherence(hrId).catch(() => null))) : Promise.resolve(null);
   // Days LEFT, not the raw entitlement — see leaveDaysRemaining's own doc on PortalHomeSnapshot.
   const leaveDaysRemainingPromise = hrId && !skippedOnLanding.leaveLeft
-    ? timedCard("leave_left", getEmployeeAnnualLeaveBalanceDays(hrId).catch(() => null))
+    ? card(streamRepCards, () => timedCard("leave_left", getEmployeeAnnualLeaveBalanceDays(hrId).catch(() => null)))
     : Promise.resolve(null);
   // The CV folders on a sales manager's shelf (owner, 2026-10-16). Started here with the rest; a failed
   // read degrades to no row, because a landing page must never fail over a folder summary.
   const cvFoldersPromise: Promise<ManagerFolderSummary | null> = CV_FOLDER_ROLES.has(role) && hrId
-    ? timedCard("cv_folders", loadManagerCvFolderSummary(hrId).catch(() => null))
+    ? card(streamLandingCards, () => timedCard("cv_folders", loadManagerCvFolderSummary(hrId).catch(() => null)))
     : Promise.resolve(null);
   // The person's own upcoming interviews — outside the role branches, data-driven like plan
   // adherence: whether they have any interview is the only honest test, so that is the test.
   const myInterviewsPromise: Promise<PortalMyInterview[]> = hrId
-    ? timedCard("my_interviews", loadMyUpcomingInterviews(access).catch(() => []))
+    ? card(streamLandingCards, () => timedCard("my_interviews", loadMyUpcomingInterviews(access).catch(() => [])))
     : Promise.resolve([]);
 
   // Double-visit rows for this MR — most recent first so [0] is the latest visit. Reads via the
@@ -1377,7 +1388,7 @@ export async function getPortalHomeSnapshot(
   // with a double-visit partner.
   const dvPromise =
     isMr && hrId
-      ? wrapPromise(
+      ? card(streamRepCards, () => wrapPromise(
           withEarlierRecordDoubleVisits(hrId, `${currentYear - 1}-01-01`, today, queryVisitsLimited<{ visit_date: string }>({
             // The CRM read door matches hr ids case-insensitively — pass the raw id, no UPPER guess.
             agentHrIds: [hrId],
@@ -1397,7 +1408,7 @@ export async function getPortalHomeSnapshot(
             // the collapsed numbers on the Double Visit Analytics page for the same rep.
             collapseDoubleVisits: true,
           })),
-        )
+        ))
       : Promise.resolve(null);
 
   // Submitted (pending reimbursement) expense count — lightweight head-only query.

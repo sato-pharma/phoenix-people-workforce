@@ -198,7 +198,7 @@ export async function openNewHireMailboxTasks(input: {
     // in the employee master in his record, you take what I enter and make his email with it."
     //
     // A derived address is not a convenience here — it is the thing that creates a real mailbox at
-    // the wrong address. "El Sayed Rady" became `el.sayed@satopharma.com` because the generator took
+    // the wrong address. "PD-0023" became `el.sayed@satopharma.com` because the generator took
     // the first two words as first.last, but "Elsayed" is one word and his whole first name. The
     // mailbox was created on the live domain before anyone could read the register.
     //

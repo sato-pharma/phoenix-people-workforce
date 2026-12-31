@@ -177,7 +177,11 @@ export async function loadVisitEditForm(viewer: PhoenixCrmViewer, raw: { seatId:
     visitId: String(visit.id),
     customerName: textOrNull(record(visit.customer).name) ?? "Customer",
     visitDate: String(visit.visit_date),
-    onTheVisit: onIds.map((hrId) => ({ name: nameOf(names, hrId), title: hrId === rep ? "Medical Representative" : titleOf(hrId) })),
+    // The rep's title is the seat's the visit was logged on, never the one he holds today.
+    onTheVisit: onIds.map((hrId) => ({
+      name: nameOf(names, hrId),
+      title: hrId === rep ? seatTierTitle(seat.tier) : titleOf(hrId),
+    })),
     // Only the people the picker still offers are ticked, so it never opens on someone it cannot show.
     current: { choice: company.choice, picked: company.picked.filter((hrId) => people.some((person) => personKey(person.hrId) === personKey(hrId))) },
     whoEditable: editable.editable,

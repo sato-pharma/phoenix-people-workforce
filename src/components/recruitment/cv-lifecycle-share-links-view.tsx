@@ -45,7 +45,9 @@ import {
   RecruitmentPill,
   type RecruitmentPillTone,
 } from "@/components/recruitment/recruitment-premium";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { plural } from "@/lib/format/plural";
 
 type Props = { productionUrl: string };
 
@@ -111,7 +113,7 @@ export function CvLifecycleShareLinksView({ productionUrl }: Props) {
       // Said out loud rather than swallowed. Unlike the direct-orders panel — a convenience bolted
       // onto a report page that must still render — an empty list IS this page, and showing one
       // silently would read as "no links exist", which is the opposite of "I could not look".
-      setError(loadError instanceof Error ? loadError.message : "Could not load the sheet links.");
+      setError(readFailureMessage(loadError, "Could not load the sheet links."));
     } finally {
       setLoading(false);
     }
@@ -174,7 +176,7 @@ export function CvLifecycleShareLinksView({ productionUrl }: Props) {
       setLabel("");
       await load();
     } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Something went wrong.");
+      setError(saveFailureMessage(createError, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -193,7 +195,7 @@ export function CvLifecycleShareLinksView({ productionUrl }: Props) {
       if (!res.ok || !data.success) throw new Error(data.message || "Could not revoke the link.");
       await load();
     } catch (revokeError) {
-      setError(revokeError instanceof Error ? revokeError.message : "Something went wrong.");
+      setError(saveFailureMessage(revokeError, "Something went wrong."));
     }
   }
 
@@ -275,7 +277,7 @@ export function CvLifecycleShareLinksView({ productionUrl }: Props) {
                 className={inputClass}
                 id="cv-sheet-link-label"
                 onChange={(event) => setLabel(event.target.value)}
-                placeholder="Owner live CV lifecycle Google Sheet"
+                placeholder="e.g. CV lifecycle live sheet"
                 value={label}
               />
             </div>
@@ -329,7 +331,7 @@ export function CvLifecycleShareLinksView({ productionUrl }: Props) {
               </p>
               {/* `break-all`, not `overflow-x-auto`: the golden rule forbids a horizontal scroll,
                   and the ellipsis ban forbids cutting it. A long URL wraps. */}
-              <code className="block break-all border border-emerald-200 bg-white px-2.5 py-2 font-mono text-phx-xs text-slate-900">
+              <code className="block [overflow-wrap:anywhere] border border-emerald-200 bg-white px-2.5 py-2 font-mono text-phx-xs text-slate-900">
                 {feedUrl(created.token)}
               </code>
               <button
@@ -616,7 +618,7 @@ function ExpiryBanner({ verdict }: { verdict: ReturnType<typeof assessCvLifecycl
           <p className="mt-1 break-words text-phx-sm font-semibold text-rose-900">
             {verdict.liveCount === 0
               ? "No live link remains, so the Google Sheet is showing numbers that have stopped moving rather than an error. Create a link below and paste it into the sheet's Apps Script."
-              : `${verdict.expired.length} link(s) lapsed without being replaced. A live link still feeds the sheet, but tidy these away.`}
+              : `${verdict.expired.length} ${plural(verdict.expired.length, "link")} lapsed without being replaced. A live link still feeds the sheet, but tidy these away.`}
           </p>
         </div>
       </section>

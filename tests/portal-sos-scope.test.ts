@@ -235,12 +235,14 @@ export function runPortalSosScopeTests() {
     "distributor scope lookup must fail CLOSED (empty Set) on an RPC error, never fall back to unrestricted",
   );
   assert.ok(
-    wrapper.includes("const allowedDistributorCodes = await resolveAllowedDistributorCodes(lineKeys, regionCodes, salesScope);"),
+    wrapper.includes("const distributorCodes = resolveAllowedDistributorCodes(lineKeys, regionCodes, salesScope);") &&
+      wrapper.includes("return { ...bounds, allowedDistributorCodes: await distributorCodes };"),
     "resolvePortalSosScope must resolve allowedDistributorCodes alongside lineKeys/regionCodes",
   );
   assert.ok(
-    wrapper.includes("allowedDistributorCodes.has(distributor.code.toUpperCase())"),
-    "trimFilterOptions must trim the distributor dropdown by allowedDistributorCodes, for parity with lines/regions/areas/products",
+    wrapper.includes("allowedDistributorCodes && new Set([...allowedDistributorCodes].map((code) => distributorCompanyCode(code).toUpperCase()))") &&
+      wrapper.includes("allowedCompanies.has(distributor.code.toUpperCase())"),
+    "trimFilterOptions must trim the distributor dropdown by the companies behind allowedDistributorCodes, for parity with lines/regions/areas/products",
   );
 
   // The admin (non-portal) SoS route must ALSO enforce PM/GPM product lockdown (and RM's region

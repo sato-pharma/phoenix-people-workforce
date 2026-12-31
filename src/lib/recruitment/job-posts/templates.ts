@@ -1,11 +1,12 @@
-// Recruitment — the job-post pictures. Six looks, one set of fields.
+// Recruitment — the job-post pictures. Ten looks, one set of fields.
 //
 // 🔒 THE FIRST FIVE LOOKS ARE THE OWNER'S APPROVED RENDERS, PORTED ONE TO ONE. He saw them on 2026-10-15 as
 // PNGs (F:\Hiring Posts\2026-10-15 Job Post Templates\, built by build-templates.mjs there) and
 // answered "build the job post module with all rendered templates". Executive is the v7 look he
 // approved on 2026-10-06; Split, Editorial, Bold Blue and Night Blueprint are its four siblings. A
 // change of colour, spacing or type here is a change to a design he signed off — fix defects, never
-// restyle. The sixth, Brand Brief, is the design he asked for on 2026-10-16 for product managers.
+// restyle. The sixth, Brand Brief, is the design he asked for on 2026-10-16 for product managers. The last
+// four are his hand-made posts, in hand-made-designs.ts (2026-12-22).
 //
 // 🔒 A TEMPLATE IS A LOOK, NEVER A SOURCE OF WORDS. Every word on a post comes from the job title's
 // row (ats_job_post_titles) or the post's own choices (areas, line). Nothing here invents copy: no
@@ -25,7 +26,15 @@
 //
 // 🔒 NOT ONE ROUNDED CORNER (AGENTS.md §4).
 
+import { encodeQrText, qrSvgPath, QR_QUIET_ZONE } from "@/lib/qr/qr-code";
+import { jobPostAdvertCode, jobPostAdvertLink, type JobPostAdvert } from "@/lib/recruitment/job-posts/advert-code";
+import { printedAreaName } from "@/lib/recruitment/job-posts/area-names";
+import { antiInfective, calligraphy, cns, hrPremium, type HandMadeParts } from "@/lib/recruitment/job-posts/hand-made-designs";
+
 export type JobPostLine = { lead: string; rest: string };
+
+/** Each area or region of a post with the governorates it sits in (`places.ts`). */
+export type JobPostPlaces = Record<string, readonly string[]>;
 
 /** Everything one picture prints. Built from a title row plus the choices made for this post. */
 export type JobPostContent = {
@@ -35,7 +44,10 @@ export type JobPostContent = {
   headline: string | null;
   reportsTo: string | null;
   employment: string;
+  /** The title's own location, printed when the post names no area. */
   location: string;
+  /** Where the areas are. With it, a post that names areas prints their governorates as its Location. */
+  places?: JobPostPlaces;
   duties: JobPostLine[];
   needs: JobPostLine[];
   /** The areas this post is open in. One area means one rep — never a count. */
@@ -62,6 +74,12 @@ export type JobPostContent = {
    * the download all print the same words.
    */
   edits?: Record<string, string>;
+  /**
+   * Where this post is going: the code of a place in the list of places we post in. Chosen, the picture
+   * carries a QR code of its own for this job, these areas and that place (`jobPostAdvertOf`). Absent, the
+   * post looks exactly as the approved design does.
+   */
+  postedIn?: string | null;
 };
 
 /**
@@ -70,9 +88,40 @@ export type JobPostContent = {
  * for navy grounds, `logoOnBlue` the reverse mark (white SATO and PHARMA, the waves in graded light blues)
  * for the brand-blue ground, and `arabic` the Arabic wordmark, drawn only as a one-ink watermark.
  */
-export type JobPostAssets = { fontRegular: string; fontBold: string; logo: string; logoOnDark: string; logoOnBlue: string; arabic: string };
+export type JobPostAssets = {
+  fontRegular: string;
+  fontBold: string;
+  logo: string;
+  logoOnDark: string;
+  logoOnBlue: string;
+  arabic: string;
+  /** Inter and Playfair Display (upright, italic), for the designs that began as hand-made posts. */
+  inter: string;
+  serif: string;
+  serifItalic: string;
+  /** The CNS design's network drawing and its two Tebofortin cartons. */
+  connectome: string;
+  packForte: string;
+  packIntens: string;
+};
 
-const JOB_POST_TEMPLATE_KEYS = ["executive", "split", "editorial", "bold-blue", "night-blueprint", "brand-brief"] as const;
+/** Where each asset lives under public/ — one list, so the preview and the download load the same files. */
+export const JOB_POST_ASSET_FILES: Record<keyof JobPostAssets, { mime: string; path: string }> = {
+  fontRegular: { mime: "font/ttf", path: "fonts/montserrat-regular.ttf" },
+  fontBold: { mime: "font/ttf", path: "fonts/montserrat-bold.ttf" },
+  logo: { mime: "image/png", path: "brand/sato-pharma-logo-on-light.png" },
+  logoOnDark: { mime: "image/svg+xml", path: "brand/sato-pharma-logo-on-navy-reverse.svg" },
+  logoOnBlue: { mime: "image/svg+xml", path: "brand/sato-pharma-logo-on-blue.svg" },
+  arabic: { mime: "image/png", path: "brand/sato-pharma-arabic-on-light.png" },
+  inter: { mime: "font/woff2", path: "fonts/inter-latin.woff2" },
+  serif: { mime: "font/woff2", path: "fonts/playfair-display-latin.woff2" },
+  serifItalic: { mime: "font/woff2", path: "fonts/playfair-display-italic-latin.woff2" },
+  connectome: { mime: "image/svg+xml", path: "brand/job-posts/connectome.svg" },
+  packForte: { mime: "image/webp", path: "brand/job-posts/tebofortin-forte-80.webp" },
+  packIntens: { mime: "image/webp", path: "brand/job-posts/tebofortin-intens-120.webp" },
+};
+
+const JOB_POST_TEMPLATE_KEYS = ["executive", "split", "editorial", "bold-blue", "night-blueprint", "brand-brief", "anti-infective", "cns", "hr-premium", "calligraphy"] as const;
 export type JobPostTemplateKey = (typeof JOB_POST_TEMPLATE_KEYS)[number];
 
 export const JOB_POST_TEMPLATES: ReadonlyArray<{ key: JobPostTemplateKey; name: string; description: string }> = [
@@ -82,6 +131,10 @@ export const JOB_POST_TEMPLATES: ReadonlyArray<{ key: JobPostTemplateKey; name: 
   { key: "bold-blue", name: "Bold Blue", description: "The whole post in brand blue, white card, ink shadow" },
   { key: "night-blueprint", name: "Night Blueprint", description: "Dark page on a blueprint grid, light-blue glow" },
   { key: "brand-brief", name: "Brand Brief", description: "For product managers: a brand artboard at proof stage, key message and call to action" },
+  { key: "anti-infective", name: "Anti-Infective", description: "Navy field, serif title, the areas on one red and blue rail" },
+  { key: "cns", name: "CNS", description: "Green field, the areas as a network, the Tebofortin packs" },
+  { key: "hr-premium", name: "HR Premium", description: "Night navy and gold, diamond seal, security frame" },
+  { key: "calligraphy", name: "Calligraphy", description: "The Arabic Sato mark large on a navy hero" },
 ];
 
 export function isJobPostTemplateKey(value: unknown): value is JobPostTemplateKey {
@@ -139,6 +192,32 @@ export function jobPostForArea(content: JobPostContent, area: string): JobPostCo
   return { ...content, areas: [area] };
 }
 
+/** Every picture of the full set, in its order: the all-areas post first, then one for each area when there are several. */
+export function jobPostBundleContents(content: JobPostContent): JobPostContent[] {
+  return content.areas.length > 1 ? [content, ...content.areas.map((area) => jobPostForArea(content, area))] : [content];
+}
+
+/** The advert a post is: this job, the areas THIS picture names, and the place chosen. Null with no place. */
+export function jobPostAdvertFields(content: JobPostContent): JobPostAdvert | null {
+  if (!content.postedIn) return null;
+  return {
+    areaNoun: content.areaNoun === "region" ? "region" : "area",
+    areas: content.areas,
+    channelCode: content.postedIn,
+    line: content.line,
+    title: content.title,
+  };
+}
+
+/** That advert's code, and the link its QR code opens. The picture of one area carries that area's own code. */
+export function jobPostAdvertOf(content: JobPostContent): { code: string; link: string } | null {
+  const advert = jobPostAdvertFields(content);
+  if (!advert) return null;
+  const code = jobPostAdvertCode(advert);
+  const link = jobPostAdvertLink({ code, title: content.title, whatsapp: content.whatsapp });
+  return link ? { code, link } : null;
+}
+
 /** A filename-safe stem, e.g. "medical-representative-nasr-city". */
 export function jobPostFileStem(content: Pick<JobPostContent, "title">, area?: string | null): string {
   const slug = (value: string) =>
@@ -148,23 +227,42 @@ export function jobPostFileStem(content: Pick<JobPostContent, "title">, area?: s
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "");
   const base = slug(content.title) || "job-post";
-  return area ? `${base}-${slug(area) || "area"}` : base;
+  return area ? `${base}-${slug(printedAreaName(area)) || "area"}` : base;
+}
+
+/** More governorates than this no longer read as a place, and the longest four still fit the facts strip. */
+const LOCATION_MAX_PLACES = 4;
+/** What a post says when its areas are spread wide, or one of them cannot be placed. */
+const LOCATION_FIELD_BASED = "Field-based, Egypt";
+
+/**
+ * Where the job is, in words: the picture's Location fact and the careers card's starting location.
+ *
+ * A POST THAT NAMES AREAS SAYS THEIR GOVERNORATES, NEVER THE LOCATION SAVED ON THE TITLE (owner, 23 Dec
+ * 2026): the Medical Representative title was saved for Haram-Faisal, so a Suez post printed Haram-Faisal.
+ * It never repeats the one area alone either, because the band below carries that, large, and the repeat
+ * read as a mistake (owner, 2026-10-16): the Suez area prints "Suez, Egypt".
+ */
+export function postLocation(content: Pick<JobPostContent, "areas" | "location" | "places">): string {
+  const { areas, places } = content;
+  if (!areas.length || !places) return content.location;
+  const perArea = areas.map((area) => places[area] ?? []);
+  const all = [...new Set(perArea.flat())];
+  if (perArea.some((list) => !list.length) || all.length > LOCATION_MAX_PLACES) return LOCATION_FIELD_BASED;
+  const words = all.length > 1 ? `${all.slice(0, -1).join(", ")} & ${all[all.length - 1]}` : all[0]!;
+  return areas.some((area) => area.toLowerCase() === words.toLowerCase()) ? `${words}, Egypt` : words;
 }
 
 type Fact = [label: string, value: string];
 
-/**
- * The key facts, in the approved order. Location is the title's own ("Field-based, Egypt",
- * "Sheraton, Cairo") and never the area: the areas band carries those, large, and a fact repeating the
- * one area directly above that band read as a mistake on the per-area picture (owner, 2026-10-16).
- */
+/** The key facts, in the approved order. */
 function facts(content: JobPostContent): Fact[] {
   const out: Fact[] = [];
   if (content.reportsTo) out.push(["Reports to", content.reportsTo]);
   out.push(["Department", content.department]);
   if (content.line) out.push(["Line", content.line]);
   out.push(["Employment", content.employment]);
-  out.push(["Location", content.location]);
+  out.push(["Location", postLocation(content)]);
   return out;
 }
 
@@ -182,6 +280,8 @@ const BASE_CSS = `
   ul, ol { list-style: none; }
   li p b { font-weight: 700; }
   .fit { min-height: 0; overflow: hidden; }
+  .qr { flex: none; width: 150px; height: 150px; background: #fff; }
+  .qr svg { display: block; width: 100%; height: 100%; }
   .tick { position: absolute; width: 36px; height: 36px; z-index: 20; }
   .tick.tl { top: 8px; left: 8px; border-top: 3px solid var(--blue); border-left: 3px solid var(--blue); }
   .tick.tr { top: 8px; right: 8px; border-top: 3px solid var(--blue); border-right: 3px solid var(--blue); }
@@ -297,8 +397,12 @@ const JOB_POST_TITLE_FLOOR_PX = 24;
  * anything still overflowing — so the picture is clipped or too small to read. The server refuses to
  * draw a limited post; the preview shows the same verdict (posted to the parent page, the only way
  * out of its sandboxed frame).
+ * 🔴 It is wrapped in a function because Download all draws every area on ONE browser page, whose global
+ * names survive the next document: a bare `const fit` was "already declared" on the second picture, so its
+ * layout pass never ran and the download failed (22 Dec 2026).
  */
 const FIT_SCRIPT = `<script>
+(() => {
 const fit = async () => {
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
   const report = { titles: 0, k: 1, limited: false };
@@ -317,15 +421,17 @@ const fit = async () => {
   while (overflowing() && k > ${JOB_POST_TEXT_FLOOR}) { k = Math.round((k - 0.03) * 100) / 100; document.documentElement.style.setProperty("--k", String(k)); }
   report.k = k;
   if (k <= ${JOB_POST_TEXT_FLOOR} || overflowing()) report.limited = true;
+  if (window.__jobPostDraw) window.__jobPostDraw();
   try { if (window.parent !== window) window.parent.postMessage({ jobPostFit: report }, "*"); } catch (e) {}
   return report;
 };
 window.__jobPostFit = fit();
 window.__jobPostRefit = fit;
+})();
 </script>`;
 
-function doc(name: string, assets: JobPostAssets, css: string, body: string): string {
-  const fonts = `
+function doc(name: string, assets: JobPostAssets, css: string, body: string, ownFonts?: string): string {
+  const fonts = ownFonts ?? `
   @font-face { font-family: "Montserrat"; src: url("${assets.fontRegular}") format("truetype"); font-weight: 400; font-display: block; }
   @font-face { font-family: "Montserrat"; src: url("${assets.fontBold}") format("truetype"); font-weight: 700; font-display: block; }`;
   return `<!doctype html>
@@ -335,20 +441,20 @@ function doc(name: string, assets: JobPostAssets, css: string, body: string): st
 ${FIT_SCRIPT}</body></html>`;
 }
 
+/**
+ * The QR code, drawn as one shape, black on its own white square with the full quiet zone: a phone finds it
+ * on a navy band as easily as on paper. The lightest correction level on purpose. The picture is a clean
+ * file, and larger squares are what lets a phone read it off a screen or a shrunk copy.
+ */
+function qrBlock(link: string): string {
+  const code = encodeQrText(link, { errorCorrection: "L" });
+  const side = code.size + QR_QUIET_ZONE * 2;
+  return `<div class="qr"><svg viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges" role="img" aria-label="QR code to apply on WhatsApp"><path d="${qrSvgPath(code)}" fill="#000"/></svg></div>`;
+}
+
 /* ───────────── the five looks ───────────── */
 
-type Parts = {
-  c: JobPostContent;
-  a: JobPostAssets;
-  t: string[];
-  h: string[];
-  f: Fact[];
-  duties: string;
-  needs: string;
-  areas: (cls?: string, style?: string) => string;
-  applySub: string;
-  num: string;
-};
+type Parts = HandMadeParts;
 
 function parts(c: JobPostContent, a: JobPostAssets): Parts {
   const li = (items: JobPostLine[], kind: "d" | "n") => items.map((line, i) => `<li><s></s><p data-f="${kind}${i}">${lineHtml(line)}</p></li>`).join("");
@@ -361,10 +467,11 @@ function parts(c: JobPostContent, a: JobPostAssets): Parts {
   const areas = (cls = "", style = "") =>
     n > 0
       ? `<div class="areas ${n === 1 ? "one " : n <= 4 ? "few " : n <= 8 ? "some " : ""}${cls}" style="${style}"><div class="ak"><s></s>Hiring in${n > 1 ? ` ${n} ${noun}s` : ""}</div><div class="al">${c.areas
-          .map((area) => `<span><i></i>${escapeHtml(area)}</span>`)
+          .map((area) => `<span><i></i>${escapeHtml(printedAreaName(area))}</span>`)
           .join("")}</div></div>`
       : "";
-  const applySub = `Send your CV on WhatsApp and choose <b>${escapeHtml(c.menuName)}</b>${n > 1 ? ` and your ${noun}` : ""} &mdash; or apply at <b>${escapeHtml(c.careers)}</b>`;
+  const advert = jobPostAdvertOf(c);
+  const applySub = `${advert ? "Scan to open WhatsApp, send your CV" : "Send your CV on WhatsApp"} and choose <b>${escapeHtml(c.menuName)}</b>${n > 1 ? ` and your ${noun}` : ""} &mdash; or apply at <b>${escapeHtml(c.careers)}</b>`;
   return {
     c,
     a,
@@ -375,7 +482,14 @@ function parts(c: JobPostContent, a: JobPostAssets): Parts {
     needs: li(c.needs, "n"),
     areas,
     applySub,
+    qr: advert ? qrBlock(advert.link) : "",
     num: escapeHtml(formatPostNumber(c.whatsapp)),
+    doc,
+    esc: escapeHtml,
+    line: lineHtml,
+    watermark,
+    foot: FOOT,
+    footCss: FOOT_CSS,
   };
 }
 
@@ -446,10 +560,13 @@ function executive(p: Parts): string {
   .apply .num { font-size: 46px; font-weight: 700; white-space: nowrap; }
   .apply .sub { margin-top: 9px; padding: 0 60px; font-size: 14.5px; color: rgba(255,255,255,.84); }
   .apply .sub b { color: #fff; }
+  ${p.qr ? `.apply { height: 186px; padding: 0 236px 0 62px; }
+  .apply > .qr { position: absolute; right: 72px; top: 18px; }
+  .apply .sub { padding: 0 20px; line-height: 1.4; }` : ""}
   ${FOOT_CSS}`, `
 <div class="page frame">${TICKS}
   <div class="rail"></div><div class="rail right"></div>
-  ${watermark("right: 46px; bottom: 242px; width: 480px")}
+  ${watermark(`right: 46px; bottom: ${p.qr ? 278 : 242}px; width: 480px`)}
   <header class="mast"><img src="${p.a.logo}" alt="Sato Pharma"><div><div class="micro">Careers</div><div class="city">Cairo, Egypt</div></div></header>
   <div class="seam"></div>
   <section class="hero"><div class="rail"></div><div class="rail right"></div>${blocks()}
@@ -466,7 +583,7 @@ function executive(p: Parts): string {
   <section class="apply"><div class="rail"></div><div class="rail right"></div>
     <div class="eb"><i></i>Join Sato Pharma<i></i></div>
     <div class="row"><div class="big">Ready to apply?</div><div class="div"></div><div class="num">${p.num}</div></div>
-    <div class="sub">${p.applySub}</div>
+    <div class="sub">${p.applySub}</div>${p.qr}
   </section>
   ${FOOT}
 </div>`);
@@ -514,6 +631,8 @@ function split(p: Parts): string {
   .apply .num { font-size: 50px; font-weight: 700; letter-spacing: -.01em; line-height: 1; }
   .apply .sub { margin-top: 12px; font-size: 14px; color: rgba(255,255,255,.86); }
   .apply .sub b { color: #fff; }
+  ${p.qr ? `.apply { height: 174px; } .apply .r { position: relative; padding-right: 246px; } .apply .num { font-size: 46px; white-space: nowrap; } .apply .sub { line-height: 1.45; }
+  .apply .qr { position: absolute; right: 72px; top: 12px; }` : ""}
   ${FOOT_CSS}`, `
 <div class="page frame">${TICKS}
   <header class="mast"><img src="${p.a.logo}" alt="Sato Pharma"><span class="tag"><s></s>Careers &middot; Cairo, Egypt</span></header>
@@ -534,7 +653,7 @@ function split(p: Parts): string {
   </div>
   <section class="apply">
     <div class="l"><div class="k">Join Sato Pharma</div><div class="v">Ready to apply?</div></div>
-    <div class="r"><div class="num">${p.num}</div><div class="sub">${p.applySub}</div></div>
+    <div class="r"><div class="num">${p.num}</div><div class="sub">${p.applySub}</div>${p.qr}</div>
   </section>
   ${FOOT}
 </div>`);
@@ -587,6 +706,7 @@ function editorial(p: Parts): string {
   .apply .sub { margin-top: 7px; font-size: 14.5px; line-height: 1.45; color: var(--soft); }
   .apply .sub b { color: var(--ink); }
   .apply > div:last-child { padding-left: 34px; border-left: 1px solid var(--line); }
+  ${p.qr ? `.apply { grid-template-columns: auto auto 1fr; column-gap: 30px; padding: 14px 0; } .apply .num { font-size: 48px; } .apply .qr { margin-left: -13px; }` : ""}
   ${FOOT_CSS}`, `
 <div class="page frame">${TICKS}
   <header class="mast"><img src="${p.a.logo}" alt="Sato Pharma"><div class="issue"><div class="k">Careers</div><div class="v">${escapeHtml(p.c.department)} &middot; Cairo</div></div></header>
@@ -603,7 +723,7 @@ function editorial(p: Parts): string {
   ${p.areas("", "margin: 24px 84px 0")}
   <section class="duties"><div class="sec">What you will do <span>The role</span></div><ol>${numbered}</ol></section>
   <section class="needs fit"><div class="sec">What you need <span>The person</span></div><ul>${p.needs}</ul></section>
-  <section class="apply"><div class="num">${p.num}</div><div><div class="k">Ready to apply?</div><div class="sub">${p.applySub}</div></div></section>
+  <section class="apply">${p.qr}<div class="num">${p.num}</div><div><div class="k">Ready to apply?</div><div class="sub">${p.applySub}</div></div></section>
   ${FOOT}
 </div>`);
 }
@@ -661,6 +781,7 @@ function boldBlue(p: Parts): string {
   .apply .num { margin-top: 8px; font-size: 52px; font-weight: 700; letter-spacing: -.01em; line-height: 1; white-space: nowrap; }
   .apply .sub { max-width: 470px; font-size: 17px; line-height: 1.5; color: rgba(255,255,255,.8); text-align: left; padding-left: 32px; border-left: 1px solid rgba(255,255,255,.22); }
   .apply .sub b { color: #fff; }
+  ${p.qr ? ".apply { height: 178px; gap: 32px; } .apply .num { font-size: 48px; } .apply .sub { flex: 1; font-size: 15.5px; }" : ""}
   .foot { position: relative; z-index: 2; height: 70px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 72px; border-top: 1px solid rgba(93,183,232,.35); background: #0b121a; }
   .foot b { font-size: 15px; letter-spacing: .3em; text-transform: uppercase; }
   .foot span { font-size: 15.5px; color: rgba(255,255,255,.75); }`, `
@@ -674,7 +795,7 @@ function boldBlue(p: Parts): string {
   </section>
   ${p.areas("ink", "margin: 42px 56px 0; position: relative; z-index: 2")}
   <section class="card fit"><div class="d"><div class="lbl"><em>01</em>What you will do</div><ul>${p.duties}</ul></div><i class="sep"></i><div class="n"><div class="lbl"><em>02</em>What you need</div><ul>${p.needs}</ul></div></section>
-  <section class="apply"><div><div class="k">Ready to apply? WhatsApp</div><div class="num">${p.num}</div></div><div class="sub">${p.applySub}</div></section>
+  <section class="apply"><div><div class="k">Ready to apply? WhatsApp</div><div class="num">${p.num}</div></div><div class="sub">${p.applySub}</div>${p.qr}</section>
   <footer class="foot"><b>Sato Pharma</b><span>www.satopharma.com &middot; Sheraton, Cairo, Egypt</span></footer>
 </div>`);
 }
@@ -726,6 +847,7 @@ function nightBlueprint(p: Parts): string {
   .apply .k { font-size: 11px; font-weight: 700; letter-spacing: .34em; text-transform: uppercase; color: var(--blue-light); }
   .apply .sub { margin-top: 7px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.78); }
   .apply .sub b { color: #fff; }
+  ${p.qr ? ".apply { grid-template-columns: auto auto 1fr; column-gap: 28px; padding: 16px 26px 16px 16px; } .apply .num { font-size: 46px; } .apply > div:last-child { padding-left: 28px; }" : ""}
   .foot { height: 70px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 72px; border-top: 1px solid rgba(93,183,232,.3); background: rgba(0,0,0,.35); }
   .foot b { font-size: 13px; letter-spacing: .3em; text-transform: uppercase; }
   .foot span { font-size: 13.5px; color: rgba(255,255,255,.7); }`, `
@@ -741,7 +863,7 @@ function nightBlueprint(p: Parts): string {
   <section class="keys">${p.f.map(([k, v]) => `<div class="key"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("")}</section>
   ${p.areas("dark", "margin: 18px 72px 0")}
   <section class="cols fit"><div class="d"><div class="lbl"><em>01</em>What you will do</div><ul>${p.duties}</ul></div><div class="n"><div class="lbl"><em>02</em>What you need</div><ul>${p.needs}</ul></div></section>
-  <section class="apply"><div class="num">${p.num}</div><div><div class="k">Ready to apply?</div><div class="sub">${p.applySub}</div></div></section>
+  <section class="apply">${p.qr}<div class="num">${p.num}</div><div><div class="k">Ready to apply?</div><div class="sub">${p.applySub}</div></div></section>
   <footer class="foot"><b>Sato Pharma</b><span>www.satopharma.com &middot; Sheraton, Cairo, Egypt</span></footer>
 </div>`);
 }
@@ -856,6 +978,9 @@ function brandBrief(p: Parts): string {
   .cta .h { font-size: 26px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
   .cta .sub { margin-top: 8px; font-size: 15px; line-height: 1.5; color: var(--soft); }
   .cta .sub b { color: var(--ink); }
+  ${p.qr ? `.cta { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 30px; } .cta .ann { grid-column: 1 / 3; margin-bottom: 0; }
+  .btn .num { font-size: 40px; } .cta .h { font-size: 22px; } .cta .sub { font-size: 14px; }
+  .cta .qr { grid-column: 3; grid-row: 1 / 3; margin: -6px -13px -6px 0; }` : ""}
   .bf { flex-shrink: 0; margin-top: 26px; height: 56px; border-top: 2px solid var(--ink); display: flex; align-items: center; justify-content: space-between; }
   .bf b { display: flex; align-items: center; gap: 12px; font-size: 12.5px; letter-spacing: .3em; text-transform: uppercase; color: var(--ink); }
   .bf b s { display: block; width: 8px; height: 8px; background: var(--blue); }
@@ -888,7 +1013,7 @@ function brandBrief(p: Parts): string {
     </section>
     <section class="cta"><div class="ann">Call to action<i></i></div>
       <div class="btn"><div><div class="k">WhatsApp</div><div class="num">${p.num}</div></div><i class="arr" aria-hidden="true"></i></div>
-      <div><div class="h">Ready to apply?</div><div class="sub">${p.applySub}</div></div>
+      <div><div class="h">Ready to apply?</div><div class="sub">${p.applySub}</div></div>${p.qr}
     </section>
     <footer class="bf"><b><s></s>Sato Pharma</b><span>www.satopharma.com &middot; Head Office: Sheraton, Cairo, Egypt</span></footer>
   </main>
@@ -902,6 +1027,10 @@ const BUILDERS: Record<JobPostTemplateKey, (p: Parts) => string> = {
   "bold-blue": boldBlue,
   "night-blueprint": nightBlueprint,
   "brand-brief": brandBrief,
+  "anti-infective": antiInfective,
+  cns,
+  "hr-premium": hrPremium,
+  calligraphy,
 };
 
 /* ───────────── typing on the picture ───────────── */
@@ -975,7 +1104,7 @@ export function applyTextEdits(html: string, edits: Record<string, string> | und
  * its lists. The layout pass runs again first, so the "Text 85%" and "Too long" verdicts stay true.
  */
 const EDIT_CSS = `
-  *::before, *::after, .tick, .ghost, .wm, .rail, .blocks, .blocks u { pointer-events: none !important; }
+  *::before, *::after, svg, .deco, .tick, .ghost, .monogram, .wm, .rail, .blocks, .blocks u { pointer-events: none !important; }
   [contenteditable] { outline: none; cursor: text; caret-color: #f97316; }
   [contenteditable]:hover { outline: 2px dashed rgba(249,115,22,.9); outline-offset: 3px; }
   [contenteditable]:focus { outline: 2px solid #f97316; outline-offset: 3px; }
@@ -985,7 +1114,7 @@ const EDIT_CSS = `
 // browser will read it.
 const EDIT_SCRIPT = String.raw`<script>
 (() => {
-  const SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1 };
+  const SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, text: 1, textPath: 1 };
   const norm = (s) => s.replace(/\s+/g, " ").trim();
   const nodes = () => { const out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { if (!SKIP[n.parentNode.nodeName]) out.push(n); } return out; };
   const keyed = [];

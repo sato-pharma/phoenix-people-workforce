@@ -6,14 +6,15 @@ import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import {
+  assertRequestAttachmentsWithinTotal,
   isOwnPendingVacationAttachmentPath,
+  maxPendingUploadsCleared,
   removePendingVacationAttachment,
   resolvePendingVacationAttachment,
 } from "@/lib/vacation/attachment-transport";
 import {
   addVacationRequestAttachments,
   isVacationSchemaMissing,
-  vacationErrorMessage,
   type VacationAttachmentUpload,
 } from "@/lib/vacation/service";
 import { assertVacationRouteRateLimit } from "@/lib/vacation/route-guards";
@@ -64,16 +65,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         { status: 400 },
       );
     }
-    if (incoming.length > maxFilesPerCall) {
-      return NextResponse.json(
-        {
-          error: "too_many_files",
-          message: `Upload up to ${maxFilesPerCall} files at a time.`,
-          success: false,
-        },
-        { status: 400 },
-      );
-    }
 
     // A storage path may only name the CALLER'S OWN pending upload slot, exactly as the upload-url
     // route minted it. Checked for every file before any of them is read, because the service-role
@@ -98,22 +89,35 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       );
     }
 
+    // Collected before anything below can refuse or fail: nothing else ever clears a pending upload.
+    pendingPaths.push(...paths.slice(0, maxPendingUploadsCleared));
+    if (incoming.length > maxFilesPerCall) {
+      return NextResponse.json(
+        {
+          error: "too_many_files",
+          message: `Upload up to ${maxFilesPerCall} files at a time.`,
+          success: false,
+        },
+        { status: 400 },
+      );
+    }
+
     const attachments: VacationAttachmentUpload[] = [];
     for (const [index, path] of paths.entries()) {
-      pendingPaths.push(path);
       attachments.push(
         await resolvePendingVacationAttachment(path, {
           contentType: String(incoming[index]?.contentType ?? "").trim(),
           fileName: String(incoming[index]?.fileName ?? "").trim(),
         }),
       );
+      assertRequestAttachmentsWithinTotal(attachments);
     }
 
     const result = await addVacationRequestAttachments(access, { attachments, requestId: id });
 
     return NextResponse.json({ ...result, success: true });
   } catch (error) {
-    const message = vacationErrorMessage(error) || "Unable to add documents to this request.";
+    const message = clientSafeErrorMessage(error, "Unable to add documents to this request.");
     if (isForbiddenError(error) || message.toLowerCase().startsWith("forbidden:")) {
       return NextResponse.json({ error: "forbidden", message, success: false }, { status: 403 });
     }
@@ -127,7 +131,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       );
     }
     return NextResponse.json(
-      { error: "vacation_attachment_add_failed", message: clientSafeErrorMessage(error, message), success: false },
+      { error: "vacation_attachment_add_failed", message, success: false },
       { status: 400 },
     );
   } finally {

@@ -251,7 +251,7 @@ function runAFailedRunIsRecordedCases(): void {
  * User Profile") and refused at the section lookup, printing the page: the button's own text reads
  * `APP Password Manage App Passwords`. The section HEADING sits inside the button, run straight into
  * its label — the same `textContent` glue that made a console row parse as
- * `Abd-Elnaimahmed.mohamed@satopharma.com`, met a third time.
+ * `<name><first>.<last>@satopharma.com`, met a third time.
  *
  * `matchesLocator` compares text EXACTLY and never as a substring, deliberately, so `Manage App
  * Passwords` alone can never match that button. The composite reads like a typo and is the one entry

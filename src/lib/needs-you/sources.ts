@@ -40,6 +40,7 @@ import {
   orphanedRequestModuleScreens,
   summarizeOrphans,
 } from "@/lib/approvals/orphaned-requests";
+import { countRequestHolds } from "@/lib/approvals/fake-location-holds";
 import { getPayrollAwaitingPublish } from "@/lib/automated-payroll/awaiting-publish";
 import { getUncollectedLeaverDeductions } from "@/lib/deductions/uncollected-leaver-deductions";
 import {
@@ -82,6 +83,7 @@ import { namesByHrId } from "@/lib/employees/names-by-hr-id";
 import { countDirectOrderPendingValidations } from "@/lib/direct-orders/pharmacy-validation";
 import { countDirectOrderAwaitingFast, getDirectOrderUnbookedBadge } from "@/lib/direct-orders/service";
 import { getMarketAwarenessDecisionBadge } from "@/lib/market-awareness/service";
+import { countCodeSuggestions } from "@/lib/marketing-requests/code-suggestions";
 import { getMarketingApproverBadge } from "@/lib/marketing-requests/service";
 import { getProbationRows, isProbationDecisionOutstanding } from "@/lib/probation/service";
 import type { ProbationRow } from "@/lib/probation/types";
@@ -1251,7 +1253,7 @@ export function closingPublicationDriftItems(
           + "check alone says nothing moved.",
         );
       } else if (cells > 0) {
-        note.push(`The publication check reports ${cells} drifted cell(s).`);
+        note.push(`The publication check reports ${cells} drifted ${plural(cells, "cell", "cells")}.`);
       }
       if (!report.splitLayerRead) {
         note.push(
@@ -1435,8 +1437,8 @@ const hireHandoffGaps: NeedsYouAdapter = {
  * behind the Deduction Disputes rail badge, so the board and the badge cannot disagree. A read failure
  * THROWS (amber, never a zero) — unlike the badge route, which settles a failure at 0.
  *
- * NO `cost`: one read of the comment history (10 rows on 14 Nov 2026) and one read of the active
- * lines it names — far inside the 8-second budget, so it belongs in the light lane.
+ * NO `cost`: one read of the comment history (10 rows on 14 Nov 2026), one read of the active lines it
+ * names, and three small reads of the daily disputes beside them — far inside the 8-second budget, so it belongs in the light lane.
  */
 const deductionDisputes: NeedsYouAdapter = {
   id: "deduction-disputes",
@@ -1453,7 +1455,7 @@ const deductionDisputes: NeedsYouAdapter = {
       overdue: false,
       lane: "yours",
       kind: "approval",
-      note: "An employee questioned a deduction on the payslip and nobody has answered yet. Reply on the Disputes tab.",
+      note: "An employee questioned a deduction, on the payslip or released during the month, and nobody has answered yet. Answer it on the Disputes tab.",
     });
   },
 };
@@ -1489,6 +1491,62 @@ const stoppedApprovalEmails: NeedsYouAdapter = {
         note: "Open Email Notifications, read why each one failed, and press Send again once the cause is fixed.",
       },
     ]);
+  },
+};
+
+/**
+ * Typed pharmacy codes with a pharmacy to confirm (owner, 26 Dec 2026).
+ *
+ * HEAVY BY MEASUREMENT: 2,748 ms alone against production on 26 Dec 2026 with 10 codes open, five steps of reads one
+ * after another, the lists' shops of about 70 bricks among them. With no open code it is one read beside the shared brick map.
+ */
+const typedPharmacyCodes: NeedsYouAdapter = {
+  id: "typed-pharmacy-codes",
+  cost: "heavy",
+  load: async (access, now) => {
+    const notYours = ownerOnlyQueue(access, "Correcting a pharmacy's distributor code is the Super Admin's");
+    if (notYours) return notYours;
+    const { count, oldestAt, pharmacies } = await countCodeSuggestions(access);
+    if (count <= 0) return EMPTY;
+    return ok([
+      {
+        key: "typed-pharmacy-codes:to-confirm",
+        sourceId: "typed-pharmacy-codes",
+        kind: "flag",
+        lane: "yours",
+        label: `${count} typed pharmacy ${plural(count, "code is", "codes are")} in no distributor's list, and Phoenix found the pharmacy ${count === 1 ? "it was" : "each was"} probably meant for`,
+        count,
+        people: [],
+        href: needsYouDestinations["typed-pharmacy-codes"].href,
+        externalUrl: null,
+        oldestAt,
+        ageDays: ageDaysSince(oldestAt, now),
+        overdue: false,
+        note: `${[...new Set(pharmacies)].join("، ")}. Open Marketing Control and press Use this pharmacy, or leave the code as typed.`,
+      },
+    ]);
+  },
+};
+
+/**
+ * The requests on hold for a fake location on their customer (owner, 26 Dec 2026). The same count as the On Hold row, and
+ * the Super Admin's alone: nobody else may release or cancel one, and nobody else is told why it waits.
+ */
+const fakeLocationHolds: NeedsYouAdapter = {
+  id: "fake-location-holds",
+  load: async (access) => {
+    const notYours = ownerOnlyQueue(access, "A request on hold is released or cancelled by the Super Admin alone");
+    if (notYours) return notYours;
+    return countItem({
+      id: "fake-location-holds",
+      key: "fake-location-holds:waiting",
+      count: await countRequestHolds(),
+      label: (count) => `${count} ${plural(count, "request is", "requests are")} on hold until you release or cancel ${count === 1 ? "it" : "them"}`,
+      overdue: false,
+      lane: "yours",
+      kind: "approval",
+      note: "A rep used a fake location on the customer. The page says who, where and when.",
+    });
   },
 };
 
@@ -1544,6 +1602,8 @@ export const needsYouAdapters: readonly NeedsYouAdapter[] = [
   hireHandoffGaps,
   deductionDisputes,
   stoppedApprovalEmails,
+  typedPharmacyCodes,
+  fakeLocationHolds,
   vendorGithub,
   vendorWhatsApp,
   vendorTelegram,

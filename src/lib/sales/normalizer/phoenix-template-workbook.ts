@@ -253,7 +253,7 @@ function buildReadMe(wb: ExcelJS.Workbook, distributorCount: number, productCoun
     { text: "A longer month is fine: paste the extra rows underneath. As long as Distributor Name and Product Name are filled," },
     { text: "those rows are read correctly too — the system matches the product by NAME first and the code only as a fallback." },
     { text: "" },
-    { text: `The '${PHOENIX_TEMPLATE_DISTRIBUTORS_SHEET}' tab lists ${distributorCount.toLocaleString("en-US")} distributors and the '${PHOENIX_TEMPLATE_PRODUCTS_SHEET}' tab lists ${productCount.toLocaleString("en-US")} products.`, heading: true },
+    { text: `The '${PHOENIX_TEMPLATE_DISTRIBUTORS_SHEET}' tab lists ${distributorCount.toLocaleString("en-US")} distributor files and the '${PHOENIX_TEMPLATE_PRODUCTS_SHEET}' tab lists ${productCount.toLocaleString("en-US")} products.`, heading: true },
     { text: "They feed the dropdowns and the auto-fill. Don't rename either tab, or the automatic codes stop working." },
   ];
   let r = 4;

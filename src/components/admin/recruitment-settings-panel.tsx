@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CheckTile } from "@/components/ui/form-kit";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import {
   DEFAULT_REJECTION_MESSAGE_TEXT,
   type RecruitmentSettingsView,
@@ -52,12 +54,12 @@ export function RecruitmentSettingsPanel({ initialSettings }: Props) {
         error?: string;
         message?: string;
       };
-      if (!response.ok || !json.settings) throw new Error(json.message ?? json.error ?? `HTTP ${response.status}`);
+      if (!response.ok || !json.settings) throw new Error(replyMessage(json, `Phoenix could not do this just now (${response.status}). Try again.`));
       setSettings(json.settings);
       setDraft(json.settings.rejectionMessageText);
       setNotice(successMessage);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setBusy(null);
     }
@@ -149,7 +151,7 @@ export function RecruitmentSettingsPanel({ initialSettings }: Props) {
           <span className="text-phx-xs text-slate-500">
             Empty means back to the default wording. Say only what is true: no reason, no promise.
           </span>
-          <span className={`text-phx-xs ${tooLong ? "text-red-600" : "text-slate-400"}`}>
+          <span className={`text-phx-xs ${tooLong ? "text-red-600" : "text-slate-500"}`}>
             {trimmed.length} / {REJECTION_MESSAGE_MAX}
           </span>
         </div>

@@ -173,6 +173,9 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // by hand. A minute no other job holds. Must match scripts/cronjob-sync.mjs exactly, in the SAME sitting.
   // NO watchingSince: a new declaration.
   { slug: "phoenix-marketing-pharmacy-code-sync", kind: "cron", schedule: "47 2 * * *", graceSeconds: 2 * HOUR },
+  // 03:17 Cairo, every night, on the worker (owner, 24 Dec 2026: the pharmacy register). A minute no other job holds.
+  // NO watchingSince: a new declaration.
+  { slug: "phoenix-pharmacy-register", kind: "cron", schedule: "17 3 * * *", graceSeconds: 2 * HOUR },
   // 10:57 Cairo, every day (owner, 2026-11-03: the nightly code backup, read from Drive). Under the period.
   { slug: "phoenix-code-backup-verify", kind: "cron", schedule: "57 10 * * *", graceSeconds: 2 * HOUR },
   // The same 10:57 call (integration audit, 13 Nov 2026): /api/cron/code-backup-verify reads the database
@@ -250,6 +253,9 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // 04:17 Cairo nightly (owner, 2026-10-05): Phoenix Ranks rebuilds every window holding yesterday.
   // Must match scripts/cronjob-sync.mjs exactly, and lands in the SAME sitting as its cron job.
   { slug: "phoenix-rep-ranks", kind: "cron", schedule: "17 4 * * *", graceSeconds: 3 * HOUR },
+  // 08:33 Cairo, every morning (owner, 28 Dec 2026): the days the Daily Deductions checks list and HR has not decided,
+  // worked out once for Fino. Must match scripts/cronjob-sync.mjs exactly.
+  { slug: "phoenix-deductions-found-days", kind: "cron", schedule: "33 8 * * *", graceSeconds: 2 * HOUR },
   { slug: "phoenix-crm-visit-rollup", kind: "cron", schedule: "49 * * * *", graceSeconds: 1 * HOUR },
   // 07:00 Cairo on Thursday (owner, 2026-10-07): the weekly visit-fraud scan, reporting the completed
   // Sat–Wed working week to the Super Admin and the SFE Managers. Weekly, so the heartbeat judges one
@@ -276,6 +282,22 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // Google key set, tells nobody and still reports, so a stopped job and a quiet week never read alike.
   // Must match scripts/cronjob-sync.mjs exactly, in the SAME sitting. NO watchingSince: a new declaration.
   { slug: "phoenix-search-console-index-watch", kind: "cron", schedule: "41 9 * * 0", graceSeconds: 2 * HOUR },
+  // 08:53 Cairo on Sunday (owner, 22 Dec 2026): the week's read of ClinicalTrials.gov for the Clinical Trials
+  // screen. A red means a product could not be read, so its trials are a week old. Matches
+  // scripts/cronjob-sync.mjs exactly.
+  { slug: "phoenix-clinical-trials-refresh", kind: "cron", schedule: "53 8 * * 0", graceSeconds: 2 * HOUR },
+  // 08:10 and 16:10 Cairo (owner, 24 Dec 2026): the Drug Authority's notices and the medicine news, for Market Watch.
+  // A red means one of the two could not be read; the next run goes on from where this one stopped. Matches
+  // scripts/cronjob-sync.mjs exactly.
+  { slug: "phoenix-market-watch", kind: "cron", schedule: "10 8,16 * * *", graceSeconds: 2 * HOUR },
+  // 09:13 Cairo daily (owner, 23 Dec 2026): what petrol costs, for the per-km rate on Outstation Policy. A red
+  // means no price both pages agree on for three days, or a new price nobody was told of. Matches
+  // scripts/cronjob-sync.mjs exactly.
+  { slug: "phoenix-fuel-price-watch", kind: "cron", schedule: "13 9 * * *", graceSeconds: 2 * HOUR },
+  // 09:29 Cairo on Sunday (owner, 26 Dec 2026): has anybody registered a web address spelled almost like
+  // satopharma.com. A red means the name services did not answer, so the week was not looked at. Matches
+  // scripts/cronjob-sync.mjs exactly.
+  { slug: "phoenix-lookalike-domains", kind: "cron", schedule: "29 9 * * 0", graceSeconds: 2 * HOUR },
   { slug: "phoenix-retention-risk-sweep", kind: "cron", schedule: "40 7 * * *", graceSeconds: 1 * HOUR },
   // Day 25 only. The pre-payroll half of the same feature: Part 1 pays at the start of the month,
   // so the 25th leaves several working days to check on someone before any money moves. The other
@@ -329,11 +351,23 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   { slug: "phoenix-satoslim-orders-sync", kind: "cron", schedule: "*/2 * * * *", graceSeconds: 30 * 60 },
   // The Satoslim daily email (owner, 6 Dec 2026: "09:00, yesterday's orders"; 10 Dec 2026: "sent at 8:30 a.m.").
   { slug: "phoenix-satoslim-daily-report", kind: "cron", schedule: "30 8 * * *", graceSeconds: 2 * HOUR },
+  // The daily reminder to upload the Satoslim returns (owner, 22 Dec 2026: every day at 11 AM). In-house only. NEW declaration.
+  { slug: "phoenix-satoslim-returns-reminder", kind: "cron", schedule: "0 11 * * *", graceSeconds: 2 * HOUR },
+  // The training reminders of the first month (owner, 27 Dec 2026): 10:06, 14:06 and 18:06, every day. In-house only. NEW declaration.
+  { slug: "phoenix-training-reminders", kind: "cron", schedule: "6 10,14,18 * * *", graceSeconds: 2 * HOUR },
   // Satoslim on Meta — the hourly "Meta account health" read (owner, 7 Dec 2026): each ad account's status, the ads
   // Meta rejected and the follower counts, with a Telegram to the Super Admin only when something changed. Every
   // hour at :57 except 09:57, which the approval nudge holds alone. Grace three hours: one missed hour only delays
   // an alert; three means the watch has stopped. In-house only. NEW declaration.
   { slug: "phoenix-satoslim-meta-health", kind: "cron", schedule: "57 0-8,10-23 * * *", graceSeconds: 3 * HOUR },
+  // Satoslim's ads — the hourly read of what each Meta and TikTok campaign spent (owner, 22 Dec 2026), for the cost of each confirmed
+  // order on the dashboard. Each run reads the last ten days again, so a missed hour loses nothing; grace three hours,
+  // the age at which the dashboard itself calls the reading old. In-house only. NEW declaration.
+  { slug: "phoenix-satoslim-ad-spend", kind: "cron", schedule: "25 * * * *", graceSeconds: 3 * HOUR },
+  // The private replies to Satoslim's Facebook and Instagram comments (owner, 22 Dec 2026): every five minutes, on
+  // minutes ending 3 and 8, so never 09:57. Off by default: a run with the switch off reads nothing and is green.
+  // Must match scripts/cronjob-sync.mjs exactly. In-house only. NEW declaration.
+  { slug: "phoenix-satoslim-comment-replies", kind: "cron", schedule: "3,8,13,18,23,28,33,38,43,48,53,58 * * * *", graceSeconds: 1 * HOUR },
   { slug: "phoenix-reconciliation-check", kind: "cron", schedule: "40 4 * * *", graceSeconds: 2 * HOUR },
   // The weekly attendance review's clock (REC-049, 19 Nov 2026). On cron-job.org since 10 Dec 2026
   // (scripts/cronjob-sync.mjs `attendance-weekly-digest`, Africa/Cairo, so no summer shift): until then a

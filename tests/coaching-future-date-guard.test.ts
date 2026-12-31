@@ -12,8 +12,8 @@ import { assertCoachingDateNotFuture } from "../src/lib/coaching/service.ts";
  * Two rows reached production through the worst path — the importer PUT them there. In the
  * 19 Jun 2026 historical import, parseCoachingDate's day/month "correction" fired on a stored
  * 2026-05-11 (both fields <= 12, so ambiguous) and swapped it to 2026-11-05, filing two real
- * 11 May coaching reports four months in the future (CR-2026-000196 Warda Farhat,
- * CR-2026-000197 Youssef Hesham). Because coaching_month / coaching_quarter / coaching_year are
+ * 11 May coaching reports four months in the future (CR-2026-000196 B-55,
+ * CR-2026-000197 B-113). Because coaching_month / coaching_quarter / coaching_year are
  * GENERATED from coaching_date, both landed in Q4 2026 and polluted every period-scoped
  * analytic. The swap had no sanity check: nothing asked whether it had just invented a date
  * that has not happened yet.
@@ -56,11 +56,11 @@ export async function runCoachingFutureDateGuardTests() {
     generalRemarks: null,
     overallScore: 80,
     repCode: null,
-    repName: "Eman.Ahmed",
+    repName: "Ehab.Abdelnaser",
     rowNumber: 2,
     scoreIssues: [],
     scores: {},
-    sourceName: "Eman.Ahmed",
+    sourceName: "Ehab.Abdelnaser",
     strengthPoints: null,
     territory: null,
   };

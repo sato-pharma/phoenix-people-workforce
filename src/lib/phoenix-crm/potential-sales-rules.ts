@@ -17,9 +17,12 @@
  *   - The sales are the PUBLISHED Monthly Closing's own (`phx_closing_customer_products_for_pairs`), read through the
  *     distributor codes of the pharmacies the rep linked. A month that is not published for the customer's line is
  *     "not closed yet", never a zero.
+ *   - EVERYTHING THE PHARMACY BOUGHT, from every distributor and by direct order (owner, 24 Dec 2026): the other codes
+ *     Phoenix is certain are the same pharmacy are added to the ones it was linked by (`same-shop-rules.ts`).
  *   - ONE SHOP: links that share a code, or the same pharmacy, are one shop. Its boxes and value of a product are split
  *     between every customer linked to it, company-wide, by their prescriptions of that product. A customer with no
  *     prescription of a product takes none of it.
+ *   - An Ibn Sina code is one pharmacy on all three of its channels (IS, IS-S, IS-L), whichever one it is filed under.
  *   - A code that is not proof of a shop on its own (EP-PHS) counts only with its brick; El Qema (QM) never counts.
  *   - The CONTRIBUTION is the customer's share of the value sold in the areas his rep's seat held that month, over that
  *     seat's whole sales in the month (`phx_monthly_achievement`). No sales on the seat → no share, never 0%.
@@ -31,6 +34,7 @@
  * Pure — no read and no server, React or Next import — so the rules are tested without a database.
  */
 
+import { runSteps, runStepsPaced } from "@/lib/platform/yield-to-event-loop";
 import { OTHER_SHOP_BOOKS, namedShopSalesOf, type OtherShopBook } from "@/lib/venues/shop-books";
 
 /**
@@ -66,7 +70,7 @@ export const POTENTIAL_SALES_AUDIENCE =
 
 /** The one sentence that says what a target is. */
 export const TARGET_RULE_TEXT =
-  "Each prescription a month is a target of one box of that product, every month. The potential saved today stands for every month shown. A pharmacy shared by several customers is split between them by their prescriptions. In CNS the boxes are the pharmacy's own invoiced rows in the monthly closing; with the Office switch on, they also include its share of its area's Office boxes of that product, by its own sales of it.";
+  "Each prescription a month is a target of one box of that product, every month. The potential saved today stands for every month shown. A pharmacy shared by several customers is split between them by their prescriptions. A pharmacy's boxes are what it bought from every distributor and by direct order. In CNS the boxes are the pharmacy's own invoiced rows in the monthly closing; with the Office switch on, they also include its share of its area's Office boxes of that product, by its own sales of it.";
 
 // ── Codes ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -90,12 +94,15 @@ export function salesCodeKey(code: string): string {
   return code.replace(/\s+/g, "").toLowerCase().replace(/^0+(?=.)/, "");
 }
 
-/** A pair that may be read: a distributor and a code, a brick where the distributor needs one, never El Qema. */
+/**
+ * A pair that may be read: a distributor and a code, a brick where the distributor needs one, never El Qema. A code of
+ * zeros alone ("0", "0000", typed to get past the box) is no code: read as one, it made 14 pharmacies one shop.
+ */
 export function salesPair(distributorCode: unknown, code: unknown, brickId: unknown = null): SalesPair | null {
   const distributor = String(distributorCode ?? "").trim().toUpperCase();
   const key = salesCodeKey(String(code ?? ""));
   const brick = String(brickId ?? "").trim() || null;
-  if (!distributor || !key || !/[0-9]/.test(key) || NEVER_COUNTED.has(distributor)) return null;
+  if (!distributor || !key || !/[1-9]/.test(key) || NEVER_COUNTED.has(distributor)) return null;
   if (CODE_NEEDS_BRICK.has(distributor) && !brick) return null;
   return { distributorCode: distributor, codeKey: key, brickId: CODE_NEEDS_BRICK.has(distributor) ? brick : null };
 }
@@ -107,6 +114,21 @@ export function typedCodePairs(kind: keyof typeof TYPED_CODE_CHANNELS, raw: unkn
     .map((part) => part.trim())
     .filter(Boolean);
   return codes.flatMap((code) => TYPED_CODE_CHANNELS[kind].flatMap((distributor) => salesPair(distributor, code) ?? []));
+}
+
+/**
+ * The pairs of a code already filed under ONE distributor: a Phoenix CRM pharmacy's distributor link, a marketing
+ * pharmacy's mapped code, a direct-order venue's code. An Ibn Sina code is the same pharmacy on all three of its channels
+ * and is billed on whichever one the product ships through, so it is read on every one, as a typed code is (owner,
+ * 24 Dec 2026: "Count all three Ibn Sina channels in Potential vs sales"). Read on its own channel alone, a pharmacy
+ * filed under IS hid everything it bought on IS-S and IS-L. Every other distributor is read as it is filed; the tender
+ * channel (IS-T) is not one of the three.
+ */
+export function filedCodePairs(distributorCode: unknown, code: unknown, brickId: unknown = null): SalesPair[] {
+  const filed = salesPair(distributorCode, code, brickId);
+  if (!filed) return [];
+  const channels: readonly string[] = TYPED_CODE_CHANNELS.ibn_sina;
+  return channels.includes(filed.distributorCode) ? channels.map((channel) => ({ ...filed, distributorCode: channel })) : [filed];
 }
 
 /**
@@ -157,43 +179,89 @@ export type SalesLink = {
 
 export type SalesShop = { shopId: string; name: string; pairs: SalesPair[]; customers: Set<string> };
 
-/** Links that share a pharmacy or any code are ONE shop. Union-find, so a chain of shared codes is one shop too. */
-export function groupShops(links: ReadonlyArray<SalesLink>): { shopOf: (link: SalesLink) => string; shops: Map<string, SalesShop> } {
-  const parent = new Map<string, string>();
-  const find = (node: string): string => {
+/** Which shop each link is, and every shop with its codes and customers. Shared by every reader of one read: never change it. */
+export type ShopGrouping = { shopOf: (link: SalesLink) => string; shops: Map<string, SalesShop> };
+
+/**
+ * Links that share a pharmacy or any code are ONE shop. Union-find, so a chain of shared codes is one shop too. A shop's
+ * id is the first of its codes and pharmacies in text order.
+ *
+ * 🔴 COMPANY-WIDE IT IS ~20,000 LINKS AND ~100,000 CODES, ON THE PAGE SERVER'S ONE THREAD. Every code is spelled once
+ * and carried as a number after that: joined as text it took half a second, and one open of Potential vs sales asked
+ * for it four times (31 Dec 2026). The company's own grouping is held with the company's links
+ * (`server/potential-sales.ts`), never worked out again per reader.
+ */
+export function groupShops(links: ReadonlyArray<SalesLink>): ShopGrouping {
+  const names: string[] = [];
+  const parent: number[] = [];
+  const add = (name: string): number => {
+    names.push(name);
+    parent.push(parent.length);
+    return parent.length - 1;
+  };
+  const find = (node: number): number => {
     let root = node;
-    while (parent.get(root) !== root) root = parent.get(root) as string;
+    while (parent[root] !== root) root = parent[root];
     for (let at = node; at !== root; ) {
-      const next = parent.get(at) as string;
-      parent.set(at, root);
+      const next = parent[at];
+      parent[at] = root;
       at = next;
     }
     return root;
   };
-  const add = (node: string) => {
-    if (!parent.has(node)) parent.set(node, node);
-  };
-  const join = (left: string, right: string) => {
-    add(left);
-    add(right);
+  const join = (left: number, right: number) => {
     const a = find(left);
     const b = find(right);
-    if (a !== b) parent.set(a < b ? b : a, a < b ? a : b);
+    if (a !== b) {
+      if (names[a] < names[b]) parent[b] = a;
+      else parent[a] = b;
+    }
   };
-  const nodeOf = (link: SalesLink) => `p:${link.pharmacyKey}`;
+  const pharmacies = new Map<string, number>();
+  const codes = new Map<string, number>();
+  const codesOf: number[][] = [];
   for (const link of links) {
-    add(nodeOf(link));
-    for (const pair of link.pairs) join(nodeOf(link), `c:${pairKey(pair)}`);
+    let pharmacy = pharmacies.get(link.pharmacyKey);
+    if (pharmacy === undefined) {
+      pharmacy = add(`p:${link.pharmacyKey}`);
+      pharmacies.set(link.pharmacyKey, pharmacy);
+    }
+    const own: number[] = [];
+    for (const pair of link.pairs) {
+      const key = pairKey(pair);
+      let code = codes.get(key);
+      if (code === undefined) {
+        code = add(`c:${key}`);
+        codes.set(key, code);
+      }
+      join(pharmacy, code);
+      own.push(code);
+    }
+    codesOf.push(own);
   }
+  const shopOf = (link: SalesLink): string => {
+    const pharmacy = pharmacies.get(link.pharmacyKey);
+    return pharmacy === undefined ? `p:${link.pharmacyKey}` : names[find(pharmacy)];
+  };
   const shops = new Map<string, SalesShop>();
-  for (const link of links) {
-    const shopId = find(nodeOf(link));
-    const shop = shops.get(shopId) ?? { shopId, name: link.pharmacyName, pairs: [], customers: new Set<string>() };
+  // A code belongs to one shop, so whether it is on its shop yet is one mark a code.
+  const listed = new Set<number>();
+  links.forEach((link, at) => {
+    const shopId = shopOf(link);
+    let shop = shops.get(shopId);
+    if (!shop) {
+      shop = { shopId, name: link.pharmacyName, pairs: [], customers: new Set<string>() };
+      shops.set(shopId, shop);
+    }
     shop.customers.add(link.customerId);
-    for (const pair of link.pairs) if (!shop.pairs.some((held) => pairKey(held) === pairKey(pair))) shop.pairs.push(pair);
-    shops.set(shopId, shop);
-  }
-  return { shopOf: (link) => find(nodeOf(link)), shops };
+    const own = codesOf[at];
+    link.pairs.forEach((pair, index) => {
+      if (listed.has(own[index])) return;
+      listed.add(own[index]);
+      shop.pairs.push(pair);
+    });
+  });
+  return { shopOf, shops };
 }
 
 // ── Sales ──────────────────────────────────────────────────────────────────────────────────────
@@ -370,13 +438,11 @@ export function percentOf(boxes: number, rx: number): number | null {
   return rx > 0 ? (boxes / rx) * 100 : null;
 }
 
-/**
- * Every customer's month by month against his potential. `customers` and `links` are COMPANY-WIDE — the split of a
- * shared pharmacy needs everyone linked to it — and `wanted` names the customers to answer for.
- */
-export function buildPotentialSales(input: {
+type PotentialSalesInput = {
   customers: ReadonlyArray<SalesCustomerInput>;
   links: ReadonlyArray<SalesLink>;
+  /** `groupShops(links)`, when the caller holds it already. */
+  grouping?: ShopGrouping;
   rows: ReadonlyArray<ClosingProductRow>;
   familyOf: (productCode: string) => string | null;
   months: ReadonlyArray<string>;
@@ -384,17 +450,35 @@ export function buildPotentialSales(input: {
   published: ReadonlySet<string>;
   seatSales: SeatMonthSales;
   wanted: ReadonlySet<string>;
-}): PotentialSalesCustomer[] {
-  const { shopOf, shops } = groupShops(input.links);
+};
+
+/**
+ * Every customer's month by month against his potential. `customers` and `links` are COMPANY-WIDE — the split of a
+ * shared pharmacy needs everyone linked to it — and `wanted` names the customers to answer for.
+ */
+export function buildPotentialSales(input: PotentialSalesInput): PotentialSalesCustomer[] {
+  return runSteps(potentialSalesSteps(input));
+}
+
+/** The same answer, a little at a time: for the whole company it held the page server for 1.4 s in one go. */
+export function buildPotentialSalesPaced(input: PotentialSalesInput): Promise<PotentialSalesCustomer[]> {
+  return runStepsPaced(potentialSalesSteps(input));
+}
+
+function* potentialSalesSteps(input: PotentialSalesInput): Generator<void, PotentialSalesCustomer[]> {
+  const { shopOf, shops } = input.grouping ?? groupShops(input.links);
   const shopOfPair = new Map<string, string>();
   for (const shop of shops.values()) for (const pair of shop.pairs) shopOfPair.set(pairKey(pair), shop.shopId);
+  yield;
   const sales = shopSales(input.rows, shopOfPair, input.familyOf);
+  yield;
   const byId = new Map(input.customers.map((customer) => [customer.customerId, customer]));
   const rxOf = (customerId: string, family: string) => Math.max(0, byId.get(customerId)?.potential[family] ?? 0);
 
   // Each shop's prescriptions per family, over every customer linked to it.
   const shopRx = new Map<string, Map<string, number>>();
   for (const shop of shops.values()) {
+    yield;
     const totals = new Map<string, number>();
     for (const customerId of shop.customers) {
       for (const [family, rx] of Object.entries(byId.get(customerId)?.potential ?? {})) if (rx > 0) totals.set(family, (totals.get(family) ?? 0) + rx);
@@ -412,6 +496,7 @@ export function buildPotentialSales(input: {
 
   const out: PotentialSalesCustomer[] = [];
   for (const customerId of input.wanted) {
+    yield;
     const customer = byId.get(customerId);
     if (!customer) continue;
     const families = Object.entries(customer.potential)

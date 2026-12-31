@@ -76,11 +76,11 @@ const EXPORT_ROUTE = "../app/api/admin/phoenix-crm/integrity/export/route.ts";
 /** A filterable row with every field set, so a test narrows one field at a time from a known pass. */
 function filterable(overrides: Partial<IntegrityFilterable> = {}): IntegrityFilterable {
   return {
-    repName: "Nada Saied",
+    repName: "Naeem Sobeih",
     repLine: "CNS",
     repArea: "Shoubra",
     repRegion: "Cairo",
-    customerName: "Ebtissam Alaa ElDin Anwar",
+    customerName: "Ezz Abohussien ElDin Atta",
     customerList: "AM",
     customerSpeciality: "Psychiatry",
     subjectLabel: "El Nozha Clinic",
@@ -118,7 +118,7 @@ function runFilterGroupTests() {
   assert.equal(hasActiveIntegrityFilter(EMPTY_INTEGRITY_FILTERS), false);
 
   const groups: Array<[string, IntegrityFilters, IntegrityFilters]> = [
-    ["rep", filters({ rep: "Nada Saied" }), filters({ rep: "Someone Else" })],
+    ["rep", filters({ rep: "Naeem Sobeih" }), filters({ rep: "Someone Else" })],
     ["line", filters({ line: "CNS" }), filters({ line: "Pedia" })],
     ["area", filters({ area: "Shoubra" }), filters({ area: "Giza" })],
     ["region", filters({ region: "Cairo" }), filters({ region: "Delta" })],
@@ -127,7 +127,7 @@ function runFilterGroupTests() {
     ["strength", filters({ strength: "strong" }), filters({ strength: "corroborating" })],
     ["standing", filters({ standing: "open" }), filters({ standing: "settled" })],
     ["photo", filters({ photo: "kept" }), filters({ photo: "none" })],
-    ["customer", filters({ customer: "Ebtissam Alaa ElDin Anwar" }), filters({ customer: "Nobody" })],
+    ["customer", filters({ customer: "Ezz Abohussien ElDin Atta" }), filters({ customer: "Nobody" })],
     ["speciality", filters({ speciality: "Psychiatry" }), filters({ speciality: "Paediatrics" })],
     ["list", filters({ list: "AM" }), filters({ list: "PM" })],
     ["distance", filters({ distance: "far" }), filters({ distance: "identical" })],
@@ -157,8 +157,8 @@ function runFilterGroupTests() {
 
   // The dropdowns are built from the rows the board actually holds — never a fixed list, which would
   // offer a line with no cases and hide a line that has them.
-  const options = integrityFilterOptions([row, filterable({ repName: "Mohamed Ali", repLine: "Pedia", customerList: "PM" })]);
-  assert.deepEqual(options.reps, ["Mohamed Ali", "Nada Saied"], "the rep list is derived and sorted");
+  const options = integrityFilterOptions([row, filterable({ repName: "Mohamed Abdelbaky", repLine: "Pedia", customerList: "PM" })]);
+  assert.deepEqual(options.reps, ["Mohamed Abdelbaky", "Naeem Sobeih"], "the rep list is derived and sorted");
   assert.deepEqual(options.lines, ["CNS", "Pedia"]);
   assert.deepEqual(options.lists, ["AM", "PM"]);
 
@@ -180,7 +180,7 @@ function runFilterGroupTests() {
  */
 function runUrlMirrorTests() {
   const chosen = filters({
-    rep: "Nada Saied",
+    rep: "Naeem Sobeih",
     line: "CNS",
     area: "Shoubra",
     region: "Cairo",
@@ -189,7 +189,7 @@ function runUrlMirrorTests() {
     strength: "strong",
     standing: "open",
     photo: "kept",
-    customer: "Ebtissam Alaa ElDin Anwar",
+    customer: "Ezz Abohussien ElDin Atta",
     speciality: "Psychiatry",
     list: "AM",
     distance: "far",
@@ -215,9 +215,22 @@ function runUrlMirrorTests() {
   assert.equal(mangled.photo, "all");
   assert.equal(mangled.distance, "all");
 
+  // 🔴 AND SO MUST A CUT-OFF DATE (review, 23 Dec 2026). The four dates passed through as raw text and are compared
+  // as strings, so a link truncated in a message (`vto=2026-1`) sorted below every real day and hid every case,
+  // on the screen and in the export. Only a whole yyyy-mm-dd narrows.
+  const cutOff = integrityFiltersFromParams(new URLSearchParams("vfrom=2026-1&vto=2026-1&ffrom=abc&fto=2026-13"));
+  assert.deepEqual(
+    [cutOff.visitFrom, cutOff.visitTo, cutOff.filedFrom, cutOff.filedTo],
+    ["", "", "", ""],
+    "a date that is not a whole day is no date — the board shows, it does not read as 'no cases'",
+  );
+  const dated = filterable({ visitDay: "2026-12-01", filedDay: "2026-12-02" });
+  assert.equal(matchesIntegrityFilters(dated, cutOff), true, "and the case is still on the board under that link");
+  assert.equal(integrityFiltersFromParams(new URLSearchParams("vto=2026-10-12")).visitTo, "2026-10-12", "a whole day still narrows");
+
   // A plain object of search params — what a server component is handed — reads the same as a
   // URLSearchParams, including the repeated-key case a hand-built link can produce.
-  assert.equal(integrityFiltersFromParams({ rep: ["Nada Saied", "Someone Else"] }).rep, "Nada Saied");
+  assert.equal(integrityFiltersFromParams({ rep: ["Naeem Sobeih", "Someone Else"] }).rep, "Naeem Sobeih");
 }
 
 /**
@@ -233,8 +246,8 @@ function runStoryTests() {
     strong: true,
     flags: ["photo_pin_far"],
     reasons: ["The pin and the photograph are far apart"],
-    repName: "Nada Saied",
-    customerName: "Ebtissam Alaa ElDin Anwar",
+    repName: "Naeem Sobeih",
+    customerName: "Ezz Abohussien ElDin Atta",
     customerList: "AM",
     customerSpeciality: "Psychiatry",
     subjectLabel: "El Nozha Clinic",
@@ -319,7 +332,7 @@ function runReadablePanelTests() {
     strong: true,
     flags: ["photo_pin_far"],
     reasons: ["The pin and the photograph are far apart"],
-    repName: "Yasmeen Samy",
+    repName: "Yasmeena Shandalati",
     customerName: "Linda Eskandar",
     customerList: "PM",
     customerSpeciality: "Internal Medicine",
@@ -609,7 +622,16 @@ function runOneSourceTests() {
   // 🔴 NO HR ID IN ANY CELL (standing rule: names, never codes). The loader resolves the settling
   // person's name, so the route has no reason to reach for `byHrId` — and `repHrId` is on every case.
   assert.ok(exportRoute.includes("settlement?.byName"), "who settled a case is named");
-  assert.ok(!/byHrId|repHrId|\bhrId\b/.test(exportRoute.replace(/access\.hrId/g, "")), "no HR id may reach a cell");
+  // 🔴 THE BY REP SHEET IS KEYED BY THE PERSON (code review, 23 Dec 2026). Keyed by the printed name,
+  // two reps who share a name became ONE row carrying the first one's line and area. The HR id is the
+  // map's key and nothing else, so it is taken out before the no-HR-id sweep and still reaches no cell.
+  const perRepKey = "const key = row.entry.repHrId || row.entry.repName;";
+  assert.ok(exportRoute.includes(perRepKey), "the By rep sheet groups by the person, never by the name alone");
+  assert.ok(!/rep: words\(key\)/.test(exportRoute), "and the cell prints the name, never the key");
+  assert.ok(
+    !/byHrId|repHrId|\bhrId\b/.test(exportRoute.replace(/access\.hrId/g, "").replace(perRepKey, "")),
+    "no HR id may reach a cell",
+  );
 
   // 🔴 THE PERSON COLUMN DOES NOT CALL EVERYBODY A REP. A manager's own single visit is filed under
   // his own name (`personOnTheVisit`), and two District Sales Managers already hold 17 such visits on
@@ -668,6 +690,11 @@ function runBulkSettleTests() {
   // Every id is checked, and a failure on one row never stops the rest.
   assert.ok(bulk.includes("isUuid(given)"), "every id is checked");
   assert.ok(/failed\.push\(/.test(bulk) && /return \{ settled, failed \}/.test(bulk), "each failure comes back named");
+  // 🔴 A failed row answers a fixed sentence (review, 23 Dec 2026): the database's own words name constraints
+  // and columns, and this message is printed on the board beside the case. They are logged instead.
+  assert.ok(bulk.includes("return INTEGRITY_BULK_SETTLE_FAILED;"), "a row that was not settled says only that");
+  assert.ok(!/updated\.error\.message/.test(bulk), "🔴 the database's error text is never the answer");
+  assert.ok(bulk.includes('event: "phoenix_crm_integrity_bulk_settle_failed"'), "and the real error is logged");
   assert.ok(/index \+= 50/.test(bulk), "the lookup is chunked — an over-long .in() returns an empty set with no error");
 
   // Nothing deleted, nobody notified: no rep is ever told he was flagged, so none can be told a flag
@@ -827,8 +854,8 @@ function runScreenTests() {
   assert.match(basemapRoute, /await assertPermission\(access, "phoenix_crm", "read"\);/, "the permission is asserted on the server");
   assert.match(
     basemapRoute,
-    /if \(!canReadIntegrityBoard\(viewer\) && !canReadRefusedReadings\(viewer\) && !canDecideFarVisitHolds\(viewer\) && !canReadFarVisitWeekReport\(viewer\) && !\(await hasOwnFarVisitRejection\(viewer\)\)\) \{\s*throw notFoundError\(/,
-    "only a reader of one of the boards or of the Far-visit week, or a rep with a refused far visit of their own (owner, 28 Nov 2026), is drawn a map; anybody else gets the boards' own 404",
+    /if \(!canReadIntegrityBoard\(viewer\) && !canReadRefusedReadings\(viewer\) && !canDecideFarVisitHolds\(viewer\) && !canReadFarVisitWeekReport\(viewer\) && !canReadSuspiciousVisits\(viewer\) && !\(await hasOwnFarVisitRejection\(viewer\)\)\) \{\s*throw notFoundError\(/,
+    "only a reader of one of the boards, of the Far-visit week or of Suspicious (owner, 26 Dec 2026), or a rep with a refused far visit of their own (owner, 28 Nov 2026), is drawn a map; anybody else gets the boards' own 404",
   );
   const order = ["assertPermission(", "notFoundError(", "parseCaseMapBasemapQuery(", "assertApiRateLimit(", "fetchBasemapPng("].map((step) => basemapRoute.indexOf(step, basemapRoute.indexOf("export async function GET(")));
   assert.ok(order.every((at) => at > 0) && order.every((at, index) => index === 0 || at > order[index - 1]!), "who, then what, then how often, and only then is Google asked");
@@ -876,7 +903,7 @@ function runScreenTests() {
  * it prints must be the one the detector JUDGED, not a second derivation of it.
  */
 function runVisitPhotographCaseTests() {
-  // Nourhan Fawzy's worst case, as the detector filed it on production: a visit saved 5,864 m from
+  // B-65's worst case, as the detector filed it on production: a visit saved 5,864 m from
   // the photograph the place was validated with, the place's kept point sitting on that photograph.
   const doorLat = 30.0444;
   const doorLon = 31.2357;
@@ -886,8 +913,8 @@ function runVisitPhotographCaseTests() {
     strong: false,
     flags: ["visit_far_from_photo", "visit_very_far_from_photo"],
     reasons: ["The visit is far from the photograph of the place", "And more than a kilometre from it"],
-    repName: "Nourhan Fawzy Ahmed Ali Moussa",
-    customerName: "ليندا اسكندر",
+    repName: "Naguib Farahat Abdelnaser Abdelbaky Mary",
+    customerName: "روندا اسكندر",
     customerList: "PM",
     customerSpeciality: "Pediatrics",
     subjectLabel: null,
@@ -1019,7 +1046,7 @@ function runShortPanelTests() {
     strong: false,
     flags: ["visit_far_from_photo"],
     reasons: ["The visit is far from the photograph"],
-    repName: "Mahmoud ElHassanin",
+    repName: "Mosheer ElHassanin",
     customerName: "Linda Eskandar",
     customerList: "AM",
     customerSpeciality: "Pediatrics",

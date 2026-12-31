@@ -10,6 +10,7 @@ import {
 } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage, resolveViewerIdentityFromPage } from "@/lib/auth/server";
 import { getFinanceCommandCenterData } from "@/lib/finance/command-center";
+import { readHomeNotices } from "@/lib/notifications/home-notices";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,9 @@ export default async function FinanceCommandPage() {
   if (!allowed) {
     redirect("/admin");
   }
+
+  // The two notices are asked about beside the page's own reads, so they are on it when it opens.
+  void readHomeNotices();
 
   // Auth and redirects resolve OUTSIDE the boundary so the shell paints immediately and a
   // denied viewer is bounced before any data work starts.
@@ -65,19 +69,22 @@ async function FinanceCommandContent({ access }: { access: AccessContext }) {
   // strip belongs to the HR overview and /admin; this board wears its own band. Full history on
   // `CeoWelcomeProfile` in ceo-command-center.tsx.
   return (
-    <FinanceCommandCenter
-      view={view}
-      welcome={{
-        fullName: viewer.displayName,
-        hrId: access.hrId,
-        // B-185 has a mapped portrait (src/lib/employees/profile-images.ts); resolveViewerIdentity
-        // already resolves it, and CeoHeroIdentity self-hides on a load error, so passing it
-        // through costs nothing when a viewer has none.
-        imageUrl: viewer.imageUrl,
-        // Falls back to an initials medallion when there is no photo (uploaded or bundled) yet.
-        initials: viewer.initials,
-        roleLabel: viewer.roleLabel,
-      }}
-    />
+    <>
+      <h1 className="sr-only">Finance Command Center</h1>
+      <FinanceCommandCenter
+        view={view}
+        welcome={{
+          fullName: viewer.displayName,
+          hrId: access.hrId,
+          // B-185 has a mapped portrait (src/lib/employees/profile-images.ts); resolveViewerIdentity
+          // already resolves it, and CeoHeroIdentity self-hides on a load error, so passing it
+          // through costs nothing when a viewer has none.
+          imageUrl: viewer.imageUrl,
+          // Falls back to an initials medallion when there is no photo (uploaded or bundled) yet.
+          initials: viewer.initials,
+          roleLabel: viewer.roleLabel,
+        }}
+      />
+    </>
   );
 }

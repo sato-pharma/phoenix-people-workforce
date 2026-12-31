@@ -18,7 +18,7 @@ import { firstVisitDeliveries } from "../src/lib/phoenix-crm/server/notification
  *
  * His words: "every rep submits a visit on Phoenix CRM — only the first visit for each medical rep —
  * his district manager, his national sales manager and the SFE, goes to them an email, and Omar in the
- * BCC. Example: Aya Ibrahim submitted her first visit at the account and its name, and the time the
+ * BCC. Example: B-7 submitted her first visit at the account and its name, and the time the
  * visit was submitted in." Then, the same day: "add the Pedia RSM to the first-visit email" — so the
  * line is the TIER, every occupied manager seat above the territory, and not a list of three people.
  *
@@ -85,7 +85,7 @@ const org = buildOrgIndex([CEO, NSM, DM1, REP1, RSM, DMU, REPU, DMV, REPV, ADM, 
 const SFE = ["B-150", "B-151"];
 
 const NAMES = new Map([
-  ["B-7", "Aya Ibrahim"],
+  ["B-7", "Amir Ismaiel"],
   ["B-62", "Mohamed Sami"],
   ["B-80", "Nour Hassan"],
   ["B-1", "Omar Sabry"],
@@ -171,10 +171,10 @@ export function runPhoenixCrmFirstVisitTests() {
   // ── 3 · the words ────────────────────────────────────────────────────────────────────────────
   {
     const [delivery] = firstVisitDeliveries(notice(REP1, "B-7", "Dr Hani Farouk"), NAMES, SFE);
-    assert.equal(delivery.title, "First Phoenix CRM visit: Aya Ibrahim", "the title names the rep, as his example does");
+    assert.equal(delivery.title, "First Phoenix CRM visit: Amir Ismaiel", "the title names the rep, as his example does");
     assert.match(
       delivery.message,
-      /^Aya Ibrahim submitted a first visit on Phoenix CRM: ⁨Dr Hani Farouk⁩, /,
+      /^Amir Ismaiel submitted a first visit on Phoenix CRM: ⁨Dr Hani Farouk⁩, /,
       "the rep's name and the account's name, the account's name bidi-isolated",
     );
     assert.match(delivery.message, /Tanta/, "and his territory");
@@ -193,7 +193,7 @@ export function runPhoenixCrmFirstVisitTests() {
     // 🔴 THE ARABIC CUSTOMER NAME IS BIDI-ISOLATED (owner, 2026-10-03). Every Phoenix CRM customer name
     // is Arabic — all twelve sampled on one real production seat — so this one sentence always mixes an
     // RTL run into LTR text, and the neutral punctuation beside it can display on the wrong side.
-    const arabic = "احمد زهران";
+    const arabic = "احمد بدران";
     const [delivery] = firstVisitDeliveries(notice(REP1, "B-7", arabic), NAMES, SFE);
     assert.match(delivery.message, new RegExp(`: ⁨${arabic}⁩, Tanta`), "the name is wrapped in FSI … PDI, and nothing else on the line is");
     assert.equal((delivery.message.match(/⁨/g) ?? []).length, 1, "exactly one isolate opens");
@@ -206,7 +206,7 @@ export function runPhoenixCrmFirstVisitTests() {
     // unchanged and only the direction handling moved.
     assert.equal(
       delivery.message.replace(/[⁨⁩]/g, ""),
-      `Aya Ibrahim submitted a first visit on Phoenix CRM: ${arabic}, Tanta · Pedia, at 7:42 PM, Saturday, 3 October 2026 (Cairo). It is the first visit this rep has submitted on the module — nothing waits on you.`,
+      `Amir Ismaiel submitted a first visit on Phoenix CRM: ${arabic}, Tanta · Pedia, at 7:42 PM, Saturday, 3 October 2026 (Cairo). It is the first visit this rep has submitted on the module — nothing waits on you.`,
     );
     // The title carries no isolate: it names the rep, never the customer.
     assert.doesNotMatch(delivery.title, /[⁨⁩]/, "the subject line has no customer name to isolate");
@@ -256,7 +256,7 @@ export function runPhoenixCrmFirstVisitTests() {
     const bare = stripComments(visits);
     assert.match(
       bare,
-      /if \(enteredAs === "rep" && result\.duplicate !== true && \(await isFirstVisitSubmittedBy\(viewer\.hrId, visitId, isTest\)\)\)/,
+      /if \(enteredAs === "rep" && result\.duplicate !== true && !keptAsRefused && \(await isFirstVisitSubmittedBy\(viewer\.hrId, visitId, isTest\)\)\)/,
       "only a visit the REP HIMSELF submitted, never a repeat save — a manager's double visit and the Super Admin's entry for a rep are not his submission",
     );
     const gate = bare.slice(bare.indexOf("async function isFirstVisitSubmittedBy("));
@@ -264,7 +264,10 @@ export function runPhoenixCrmFirstVisitTests() {
     assert.match(body, /\.eq\("entered_by_hr_id", actor\)/, "it asks about the person who entered it");
     assert.match(body, /\.eq\("is_test", isTest\)/, "in one world — a Super Admin trying the form out cannot consume a real rep's one-and-only first visit");
     assert.match(body, /\.neq\("id", visitId\)/, "ignoring the visit just saved, which is already in the table");
-    assert.match(body, /\.limit\(1\)/, "one row is enough: ANY other row of his own means this is not the first");
+    assert.match(body, /\.limit\(50\)/, "a few rows are enough: any other visit of his own means this is not the first");
+    assert.match(body, /const held = await loadHeldVisitIdsAmong\(others\);/, "🔴 a far visit kept as a refused attempt never uses the one notice up");
+    assert.match(body, /return others\.every\(\(id\) => held\.has\(id\)\);/, "only refused attempts before it leave this his first");
+    assert.match(body, /if \(held === null\) return false;/, "and an unreadable hold answers no, like the read beside it");
     assert.match(body, /const actor = personKey\(actorHrId\);/, "asked in the shape the database stores — phoenix_crm_save_visit upper-cases the actor");
     // 🔴 A FAILED READ ANSWERS NO. An email announcing a rep's first visit cannot be taken back.
     assert.match(body, /if \(!actor\) return false;/);

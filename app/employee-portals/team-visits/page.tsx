@@ -16,7 +16,7 @@ type PageProps = {
 };
 
 /**
- * Visits — Yesterday and Today (owner, 2026-11-08 — Dr. Hany Saad's second need, the Regional Sales Manager
+ * Visits — Yesterday and Today (owner, 2026-11-08 — PD-0001's second need, the Regional Sales Manager
  * account). A District Manager opens it over their own district (owner, 2026-11-09). `readsRegionOrDistrictReports` is the gate on this page and
  * again inside the loader.
  *

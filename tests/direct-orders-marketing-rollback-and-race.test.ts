@@ -90,7 +90,9 @@ async function harness(
   body: (seen: Seen[], outside: Outside) => Promise<void>,
   gate?: RaceGate,
 ): Promise<void> {
-  await withStandIn(standIn, async (seen) => {
+  // No request here is on hold for a fake location, which the decision asks the database first.
+  const free: StandIn = { ...standIn, rpc: { phx_hold_for_fake_location: () => ({ body: null, status: 200 }), ...standIn.rpc } };
+  await withStandIn(free, async (seen) => {
     const env = process.env as Record<string, string | undefined>;
     const saved = Object.fromEntries(Object.keys(PING_ENV).map((key) => [key, env[key]]));
     const standInFetch = globalThis.fetch;
@@ -432,9 +434,9 @@ async function collectionRecordsLandWithIt(): Promise<void> {
       const [event] = tables.direct_order_events;
       const expectedMessage =
         shape === "outstanding"
-          ? "Collected 500 EGP on 2026-11-02; 400 EGP still outstanding."
+          ? "Collected 500 EGP on 02 Nov 2026; 400 EGP still outstanding."
           : shape === "paid_in_full"
-            ? "Collected 900 EGP on 2026-11-02 — paid in full."
+            ? "Collected 900 EGP on 02 Nov 2026 — paid in full."
             : "Collection cleared — nothing is recorded as paid against this order.";
       assert.deepEqual(
         [event.event_type, event.message, event.actor_hr_id],

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Clock, Inbox, Building2, ClipboardList, Users, ListChecks, Eye, Target } from "lucide-react";
+import { Clock, Inbox, Building2, ClipboardList, Users, ListChecks, Eye, Target, Workflow } from "lucide-react";
 
 import type {
   ResponderHistoryItem,
@@ -12,6 +12,8 @@ import type {
   CompanyRequestItem,
 } from "@/lib/approvals-hub/service";
 import { adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
+import { APPROVAL_CHART_TAB, type ApprovalChartId } from "@/lib/approval-charts/tabs";
 import type { MyRequestItem } from "@/components/action-center/types";
 import { MyRequestsList } from "@/components/action-center/my-requests-list";
 import { SlaAgeChip, type ApprovalsSlaModule } from "@/components/approvals-hub/sla-badge";
@@ -31,6 +33,8 @@ export type PendingCard = {
   title: string;
   statusLabel: string;
   ageDays?: number | null;
+  /** One sentence whoever decides should read first. It blocks nothing. */
+  warning?: string | null;
 };
 
 export type WorkspaceSection = {
@@ -42,6 +46,8 @@ export type WorkspaceSection = {
 };
 
 type Props = {
+  /** Which approvals the last tab draws as a chart. */
+  approvalChart: ApprovalChartId;
   sections: WorkspaceSection[];
   // Shown above the pending lists when part of them could not be read, so empty never reads as "nothing waiting".
   pendingNotice?: string | null;
@@ -95,16 +101,18 @@ function Card({ card, readOnly, slaModule }: { card: PendingCard; readOnly?: boo
   return (
     <Link
       href={card.href}
-      className={`flex items-center justify-between gap-3 ${adminSoftPanelClassName} px-4 py-3 transition-colors hover:border-orange-400 hover:bg-orange-50/40`}
+      className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 ${adminSoftPanelClassName} px-4 py-3 transition-colors hover:border-orange-400 hover:bg-orange-50/40`}
     >
-      <div className="min-w-0">
+      {/* `basis-40`: with a basis of zero the row never wraps, so on a phone the tags took what they
+          wanted and left the name 38px. Now they drop under it when it has less than 160px. */}
+      <div className="min-w-0 flex-1 basis-40">
         {/* Wraps, never ellipsises. The name is now the employee RECORD name, which runs to four
             and five parts here, and the owner's rule puts wrapping ahead of a truncation. The row
-            grows taller, never wider: this column is min-w-0 beside a shrink-0 one. */}
+            grows taller, never wider: this column is min-w-0. */}
         <p className="break-words text-sm font-bold text-slate-900">{card.employeeName}</p>
         <p className="break-words text-xs text-slate-600">{card.title}</p>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex max-w-full flex-wrap items-center gap-2">
         {/* Overdue framing only applies to items actually awaiting this viewer's action —
             not "Coming to you" or "Your own requests" (readOnly sections). */}
         {!readOnly && typeof card.ageDays === "number" ? <SlaAgeChip ageDays={card.ageDays} module={slaModule} /> : null}
@@ -112,11 +120,16 @@ function Card({ card, readOnly, slaModule }: { card: PendingCard; readOnly?: boo
           {readOnly ? "View" : card.statusLabel}
         </span>
       </div>
+      {/* Under the row and as wide as it, so a sentence is readable on a phone. */}
+      {card.warning ? (
+        <p className="basis-full break-words border-l-4 border-amber-500 pl-2 text-xs font-semibold text-amber-900">{card.warning}</p>
+      ) : null}
     </Link>
   );
 }
 
 export function ApprovalsWorkspace({
+  approvalChart,
   sections,
   pendingNotice,
   history,
@@ -175,7 +188,8 @@ export function ApprovalsWorkspace({
     | "company-requests"
     | "secondary-company-requests"
     | "score-history"
-    | "all-decisions";
+    | "all-decisions"
+    | "chart";
   const [tab, setTab] = useState<TabKey>(initialTab);
   const showApprovalScopeTab = approvalScope != null;
   const showScoreHistoryTab = scoreHistory != null;
@@ -183,7 +197,7 @@ export function ApprovalsWorkspace({
   const showSecondaryCompanyRequestsTab = Array.isArray(secondaryCompanyRequests);
   const showCompanyWideTab = Array.isArray(companyWide);
 
-  const tabs: Array<{ key: TabKey; label: string; count: number; icon: typeof Inbox }> = [
+  const tabs: Array<{ key: TabKey; label: string; count: number | null; icon: typeof Inbox }> = [
     { key: "pending", label: "Response", count: pendingCount, icon: Inbox },
     { key: "history", label: "Response history", count: history.length, icon: Clock },
     { key: "my-requests", label: "My Requests", count: myRequests.length, icon: ClipboardList },
@@ -194,6 +208,7 @@ export function ApprovalsWorkspace({
       ? [{ key: "secondary-company-requests" as const, label: secondaryCompanyRequestsTabLabel ?? "Related Requests", count: secondaryCompanyRequests.length, icon: Eye }]
       : []),
     ...(showCompanyWideTab ? [{ key: "all-decisions" as const, label: "All Decisions", count: companyWide.length, icon: Building2 }] : []),
+    { key: "chart", label: APPROVAL_CHART_TAB[approvalChart], count: null, icon: Workflow },
   ];
 
   return (
@@ -214,13 +229,15 @@ export function ApprovalsWorkspace({
           >
             <Icon className="h-3.5 w-3.5" />
             {label}
-            <span
-              className={`inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-phx-2xs font-black leading-none ${
-                tab === key ? "bg-orange-500 text-white" : "bg-slate-200/80 text-slate-500"
-              }`}
-            >
-              {count}
-            </span>
+            {count === null ? null : (
+              <span
+                className={`inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-phx-2xs font-black leading-none ${
+                  tab === key ? "bg-orange-500 text-white" : "bg-slate-200/80 text-slate-500"
+                }`}
+              >
+                {count}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -341,6 +358,8 @@ export function ApprovalsWorkspace({
           exportTitle={secondaryCompanyRequestsExportTitle ?? secondaryCompanyRequestsTabLabel ?? "Related Requests"}
           exportSheetName={secondaryCompanyRequestsTabLabel ?? "Related Requests"}
         />
+      ) : tab === "chart" ? (
+        <ApprovalRoutes chart={approvalChart} />
       ) : (
         <HistoryList
           items={companyWide ?? []}

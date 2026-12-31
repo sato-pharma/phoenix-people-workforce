@@ -33,11 +33,11 @@ export function resolvePeriod(fromRaw: string | null, toRaw: string | null): Per
   return { days, fromIso, ok: true, toIso };
 }
 
-/** The default a page opens on: the last full week, Sunday to Friday, in Cairo terms. */
+/** The default a page opens on: the last full field week, Saturday to Friday, in Cairo terms. */
 export function defaultPeriod(todayIso: string): { fromIso: string; toIso: string } {
   const today = new Date(`${todayIso}T00:00:00Z`);
-  const day = today.getUTCDay(); // 0 = Sunday, the first working day of the Egyptian week
-  const startOfThisWeek = new Date(today.getTime() - day * 86_400_000);
+  const sinceSaturday = (today.getUTCDay() + 1) % 7; // Saturday = 0, the first day of the Egyptian field week
+  const startOfThisWeek = new Date(today.getTime() - sinceSaturday * 86_400_000);
   const start = new Date(startOfThisWeek.getTime() - 7 * 86_400_000);
   const end = new Date(start.getTime() + 6 * 86_400_000);
   return { fromIso: start.toISOString().slice(0, 10), toIso: end.toISOString().slice(0, 10) };

@@ -31,7 +31,7 @@ import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
 // WHAT THIS FILE GUARDS:
 //   · EVERY READER THAT JUDGES, ALARMS OR PAYS SKIPS A COPIED VISIT — by the mark, in the query.
 //     Read without it: deductions and Field Workforce Compliance credit a partner the old system never
-//     named; the first-visit gate never fires again; the third-visit rule refuses a visit he has every
+//     named; the first-visit gate never fires again; the second-visit rule refuses a visit he has every
 //     right to make; ranks, exceptions and the roster sweep judge months nobody worked on Phoenix; the
 //     visit-lifecycle detector buries every real touch under 69,000 rows "created today".
 //   · A CUSTOMER THE IMPORT MADE OPENS NO TERRITORY AND IS NOT ON THE LIST THE REP BUILT, and a
@@ -117,7 +117,7 @@ export function runPhoenixCrmImportedHistoryTests() {
       path: "src/lib/phoenix-crm/server/visits.ts",
       declaration: "export async function saveVisit(",
       skips: 1,
-      why: "the third-visit rule — counted, it refuses a visit he has every right to make",
+      why: "the second-visit rule — counted, it refuses a visit he has every right to make",
     },
     {
       path: "src/lib/phoenix-crm/server/visits.ts",
@@ -201,6 +201,9 @@ export function runPhoenixCrmImportedHistoryTests() {
     "src/lib/phoenix-crm/server/double-visit-plans.ts": 1,
     "src/lib/phoenix-crm/server/insight-reports.ts": 1,
     "src/lib/phoenix-crm/server/integrity-board.ts": 2,
+    // The "Same customer, other line" card (owner, 2026-12-24) shows the Super Admin how near a customer's visits were to
+    // another line's place. It informs and judges nobody, so a copied visit is shown on purpose, marked "(old CRM)".
+    "src/lib/phoenix-crm/server/line-lookalikes.ts": 1,
     "src/lib/phoenix-crm/server/list.ts": 2,
     "src/lib/phoenix-crm/server/manager-customer-marks.ts": 1,
     "src/lib/phoenix-crm/server/manager-plan-report.ts": 1,
@@ -211,11 +214,20 @@ export function runPhoenixCrmImportedHistoryTests() {
     "src/lib/phoenix-crm/server/named-pharmacies.ts": 1,
     "src/lib/phoenix-crm/server/offplan-cap.ts": 2,
     "src/lib/phoenix-crm/server/offplan-day.ts": 2,
+    // The Potential summary's visits page (the CEO, 27 Dec 2026) is one customer's history, copied visits included on purpose:
+    // the countable view, and their write-ups by id. The mark is read (VISIT_COLUMNS), so a copied visit shows no clock time.
+    "src/lib/phoenix-crm/server/potential-ranges.ts": 2,
     "src/lib/phoenix-crm/server/refused-readings-board.ts": 1,
     "src/lib/phoenix-crm/server/reports.ts": 3,
     "src/lib/phoenix-crm/server/team-calendar.ts": 4,
     "src/lib/phoenix-crm/server/team.ts": 1,
+    // The "Named on a timetable" card (owner, 2026-12-27) shows the Super Admin how many visits a customer had at the building.
+    // It informs and judges nobody, so a copied visit counts on purpose.
+    "src/lib/phoenix-crm/server/timetable-suggestions.ts": 1,
     "src/lib/phoenix-crm/server/unplanned.ts": 2,
+    // Which visits a manager joined inside a window (25 Dec 2026): it finds ids and judges nothing, and the Team Calendar it
+    // serves counts the history on purpose, so the copied visits stay in.
+    "src/lib/phoenix-crm/server/visit-companions.ts": 1,
     "src/lib/phoenix-crm/server/visit-detail-edit.ts": 1,
     "src/lib/phoenix-crm/server/visit-edit.ts": 1,
     "src/lib/phoenix-crm/server/visit-recordings.ts": 3,
@@ -224,7 +236,8 @@ export function runPhoenixCrmImportedHistoryTests() {
     // The fourth (2026-11-04) reads the other visits of a customer's days for the day order: one customer's history
     // keeps the copied visits, which are exactly that history.
     // The fifth is no read: readSeatRange names the table to add the visits archive's filter (owner, 2026-11-07).
-    "src/lib/phoenix-crm/server/visit-report.ts": 5,
+    // The sixth (2026-12-26) asks which listed visits the owner left out of the KPIs, whatever system each came from.
+    "src/lib/phoenix-crm/server/visit-report.ts": 6,
     "src/lib/phoenix-crm/server/visits.ts": 2,
     "src/lib/phoenix-crm/server/week-progress.ts": 1,
     // "Visits I did not log on Phoenix" (owner, 2026-12-05) greys out a customer already logged that day: a copied
@@ -343,8 +356,8 @@ export function runPhoenixCrmImportedHistoryTests() {
     assert.ok(file >= IMPORT_MIGRATION, `the countable view's newest definer (${file}) predates the import`);
     assert.match(
       sqlObject(sql, "create or replace view public.phoenix_crm_countable_visits"),
-      /v\.product_manager_hr_id, v\.imported_from_ireports360_at, v\.ireports360_checkin_id, v\.ireports360_kpi_counted, v\.archived_at from public\.phoenix_crm_visits v/,
-      "the view carries the mark, appended, then the conversion's three (owner, 2026-11-07), so ranks and exceptions can skip a copied visit by name",
+      /v\.product_manager_hr_id, v\.imported_from_ireports360_at, v\.ireports360_checkin_id, v\.ireports360_kpi_counted, v\.archived_at, v\.id in \(select lo\.visit_id from public\.phoenix_crm_visits_left_out lo\) as left_out_of_kpis, v\.id in \(select lo\.visit_id from public\.phoenix_crm_visits_left_out lo where lo\.out_of_ranks\) as left_out_of_ranks from public\.phoenix_crm_visits v/,
+      "the view carries the mark, appended, then the conversion's three (owner, 2026-11-07) and the two answers of the list the owner keeps (26 Dec 2026), so ranks and exceptions can skip a copied visit by name",
     );
   }
 

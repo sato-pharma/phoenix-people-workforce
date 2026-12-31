@@ -15,7 +15,7 @@ type PageProps = {
 };
 
 /**
- * Managers' plans (owner, 2026-12-13: "implement this", on Hossam Reda's email "Plan alignment"): the regional and
+ * Managers' plans (owner, 2026-12-13: "implement this", on A-9's email "Plan alignment"): the regional and
  * national sales managers', the product managers' and the Training Manager's approved weeks side by side, and the
  * Conflict Requests they send one another. The CEO, the Marketing Manager and the Super Admin read it too.
  * `mayOpenSharedPlans` gates the page and `loadSharedManagerPlans` gates the read again.

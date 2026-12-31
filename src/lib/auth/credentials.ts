@@ -4,6 +4,7 @@ import { normalizeRole, type PhoenixRole } from "@/lib/auth/permissions";
 import { isEmploymentAccessRevoked } from "@/lib/auth/session-lifecycle";
 import { stagingTestSignInKeyMatches } from "@/lib/auth/staging-test-sign-in";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
+import { ilikeExactPattern } from "@/lib/supabase/search-filter";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 export type AppAuthUser = {
@@ -78,12 +79,15 @@ const authUserBaseQuery =
 // password check and the terminal-employment gate apply identically — email is a new DOOR to the
 // same account, never a new, weaker way in.
 async function findActiveAuthUserRowByEmail(email: string): Promise<AppAuthUserDbRow | null> {
+  // Matched as the address itself, never as a pattern (ilikeExactPattern, search-filter.ts).
+  const emailPattern = ilikeExactPattern(email);
+  if (!emailPattern) return null;
   const supabase = getSupabaseAdmin();
 
   const overrideLookup = await supabase
     .from("app_auth_users")
     .select(authUserBaseQuery)
-    .ilike("email", email)
+    .ilike("email", emailPattern)
     .eq("is_active", true)
     .maybeSingle();
 
@@ -98,7 +102,7 @@ async function findActiveAuthUserRowByEmail(email: string): Promise<AppAuthUserD
   const employeeLookup = await supabase
     .from("employees")
     .select("hr_id")
-    .ilike("work_email", email)
+    .ilike("work_email", emailPattern)
     .maybeSingle();
 
   if (employeeLookup.error) {
@@ -125,11 +129,17 @@ async function findActiveAuthUserRowByEmail(email: string): Promise<AppAuthUserD
 async function findActiveAuthUserRow(identifierInput: string): Promise<AppAuthUserDbRow | null> {
   const identifier = normalizeLoginId(identifierInput);
   if (!identifier) return null;
+  // THE TYPED NAME IS MATCHED AS ITSELF, NEVER AS A PATTERN. `%`, `*` and `_` are wildcards to
+  // `ilike`: "xy-1%" used to be accepted as whichever single login it matched, and answered 500
+  // (several matches) instead of 401, which told a stranger which logins exist. A name holding a
+  // wildcard has no account; an underscore matches only an underscore (search-filter.ts).
+  const loginPattern = ilikeExactPattern(identifier);
+  if (!loginPattern) return null;
 
   const loginLookup = await getSupabaseAdmin()
     .from("app_auth_users")
     .select(authUserBaseQuery)
-    .ilike("login_id", identifier)
+    .ilike("login_id", loginPattern)
     .eq("is_active", true)
     .maybeSingle();
 
@@ -220,12 +230,31 @@ function mapAuthUserRow(row: AppAuthUserDbRow): AppAuthUser {
   };
 }
 
+// THE TIME A PASSWORD CHECK TAKES IS SPENT FOR A NAME WITH NO ACCOUNT TOO. Returning before the
+// bcrypt compare answered a made-up login sooner than a real one on every try, which listed the
+// active logins without one correct password. The stand-in is the hash of a random value, made once
+// per process at the cost real passwords are stored at; it matches nothing, and a failure to make
+// or compare it changes nothing about the answer.
+let noAccountPasswordHash: Promise<string> | null = null;
+
+async function spendPasswordCheckTime(password: string): Promise<void> {
+  try {
+    noAccountPasswordHash ??= bcrypt.hash(`${crypto.randomUUID()}${crypto.randomUUID()}`, 12);
+    await bcrypt.compare(password, await noAccountPasswordHash);
+  } catch {
+    noAccountPasswordHash = null;
+  }
+}
+
 export async function authenticateLoginId(loginIdInput: string, password: string): Promise<AppAuthUser | null> {
   const loginId = normalizeLoginId(loginIdInput);
   if (!loginId || !password) return null;
 
   const row = await findActiveAuthUserRow(loginId);
-  if (!row) return null;
+  if (!row) {
+    await spendPasswordCheckTime(password);
+    return null;
+  }
 
   // On STAGING only, a TEST account may sign in with the owner's staging key instead of its own
   // password (src/lib/auth/staging-test-sign-in.ts — three halves, all required; a real login never).

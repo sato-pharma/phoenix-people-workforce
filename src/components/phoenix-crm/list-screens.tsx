@@ -50,11 +50,15 @@ import { CrmGetHelp } from "@/components/phoenix-crm/get-help";
 import { capturedLocationText, type CapturedPhoto } from "@/components/phoenix-crm/live-photo-capture";
 import { useLocationWarmUp } from "@/components/phoenix-crm/location-receiver";
 import { CrmPhotoThumb } from "@/components/phoenix-crm/photo";
+import { SameSpotNote } from "@/components/phoenix-crm/same-spot-note";
 import { CrmCustomerKindField } from "@/components/phoenix-crm/speciality-field";
 import { customerKindProblem, defaultCustomerType } from "@/lib/phoenix-crm/speciality-list";
+import { newCustomerStart } from "@/lib/prospection/new-customer-start";
+import type { ProspectHandOff } from "@/lib/prospection/hand-off";
 import {
   emptyPlaceDraft,
   PlaceEditor,
+  placeDraftPoint,
   placeDraftProblem,
   placePayload,
   ramadanHoursNote,
@@ -80,6 +84,7 @@ import {
   type CrmStep,
 } from "@/components/phoenix-crm/step-form";
 import { releaseTimetableExtras } from "@/components/phoenix-crm/timetable-extra-photos";
+import { OtherDaysQuestion, useOtherDaysQuestion } from "@/components/phoenix-crm/other-days-question";
 import { timingsToDrafts } from "@/components/phoenix-crm/timings-editor";
 import {
   CrmBackBar,
@@ -99,7 +104,6 @@ import { useSilentFix, type SilentFix } from "@/components/phoenix-crm/use-silen
 import type { ReferenceState } from "@/lib/phoenix-crm/coverage";
 import {
   doctorFullNameProblem,
-  EMPTY_DOCTOR_NAME,
   joinDoctorName,
   splitDoctorName,
   VALIDATION_FULL_NAME_ASK,
@@ -107,13 +111,15 @@ import {
   validationNeedsFullName,
   type DoctorNameParts,
 } from "@/lib/phoenix-crm/pm-name-rules";
-import { CUSTOMER_NAME_MAX, DROP_COMMENT_REQUIRED, DROP_REASON_MAX, DROP_REASONS, parseCustomerPhone, type DropReason } from "@/lib/phoenix-crm/entry-rules";
+import { CUSTOMER_NAME_MAX, DROP_COMMENT_REQUIRED, DROP_REASON_MAX, DROP_REASONS, isSavedCustomerPhone, parseCustomerPhone, type DropReason } from "@/lib/phoenix-crm/entry-rules";
 import { LOCATION_CHECKING_TEXT, LOCATION_CHECKING_TITLE } from "@/lib/phoenix-crm/google-place-rules";
 import { SCHEDULE_RETAKE_CODE, scheduleHeldText, type ScheduleHeldBecause } from "@/lib/phoenix-crm/schedule-rules";
 import { awaitsValidation, listMovesFor, type ListMove } from "@/lib/phoenix-crm/list-request-rules";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
-import { SEATED_PLACE_NO_SESSION, SEATED_PLACE_NO_VENUE, SEATING_AWAY_CODE, SHARED_PLACE_TITLE } from "@/lib/phoenix-crm/shared-place-rules";
+import { sameSpotCustomers } from "@/lib/phoenix-crm/same-spot-rules";
+import { SEATED_PLACE_LOADING, SEATED_PLACE_NO_PHOTO, SEATED_PLACE_NO_SESSION, SEATED_PLACE_NO_VENUE, SEATING_AWAY_CODE, SHARED_PLACE_TITLE } from "@/lib/phoenix-crm/shared-place-rules";
 import { TIMETABLE_ADD_NO_PHOTO } from "@/lib/phoenix-crm/timetable-pages-rules";
+import { fixedDaysProblem } from "@/lib/phoenix-crm/sign-timings-rules";
 import { weekTimingsText } from "@/lib/phoenix-crm/timings";
 import type { PhoenixCrmGrade, PhoenixCrmListType, PhoenixCrmRequestKind } from "@/lib/phoenix-crm/types";
 import type { ListCustomer, ListPlace, TerritoryListView, ValidateResult } from "@/lib/phoenix-crm/view-types";
@@ -424,7 +430,8 @@ function RequestNoteField({ disabled, id, onChange, value }: { disabled: boolean
 export type ValidateSubject =
   | { mode: "reference"; contactCrmId: number }
   | { mode: "listed"; customerId: string }
-  | { mode: "new" };
+  /** `prospect`: a place of Prospection's map, whose name and speciality the boxes open on (hand-off.ts). */
+  | { mode: "new"; prospect?: ProspectHandOff | null };
 
 /**
  * The state of a carried-over customer read from his OWN surviving row, for when iReports360 no longer
@@ -498,8 +505,8 @@ function retakeTimetable(photo: CapturedPhoto | null) {
     releaseTimetableExtras(current.addedPhotos);
     // A photo he was ADDING to the board on file is taken again, and the board on file stays (owner,
     // 25 Nov 2026: "I don't want to replace it"); the refusal names which photo it was.
-    if (current.addingToTimetable) return { ...current, photo: null, extraPhotos: [], addedPhotos: [null], timetableRetakes: current.timetableRetakes + 1 };
-    return { ...current, photo: null, extraPhotos: [], replacingTimetable: true, timetableRetakes: current.timetableRetakes + 1 };
+    if (current.addingToTimetable) return { ...current, ownBuilding: false, photo: null, extraPhotos: [], addedPhotos: [null], timetableRetakes: current.timetableRetakes + 1 };
+    return { ...current, ownBuilding: false, photo: null, extraPhotos: [], replacingTimetable: true, timetableRetakes: current.timetableRetakes + 1 };
   };
 }
 
@@ -548,16 +555,23 @@ export function ValidateScreen({
   // forth never loses what he already captured on the other one.
   const [door, setDoor] = useState<PlaceDoor>("own");
   const [seated, setSeated] = useState<SeatedDraftState>(() => emptySeatedDraft(listed?.intake?.timings ?? [], seatedSessionOf(listed?.listType)));
-  const [listType, setListType] = useState<PhoenixCrmListType | null>(null);
-  const [name, setName] = useState("");
+  const prospect = subject.mode === "new" ? (subject.prospect ?? null) : null;
+  const [start] = useState(() => newCustomerStart(prospect));
+  const [listType, setListType] = useState<PhoenixCrmListType | null>(start.listType);
+  const [name, setName] = useState(start.name);
   // A clinic doctor is three names, first, middle and last (owner, 2026-11-07, pm-name-rules.ts).
-  const [nameParts, setNameParts] = useState<DoctorNameParts>(EMPTY_DOCTOR_NAME);
-  const [speciality, setSpeciality] = useState("");
-  const [customerType, setCustomerType] = useState("");
+  const [nameParts, setNameParts] = useState<DoctorNameParts>(start.nameParts);
+  const [speciality, setSpeciality] = useState(start.speciality);
+  const [customerType, setCustomerType] = useState(start.customerType);
   // Optional, and saved with the validation itself (owner, 2026-09-30).
   const [phone, setPhone] = useState("");
   const [grade, setGrade] = useState<PhoenixCrmGrade | null>(null);
   const [sameName, setSameName] = useState<ListCustomer[] | null>(null);
+  /** Hospitals he already has at this spot: asked about once, never refused (same-spot-rules.ts). */
+  const [sameSpot, setSameSpot] = useState<ListCustomer[]>([]);
+  const [spotAnswered, setSpotAnswered] = useState(false);
+  /** One clinic day only: asked once about the others, never refused (other-days-question.tsx). */
+  const otherDays = useOtherDaysQuestion(door === "shared" ? seated.timings : draft.timings);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Owner, 2026-10-14: validating is a form of steps, one at a time, in the order the rep does them.
@@ -686,7 +700,18 @@ export function ValidateScreen({
     );
   }
 
-  async function save(allowSameName: boolean) {
+  /** The hospitals he already has where this new one was captured, at its own door only (never a seating). */
+  function sameSpotNow(): ListCustomer[] {
+    if (subject.mode !== "new" || door === "shared") return [];
+    return sameSpotCustomers({
+      listType,
+      name: cleanName,
+      point: placeDraftPoint(draft),
+      customers: view.customers.filter((customer) => customer.status !== "dropped"),
+    });
+  }
+
+  async function save(allowSameName: boolean, differentPlace = allowSameName || spotAnswered) {
     if (saving) return;
     const gap = clientProblem();
     const photo = door === "shared" ? seated.photo : draft.photo;
@@ -698,9 +723,12 @@ export function ValidateScreen({
       setProblem(gap ?? PHOTO_NEEDED);
       return;
     }
-    setSaving(true);
     setProblem(null);
     setSameName(null);
+    const atThisSpot = differentPlace ? [] : sameSpotNow();
+    setSameSpot(atThisSpot);
+    if (atThisSpot.length > 0) return;
+    setSaving(true);
     try {
       const standingAt = door === "shared" ? await readFix() : null;
       const result = await crmPost<ValidateResult>("/api/phoenix-crm/list/validate", payloadFor(photo, allowSameName, standingAt), "result");
@@ -748,6 +776,10 @@ export function ValidateScreen({
       } else if (door === "shared" && code === SCHEDULE_RETAKE_CODE) {
         setSeated(retakeTimetable(photo));
         goStep(4);
+      } else if (door === "shared" && messageOf(error) === SEATED_PLACE_NO_PHOTO) {
+        // The building's sign answered for him when he chose it and no longer does: the camera opens.
+        setSeated((current) => ({ ...current, ownBuilding: false }));
+        goStep(4);
       } else if (door === "shared" && code === SEATING_AWAY_CODE) {
         setSeated(chooseTheBuildingAgain(photo));
         goStep(3);
@@ -770,6 +802,12 @@ export function ValidateScreen({
     }
   }
 
+  /** His answer stands for a second press after a lost connection: he is never asked twice about one capture. */
+  function saveAsDifferentPlace() {
+    setSpotAnswered(true);
+    void save(false, true);
+  }
+
   const referenceAddress = referenceAddressText(subjectReference);
 
   const isNew = subject.mode === "new";
@@ -788,7 +826,9 @@ export function ValidateScreen({
       ? { label: "Building", description: `${SHARED_PLACE_TITLE} they are in`, title: `Choose the ${SHARED_PLACE_TITLE.toLowerCase()}` }
       : { label: "Signboard", description: "A live photo", title: "Photograph the signboard" },
     shared
-      ? { label: "Timetable", description: "The board on the wall", title: "Photograph the timetable" }
+      ? seated.ownBuilding
+        ? { label: "Timetable", description: "Not needed here", title: "No timetable needed" }
+        : { label: "Timetable", description: "The board on the wall", title: "Photograph the timetable" }
       : { label: "Location", description: "Where you stand", title: "Capture the location" },
     { label: "Hours", description: "Days and hours", title: "Days and hours" },
     { label: "Save", description: "Check and save", title: isNew ? "Check and save the customer" : "Check and validate the customer" },
@@ -821,9 +861,9 @@ export function ValidateScreen({
       const asked = seatedDraftProblem(seated);
       if (!asked) return null;
       const owner =
-        asked === SEATED_PLACE_NO_VENUE || asked === SEATED_PLACE_NO_SESSION
+        asked === SEATED_PLACE_NO_VENUE || asked === SEATED_PLACE_LOADING || asked === SEATED_PLACE_NO_SESSION
           ? 3
-          : asked === TIMETABLE_ADD_NO_PHOTO || (!seated.photo && (seated.replacingTimetable || !seated.timetableOnFile))
+          : asked === TIMETABLE_ADD_NO_PHOTO || (!seated.ownBuilding && !seated.photo && (seated.replacingTimetable || !seated.timetableOnFile))
             ? 4
             : 5;
       return owner === at ? asked : null;
@@ -840,10 +880,23 @@ export function ValidateScreen({
   function goStep(next: number) {
     setStep(next);
     setProblem(null);
+    setSameSpot([]);
+    // Another step can change who or where he is adding, so the question is open again.
+    setSpotAnswered(false);
     window.requestAnimationFrame(() => {
       const top = topRef.current;
       if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: "start" });
     });
+  }
+
+  /** Next and the rail: a customer with one clinic day only is asked about the others before the last step. */
+  function openStep(next: number) {
+    if (next === 6 && otherDays.askFirst()) {
+      // Not goStep: that brings the step's top into view, and the question brings itself (the rail, from step 4).
+      setStep(5);
+      return;
+    }
+    goStep(next);
   }
 
   /** A tap on the door IS the step's answer, so it moves him on (the visit form's rule). */
@@ -864,7 +917,7 @@ export function ValidateScreen({
       </CrmStepFooter>
     ) : (
       <CrmStepFooter back={step === 1 || venueAdding ? null : () => goStep(step - 1)}>
-        {step === 2 ? null : <CrmStepNext disabled={gap !== null || venueAdding} onClick={() => goStep(step + 1)} />}
+        {step === 2 ? null : <CrmStepNext disabled={gap !== null || venueAdding} onClick={() => openStep(step + 1)} />}
       </CrmStepFooter>
     );
 
@@ -946,6 +999,11 @@ export function ValidateScreen({
           ) : null}
           {subject.mode === "new" ? (
             <CrmBlock>
+              {prospect ? (
+                <CrmNote className="mb-3" title={<bdi>{prospect.name}</bdi>} tone="info">
+                  This is the name on the Prospection map. Change anything the sign shows differently.
+                </CrmNote>
+              ) : null}
               <div className="grid min-w-0 gap-3 sm:grid-cols-2">
                 <CrmField className="sm:col-span-2" label="AM or PM">
                   <CrmChoice
@@ -1056,6 +1114,11 @@ export function ValidateScreen({
       {step >= 3 ? (
         shared ? (
           <SharedPlaceEditor
+            customer={{
+              customerId: carried?.customerId ?? null,
+              listType: subjectFacts?.listType ?? listType,
+              name: customerName,
+            }}
             disabled={saving}
             firstStep={1}
             idPrefix="phoenix-crm-validate-seated"
@@ -1085,6 +1148,18 @@ export function ValidateScreen({
         )
       ) : null}
 
+      {step === 5 && otherDays.day !== null ? (
+        <CrmBlock className="border-t border-slate-100">
+          <OtherDaysQuestion
+            day={otherDays.day}
+            disabled={saving}
+            onChange={(timings) => (shared ? setSeated((current) => ({ ...current, timings })) : setDraft((current) => ({ ...current, timings })))}
+            onNo={() => openStep(6)}
+            timings={shared ? seated.timings : draft.timings}
+          />
+        </CrmBlock>
+      ) : null}
+
       {step === 6 ? (
         <CrmBlock className="border-t border-slate-100">
           {summaryCustomer ? (
@@ -1097,7 +1172,9 @@ export function ValidateScreen({
           ) : null}
           <p className="mt-3 text-xs font-semibold leading-5 text-slate-500">
             {shared
-              ? "The timetable photo and the days and hours become this customer’s real record, at the location captured for the building, and its visits start counting."
+              ? seated.ownBuilding
+                ? "The photo of the building’s sign and the days and hours become this customer’s real record, at the location captured for the building, and its visits start counting."
+                : "The timetable photo and the days and hours become this customer’s real record, at the location captured for the building, and its visits start counting."
               : "The signboard photo, the location and the days and hours become this customer’s real record, and its visits start counting."}
           </p>
           {isNew ? (
@@ -1109,7 +1186,7 @@ export function ValidateScreen({
         </CrmBlock>
       ) : null}
 
-      {gap || problem || (step === 6 && sameName) ? (
+      {gap || problem || (step === 6 && (sameName || sameSpot.length > 0)) ? (
         <CrmBlock className="border-t border-slate-100">
           {problem ? (
             <CrmNote className="mb-3" tone="bad">
@@ -1117,6 +1194,9 @@ export function ValidateScreen({
             </CrmNote>
           ) : gap ? (
             <p className="text-sm font-semibold text-slate-500">{gap}</p>
+          ) : null}
+          {step === 6 && sameSpot.length > 0 ? (
+            <SameSpotNote matches={sameSpot} onDifferent={saveAsDifferentPlace} onGoBack={close} saving={saving} />
           ) : null}
           {step === 6 && sameName ? (
             <CrmNote className="mb-3" title="A customer with this name is already on the list" tone="warn">
@@ -1209,7 +1289,7 @@ export function ValidateScreen({
               />
             </>
           }
-          onJump={goStep}
+          onJump={openStep}
           step={step}
           steps={steps}
         >
@@ -1326,6 +1406,8 @@ export function AddPlaceScreen({
   const [draft, setDraft] = useState<PlaceDraftState>(() => initialDraft ?? emptyPlaceDraft());
   const [door, setDoor] = useState<PlaceDoor>(initialSeated ? "shared" : "own");
   const [seated, setSeated] = useState<SeatedDraftState>(() => initialSeated ?? emptySeatedDraft([], seatedSessionOf(view.customers.find((entry) => entry.customerId === customerId)?.listType)));
+  /** A clinic handed over from Add new customer was asked about its other days there. */
+  const otherDays = useOtherDaysQuestion(door === "shared" ? seated.timings : draft.timings, initialDraft !== null || initialSeated !== null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Warm from the moment the screen opens, as on Validate (location-receiver.ts).
@@ -1364,6 +1446,10 @@ export function AddPlaceScreen({
     // A seating against the building's timetable carries no photo — see `save` in ValidateScreen.
     if (gap || (!photo && door !== "shared")) {
       setProblem(gap ?? PHOTO_NEEDED);
+      return;
+    }
+    if (otherDays.askFirst()) {
+      setProblem(null);
       return;
     }
     const saved: SavedPlace = {
@@ -1413,6 +1499,8 @@ export function AddPlaceScreen({
       }
       if (door === "shared" && code === SCHEDULE_RETAKE_CODE) {
         setSeated(retakeTimetable(photo));
+      } else if (door === "shared" && messageOf(error) === SEATED_PLACE_NO_PHOTO) {
+        setSeated((current) => ({ ...current, ownBuilding: false }));
       } else if (door === "shared" && code === SEATING_AWAY_CODE) {
         setSeated(chooseTheBuildingAgain(photo));
       } else if (photo && code?.startsWith("phoenix_crm_photo_")) {
@@ -1446,6 +1534,7 @@ export function AddPlaceScreen({
 
       {door === "shared" ? (
         <SharedPlaceEditor
+          customer={{ customerId: customer.customerId, listType: customer.listType, name: customer.name }}
           disabled={saving}
           firstStep={1}
           idPrefix="phoenix-crm-add-place-seated"
@@ -1470,7 +1559,20 @@ export function AddPlaceScreen({
         />
       )}
 
-      <SaveBar busy={saving} label="Save the clinic" onCancel={close} onSave={() => void save()} problem={problem} />
+      <SaveBar busy={saving} label="Save the clinic" onCancel={close} onSave={() => void save()} problem={problem}>
+        {otherDays.day !== null ? (
+          <OtherDaysQuestion
+            className="mb-3"
+            day={otherDays.day}
+            disabled={saving}
+            onChange={(timings) =>
+              door === "shared" ? setSeated((current) => ({ ...current, timings })) : setDraft((current) => ({ ...current, timings }))
+            }
+            onNo={() => void save()}
+            timings={door === "shared" ? seated.timings : draft.timings}
+          />
+        ) : null}
+      </SaveBar>
     </CrmPanel>
   );
 }
@@ -1523,15 +1625,23 @@ function EditPlaceForm({
     label: place.label ?? "",
     timings: place.timings,
   }));
+  // The clinic's own sign gave its days: there is no other day to ask him about, and none to change.
+  const fixed = place.fixedDays ?? null;
+  const otherDays = useOtherDaysQuestion(draft.timings, fixed !== null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const name = placeName(place, index);
 
   async function save() {
     if (saving) return;
-    const gap = placeDraftProblem(draft, { needsPhoto: false });
+    const gap = placeDraftProblem(draft, { needsPhoto: false }) ?? fixedDaysProblem(draft.timings, place.timings, fixed);
     if (gap) {
       setProblem(gap);
+      return;
+    }
+    // A new name alone is no moment to ask about days: only when he changed the hours themselves.
+    if (weekTimingsText(draft.timings, false) !== weekTimingsText(place.timings, false) && otherDays.askFirst()) {
+      setProblem(null);
       return;
     }
     setSaving(true);
@@ -1553,7 +1663,7 @@ function EditPlaceForm({
       onDone({ tone: "good", title: `Days and hours saved: ${placeName({ label, zone: place.zone, brickName: place.brickName }, index)}`, message: customer.name });
     } catch (error) {
       const code = errorCodeOf(error);
-      if (code === "phoenix_crm_place_not_found" || code === "phoenix_crm_place_retired") reload();
+      if (code === "phoenix_crm_place_not_found" || code === "phoenix_crm_place_retired" || code === "phoenix_crm_sign_days_fixed") reload();
       setProblem(messageOf(error));
       setSaving(false);
     }
@@ -1568,7 +1678,12 @@ function EditPlaceForm({
           <CrmPhotoThumb alt={`Signboard photo: ${customer.name}`} caption={`${customer.name} · ${name} · ${cairoStamp(place.capturedAt)}`} path={place.photoPath} />
           <p className="min-w-0 flex-1 break-words text-xs font-semibold leading-5 text-slate-600">
             {place.photoPath ? "Signboard photo and location taken" : "Location set"} {cairoStamp(place.capturedAt)}. {place.photoPath ? "They are" : "It is"}{" "}
-            this clinic&apos;s fixed record; the days and hours and the clinic&apos;s name are yours to change.
+            this clinic&apos;s fixed record.{" "}
+            {fixed
+              ? fixed.hours
+                ? "The days and hours come from the clinic's own sign. The Ramadan hours and the clinic's name are yours to change."
+                : "The days come from the clinic's own sign. The hours and the clinic's name are yours to change."
+              : "The days and hours and the clinic's name are yours to change."}
           </p>
         </div>
       </CrmBlock>
@@ -1578,6 +1693,7 @@ function EditPlaceForm({
         customerName={customer.name}
         disabled={saving}
         firstStep={1}
+        fixedDays={fixed}
         idPrefix={`phoenix-crm-place-${place.placeId}`}
         location={{
           address: place.address,
@@ -1595,7 +1711,18 @@ function EditPlaceForm({
         value={draft}
       />
 
-      <SaveBar busy={saving} label="Save the days and hours" onCancel={onBack} onSave={() => void save()} problem={problem} />
+      <SaveBar busy={saving} label={fixed?.hours ? "Save" : "Save the days and hours"} onCancel={onBack} onSave={() => void save()} problem={problem}>
+        {otherDays.day !== null ? (
+          <OtherDaysQuestion
+            className="mb-3"
+            day={otherDays.day}
+            disabled={saving}
+            onChange={(timings) => setDraft((current) => ({ ...current, timings }))}
+            onNo={() => void save()}
+            timings={draft.timings}
+          />
+        ) : null}
+      </SaveBar>
     </CrmPanel>
   );
 }
@@ -1746,7 +1873,8 @@ export function EditDetailsScreen({
   const cleanSpeciality = normalizedName(speciality);
   const cleanType = normalizedName(customerType);
   // Compared the way it is saved, so "010 1234 5678" against a saved 01012345678 is no change at all.
-  const phoneCheck = parseCustomerPhone(phone);
+  // A number saved before the rule grew stricter is let through while he has not touched it.
+  const phoneCheck = isSavedCustomerPhone(phone, customer.phone) ? { ok: true as const, value: customer.phone } : parseCustomerPhone(phone);
   const unchanged =
     cleanName === customer.name &&
     cleanSpeciality === (customer.speciality ?? "") &&

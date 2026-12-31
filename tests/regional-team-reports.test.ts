@@ -18,7 +18,7 @@ import { previousEntryIsThisApp } from "../src/lib/navigation/back-to-previous.t
 import { mergeDistrictManagerWeeks, type DistrictManagerWeek } from "../src/lib/phoenix-crm/server/manager-dm-day.ts";
 
 /**
- * Dr. Hany Saad's team reports (owner, 2026-11-08) — the Regional Sales Manager's eight needs. Names in the
+ * PD-0001's team reports (owner, 2026-11-08) — the Regional Sales Manager's eight needs. Names in the
  * comment shapes are invented; the shapes are the ones the reps really write.
  */
 
@@ -339,7 +339,7 @@ function landingShortcuts() {
   assert.equal(previousMonthKey("2026-11-08"), "2026-10");
   assert.equal(previousMonthKey("2026-01-15"), "2025-12");
   const links = regionalTeamReportLinks("2026-11-08");
-  // One shortcut per report, in Dr. Hany's order, in the words Phoenix already uses.
+  // One shortcut per report, in PD-0001's order, in the words Phoenix already uses.
   assert.deepEqual(
     links.map((link) => link.label),
     [
@@ -372,19 +372,19 @@ function landingShortcuts() {
 }
 
 function districtsWithoutPublishedMonth() {
-  // A district manager who joined after the published window (Sahar El Gallad, 24 Oct 2026, against Jul–Sep)
+  // A district manager who joined after the published window (PD-0028, 24 Oct 2026, against Jul–Sep)
   // is listed on "My Districts" unranked, with when she joined — never left off, never a 0%.
   const unranked = managersWithoutPublishedMonth({
     hireDates: new Map([["PD-0028", "2026-10-24"], ["B-154", "2026-02-01"]]),
     ranked: [{ hrId: "b-154" }, { hrId: "PD-0012" }],
     roster: [
-      { hrId: "B-154", name: "Nermeen Salah" },
-      { hrId: "PD-0012", name: "Mohamed Eleiwa" },
-      { hrId: "PD-0028", name: "Sahar El Gallad" },
-      { hrId: "pd-0028", name: "Sahar El Gallad" },
+      { hrId: "B-154", name: "Nabil Shaaban" },
+      { hrId: "PD-0012", name: "Merna Elall" },
+      { hrId: "PD-0028", name: "Shawky El Gawish" },
+      { hrId: "pd-0028", name: "Shawky El Gawish" },
     ],
   });
-  assert.deepEqual(unranked, [{ hrId: "PD-0028", name: "Sahar El Gallad", note: "Joined 24 Oct 2026" }], "only the unranked, once, whatever the letter case");
+  assert.deepEqual(unranked, [{ hrId: "PD-0028", name: "Shawky El Gawish", note: "Joined 24 Oct 2026" }], "only the unranked, once, whatever the letter case");
   assert.equal(joinedLabel("2026-10-24"), "24 Oct 2026");
   assert.equal(joinedLabel(null), null, "a missing date is never guessed");
   const board = readFileSync("src/components/employee-portal/dashboards/rm-command-center.tsx", "utf8");
@@ -396,7 +396,7 @@ function seat(seatId: string, regionName: string | null, parentSeatId: string | 
 }
 
 function groupedByRegionAndManager() {
-  // Owner, 2026-11-09: "in every screen u build for Hany group reps by their manager and region".
+  // Owner, 2026-11-09: "in every screen u build for PD-0001 group reps by their manager and region".
   const dmD2 = seat("DM-D2", "Delta (2)", null, "PD-0028");
   const dmAb = seat("DM-AB", "Alex-BHR", null, "PD-0012");
   const districts = new Map([["DM-D2", dmD2], ["DM-AB", dmAb]]);
@@ -419,7 +419,7 @@ function groupedByRegionAndManager() {
     ],
     "region order, one group per region and district manager, an unknown region last",
   );
-  assert.equal(regionManagerTitle("Delta (2)", "Sahar El Gallad"), "Delta (2) · Sahar El Gallad");
+  assert.equal(regionManagerTitle("Delta (2)", "Shawky El Gawish"), "Delta (2) · Shawky El Gawish");
   assert.equal(regionGroupCaption(6, 3), "Region and district manager · 3 reps · 3 vacant seats");
   assert.equal(regionGroupCaption(2, 1), "Region and district manager · 1 rep · 1 vacant seat");
   assert.equal(regionGroupCaption(5, 0), "Region and district manager · 5 reps");
@@ -484,7 +484,7 @@ function backToThePreviousPage() {
 }
 
 function boardAndApprovalReadTheRealTeam() {
-  // Owner, 2026-11-09 ("populate all production data to the test account of Hany — everything"): his own plan board
+  // Owner, 2026-11-09 ("populate all production data to the test account of PD-0001 — everything"): his own plan board
   // and his approval view read the real team too, not only the three report pages.
   const board = readFileSync("src/lib/phoenix-crm/server/manager-plans.ts", "utf8");
   assert.ok(board.includes('const dmWorlds = writer.kind === "rsm" ? regionalReportWorlds({ isTestPersona: isTest }) : [isTest];'), "his board reads his district managers' real weeks");

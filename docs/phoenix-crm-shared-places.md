@@ -351,7 +351,7 @@ that evening the save was unreachable: **the last successful seating anywhere in
 2026-10-10 16:35:52**, against 55 venues of which only 9 carry a timetable — all 9 photographed
 before 18:34 that same day.
 
-**What it did to one rep.** B-161, Sherif Medhat, Medical Representative, seat `SEAT-AIF-REP-CA4`
+**What it did to one rep.** B-161, Medical Representative, seat `SEAT-AIF-REP-CA4`
 (Anti-Infective / Cairo East 2 / brick المرج):
 
 | Cairo time, 2026-10-12 | `phoenix_crm_touch_trail` |
@@ -511,13 +511,13 @@ Pinned by `tests/phoenix-crm-place-match-groups.test.ts` (the pair rule and the 
 I want Phoenix to recognize him as 1."* The three-lines rule (`docs/phoenix-crm-line-twins.md`) already moves a
 second line's record of one customer onto the first line's point. This tab did not know that: it measures each
 record from its own photograph, and a moved record keeps its photo, so the one customer was put to the Super
-Admin again as two readings 34 m apart (Mohamed Salah's and Nahla's عصام السيد يوسف, Dakahlia 2). Measured on
+Admin again as two readings 34 m apart (CN-0011's and B-108's عصام السيد يوسف, Dakahlia 2). Measured on
 17 November: 192 moved records sat on the same stored point as another line's record of their customer.
 
 The loader now reads `move_reason`, and `oneCustomerJoins` joins two records when one of them carries the rule's
 own move (`LINE_TWIN_MOVE_REASON`), both stored points are within 1 m, they are on two lines of one list (AM or
 PM), and `sameName` says their names are one. `foldOneCustomer` keeps the record the others were moved onto,
-lists the others on it ("The same customer on Anti Infective: Nahla · Dakahlia 2", and a "One customer · 2 lines"
+lists the others on it ("The same customer on Anti Infective: B-108 · Dakahlia 2", and a "One customer · 2 lines"
 pill), and moves any stored answer about a folded record onto the kept one. The filters find the reading by any
 of its reps or lines. Nothing is written: each line keeps its own row and its own visits.
 
@@ -658,7 +658,7 @@ Measured on production that evening before the change: Needs you 9,965 px, Not c
 
 ## A polyclinic with no timetable — owner, 2026-10-18
 
-City clinic (Giza, captured by the Pedia seat of Hadeer Abdelnaser) is the polyclinic itself and has no timetable on its wall. Six customers were seated in it — Ahmed Abdelazim, Sherif El-Segini, Mohamed El-Ghandour, Radwa Shama, Ahmed Samir Abdelsalam and Ahmed Nasr — and every one had been rejected, because a polyclinic's customers are validated by the building's timetable and there was none.
+City clinic (Giza, captured by the Pedia seat of B-95) is the polyclinic itself and has no timetable on its wall. Six customers were seated in it — Ahmed Abdelazim, Sherif El-Masry, Mohamed El-Sayed, Radwa Samir, Ahmed Samir Kamal and Ahmed Nasr — and every one had been rejected, because a polyclinic's customers are validated by the building's timetable and there was none.
 
 His ruling, in his words: *"the city clinic is the polyclinic itself … this polyclinic does not have a timetable. So you will make the place verified, and make those doctors validated by the admin as an exception for this polyclinic and show this."*
 
@@ -684,15 +684,15 @@ Pinned by `tests/phoenix-crm-shared-place-groups.test.ts` and `tests/phoenix-crm
 
 This amends his 2026-10-09 "no location when a customer is seated". The point on the row is still the building's, and nothing he seats stores a reading of its own.
 
-**What happened.** Khaled Bedair rejected عيادات الحصرى ١٢ (29.9561373, 30.9076283) on 29 Oct, 12:35 Cairo, "No Table". At 15:09:54 on 3 Nov, Hadeer Abdelnaser Osman Hassan seated Dr Farid Shawky in the look-alike عيادات الحصري at Hossary Station (29.9732, 30.9437), 3.9 km away, and replaced that building's timetable with a photo. A seating asked for no location, so nothing could see it. The far-visit rule then refused seven visits at the real door between 15:11:11 and 15:12:52, at 3,919 to 3,970 m. The wrong tap is an inference; nothing suggests cheating. Asked the same afternoon, over the 14 days before: 419 far refusals, 60 on seated places, 11 customers and 6 reps; the wrong-building cause is proven only for this one.
+**What happened.** A-2 rejected عيادات الحصرى ١٢ (29.9561373, 30.9076283) on 29 Oct, 12:35 Cairo, "No Table". At 15:09:54 on 3 Nov, B-95 seated Dr Fouad Shakir in the look-alike عيادات الحصري at Hossary Station (29.9732, 30.9437), 3.9 km away, and replaced that building's timetable with a photo. A seating asked for no location, so nothing could see it. The far-visit rule then refused seven visits at the real door between 15:11:11 and 15:12:52, at 3,919 to 3,970 m. The wrong tap is an inference; nothing suggests cheating. Asked the same afternoon, over the 14 days before: 419 far refusals, 60 on seated places, 11 customers and 6 reps; the wrong-building cause is proven only for this one.
 
 **His two answers, 3 Nov, about 15:3x Cairo.** "Move him (Recommended)" and "Refuse at seating (Recommended)".
 
 **What was done to the data (production).**
 
-- 15:36:40 Cairo, in his name, in one transaction: place `072e73f4` moved to his old point with `point_source = 'moved'` and a written reason on the `place_moved` event, status active, still listed under building `412fb041` so it counts toward its three a day. Address and brick were copied from the old place row. Hadeer's last reading is 13 m from it.
+- 15:36:40 Cairo, in his name, in one transaction: place `072e73f4` moved to his old point with `point_source = 'moved'` and a written reason on the `place_moved` event, status active, still listed under building `412fb041` so it counts toward its three a day. Address and brick were copied from the old place row. B-95's last reading is 13 m from it.
 - Two visits (14 and 21 Oct) re-pointed to that place, flag ok, 37 m and 11 m unchanged.
-- عيادات الحصري's `schedule_photo_path` restored to `…/2026/10/place/9971defa-….jpg`, captured 2026-10-18 08:23:21 UTC by Hadeer. The before-image was `4d5dc663`, captured 2026-11-03 13:09:24 UTC; **this restore wrote no event row, so this paragraph is its record.** That photo stays on Dr Farid's own place row as evidence.
+- عيادات الحصري's `schedule_photo_path` restored to `…/2026/10/place/9971defa-….jpg`, captured 2026-10-18 08:23:21 UTC by B-95. The before-image was `4d5dc663`, captured 2026-11-03 13:09:24 UTC; **this restore wrote no event row, so this paragraph is its record.** That photo stays on Dr Farid's own place row as evidence.
 
 **The rule.**
 
@@ -821,3 +821,113 @@ The owner's answer was "Leave it". Nothing changed.
 ### The no-visit exception says how many working days in a row
 
 "No visit on the last working day" read the same for a rep who missed yesterday and for one who had visited nobody in two weeks. The owner chose "Add days in a row". A run of two working days or more now reads "No visit for 8 working days in a row" on the exceptions board and in the 06:55 message; one day keeps its words. A full day of approved leave is skipped (a visit made on one still ends the run), a day that is not a working day (Thursday, Friday, a national holiday) is never in the list, and a half day of leave counts like any other day. The count looks back 22 working days and stops at 15, where it reads "or more". It is not made at all when the leave or the holiday calendar could not be read. The kind, its rung and who is told are unchanged. `noVisitStreak` in `src/lib/phoenix-crm/exceptions.ts`; pinned by `tests/phoenix-crm-no-visit-streak.test.ts`.
+
+## The hospital a building is — owner, 23 Dec 2026
+
+A rep can photograph a hospital as a **building** instead of validating the hospital on her own list. مستشفى نقاده العام
+(Anti Infective, Qena 2) was photographed that way on 25 Nov 2026 and he approved it on 29 Nov. The approval confirmed
+the customers seated in the building, of whom there were none, and the hospital's own AM row stayed under To validate.
+On 23 Dec he saw it as "previously validated, now not validated", asked for it back **with the date it was approved,
+never today's**, and then: *"Make it automatic."*
+
+**What happens now.** `phoenix_crm_decide_shared_place` calls `phoenix_crm_validate_building_own_customer` after the
+seats. The one waiting AM customer whose folded name is the building's, on the same rep's list, gets:
+
+- a place of its **own**: the door photograph, its point, brick and date. It is not a seat, because a seat's photograph
+  is the building's timetable. `trusted_basis` names the building and the approval. Its hours stay empty: nobody said them;
+- an approved review by the same person at the same moment, so Place checks does not ask for the same photo twice;
+- `validated_at` and `status_changed_at` equal to the building's `decided_at`, credited to the rep who took the photo.
+
+Then, after the reply, its earlier visits are measured and it is shared with the other lines, as after any validation.
+
+**A rejection** of the building retires that place with the seats, sends the hospital back to To validate and tells the
+rep in the building's own words. **Taking it back** returns the place and validates the hospital again, dated with the
+take-back, which is the building's new decision, as for its seats. While it stays rejected, no other line validates the
+hospital: `loadBuildingRejections` (`server/line-twins.ts`) reads this place too, because its review still says approved.
+"Places to recheck" compares its two readings, as for any capture; the basis here is not a trusted point.
+
+**Left alone:** a building nobody has approved, a name two rows on the list share, a hospital with a place in use, one
+whose own capture is waiting or was rejected, one with a drop request open, and every PM customer. On 23 Dec 2026 no
+other hospital was waiting behind an approved building; the two that looked it had their own photos rejected by him.
+
+Migration `20261223214024`. Rehearsed on staging in a rolled-back block: approve, approve again, reject, take back, and
+four of the cases left alone.
+
+## A hospital needs only its sign — owner, 25 Dec 2026
+
+He asked why 32 captured customers were not accepted. Half of them had failed on the building's timetable, and for an AM
+customer that check could never pass: a timetable lists the people who receive in a building, so the hospital's own name
+is not on it. 49 AM customers had been sent back for that, and 10 were waiting that morning. He said: *"Do both"* — accept
+the ones the photos already prove, and stop asking hospitals for a timetable.
+
+**What happens now.** When the rep chooses a building for an AM customer, the server asks one question: does the sign over
+the door, as it was read when the building was added, name this customer? If it does:
+
+- the timetable step says **No timetable needed** and the rep goes on to the hours;
+- the customer gets a place of its **own**, copied by the database from the building's row: the door photo, both readings,
+  the brick. It is the shape the building's approval has written since 23 Dec, so rejecting the building retires it and
+  taking it back returns it, timetable or not;
+- a building still being checked keeps the customer waiting. Its card says so and offers no Validate button, so it never
+  reads as sent back. The building's approval validates it, dated with the approval;
+- one customer is in one building once: no place of its own beside a seat it already had there, and no seat beside it;
+- a new timetable photographed later in that building never sends back a hospital in use that was seated there before this
+  day. It validates none either: one still waiting on a seat is judged by the board as before.
+
+**Asked for the timetable as before:** everybody the sign does not name, every PM customer, a building whose sign nobody
+could read, and a second customer on a door photo that is already somebody's place (one photo, one place). The name the
+rep typed for the building is never the evidence: it agrees with anything.
+
+**The name must be this very place.** No Google listing stands beside the sign here and nobody looks before the customer is
+validated, so the judge is the customer's own door's, and the sign must also carry every word that says which place it is.
+A general hospital is not its town's international, specialised, university or chest hospital; general and central are one
+level, because a district's hospital is called both; a pharmacy or a laboratory of the same name is a shop. The looser judge
+a building's typed name is held to was tried first and dropped: it read "المركز الطبي بكفر صقر" on the sign of "مستشفى كفر
+الزيات المركزي".
+
+**Measured on production that day, read only.** Of 141 seatings of AM customers in buildings, the sign names 69. Another
+trade's sign counts: a company's clinic (المطاحن, a factory) stands under the company's sign, and the reader files that sign
+as another trade's. A true one the rule misses (words in another order, a letter misread) is asked for the timetable and
+decided by the Super Admin, as before.
+
+**The database** — `20261225122810_phoenix_crm_account_in_its_own_building.sql` replaces four functions, and everything
+outside the marked blocks is the body production ran that morning. Rehearsed on staging in a rolled-back block: a building
+in use, one still being checked, approve, approve again, reject, take back with and without a timetable, a second customer
+on the same photo, a PM customer, another territory's building, and an ordinary seat, which did not change.
+
+## Every photo of a building's timetable is looked at — owner, 24 Dec 2026
+
+Asked whether the system should check a customer against all of a building's photos, he said: *"Check all photos."*
+
+**The gap.** A timetable is one first photo and at most four pages. A sixth photo, or "Replace the timetable", starts a
+new board with no pages, and everybody seated after it is judged on the new board alone. The older photos' readings stay
+stored: a first photo's on every place seated against it (`schedule_check`), a page's on the page.
+
+**Measured on production that day, read only.** 1,314 customers seated; 698 not named by their own board; 124 of those,
+in 41 buildings, are named on another stored photo of the same building. For most of them the photo that names them was
+taken after they were seated. In a count that also took the records merged from several photos, 30 of 139 had it before.
+Of those 30 he had approved 17 and rejected 11. So it is worth showing, and it is not strong enough to decide with.
+
+**What happens now.** For a customer waiting for his decision, Place checks looks through the stored readings of the
+same building. When another board's photo names the customer, the recommendation keeps what the customer's own photo showed, adds
+that another photo names them and the day it was taken, and draws that photo beside theirs. It always reads "Check it
+yourself" and a Reject opens on no reason. The advice kept with the decision is the same one (`timetable_other_photo`).
+
+**What it does not do.** It approves nobody and changes no stored verdict, and neither the rep nor a manager's board
+sees it: an older timetable may have changed. A photo of a screen names nobody, as at the door. A name the reader
+misread on every photo is still not found. No photo is read again, so it costs no reading.
+
+## A photo added to the timetable on file is a try — 26 Dec 2026
+
+A building in Nasr City has no timetable. Its board on file was one doctor's own paper, approved by the owner on 22 Dec.
+On 26 Dec the rep came to validate a second doctor there, pressed "Add a photo to this timetable" and photographed his
+paper. `POST /api/phoenix-crm/list/validate` answered 400 seven times between 21:52 and 21:57 Cairo, and
+`phoenix_crm_refused_readings` held no row for any of them.
+
+`scanSeatedTimetable` refused an added photo before the tries were counted, and also refused any seating against the board
+on file unfiled, although this time the rep had taken a photo. So the third try, the one the owner ruled is saved and held
+for him, never came. Replacing the board would have counted, and would have thrown away the first doctor's paper.
+
+Now a photo added to the board on file is filed and counted like any other, under its own path; the third is saved, added
+to the timetable, and held for the Super Admin. A photo refused beside a fresh board, or while another photo already names
+the customer, still spends no try: he leaves it out and saves. A board on file with nothing added is still never his third
+photograph. Pinned by `tests/phoenix-crm-timetable-pages.test.ts` section 8.

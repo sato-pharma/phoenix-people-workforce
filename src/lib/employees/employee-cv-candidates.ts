@@ -11,12 +11,11 @@ import { ilikeContainsValue } from "@/lib/supabase/search-filter";
  *
  * 🔴 MATCHING ON PHONE IS WRONG, MEASURED, NOT SUSPECTED. On production 2026-09-29, 8 of the 189
  * employees with no CV matched a candidate who had one, on the last 9 digits of the mobile. THREE
- * of those 8 were different people: the National Sales Manager matched "Esraa Mabrouk.", the CEO
- * matched "Weaam Gweed", a Group Product Manager matched "Youssef hesham Tawfik". The cause is
+ * of those 8 were different people: the National Sales Manager matched "Esraa Mahrous.", the CEO
+ * matched "AI-0013", a Group Product Manager matched "Youssef hesham Tawfik". The cause is
  * ordinary and permanent — a CV arrives over WhatsApp from whoever forwarded it, so the candidate
  * row carries the FORWARDER's number. One HR person's own number carried three different
- * candidates' CVs. A name match is no better: "Samaa Shalaby" and "Samaa AbdelRahman AbdelRaouf
- * Shalabi" are one person, and two real reps here share a full name.
+ * candidates' CVs. A name match is no better: the short and the full form of AI-0014's name are one person, and two real reps here share a full name.
  *
  * So this module never decides. It offers the candidates who could be the person, with the
  * evidence a human needs to tell — their name as recruitment holds it, the tail of the phone on
@@ -49,7 +48,7 @@ export const MIN_CANDIDATE_QUERY_LENGTH = 3;
 
 const DEFAULT_LIMIT = 10;
 
-/** Digits only, so "+20 100 000 0000", "0100 000 0000" and "01000000000" are one query. */
+/** Digits only, so "+20 100 000 0700", "0100 000 0700" and "01000000700" are one query. */
 export function digitsOf(value: string | null | undefined): string {
   return String(value ?? "").replace(/\D/g, "");
 }
@@ -100,13 +99,12 @@ export function newestCvPerCandidate(
  * version wrapped the whole typed string in one ilike, and probing production found it useless for
  * exactly the case the search exists for:
  *
- *   - THE NAME. Seeding the box with the employee's own name — "Samaa AbdelRahman AbdelRaouf
- *     Shalabi" — returned NOTHING, because recruitment holds her as "Samaa Shalaby". An employee
+ *   - THE NAME. Seeding the box with the employee's own name — "AI-0014" — returned NOTHING, because recruitment holds her under a shorter form of it. An employee
  *     record carries the full legal name and a CV carries whatever the person calls themselves, so
  *     a whole-string match is the one thing guaranteed to fail. Each WORD is searched instead, and
  *     the rows that match more of them rank first.
- *   - THE PHONE. "01000000000" matched only the candidates whose number happens to be stored
- *     unformatted; the same person stored as "+20 100 000 0000" did not match, because the digits
+ *   - THE PHONE. "01000000700" matched only the candidates whose number happens to be stored
+ *     unformatted; the same person stored as "+20 100 000 0700" did not match, because the digits
  *     are split by spaces in the column. So the database filter now uses only the LAST FOUR digits,
  *     which survive every format seen here, and the real comparison is done on digits-only values
  *     afterwards — which also throws out the accidental substring hits that a 4-digit filter drags
@@ -127,13 +125,13 @@ export function planCandidateQuery(query: string | null | undefined): {
   if (raw.length < MIN_CANDIDATE_QUERY_LENGTH) return { filters: [], phoneTailDigits: null, tokens: [] };
 
   const digits = digitsOf(raw);
-  // "Mostly digits" rather than "only digits": a pasted number arrives as "+20 100 000 0000" and
-  // as "0100 000 0000 (work)". A name never reaches this ratio.
+  // "Mostly digits" rather than "only digits": a pasted number arrives as "+20 100 000 0700" and
+  // as "0100 000 0700 (work)". A name never reaches this ratio.
   const looksLikePhone = digits.length >= 6 && digits.length >= raw.replace(/\s/g, "").length - 4;
   if (looksLikePhone) {
     // The last 9 digits are the Egyptian subscriber number without the country code — the widest
     // comparison that cannot confuse two people. The FILTER is the last 4, because that is the
-    // longest run that stays contiguous through "+20 100 000 0000".
+    // longest run that stays contiguous through "+20 100 000 0700".
     const tail = digits.slice(-9);
     const tailFilter = ilikeContainsValue(digits.slice(-4));
     return {
@@ -170,7 +168,7 @@ export function planCandidateQuery(query: string | null | undefined): {
  * How much of the typed name this candidate carries — the ranking, so the likeliest leads.
  *
  * THE FIRST WORD COUNTS DOUBLE, and that is not arbitrary. Measured against production: searching
- * "Samaa AbdelRahman AbdelRaouf Shalabi" matches "Samaa Shalaby" on one word and four unrelated
+ * AI-0014's full name matches the short one on one word and four unrelated
  * Abdelrahmans on one word each, so a flat count left the right person third behind strangers. A
  * given name is what a candidate is filed under and what a person recognises; the middle names in
  * an employee's full legal record are the part recruitment most often drops.
@@ -242,7 +240,7 @@ export async function findCandidateCvMatches(input: {
     if (!cv) continue;
     const phone = (row as { phone?: string | null }).phone ?? null;
     // The real phone comparison, on digits only. The database filter above could only ask for the
-    // last four digits (the longest run that survives "+20 100 000 0000"), so without this a
+    // last four digits (the longest run that survives "+20 100 000 0700"), so without this a
     // search for one number would also return everyone whose number merely ENDS in those four.
     if (plan.phoneTailDigits && !digitsOf(phone).endsWith(plan.phoneTailDigits)) continue;
     scored.push({

@@ -20,6 +20,7 @@ import { INCENTIVE_ELIGIBILITY_THRESHOLD_PERCENT } from "@/lib/incentives/eligib
 import { chartPersonName } from "@/lib/format/chart-person-name";
 import { formatEmployeeDisplayName } from "@/lib/utils";
 import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
+import { chartLegendLabel } from "@/components/ui/chart-legend-label";
 
 const LEADERBOARD_PAGE_SIZE = 25;
 
@@ -280,7 +281,7 @@ export function TeamSalesVsTargetChart({
               height={68}
               interval={0}
               minTickGap={0}
-              tick={{ fontSize: 9, fill: "#475569" }}
+              tick={{ fontSize: 10, fill: "#475569" }}
               tickLine={false}
               tickMargin={10}
               textAnchor="end"
@@ -288,12 +289,12 @@ export function TeamSalesVsTargetChart({
             <YAxis
               tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`}
               width={34}
-              tick={{ fontSize: 9, fill: "#94a3b8" }}
+              tick={{ fontSize: 10, fill: "#64748b" }}
               axisLine={false}
               tickLine={false}
             />
             <Tooltip content={<SalesVsTargetTooltip />} />
-            <Legend wrapperStyle={{ fontSize: 11 }} />
+            <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 11 }} />
             <Bar
               dataKey="Sales"
               fill="#f97316"
@@ -394,7 +395,7 @@ function RepCard({ member, rank }: { member: DsmTeamMemberData; rank: number }) 
               >
                 {incentiveLineLabel(member.achievementPercent)}
               </span>
-              <span className="text-phx-sm text-slate-400">
+              <span className="text-phx-sm text-slate-500">
                 {member.products.length} products
               </span>
             </div>
@@ -405,7 +406,7 @@ function RepCard({ member, rank }: { member: DsmTeamMemberData; rank: number }) 
             <p className="text-lg font-bold sm:text-xl" style={{ color }}>
               {pct(member.achievementPercent)}
             </p>
-            <p className="min-w-0 break-words text-right text-phx-sm text-slate-400 sm:text-right" title={`${egp(member.totalSales)} / ${egp(member.totalTarget)}`}>
+            <p className="min-w-0 break-words text-right text-phx-sm text-slate-500 sm:text-right" title={`${egp(member.totalSales)} / ${egp(member.totalTarget)}`}>
               {compactEgp(member.totalSales)} / {compactEgp(member.totalTarget)}
             </p>
           </div>
@@ -437,7 +438,7 @@ function RepCard({ member, rank }: { member: DsmTeamMemberData; rank: number }) 
       {/* Product breakdown (expanded) */}
       {expanded && member.products.length > 0 && (
         <div className="px-4 pb-4 border-t border-slate-50">
-          <p className="text-phx-sm uppercase tracking-widest text-slate-400 pt-3 pb-1">
+          <p className="text-phx-sm uppercase tracking-widest text-slate-500 pt-3 pb-1">
             Product Breakdown
           </p>
           {member.products.map((product) => (
@@ -447,7 +448,7 @@ function RepCard({ member, rank }: { member: DsmTeamMemberData; rank: number }) 
       )}
       {expanded && member.products.length === 0 && (
         <div className="px-4 pb-4 pt-2 border-t border-slate-50">
-          <p className="text-xs text-slate-400 text-center py-2">No product data available</p>
+          <p className="text-xs text-slate-500 text-center py-2">No product data available</p>
         </div>
       )}
     </div>
@@ -510,7 +511,7 @@ export function TeamLeaderboardTable({
                       {formatEmployeeDisplayName(member.name)}
                     </p>
                     {showProductCount ? (
-                      <p className="mt-0.5 text-phx-sm text-slate-400">{member.products.length} products</p>
+                      <p className="mt-0.5 text-phx-sm text-slate-500">{member.products.length} products</p>
                     ) : null}
                   </div>
                   <p className="shrink-0 text-base font-bold" style={{ color }}>

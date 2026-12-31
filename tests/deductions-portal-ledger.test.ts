@@ -45,7 +45,7 @@ function candidate(over: Partial<CandidateArg> = {}): CandidateArg {
     id: "cand-1",
     employee_hr_id: "B-96",
     employee_hr_id_compact: "b96",
-    employee_name: "Ayman El Salhy",
+    employee_name: "Adham El Srour",
     month_key: "2026-09",
     category: "crm",
     unit: "days",
@@ -64,7 +64,7 @@ function row(over: Partial<DeductionsPortalLedgerRow> = {}): DeductionsPortalLed
     releasedLineId: null,
     employeeCode: "B-96",
     employeeHrIdCompact: "b96",
-    employeeName: "Ayman El Salhy",
+    employeeName: "Adham El Srour",
     monthKey: "2026-09",
     category: "crm",
     payrollColumn: "crm",
@@ -114,13 +114,13 @@ export function runDeductionsPortalLedgerTests() {
       candidate: candidate(),
       decision: { decision_status: "Approved for Payroll", applied_value: 1, applied_amount: 450, decided_by: "B-10", decided_at: "2026-10-01T09:00:00Z", decision_reason: "One day confirmed" } as DecisionArg,
       releasedLine: null,
-      decidedByName: "Omar Gawish",
+      decidedByName: "Omayma Gaweesh",
     });
     assert.equal(narrowed.outcome, "on_payslip");
     assert.equal(narrowed.chargedValue, 1);
     assert.equal(narrowed.chargedAmount, 450);
     assert.equal(narrowed.hrResponse, "One day confirmed", "HR's own words must reach the employee");
-    assert.equal(narrowed.decidedByName, "Omar Gawish", "a person, never an HR code");
+    assert.equal(narrowed.decidedByName, "Omayma Gaweesh", "a person, never an HR code");
 
     const whole = mapPortalLedgerRow({
       candidate: candidate(),

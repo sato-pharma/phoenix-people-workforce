@@ -26,6 +26,7 @@ import {
   PortalRecordFields,
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -113,7 +114,7 @@ function ManagerRecommendations({ row }: { row: ContractRow }) {
 }
 
 function formatStoredDate(value: string | null) {
-  return formatDateOnly(value, "en", {
+  return formatDateOnly(value, "en-GB", {
     year: "numeric",
     month: "short",
     day: "2-digit",
@@ -255,12 +256,6 @@ export function ContractRenewal({ initialData, initialError }: Props) {
       <AdminPageHero
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button className="h-8 rounded-lg px-3 py-0 text-phx-xs" variant="secondary">
-              {summary.upcoming30} due in 30 days
-            </Button>
-            <Button className="h-8 rounded-lg px-3 py-0 text-phx-xs" variant="secondary">
-              {summary.upcoming70} due in 70 days
-            </Button>
             <Button
               className="h-9 gap-2 rounded-xl"
               disabled={!hasActiveFilters}
@@ -287,6 +282,7 @@ export function ContractRenewal({ initialData, initialError }: Props) {
         title="Contract Renewal"
       />
 
+      <ApprovalTabs chart="contracts" className="space-y-4" label="Renewals">
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <AdminStatCard
           size="compact"
@@ -574,6 +570,7 @@ export function ContractRenewal({ initialData, initialError }: Props) {
           )}
         />
       </Card>
+      </ApprovalTabs>
     </ContractsPageShell>
   );
 }

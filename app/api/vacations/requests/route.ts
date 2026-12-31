@@ -3,17 +3,19 @@ import { NextResponse } from "next/server";
 
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import {
+  assertRequestAttachmentsWithinTotal,
   isOwnPendingVacationAttachmentPath,
+  maxPendingUploadsCleared,
   removePendingVacationAttachment,
   resolvePendingVacationAttachment,
 } from "@/lib/vacation/attachment-transport";
 import {
   createVacationRequest,
   isVacationSchemaMissing,
-  vacationErrorMessage,
   type VacationAttachmentUpload,
 } from "@/lib/vacation/service";
 import {
@@ -24,6 +26,9 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/** The most sick documents one request may reference by storage path — the form's own limit (MAX_SICK_DOCUMENTS). */
+const maxSickAttachmentsPerRequest = 10;
 
 function formText(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim();
@@ -141,21 +146,38 @@ export async function POST(request: Request) {
           { status: 400 },
         );
       }
+      // Collected before anything below can refuse or fail: nothing else ever clears a pending upload,
+      // so the finally block must know every one this request named, the ones it never reached included.
+      pendingAttachmentPaths.push(
+        ...sickAttachmentStoragePaths.slice(0, maxPendingUploadsCleared),
+        ...(compensatoryAttachmentStoragePath ? [compensatoryAttachmentStoragePath] : []),
+      );
+      // Bounded before any download: every referenced upload is held in this function's memory below.
+      if (sickAttachmentStoragePaths.length > maxSickAttachmentsPerRequest) {
+        return NextResponse.json(
+          {
+            error: "too_many_files",
+            message: `Up to ${maxSickAttachmentsPerRequest} documents can be attached to one request. You can upload more after submitting.`,
+            success: false,
+          },
+          { status: 400 },
+        );
+      }
       for (const [index, path] of sickAttachmentStoragePaths.entries()) {
-        pendingAttachmentPaths.push(path);
         const resolved = await resolvePendingVacationAttachment(path, {
           contentType: sickAttachmentContentTypes[index] ?? "",
           fileName: sickAttachmentFileNames[index] ?? "",
         });
         if (index === 0) sickAttachment = resolved;
         else sickAttachmentsExtra.push(resolved);
+        assertRequestAttachmentsWithinTotal([sickAttachment, ...sickAttachmentsExtra, compensatoryAttachment]);
       }
       if (compensatoryAttachmentStoragePath) {
-        pendingAttachmentPaths.push(compensatoryAttachmentStoragePath);
         compensatoryAttachment = await resolvePendingVacationAttachment(compensatoryAttachmentStoragePath, {
           contentType: formText(body, "compensatoryAttachmentContentType"),
           fileName: formText(body, "compensatoryAttachmentFileName"),
         });
+        assertRequestAttachmentsWithinTotal([sickAttachment, ...sickAttachmentsExtra, compensatoryAttachment]);
       }
     }
 
@@ -195,7 +217,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ request: result, success: true });
   } catch (error) {
-    const message = vacationErrorMessage(error) || "Unable to submit vacation request.";
+    // Database text never reaches the screen, whichever branch answers: a rule's own sentence passes
+    // through, anything the database or storage wrote is replaced by the fixed one and goes to the log.
+    const message = clientSafeErrorMessage(error, "Unable to submit vacation request.");
     if (isForbiddenError(error)) {
       return NextResponse.json({ error: "forbidden", message, success: false }, { status: 403 });
     }
@@ -208,7 +232,14 @@ export async function POST(request: Request) {
         { headers: { "Retry-After": String(error.retryAfterSeconds) }, status: 429 },
       );
     }
-    return NextResponse.json({ error: "vacation_request_failed", message, success: false }, { status: 400 });
+    return NextResponse.json(
+      {
+        error: "vacation_request_failed",
+        message,
+        success: false,
+      },
+      { status: 400 },
+    );
   } finally {
     await Promise.all(pendingAttachmentPaths.map((path) => removePendingVacationAttachment(path)));
   }

@@ -26,8 +26,10 @@ import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { humanizeCode } from "@/lib/format/code-label";
 import { claimMoneyRows } from "@/lib/outstation/claim-money-rows";
 import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { tidyOutstationAddress } from "@/lib/outstation/description-format";
-import { claimsLabel, isPassedValidation, summarizeMyClaims } from "@/lib/outstation/my-claims-summary";
+import { claimsLabel, isPassedValidation, myClaimStanding, summarizeMyClaims, type MyClaimStanding } from "@/lib/outstation/my-claims-summary";
+import { plural } from "@/lib/format/plural";
 
 /** A stored address with its leading plus code ("2C2Q+R4 …") and trailing "Egypt" removed; the raw text when nothing readable is left. */
 function readableAddress(value: string | null | undefined): string {
@@ -257,17 +259,19 @@ export function headlineStatus(submission: MyOutstationSubmission): {
   label: string;
   tone: "amber" | "emerald" | "rose" | "slate";
 } {
-  if (submission.decision?.paidAt) return { label: "Paid", tone: "emerald" };
-  if (submission.status.toLowerCase().includes("reject")) return { label: "Rejected", tone: "rose" };
-  if (submission.gateBlocker === "departure_photo") {
-    return { label: "Departure photo needed", tone: "amber" };
-  }
-  if (submission.gateBlocker === "arrival_photo") return { label: "Held — no arrival photo", tone: "rose" };
-  if (submission.gateBlocker === "workload") return { label: "Waiting on CRM workload", tone: "amber" };
-  if (submission.gateBlocker === "inconsistent") return { label: "Held for an administrator", tone: "rose" };
-  if (submission.decision?.hrApproved === true) return { label: "Passed validation", tone: "emerald" };
-  return { label: "In review", tone: "slate" };
+  return HEADLINE_STATUS[myClaimStanding(submission)];
 }
+
+const HEADLINE_STATUS: Record<MyClaimStanding, { label: string; tone: "amber" | "emerald" | "rose" | "slate" }> = {
+  arrival_photo: { label: "Held — no arrival photo", tone: "rose" },
+  departure_photo: { label: "Departure photo needed", tone: "amber" },
+  inconsistent: { label: "Held for an administrator", tone: "rose" },
+  paid: { label: "Paid", tone: "emerald" },
+  passed: { label: "Passed validation", tone: "emerald" },
+  rejected: { label: "Rejected", tone: "rose" },
+  review: { label: "In review", tone: "slate" },
+  workload: { label: "Waiting on CRM workload", tone: "amber" },
+};
 
 export const TONE_CLASSES: Record<"amber" | "emerald" | "rose" | "slate", string> = {
   amber: "bg-amber-100 text-amber-800",
@@ -360,7 +364,7 @@ export function MyExpenseSubmissions({
           ...current,
           [id]: {
             kind: "error",
-            message: error instanceof Error ? error.message : "The photos could not be loaded.",
+            message: readFailureMessage(error, "The photos could not be loaded."),
           },
         }));
       }
@@ -550,7 +554,7 @@ export function MyExpenseSubmissions({
                           <div className="min-w-0">
                             <p
                               className={`text-phx-md font-bold ${
-                                stage.state === "waiting" ? "text-slate-400" : "text-slate-900"
+                                stage.state === "waiting" ? "text-slate-500" : "text-slate-900"
                               }`}
                             >
                               {stage.label}
@@ -606,7 +610,7 @@ export function MyExpenseSubmissions({
                           humanizeCode(submission.tripType) ||
                           (submission.sameDayTrip
                             ? "Same day"
-                            : `Overnight · ${submission.overnightDays} night(s)`)
+                            : `Overnight · ${submission.overnightDays} ${plural(submission.overnightDays, "night")}`)
                         }
                       />
                       <Fact
@@ -744,7 +748,7 @@ export function MyExpenseSubmissions({
                             ) : null}
                           </>
                         ) : (
-                          <p className="mt-1 text-sm font-bold text-slate-400">Pending</p>
+                          <p className="mt-1 text-sm font-bold text-slate-500">Pending</p>
                         )}
 
                         {submission.decision?.hrComment || submission.decision?.hrNotes ? (
@@ -813,7 +817,7 @@ export function MyExpenseSubmissions({
                                 src={photo.url}
                               />
                             ) : (
-                              <div className="flex h-32 items-center justify-center gap-2 text-xs font-bold text-slate-400">
+                              <div className="flex h-32 items-center justify-center gap-2 text-xs font-bold text-slate-500">
                                 <ImageOff className="h-4 w-4" />
                                 Not captured
                               </div>
@@ -839,7 +843,7 @@ export function MyExpenseSubmissions({
                           ? `${submission.departureDistanceFromArrivalKm} km from the arrival photo`
                           : "Distance from the arrival photo unknown"}
                         {submission.departureMinutesAfterArrival !== null
-                          ? ` · ${submission.departureMinutesAfterArrival} minute(s) later`
+                          ? ` · ${submission.departureMinutesAfterArrival} ${plural(submission.departureMinutesAfterArrival, "minute")} later`
                           : ""}
                       </p>
                     ) : null}

@@ -28,6 +28,7 @@ import { resolveTargetLineCode } from "@/lib/sales/monthly-targets";
 import { areaCodesForMonth } from "@/lib/org/sales-only-seats";
 import { loadProductPeriodPrices, type ProductPeriodPrices } from "@/lib/sales/product-period-price";
 import { rowIsInRegionScope, rowMatchesRegionFilter } from "@/lib/sales/sos-region-basis";
+import { isMissingRpcError } from "@/lib/supabase/errors";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { createSharedBuild } from "@/lib/utils/shared-build";
 
@@ -390,6 +391,27 @@ async function validatedBatchIdsForPeriod(period: string): Promise<string[]> {
   return (data ?? []).map((row) => text((row as { id?: unknown }).id)).filter(Boolean);
 }
 
+/** The whole of a sales row a closing detail shows. */
+const DETAIL_ROW_SELECT =
+  "id,row_number,batch_id,distributor_code,invoice_period,invoice_date,official_line," +
+  "region_code,region_name,area_code,area_name,block_code,brick_id," +
+  "client_code,client_name,client_address,product_code,product_name," +
+  "qty,bonus_qty,discount,value,is_direct,validation_state," +
+  // The invoice reference, extracted in Postgres from each feed's own heading rather than
+  // shipped as the whole `raw_row` blob — see closing-detail-invoice-ref.ts.
+  INVOICE_REF_SELECT;
+
+/** What decides a row's area, product, units and value, and nothing that is only shown (`figuresOnly`). */
+const FIGURES_ROW_SELECT =
+  "id,row_number,distributor_code,invoice_period,official_line,region_code,area_code,brick_id," +
+  "client_code,product_code,qty,discount,value,is_direct";
+/** The same with the four names a store, an area, a region and a product are known by (`countingOnly`), in the order the
+ *  database function hands them over. */
+export const COUNTING_ROW_SELECT = `${FIGURES_ROW_SELECT},client_name,area_name,region_name,product_name`;
+export const CLOSING_COUNTING_ROWS_RPC = "phx_closing_counting_rows";
+/** Such a row is a third to a half the size of a whole one, so a page carries more of them. */
+const FIGURES_PAGE = 5000;
+
 /** Batches read at once. Each walk is sequential inside itself; four keep the PostgREST pool calm. */
 const BATCH_READ_CONCURRENCY = 4;
 /** Customer-master address chunks read at once — the same pool courtesy as the batch walk. */
@@ -446,7 +468,8 @@ export async function readImportRowsFrom(
   supabase: ReturnType<typeof getSupabaseAdmin>,
   batchIds: string[],
   line: string,
-  pageSize = PAGE, // injectable only so a database-free test can force multi-page walks
+  pageSize = PAGE, // a figures read asks for more; a database-free test asks for less, to force multi-page walks
+  columns: string = DETAIL_ROW_SELECT,
 ): Promise<Array<Record<string, unknown>>> {
   // Distinct, because one IN list never returned a row twice and a batch read twice would.
   const batches = [...new Set(batchIds)];
@@ -460,15 +483,7 @@ export async function readImportRowsFrom(
     for (;;) {
       let query = supabase
         .from("source_of_sales_import_rows")
-        .select(
-          "id,row_number,batch_id,distributor_code,invoice_period,invoice_date,official_line," +
-            "region_code,region_name,area_code,area_name,block_code,brick_id," +
-            "client_code,client_name,client_address,product_code,product_name," +
-            "qty,bonus_qty,discount,value,is_direct,validation_state," +
-            // The invoice reference, extracted in Postgres from each feed's own heading rather than
-            // shipped as the whole `raw_row` blob — see closing-detail-invoice-ref.ts.
-            INVOICE_REF_SELECT,
-        )
+        .select(columns)
         .eq("batch_id", batchId)
         .order("row_number", { ascending: true })
         .limit(pageSize);
@@ -482,7 +497,9 @@ export async function readImportRowsFrom(
       for (const row of page) {
         if (normalizeLineKey(text(row.official_line)) === lineKey) kept.push(row);
       }
-      if (page.length < pageSize) break;
+      // A page over 1,000 rows may come back short because the database caps it, never because the batch ended: only a
+      // page under 1,000 ends the walk, so a cap costs one more read and never a row.
+      if (page.length < Math.min(pageSize, PAGE)) break;
       const last = Number(page[page.length - 1]?.row_number);
       if (!Number.isFinite(last)) break; // no usable cursor — stop rather than loop forever
       cursor = last;
@@ -491,6 +508,34 @@ export async function readImportRowsFrom(
   });
 
   return perBatch.flat().sort((a, b) => Number(a.id) - Number(b.id));
+}
+
+/**
+ * The month's counting rows in ONE request (25 Dec 2026, "Fix Customer Count"): most files carry nothing of one line, so
+ * paging each apart was 95 requests for a Pedia view, 63 of them empty. The same rows, in the same id order, and each
+ * row's line is still tested here. A database without the function pages through the files; any other failure, or an
+ * answer that is not the whole of its columns, throws, because a short month reads as pharmacies that stopped buying.
+ */
+async function readCountingRows(batchIds: string[], line: string): Promise<Array<Record<string, unknown>>> {
+  const supabase = getSupabaseAdmin();
+  const lineKey = normalizeLineKey(line);
+  const { data, error } = await supabase.rpc(CLOSING_COUNTING_ROWS_RPC, {
+    p_batch_ids: [...new Set(batchIds)],
+    p_line_pattern: officialLineIlikePattern(lineKey),
+  });
+  if (error) {
+    if (isMissingRpcError(error)) return readImportRowsFrom(supabase, batchIds, line, FIGURES_PAGE, COUNTING_ROW_SELECT);
+    throw error;
+  }
+  const columns = COUNTING_ROW_SELECT.split(",");
+  if (!Array.isArray(data)) throw new Error("The closing's rows could not be read: the answer was not a list.");
+  const rows: Array<Record<string, unknown>> = [];
+  for (const values of data as unknown[]) {
+    if (!Array.isArray(values) || values.length !== columns.length) throw new Error("The closing's rows could not be read: a row came back incomplete.");
+    const row = Object.fromEntries(columns.map((column, index) => [column, values[index]]));
+    if (normalizeLineKey(text(row.official_line)) === lineKey) rows.push(row);
+  }
+  return rows;
 }
 
 async function readImportRows(batchIds: string[], line: string): Promise<Array<Record<string, unknown>>> {
@@ -611,6 +656,16 @@ export type LoadClosingDetailsInput = {
   pageSize?: number;
   /** Return every filtered row rather than one page. Used by the workbook export. */
   unpaged?: boolean;
+  /**
+   * 🔴 FOR A COMPUTATION THAT READS AREAS, PRODUCTS, UNITS AND VALUES ONLY. The rows come back with no customer name, no
+   * address, no invoice reference and no date, so the city split (which knows a store by its NAME) must never ask for it.
+   */
+  figuresOnly?: boolean;
+  /**
+   * 🔴 FOR COUNTING WHO BOUGHT. The rows keep every name the city split and the count read, and come back with no address,
+   * no invoice reference, no date, no block, no bonus and no validation state: never for a caller that shows one of those.
+   */
+  countingOnly?: boolean;
   /** The Details screen only: take the month's raw rows from a read of the last ten seconds (`screenRows`). */
   shareRawRows?: boolean;
   /**
@@ -642,6 +697,8 @@ export type ClosingDetailsSharedReads = {
   operationalRegions?: Promise<OperationalRegionResolver>;
   /** `loadEvenSplitCustomerKeys()`. */
   evenSplitCustomers?: Promise<Set<string>>;
+  /** `loadProductPeriodPrices()` — every period's price; a month still asks it for its own. */
+  prices?: Promise<ProductPeriodPrices>;
   /**
    * A Medical Rep's own areas, `resolveMedicalRepSosAreaCodes(access)` — null is "no area on file".
    * Read only on the Medical Rep branch, exactly where the loader would resolve them itself.
@@ -803,7 +860,7 @@ export async function loadMonthlyClosingDetails(
     shared?.evenSplitCustomers ?? loadEvenSplitCustomerKeys(),
     // The price each row is valued at IN THIS MONTH. Not `references.products`, whose price is the
     // product master's flat one — see resolveClosingDetailFactoryPrice.
-    loadProductPeriodPrices(),
+    shared?.prices ?? loadProductPeriodPrices(),
     // The areas each registered customer is shared across THIS month (the frozen roster), so the
     // Office respread can weigh it where the matrix credits it — see StoreSplitRow.evenSplitAreas.
     loadEvenSplitRosterAreas(period),
@@ -828,7 +885,16 @@ export async function loadMonthlyClosingDetails(
 
   if (batchIds.length === 0) return empty(false);
 
-  const rawRows = input.shareRawRows ? await readImportRowsForScreen(batchIds, line) : await readImportRows(batchIds, line);
+  // Whether El Qema's rows are stood in for (see MAIN STORES below), and the regions that needs, read beside the rows.
+  const substituteMainStores = input.revealSource !== true && !canRevealClosingSource(access);
+  const splitRegionsLoad = substituteMainStores ? loadSplitRegions(line, period) : null;
+  splitRegionsLoad?.catch(() => {});
+
+  const rawRows = input.figuresOnly
+    ? await readImportRowsFrom(getSupabaseAdmin(), batchIds, line, FIGURES_PAGE, FIGURES_ROW_SELECT)
+    : input.countingOnly
+    ? await readCountingRows(batchIds, line)
+    : input.shareRawRows ? await readImportRowsForScreen(batchIds, line) : await readImportRows(batchIds, line);
 
   // Phoenix master lookups. The BRICK is the authoritative geography key — a row's area is
   // resolved from its brick, and the sheet's own area is kept alongside so the two can be
@@ -978,11 +1044,10 @@ export async function loadMonthlyClosingDetails(
   // still the whole month here; `applyDetailScope` below drops the areas this viewer may not see,
   // which is the correct order and the only one that gives every viewer the same figure.
   //
-  // TWO CONDITIONS, NOT ONE. `revealSource` is the export route asking for the real rows so it can
+  // TWO CONDITIONS, NOT ONE (`substituteMainStores`, above). `revealSource` is the export route asking for the real rows so it can
   // compute from them, and `canRevealClosingSource` is Super Admin and every `system` computation.
   // Testing only the flag would hand a Super Admin El Qema's real rows AND a full set of Main
   // Stores rows on top of them — the month counted twice, with nothing to show it.
-  const substituteMainStores = input.revealSource !== true && !canRevealClosingSource(access);
   const areaLabelOf = (areaCode: string) => {
     const area = areaByCode.get(areaCode.toUpperCase());
     if (!area) return null;
@@ -993,7 +1058,7 @@ export async function loadMonthlyClosingDetails(
       regionName: regionNameByCode.get(regionCode) ?? text(area.regionName),
     };
   };
-  const splitRegions = substituteMainStores ? (await loadSplitRegions(line, period)) ?? undefined : undefined;
+  const splitRegions = (await splitRegionsLoad) ?? undefined;
 
   const mainStores = substituteMainStores
     ? buildMainStoresRows(merged, { areaNameOf: areaLabelOf, line, period, regions: splitRegions })

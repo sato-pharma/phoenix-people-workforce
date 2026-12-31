@@ -129,10 +129,10 @@ export function CrmRecoveredChainsPanel({ chains }: { chains: DoubleVisitRecover
                 <colgroup>
                   <col className="w-[12%]" />
                   <col className="w-[22%]" />
-                  <col className="w-[28%]" />
+                  <col className="w-[27%]" />
                   <col className="w-[15%]" />
                   <col className="w-[15%]" />
-                  <col className="w-[8%]" />
+                  <col className="w-[9%]" />
                 </colgroup>
               }
             >

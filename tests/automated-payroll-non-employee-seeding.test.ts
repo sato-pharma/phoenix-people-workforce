@@ -19,13 +19,13 @@ import { fakeSupabaseClient } from "./fixtures/fake-supabase-table.ts";
  * edit lock in non-employees.ts then made that row impossible to change or delete: a first-part
  * entry is only editable while the run is in Part 1, and the run had left it.
  *
- * NEITHER HAS FIRED. Production's two published months each carry six first-part entries worth
- * 291,535 and one second-part entry worth 90,000, every one of them added while its own part was
+ * NEITHER HAS FIRED. Production's two published months each carry six first-part entries
+ * and one second-part entry, every one of them added while its own part was
  * still open, with no duplicates. July's were all typed by hand and August's were all seeded, so
  * the two provenances have never yet met on one run — which is exactly the arrangement that would
  * have paid somebody twice.
  *
- * ONE PERSON LEGITIMATELY APPEARS IN BOTH PARTS. Anwar Ibrahim Ahmed Ibrahim Gaweesh is on both
+ * ONE PERSON LEGITIMATELY APPEARS IN BOTH PARTS. One payee is on both
  * months as a first entry and a second entry, because his salary is split across the instalments.
  * Duplicate detection is therefore scoped to the part; a rule that ignored the part would refuse
  * to seed half his pay.
@@ -96,8 +96,8 @@ function rowsOn(client: ReturnType<typeof fakeSupabaseClient>): string[] {
 export async function runAutomatedPayrollNonEmployeeSeedingTests() {
   // ---- HEADLINE: a person already typed in by hand is not seeded on top of themselves ----------
   const handTyped = world(
-    [rosterEntry({ full_name_en: "Medhat Makram", total_salary: 9500 })],
-    [runEntry({ full_name_en: "Medhat Makram", total_salary: 9500 })],
+    [rosterEntry({ full_name_en: "Magdy Makram", total_salary: 9500 })],
+    [runEntry({ full_name_en: "Magdy Makram", total_salary: 9500 })],
   );
   const afterHandTyped = await seedRunFromRecurring({
     runId: RUN,
@@ -112,19 +112,19 @@ export async function runAutomatedPayrollNonEmployeeSeedingTests() {
       "only on the roster reference, which a hand-typed row does not carry, so both rows reached " +
       "the bank file",
   );
-  assert.deepEqual(afterHandTyped.skippedAsDuplicate, ["Medhat Makram"], "and they are named, not just counted");
-  assert.deepEqual(rowsOn(handTyped), ["Medhat Makram|first"], "the run still holds exactly one of them");
+  assert.deepEqual(afterHandTyped.skippedAsDuplicate, ["Magdy Makram"], "and they are named, not just counted");
+  assert.deepEqual(rowsOn(handTyped), ["Magdy Makram|first"], "the run still holds exactly one of them");
   assert.equal(handTyped.rows("automated_payroll_audit").length, 0, "nothing was seeded, so nothing is audited");
 
   // The bank account wins over the name, because it is what the money is actually sent to.
   const renamed = world(
-    [rosterEntry({ full_name_en: "Nabil Adly", bank_account: "100 200 300" })],
-    [runEntry({ full_name_en: "Nabil  ADLY  ", bank_account: "100200300" })],
+    [rosterEntry({ full_name_en: "Nabih Adly", bank_account: "100 200 300" })],
+    [runEntry({ full_name_en: "Nabih  ADLY  ", bank_account: "100200300" })],
   );
   await seedRunFromRecurring({ runId: RUN, actorHrId: "B-10", phase: "part1", client: renamed as never });
   assert.deepEqual(
     rowsOn(renamed),
-    ["Nabil  ADLY  |first"],
+    ["Nabih  ADLY  |first"],
     "the same account is the same person however the name was typed",
   );
 
@@ -132,8 +132,8 @@ export async function runAutomatedPayrollNonEmployeeSeedingTests() {
   // Production carries exactly this: one person split across the two instalments.
   const split = world(
     [
-      rosterEntry({ full_name_en: "Anwar Gaweesh", part: "first", total_salary: 41535 }),
-      rosterEntry({ full_name_en: "Anwar Gaweesh", part: "second", total_salary: 90000 }),
+      rosterEntry({ full_name_en: "Atta Gehad", part: "first", total_salary: 41535 }),
+      rosterEntry({ full_name_en: "Atta Gehad", part: "second", total_salary: 90000 }),
     ],
     [],
   );
@@ -145,7 +145,7 @@ export async function runAutomatedPayrollNonEmployeeSeedingTests() {
   });
   assert.equal(afterSplit.inserted, 2, "a salary split across both instalments is two entries, not a duplicate");
   assert.deepEqual(afterSplit.skippedAsDuplicate, []);
-  assert.deepEqual(rowsOn(split), ["Anwar Gaweesh|first", "Anwar Gaweesh|second"]);
+  assert.deepEqual(rowsOn(split), ["Atta Gehad|first", "Atta Gehad|second"]);
 
   // ---- THE AUDIT ROW GOES TO THE CLIENT THE SEED WAS GIVEN -----------------------------------------
   // Found in the fake, not sent to the real database: before 2026-10-01 this row always went to the

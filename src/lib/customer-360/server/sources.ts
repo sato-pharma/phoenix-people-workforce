@@ -13,8 +13,8 @@ import { parseCrmContactCode } from "@/lib/crm/contact-code";
 import { readContactVisitMonths } from "@/lib/crm/reads";
 import { canonicalHrIdKey, hrIdLookupKeys } from "@/lib/hr-id";
 import { loadActuals, mapRoiRequest } from "@/lib/marketing-requests/roi-report-service";
-import { pharmacyNameKey } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { customerKindText } from "@/lib/phoenix-crm/speciality-list";
+import { createPacer } from "@/lib/platform/yield-to-event-loop";
 import { loadReferenceLines } from "@/lib/reference/reference-lists";
 import { readNamedPharmaciesOnVisits } from "@/lib/phoenix-crm/server/named-pharmacies";
 import { RESTRICTED_PRODUCT_CODES } from "@/lib/sales/confidential-products";
@@ -38,7 +38,7 @@ import {
   type SourcePlace,
   type SourceRequest,
 } from "../hub";
-import { matchItemKey, type MapShopRow, type MatchPair, type StoredDecision } from "../pharmacy-matcher";
+import { matchItemKey, shopKey, type MapShopRow, type MatchPair, type StoredDecision } from "../pharmacy-matcher";
 import { isCountedDirectOrder, PHOENIX_HUB_LIST_TYPES, PHOENIX_VALIDATED_AT_COLUMN, PHOENIX_VALIDATION_COLUMNS } from "../validated";
 
 /** The first month a hub's visits and sales are read from — the Monthly Closing's own data floor. */
@@ -527,13 +527,22 @@ export async function loadCustomer360Sources(): Promise<Customer360Sources> {
   // items whose name the brick itself does not hold.
   const namedBricks = [...new Set(named.map((one) => one.brickId).filter((id): id is string => Boolean(id)))];
   const brickShops = await loadShopsByBrick(namedBricks);
+  // 🔴 Each brick's shops are keyed ONCE. They were folded again for every name typed in the brick, over a hundred
+  // thousand Arabic names in one go: one unbroken 6 s of the page server on 29 Dec 2026, twice, at a rebuild.
+  const keysOfBrick = new Map<string, Set<string>>();
+  const pace = createPacer();
   const needArea = new Set<string>();
   for (const one of named) {
+    if (pace.due()) await pace.rest();
     if (!one.brickId) continue;
     const decided = decisions.get(matchItemKey(one.nameKey, one.brickId));
     if (decided && decided.status !== "auto") continue;
-    const shops = brickShops.get(one.brickId) ?? [];
-    if (shops.some((shop) => pharmacyNameKey(shop.customerName) === one.nameKey)) continue;
+    let keys = keysOfBrick.get(one.brickId);
+    if (!keys) {
+      keys = new Set((brickShops.get(one.brickId) ?? []).map(shopKey));
+      keysOfBrick.set(one.brickId, keys);
+    }
+    if (keys.has(one.nameKey)) continue;
     const area = geography.brickAreas.get(one.brickId) ?? one.areaCode;
     if (area) needArea.add(area);
   }
@@ -544,6 +553,13 @@ export async function loadCustomer360Sources(): Promise<Customer360Sources> {
     const list: MapShopRow[] = [];
     for (const brick of geography.bricksByArea.get(area) ?? []) list.push(...(brickShops.get(brick) ?? extraShops.get(brick) ?? []));
     areaShops.set(area, list);
+  }
+  // Every shop the assembly will compare is folded here, a little at a time: the assembly runs in one go.
+  for (const list of [...brickShops.values(), ...areaShops.values()]) {
+    for (const shop of list) {
+      shopKey(shop);
+      if (pace.due()) await pace.rest();
+    }
   }
 
   const repHrIds: string[] = [];

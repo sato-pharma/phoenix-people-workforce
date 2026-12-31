@@ -1,7 +1,7 @@
 /**
  * The district managers on a Regional Manager's org tree who hold no row on his "My Districts" board yet
  * (owner, 2026-11-09). That board ranks the published closing window, so a manager who joined after it —
- * Sahar El Gallad, 24 Oct 2026, against a Jul–Sep window — had no row at all, while the card above counted
+ * PD-0028, 24 Oct 2026, against a Jul–Sep window — had no row at all, while the card above counted
  * her among "3 districts". Each one is listed under the ranked rows with no rank and no percentage, and says
  * why. A figure is never invented for her: her sales arrive with the first published month that holds her.
  *

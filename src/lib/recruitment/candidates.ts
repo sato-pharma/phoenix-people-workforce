@@ -96,7 +96,8 @@ import { readCandidateStoragePaths, removeCandidateStorageObjects } from "@/lib/
 import { positionFolderLabel } from "@/lib/recruitment/position-folder";
 import { loadManagerShelves } from "@/lib/recruitment/district-manager-folders-db";
 import { chooseFolderForPush, OTHER_CVS_FOLDER_LABEL } from "@/lib/recruitment/manager-cv-folders";
-import { resolveSentForPosition } from "@/lib/recruitment/vacancy-options";
+import { openSeatForFolder, positionOfSeat } from "@/lib/recruitment/folder-seat";
+import { listOpenVacancyOptions, resolveSentForPosition, type VacancyOption } from "@/lib/recruitment/vacancy-options";
 import {
   BULK_DECISION_MAX,
   CANDIDATE_STATUS_NOTE_MAX_LENGTH,
@@ -115,6 +116,7 @@ import type {
   CreateCandidateInput,
   Interview,
   RecruitmentFile,
+  SentForPosition,
   UpdateCandidateInput,
 } from "@/lib/recruitment/types";
 
@@ -266,7 +268,7 @@ async function loadMatchKeys(): Promise<MatchableCandidate[]> {
  * Candidates already carrying this canonical phone key, by name — ADVISORY ONLY.
  *
  * Callers pass a key from `normalizePhone`, which is the same function `candidatePayload` and
- * `updateCandidate` write into `phone_norm`, so 01000000088, +201000000088 and 201000000088 all ask
+ * `updateCandidate` write into `phone_norm`, so 01000000001, +201000000001 and 201000000001 all ask
  * the same question here. Verified on production 2026-09-27: of 1,220 candidates holding a phone,
  * zero have a `phone_norm` that disagrees with the normalizer, so exact equality on the column IS
  * the format-proof comparison — no LIKE, no tail match, and no second normalizer written in SQL.
@@ -856,8 +858,8 @@ export async function listCandidates(
   // `manager_notified_*` on the candidate row is the pre-2026-08-30 single-manager record: it holds
   // whoever was sent the CV LAST and the next send overwrites it. `ats_candidate_manager_sends` is
   // the fan-out that replaced it. Reading either ALONE has a window where it is wrong, and
-  // production has carried rows where they disagreed outright — a CV sent to Saad Salama on 31 Aug
-  // 2026 with both candidate columns NULL, and one re-sent to Dr Anwar Gaweesh on 1 Sep whose row
+  // production has carried rows where they disagreed outright — a CV sent to B-119 on 31 Aug
+  // 2026 with both candidate columns NULL, and one re-sent to the CEO on 1 Sep whose row
   // still named the earlier manager.
   //
   // IT LIVES HERE, not in one page's loader, and that is the point. The screening queue got this
@@ -2123,7 +2125,14 @@ export async function deleteCandidate(access: AccessContext, id: string): Promis
   // Only now, with the record gone: take its bytes out of storage. Never throws, never undoes the delete.
   await removeCandidateStorageObjects(id, storagePaths);
   const { error: commentError } = await supabase.from("ats_candidate_comments").delete().eq("candidate_id", id);
-  if (commentError) throw commentError;
+  // The candidate is already gone, so this must not be reported as a failed delete: a retry would stop
+  // at "Candidate not found" and the comments could never be removed that way. Logged, never raised.
+  if (commentError) {
+    logError("A deleted candidate's comments could not be removed and are left behind", {
+      error: commentError,
+      labels: { candidate_id: id, event: "recruitment_candidate_comments_delete_failed" },
+    });
+  }
 }
 
 // Create-or-attach: dedupes on National ID, else email, else phone.
@@ -2382,6 +2391,10 @@ export async function sendCandidatesToManager(
     const onShelf = chooseFolderForPush({ boards: shelves, requested: requestedFolder });
     if (!onShelf) throw new Error(`${requestedFolder} is not a folder on ${manager.name}'s shelf.`);
   }
+  // The seat each CV is sent for, when the send named no vacancy: only the folder (the workspace), or the area
+  // and the job in words (booking the district manager's interview). See folder-seat.ts.
+  const openSeats = sentForPosition?.vacancyId || shelves.length === 0 ? [] : await openSeatsOrNone(manager.hrId);
+  const positionByCandidate: Record<string, SentForPosition> = {};
   const folderByCandidate: Record<string, string | null> = {};
   const filedIn: Array<{ candidateName: string; folder: string | null }> = [];
   for (const candidate of candidates) {
@@ -2395,6 +2408,8 @@ export async function sendCandidatesToManager(
             requested: requestedFolder,
           });
     folderByCandidate[candidate.id] = folder;
+    const seat = openSeatForFolder({ boards: shelves, candidate, folder, vacancies: openSeats, words: sentForPosition });
+    if (seat) positionByCandidate[candidate.id] = positionOfSeat(seat);
     filedIn.push({
       candidateName: candidate.fullName,
       folder: shelves.length === 0 ? null : (folder ?? OTHER_CVS_FOLDER_LABEL),
@@ -2407,6 +2422,7 @@ export async function sendCandidatesToManager(
     folderByCandidate,
     managerHrId: manager.hrId,
     position: sentForPosition,
+    positionByCandidate,
   });
 
   // Sending IS a decision, so it moves each candidate out of "nobody has looked at this yet" —
@@ -2417,8 +2433,7 @@ export async function sendCandidatesToManager(
   // `hired` is the one status a send does not overwrite. Sending a hired candidate's CV on to
   // another manager is a reference request, not a re-entry into the pipeline, and it must not take
   // the person back out of the hired count.
-  // The note names the position as well as the person when there is one, because "Sent to Ahmed
-  // Mohamed Nagy" is ambiguous where one manager holds five open seats — which is the ordinary case
+  // The note names the position as well as the person when there is one, because "Sent to PD-0006" is ambiguous where one manager holds five open seats — which is the ordinary case
   // here, not the edge one.
   const positionLabel = sentForPosition ? positionFolderLabel(sentForPosition) : "";
   const note = positionLabel ? `Sent to ${manager.name} for ${positionLabel}.` : `Sent to ${manager.name}.`;
@@ -2428,6 +2443,22 @@ export async function sendCandidatesToManager(
   }
 
   return { ...sent, candidateNames: candidates.map((candidate) => candidate.fullName), folders: filedIn };
+}
+
+/**
+ * The open seats a send can be matched to. A failed read is logged and answers none: the seat only labels the
+ * send, so it never stops a CV reaching the manager.
+ */
+async function openSeatsOrNone(managerHrId: string): Promise<VacancyOption[]> {
+  try {
+    return await listOpenVacancyOptions();
+  } catch (error) {
+    logError("Recruitment: the open seats could not be read, so a send was recorded without its seat", {
+      error,
+      labels: { event: "recruitment_send_open_seats_unreadable", managerHrId },
+    });
+    return [];
+  }
 }
 
 /** Loads a specific set of candidates, batched because the id list comes from a multi-select. */

@@ -25,6 +25,10 @@
 // 2026-10-15) — so an area is picked, never counted — and "Download all" gives the all-areas picture
 // plus one per area. The line prints only when "Show the line" is ticked.
 //
+// 🔴 CHOOSING WHERE THE POST GOES IS WHAT PUTS A QR CODE ON IT. Each job, area and place has its own code
+// (advert-code.ts), so the picture on screen already carries the one it downloads with. No place chosen,
+// no code, and the design is exactly the approved one.
+//
 // 🔒 One form design (form-kit), square corners, the shared admin depth tokens, and no horizontal
 // scroll at any width. Every panel wears the dark header band (adminPanelHeaderClassName).
 
@@ -38,6 +42,8 @@ import {
   adminRecessedDepthClassName,
   adminSoftDepthClassName,
 } from "@/components/admin/admin-design-tokens";
+import { JobPostAdvertList } from "@/components/recruitment/job-post-advert-list";
+import { JobPostPlacePicker, type PostPlace } from "@/components/recruitment/job-post-place-picker";
 import { JobPostPublishDialog } from "@/components/recruitment/job-post-publish-dialog";
 import { patchJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { useCspNonce } from "@/components/security/csp-nonce-provider";
@@ -51,16 +57,21 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 import {
+  JOB_POST_ASSET_FILES,
   JOB_POST_HEIGHT,
   JOB_POST_MAX_AREAS,
   JOB_POST_TEMPLATES,
   JOB_POST_WIDTH,
+  jobPostAdvertOf,
+  jobPostFileStem,
   jobPostForArea,
   renderJobPostHtml,
   type JobPostAssets,
   type JobPostLine,
+  type JobPostPlaces,
   type JobPostTemplateKey,
 } from "@/lib/recruitment/job-posts/templates";
 import { layerEdits, readPictureEdit, writeBack, type PictureEdit } from "@/lib/recruitment/job-posts/picture-edit";
@@ -72,11 +83,17 @@ import {
   type JobPostTitle,
   type JobPostTitleDraft,
 } from "@/lib/recruitment/job-posts/titles";
+import { askConfirm } from "@/components/ui/ask";
+import { WrappingInput } from "@/components/ui/wrapping-input";
 
 type Props = {
   initialTitles: JobPostTitle[];
   areaGroups: Array<{ label: string; areas: string[] }>;
+  /** The governorates of every area and region in the list, for the Location a post prints. */
+  places: Record<"area" | "region", JobPostPlaces>;
   lines: string[];
+  /** Where a post can be put up. Null when the list could not be read. */
+  postPlaces: PostPlace[] | null;
   apply: { whatsapp: string; careers: string };
   canPublish: boolean;
 };
@@ -276,7 +293,7 @@ function LinesEditor({
   return (
     <section className={panelClassName}>
       <PanelHeader aside={`${filled} of ${JOB_POST_MAX_LINES} lines`} step={step} title={label} />
-      <div className="space-y-3 p-4">
+      <div className="@container space-y-3 p-4">
         <p className="text-xs leading-relaxed text-slate-500">
           Each line has a bold opening and the rest in plain type, the way every approved post reads. The words are saved with the job title.
         </p>
@@ -287,22 +304,22 @@ function LinesEditor({
               <span aria-hidden className="flex h-10 w-7 items-center justify-center bg-slate-100 text-xs font-black text-slate-500">
                 {String(index + 1).padStart(2, "0")}
               </span>
-              <input
+              <WrappingInput
                 aria-invalid={missingLead}
                 aria-label={`${label} line ${index + 1}, bold part`}
-                className={cn(phxFieldClassName, missingLead && phxFieldInvalidClassName)}
+                className={missingLead ? phxFieldInvalidClassName : undefined}
                 onChange={(event) => set(index, { lead: event.target.value })}
                 placeholder="Bold part"
                 value={line.lead}
               />
-              <input
+              <WrappingInput
                 aria-label={`${label} line ${index + 1}, the rest`}
-                className={cn(phxFieldClassName, "col-start-2 sm:col-start-auto")}
+                className="col-start-2 @min-[640px]:col-start-auto"
                 onChange={(event) => set(index, { rest: event.target.value })}
                 placeholder="The rest of the line"
                 value={line.rest}
               />
-              <div className="col-start-2 flex gap-1 sm:col-start-auto">
+              <div className="col-start-2 flex gap-1 @min-[640px]:col-start-auto">
                 <button aria-label="Move up" className={phxButtonGhostClassName} disabled={index === 0} onClick={() => move(index, -1)} type="button">
                   <ArrowUp aria-hidden className="h-4 w-4" />
                 </button>
@@ -340,7 +357,7 @@ function LinesEditor({
   );
 }
 
-export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPublish }: Props) {
+export function JobPostBuilder({ initialTitles, areaGroups, places, lines, postPlaces, apply, canPublish }: Props) {
   const [titles, setTitles] = useState(initialTitles);
   const [selectedId, setSelectedId] = useState<string>(initialTitles[0]?.id ?? NEW);
   const [draft, setDraft] = useState<JobPostTitleDraft>(initialTitles[0] ? draftOf(initialTitles[0]) : emptyDraft());
@@ -354,6 +371,9 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
   const [areaFilter, setAreaFilter] = useState("");
   const [showLine, setShowLine] = useState(false);
   const [line, setLine] = useState(lines[0] ?? "");
+  const [postedIn, setPostedIn] = useState("");
+  // Moves each time a post leaves with a code, so the list below reads itself again.
+  const [advertsMade, setAdvertsMade] = useState(0);
   const [template, setTemplate] = useState<JobPostTemplateKey>("executive");
   const [pickedArea, setPickedArea] = useState<string | null>(null);
   const [assets, setAssets] = useState<JobPostAssets | null>(null);
@@ -375,15 +395,8 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
 
   useEffect(() => {
     let live = true;
-    Promise.all([
-      toDataUri("/fonts/montserrat-regular.ttf"),
-      toDataUri("/fonts/montserrat-bold.ttf"),
-      toDataUri("/brand/sato-pharma-logo-on-light.png"),
-      toDataUri("/brand/sato-pharma-logo-on-navy-reverse.svg"),
-      toDataUri("/brand/sato-pharma-logo-on-blue.svg"),
-      toDataUri("/brand/sato-pharma-arabic-on-light.png"),
-    ])
-      .then(([fontRegular, fontBold, logo, logoOnDark, logoOnBlue, arabic]) => live && setAssets({ fontBold, fontRegular, logo, logoOnDark, logoOnBlue, arabic }))
+    Promise.all(Object.entries(JOB_POST_ASSET_FILES).map(async ([key, file]) => [key, await toDataUri(`/${file.path}`)]))
+      .then((loaded) => live && setAssets(Object.fromEntries(loaded) as JobPostAssets))
       .catch(() => live && setError("The preview could not load its fonts. Downloads still work."));
     return () => {
       live = false;
@@ -421,9 +434,9 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
     setNotice(`Ready: the saved wording for “${found.title}” is loaded.`);
   };
 
-  const pick = (id: string) => {
+  const pick = async (id: string) => {
     if (id === selectedId) return;
-    if (dirty && !window.confirm("Your changes to this title are not saved. Leave them?")) return;
+    if (dirty && !(await askConfirm("Your changes to this title are not saved. Leave them?", { title: "Unsaved changes", confirmLabel: "Leave them", tone: "danger", cancelLabel: "Keep editing" }))) return;
     const found = titles.find((t) => t.id === id);
     if (found) {
       load(found);
@@ -464,14 +477,14 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
 
   /** The post as the picture shows it, for a given draft and set of typed edits. */
   const contentOf = (forDraft: JobPostTitleDraft, forEdits: Record<string, string>) => {
-    const made = contentFromDraft(cleaned(forDraft), { areaNoun: areaScope, areas, edits: forEdits, line: postLine }, apply);
+    const made = contentFromDraft(cleaned(forDraft), { areaNoun: areaScope, areas, edits: forEdits, line: postLine, places: places[areaScope], postedIn }, apply);
     return variant ? jobPostForArea(made, variant) : made;
   };
   const content = useMemo(
-    () => contentFromDraft(saveDraft, { areaNoun: areaScope, areas, edits, line: postLine }, apply),
+    () => contentFromDraft(saveDraft, { areaNoun: areaScope, areas, edits, line: postLine, places: places[areaScope], postedIn }, apply),
     // saveDraft is rebuilt every render; the draft it comes from is the real dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [draft, areas, areaScope, edits, postLine, apply],
+    [draft, areas, areaScope, edits, postLine, places, postedIn, apply],
   );
   const shown = useSettled(variant ? jobPostForArea(content, variant) : content, 250);
   // The design thumbnails show the post's words but never its typed-over labels: a thumbnail is a look.
@@ -480,6 +493,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
     return plain;
   }, [content]);
   const thumbs = useSettled(thumbContent, 900);
+  const advert = jobPostAdvertOf(shown);
 
   const mainHtml = useMemo(() => (assets ? renderJobPostHtml(shown, template, assets, { editable: true }) : ""), [assets, shown, template]);
   const thumbHtml = useMemo(
@@ -538,7 +552,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
       setDirty(false);
       setNotice(`Saved “${saved.title}”. Its wording is ready next time you choose it.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The title could not be saved.");
+      setError(saveFailureMessage(err, "The title could not be saved."));
     } finally {
       setBusy(null);
     }
@@ -553,7 +567,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
     setError(null);
     try {
       const res = await fetch("/api/recruitment/job-posts/render", {
-        body: JSON.stringify({ area: format === "zip" ? null : variant, areaNoun: areaScope, areas, edits, format, line: postLine, template, title: saveDraft }),
+        body: JSON.stringify({ area: format === "zip" ? null : variant, areaNoun: areaScope, areas, edits, format, line: postLine, postedIn: postedIn || null, template, title: saveDraft }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
@@ -571,8 +585,9 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
       anchor.click();
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      if (postedIn) setAdvertsMade((count) => count + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The post could not be drawn.");
+      setError(readFailureMessage(err, "The post could not be drawn."));
     } finally {
       setBusy(null);
     }
@@ -596,6 +611,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
   const savedTitle = titles.find((title) => title.id === selectedId) ?? null;
 
   return (
+    <div className="space-y-5">
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       {publishing && savedTitle ? (
         <JobPostPublishDialog
@@ -606,7 +622,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
           line={postLine}
           onArabicSaved={(arabic) => setTitles((current) => current.map((title) => (title.id === savedTitle.id ? { ...title, ...arabic } : title)))}
           onClose={() => setPublishing(false)}
-          regionOf={(area) => areaGroups.find((group) => group.areas.includes(area))?.label ?? null}
+          places={places[areaScope]}
           saved={savedTitle}
           template={template}
         />
@@ -723,8 +739,7 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
                 label={selectedId === NEW ? "New job title" : "Title printed on the post"}
                 required
               >
-                <input
-                  className={phxFieldClassName}
+                <WrappingInput
                   id="job-post-title"
                   onChange={(e) => typeTitleName(e.target.value)}
                   value={draft.title}
@@ -745,22 +760,20 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
                 </datalist>
               </FormField>
               <FormField htmlFor="job-post-reports" label="Reports to">
-                <input
-                  className={phxFieldClassName}
+                <WrappingInput
                   id="job-post-reports"
                   onChange={(e) => edit({ reportsTo: e.target.value || null })}
                   value={draft.reportsTo ?? ""}
                 />
               </FormField>
               <FormField htmlFor="job-post-employment" label="Employment">
-                <input className={phxFieldClassName} id="job-post-employment" onChange={(e) => edit({ employment: e.target.value })} value={draft.employment} />
+                <WrappingInput id="job-post-employment" onChange={(e) => edit({ employment: e.target.value })} value={draft.employment} />
               </FormField>
-              <FormField hint="Shown when the post names no area." htmlFor="job-post-location" label="Location">
-                <input className={phxFieldClassName} id="job-post-location" onChange={(e) => edit({ location: e.target.value })} value={draft.location} />
+              <FormField hint="Printed when the post names no area. With an area, the post prints its governorate." htmlFor="job-post-location" label="Location">
+                <WrappingInput id="job-post-location" onChange={(e) => edit({ location: e.target.value })} value={draft.location} />
               </FormField>
               <FormField hint="The word after “choose” on the WhatsApp line. Empty uses the job title." htmlFor="job-post-menu" label="WhatsApp choice">
-                <input
-                  className={phxFieldClassName}
+                <WrappingInput
                   id="job-post-menu"
                   onChange={(e) => edit({ menuName: e.target.value || null })}
                   value={draft.menuName ?? ""}
@@ -782,16 +795,27 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
 
         <section className={panelClassName}>
           <PanelHeader aside={templateName?.name} step={2} title="Design" />
-          <div className="grid grid-cols-3 gap-2 p-3 sm:grid-cols-6">
+          <div className="grid grid-cols-3 gap-2 p-3 sm:grid-cols-5">
             {JOB_POST_TEMPLATES.map((t, index) => (
-              <CheckTile checked={template === t.key} key={t.key} name="job-post-template" onChange={() => setTemplate(t.key)} type="radio">
-                <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+              // The circle sits on the picture's corner, so the picture and the name have the tile's whole width:
+              // beside them it left 49 px on a phone, and "Calligraphy" ran out of its tile.
+              <CheckTile
+                checked={template === t.key}
+                className="relative flex-col items-stretch gap-1.5 p-2 [&>input]:absolute [&>input]:left-3 [&>input]:top-3 [&>input]:z-10 [&>input]:bg-white"
+                key={t.key}
+                name="job-post-template"
+                onChange={() => setTemplate(t.key)}
+                type="radio"
+              >
+                <span className="block min-w-0">
                   {thumbHtml[index] ? (
                     <PostFrame html={thumbHtml[index]!} label={`${t.name} design`} onFit={(fit) => setFits((current) => ({ ...current, [t.key]: fit }))} />
                   ) : (
                     <span className="block aspect-[4/5] animate-pulse bg-slate-100" />
                   )}
-                  <span className="text-xs font-bold leading-tight text-slate-800 sm:text-[10px]">{t.name}</span>
+                </span>
+                <span className="min-w-0 break-words text-xs font-bold leading-tight text-slate-800">{t.name}</span>
+                <span className="min-w-0">
                   <FitBadge fit={fits[t.key]} />
                 </span>
               </CheckTile>
@@ -932,7 +956,24 @@ export function JobPostBuilder({ initialTitles, areaGroups, lines, apply, canPub
             ) : null}
           </div>
         </section>
+
+        <section className={panelClassName}>
+          <PanelHeader aside={advert ? "QR code on this post" : "Optional"} step={6} title="Where you will post it" />
+          <JobPostPlacePicker
+            advert={advert}
+            canPublish={canPublish}
+            fileStem={jobPostFileStem(shown, variant ?? (areas.length === 1 ? areas[0] : null))}
+            onChange={setPostedIn}
+            onMade={() => setAdvertsMade((count) => count + 1)}
+            places={postPlaces}
+            request={{ area: variant, areaNoun: areaScope, areas, line: postLine, postedIn, title: saveDraft.title }}
+            value={postedIn}
+          />
+        </section>
       </div>
+    </div>
+    {/* Outside the two columns: the picture stays pinned to the end of whatever holds it, and would lie over this. */}
+    <JobPostAdvertList made={advertsMade} />
     </div>
   );
 }

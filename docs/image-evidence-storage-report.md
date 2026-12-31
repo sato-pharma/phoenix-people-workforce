@@ -29,7 +29,7 @@ are split by business module:
 | Medical rep ticket attachments | Supabase Storage bucket `outstation-evidence` | `public.outstation_expense_requests.ticket_attachment_paths` | 1 `tickets/` object |
 | Marketing finance proof/invoices | Supabase Storage bucket `marketing-finance-evidence` | `public.marketing_request_finance_requirements.*_storage_path` | Bucket exists, 0 files |
 | Marketing customer/pharmacy live photos | Currently metadata only | `public.marketing_customers.evidence_photo_name`, `public.marketing_pharmacies.evidence_photo_name` | 0 rows in live DB |
-| Employee profile photos | Local app assets under `public/images/hr` | Hard-coded map in `src/lib/employees/profile-images.ts` | Local files, not Supabase |
+| Employee profile photos | Supabase Storage bucket `employee-photos` (private): uploads, and under `company/` the photos HR held before uploads | `public.employees.photo_path`, else the key list in `src/lib/employees/profile-images.ts` | Moved to storage 31 Dec 2026 |
 
 Important gap: `public.marketing_evidence_files` exists and defaults to bucket
 `marketing-evidence`, but the migration does not create a `marketing-evidence`
@@ -195,12 +195,12 @@ Current status:
 
 Storage:
 
-- Local static files: `public/images/hr`
-- URL map: `src/lib/employees/profile-images.ts`
+- Private bucket `employee-photos`, under `company/`
+- Key list: `src/lib/employees/profile-images.ts`, answered by `/api/staff-photos/[key]` to a signed-in person
 
 Current status:
 
-- These are bundled app assets, not Supabase Storage objects.
+- Moved out of the app's own files on 31 Dec 2026.
 - They are shown in the employee identity card by HR ID mapping.
 
 ## Recommended Fix

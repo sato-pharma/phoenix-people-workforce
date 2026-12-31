@@ -234,7 +234,7 @@ export async function runAttendanceDigestRulesTests() {
     assert.match(check, /carriedOverDebtDays: snapshot\.carriedOverDebtDays/, "the completeness check must be given the carried debt");
     const vacation = readFileSync("src/lib/vacation/service.ts", "utf8");
     assert.match(vacation, /if \(input\.failClosed\) throw error;/, "balanceSettledDaysInPeriod must throw when asked to fail closed");
-    const debtWalk = vacation.slice(vacation.indexOf("async function getDeferredDebtFromPreviousPeriods"), vacation.indexOf("export async function calculatePaymentForRequest"));
+    const debtWalk = vacation.slice(vacation.indexOf("async function getCarriedDaysFromPreviousPeriods"), vacation.indexOf("export async function calculatePaymentForRequest"));
     assert.match(debtWalk, /failClosedLedgerRead: input\.failClosedLedgerRead/, "the carried-debt walk must pass fail-closed down to every earlier period");
   }
 

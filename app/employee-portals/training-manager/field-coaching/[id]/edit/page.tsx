@@ -53,7 +53,7 @@ export default async function TrainingManagerEditCoachingReportPage({ params }: 
   if (!access.hrId) {
     return (
       <EmployeePortalEmptyState
-        message="This Training Manager account needs a linked HR_ID before coaching drafts can be edited."
+        message="This Training Manager account needs a linked HR ID before coaching drafts can be edited."
         title="Training Manager Profile Unlinked"
       />
     );

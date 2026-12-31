@@ -24,9 +24,13 @@
  * Overture (20 placed, 11 of them right). A shop nothing settles is simply not offered, and none is ever given
  * the middle of its street or its district.
  *
- * 🔴 THIS IS NOT THE POINT DIRECT ORDERS AND MARKETING VALIDATE ON. That one is `distributor-address-pin.ts`,
- * whose rule is stricter (two separate answers must agree), and whose table is another. A point here only puts
- * a pharmacy on a list a rep chooses from; it validates no venue and it is copied onto no record.
+ * 🔴 DIRECT ORDERS NEVER ASKS FOR THIS POINT, AND MARKETING ASKS FOR IT LAST. The point both validate on is
+ * `distributor-address-pin.ts`, whose rule is stricter (two separate answers must agree), and whose table is
+ * another. Until 24 Dec 2026 a point here validated no venue; that day the owner said of the pharmacies Customer
+ * potential recommends: "if the location of the ph is here and the code then its validated no need to validate it
+ * again". So a Marketing pharmacy nobody placed takes it (`pharmacy-location-on-file.ts`), marked as a copy, and the
+ * copy is moved or removed with it before Google's 30 days are up (`refreshDistributorShopLocations`). It stops there:
+ * a pharmacy placed by it is not carried into Direct Orders until somebody stands at it (`direct-order-venue-sync.ts`).
  *
  * Google lets an app keep a place id for good and its point for 30 days, so a point is read again by its
  * place id (`SHOP_POINT_REFRESH_DAYS`), and Google's name for a shop is compared and never kept. Pure: the
@@ -39,7 +43,7 @@ import { PHARMACY_CODE_LINK_FAMILY, pharmacyCodeKey, type PharmacyCodeDistributo
 import { listingNamesPharmacy, MAX_MATCH_FROM_BRICK_KM, placeKind } from "@/lib/sales/territory/pharmacy-place-match";
 import { SHEET_NAME_MARKS } from "@/lib/sales/territory/pharmacy-directions";
 import { sheetRowCanBePinned, type SheetPharmacy } from "@/lib/venues/distributor-address-pin";
-import { SHOP_BOOK_CODES, type ShopBook } from "@/lib/venues/shop-books";
+import { ownerSaidOneShop, SHOP_BOOK_CODES, type ShopBook } from "@/lib/venues/shop-books";
 
 export { EVERY_LINES_NAMED_SHOPS, OTHER_SHOP_BOOKS, OWNER_ONE_SHOP_CODES, ownerSaidOneShop, SHOP_BOOK_CODES, SHOP_BOOK_NAME, isEveryLinesBook, isOfferedToEveryLine, isShopBook, linksAnyDistributor, shopBookOf, type OtherShopBook, type ShopBook } from "@/lib/venues/shop-books";
 
@@ -111,7 +115,7 @@ function pharmacyCalled(name: string): string {
  * another name, none placed, and no Damanhour doctor offered a sheet pharmacy (owner, 18 Dec 2026: "Fix Damanhour
  * first"). Never a rule over every brick whose name holds a town's: that sends دار السلام -سوهاج to Cairo.
  *
- * Two villages a brick's one town centre is too far from (owner, 22 Dec 2026, Ahmed Abd-Elnaim's Minia 2 sheet: "find
+ * Two villages a brick's one town centre is too far from (owner, 22 Dec 2026, AI-0026's Minia 2 sheet: "find
  * a Google pin since they have codes"): البدرمان stands 11.3 km from the دير مواس centre and الروضة 7 km from the ملوى
  * one, so every shop of both was refused as far from its brick and two doctors there were offered none. Each village's
  * centre is its OpenStreetMap place point; a shop that names no village keeps its brick's centre.
@@ -125,6 +129,15 @@ function pharmacyCalled(name: string): string {
  * school stand 140 m and 70 m from the shop. Yellow Pages lists none of these village shops. New Damietta takes a
  * narrow pattern, because "الجديد" alone is old Damietta's new bridge; a shop whose name alone says دمياط الجديدة
  * stands in one of its districts.
+ *
+ * Six more (owner, 24 Dec 2026: every PM customer has a pharmacy within 500 m). Ten sheet shops were read off Google
+ * Maps under their own name in the town their address names, 5.1 to 30.9 km from their brick's one centre: سنهور القبلية
+ * in سنورس; the town of الرياض, both in its own brick, whose centre stands in the markaz 5 km north, and in دسوق, where
+ * Ibn Sina filed some of its shops; حدائق الأهرام in الهرم; صفط تراب in المحله الكبرى; and بني محمديات again, because
+ * Ibn Sina files some of its shops in the city of أسيوط. سنهور and حدائق الأهرام stand at their OpenStreetMap place
+ * points. OpenStreetMap has none for الرياض or صفط تراب, so each stands at the middle of its own pharmacies there (four
+ * and two, within 700 m). In its own brick الرياض takes the words of the town's streets and quarters: nearly every
+ * village shop of the markaz writes الرياض too, and keeps the brick's centre.
  */
 const TOWNS_OF_ONE_BRICK: Readonly<Record<string, ReadonlyArray<{ town: string; named: RegExp; centre: { latitude: number; longitude: number } }>>> = {
   "B182-1": [
@@ -139,7 +152,15 @@ const TOWNS_OF_ONE_BRICK: Readonly<Record<string, ReadonlyArray<{ town: string; 
   "B161-M1": [{ town: "بني محمديات", named: /بن[ىي] ?محمد/, centre: { latitude: 27.28152, longitude: 31.07689 } }],
   "B191-2": [{ town: "إبشنا", named: /[اإأ]بشنا/, centre: { latitude: 29.145, longitude: 31.05008 } }],
   "B155-1": [{ town: "كوم الفرج", named: /كوم ?الفرج/, centre: { latitude: 30.97778, longitude: 30.05278 } }],
-  "B192-1": [{ town: "منية شنتنا عياش", named: /شنتنا/, centre: { latitude: 30.93042, longitude: 31.13342 } }],
+  "B192-1": [
+    { town: "منية شنتنا عياش", named: /شنتنا/, centre: { latitude: 30.93042, longitude: 31.13342 } },
+    { town: "صفط تراب", named: /صفط ?تراب/, centre: { latitude: 30.8958, longitude: 31.11775 } },
+  ],
+  "B125-10": [{ town: "سنهور", named: /سنهور/, centre: { latitude: 29.4100107, longitude: 30.7614382 } }],
+  "B200-1": [{ town: "الرياض", named: /^الرياض|يوليو|ش البحر|الشراقو/, centre: { latitude: 31.24194, longitude: 30.94435 } }],
+  "B199-8": [{ town: "الرياض", named: /الرياض/, centre: { latitude: 31.24194, longitude: 30.94435 } }],
+  "B195-7": [{ town: "حدائق الأهرام", named: /(?:حدائق|حدايق|(?:^|[\s/])ح) ?ال[اأ]هرا/, centre: { latitude: 29.9693117, longitude: 31.1011113 } }],
+  "B181-1": [{ town: "بني محمديات", named: /بن[ىي] ?محمد/, centre: { latitude: 27.28152, longitude: 31.07689 } }],
 };
 
 /** The shop as it is searched: from the one town of its brick its address (else its name) names, else from the brick. */
@@ -256,4 +277,15 @@ export function sheetAddressesAgree(addresses: readonly string[]): boolean {
   const shortest = shortestOf(lists);
   if (shortest.length === 0) return false;
   return lists.every((words) => shortest.every((word) => words.includes(word)));
+}
+
+/**
+ * Each book's codes at one place are one shop: one code, one name at one address (`sheetNamesAgree`, `sheetAddressesAgree`),
+ * or codes the owner said are one shop (`ownerSaidOneShop`).
+ */
+export function eachBookIsOneShop(rows: ReadonlyArray<{ address: string; book: ShopBook; code: string; name: string }>): boolean {
+  return [...new Set(rows.map((row) => row.book))].every((book) => {
+    const codes = rows.filter((row) => row.book === book);
+    return codes.length < 2 || ownerSaidOneShop(book, codes.map((row) => row.code)) || (sheetNamesAgree(codes.map((row) => row.name)) && sheetAddressesAgree(codes.map((row) => row.address)));
+  });
 }

@@ -15,6 +15,8 @@ import type {
   SpotlightWindowKind,
 } from "@/lib/spotlight/types";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -149,11 +151,11 @@ export function SpotlightWorkspace({ canExport, facets, windowsByLines }: Props)
         body: JSON.stringify(selection),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error ?? "Spotlight failed to load.");
+      if (!response.ok) throw new Error(replyMessage(payload, "Spotlight failed to load."));
       setResult(payload.result as SpotlightResult);
     } catch (caught) {
       setResult(null);
-      setError(caught instanceof Error ? caught.message : "Spotlight failed to load.");
+      setError(readFailureMessage(caught, "Spotlight failed to load."));
     } finally {
       setBusy(null);
     }
@@ -170,7 +172,7 @@ export function SpotlightWorkspace({ canExport, facets, windowsByLines }: Props)
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error ?? "Spotlight export failed.");
+        throw new Error(replyMessage(payload, "Spotlight export failed."));
       }
       // The filename the server chose travels in Content-Disposition; falling back to a fixed name
       // is better than inventing one that disagrees with the sheet's own headline.
@@ -186,7 +188,7 @@ export function SpotlightWorkspace({ canExport, facets, windowsByLines }: Props)
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Spotlight export failed.");
+      setError(readFailureMessage(caught, "Spotlight export failed."));
     } finally {
       setBusy(null);
     }
@@ -401,7 +403,7 @@ export function SpotlightWorkspace({ canExport, facets, windowsByLines }: Props)
 
       <section className={`${CARD} mt-4`}>
         <h2 className="mb-3 text-[13px] font-bold text-slate-900">Specific people</h2>
-        <input className={`${FIELD} mb-3`} onChange={(event) => setPeopleQuery(event.target.value)} placeholder="Search a name, a role or a territory" value={peopleQuery} />
+        <input className={`${FIELD} mb-3`} onChange={(event) => setPeopleQuery(event.target.value)} placeholder="A name, a role or a territory" value={peopleQuery} />
         <div className="grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">
           {visiblePeople.map((person) => (
             <label className="flex items-start gap-2 text-[13px] text-slate-800" key={person.hrId}>

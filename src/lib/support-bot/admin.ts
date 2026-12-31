@@ -263,7 +263,7 @@ export type SupportReplyResult = { delivered: boolean; error: string | null; unr
 
 /**
  * Sends the owner's own words to the person, under his name, and keeps them on the thread — or, while he
- * is away, the stand-in's words under THE STAND-IN'S name ("on behalf of Omar Gawish"). A message Telegram
+ * is away, the stand-in's words under THE STAND-IN'S name ("on behalf of the owner"). A message Telegram
  * refused is still kept — marked not delivered — so the thread never claims a reply the person did not
  * get. Only a ticket that is with the owner can be answered: one the bot is still helping with is
  * read-only, and a closed one is finished ("write to me again" opens a new ticket). A sent reply clears
@@ -431,7 +431,7 @@ const oneLine = (value: string | null | undefined): string => String(value ?? ""
  * reached the person, and the question it answered — the person's own last words before that reply.
  * Pure, so the choice is tested without a database. Null when there is no delivered reply of his to save.
  *
- * A stand-in's reply is never offered: a saved answer is sent to other employees as "Omar Gawish answered
+ * A stand-in's reply is never offered: a saved answer is sent to other employees as "the owner answered
  * this question before", so it has to be his.
  *
  * 🔴 THE QUESTION IS ONLY EVER THE PERSON'S OWN TYPED WORDS. When there are none before the reply (they

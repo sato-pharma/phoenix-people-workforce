@@ -49,7 +49,9 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 type DeviceFact = { label: string; value: string };
 type DeviceDetail = { deviceNumber: string; headline: DeviceFact[]; sections: Array<{ title: string; facts: DeviceFact[] }> };
@@ -76,10 +78,6 @@ function FactList({ facts }: { facts: DeviceFact[] }) {
       ))}
     </dl>
   );
-}
-
-function failureText(caught: unknown, fallback: string): string {
-  return caught instanceof Error && caught.message ? caught.message : fallback;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -157,7 +155,7 @@ function ActionsPanel({ deviceNumber, tabletName }: { deviceNumber: string; tabl
         ...own,
         armed: null,
         busy: null,
-        failure: failureText(caught, "Could not take that action on the tablet."),
+        failure: saveFailureMessage(caught, "Could not take that action on the tablet."),
         notice: null,
       });
     }
@@ -192,7 +190,7 @@ function ActionsPanel({ deviceNumber, tabletName }: { deviceNumber: string; tabl
                     placeholder="This tablet belongs to Sato Pharma. Please call 0100 000 0000 to return it."
                     value={own.words[action.id] ?? ""}
                   />
-                  <span className="mt-0.5 block text-[10px] font-semibold text-slate-400">
+                  <span className="mt-0.5 block text-[10px] font-semibold text-slate-500">
                     {(own.words[action.id] ?? "").length} of {MESSAGE_LIMIT} characters. Longer than that and it
                     runs off a small tablet&rsquo;s screen.
                   </span>
@@ -273,7 +271,7 @@ function fixWhen(fix: LocationFix): string {
   return cairoDateTime(fix.recordedAt);
 }
 
-const SOURCE_CHIP = "border border-slate-300 px-1 text-[8px] font-black uppercase tracking-[0.12em] text-slate-500";
+const SOURCE_CHIP = "border border-slate-300 px-1 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500";
 
 /**
  * What each row's source is called on screen. 🔴 EVERY ROW SAYS WHERE IT CAME FROM, because the four
@@ -307,7 +305,7 @@ function MovementsPanel({ deviceNumber }: { deviceNumber: string }) {
       setSwitchResult({ message: result.message, ok: true });
       setRound((current) => current + 1);
     } catch (caught) {
-      setSwitchResult({ message: caught instanceof Error ? caught.message : "Could not switch movement history on.", ok: false });
+      setSwitchResult({ message: saveFailureMessage(caught, "Could not switch movement history on."), ok: false });
     } finally {
       setSwitching(false);
     }
@@ -360,7 +358,7 @@ function MovementsPanel({ deviceNumber }: { deviceNumber: string }) {
                     {fixWhen(fix)}
                   </span>
                   <a
-                    className="inline-flex items-center gap-1 break-all text-[11px] font-semibold text-slate-600 underline"
+                    className="inline-flex items-center gap-1 [overflow-wrap:anywhere] text-[11px] font-semibold text-slate-600 underline"
                     href={`https://www.google.com/maps?q=${fix.latitude},${fix.longitude}`}
                     rel="noreferrer"
                     target="_blank"
@@ -456,7 +454,7 @@ function FilesPanel({ deviceNumber, tabletName }: { deviceNumber: string; tablet
       });
       setState({ ...own, armed: null, busy: null, failure: null, notice: result.message, round: own.round + 1 });
     } catch (caught: unknown) {
-      setState({ ...own, armed: null, busy: null, failure: failureText(caught, "Could not take that file off the rules."), notice: null });
+      setState({ ...own, armed: null, busy: null, failure: saveFailureMessage(caught, "Could not take that file off the rules."), notice: null });
     }
   }
 
@@ -482,7 +480,7 @@ function FilesPanel({ deviceNumber, tabletName }: { deviceNumber: string; tablet
         uploading: false,
       });
     } catch (caught: unknown) {
-      setState({ ...own, failure: failureText(caught, "Could not send that file to the tablets."), notice: null, uploading: false });
+      setState({ ...own, failure: saveFailureMessage(caught, "Could not send that file to the tablets."), notice: null, uploading: false });
     }
   }
 
@@ -505,7 +503,7 @@ function FilesPanel({ deviceNumber, tabletName }: { deviceNumber: string; tablet
           "separate from the pushed files listed above.",
       });
     } catch (caught: unknown) {
-      setState({ ...own, busy: null, failure: failureText(caught, "Could not open a session with this tablet."), notice: null });
+      setState({ ...own, busy: null, failure: saveFailureMessage(caught, "Could not open a session with this tablet."), notice: null });
     }
   }
 
@@ -525,15 +523,15 @@ function FilesPanel({ deviceNumber, tabletName }: { deviceNumber: string; tablet
                 <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1" key={`${file.fileId ?? file.name}`}>
                   {file.url ? (
                     <a
-                      className="break-all text-[11px] font-bold text-slate-900 underline"
+                      className="[overflow-wrap:anywhere] text-[11px] font-bold text-slate-900 underline"
                       href={file.url}
                       rel="noreferrer"
                       target="_blank"
                     >
-                      {file.name}
+                      <BreakableCode value={file.name} />
                     </a>
                   ) : (
-                    <span className="break-all text-[11px] font-bold text-slate-900">{file.name}</span>
+                    <span className="[overflow-wrap:anywhere] text-[11px] font-bold text-slate-900"><BreakableCode value={file.name} /></span>
                   )}
                   {file.description ? (
                     <span className="break-words text-[11px] font-semibold text-slate-500">{file.description}</span>
@@ -701,7 +699,7 @@ function RecordingsPanel({ deviceNumber }: { deviceNumber: string }) {
       });
       setState({ ...own, busy: false, failure: null, notice: result.message, round: own.round + 1 });
     } catch (caught: unknown) {
-      setState({ ...own, busy: false, failure: failureText(caught, "Could not start a recording on this tablet."), notice: null });
+      setState({ ...own, busy: false, failure: saveFailureMessage(caught, "Could not start a recording on this tablet."), notice: null });
     }
   }
 
@@ -764,7 +762,7 @@ function RecordingsPanel({ deviceNumber }: { deviceNumber: string }) {
                 <li className="space-y-1 border-t border-slate-100 pt-2" key={recording.id}>
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <span className="text-[11px] font-bold text-slate-900">{cairoDateTime(recording.requestedAt)}</span>
-                    <span className="text-[9px] font-bold uppercase tracking-wide text-slate-600">
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-slate-600">
                       {recordingStatusLabel(recording.status)}
                     </span>
                     <span className="break-words text-[10px] font-semibold text-slate-500">
@@ -835,7 +833,7 @@ function WipePanel({ deviceNumber, tabletName }: { deviceNumber: string; tabletN
         ...own,
         armed: false,
         busy: false,
-        failure: failureText(caught, "Could not erase the company's data from that tablet."),
+        failure: saveFailureMessage(caught, "Could not erase the company's data from that tablet."),
         notice: null,
       });
     }
@@ -938,7 +936,7 @@ function AppsPanel({ deviceNumber }: { deviceNumber: string }) {
         ...own,
         armed: null,
         busy: null,
-        failure: failureText(caught, "Could not remove that app."),
+        failure: saveFailureMessage(caught, "Could not remove that app."),
         notice: null,
       });
     }
@@ -964,13 +962,13 @@ function AppsPanel({ deviceNumber }: { deviceNumber: string }) {
                   <span className="break-words text-[11px] font-semibold text-slate-500">{app.version}</span>
                 ) : null}
                 {app.isRemoteScreenApp ? (
-                  <span className="border border-emerald-600 px-1 text-[8px] font-black uppercase tracking-[0.12em] text-emerald-800">
+                  <span className="border border-emerald-600 px-1 text-[10px] font-black uppercase tracking-[0.08em] text-emerald-800">
                     Screen sharing
                   </span>
                 ) : null}
                 {app.isManagementApp ? (
                   <span
-                    className="border border-slate-300 px-1 text-[8px] font-black uppercase tracking-[0.12em] text-slate-500"
+                    className="border border-slate-300 px-1 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500"
                     title="This is the app that manages the tablet. Removing it would cut the tablet off from the company server for good."
                   >
                     Manages this tablet
@@ -1059,7 +1057,7 @@ function RemoteScreenIdPanel({
       setState({
         ...own,
         busy: false,
-        failure: failureText(caught, "Could not record the tablet's remote screen ID."),
+        failure: saveFailureMessage(caught, "Could not record the tablet's remote screen ID."),
         notice: null,
       });
     }
@@ -1183,7 +1181,7 @@ function CustodyPanel(props: CustodyProps) {
       setState({ deviceNumber, ...NO_CUSTODY_PENDING, notice: "Done." });
       props.onChanged?.();
     } catch (caught: unknown) {
-      setState({ ...own, armedRevoke: false, busy: false, failure: failureText(caught, fallback) });
+      setState({ ...own, armedRevoke: false, busy: false, failure: saveFailureMessage(caught, fallback) });
     }
   }
 

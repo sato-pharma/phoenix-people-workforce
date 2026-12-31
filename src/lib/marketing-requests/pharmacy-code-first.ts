@@ -4,7 +4,7 @@
  * The rep starts a new pharmacy with its distributor and code. Two answers come back from that code
  * alone, before he types anything else:
  *  - a venue ALREADY ON FILE that holds the code, offered as "Use this pharmacy", which attaches it
- *    instead of capturing the shop a second time (the copy behind Dr Othman El Shewehy's four
+ *    instead of capturing the shop a second time (the copy behind Dr Osman El Sherify's four
  *    duplicated Damietta pharmacies, 25 Nov 2026);
  *  - the distributor's own record of the code (the reference suggestions), whose shop name fills
  *    the name box when he has not typed one.

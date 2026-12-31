@@ -7,6 +7,7 @@ import {
 import { parseAiJson } from "@/lib/ai/parse-ai-json";
 import { throwIfError } from "@/lib/phoenix-crm/server/db";
 import { downloadIssuedPlacePhoto, downloadPhoto } from "@/lib/phoenix-crm/server/photos";
+import { fixDaysFromSign } from "@/lib/phoenix-crm/server/sign-timings";
 import {
   boardReadingThatNamesHim,
   chooseSignToReadAgain,
@@ -24,6 +25,7 @@ import {
   signboardReadsCustomerName,
   signboardUnjudged as unjudged,
   signNamesCustomerOnSign,
+  signboardWaitsOnANote,
   stampBandFraction,
   type PhoenixCrmSign,
   type PhoenixCrmSignboardCheck,
@@ -102,7 +104,7 @@ export type SignboardReader = { anthropicModel: string; model: string };
  * moved from the cheapest tier to the middle one on 2026-10-17 — `PHOENIX_CRM_SIGNBOARD_DOOR_READER`).
  * Of the five places the cheap reader held on its first night (read 2026-10-09), four were held
  * wrongly and three of those were a board it could not read properly — "دكتور أحمد الشرباوي" for
- * الشعراوي, "محمد فريد" for فرج, a room sign for عبدالعال. The door cannot afford this model inside
+ * الشعلاوي, "محمد فريد" for فرج, a room sign for عبدالبر. The door cannot afford this model inside
  * a rep's 8-second save; the night can afford it for every place it reads, and the whole point of
  * the night is that it has no rep waiting on it.
  *
@@ -181,6 +183,13 @@ const INSTRUCTIONS =
   "trade it belongs to — \"medical\" for a practice, clinic, hospital, laboratory, radiology or " +
   "pharmacy sign, \"other\" for any other trade (a clothes shop, a grocer, a mobile-phone dealer), " +
   "\"unknown\" when you cannot tell.\n\n" +
+  "For each sign, say in handwritten_note whether it is A NOTE SOMEBODY WROTE BY HAND ON A PIECE OF PAPER: " +
+  "everyday pen or marker handwriting on a sheet, a slip, a card, a notepad leaf or the back of a leaflet, " +
+  "whether a hand holds it up, it is laid or stuck over something, or it is taped to a door. It stays true " +
+  "when the paper carries a printed brand or logo. It is false for everything made to be a sign: anything " +
+  "printed, engraved, painted or cut; a signwriter's calligraphy, on paper too; writing painted or drawn on a " +
+  "board, a plate or a wall; a printed notice, poster, form or prescription with some words filled in by pen, " +
+  "when its heading is printed. When you cannot tell, answer false.\n\n" +
   "\"partial\" and \"unreadable\" are expected answers and are useful ones: a sign you half-read is " +
   "reported as half-read, never as a clear sign carrying only the part you managed. A faded or " +
   "distant board still gets its own entry, with whatever text you have and its legibility.\n\n" +
@@ -231,13 +240,14 @@ const SIGN_SCHEMA = {
   additionalProperties: false,
   properties: {
     box: BOX_SCHEMA,
+    handwritten_note: { type: "boolean" as const },
     kind: { enum: ["medical", "other", "unknown"] as const, type: "string" as const },
     legibility: { enum: ["clear", "partial", "unreadable"] as const, type: "string" as const },
     person_names: { items: { type: "string" as const }, type: ["array", "null"] as const },
     place_names: { items: { type: "string" as const }, type: ["array", "null"] as const },
     text: { type: ["string", "null"] as const },
   },
-  required: ["text", "person_names", "place_names", "box", "legibility", "kind"],
+  required: ["text", "person_names", "place_names", "box", "legibility", "kind", "handwritten_note"],
   type: "object" as const,
 };
 
@@ -329,6 +339,7 @@ function signsFrom(value: unknown): PhoenixCrmSign[] {
       personNames: names(raw.person_names),
       placeNames: names(raw.place_names),
       text: text(raw.text),
+      ...(raw.handwritten_note === true ? { handwrittenNote: true } : {}),
     };
     if (sign.text === null && sign.personNames.length === 0 && sign.placeNames.length === 0 && !sign.box) continue;
     signs.push(sign);
@@ -377,7 +388,7 @@ export async function cropStampBand(
  *
  * 🔴 THIS IS THE STEP THAT FIXES THE LETTERS. A signboard is small text inside a wide street
  * photograph; "high" detail stops the whole frame being thrown away but the sign itself is still a
- * few hundred pixels of it, and that is where الشعراوي came back as الشرباوي and فرج as فريد — two
+ * few hundred pixels of it, and that is where الشعلاوي came back as الشرباوي and فرج as فريد — two
  * letters lost to scale, not to the model being weak. Read on its own the same sign is most of the
  * image.
  *
@@ -625,7 +636,7 @@ const CLOSE_QUESTION =
  * you connect the letters you will know"*. The guided read is told the name — and that is exactly why
  * its answer is NEVER trusted on its own (`spotCheck` below): replayed on 40 production photos with a
  * near-miss decoy name, it wrote the decoy it was handed on 8 of 40, among them "مستشفى الأمان" off a
- * clear "مستشفى الإمام علي" board and "سمير ريحان" off سمير الجزار's plate.
+ * clear "مستشفى الإمام علي" board and "سمير فرحان" off سمير النجار's plate.
  */
 const GUIDED_EXTRA =
   "\n\nTHE REPRESENTATIVE HAS TOLD US WHOSE PLACE THIS IS, and the name is in the question. Use it " +
@@ -900,6 +911,8 @@ async function blindRead(input: {
     strongRead,
   };
   if (!input.secondLook || judged.verdict === "match") return remember(judged);
+  // A note written by hand is settled by the whole frame: a crop of it loses the paper and the hand around it.
+  if (signboardWaitsOnANote(judged)) return remember(judged);
 
   const chosen = chooseSignToReadAgain(wide.signs, input.listType);
   // Under two seconds left is not a read, it is a timeout with a model call attached to it.
@@ -913,11 +926,12 @@ async function blindRead(input: {
   if (!close || close.signs.length === 0) return remember(judged);
 
   // 🔴 THE CLOSER READING IS JUDGED WITH THE REST OF THE FRAME, NEVER ON ITS OWN. Judging the crop
-  // alone held رضوان محمد a second time: the crop was one clear sign, so every rule that depends on
+  // alone held رشدان محمد a second time: the crop was one clear sign, so every rule that depends on
   // the frame — "something here could not be read", "every clear sign belongs to another trade" —
   // had nothing left to see, and a photograph the wide look had correctly left `unjudged` came back
   // as a flag. The crop REPLACES the sign it was taken from, and the other signs keep their own
   // legibility in the verdict.
+  if (chosen.handwrittenNote) for (const sign of close.signs) sign.handwrittenNote = true;
   const evidence = [...close.signs, ...wide.signs.filter((sign) => sign !== chosen)].slice(0, 8);
   const closer = judgeSignboards({
     croppedFraction: cropped.croppedFraction,
@@ -1070,7 +1084,9 @@ export async function rereadHeldPlaceSignboard(input: {
     secondLook: true,
     turnUpright: true,
   });
-  if (blind.verdict === "match") return blind;
+  // With a note written by hand in the frame, the guided look is never asked: it would be told the name, sent to
+  // the note, and answer from a crop that no longer shows it is one.
+  if (blind.verdict === "match" || blind.signs.some((sign) => sign.handwrittenNote)) return blind;
   const spotted = await spotCheck({ cropped, customerName: input.customerName, listType: input.listType, remaining });
   return spotted ?? blind;
 }
@@ -1147,7 +1163,7 @@ async function spotCheck(input: {
  * Never throws: it runs after the place is saved, and nothing it does may turn a successful
  * validation into an error the rep sees. 🔴 BUT IT ANSWERS WHETHER THE ROW TOOK IT, because a caller
  * that reports its own writes cannot report them from a `void`. Measured 2026-10-09: the re-read pass
- * printed "written to the place row" for all five places and اسلام عبدالعال still held its old
+ * printed "written to the place row" for all five places and اسلام عبدالبر still held its old
  * verdict — the swallowed error was the only record of the loss, and nothing could see it. The rep's
  * path ignores the answer, exactly as before.
  *
@@ -1155,6 +1171,9 @@ async function spotCheck(input: {
  * Postgres rejects `\u0000` and a lone surrogate outright, and a model transcribing a damaged
  * signboard emits both — so one unlucky character threw the WHOLE verdict away silently, leaving that
  * place in the nightly backlog for ever.
+ *
+ * A sign that names its doctor and carries his days SETS them (owner, 25 Dec 2026, server/sign-timings.ts).
+ * It hangs here because every reading that is kept passes here, the door's and the night's alike.
  */
 export async function recordPlaceSignboard(
   placeId: string,
@@ -1167,6 +1186,7 @@ export async function recordPlaceSignboard(
       .update({ signboard_check: jsonbSafe(check) })
       .eq("id", placeId);
     throwIfError(error);
+    await fixDaysFromSign(placeId, check);
     return true;
   } catch {
     // Still silent — see the doc above. The answer is how a caller learns of it.

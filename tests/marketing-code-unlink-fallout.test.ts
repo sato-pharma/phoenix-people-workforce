@@ -8,10 +8,10 @@ import {
 function link(overrides: Partial<StrandedLink> = {}): StrandedLink {
   return {
     code: "444420",
-    customer: "احمد السقا",
+    customer: "احمد البنا",
     emptied: false,
     venue: "سيدى رافع",
-    venue_owner: "Saad Mohamed Saad Salama",
+    venue_owner: "Shehata Merna Shehata Samaa",
     ...overrides,
   };
 }
@@ -33,12 +33,12 @@ export function runMarketingCodeUnlinkFalloutTests() {
   assert.ok(refusal, "a customer left with no selectable target must stop the run");
   assert.match(
     refusal,
-    /احمد السقا/,
+    /احمد البنا/,
     "the refusal names the customer, because the operator has to know which venue needs a code before he can retry",
   );
   assert.match(
     refusal,
-    /Saad Mohamed Saad Salama/,
+    /Shehata Merna Shehata Samaa/,
     "and names who captured the venue — that is the person sitting in front of the dead Save button",
   );
   assert.match(
@@ -53,7 +53,7 @@ export function runMarketingCodeUnlinkFalloutTests() {
   ]);
   assert.ok(twice, "two emptied links still refuse");
   assert.equal(
-    twice.match(/احمد السقا/g)?.length,
+    twice.match(/احمد البنا/g)?.length,
     1,
     "a customer stranded by two of its own links is named once — the operator needs the count of PEOPLE stuck, not of rows",
   );
@@ -69,7 +69,7 @@ export function runMarketingCodeUnlinkFalloutTests() {
     "a clean run prints nothing at all — a heading that appears every time stops being read",
   );
 
-  const report = describeUnlinkFallout([link({ emptied: true }), link({ customer: "انجي جاد" })], []);
+  const report = describeUnlinkFallout([link({ emptied: true }), link({ customer: "اوجي جاد" })], []);
   assert.equal(
     report.filter((line) => line.includes("NO TARGET AT ALL")).length,
     1,

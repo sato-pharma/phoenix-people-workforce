@@ -1,6 +1,6 @@
 // REP DEVELOPMENT — THE RULES THE SETTINGS TAB HOLDS (owner, 9 Dec 2026, asked how many days make a
 // coaching visit overdue: "make a settings tab to control such rules"; asked about the KPIs nobody
-// had a measure for: "setting page for administrator and Salma").
+// had a measure for: "setting page for administrator and [the Training Manager]").
 //
 // Four rules, one row in the database, changed only by the Training Manager and the Super Admin
 // (access.ts, canChangeRepDevelopmentSettings):

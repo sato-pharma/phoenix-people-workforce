@@ -8,6 +8,9 @@ import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
 import { Switch } from "@/components/ui/switch";
 import { phoenixRoles, type PhoenixRole } from "@/lib/auth/permissions";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { datesInWords } from "@/lib/format/cairo-datetime";
+import { plural } from "@/lib/format/plural";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 export type DistributionListView = {
   listKey: string;
@@ -94,7 +97,7 @@ export function DistributionListsCenter({
       // a list that silently resolved to nobody is the failure this screen exists to make visible.
       setMessage(`${resolved.label} saved — it now reaches ${resolved.emails.length} address(es).`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Failed to save the distribution list.");
+      setMessage(saveFailureMessage(error, "Failed to save the distribution list."));
     } finally {
       setSavingKey(null);
     }
@@ -120,7 +123,7 @@ export function DistributionListsCenter({
         current.map((alias) => (alias.aliasAddress === aliasAddress ? { ...alias, recordedAgeDays: 0 } : alias)),
       );
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Failed to record the alias membership.");
+      setMessage(saveFailureMessage(error, "Failed to record the alias membership."));
     } finally {
       setSavingKey(null);
     }
@@ -153,7 +156,7 @@ export function DistributionListsCenter({
 
       <div className="space-y-4">
         <AdminSectionHeader
-          description="Company addresses that live on Turbify. Turbify has no API, so Phoenix can never read or change a real alias — this compares what somebody last recorded against what the list says, and gives you the changes to make by hand."
+          description="Company addresses that live on Turbify. Turbify does not let Phoenix read or change an address, so this compares what was last recorded with what the list says, and gives you the changes to make by hand."
           title="Company Email Aliases"
         />
         <div className="grid gap-4">
@@ -229,7 +232,7 @@ function ListCard({
             <Users className="h-4 w-4 text-phx-accent" />
             {list.label}
           </h3>
-          <p className="mt-1 max-w-2xl text-sm text-phx-ink-soft">{spec?.description}</p>
+          <p className="mt-1 max-w-2xl text-sm text-phx-ink-soft">{datesInWords(spec?.description ?? "")}</p>
         </div>
         <div className="flex items-center gap-3 rounded-full border border-phx-line bg-phx-paper px-3 py-2">
           <span className="text-xs font-bold text-phx-ink-2">{enabled ? "Enabled" : "Disabled"}</span>
@@ -286,7 +289,7 @@ function ListCard({
 
       {otherRules.length > 0 ? (
         <p className="mt-2.5 text-xs font-semibold text-phx-ink-faint">
-          Also filtered by {otherRules.join(" · ")} — edit those through the API for now.
+          Also filtered by {otherRules.join(" · ")} — those cannot be edited on this screen yet.
         </p>
       ) : null}
 
@@ -421,7 +424,7 @@ function AliasCard({
         <p className="mt-1 text-xs text-phx-ink-faint">
           {alias.recordedAgeDays === null
             ? "Never recorded. Open the Turbify control panel, read the members, and paste them here."
-            : `Last recorded ${alias.recordedAgeDays} day(s) ago${alias.recordedBy ? ` by ${alias.recordedBy}` : ""}. Nothing can verify this from here — it is what somebody said they saw.`}
+            : `Last recorded ${alias.recordedAgeDays} ${plural(alias.recordedAgeDays, "day")} ago${alias.recordedBy ? ` by ${alias.recordedBy}` : ""}. Nothing can verify this from here — it is what somebody said they saw.`}
         </p>
         <textarea
           className={`${phxTextareaClassName} mt-2`}

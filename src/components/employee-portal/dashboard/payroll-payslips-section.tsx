@@ -114,7 +114,6 @@ export function PayrollSummaryPanel({ data }: { data: MedicalRepPortalData }) {
           </div>
           <p className="mt-3 text-sm font-semibold text-slate-900">Payroll Unavailable</p>
           <p className="mt-1 text-sm text-slate-600">Payslip data has not been uploaded yet.</p>
-          <Button className="mt-4" disabled variant="secondary">View Payslip</Button>
         </div>
       </Card>
     );
@@ -263,9 +262,6 @@ export function PayrollPayslipsSection({
               </div>
               <p className="mt-4 text-sm font-semibold text-slate-900">Payroll Unavailable</p>
               <p className="mt-1 text-sm text-slate-600">Payslip data has not been uploaded yet.</p>
-              <Button className="mt-5 rounded" disabled variant="secondary">
-                View Payslip
-              </Button>
             </div>
           </div>
         </div>

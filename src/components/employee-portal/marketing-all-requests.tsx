@@ -14,6 +14,7 @@ import {
   PortalResponsiveDataList,
   PortalSection,
 } from "@/components/employee-portal/portal-primitives";
+import { countNotReadLabel, countOrDash } from "@/components/employee-portal/read-count";
 import { LoadingSpinner } from "@/components/ui/loading-state";
 import type {
   MarketingAllRequestsRow,
@@ -25,12 +26,10 @@ import { adminControlDepthClassName } from "@/components/admin/admin-design-toke
 
 const PAGE_SIZE = 25;
 
-function emptyWorkspace(): MarketingAllRequestsWorkspace {
-  return {
-    rows: [],
-    summary: { approved: 0, imported: 0, inApproval: 0, phoenix: 0, returned: 0, total: 0 },
-  };
-}
+const EMPTY_WORKSPACE: MarketingAllRequestsWorkspace = {
+  rows: [],
+  summary: { approved: 0, imported: 0, inApproval: 0, phoenix: 0, returned: 0, total: 0 },
+};
 
 function statusVariant(status: MarketingAllRequestsRow["status"]): "success" | "warning" | "danger" | "neutral" {
   if (status === "approved" || status === "active" || status === "roi_tracking" || status === "closed") return "success";
@@ -117,7 +116,10 @@ function RequestRowCard({ row }: { row: MarketingAllRequestsRow }) {
 type RegisterScope = "phoenix" | "imported";
 
 export function MarketingAllRequests() {
-  const [workspace, setWorkspace] = useState<MarketingAllRequestsWorkspace>(emptyWorkspace);
+  // Null until the list was read, and again after a failed read: an empty list is a fact, not a default.
+  const [loaded, setLoaded] = useState<MarketingAllRequestsWorkspace | null>(null);
+  const workspace = loaded ?? EMPTY_WORKSPACE;
+  const isRead = loaded !== null;
   const [isLoading, setIsLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -130,17 +132,17 @@ export function MarketingAllRequests() {
       const response = await fetch("/api/marketing-requests/all", { cache: "no-store" });
       const payload = await response.json();
       if (!response.ok) {
-        setWorkspace(emptyWorkspace());
+        setLoaded(null);
         setMessage(payload.message ?? "Unable to load the marketing request register.");
         return;
       }
-      setWorkspace({
+      setLoaded({
         rows: payload.rows ?? [],
-        summary: payload.summary ?? emptyWorkspace().summary,
+        summary: payload.summary ?? EMPTY_WORKSPACE.summary,
       });
       setPage(1);
     } catch {
-      setWorkspace(emptyWorkspace());
+      setLoaded(null);
       setMessage("Unable to load the marketing request register.");
     } finally {
       setIsLoading(false);
@@ -164,7 +166,9 @@ export function MarketingAllRequests() {
     () => scopedRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
     [safePage, scopedRows],
   );
-  const pageLabel = scopedRows.length === 0
+  const pageLabel = !isRead
+    ? countNotReadLabel(isLoading)
+    : scopedRows.length === 0
     ? "0 requests"
     : `${(safePage - 1) * PAGE_SIZE + 1}-${Math.min(safePage * PAGE_SIZE, scopedRows.length)} of ${scopedRows.length} requests`;
 
@@ -176,12 +180,12 @@ export function MarketingAllRequests() {
   return (
     <div className="space-y-6">
       <PortalSection className="p-4 sm:p-5">
-        <div className="grid gap-3 md:grid-cols-5">
+        <div className="phx-tiles-5 [--tile-gap:0.75rem] [--tile-min:11rem] gap-3">
           {/* Counts describe the Phoenix side only — see the summary comment in the service. */}
-          <PortalMetricCard label="Submitted on Phoenix" value={workspace.summary.phoenix} />
-          <PortalMetricCard accent="amber" label="In approval" value={workspace.summary.inApproval} />
-          <PortalMetricCard accent="rose" label="Returned" value={workspace.summary.returned} />
-          <PortalMetricCard accent="emerald" label="Approved" value={workspace.summary.approved} />
+          <PortalMetricCard label="Submitted on Phoenix" value={countOrDash(isRead, workspace.summary.phoenix)} />
+          <PortalMetricCard accent="amber" label="In approval" value={countOrDash(isRead, workspace.summary.inApproval)} />
+          <PortalMetricCard accent="rose" label="Returned" value={countOrDash(isRead, workspace.summary.returned)} />
+          <PortalMetricCard accent="emerald" label="Approved" value={countOrDash(isRead, workspace.summary.approved)} />
           <button
             className="flex min-h-[78px] items-center justify-center gap-2 rounded border border-slate-200 bg-white px-4 py-3 text-sm font-black text-slate-700 shadow-sm transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
             onClick={() => void loadWorkspace()}
@@ -211,7 +215,7 @@ export function MarketingAllRequests() {
           onClick={() => selectScope("phoenix")}
           type="button"
         >
-          Submitted on Phoenix ({workspace.summary.phoenix})
+          Submitted on Phoenix ({countOrDash(isRead, workspace.summary.phoenix)})
         </button>
         <button
           className={`rounded border px-3.5 py-2 text-xs font-black transition ${
@@ -222,7 +226,7 @@ export function MarketingAllRequests() {
           onClick={() => selectScope("imported")}
           type="button"
         >
-          Archived / imported ({workspace.summary.imported})
+          Archived / imported ({countOrDash(isRead, workspace.summary.imported)})
         </button>
         {/* `download` is load-bearing, not decoration: the target is an API route that streams an
             .xlsx, and without it the @next/next/no-html-link-for-pages rule demands a <Link> that
@@ -240,7 +244,7 @@ export function MarketingAllRequests() {
       </div>
 
       <PortalSection
-        actions={<Badge variant="neutral">{scopedRows.length} requests</Badge>}
+        actions={<Badge variant="neutral">{isRead ? `${scopedRows.length} requests` : countNotReadLabel(isLoading)}</Badge>}
         eyebrow="Marketing Requests"
         title={
           scope === "phoenix"
@@ -251,7 +255,12 @@ export function MarketingAllRequests() {
         <PortalResponsiveDataList
           breakpoint="lg"
           empty={
-            !isLoading ? (
+            !isLoading && !isRead ? (
+              <PortalEmptyState
+                message="The marketing requests could not be read. Press Refresh to try again."
+                title="Could not be loaded"
+              />
+            ) : !isLoading ? (
               <PortalEmptyState
                 message={
                   scope === "phoenix"
@@ -262,7 +271,7 @@ export function MarketingAllRequests() {
               />
             ) : (
               <div className="px-4 py-8 text-center text-sm font-semibold text-slate-500">
-                <span className="inline-flex items-center gap-2"><LoadingSpinner /> Loading marketing requests...</span>
+                <span className="inline-flex items-center gap-2"><LoadingSpinner /> Loading marketing requests…</span>
               </div>
             )
           }
@@ -274,52 +283,50 @@ export function MarketingAllRequests() {
               breakpoint="lg"
               cols={
                 <colgroup>
-                  <col className="w-[9%]" />
-                  <col className="w-[8%]" />
+                  <col className="w-[17%]" />
+                  <col className="w-[20%]" />
+                  <col className="w-[17%]" />
+                  <col className="w-[17%]" />
                   <col className="w-[13%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
+                  <col className="w-[16%]" />
                 </colgroup>
               }
             >
               <thead className="bg-slate-50 text-phx-xs font-black uppercase tracking-[0.12em] text-slate-500">
                 <tr>
-                  <th className="px-4 py-3">Request Code</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Pending With</th>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3">Requester</th>
-                  <th className="px-4 py-3">Line</th>
-                  <th className="px-4 py-3">Area</th>
-                  <th className="px-4 py-3">Estimated Cost</th>
-                  <th className="px-4 py-3">Pay Date</th>
-                  <th className="px-4 py-3">Submitted</th>
-                  <th className="px-4 py-3">ROI Status</th>
+                  <th className="px-3 py-3">Request · Status</th>
+                  <th className="px-3 py-3">Pending With</th>
+                  <th className="px-3 py-3">Customer</th>
+                  <th className="px-3 py-3">Requester · Line · Area</th>
+                  <th className="px-3 py-3">Cost · ROI Status</th>
+                  <th className="px-3 py-3">Pay Date · Submitted</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
                 {pagedRows.map((row: MarketingAllRequestsRow) => (
                   <tr className="text-sm font-semibold" key={row.id}>
-                    <td className="px-4 py-3"><CodeCell value={row.requestCode} /></td>
-                    <td className="px-4 py-3">
-                      <Badge variant={statusVariant(row.status)}>{statusLabel(row.status)}</Badge>
+                    <td className="px-3 py-3">
+                      <span className="block"><CodeCell value={row.requestCode} /></span>
+                      <span className="mt-1.5 block">
+                        <Badge variant={statusVariant(row.status)}>{statusLabel(row.status)}</Badge>
+                      </span>
                     </td>
-                    <td className="px-4 py-3 text-slate-900">{trackingText(row)}</td>
-                    <td className="px-4 py-3"><TextCell value={row.customerName} /></td>
-                    <td className="px-4 py-3"><TextCell value={row.requesterName} /></td>
-                    <td className="px-4 py-3"><TextCell value={row.lineName} /></td>
-                    <td className="px-4 py-3"><TextCell value={row.areaName} /></td>
-                    <td className="px-4 py-3 text-slate-900">{egp(row.estimatedCost)}</td>
-                    <td className="px-4 py-3"><TextCell value={cairoDate(row.payDate)} /></td>
-                    <td className="px-4 py-3"><TextCell value={cairoDate(row.submittedAt)} /></td>
-                    <td className="px-4 py-3">
-                      <TextCell value={row.roiStatus ? forecastRoiStatusLabel(row.roiStatus) : null} />
+                    <td className="break-words px-3 py-3 text-slate-900">{trackingText(row)}</td>
+                    <td className="break-words px-3 py-3"><TextCell value={row.customerName} /></td>
+                    <td className="break-words px-3 py-3">
+                      <TextCell value={row.requesterName} />
+                      <span className="mt-1 block text-xs"><TextCell value={row.lineName} /></span>
+                      <span className="block text-xs"><TextCell value={row.areaName} /></span>
+                    </td>
+                    <td className="break-words px-3 py-3 text-slate-900">
+                      {egp(row.estimatedCost)}
+                      <span className="mt-1 block text-xs">
+                        <TextCell value={row.roiStatus ? forecastRoiStatusLabel(row.roiStatus) : null} />
+                      </span>
+                    </td>
+                    <td className="break-words px-3 py-3">
+                      <TextCell value={cairoDate(row.payDate)} />
+                      <span className="mt-1 block text-xs text-slate-700">Submitted {cairoDate(row.submittedAt)}</span>
                     </td>
                   </tr>
                 ))}
@@ -329,7 +336,7 @@ export function MarketingAllRequests() {
         />
         <PortalPagination label={pageLabel}>
           <button
-            className={`rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 disabled:opacity-40 disabled:shadow-none ${adminControlDepthClassName}`}
+            className={`min-h-9 rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 disabled:opacity-40 disabled:shadow-none ${adminControlDepthClassName}`}
             disabled={safePage <= 1}
             onClick={() => setPage((current) => Math.max(1, current - 1))}
             type="button"
@@ -337,7 +344,7 @@ export function MarketingAllRequests() {
             Previous
           </button>
           <button
-            className={`rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 disabled:opacity-40 disabled:shadow-none ${adminControlDepthClassName}`}
+            className={`min-h-9 rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 disabled:opacity-40 disabled:shadow-none ${adminControlDepthClassName}`}
             disabled={safePage >= totalPages}
             onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
             type="button"

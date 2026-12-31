@@ -2,7 +2,7 @@
  * Phoenix CRM — the four safeguards around a customer's place and the visits measured against it, with
  * no I/O (owner, 2026-11-10).
  *
- * WHY THEY EXIST. On 10 November 2026 Momen Fathy validated Dr. Doria Darraz indoors, on a stairwell. With
+ * WHY THEY EXIST. On 10 November 2026 PD-0005 validated Dr. Dalia Shaker indoors, on a stairwell. With
  * no sky his phone placed him by nearby Wi-Fi in Moharam Bek — 8.3 km from the clinic in El Raml — and
  * claimed 46 m. The photo's reading and the Capture-location pin were the SAME wrong point, to the seventh
  * decimal, so the two-reading check caught nothing, and 46 m is inside the place's 250 m line. Five minutes
@@ -25,7 +25,7 @@
  *
  * Measured on production before the numbers were chosen (30 days to 10 Nov 2026): of 12,244 consecutive
  * readings within an hour of each other (accuracy 50 m or better), 5 pairs implied more than 60 km/h over
- * 3 km or more — Momen's 93 km/h among them. And EXACT-duplicate coordinates are common on honest visits
+ * 3 km or more — PD-0005's 93 km/h among them. And EXACT-duplicate coordinates are common on honest visits
  * (53 pairs from 7 reps), so "repeats any earlier point" would refuse honest reps: only a point ALREADY
  * refused as impossible is remembered.
  */
@@ -128,7 +128,7 @@ export function judgeImpossibleLocation(input: {
  * all six fixes"). Until now the door judged the PIN's accuracy alone (`placeReadingsPrecise`) and then
  * fixed the place on the PHOTO's reading whenever that one claimed 250 m or better (`pickPlacePoint`); the
  * gap between the two was only filed, silently, after the save. Measured on production that day: 34 active
- * places hold a pin and a photo reading more than 250 m apart — Kristina Samy 65.9 km, Tharwat Milad
+ * places hold a pin and a photo reading more than 250 m apart — Martina Samy 65.9 km, Raouf Halim
  * 10.1 km, Ashmoun Fever Hospital 869 m with all eight visits at the pin and none at the saved point — and
  * 23 of them were captured AFTER the camera's own cold-reading fix of 22 October.
  *
@@ -356,6 +356,9 @@ export const FAR_VISIT_REJECTED_LABEL = "Rejected";
 export const FAR_VISIT_REJECTED_NOTE =
   "This visit was submitted away from the customer's place, so it was rejected and does not count. The map shows where you submitted it and where the customer's place is.";
 
+/** The same words at the save, with the way out: a rejected visit never uses up the day (owner, 28 Dec 2026). */
+export const FAR_VISIT_REJECTED_SAVE_NOTE = `${FAR_VISIT_REJECTED_NOTE} You can log this customer again today from the customer's place.`;
+
 /** The three points the rep reads on his rejected visit, in the admin map's own order. */
 export const FAR_VISIT_REJECTED_POINT_LABELS = {
   submitted: "Where you submitted the visit",
@@ -379,8 +382,12 @@ export const ACCOUNT_FAR_LINE_METERS = 500;
  * The line a rep's visit is REFUSED at, for this customer. An AM customer (a hospital or an account) gets
  * at least 500 m; a PM doctor's clinic keeps the settings' line (300 m). Only the refusal reads this: the
  * visit's own `location_flag` and every board keep the settings' line, so nothing already measured moves.
+ *
+ * `ownMeters` is the narrower line the owner set for ONE rep at ONE customer (31 Dec 2026,
+ * `phoenix_crm_rep_customer_far_lines`). It only ever narrows: a wider or unreadable figure changes nothing.
  */
-export function farRefusalLineFor(listType: unknown, settingsFarMeters: number): number {
-  const line = Number.isFinite(settingsFarMeters) && settingsFarMeters > 0 ? settingsFarMeters : 300;
-  return listType === "AM" ? Math.max(line, ACCOUNT_FAR_LINE_METERS) : line;
+export function farRefusalLineFor(listType: unknown, settingsFarMeters: number, ownMeters: number | null = null): number {
+  const settingsLine = Number.isFinite(settingsFarMeters) && settingsFarMeters > 0 ? settingsFarMeters : 300;
+  const line = listType === "AM" ? Math.max(settingsLine, ACCOUNT_FAR_LINE_METERS) : settingsLine;
+  return ownMeters !== null && Number.isFinite(ownMeters) && ownMeters > 0 ? Math.min(line, ownMeters) : line;
 }

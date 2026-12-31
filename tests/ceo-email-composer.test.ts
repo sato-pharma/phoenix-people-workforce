@@ -310,13 +310,13 @@ export function runCeoEmailSignatureTests() {
   // -- the name comes out of the directory, by seat -------------------------------------------
 
   const directory = [
-    { fullName: "Omar Gawish", jobTitle: "HR Manager" },
-    { displayName: "Anwar Gaweesh", fullName: "Anwar Mohamed Gaweesh", jobTitle: "CEO" },
+    { fullName: "Omayma Gaweesh", jobTitle: "HR Manager" },
+    { displayName: "Atta Gehad", fullName: "Atta Mohamed Gehad", jobTitle: "CEO" },
     { fullName: "Someone Else", jobTitle: "National Sales Manager" },
   ];
 
   const signature = pickCeoSignature(directory);
-  assert.equal(signature.name, "Anwar Gaweesh", "the signatory is the person holding the CEO seat");
+  assert.equal(signature.name, "Atta Gehad", "the signatory is the person holding the CEO seat");
   assert.equal(signature.fromDirectory, true, "a resolved name must be reported as coming from the directory");
   assert.equal(
     signature.titleEn,
@@ -326,7 +326,7 @@ export function runCeoEmailSignatureTests() {
   assert.equal(signature.titleAr, CEO_TITLE_AR);
   assert.ok(signature.companyEn.length > 0, "the legal person is named in the signature block");
 
-  const noSeat = pickCeoSignature([{ fullName: "Omar Gawish", jobTitle: "HR Manager" }]);
+  const noSeat = pickCeoSignature([{ fullName: "Omayma Gaweesh", jobTitle: "HR Manager" }]);
   assert.ok(noSeat.name.length > 0, "a letter must stay signable when the seat cannot be read");
   assert.equal(
     noSeat.fromDirectory,
@@ -378,7 +378,7 @@ export function runCeoEmailSignatureTests() {
 }
 
 export function runCeoEmailTemplateTests() {
-  const signature = pickCeoSignature([{ fullName: "Anwar Gaweesh", jobTitle: "CEO" }]);
+  const signature = pickCeoSignature([{ fullName: "Atta Gehad", jobTitle: "CEO" }]);
   const { html, text } = renderCeoEmail({
     bodyHtml:
       '<p style="background-color:#ffff00">قرار بشأن مواعيد العمل</p>' +
@@ -431,7 +431,7 @@ export function runCeoEmailTemplateTests() {
   assert.ok(html.includes("Office of the Chief Executive"), "the masthead says which office is writing");
   assert.ok(html.includes("6 October 2026"), "a chief executive's letter is dated; an announcement is not");
   assert.ok(html.includes("Sincerely,"), "the closing line the sender chose is printed, with the template's comma");
-  assert.ok(html.includes("Anwar Gaweesh"), "the resolved name is printed");
+  assert.ok(html.includes("Atta Gehad"), "the resolved name is printed");
   assert.ok(html.includes(CEO_TITLE_EN), "the office is printed under the name");
   assert.ok(html.includes(CEO_TITLE_AR), "and the same office in Arabic, for the bilingual foot");
 

@@ -71,13 +71,12 @@ export async function runRepMilestonesPortalTests() {
   assert.match(route, /withoutPhoto/, "the rep can print the monogram plate instead of a photo");
   assert.match(route, /photoFocus: readFocus/, "a dragged framing reaches the card");
 
-  // ── THE MISSING-PHOTO FIX: the card falls back to the bundled static photo ─────────────────────
-  // A portal photo resolves uploaded → bundled static → initials, but the card only ever read the
-  // uploaded one, so an account whose portal photo is a bundled static file exported with NO picture.
-  // The service now falls the card back to that same static file, so portal and card finally agree.
+  // ── THE MISSING-PHOTO FIX: the card falls back to the company photo ────────────────────────────
+  // A portal photo resolves uploaded → company photo → initials, but the card only ever read the
+  // uploaded one, so an account whose portal photo is the company's exported with NO picture.
+  // The service falls the card back to that same picture, so portal and card agree.
   assert.match(service, /export async function loadMilestonePhotoBytes/, "one photo resolver feeds the card and the focus");
-  assert.match(service, /readStaticProfilePhoto/, "the card falls back to the bundled static photo");
-  assert.match(service, /employeeProfileImageForHrId/, "the static fallback reads the same file the portal shows");
+  assert.match(service, /return companyPhotoBytes\(hrId\)/, "the card falls back to the same company photo the portal shows");
 
   // ── The page gates by role predicate, never the company-wide milestones permission ────────────
   // A rep does not hold `milestones` — asserting it here would bounce him at the door (the exact

@@ -221,7 +221,7 @@ function HierarchyTable({
                     </td>
                     <td className="px-4 py-3 text-right align-top tabular-nums text-slate-600">
                       {node.current.targetValue === 0 ? (
-                        <span className="italic text-slate-400">No target set</span>
+                        <span className="italic text-slate-500">No target set</span>
                       ) : (
                         formatEgpFull(node.current.targetValue)
                       )}
@@ -343,7 +343,7 @@ function BrickPanel({ bricks, loading }: { bricks: BrickNode[] | null; loading: 
               <p
                 className={cn(
                   "min-w-0 break-words text-xs",
-                  brick.isUnassigned ? "italic text-slate-400" : "font-semibold text-slate-800",
+                  brick.isUnassigned ? "italic text-slate-500" : "font-semibold text-slate-800",
                 )}
               >
                 {brick.name}
@@ -363,7 +363,7 @@ function BrickPanel({ bricks, loading }: { bricks: BrickNode[] | null; loading: 
               <div className={CARD_FACT_CLASS}>
                 <dt className="text-slate-500">Direct Orders</dt>
                 <dd className="whitespace-nowrap tabular-nums text-slate-700">
-                  {brick.directValue === 0 ? <span className="text-slate-300">—</span> : formatEgpFull(brick.directValue)}
+                  {brick.directValue === 0 ? <span className="text-slate-400">—</span> : formatEgpFull(brick.directValue)}
                 </dd>
               </div>
             </dl>
@@ -391,7 +391,7 @@ function BrickPanel({ bricks, loading }: { bricks: BrickNode[] | null; loading: 
           <tbody>
             {bricks.map((brick) => (
               <tr key={brick.key} className={TABLE_ROW_CLASS}>
-                <td className={cn("break-words px-3 py-2", brick.isUnassigned ? "italic text-slate-400" : "font-semibold text-slate-800")}>
+                <td className={cn("break-words px-3 py-2", brick.isUnassigned ? "italic text-slate-500" : "font-semibold text-slate-800")}>
                   {brick.name}
                 </td>
                 <td className="px-3 py-2">
@@ -399,7 +399,7 @@ function BrickPanel({ bricks, loading }: { bricks: BrickNode[] | null; loading: 
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums text-slate-700">{formatEgpFull(brick.indirectValue)}</td>
                 <td className="px-3 py-2 text-right tabular-nums text-slate-700">
-                  {brick.directValue === 0 ? <span className="text-slate-300">—</span> : formatEgpFull(brick.directValue)}
+                  {brick.directValue === 0 ? <span className="text-slate-400">—</span> : formatEgpFull(brick.directValue)}
                 </td>
                 <td className="px-3 py-2 text-right font-black tabular-nums text-slate-900">{formatEgpFull(brick.salesValue)}</td>
               </tr>
@@ -800,7 +800,7 @@ export function VsTargetDashboard({
                       </div>
                       <div className={CARD_FACT_CLASS}>
                         <dt className="text-slate-500">Target</dt>
-                        <dd className="whitespace-nowrap font-semibold tabular-nums text-sky-600">
+                        <dd className="whitespace-nowrap font-semibold tabular-nums text-sky-700">
                           {team.current.targetValue === 0 ? "No target set" : formatEgpFull(team.current.targetValue)}
                         </dd>
                       </div>

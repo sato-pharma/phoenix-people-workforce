@@ -16,6 +16,7 @@ export default async function AdminExcuseApprovalDetailPage({ params }: { params
   const detail = await getExcuseApprovalDetail(access, id);
   return (
     <div className="space-y-5">
+      <h1 className="sr-only">Excuse request</h1>
       <ExcuseRequestDetail detail={detail} backHref="/admin/approvals/excuse" />
     </div>
   );

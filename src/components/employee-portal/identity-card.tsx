@@ -13,7 +13,6 @@ import type { PhoenixSignatureCardProps } from "@/components/phoenix-signature-c
 
 const PhoenixSignatureCard = dynamic<PhoenixSignatureCardProps>(
   () => import("@/components/phoenix-signature-card/PhoenixSignatureCard").then((m) => m.PhoenixSignatureCard),
-  { ssr: false }
 );
 
 const MANAGER_KEYWORDS = [

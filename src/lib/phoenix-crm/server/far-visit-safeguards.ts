@@ -16,6 +16,8 @@
  *       (owner, 2026-11-11), for a place and for a building alike.
  *   F · `holdVisitsBeforePlace` — a rep's visits logged before the customer had a place, found past the
  *       line of the place he was then validated at, are kept as refused attempts exactly as C keeps one.
+ *   G · `loadOwnFarLines` — the narrower line the owner set for ONE rep at ONE customer (31 Dec 2026). A try that
+ *       line refused never says "the place may be wrong": no alert, no hold. Anybody else's there still does.
  *
  * 🔴 EVERY READ HERE FAILS OPEN TOWARDS THE RULE THAT WAS ALREADY THERE. A read that fails gives no anchor
  * (no impossible refusal), no tries (no hold, no alert) — the rep meets exactly the door he met before
@@ -55,9 +57,11 @@ import {
   type TimedReading,
   type TwoReadings,
 } from "@/lib/phoenix-crm/far-visit-safeguards";
+import { seatIsInLiveTeam } from "@/lib/phoenix-crm/live-team-rules";
 import { personKey, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
-import { numberOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
+import { numberOrNull, selectByIds, throwIfError } from "@/lib/phoenix-crm/server/db";
+import { loadLiveTeamSeatIds } from "@/lib/phoenix-crm/server/live-teams";
 import { PHOENIX_CRM_NOTIFICATION_CATEGORY, PHOENIX_CRM_NOTIFICATION_MODULE, sfeManagerHrIds } from "@/lib/phoenix-crm/server/notifications";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import {
@@ -240,6 +244,40 @@ async function dropImpossibleReadings(input: {
 
 export type FarVisitOutcome = { hold: false } | { hold: true; tries: number };
 
+// ── G · one rep's own line at one customer ──────────────────────────────────────────────────────
+
+export type OwnFarLine = { repHrId: string; customerId: string; meters: number };
+
+/**
+ * The lines in force, for one customer or for all. The rows are the owner's word, never written by a screen. A read
+ * that fails gives none, so the rep meets the line everybody has and a visit is never lost to this table.
+ */
+export async function loadOwnFarLines(customerId: string | null = null): Promise<OwnFarLine[]> {
+  try {
+    let query = getSupabaseAdmin().from("phoenix_crm_rep_customer_far_lines").select("rep_hr_id, customer_id, max_meters").is("ended_at", null);
+    if (customerId) query = query.eq("customer_id", customerId);
+    const { data, error } = await query;
+    if (error) {
+      console.error("[phoenix-crm] own far lines not read", { message: error.message });
+      return [];
+    }
+    return ((data ?? []) as Row[]).flatMap((row) => {
+      const repHrId = personKey(typeof row.rep_hr_id === "string" ? row.rep_hr_id : null);
+      const meters = numberOrNull(row.max_meters);
+      return repHrId && meters !== null ? [{ repHrId, customerId: String(row.customer_id), meters }] : [];
+    });
+  } catch (error) {
+    console.error("[phoenix-crm] own far lines not read", { error });
+    return [];
+  }
+}
+
+/** This rep's own line among one customer's, or null: everybody else keeps the ordinary one. */
+export function ownFarLineOf(lines: readonly OwnFarLine[], repHrId: string | null): number | null {
+  const rep = personKey(repHrId);
+  return lines.find((line) => line.repHrId === rep)?.meters ?? null;
+}
+
 /**
  * A rep's visit is past the far line. Either it is KEPT AS A REFUSED ATTEMPT (C: the tries before it already
  * put him at one tight spot and this reading is at that spot) — the hold row is written now, already refused,
@@ -261,6 +299,8 @@ export async function farVisitOutcome(input: {
   placeId: string | null;
   metres: number | null;
   farMeters: number;
+  /** Refused by this rep's own closer line, set by the owner: the place is right, so it is refused and nothing more. */
+  ownLine?: boolean;
   isTest: boolean;
   /** The day the visit was captured, as the save will date it — the hold's own day. Today when absent. */
   captureDay?: string;
@@ -268,18 +308,23 @@ export async function farVisitOutcome(input: {
 }): Promise<FarVisitOutcome> {
   const now = input.now ?? new Date();
   const visitDate = cairoBusinessDay(now);
-  const earlier = await loadRecentFarTries({
-    seatId: input.seat.seatId,
-    repHrId: input.repHrId,
-    customerId: input.customerId,
-    isTest: input.isTest,
-    visitDate,
-    days: STUCK_LOOKBACK_DAYS,
-  });
+  // With no earlier tries nothing can say "he is stuck, so the place may be wrong": no hold and no alert.
+  const earlier = input.ownLine
+    ? []
+    : await loadRecentFarTries({
+        seatId: input.seat.seatId,
+        repHrId: input.repHrId,
+        customerId: input.customerId,
+        isTest: input.isTest,
+        visitDate,
+        days: STUCK_LOOKBACK_DAYS,
+      });
   // Its time rides along: the alert below counts this try in the two-minute spread (STUCK_MIN_SPAN_SECONDS).
   const reading = { lat: input.visit.lat, lon: input.visit.lon, accuracyMeters: input.visit.accuracyMeters, at: now.toISOString() };
   const verdict = holdInsteadOfRefuse(earlier, reading);
-  if (verdict.hold) {
+  // One rejected visit a customer a day is enough to show who tried (owner, 28 Dec 2026, "Allow second try"): since a
+  // rejected one no longer uses up the day, a later try from the wrong place is refused at the door, never kept again.
+  if (verdict.hold && !(await rejectedAlreadyThatDay({ ...input, visitDate: input.captureDay ?? visitDate }))) {
     const held = await writeHold({
       visitId: input.visitId,
       seatId: input.seat.seatId,
@@ -319,6 +364,23 @@ export async function farVisitOutcome(input: {
     });
   }
   return { hold: false };
+}
+
+/** Whether ANOTHER visit to this customer was already kept as rejected that day. An unreadable answer keeps the visit, as before. */
+async function rejectedAlreadyThatDay(input: { visitId: string; seat: OrgSeat; customerId: string; isTest: boolean; visitDate: string }): Promise<boolean> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("phoenix_crm_visits")
+    .select("id")
+    .eq("seat_id", input.seat.seatId)
+    .eq("customer_id", input.customerId)
+    .eq("visit_date", input.visitDate)
+    .eq("is_test", input.isTest)
+    .eq("far_refused", true)
+    .is("imported_from_ireports360_at", null)
+    // The visit being saved is never its own earlier try, so a save sent again keeps its hold.
+    .neq("id", input.visitId)
+    .limit(1);
+  return !error && (data ?? []).length > 0;
 }
 
 async function writeHold(input: {
@@ -384,6 +446,9 @@ async function notifyStuckRep(input: {
   visitDate: string;
 }): Promise<void> {
   try {
+    // Only a LIVE team is told anything (owner, 2026-10-08), asked fresh; an unreadable gate fails open.
+    const live = await loadLiveTeamSeatIds();
+    if (live && !seatIsInLiveTeam(input.seat, live)) return;
     const supabase = getSupabaseAdmin();
     const [admins, sfe, names, customer] = await Promise.all([
       resolveHrIdsForRole("Super Admin", "Phoenix CRM — a rep stuck at one spot"),
@@ -528,6 +593,54 @@ export async function stampFarVisitHoldDay(visitId: string, visitDate: string): 
   }
 }
 
+/**
+ * An off-plan visit kept as a refused far attempt files an approval row like any other, and nobody may approve a far
+ * visit (owner, 9 Dec 2026). So the row is closed as refused with the visit, by the rule and by no person, and it never
+ * waits in the manager's queue, his badge or the reminder. Answers whether it is closed; never throws — the visit is saved.
+ */
+export async function closeOffPlanApprovalOfRefusedFarVisit(visitId: string): Promise<boolean> {
+  try {
+    const admin = getSupabaseAdmin();
+    const now = new Date().toISOString();
+    const { data, error } = await admin
+      .from("phoenix_crm_unplanned_visits")
+      .update({ status: "refused", decided_at: now, updated_at: now })
+      .eq("visit_id", visitId)
+      .in("status", ["admin_pending", "manager_pending", "sfe_pending"])
+      .select("visit_id");
+    if (error) {
+      console.error("[phoenix-crm] off-plan approval of a refused far visit not closed", { visitId, message: error.message });
+      return false;
+    }
+    // Nothing waiting: a save sent twice finds it closed already.
+    if ((data ?? []).length === 0) return true;
+    const logged = await admin
+      .from("phoenix_crm_unplanned_visit_events")
+      .insert({ visit_id: visitId, event_type: "refused", actor_hr_id: FAR_VISIT_REFUSED_BY_RULE_ACTOR, to_status: "refused", note: "Kept as a refused far visit, by rule." });
+    if (logged.error) console.error("[phoenix-crm] off-plan approval closed, its event not logged", { visitId, message: logged.error.message });
+    return true;
+  } catch (error) {
+    console.error("[phoenix-crm] off-plan approval of a refused far visit not closed", { visitId, error });
+    return false;
+  }
+}
+
+/** Which of these few visits a hold keeps out of every count. Null when it cannot be read. */
+export async function loadHeldVisitIdsAmong(visitIds: readonly string[]): Promise<Set<string> | null> {
+  if (visitIds.length === 0) return new Set();
+  try {
+    const { data, error } = await getSupabaseAdmin()
+      .from("phoenix_crm_far_visit_holds")
+      .select("visit_id")
+      .in("visit_id", [...visitIds])
+      .neq("status", "approved");
+    if (error) return null;
+    return new Set(((data ?? []) as Row[]).map((row) => String(row.visit_id)));
+  } catch {
+    return null;
+  }
+}
+
 export type FarVisitHoldRow = {
   visitId: string;
   status: FarVisitHoldStatus;
@@ -581,21 +694,22 @@ export async function loadFarVisitHolds(viewer: PhoenixCrmViewer): Promise<FarVi
   const visitIds = holds.map((row) => String(row.visit_id));
   const customerIds = [...new Set(holds.map((row) => String(row.customer_id)))];
   const placeIds = [...new Set(holds.map((row) => (row.place_id ? String(row.place_id) : null)).filter((id): id is string => id !== null))];
-  const [visits, customers, places, people] = await Promise.all([
-    supabase.from("phoenix_crm_visits").select("id").in("id", visitIds).is("imported_from_ireports360_at", null),
-    supabase.from("phoenix_crm_customers").select("id, name").in("id", customerIds),
-    placeIds.length > 0 ? supabase.from("phoenix_crm_places").select("id, lat, lon, address").in("id", placeIds) : Promise.resolve({ data: [], error: null }),
+  // 🔴 CHUNKED, NEVER ONE `.in()` (review, 23 Dec 2026). Up to 300 holds are read above, and three hundred ids in
+  // one request pass the size at which the read comes back empty or fails as a network fault. An empty answer made
+  // every hold read as "its visit never saved", each row below was skipped, and the page read as no held visits.
+  // `selectByIds` keeps each ask small, pages it, and throws on a read that failed.
+  const [visitRows, customerRows, placeRows, people] = await Promise.all([
+    selectByIds<Row>("phoenix_crm_visits", "id", "id", visitIds, (query) => query.is("imported_from_ireports360_at", null)),
+    selectByIds<Row>("phoenix_crm_customers", "id, name", "id", customerIds),
+    selectByIds<Row>("phoenix_crm_places", "id, lat, lon, address", "id", placeIds),
     loadPeopleNames([
       ...holds.map((row) => String(row.rep_hr_id)),
       ...holds.map((row) => (row.decided_by_hr_id ? String(row.decided_by_hr_id) : "")).filter((hrId) => hrId !== "" && hrId !== FAR_VISIT_REFUSED_BY_RULE_ACTOR),
     ]),
   ]);
-  throwIfError(visits.error);
-  throwIfError(customers.error);
-  throwIfError(places.error);
-  const saved = new Set(((visits.data ?? []) as Row[]).map((row) => String(row.id)));
-  const customerName = new Map(((customers.data ?? []) as Row[]).map((row) => [String(row.id), String(row.name ?? "")]));
-  const placeById = new Map(((places.data ?? []) as Row[]).map((row) => [String(row.id), row]));
+  const saved = new Set(visitRows.map((row) => String(row.id)));
+  const customerName = new Map(customerRows.map((row) => [String(row.id), String(row.name ?? "")]));
+  const placeById = new Map(placeRows.map((row) => [String(row.id), row]));
   const out: FarVisitHoldRow[] = [];
   for (const row of holds) {
     const visitId = String(row.visit_id);

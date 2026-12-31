@@ -53,8 +53,10 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type CSSProperties, Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import { ApprovalNavBadge, GroupNavBadge } from "@/components/layout/nav-badge";
+import { ApprovalNavBadge, GroupNavBadge, navBadgeSrc } from "@/components/layout/nav-badge";
 import { useIsNavItemLocked } from "@/components/layout/module-lock-context";
+import { hasNewPage, NameWithNewDot, NewPageDot, useNewPages } from "@/components/layout/new-page-dot";
+import { useSeason } from "@/components/layout/season-provider";
 import {
   getNavigationSections,
   navigationHomePathByMode,
@@ -75,7 +77,9 @@ import {
   usesSectionDrawers,
   type PermissionLookup,
 } from "@/lib/navigation/active-path";
+import { rememberNavBadgePages } from "@/lib/nav-badge-store";
 import { applyPersonalLayout, type PersonalNavigationLayout } from "@/lib/navigation/personal-layout";
+import { CHRISTMAS_MENU_LOGO } from "@/lib/theme/season";
 import { cn } from "@/lib/utils";
 
 // ── Shared admin palette — matches the top navigation bar exactly ────────────
@@ -393,6 +397,9 @@ function NavRow({
   // tests/sidebar-label-width.test.ts and this row must not start ellipsising).
   const locked = useIsNavItemLocked(item);
   const LeadingIcon = locked ? Lock : Icon;
+  // Live for less than 72 hours (new-page-dot.tsx). A locked page says only that it is locked.
+  const newPages = useNewPages();
+  const isNew = !locked && hasNewPage(newPages, [item]);
   // The icon box was the row's height floor: a 28px tile inside 12px of padding made every row
   // 52px, which is what made the admin rail scroll (811px of content in a 770px box). Inside a
   // domain the rows already sit under a title and a heading, so the tile bought nothing for that
@@ -408,7 +415,7 @@ function NavRow({
     >
       <Link
         aria-current={active ? "page" : undefined}
-        aria-label={rail ? (locked ? `${item.label} — locked` : item.label) : undefined}
+        aria-label={rail ? (locked ? `${item.label} — locked` : isNew ? `${item.label} — new` : item.label) : undefined}
         title={locked ? `${item.label} — locked temporarily by the system administrator` : item.fullLabel}
         className={cn(
           "relative flex w-full items-center text-phx-md font-semibold transition-colors duration-150",
@@ -437,12 +444,12 @@ function NavRow({
           !premium && (dark
             ? active
               ? "bg-[linear-gradient(90deg,rgba(249,115,22,0.17)_0%,rgba(249,115,22,0.05)_55%,transparent_100%)] text-white"
-              : "text-slate-400 hover:bg-white/[0.05] hover:text-white"
+              : "text-[color:var(--phx-pale-on-dark)] hover:bg-white/[0.05] hover:text-white"
             : active
               ? "bg-[linear-gradient(90deg,#FFF1E4_0%,#FFFBF7_65%,transparent_100%)] text-phx-ink"
               : "text-[#5A6678] hover:bg-[#F7F4EF] hover:text-phx-ink"),
           // A shade brighter at rest on the HR drawer rail: under a tile the label is the second
-          // thing read, and slate-400 on black read as disabled beside the lit tile.
+          // thing read, and the pale grey on black read as disabled beside the lit tile.
           tiled && dark && !active && !premium && "text-slate-300",
         )}
         href={item.href}
@@ -467,11 +474,11 @@ function NavRow({
                       // Bevelled, never orange: a lit top edge over a falling wash gives the tile
                       // depth, and the accent stays spent on the active row alone.
                       ? "bg-[linear-gradient(180deg,rgba(255,255,255,0.085)_0%,rgba(255,255,255,0.025)_100%)] text-slate-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_1px_2px_rgba(0,0,0,0.5)] ring-1 ring-white/[0.08] group-hover:text-[#F8B56B] group-hover:ring-white/20"
-                      : "bg-white/5 text-slate-400 ring-1 ring-white/10 group-hover:text-[#F8B56B] group-hover:ring-white/20"
+                      : "bg-white/5 text-[color:var(--phx-pale-on-dark)] ring-1 ring-white/10 group-hover:text-[#F8B56B] group-hover:ring-white/20"
                 : active
-                  ? "bg-phx-accent text-white shadow-[0_8px_16px_rgba(249,115,22,0.28)]"
+                  ? "bg-orange-600 text-white shadow-[0_8px_16px_rgba(249,115,22,0.28)]"
                   : standalone
-                    ? "bg-orange-50 text-phx-accent ring-1 ring-orange-200 group-hover:ring-orange-300"
+                    ? "bg-orange-50 text-phx-accent-press ring-1 ring-orange-200 group-hover:ring-orange-300"
                     : "bg-white text-phx-ink-soft ring-1 ring-[#EBE4DA] group-hover:text-phx-accent group-hover:ring-phx-accent-line",
             // Last, so it wins over every state above — including `premium` and `active`. A locked
             // row must never look like a live one, whichever tab it is.
@@ -482,13 +489,21 @@ function NavRow({
         >
           <LeadingIcon className={tiled ? "h-[15px] w-[15px]" : "h-4 w-4"} />
           {rail && <ApprovalNavBadge compact dark={dark} navBadge={item.navBadge} />}
+          {rail && isNew && <NewPageDot className="-bottom-0.5 -right-0.5" dark={dark} />}
         </span>
         )}
         {!rail && (
           <span className={cn("flex min-w-0 flex-1 items-center gap-1.5", onTogglePin && "pr-6")}>
+            {isNew ? (
+              <span className="min-w-0 flex-1">
+                <NameWithNewDot dark={dark}>
+                  <span className={cn("block break-words tracking-[-0.01em]", premium && "font-black tracking-[0.005em]")}>{item.label}</span>
+                </NameWithNewDot>
+              </span>
+            ) : (
             <span
               className={cn(
-                "min-w-0 flex-1 truncate tracking-[-0.01em]",
+                "min-w-0 flex-1 break-words tracking-[-0.01em]",
                 premium && "font-black tracking-[0.005em]",
                 // Muted, never struck through or greyed to unreadable: the person still has to be
                 // able to read which module it is in order to ask for it back.
@@ -501,6 +516,7 @@ function NavRow({
             >
               {item.label}
             </span>
+            )}
             {/* Trailing, never leading: the whole point of dropping the icon was to put every
                 label on one left edge, so the lock is the one thing allowed back — on the right. */}
             {dropIcon && locked && (
@@ -528,7 +544,7 @@ function NavRow({
           className={cn(
             "absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center transition",
             pinned ? "opacity-100" : "opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
-            dark ? "text-slate-400 hover:text-[#F8B56B]" : "text-phx-ink-faint hover:text-phx-accent",
+            dark ? "text-[color:var(--phx-pale-on-dark)] hover:text-[#F8B56B]" : "text-phx-ink-faint hover:text-phx-accent",
           )}
           onClick={(event) => {
             event.preventDefault();
@@ -588,7 +604,7 @@ function SortableNavRow({
         <button
           aria-label={`Drag to reorder ${item.label}`}
           className={cn(
-            "absolute top-1/2 z-20 flex h-8 -translate-y-1/2 cursor-grab items-center justify-center bg-[#000000] text-slate-600 opacity-0 transition hover:text-slate-300 focus-visible:opacity-100 active:cursor-grabbing group-hover/dnd-row:opacity-100",
+            "absolute top-1/2 z-20 flex h-8 -translate-y-1/2 cursor-grab items-center justify-center bg-[#000000] text-[color:var(--phx-pale-on-dark)] opacity-0 transition hover:text-slate-300 focus-visible:opacity-100 active:cursor-grabbing group-hover/dnd-row:opacity-100",
             // The grip used to overlay the icon box. With no box it would cover the first letters
             // of the label, so it narrows and moves flush to the edge.
             hideIcon ? "left-0 w-5" : tiled ? "left-[8px] w-7" : "left-[8px] w-8",
@@ -684,6 +700,7 @@ function SortableSectionBlock({
   const collapsed = Boolean(section.label) && !query && collapsedSectionIds.has(section.id) && !hasActive;
   const sectionContentId = `${navInstanceId}-${section.id}-items`;
   const sectionNavBadges = useMemo(() => section.items.map((item) => item.navBadge), [section.items]);
+  const newPages = useNewPages();
 
   const orderedItems = useMemo(
     () => applyOrder(section.items, (item) => item.href, itemOrder),
@@ -720,7 +737,7 @@ function SortableSectionBlock({
           <button
             aria-label={`Drag to reorder ${section.label} section`}
             className={cn(
-              "absolute top-1/2 z-20 flex h-8 -translate-y-1/2 cursor-grab items-center justify-center bg-[#000000] text-slate-600 opacity-0 transition hover:text-slate-300 focus-visible:opacity-100 active:cursor-grabbing group-hover/single:opacity-100",
+              "absolute top-1/2 z-20 flex h-8 -translate-y-1/2 cursor-grab items-center justify-center bg-[#000000] text-[color:var(--phx-pale-on-dark)] opacity-0 transition hover:text-slate-300 focus-visible:opacity-100 active:cursor-grabbing group-hover/single:opacity-100",
               hideIcon ? "left-0 w-5" : "left-[8px] w-8",
             )}
             type="button"
@@ -764,7 +781,7 @@ function SortableSectionBlock({
           {isAdmin && !dragDisabled && (
             <button
               aria-label={`Drag to reorder ${section.label} section`}
-              className="flex h-10 w-5 shrink-0 cursor-grab items-center justify-center pl-0.5 text-slate-700 opacity-0 transition hover:text-slate-300 focus-visible:opacity-100 active:cursor-grabbing group-hover/sec-hdr:opacity-100"
+              className="flex h-10 w-5 shrink-0 cursor-grab items-center justify-center pl-0.5 text-[color:var(--phx-pale-on-dark)] opacity-0 transition hover:text-slate-300 focus-visible:opacity-100 active:cursor-grabbing group-hover/sec-hdr:opacity-100"
               type="button"
               {...attributes}
               {...listeners}
@@ -787,17 +804,17 @@ function SortableSectionBlock({
               className={cn(
                 "h-3.5 w-3.5 shrink-0 ease-out",
                 transitionsReady && "transition-transform duration-300",
-                isAdmin ? "text-slate-400 group-hover/sec:text-slate-200" : "text-phx-ink-soft group-hover/sec:text-phx-ink-2",
+                isAdmin ? "text-[color:var(--phx-pale-on-dark)] group-hover/sec:text-slate-200" : "text-phx-ink-soft group-hover/sec:text-phx-ink-2",
                 !collapsed && "rotate-90",
               )}
             />
             <span
               className={cn(
-                "min-w-0 flex-1 truncate text-phx-md font-bold tracking-[-0.01em]",
+                "min-w-0 flex-1 break-words text-phx-md font-bold tracking-[-0.01em]",
                 isAdmin ? "text-white" : "text-phx-ink",
               )}
             >
-              {section.label}
+              {collapsed && hasNewPage(newPages, section.items) ? <NameWithNewDot dark={isAdmin}>{section.label}</NameWithNewDot> : section.label}
             </span>
             {/* A folded heading carries the total of its rows' numbers (owner, 27 Nov 2026: "if I collapse
                 a title and something needs approval, I must see it from outside"). Open, the rows show
@@ -888,19 +905,20 @@ function SidebarNav({
   // so applying one document to both navs would let a portal render overwrite the admin
   // arrangement. Nothing is lost by the restriction: the employee portal builds its own sidebar
   // entirely (buildEmployeePortalSections), and system-navigation.ts does not drive it.
-  const applied = useMemo(
-    () =>
-      applyPersonalLayout(
-        getSections(
-          getNavigationSections(mode),
-          mode,
-          permissionLookup,
-          currentRole,
-        ),
-        mode === "admin" ? personalLayout : null,
-      ),
-    [currentRole, mode, permissionLookup, personalLayout],
+  const permitted = useMemo(
+    () => getSections(getNavigationSections(mode), mode, permissionLookup, currentRole),
+    [currentRole, mode, permissionLookup],
   );
+  const applied = useMemo(
+    () => applyPersonalLayout(permitted, mode === "admin" ? personalLayout : null),
+    [mode, permitted, personalLayout],
+  );
+  // Read before the personal arrangement, so moving a row never changes the page a notification opens.
+  useEffect(() => {
+    rememberNavBadgePages(
+      permitted.flatMap((section) => section.items.map((item) => ({ href: item.href, src: navBadgeSrc(item.navBadge) }))),
+    );
+  }, [permitted]);
   const sections = applied.sections;
   // Layer 1 — the pages promoted out of the modules entirely. Rendered above Favourites.
   const stripItems = applied.strip;
@@ -909,6 +927,7 @@ function SidebarNav({
   // detail that has changed between releases. See normalizePathnameForMode.
   const pathname = normalizePathnameForMode(usePathname(), mode);
   const searchParams = useSearchParams();
+  const newPages = useNewPages();
   const navInstanceId = useId();
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -1236,14 +1255,14 @@ function SidebarNav({
       {isAdmin && (
         <div className="px-3 pt-3">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--phx-pale-on-dark)]" />
             <input
               ref={searchInputRef}
               aria-label="Search modules"
               // 🔴 HIS RULING, 2026-10-06: "keep the dark menus and bands out of the form
               // design too". The admin sidebar is a bare `bg-[#000000]`, so the light form token
               // made this a lit white box in the chrome of every admin page. Dark, verbatim.
-              className="h-9 w-full border border-white/10 bg-white/5 pl-9 pr-8 text-phx-md font-semibold text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-phx-accent-line focus:bg-white/[0.08] focus:ring-2 focus:ring-phx-accent/25"
+              className="h-9 w-full border border-white/10 bg-white/5 pl-9 pr-8 text-phx-md font-semibold text-slate-100 outline-none transition placeholder:text-[color:var(--phx-pale-on-dark)] focus:border-phx-accent-line focus:bg-white/[0.08] focus:ring-2 focus:ring-phx-accent/25"
               onChange={(event) => setSearchQuery(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Escape") {
@@ -1258,7 +1277,7 @@ function SidebarNav({
             {searchQuery && (
               <button
                 aria-label="Clear search"
-                className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center text-slate-500 transition hover:text-[#F8B56B]"
+                className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center text-[color:var(--phx-pale-on-dark)] transition hover:text-[#F8B56B]"
                 onClick={() => {
                   setSearchQuery("");
                   searchInputRef.current?.focus();
@@ -1304,7 +1323,7 @@ function SidebarNav({
             <div className={cn("sticky top-0 z-20 -mx-3 px-3", isAdmin ? "bg-[#000000]" : "bg-white")}>
               <div className="flex w-full items-center gap-1.5 px-1.5 pb-1.5 pt-3">
                 <Star className={cn("h-3.5 w-3.5 shrink-0", isAdmin ? "fill-[#F8B56B] text-[#F8B56B]" : "fill-phx-accent text-phx-accent")} />
-                <span className={cn("min-w-0 flex-1 truncate text-phx-md font-bold tracking-[-0.01em]", isAdmin ? "text-white" : "text-phx-ink")}>
+                <span className={cn("min-w-0 flex-1 break-words text-phx-md font-bold tracking-[-0.01em]", isAdmin ? "text-white" : "text-phx-ink")}>
                   Favourites
                 </span>
               </div>
@@ -1398,7 +1417,7 @@ function SidebarNav({
                         "flex h-7 w-7 shrink-0 items-center justify-center border transition-colors",
                         open
                           ? "border-phx-accent/45 bg-phx-accent/[0.18] text-phx-accent"
-                          : "border-white/[0.07] bg-white/[0.04] text-slate-400 group-hover/dom:border-white/[0.16] group-hover/dom:text-slate-200",
+                          : "border-white/[0.07] bg-white/[0.04] text-[color:var(--phx-pale-on-dark)] group-hover/dom:border-white/[0.16] group-hover/dom:text-slate-200",
                         // The HR drawer rail: the same tile, bevelled like its rows. No glow — the
                         // open tile's accent fill is already the one warm mark a closed rail carries.
                         sectionDrawers && "shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_1px_2px_rgba(0,0,0,0.5)]",
@@ -1436,7 +1455,11 @@ function SidebarNav({
                         13px. Open state is carried by the tile fill and the chevron, so the title
                         colour is free to be constant across all seven. */}
                     <span className="min-w-0 flex-1 text-phx-md font-bold tracking-[-0.01em] text-phx-accent">
-                      {domain.name}
+                      {!open && hasNewPage(newPages, domain.groups.flatMap((group) => group.sections.flatMap((section) => section.items))) ? (
+                        <NameWithNewDot dark>{domain.name}</NameWithNewDot>
+                      ) : (
+                        domain.name
+                      )}
                     </span>
                     {/* A closed domain carries the total of every number inside it, so a pending item is
                         seen without opening it (owner, 27 Nov 2026). Open, its headings and rows say it. */}
@@ -1446,12 +1469,12 @@ function SidebarNav({
                         navBadges={domain.groups.flatMap((group) => group.sections.flatMap((section) => section.items.map((item) => item.navBadge)))}
                       />
                     )}
-                    <span className="shrink-0 border border-white/[0.07] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-slate-400">
+                    <span className="shrink-0 border border-white/[0.07] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-[color:var(--phx-pale-on-dark)]">
                       {domain.rowCount}
                     </span>
                     <ChevronRight
                       className={cn(
-                        "h-3.5 w-3.5 shrink-0 text-slate-500 ease-out",
+                        "h-3.5 w-3.5 shrink-0 text-[color:var(--phx-pale-on-dark)] ease-out",
                         isClientReady && "transition-transform duration-300",
                         open && "rotate-90",
                       )}
@@ -1469,7 +1492,7 @@ function SidebarNav({
                       >
                         {group.heading !== "" && (
                           <div className="flex items-center gap-2 px-1.5 pb-1 pt-3">
-                            <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">
+                            <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-[color:var(--phx-pale-on-dark)] opacity-80">
                               {group.heading}
                             </p>
                             <span aria-hidden="true" className="h-px flex-1 bg-white/[0.07]" />
@@ -1502,7 +1525,7 @@ function SidebarNav({
             </span>
             <div>
               <p className="text-phx-md font-semibold text-slate-100">No modules match</p>
-              <p className="mt-1 text-phx-xs text-slate-500">Try a different search term.</p>
+              <p className="mt-1 text-phx-xs text-[color:var(--phx-pale-on-dark)]">Try a different search term.</p>
             </div>
           </div>
         )}
@@ -1511,7 +1534,7 @@ function SidebarNav({
         {isAdmin && !query && hasCustomOrder && (
           <div className="mt-4 px-1">
             <button
-              className="flex w-full items-center gap-2 px-1.5 py-1.5 text-phx-xs font-semibold text-slate-600 transition hover:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-phx-accent/60"
+              className="flex w-full items-center gap-2 px-1.5 py-1.5 text-phx-xs font-semibold text-[color:var(--phx-pale-on-dark)] transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-phx-accent/60"
               onClick={() => clearSidebarOrder(mode)}
               title="Reset sidebar to default order"
               type="button"
@@ -1547,6 +1570,7 @@ function SidebarBrand({
   onNavigate?: () => void;
   rail?: boolean;
 }) {
+  const season = useSeason();
   const homePath = commandCenterHomeRoles.has(currentRole as PhoenixRole)
     ? resolveLandingPathForRole(currentRole)
     : navigationHomePathByMode[mode];
@@ -1558,11 +1582,20 @@ function SidebarBrand({
       return (
         <Link
           aria-label={`${systemIdentity.brandName} Admin`}
-          className="mx-auto mt-3 flex h-12 w-12 items-center justify-center"
+          className="mx-auto mt-3 flex h-12 w-[62px] items-center justify-center"
           href={homePath}
           onClick={onNavigate}
         >
-          <Image alt={`${systemIdentity.brandName} Admin`} className="h-11 w-11 object-contain" height={44} src={systemAssets.adminRailMark} width={44} />
+          {/* As wide as the 76px rail allows, the size it has on the portal's folded strip. */}
+          <Image
+            alt={`${systemIdentity.brandName} Admin`}
+            className="h-[43px] w-[62px] object-contain"
+            height={43}
+            priority
+            src={systemAssets.adminRailMark}
+            unoptimized
+            width={62}
+          />
         </Link>
       );
     }
@@ -1589,10 +1622,10 @@ function SidebarBrand({
         <Image
           alt={`${systemIdentity.brandName} Admin`}
           className="h-auto w-full object-contain"
-          height={288}
+          height={252}
           priority
-          src={systemAssets.adminSidebarLockup}
-          width={640}
+          src={season ? CHRISTMAS_MENU_LOGO : systemAssets.adminSidebarLockup}
+          width={696}
         />
       </Link>
     );
@@ -1619,7 +1652,7 @@ function SidebarBrand({
           {systemIdentity.brandName.slice(0, -1).toUpperCase()}
           <span className="text-phx-accent">{systemIdentity.brandName.slice(-1).toUpperCase()}</span>
         </p>
-        <p className={cn("mt-0.5 whitespace-nowrap text-phx-2xs font-semibold uppercase tracking-[0.22em]", isAdmin ? "text-slate-400" : "text-phx-ink-soft")}>
+        <p className={cn("mt-0.5 whitespace-nowrap text-phx-2xs font-semibold uppercase tracking-[0.22em]", isAdmin ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft")}>
           {subtitle}
         </p>
       </div>
@@ -1705,7 +1738,7 @@ export function Sidebar({
       // begins — and the surfaces that must still cover the sidebar are all above 40: the mobile
       // drawer at z-50 and the command palette at z-[60].
       className={cn(
-        "sticky top-0 z-40 hidden h-screen shrink-0 flex-col lg:flex",
+        "sticky top-0 z-40 hidden h-screen shrink-0 flex-col lg:flex phx-side-menu",
         transitionsReady && "transition-[width] duration-200",
         isAdmin
           ? cn("border-r text-slate-100", ADMIN_SIDEBAR_BORDER, ADMIN_SIDEBAR_BG)
@@ -1773,7 +1806,7 @@ export function MobileSidebar({
       />
       <aside
         className={cn(
-          "absolute inset-y-0 left-0 flex w-[min(90vw,320px)] flex-col shadow-2xl transition-transform duration-200",
+          "absolute inset-y-0 left-0 flex w-[min(90vw,320px)] flex-col shadow-2xl transition-transform duration-200 phx-side-menu",
           isAdmin ? cn("border-r text-slate-100", ADMIN_SIDEBAR_BORDER, ADMIN_SIDEBAR_BG) : "border-r border-phx-line bg-white",
           open ? "translate-x-0" : "-translate-x-full",
         )}

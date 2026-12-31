@@ -333,7 +333,7 @@ export function resolveDoctorCoverageScope(input: {
     // Line identity comes off the viewer's own employee row here (not the org tree) because these
     // are staff seats with no reports to walk — a Product Manager owns brands, not people.
     //
-    // An OVERRIDE wins when one exists. Some managers cover more than one line: Ahmed Sharaf
+    // An OVERRIDE wins when one exists. Some managers cover more than one line: B-155
     // (B-155) is recorded on Pedia but owns brands on Anti Infective too (owner, 2026-08-09).
     // Overriding here rather than editing his employee record keeps that field honest for payroll
     // and org structure, and keeps the exception in one editable place.

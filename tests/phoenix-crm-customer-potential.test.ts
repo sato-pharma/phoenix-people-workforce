@@ -36,8 +36,8 @@ import {
 } from "../src/lib/phoenix-crm/customer-potential-rules.ts";
 import { buildPotentialBoard, POTENTIAL_BOARD_PATHS, potentialBoardAudience } from "../src/lib/phoenix-crm/server/customer-potential-board.ts";
 import { buildPotentialBoardWorkbook } from "../src/lib/phoenix-crm/server/customer-potential-workbook.ts";
-import { buildDetailed } from "../src/lib/phoenix-crm/server/potential-dashboard.ts";
-import { countTerritories, customerStates, placesOf } from "../src/lib/phoenix-crm/server/potential-territories.ts";
+import { buildDetailed, buildPotentialWorkbookView } from "../src/lib/phoenix-crm/server/potential-dashboard.ts";
+import { countTerritories, customerStates, customerStatesFromSummary, placesOf, type PotentialSummaryTuple } from "../src/lib/phoenix-crm/server/potential-territories.ts";
 import {
   choiceInReach,
   chosenTerritories,
@@ -139,10 +139,11 @@ function theRules() {
   assert.equal(normalizeSatoCode("ABC-12"), null);
   assert.equal(normalizeSatoCode(""), null);
 
-  assert.equal(PHARMACY_LINKS_MAX, 4, "up to four pharmacies a customer");
+  assert.equal(PHARMACY_LINKS_MAX, 5, "up to five pharmacies a customer (owner, 24 Dec 2026: \"Allow a fifth\")");
   assert.equal(PHARMACY_LINK_RADIUS_METERS, 1500, "within 1,500 m of the customer");
-  assert.equal(slotsLeft(0), 4);
-  assert.equal(slotsLeft(3), 1);
+  assert.equal(slotsLeft(0), 5);
+  assert.equal(slotsLeft(4), 1, "🔴 a customer with four can take the near one");
+  assert.equal(slotsLeft(5), 0);
   assert.equal(slotsLeft(6), 0);
 
   const clinic = { lat: 30.0444, lon: 31.2357 };
@@ -386,6 +387,55 @@ function theField() {
   return { reps, org, rows, places, states, nameIt, territories: countTerritories(places, states) };
 }
 
+/**
+ * The summary is ONE request (25 Dec 2026): the database adds the rows up per Cairo day and decides nothing, and the
+ * figures come out of the same fold as the three reads' — the detailed list's and the Excel file's.
+ */
+function theSummaryIsOneReadOfTheSameFigures() {
+  const { places, rows, states, territories } = theField();
+  const day13 = "2026-12-13";
+  const tuples: PotentialSummaryTuple[] = [
+    // 22:30 UTC on the 16th is 00:30 on the 17th in Cairo.
+    ["c1", "r1", [["2026-12-17", "Saginkgo", 5], ["2026-12-18", "Conviban", 7]], [[day13, false, false, "manual", 1], [day13, false, false, "recommended", 1]]],
+    ["c2", "r1", [], [[day13, false, false, "recommended", 1], [day13, true, true, "recommended", 1]]],
+    ["c3", "r1", [], [[day13, true, false, "manual", 1]]],
+    ["c4", "r1", [], []],
+    ["c5", "r2", [], []],
+    ["c6", "r3", [["2026-12-16", "Conviban", 40]], []],
+    ["c7", "r4", [["2026-12-17", "Lacto", 0]], []],
+  ];
+  assert.deepEqual(customerStatesFromSummary(tuples), states, "the summary's one read gives every customer the state the three reads gave him");
+  assert.deepEqual(countTerritories(places, customerStatesFromSummary(tuples)), territories, "and every territory the same counts, a saved zero filled and a pharmacy waiting for its code apart");
+
+  const links = [0, 1, 2].map((n) => ({ customer_id: "c4", seat_id: "r1", direct_order: false, sato_code: null, origin: "manual", linked_at: `${day13}T1${n}:00:00Z` }));
+  assert.deepEqual(
+    customerStatesFromSummary([["c4", "r1", [], [[day13, false, false, "manual", 3]]]]),
+    customerStates({ customers: rows.customers.filter((row) => row.id === "c4"), potentials: [], links }),
+    "three pharmacies of one day and one kind count three, linked and by hand",
+  );
+
+  const code = (path: string) => stripComments(readFileSync(new URL(`../${path}`, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  const dashboard = code("src/lib/phoenix-crm/server/potential-dashboard.ts");
+  assert.match(dashboard, /summary \? loadPotentialStates\(\[\.\.\.read\]\) : null,\s*summary \? null : readPotentialRows\(\[\.\.\.read\]\)/, "🔴 the summary never fetches the rows the detailed list prints: 60 requests and 11 MB for the company");
+  const board = code("src/lib/phoenix-crm/server/customer-potential-board.ts");
+  const loader = board.slice(board.indexOf("export async function loadPotentialStates("), board.indexOf("export type PotentialWorkbookView"));
+  assert.match(loader, /\.rpc\("phoenix_crm_potential_summary_rows", \{ p_seat_ids: \[\.\.\.seatIds\] \}\)/, "one request, naming the territories the caller may read");
+  assert.match(loader, /if \(isMissingRpcError\(error\)\) return customerStates\(await readPotentialRows\(seatIds\)\);\s*if \(error\) throw/, "only a missing function falls back to the three reads; any other failure is said");
+  assert.match(loader, /if \(!Array\.isArray\(data\)\) throw/, "a broken answer is an error, never 'nothing filled'");
+
+  const sql = readFileSync(new URL("../supabase/migrations/20261225025834_phoenix_crm_potential_summary_rows.sql", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.equal(sql.split("at time zone 'Africa/Cairo')::date").length - 1, 2, "a day is Cairo's, for the figures and for the pharmacies");
+  assert.match(sql, /and l\.is_test = false\s+and l\.removed_at is null/, "a pharmacy taken off a customer is in no count");
+  assert.match(sql, /and c\.list_type = 'PM'\s+and c\.status = 'active'\s+and c\.is_test = false;/, "active PM customers, real ones");
+  assert.ok(sql.includes("revoke execute on function public.phoenix_crm_potential_summary_rows(text[]) from public, anon, authenticated;"), "never the browser roles");
+
+  // Building a formatter costs forty times what using one does, and this page asked for 35,000 days.
+  const format = code("src/lib/i18n/format.ts");
+  const parts = format.slice(format.indexOf("export function currentCairoDateParts("), format.indexOf("export function currentCairoDateOnlyIso("));
+  assert.match(parts, /CAIRO_DATE_PARTS\.formatToParts\(now\)/, "the Cairo day comes from one kept formatter");
+  assert.doesNotMatch(parts, /new Intl\./, "🔴 never a formatter built per row: it held the server 4.4 s on every open");
+}
+
 function theDashboardSummary() {
   assert.equal(potentialStage({ filled: true, linked: 0, pharmacies: 0 }), "filled");
   assert.equal(potentialStage({ filled: false, linked: 2, pharmacies: 2 }), "ready", "two linked pharmacies open the box");
@@ -540,7 +590,7 @@ async function theWorkbookCarriesTheSummary() {
   const { nameIt, reps, rows, territories } = theField();
   const board = buildPotentialBoard({ audience: "company", seats: reps, ...rows, repNameOf: (hrId) => (hrId ? nameIt(hrId) : null) });
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load((await buildPotentialBoardWorkbook({ ...board, territories }, "Somebody", "2026-12-17T08:00:00Z", { period: ["2026-12-17", "2026-12-18"], today: "2026-12-18" })) as unknown as ArrayBuffer);
+  await workbook.xlsx.load((await buildPotentialBoardWorkbook({ ...board, territories, chosenText: "Everything", listed: false }, "Somebody", "2026-12-17T08:00:00Z", { period: ["2026-12-17", "2026-12-18"], today: "2026-12-18" })) as unknown as ArrayBuffer);
   assert.deepEqual(workbook.worksheets.map((sheet) => sheet.name).slice(1), ["CNS summary", "CNS daily", "CNS customers", "Pedia summary", "Pedia daily", "Pedia customers", "Pharmacies"]);
   const text = (workbook.getWorksheet("CNS summary")!.getSheetValues() as unknown[][]).flat().filter((value) => value !== undefined && value !== null);
   for (const expected of ["The District", "Seat vacant", "Rep One", "Rep Two", "1 of 2", "1 vacant territory with 1 customer not counted here."]) assert.ok(text.includes(expected), `the summary sheet says "${expected}"`);
@@ -564,6 +614,52 @@ async function theWorkbookCarriesTheSummary() {
   assert.ok(customers.includes("Downstairs (from the system) · Corner (added by hand)"), "each pharmacy says how it was added");
 }
 
+/** "the export excel not follow the filter i choose … when export all 3 lines was exported" (owner, 27 Dec 2026). */
+async function theFileFollowsTheScreen() {
+  const { nameIt, places, reps, rows } = theField();
+  const today = "2026-12-18";
+  const take = (params: Record<string, string>) => {
+    const query = choiceInReach(places, readPotentialQuery(params));
+    return buildPotentialWorkbookView({ audience: "company", query, period: periodOf(query, today), seats: reps, places, rows, repNameOf: (hrId) => (hrId ? nameIt(hrId) : null) });
+  };
+  const named = (params: Record<string, string>) => take(params).customers.map((row) => row.customerName).sort();
+  const seatsOf = (params: Record<string, string>) => take(params).territories.map((row) => row.seatId).sort();
+
+  assert.deepEqual(take({}).lines, ["CNS", "Pedia"], "nothing chosen is every line");
+  assert.equal(take({}).chosenText, "Everything");
+  assert.deepEqual(take({ line: "Pedia" }).lines, ["Pedia"], "🔴 one line chosen, one line in the file");
+  assert.deepEqual(seatsOf({ line: "CNS", team: "dm1" }), ["r1"], "🔴 the district chosen is the only one counted");
+  assert.deepEqual(named({ line: "CNS", team: "dm1" }), ["Ahmed", "Mona", "Sara"]);
+  assert.deepEqual(seatsOf({ line: "CNS", team: "dm2" }), ["r2", "r3"], "a vacant territory of the district is still counted apart");
+  assert.deepEqual(named({ rep: "r3" }), ["Nour"]);
+  assert.equal(take({ line: "CNS", team: "dm1" }).chosenText, "CNS · Giza (The District)");
+  assert.deepEqual(seatsOf({ rep: "somebody-else" }), seatsOf({}), "a choice out of reach opens the reader's own view, never more");
+
+  // On the detailed view the file holds the very list on the screen, every page of it.
+  for (const params of [{ stage: "untouched" }, { stage: "ready" }, { source: "hand" }, { find: "downst" }, { period: "days", days: "2026-12-17" }] as Array<Record<string, string>>) {
+    const query = readPotentialQuery({ view: "detailed", ...params });
+    const listed = new Set(placesToList(places, query).map((place) => place.seatId));
+    const inside = <T extends { seat_id: string }>(list: T[]) => list.filter((row) => listed.has(row.seat_id));
+    const part = { customers: inside(rows.customers), potentials: inside(rows.potentials), links: inside(rows.links) };
+    const board = buildPotentialBoard({ audience: "company", seats: reps, ...part, repNameOf: (hrId) => (hrId ? nameIt(hrId) : null) });
+    const screen = buildDetailed({ query, period: periodOf(query, today), places, customers: part.customers, links: part.links, states: customerStates(part), board });
+    assert.deepEqual(named({ view: "detailed", ...params }), screen.customers.map((row) => row.customerName).sort(), `the file and the screen list the same customers for ${JSON.stringify(params)}`);
+  }
+  assert.deepEqual(named({ view: "detailed", stage: "untouched" }), ["Hany", "Laila"], "🔴 the ones with nothing yet are in the file when they are what was chosen");
+  assert.deepEqual(take({ view: "detailed", stage: "untouched" }).pharmacies, [], "the pharmacies follow the customers listed");
+  const byPharmacy = take({ view: "detailed", by: "pharmacy", source: "hand" });
+  assert.deepEqual([byPharmacy.pharmacies.map((row) => row.pharmacyName), byPharmacy.customers.map((row) => row.customerName).sort()], [["Corner"], ["Ahmed", "Mona"]], "listed by pharmacy, the customers follow the pharmacies");
+  assert.deepEqual(named({ stage: "untouched" }), named({}), "the summary view has no list to narrow");
+
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load((await buildPotentialBoardWorkbook(take({ line: "Pedia" }), "Somebody", "2026-12-18T08:00:00Z", { period: null, today })) as unknown as ArrayBuffer);
+  assert.deepEqual(workbook.worksheets.map((sheet) => sheet.name).slice(1), ["Pedia summary", "Pedia daily", "Pedia customers", "Pharmacies"], "🔴 no sheet of a line that was not chosen");
+  assert.ok((workbook.worksheets[0].getSheetValues() as unknown[][]).flat().includes("Pedia"), "the cover says what was chosen");
+
+  const button = stripComments(read("src/components/phoenix-crm/customer-potential-board-view.tsx"));
+  assert.match(button, /href=\{`\$\{exportHref\}\$\{potentialQueryString\(\{ \.\.\.asked, page: 1 \}\)\}`\}/, "🔴 the Excel button carries the whole choice, not only the days");
+}
+
 function theScreensHoldTheirGates() {
   for (const [file, home] of [
     ["app/(admin)/admin/phoenix-crm/customer-potential/page.tsx", "/admin"],
@@ -580,7 +676,7 @@ function theScreensHoldTheirGates() {
   const exportRoute = stripComments(read("app/api/phoenix-crm/customer-potential/export/route.ts"));
   assert.match(exportRoute, /assertExportRateLimit/);
   assert.match(exportRoute, /writeAuditLog/);
-  assert.match(exportRoute, /loadPotentialBoard\(viewer\)/, "the file is the screen's own loader, so it never holds more");
+  assert.match(exportRoute, /loadPotentialWorkbook\(viewer, query\)/, "🔴 the file is the screen's own reach, narrowed by the screen's own choice");
 
   const loader = stripComments(read("src/lib/phoenix-crm/server/customer-potential.ts"));
   assert.match(loader, /readsPotentialOnCustomerPage\(viewer, seat\)/, "🔴 the customer page's section is the named people's only");
@@ -614,7 +710,7 @@ function theScreensHoldTheirGates() {
 
 // 🔴 THE PHARMACIES COME FIRST (owner, 13 Dec 2026, from the manager's briefing: "minimum 2, maximum 4", and "make him
 // blocked to pass next step"): the rep fills no potential while the customer has fewer than two pharmacies.
-// 🔴 ONE CUSTOMER THE OWNER NAMED NEEDS ONE PHARMACY, NOT TWO (owner, 22 Dec 2026, of Dr بهاء محمد الشيخ, Samir Saad's
+// 🔴 ONE CUSTOMER THE OWNER NAMED NEEDS ONE PHARMACY, NOT TWO (owner, 22 Dec 2026, of Dr بهاء محمد الشيخ, B-137's
 // CNS October-Zayed doctor, who holds Bloom and has no second coded shop within 1,500 m: "make exception for him for
 // this dr to be 1 ph only"). Only that customer; every other customer still needs two.
 function oneNamedCustomerNeedsOnePharmacy() {
@@ -657,7 +753,7 @@ function atLeastTwoPharmaciesBeforeThePotential() {
     2,
     "once its Sato code lands it counts",
   );
-  assert.match(PHARMACIES_HINT, /^At least 2 and up to 4 pharmacies/);
+  assert.match(PHARMACIES_HINT, /^At least 2 and up to 5 pharmacies/);
   assert.match(POTENTIAL_LOCKED, /at least 2 pharmacies/);
 
   // The server is the boundary: the rep's save reads the links and refuses below the minimum, BEFORE it writes.
@@ -731,7 +827,7 @@ function onlyValidatedPharmaciesAreRecommended() {
 }
 
 /**
- * 🔴 ONE SHOP SPELLED TWO WAYS IS ONE SHOP (owner, 21 Dec 2026, "Fix the double pharmacy"). Sherif Medhat's
+ * 🔴 ONE SHOP SPELLED TWO WAYS IS ONE SHOP (owner, 21 Dec 2026, "Fix the double pharmacy"). B-161's
  * "السلام خيري" and "السلام الخيري" were two Phoenix CRM records 2 m apart; the one was linked to three of his doctors
  * and the other was still offered to the same three, so a doctor could hold one shop twice.
  */
@@ -746,7 +842,7 @@ function oneShopSpelledTwoWaysIsOneShop() {
   assert.equal(pharmacyNamesAgree("السلام خيري", "السلام"), true, "one name's words all inside the other's, as before");
   assert.equal(pharmacyNamesAgree("الشفاء", "الحياة"), false);
   assert.equal(pharmacyNamesAgree("عبد الله زين", "عبد الرحمن زين"), false, "🔴 two عبد names are two names");
-  assert.equal(pharmacyNamesAgree("ماري ابو الفتوح", "مينا فارم"), false);
+  assert.equal(pharmacyNamesAgree("ماري ابو الفضول", "مينا فارم"), false);
 
   const clinics = [{ lat: 30.1505, lon: 31.3225 }];
   const shop = (extra: Partial<PharmacySighting>): PharmacySighting => ({
@@ -765,14 +861,14 @@ function oneShopSpelledTwoWaysIsOneShop() {
     shop({ kind: "linked", id: "l", linkKey: "crm_pharmacy:a" }),
     shop({}),
     shop({ id: "b", name: "السلام الخيري", lat: 30.1520531, lon: 31.3232465 }),
-    shop({ id: "c", name: "ماري ابو الفتوح حلمي", lat: 30.151, lon: 31.3226 }),
+    shop({ id: "c", name: "ماري ابو الفضول حلمي", lat: 30.151, lon: 31.3226 }),
   ];
   const offered = recommendPharmacies(sightings, clinics);
-  assert.deepEqual(offered.map((one) => one.name), ["ماري ابو الفتوح حلمي", "السلام خيري"], "🔴 the two spellings are offered once");
+  assert.deepEqual(offered.map((one) => one.name), ["ماري ابو الفضول حلمي", "السلام خيري"], "🔴 the two spellings are offered once");
   assert.equal(offered.find((one) => one.name === "السلام خيري")!.linkKey, "crm_pharmacy:a", "it keeps the key other doctors hold it under");
   assert.deepEqual(
     recommendPharmacies(sightings, clinics, new Set(["crm_pharmacy:a"])).map((one) => one.name),
-    ["ماري ابو الفتوح حلمي"],
+    ["ماري ابو الفضول حلمي"],
     "🔴 a doctor who holds the shop is never offered its other spelling",
   );
 }
@@ -881,8 +977,10 @@ export async function runPhoenixCrmCustomerPotentialTests(): Promise<void> {
   theDashboardSummary();
   theDailyProgress();
   theDashboardDetail();
+  theSummaryIsOneReadOfTheSameFigures();
   theSystemsPharmaciesAndTheOnesAddedByHand();
   await theWorkbookCarriesTheSummary();
+  await theFileFollowsTheScreen();
   theScreensHoldTheirGates();
   atLeastTwoPharmaciesBeforeThePotential();
   oneNamedCustomerNeedsOnePharmacy();

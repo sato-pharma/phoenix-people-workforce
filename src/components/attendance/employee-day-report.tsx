@@ -24,6 +24,9 @@ import type {
   FlexEligibleEmployeeOption,
 } from "@/lib/attendance/employee-day-report";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { plural } from "@/lib/format/plural";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type Props = {
   employees: FlexEligibleEmployeeOption[];
@@ -163,7 +166,7 @@ export function EmployeeDayReport({
       if (!res.ok) throw new Error(data.message ?? "Failed to load.");
       setAllSummary(data.rows ?? []);
     } catch (err) {
-      setAllSummaryError(err instanceof Error ? err.message : "Failed to load.");
+      setAllSummaryError(readFailureMessage(err, "Failed to load."));
     } finally {
       setAllSummaryLoading(false);
     }
@@ -205,7 +208,7 @@ export function EmployeeDayReport({
         const payrollNotices = Array.isArray(data.payrollNotices) ? (data.payrollNotices as string[]) : [];
         if (payrollNotices.length > 0) setDecisionError(payrollNotices.join(" "));
       } catch (err) {
-        setDecisionError(err instanceof Error ? err.message : "Failed to save the decision.");
+        setDecisionError(saveFailureMessage(err, "Failed to save the decision."));
       } finally {
         setBusyDate(null);
       }
@@ -242,7 +245,7 @@ export function EmployeeDayReport({
   return (
     <div className="space-y-5">
       <AdminPageHero
-        badges={initialReport ? <AdminInsightChip tone="orange">{initialReport.days.length} day(s) shown</AdminInsightChip> : null}
+        badges={initialReport ? <AdminInsightChip tone="orange">{initialReport.days.length} {plural(initialReport.days.length, "day")} shown</AdminInsightChip> : null}
         description="Pick one employee and a date range — every calendar day in that range is listed with its full attendance detail. Confirm or reject that day's fingerprint deduction right here, on any day."
         eyebrow="Attendance"
         icon={<CalendarSearch className="h-3.5 w-3.5" />}
@@ -259,14 +262,14 @@ export function EmployeeDayReport({
             <span className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Employee</span>
             <SearchableSelect
               className="h-9 w-full px-2"
-              placeholder="Search employees..."
+              placeholder="Search employees"
               value={employeeHrId}
               onValueChange={setEmployeeHrId}
             >
               <option value="">Select an employee…</option>
               {employees.map((employee) => (
                 <option key={employee.hrId} value={employee.hrId}>
-                  {employee.employeeName} ({employee.hrId}) — {employee.jobTitle}
+                  {employee.employeeName} · {employee.jobTitle}
                 </option>
               ))}
             </SearchableSelect>
@@ -291,7 +294,7 @@ export function EmployeeDayReport({
           </label>
           <div className="sm:col-span-4">
             <Button disabled={!employeeHrId || !dateFrom || !dateTo || isReportPending} type="button" onClick={viewReport}>
-              {isReportPending ? "Loading…" : "View Report"}
+              {isReportPending ? "Loading…" : "View report"}
             </Button>
           </div>
         </div>
@@ -314,7 +317,7 @@ export function EmployeeDayReport({
             tab === "summary" ? "border-b-2 border-orange-500 text-slate-900" : "text-slate-500 hover:text-slate-700"
           }`}
         >
-          FP Deductions Summary ({confirmed.length})
+          Fingerprint Deductions ({confirmed.length})
         </button>
         <button
           type="button"
@@ -332,11 +335,11 @@ export function EmployeeDayReport({
 
       {tab === "all" ? (
         <AdminTableShell
-          description={`Every employee with a confirmed fingerprint deduction, ${dateFrom || "…"} to ${dateTo || "…"} — no employee needs to be picked above.`}
+          description={`Every employee with a confirmed fingerprint deduction, ${dateFrom ? cairoDate(dateFrom) : "the first day"} to ${dateTo ? cairoDate(dateTo) : "today"} — no employee needs to be picked above.`}
           title="All Employees — Confirmed Fingerprint Deductions"
         >
           <div className="flex items-center justify-between gap-3 px-4 pt-4">
-            <span className="text-xs text-slate-500">{allSummary ? `${allSummary.length} employee(s)` : ""}</span>
+            <span className="text-xs text-slate-500">{allSummary ? `${allSummary.length} ${plural(allSummary.length, "employee")}` : ""}</span>
             <Button variant="outline" size="sm" disabled={allSummaryLoading} onClick={() => void loadAllSummary()}>
               {allSummaryLoading ? "Loading…" : "Refresh"}
             </Button>
@@ -388,7 +391,7 @@ export function EmployeeDayReport({
           )}
         </AdminTableShell>
       ) : !initialReport ? (
-        <AdminCallout tone="warning">Pick an employee above and click View Report to see day-by-day detail.</AdminCallout>
+        <AdminCallout tone="warning">Pick an employee above and click View report to see day-by-day detail.</AdminCallout>
       ) : initialReport.tier === null && Object.keys(initialDecisions).length === 0 ? (
         <AdminCallout tone="warning">
           {initialReport.employeeName} isn&apos;t on the flexible-hours model (no required-minutes policy) — this report has no
@@ -399,23 +402,23 @@ export function EmployeeDayReport({
           {initialReport.tier === null ? (
             <AdminCallout tone="warning">
               {initialReport.employeeName} isn&apos;t on the flexible-hours model (no required-minutes policy) — the system
-              can&apos;t judge any day for them. The row(s) below with an existing recorded deduction are shown so you can
+              can&apos;t judge any day for them. The days below with a recorded deduction are shown so you can
               still confirm or reject it; every other day just shows &quot;Not on flexible-hours model&quot;.
             </AdminCallout>
           ) : null}
             {tab === "detail" ? (
               <AdminTableShell
-                description={`${initialReport.employeeName} · ${initialReport.jobTitle} · ${initialReport.dateFromIso} to ${initialReport.dateToIso} · ${totals?.deductionDays ?? 0} day(s) flagged · ${(totals?.deductionValue ?? 0).toFixed(2)} EGP flagged`}
+                description={`${initialReport.employeeName} · ${initialReport.jobTitle} · ${cairoDate(initialReport.dateFromIso)} to ${cairoDate(initialReport.dateToIso)} · ${totals?.deductionDays ?? 0} ${plural(totals?.deductionDays ?? 0, "day")} flagged · ${(totals?.deductionValue ?? 0).toFixed(2)} EGP flagged`}
                 title="Day-by-Day Detail"
               >
                 <table className={`${portalStackingTableClassName} md:w-full md:table-fixed`}>
                   <colgroup>
                     <col className="w-[11%]" />
-                    <col className="w-[22%]" />
-                    <col className="w-[11%]" />
+                    <col className="w-[21.5%]" />
+                    <col className="w-[11.5%]" />
                     <col className="w-[18%]" />
-                    <col className="w-[28%]" />
-                    <col className="w-[10%]" />
+                    <col className="w-[26%]" />
+                    <col className="w-[12%]" />
                   </colgroup>
                   <thead className={portalStackingHeadClassName}>
                     <tr className="border-b border-slate-200 text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">
@@ -437,7 +440,7 @@ export function EmployeeDayReport({
                       return (
                         <tr className={`${portalStackingRowClassName} align-top`} key={day.dateIso}>
                           <PortalStackingCell className="break-words font-semibold text-slate-900" label="Date">
-                            {day.dateIso}
+                            {cairoDate(day.dateIso)}
                             <div className="text-phx-xs font-medium text-slate-400">{day.weekday}</div>
                           </PortalStackingCell>
                           <PortalStackingCell className="min-w-0 break-words" label="Outcome">
@@ -492,7 +495,7 @@ export function EmployeeDayReport({
               </AdminTableShell>
             ) : (
               <AdminTableShell
-                description={`${initialReport.employeeName} · confirmed for payroll · ${confirmedTotals.days.toFixed(2)} day(s) · ${confirmedTotals.value.toFixed(2)} EGP total`}
+                description={`${initialReport.employeeName} · confirmed for payroll · ${confirmedTotals.days.toFixed(2)} ${plural(confirmedTotals.days, "day")} · ${confirmedTotals.value.toFixed(2)} EGP total`}
                 title="FP Deductions Summary"
               >
                 {confirmed.length === 0 ? (
@@ -517,7 +520,7 @@ export function EmployeeDayReport({
                       {confirmed.map(({ day, decision }) => (
                         <tr className={portalStackingRowClassName} key={day.dateIso}>
                           <PortalStackingCell className="break-words font-semibold text-slate-900" label="Date">
-                            {day.dateIso}
+                            {cairoDate(day.dateIso)}
                             <div className="text-phx-xs font-medium text-slate-400">{day.weekday}</div>
                           </PortalStackingCell>
                           <PortalStackingCell className="min-w-0 break-words" label="Outcome">

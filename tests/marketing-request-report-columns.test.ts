@@ -46,7 +46,7 @@ function request(overrides: Partial<FullReportRequest> = {}): FullReportRequest 
     contactNotes: null,
     contactSpecialty: null,
     createdAt: "2026-08-02T19:42:21.566Z",
-    createdByName: "Sally Saied Sedhom Mankrios Sedhom",
+    createdByName: "Sahar Sobeih Sara Mounir Sara",
     currentStepName: null,
     customerCapturedAccuracyMeters: 5.7685,
     customerCapturedAddress: "PQGW+3GR, Radwan Mansour St, Fakous, Al-Sharqia Governorate, Egypt",
@@ -55,7 +55,7 @@ function request(overrides: Partial<FullReportRequest> = {}): FullReportRequest 
     customerCapturedLongitude: 31.79614512,
     customerCode: "MKT-HCP-20260802-89B44D9B",
     customerCreatedAt: "2026-08-02T14:03:00.000Z",
-    customerCreatedByName: "Sally Saied Sedhom Mankrios Sedhom",
+    customerCreatedByName: "Sahar Sobeih Sara Mounir Sara",
     customerEvidenceHasTimestamp: true,
     customerEvidencePhotoCapturedAt: "2026-08-02T14:05:20.772Z",
     customerEvidencePhotoName: "customer-live-2026-08-02T14:05:20.772Z.jpg",
@@ -63,9 +63,9 @@ function request(overrides: Partial<FullReportRequest> = {}): FullReportRequest 
     customerExtractedAreaName: "Faqous",
     customerExtractedGovernorateName: "Al-Sharqia Governorate",
     customerManagerName: null,
-    customerName: "هيثم خضري",
+    customerName: "هيثم قدري",
     customerOtherTypeDescription: null,
-    customerOwnerName: "Sally Saied Sedhom Mankrios Sedhom",
+    customerOwnerName: "Sahar Sobeih Sara Mounir Sara",
     customerRegionName: "Faqous, Al-Sharqia Governorate",
     customerType: "clinic",
     customerValidatedAt: null,
@@ -89,7 +89,7 @@ function request(overrides: Partial<FullReportRequest> = {}): FullReportRequest 
     financeTransferProofUploadedByName: null,
     lineName: "CNS",
     managerHrId: "B-122",
-    managerName: "Amr Mohamed Naguib Elsabey",
+    managerName: "Alhammed Merna Nazmi Elsabey",
     notes: null,
     origin: "phoenix",
     otherRequestType: null,
@@ -105,7 +105,7 @@ function request(overrides: Partial<FullReportRequest> = {}): FullReportRequest 
     requestTypeRequiresDescription: false,
     requesterAreaName: "Delta (2)",
     requesterHrId: "B-184",
-    requesterName: "Sally Saied Sedhom Mankrios Sedhom",
+    requesterName: "Sahar Sobeih Sara Mounir Sara",
     requesterRegionName: "Delta (2)",
     requiredRoiValue: 55000,
     returnedAt: null,
@@ -153,9 +153,9 @@ export async function runMarketingRequestReportColumnsTests() {
   );
   assert.equal(
     approvalRowCells(request(), {
-      allowReject: true, allowReturn: true, assignedHrId: "B-122", assignedName: "Amr Mohamed Naguib Elsabey",
+      allowReject: true, allowReturn: true, assignedHrId: "B-122", assignedName: "Alhammed Merna Nazmi Elsabey",
       assignedRole: "National Sales Manager", decidedAt: "2026-08-03T10:46:00.000Z", decidedByHrId: "B-122",
-      decidedByName: "Amr Mohamed Naguib Elsabey", decisionNote: null, executedAt: null, isCc: false,
+      decidedByName: "Alhammed Merna Nazmi Elsabey", decisionNote: null, executedAt: null, isCc: false,
       sequence: 1, status: "approved", stepCode: "nsm", stepKind: "approval",
       stepName: "National Sales Manager Approval", terminalStatus: null,
     }).length,
@@ -208,7 +208,7 @@ export async function runMarketingRequestReportColumnsTests() {
   // ── 4. Values the owner reads ──
   const cells = requestRowCells(request(), 7);
   assert.equal(cells[0], 7, "Serial is the report's own row counter");
-  assert.equal(cells[7], "هيثم خضري", "an Arabic account name must survive untouched");
+  assert.equal(cells[7], "هيثم قدري", "an Arabic account name must survive untouched");
   assert.equal(cells[12], 5500, "Amount must stay a NUMBER so Excel can total it");
   assert.equal(cells[13], 45531.81, "Estimated ROI must stay a number");
   assert.equal(
@@ -227,7 +227,7 @@ export async function runMarketingRequestReportColumnsTests() {
 
   // With a contact present, column H carries both halves of "Account/Dr.Name".
   const withDoctor = requestRowCells(request({ contactName: "Dr. Heitham Khedary" }), 1);
-  assert.equal(withDoctor[7], "هيثم خضري / Dr. Heitham Khedary");
+  assert.equal(withDoctor[7], "هيثم قدري / Dr. Heitham Khedary");
 
   // ── 5. Rendering rules ──
   assert.equal(humanize("pending_validation"), "Pending validation");

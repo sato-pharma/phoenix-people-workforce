@@ -33,6 +33,8 @@ export type NavMenuItem = {
   disabled?: boolean;
   /** Rendered right-aligned and muted — the keyboard hint, or a row name. */
   hint?: string;
+  /** The page's own waiting number, last on the line — a hidden tab must say what waits on it too. */
+  badge?: ReactNode;
   onSelect: () => void;
 };
 
@@ -100,7 +102,7 @@ export function NavMenuPanel({
           <p
             className={cn(
               "px-2 pb-0.5 pt-1.5 text-[10px] font-bold uppercase tracking-[0.08em]",
-              dark ? "text-[#5A6B80]" : "text-phx-ink-soft",
+              dark ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft",
             )}
           >
             {title}
@@ -130,12 +132,13 @@ export function NavMenuPanel({
                 <span
                   className={cn(
                     "shrink-0 text-[11px] font-medium tabular-nums",
-                    dark ? "text-[#5A6B80]" : "text-phx-ink-soft",
+                    dark ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft",
                   )}
                 >
                   {entry.hint}
                 </span>
               ) : null}
+              {entry.badge}
             </button>
           );
         })}

@@ -5,6 +5,7 @@ import { leaveDayKey } from "@/lib/phoenix-crm/plan-leave";
 import {
   isManagerPlanSent,
   isManagerWeekEndedUndecided,
+  repDayState,
   managerAdminActivityLabel,
   managerPlanStatusLabel,
   managerPlannerTitle,
@@ -26,7 +27,7 @@ import { loadPeopleNames, nameOf, type PeopleNames } from "@/lib/phoenix-crm/ser
 
 /**
  * Who is with which rep on which day — and the district managers' own weeks, as the Regional Sales Manager reads
- * them (owner, 2026-11-08, Dr. Hany Saad's fifth and sixth needs: "when the manager picks the day to go with a
+ * them (owner, 2026-11-08, PD-0001's fifth and sixth needs: "when the manager picks the day to go with a
  * rep, is someone already working with him, is anyone else going with him", "when planning with the manager,
  * know who he goes with and whom he will visit").
  *
@@ -49,7 +50,7 @@ export type RepDayBooking = {
 
 export type ChainVisitPerson = { name: string; title: string };
 
-/** "Chain visit — Mohamed Alaa Eleiwa (District manager) is also with Ahmed Ali this day". */
+/** "Chain visit — PD-0012 (District manager) is also with Ahmed Ali this day". */
 export function chainVisitLine(other: ChainVisitPerson, repName: string): string {
   return `Chain visit — ${other.name} (${other.title}) is also with ${repName} this day`;
 }
@@ -104,7 +105,7 @@ const REP_DAY_LABEL: Record<RepWeekState, string> = {
 };
 
 /**
- * One customer ticked for a half-day, as the list holds it now (owner, 2026-11-08, Dr. Hany Saad's sixth need: "know
+ * One customer ticked for a half-day, as the list holds it now (owner, 2026-11-08, PD-0001's sixth need: "know
  * who he goes with and whom he will visit"). The grade is the list's A, B or C, or null when it has none.
  */
 export type DistrictPlanCustomer = {
@@ -170,6 +171,8 @@ export type DistrictTeamRep = {
   vacant: boolean;
   /** The rep's own week: sent, not sent, the old CRM's, or no plan. */
   weekState: RepWeekState;
+  /** The days of a sent week that are back with the rep (`districtRepWeekLine` says them). */
+  notSentDays?: ReadonlyArray<string>;
   /** The days of this week the rep is on approved leave — empty when leave could not be read. */
   leaveDays: string[];
   /** Every manager with a sent half-day on this rep this week, the district manager included — each person once. */
@@ -369,7 +372,7 @@ export async function loadDistrictManagersPlans(viewer: PhoenixCrmViewer, anyDay
           const chainVisits: string[] = [];
           if (slot.kind === "with_rep" && slot.repSeatId) {
             repOnLeave = !leave.unread && leave.days.has(leaveDayKey(slot.repSeatId, date));
-            repWeekState = repWeeks.get(slot.repSeatId)?.state ?? "no_plan";
+            repWeekState = repDayState(repWeeks.get(slot.repSeatId), date);
             repDay = repOnLeave ? "On leave" : REP_DAY_LABEL[repWeekState];
             for (const other of otherManagersOnRepDay(bookings, slot.repSeatId, date, managerHrId)) {
               chainVisits.push(chainVisitLine({ name: nameOf(names, other.managerHrId), title: managerPlannerTitle(other.plannerKind) }, repName ?? "the rep"));
@@ -414,6 +417,7 @@ export async function loadDistrictManagersPlans(viewer: PhoenixCrmViewer, anyDay
           territory: territoryName(seat),
           vacant,
           weekState: repWeeks.get(seat.seatId)?.state ?? "no_plan",
+          notSentDays: repWeeks.get(seat.seatId)?.notSentDays,
         };
       })
       .sort((left, right) => left.territory.localeCompare(right.territory) || left.name.localeCompare(right.name));
@@ -495,7 +499,7 @@ export type RegionalBoardDayNotes = {
 };
 
 /**
- * What the Regional Sales Manager's board adds beside every rep in his picker (owner, 2026-11-08, Dr. Hany Saad's
+ * What the Regional Sales Manager's board adds beside every rep in his picker (owner, 2026-11-08, PD-0001's
  * sixth need): who else is with that rep that day, and whether the rep is on leave. The district manager's own
  * plan for the day is the board's `districtManagerDays` (`server/manager-dm-day.ts`), never read twice. The board
  * asks for this for a regional sales manager only, and a failed read leaves the board as it was.

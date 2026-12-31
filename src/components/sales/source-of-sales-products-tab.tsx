@@ -14,15 +14,21 @@ import {
 import { useMemo, useState } from "react";
 
 import { AdminCallout, AdminTableShell } from "@/components/admin/admin-design-system";
+import { CrmCard, CrmFacts } from "@/components/phoenix-crm/ui";
 import { Badge } from "@/components/ui/badge";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SortableTh, useSortableTable } from "@/components/ui/sortable-table";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { SortableTh, SortButton, useSortableTable } from "@/components/ui/sortable-table";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import type {
   SourceOfSalesProduct,
   SourceOfSalesProductInput,
 } from "@/lib/sales/monthly-distributor-import";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
 
 type ProductFormState = {
   active: boolean;
@@ -76,7 +82,24 @@ const emptyProductForm: ProductFormState = {
 
 // Tighter side padding on a phone, so the four columns that survive the fold keep enough room for
 // the Edit / Delete buttons without a sideways scroll.
-const tableCellClassName = "break-words px-2 py-3 align-top lg:px-4";
+const tableCellClassName = "break-words px-2 py-3 align-top";
+
+/** The headings a phone has no room for, offered above the cards instead. */
+const PHONE_SORTS = [
+  { key: "productName", label: "Product" },
+  { key: "factoryPrice", label: "Factory price" },
+  { key: "family", label: "Family" },
+  { key: "line", label: "Line" },
+  { key: "source", label: "Source" },
+  { key: "sourceFile", label: "Source file" },
+  { key: "active", label: "Active" },
+  { key: "updatedAt", label: "Updated" },
+];
+
+/** The form a file is matched on, said only when it is more than the name in small letters. */
+function matchedAs(name: string, normalized: string) {
+  return normalized && normalized.trim().toLowerCase() !== name.trim().toLowerCase() ? normalized : null;
+}
 
 function sortProducts(products: SourceOfSalesProduct[]) {
   return [...products].sort(
@@ -194,7 +217,7 @@ function ProductModal({
             </p>
             <h2 className="mt-1 text-xl font-black tracking-tight text-phx-ink">{title}</h2>
           </div>
-          <Button className="h-9 w-9 rounded-xl p-0" disabled={saving} onClick={onClose} variant="secondary">
+          <Button aria-label="Close" title="Close" className="h-9 w-9 rounded-xl p-0" disabled={saving} onClick={onClose} variant="secondary">
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -276,7 +299,7 @@ function ProductModal({
           </Button>
           <Button className="gap-2 bg-[#0B0B0B] text-white hover:bg-phx-accent" disabled={saving} onClick={onSubmit}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-            Save Product
+            Save product
           </Button>
         </div>
       </div>
@@ -340,7 +363,12 @@ export function SourceOfSalesProductsTab({
     ],
     initialSort: null,
   });
-  const thProps = { sort: table.sort, onSort: table.toggleSort, variant: "light" as const, className: "break-words px-2 text-xs lg:px-4" };
+  const thProps = { sort: table.sort, onSort: table.toggleSort, variant: "light" as const, className: "break-words px-2 text-xs" };
+  const mergedThClassName =
+    "hidden px-2 py-3 text-left text-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft lg:table-cell";
+  /** A merged heading holds two sort controls, so the cell itself says which way either of them sorts. */
+  const sortedBy = (...keys: string[]) =>
+    table.sort && keys.includes(table.sort.key) ? (table.sort.dir === "asc" ? "ascending" : "descending") : "none";
 
   async function reloadProducts() {
     setRefreshing(true);
@@ -352,10 +380,10 @@ export function SourceOfSalesProductsTab({
         setProducts(nextProducts);
         onProductsChange?.(nextProducts.length);
       } else {
-        setMessage({ type: "error", text: payload.error ?? "Failed to refresh products." });
+        setMessage({ type: "error", text: replyMessage(payload, "Failed to refresh products.") });
       }
     } catch (caught) {
-      setMessage({ type: "error", text: caught instanceof Error ? caught.message : "Failed to refresh products." });
+      setMessage({ type: "error", text: readFailureMessage(caught, "Failed to refresh products.") });
     } finally {
       setRefreshing(false);
     }
@@ -406,7 +434,7 @@ export function SourceOfSalesProductsTab({
       );
       const payload = await readJsonResponse<ProductResponse>(response);
       if (!payload.success || !payload.data) {
-        setMessage({ type: "error", text: payload.error ?? "Product save failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Product save failed.") });
         return;
       }
 
@@ -424,7 +452,7 @@ export function SourceOfSalesProductsTab({
       });
       setModal(null);
     } catch (caught) {
-      setMessage({ type: "error", text: caught instanceof Error ? caught.message : "Product save failed." });
+      setMessage({ type: "error", text: saveFailureMessage(caught, "Product save failed.") });
     } finally {
       setSaving(false);
     }
@@ -448,14 +476,56 @@ export function SourceOfSalesProductsTab({
         });
         setMessage({ type: "success", text: "Product deleted." });
       } else {
-        setMessage({ type: "error", text: payload.error ?? "Product delete failed." });
+        setMessage({ type: "error", text: replyMessage(payload, "Product delete failed.") });
       }
     } catch (caught) {
-      setMessage({ type: "error", text: caught instanceof Error ? caught.message : "Product delete failed." });
+      setMessage({ type: "error", text: saveFailureMessage(caught, "Product delete failed.") });
     } finally {
       setDeleteLoadingCode(null);
     }
   }
+
+  /** Edit and Delete, the same in the table row and on the phone card. */
+  const productActions = (product: SourceOfSalesProduct) => {
+    const deleting = deleteLoadingCode === product.productCode;
+    return deleteConfirmCode === product.productCode ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-bold text-red-600">Delete this product?</span>
+        <Button
+          className="h-8 gap-1 px-3 text-xs"
+          disabled={deleting}
+          onClick={() => void deleteProduct(product)}
+          variant="destructive"
+        >
+          {deleting ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+          Yes, delete
+        </Button>
+        <Button
+          className="h-8 px-3 text-xs"
+          onClick={() => setDeleteConfirmCode(null)}
+          variant="secondary"
+        >
+          Cancel
+        </Button>
+      </div>
+    ) : (
+      <div className="flex flex-wrap gap-2">
+        <Button className="h-9 gap-1 px-3" onClick={() => openEditModal(product)} variant="secondary">
+          <Edit3 className="h-3.5 w-3.5" />
+          Edit
+        </Button>
+        <Button
+          className="h-9 gap-1 px-3"
+          disabled={deleting}
+          onClick={() => setDeleteConfirmCode(product.productCode)}
+          variant="destructive"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          Delete
+        </Button>
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-5">
@@ -479,11 +549,11 @@ export function SourceOfSalesProductsTab({
             </Button>
             <Button className="gap-2 bg-[#0B0B0B] text-white hover:bg-phx-accent" onClick={openCreateModal}>
               <Plus className="h-4 w-4" />
-              Add Product
+              Add product
             </Button>
           </div>
         )}
-        description="Product reference rows stored in Supabase Source of Sales."
+        description="The products Source of Sales knows."
         title="Products Reference"
       >
         <div className="border-b border-phx-line p-4 md:p-5">
@@ -492,45 +562,121 @@ export function SourceOfSalesProductsTab({
             <Input
               className="pl-10"
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search products..."
+              placeholder="Search products"
               value={search}
             />
           </label>
         </div>
-        <div className="p-4 md:p-5">
+        {/* A phone gets one card a product: four columns left "Factory Price" one letter a line and
+            the Active tag under the buttons. The headings' sort moves above the cards. */}
+        <div className="md:hidden">
+          <div className="flex flex-wrap items-center gap-2 border-b border-phx-line bg-phx-paper px-4 py-3">
+            <span className="text-phx-sm font-bold uppercase tracking-[0.12em] text-phx-ink-soft">Sort by</span>
+            <SearchableSelect
+              aria-label="Sort products by"
+              className="h-10 px-2 text-sm"
+              onChange={(event) => (event.target.value ? table.toggleSort(event.target.value) : table.setSort(null))}
+              value={table.sort?.key ?? ""}
+            >
+              <option value="">Line, then name</option>
+              {PHONE_SORTS.map((option) => (
+                <option key={option.key} value={option.key}>{option.label}</option>
+              ))}
+            </SearchableSelect>
+            {table.sort ? (
+              <Button
+                aria-label={`Sort ${table.sort.dir === "asc" ? "descending" : "ascending"}`}
+                className="h-10 px-3 text-xs"
+                onClick={() => table.sort && table.toggleSort(table.sort.key)}
+                variant="secondary"
+              >
+                {table.sort.dir === "asc" ? "▲ Ascending" : "▼ Descending"}
+              </Button>
+            ) : null}
+          </div>
+          {table.rows.length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm font-semibold text-phx-ink-soft">No products found.</p>
+          ) : (
+            <div className="divide-y divide-phx-line">
+              {table.rows.map((product) => (
+                <CrmCard
+                  accent={product.active ? "border-l-emerald-500" : "border-l-slate-300"}
+                  actions={productActions(product)}
+                  key={product.productCode}
+                  meta={[product.productCode, matchedAs(product.productName, product.normalizedProductName)].filter(Boolean).join(" · ")}
+                  status={
+                    <Badge variant={product.active ? "success" : "neutral"}>{product.active ? "Active" : "Inactive"}</Badge>
+                  }
+                  title={product.productName}
+                >
+                  <CrmFacts
+                    facts={[
+                      { label: "Factory price", value: formatCurrency(product.factoryPrice) },
+                      { label: "Family", value: [product.family, product.familyCode].filter(Boolean).join(" · ") || "—" },
+                      { label: "Line", value: [product.line, matchedAs(product.line, product.normalizedLine)].filter(Boolean).join(" · ") || "—" },
+                      { label: "Source", value: product.source || "—" },
+                      {
+                        label: "Source file",
+                        value: (
+                          <>
+                            {product.sourceFile ? <BreakableCode value={product.sourceFile} /> : "—"}
+                            <span className="block font-semibold text-phx-ink-soft">
+                              {[product.sourceSheet, product.sourceRowNumber ? `row ${formatNumber(product.sourceRowNumber)}` : null]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          </>
+                        ),
+                      },
+                      { label: "Created", value: product.createdAt ? cairoDateTime(product.createdAt) : "—" },
+                      { label: "Updated", value: product.updatedAt ? cairoDateTime(product.updatedAt) : "—" },
+                    ]}
+                  />
+                </CrmCard>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="hidden p-4 md:block md:p-5">
           <div className="overflow-hidden rounded-[16px] border border-phx-line">
             {/* Sixteen columns cannot divide a screen. Each name now carries its own code or
                 normalized form beneath it, the three source columns read as one, and Created +
-                Updated share a cell — nine columns, none of the data dropped. Below `lg` the six
-                detail columns fold away and reappear as sub-lines under the product. */}
+                Updated share a cell. Family sits with Line, and Source with its file, each still sorting on
+                its own: seven columns, none of the data dropped. Below `lg` the three detail columns
+                fold away and reappear as sub-lines under the product. */}
             <table className="w-full table-fixed text-left text-sm">
               <colgroup>
-                <col className="w-[34%] lg:w-[18%]" />
-                <col className="w-[16%] lg:w-[9%]" />
-                <col className="hidden lg:table-column lg:w-[10%]" />
-                <col className="hidden lg:table-column lg:w-[8%]" />
-                <col className="hidden lg:table-column lg:w-[10%]" />
-                <col className="hidden lg:table-column lg:w-[14%]" />
-                <col className="w-[16%] lg:w-[8%]" />
-                <col className="hidden lg:table-column lg:w-[11%]" />
-                <col className="w-[34%] lg:w-[12%]" />
+                <col className="w-[34%] lg:w-[17%]" />
+                <col className="w-[16%] lg:w-[11.5%]" />
+                <col className="hidden lg:table-column lg:w-[15%]" />
+                <col className="hidden lg:table-column lg:w-[14.5%]" />
+                <col className="w-[16%] lg:w-[13.3%]" />
+                <col className="hidden lg:table-column lg:w-[13.5%]" />
+                <col className="w-[34%] lg:w-[15.2%]" />
               </colgroup>
               <thead className="bg-phx-paper">
                 <tr>
                   <SortableTh label="Product" sortKey="productName" {...thProps} />
                   <SortableTh label="Factory Price" sortKey="factoryPrice" {...thProps} />
-                  <SortableTh className="hidden text-xs lg:table-cell" label="Family" sortKey="family" sort={table.sort} onSort={table.toggleSort} variant="light" />
-                  <SortableTh className="hidden text-xs lg:table-cell" label="Source" sortKey="source" sort={table.sort} onSort={table.toggleSort} variant="light" />
-                  <SortableTh className="hidden text-xs lg:table-cell" label="Line" sortKey="line" sort={table.sort} onSort={table.toggleSort} variant="light" />
-                  <SortableTh className="hidden text-xs lg:table-cell" label="Source File" sortKey="sourceFile" sort={table.sort} onSort={table.toggleSort} variant="light" />
+                  <th aria-sort={sortedBy("family", "line")} className={mergedThClassName} scope="col">
+                    <span className="flex flex-wrap justify-center gap-3">
+                      <SortButton label="Family" onSort={table.toggleSort} sort={table.sort} sortKey="family" />
+                      <SortButton label="Line" onSort={table.toggleSort} sort={table.sort} sortKey="line" />
+                    </span>
+                  </th>
+                  <th aria-sort={sortedBy("source", "sourceFile")} className={mergedThClassName} scope="col">
+                    <span className="flex flex-wrap justify-center gap-3">
+                      <SortButton label="Source" onSort={table.toggleSort} sort={table.sort} sortKey="source" />
+                      <SortButton label="Source File" onSort={table.toggleSort} sort={table.sort} sortKey="sourceFile" />
+                    </span>
+                  </th>
                   <SortableTh label="Active" sortKey="active" {...thProps} />
-                  <SortableTh className="hidden text-xs lg:table-cell" label="Created · Updated" sortKey="updatedAt" sort={table.sort} onSort={table.toggleSort} variant="light" />
+                  <SortableTh className="hidden px-2 text-xs lg:table-cell" label="Created · Updated" sortKey="updatedAt" sort={table.sort} onSort={table.toggleSort} variant="light" />
                   <SortableTh label="Action" {...thProps} />
                 </tr>
               </thead>
               <tbody className="divide-y divide-phx-line">
                 {table.rows.map((product) => {
-                  const deleting = deleteLoadingCode === product.productCode;
                   return (
                     <tr className="text-phx-ink-soft" key={product.productCode}>
                       <td className={tableCellClassName}>
@@ -550,21 +696,19 @@ export function SourceOfSalesProductsTab({
                             .join(" · ") || "—"}
                         </span>
                         <span className="block text-xs lg:hidden">
-                          {`Created ${product.createdAt ? new Date(product.createdAt).toLocaleString() : "—"} · Updated ${product.updatedAt ? new Date(product.updatedAt).toLocaleString() : "—"}`}
+                          {`Created ${product.createdAt ? cairoDateTime(product.createdAt) : "—"} · Updated ${product.updatedAt ? cairoDateTime(product.updatedAt) : "—"}`}
                         </span>
                       </td>
                       <td className={tableCellClassName}>{formatCurrency(product.factoryPrice)}</td>
                       <td className={`${tableCellClassName} hidden lg:table-cell`}>
                         <span className="block">{product.family}</span>
                         <span className="block text-xs text-phx-ink-faint">{product.familyCode}</span>
-                      </td>
-                      <td className={`${tableCellClassName} hidden lg:table-cell`}>{product.source}</td>
-                      <td className={`${tableCellClassName} hidden lg:table-cell`}>
-                        <span className="block">{product.line}</span>
+                        <span className="mt-1 block">{product.line}</span>
                         <span className="block text-xs text-phx-ink-faint">{product.normalizedLine}</span>
                       </td>
                       <td className={`${tableCellClassName} hidden lg:table-cell`}>
-                        <span className="block break-words">{product.sourceFile}</span>
+                        <span className="block">{product.source}</span>
+                        <span className="mt-1 block"><BreakableCode value={product.sourceFile} /></span>
                         <span className="block break-words text-xs text-phx-ink-faint">
                           {[product.sourceSheet, product.sourceRowNumber ? `row ${formatNumber(product.sourceRowNumber)}` : null]
                             .filter(Boolean)
@@ -577,56 +721,20 @@ export function SourceOfSalesProductsTab({
                         </Badge>
                       </td>
                       <td className={`${tableCellClassName} hidden lg:table-cell`}>
-                        <span className="block">{product.createdAt ? new Date(product.createdAt).toLocaleString() : "—"}</span>
+                        <span className="block">{product.createdAt ? cairoDateTime(product.createdAt) : "—"}</span>
                         <span className="block text-xs text-phx-ink-faint">
-                          {product.updatedAt ? new Date(product.updatedAt).toLocaleString() : "—"}
+                          {product.updatedAt ? cairoDateTime(product.updatedAt) : "—"}
                         </span>
                       </td>
                       <td className={tableCellClassName}>
-                        {deleteConfirmCode === product.productCode ? (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-bold text-red-600">Delete this product?</span>
-                            <Button
-                              className="h-8 gap-1 px-3 text-xs"
-                              disabled={deleting}
-                              onClick={() => void deleteProduct(product)}
-                              variant="destructive"
-                            >
-                              {deleting ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-                              Yes, delete
-                            </Button>
-                            <Button
-                              className="h-8 px-3 text-xs"
-                              onClick={() => setDeleteConfirmCode(null)}
-                              variant="secondary"
-                            >
-                              Cancel
-                            </Button>
-                          </div>
-                        ) : (
-                          <div className="flex flex-wrap gap-2">
-                            <Button className="h-9 gap-1 px-3" onClick={() => openEditModal(product)} variant="secondary">
-                              <Edit3 className="h-3.5 w-3.5" />
-                              Edit
-                            </Button>
-                            <Button
-                              className="h-9 gap-1 px-3"
-                              disabled={deleting}
-                              onClick={() => setDeleteConfirmCode(product.productCode)}
-                              variant="destructive"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              Delete
-                            </Button>
-                          </div>
-                        )}
+                        {productActions(product)}
                       </td>
                     </tr>
                   );
                 })}
                 {table.rows.length === 0 ? (
                   <tr>
-                    <td className="px-4 py-8 text-center text-sm font-semibold text-phx-ink-soft" colSpan={9}>
+                    <td className="px-4 py-8 text-center text-sm font-semibold text-phx-ink-soft" colSpan={7}>
                       No products found.
                     </td>
                   </tr>

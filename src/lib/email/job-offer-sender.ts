@@ -21,9 +21,10 @@ import { receivingDomain, sendingOnlyDomain } from "@/lib/email/receivable-addre
  *     Brevo overrides the From outright with `BREVO_EMAIL_FROM`, which is
  *     `Phoenix Workforce <phoenix@send.satopharma.com>`. So an offer sent on a day Resend's first
  *     account was capped left as `Sato Pharma HR <phoenix@send2.satopharma.com>` — or, on Brevo,
- *     as *Phoenix Workforce*, which is the one brand an offer must never wear. An account that
- *     would have to rewrite the From now declines the message instead, so the offer waits for the
- *     account that can send it as HR rather than going out as something else.
+ *     as *Phoenix Workforce*, which is the one brand an offer must never wear. So a backup account
+ *     sends an offer only as the allowed address on ITS OWN domain: Brevo holds
+ *     `send.satopharma.com`, so it sends as `hr@send.satopharma.com` (owner, 2026-12-24: "Send from
+ *     hr@send"). An account on a domain with no allowed address declines the message instead.
  *
  * The addresses are DERIVED from the domain configuration, never retyped: the apex is where the
  * mailboxes live and the `send.` subdomain is the sending-only host (`receivable-address.ts`), so
@@ -41,6 +42,16 @@ export const JOB_OFFER_SENDER_ADDRESSES: readonly string[] = [
   JOB_OFFER_SENDER_ADDRESS,
   `${jobOfferMailbox}@${sendingOnlyDomain}`,
 ];
+
+/**
+ * The allowed offer address on the same domain as `address`, or `null` when that domain has none.
+ * `phoenix@send.satopharma.com` → `hr@send.satopharma.com`; `phoenix@send2.satopharma.com` → `null`.
+ */
+export function jobOfferSenderOnDomainOf(address: string): string | null {
+  const bare = senderAddressOf(address);
+  const domain = bare.slice(bare.lastIndexOf("@") + 1);
+  return JOB_OFFER_SENDER_ADDRESSES.find((allowed) => allowed.endsWith(`@${domain}`)) ?? null;
+}
 
 /** The bare address out of a `Name <addr>` header, or the value itself when it is already bare. */
 export function senderAddressOf(value: string): string {

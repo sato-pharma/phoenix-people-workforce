@@ -4,6 +4,7 @@ import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { phoenixSessionCookieName, verifySessionToken } from "@/lib/auth/session-token";
 import { recordPageView } from "@/lib/activity/service";
 import { logWarning } from "@/lib/observability/log";
+import { clientAddress } from "@/lib/security/client-address";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,6 +49,9 @@ export async function POST(request: NextRequest) {
     const token = request.cookies.get(phoenixSessionCookieName)?.value;
     const sessionId = verifySessionToken(token)?.sid ?? null;
     const userAgent = request.headers.get("user-agent");
+    // Read here, never from the body. Only the database compares it: two sign-ins of one account at work on two internet
+    // lines are two phones (phoenix_crm_visit_phone_facts). No screen reads it.
+    const networkAddress = clientAddress(request);
 
     let body: unknown;
     try {
@@ -73,6 +77,7 @@ export async function POST(request: NextRequest) {
             durationMs: Number(event.durationMs) || 0,
             enteredAtIso: typeof event.enteredAt === "string" ? event.enteredAt : null,
             userAgent,
+            networkAddress,
           }),
         ),
     );

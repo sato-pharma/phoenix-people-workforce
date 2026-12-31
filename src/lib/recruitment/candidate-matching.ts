@@ -88,7 +88,10 @@ export function candidateMatchKeys(input: {
 // and finding a candidate who already owns that exact document (see cvContentFingerprint in
 // files.ts). Keeping it in this union is what lets the intake event record WHY a candidate was
 // reused, so a reuse on the bytes is distinguishable on read from a reuse on the email.
-export type CandidateMatchReason = "national_id" | "email" | "phone" | "cv_content";
+//
+// "facebook_applicant" is decided in the intake too, by facebook-cv-join.ts: a WhatsApp CV from the number a
+// Facebook applicant gave, carrying their name, onto their record that has no CV (owner, 23 Dec 2026).
+export type CandidateMatchReason = "national_id" | "email" | "phone" | "cv_content" | "facebook_applicant";
 
 export type MatchableCandidate = CandidateMatchKeys & { id: string };
 

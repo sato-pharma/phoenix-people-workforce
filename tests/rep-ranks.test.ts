@@ -18,7 +18,8 @@ import {
   stopsOfDay,
   type RankFieldSave,
 } from "../src/lib/rep-ranks/field-quality.ts";
-import { factsForWindow, type RankRawData } from "../src/lib/rep-ranks/rank-facts.ts";
+import { rankIntegrityLine } from "../src/lib/rep-ranks/integrity-line.ts";
+import { factsForWindow, teamStartsForSpan, type RankRawData } from "../src/lib/rep-ranks/rank-facts.ts";
 import {
   pillarScores,
   rankWindow,
@@ -388,6 +389,35 @@ export function runRepRanksTests() {
   assert.deepEqual(week.quality.integrity, { saves: 8, flagged: 1, places: 0, flags: { mock_provider: 1 } });
   assert.equal(weekScores.integrity, 38, "one flagged save of eight costs five eighths");
 
+  // ── a list that grew during the window never marks its earlier months down, and the pair the admin
+  // board prints is ONE basis: distinct customers listed and distinct customers seen (code review,
+  // 23 Dec 2026). Before, every customer active today was on every earlier month's list (October read
+  // 1 seen of 2, 50%), and `covered` was added up per month against the last month's list (3 of 2).
+  {
+    const grown: RankRawData = {
+      ...raw,
+      roster: [{ ...raw.roster[0], startDay: "2026-10-01" }],
+      saves: [],
+      placeCases: [],
+      planDays: [],
+      starts: new Map(),
+      leave: new Set(),
+      visits: [visit("2026-10-03", "d1", "PM"), visit("2026-11-01", "d1", "PM"), visit("2026-11-02", "late", "PM")],
+      customers: [
+        { id: "d1", seatId: "S1", listType: "PM", grade: "A", active: true, statusChangedDay: null, validatedDay: "2026-09-20" },
+        { id: "late", seatId: "S1", listType: "PM", grade: "A", active: true, statusChangedDay: null, validatedDay: "2026-11-01" },
+      ],
+    };
+    const [october] = factsForWindow(grown, { from: "2026-10-01", to: "2026-10-31" });
+    assert.deepEqual(
+      [october.coverage?.listed, october.coverage?.covered, october.coverage?.pct],
+      [1, 1, 100],
+      "a customer validated in November is not on October's list",
+    );
+    const [twoMonths] = factsForWindow(grown, { from: "2026-10-01", to: "2026-11-30" });
+    assert.deepEqual([twoMonths.coverage?.listed, twoMonths.coverage?.covered], [2, 2], "two customers listed, two seen: never 3 seen of 2");
+  }
+
   // ── a strong case against a PLACE he validated costs exactly what a flagged visit costs ───────
   // 🔴 THE PILLAR COUNTED VISIT CASES ONLY UNTIL 2026-10-12, so `signboard` and `capture_trust` —
   // which file against a place and never against a visit — reached nobody's score at all. Here the
@@ -421,6 +451,31 @@ export function runRepRanksTests() {
   // 🔴 A NUMERATOR, NEVER A DENOMINATOR. Counting the place among the saves as well would read
   // 1 - 5/9 = 44 and make a flagged place IMPROVE a rep who makes few visits.
   assert.notEqual(qualityScores(placeCaseWeek.quality).integrity, 44, "a place case must never be added to the saves it is divided by");
+
+  // ── a strong flag on a save that counts in nothing costs what a flagged save costs ────────────
+  // 🔴 LOST IN SILENCE UNTIL 23 DEC 2026 (code review). The countable view leaves out an out-of-plan
+  // visit still waiting or refused and a far visit kept as refused, so a flag on one of them found no
+  // save to join: the case stood on the integrity board and the pillar read 100. It is counted
+  // on its own, never as a place, and never among the saves the score divides by.
+  const uncountedWeek = factsForWindow(
+    {
+      ...raw,
+      saves: saves.map((entry) => ({ ...entry, integrityFlags: [] })),
+      placeCases: [
+        { repKey: "r1", day: "2026-10-03", flags: ["coordinate_replay"], kind: "visit" },
+        // The later day and the other rep stay out, exactly as for a place case.
+        { repKey: "r1", day: "2026-10-20", flags: ["coordinate_replay"], kind: "visit" },
+        { repKey: "r2", day: "2026-10-03", flags: ["coordinate_replay"], kind: "visit" },
+      ],
+    },
+    { from: "2026-10-03", to: "2026-10-09" },
+  )[0];
+  assert.deepEqual(
+    uncountedWeek.quality.integrity,
+    { saves: 8, flagged: 0, places: 0, flags: { coordinate_replay: 1 }, uncounted: 1 },
+    "counted on its own: still eight saves to divide by, none of them flagged, and no place invented for it",
+  );
+  assert.equal(qualityScores(uncountedWeek.quality).integrity, 38, "it costs five eighths, the same as a flag on a visit that counts");
   // A whole month at full pace is Phoenix CRM's own coverage figure: 5 of 11.
   const [month] = factsForWindow(
     { ...raw, leave: new Set<string>(), roster: [{ ...raw.roster[0], startDay: "2026-10-01" }] },
@@ -561,8 +616,12 @@ export function runRepRanksTests() {
   const compute = readFileSync(new URL("../src/lib/rep-ranks/server/compute.ts", import.meta.url), "utf8");
   const facts2 = readFileSync(new URL("../src/lib/rep-ranks/rank-facts.ts", import.meta.url), "utf8");
   for (const source of [compute, facts2]) {
+    // `phoenix_crm_visits` is Phoenix CRM's OWN table (the flagged saves the countable view leaves out,
+    // 23 Dec 2026). What stays forbidden is the old CRM's `crm_visits` doors, so the one name is taken
+    // out before the sweep rather than the sweep being loosened.
+    const withoutPhoenixVisits = source.replaceAll("phoenix_crm_visits", "");
     for (const forbidden of ["kpis-board", "kpis-trend", "early-birds", "crm_visits", "ireports360-"]) {
-      assert.ok(!source.includes(forbidden), `Phoenix Ranks never reads the old CRM: ${forbidden}`);
+      assert.ok(!withoutPhoenixVisits.includes(forbidden), `Phoenix Ranks never reads the old CRM: ${forbidden}`);
     }
   }
   assert.ok(compute.includes('.from("phoenix_crm_countable_visits")'), "the visits are Phoenix CRM's countable visits");
@@ -593,6 +652,55 @@ export function runRepRanksTests() {
     );
   }
 
+  // 🔴 A TEAM START IS JUDGED ON THE DAYS BEING SCORED, NEVER ON TODAY (code review, 23 Dec 2026). The
+  // nightly run scores yesterday. Compared with today, a stop on Saturday 7 November dropped the start on
+  // the very run that closes the week to Friday the 6th, and every later run of the quarter dropped it too.
+  const team = (startsOn: string, stopsOn: string | null, teamSeatId = "t1") => ({ startsOn, stopsOn, teamSeatId });
+  const startOf = (rows: ReturnType<typeof team>[], from: string, to: string) => teamStartsForSpan(rows, from, to).get("t1");
+  const stopped = [team("2026-10-10", "2026-11-07")];
+  assert.equal(startOf(stopped, "2026-07-01", "2026-11-05"), "2026-10-10", "a stop still ahead changes nothing");
+  assert.equal(startOf(stopped, "2026-07-01", "2026-11-06"), "2026-10-10", "the stop day's run scores the day before, still the team's own");
+  assert.equal(startOf(stopped, "2026-10-01", "2026-12-20"), "2026-10-10", "the quarter that holds the run keeps its start after the stop");
+  assert.equal(startOf(stopped, "2026-11-07", "2026-11-20"), undefined, "days wholly after the stop have no start");
+  // Stopped and started again: the run in force on the last scored day, so the gap is never owed.
+  const again = [team("2026-11-21", null), team("2026-10-10", "2026-11-07")];
+  assert.equal(startOf(again, "2026-07-01", "2026-12-20"), "2026-11-21", "the run going on wins over the one that ended");
+  assert.equal(startOf(again, "2026-07-01", "2026-11-15"), "2026-10-10", "and before it begins, the ended run is the one these days hold");
+  assert.equal(startOf([team("2026-10-17", null), team("2026-10-10", null)], "2026-07-01", "2026-12-20"), "2026-10-10", "the earliest of several running rows, whatever their order");
+  assert.equal(startOf([team("2027-01-02", null)], "2026-07-01", "2026-12-20"), "2027-01-02", "a team not started yet keeps its coming start");
+  assert.equal(teamStartsForSpan([team("2026-10-10", null), team("2026-10-17", null, "t2")], "2026-07-01", "2026-12-20").get("t2"), "2026-10-17", "each team its own");
+  assert.ok(computeCode.includes("readTeamStarts(from, to)"), "the roster asks with the days it is scoring");
+
+  // ── the admin's integrity line ────────────────────────────────────────────────────────────────
+  assert.equal(rankIntegrityLine({}), null, "a row stored before these counts prints no line");
+  assert.deepEqual(rankIntegrityLine({ fieldSaves: 12 }), { flagged: false, text: "Integrity: 12 saves, none flagged" });
+  assert.deepEqual(rankIntegrityLine({ fieldSaves: 0 }), { flagged: false, text: "Integrity: not scored, no counted save" });
+  const uncountedOnly = rankIntegrityLine({ fieldSaves: 0, flaggedUncountedVisits: 1, integrityFlags: { coordinate_replay: 1 } });
+  assert.equal(uncountedOnly?.flagged, true);
+  assert.match(uncountedOnly?.text ?? "", /^Integrity: not scored, no counted save · 1 flagged visit not counted in any figure — .+ \(1\)$/, "never \"0 of 0 saves flagged\"");
+  assert.match(
+    rankIntegrityLine({ fieldSaves: 9, flaggedPlaces: 2, flaggedSaves: 1, integrityFlags: { coordinate_replay: 3 } })?.text ?? "",
+    /^Integrity: 1 of 9 saves flagged · 2 validated places flagged — /,
+    "the three counts stay apart",
+  );
+
+  // 🔴 THE READ BEHIND THE UNCOUNTED FLAGGED SAVES (the fixture above proves the arithmetic; only the
+  // source can pin the read). Every countable row is remembered whether it is kept or not, so an
+  // admin-keyed countable row is never re-read as "uncounted"; what is left is read from Phoenix CRM's
+  // own visits under the same guards, and handed on beside the place cases.
+  const uncountedReader = /async function readUncountedFlaggedSaves\([\s\S]*?\r?\n}\r?\n/.exec(computeCode)?.[0] ?? "";
+  assert.ok(uncountedReader.includes('.from("phoenix_crm_visits")'), "the uncounted flagged saves are read from Phoenix CRM's own visits");
+  for (const guard of ['.eq("is_test", false)', '.is("imported_from_ireports360_at", null)', '.is("archived_at", null)', 'row.capture_source === "admin"']) {
+    assert.ok(uncountedReader.includes(guard), `the uncounted read keeps the field-save guard ${guard}`);
+  }
+  assert.ok(uncountedReader.includes('kind: "visit"'), "and each is marked a visit, so it is never printed as a flagged place");
+  assert.ok(
+    computeCode.indexOf("counted.add(String(row.id));") !== -1 &&
+      computeCode.indexOf("counted.add(String(row.id));") < computeCode.indexOf('row.capture_source === "admin" || Number.isNaN(capturedAt)'),
+    "a countable row is remembered BEFORE the field-save guards drop it",
+  );
+  assert.ok(computeCode.includes("placeCases: [...placeCases, ...fieldSaves.uncountedCases]"), "the uncounted cases reach the window facts");
+
   // 🔴 A CASE A LATER READING HAS WITHDRAWN COSTS THE RANK NOTHING — THE BOARD AND THE PILLAR MUST
   // AGREE. A signboard case whose place has since been re-read to `match` sits in the board's
   // withdrawn section, which by design offers NO settle button: nobody has anything left to decide.
@@ -602,12 +710,12 @@ export function runRepRanksTests() {
   // source can pin this: the fixtures hand place cases straight to the pure function, which never
   // sees a place row.
   assert.ok(
-    computeCode.includes("judgeLaterSignboardReading("),
-    "the pillar must ask the board's own later-reading rule before charging a signboard place case",
+    computeCode.includes("judgeSignboardCase("),
+    "the pillar must ask the board's own rule before charging a signboard place case",
   );
   assert.ok(
-    computeCode.includes('.from("phoenix_crm_places")') && computeCode.includes('.select("id, signboard_check")'),
-    "the withdrawal can only be seen by reading the flagged place's CURRENT signboard verdict",
+    computeCode.includes("loadSignboardCaseFacts(candidates") && computeCode.includes("facts: facts.get(entry.placeId) ?? null"),
+    "the withdrawal can only be seen in what the database says NOW about the flagged place, through the board's own loader",
   );
   assert.ok(
     /!later\.withdrawsFlag/.test(computeCode),
@@ -618,8 +726,8 @@ export function runRepRanksTests() {
     "compute must not re-implement the rule: the verdict names and their meaning live in location-integrity.ts",
   );
   assert.ok(
-    computeCode.includes("readStoredSignboardVerdict("),
-    "one coercion of signboard_check, shared with the board — a second hand-rolled one is how the two screens drift apart",
+    !computeCode.includes("signboard_check"),
+    "one reader of signboard_check, shared with the board — a second hand-rolled one is how the two screens drift apart",
   );
 
   assert.ok(computeCode.includes("rankCountedFlags("), "the rank penalty goes through the one function that honours a settlement");
@@ -636,4 +744,22 @@ export function runRepRanksTests() {
   assert.match(read, /input\.audience === "admin" \? ADMIN_COLUMNS : PORTAL_COLUMNS/);
   const profileQuery = /export async function loadRankProfile[\s\S]*?\.select\(([A-Z_]+)\)/.exec(read)?.[1];
   assert.equal(profileQuery, "PORTAL_COLUMNS", "a profile is scores only, whoever opens it");
+
+  // ── an asked window is ITS window or nothing; a period closes even when its own night failed ────
+  assert.doesNotMatch(
+    read,
+    /find\(\(option\) => option\.key === input\.windowKey\) \?\? windows\[0\]/,
+    "an old or unknown key never shows the newest board under the old address",
+  );
+  assert.match(read, /storedWindowOption\(input\.kind, input\.windowKey\)/, "a window older than the newest offered is read by its own key");
+  assert.match(read, /monthTrail: timeline\.month\.filter\(\(entry\) => entry\.closed\)/, "the promotion trail is closed months only");
+  assert.match(read, /if \(scored < RANK_MIN_ACTIVE_DAYS\.month\) continue;/, "a running month under five working days stays out of the rolling score");
+  assert.ok(computeCode.includes("await unfinishedWindows(anchor)"), "the nightly run finishes a period whose own closing night failed");
+  assert.ok(computeCode.includes("await refuseClosedWindow(monthWindow, input.force)"), "a backfill of a closed month is refused unless forced");
+  const cronRoute = readFileSync(new URL("../app/api/cron/rep-ranks/route.ts", import.meta.url), "utf8");
+  assert.match(
+    cronRoute,
+    /if \(backfill\) \{[\s\S]*?status: 400[\s\S]{0,30}\}\s*const result = await withDeadMansSwitch/,
+    "a backfill value that names no period is refused with 400: it never falls through to the nightly rebuild and answers success",
+  );
 }

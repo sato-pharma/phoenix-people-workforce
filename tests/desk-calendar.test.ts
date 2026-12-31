@@ -185,7 +185,7 @@ export function runDeskCalendarTests() {
   const cardAt = topbar.indexOf("<EmployeeQuickCardWidget");
   assert.ok(calendarAt < notesAt && notesAt < cardAt && cardAt < scaleAt, "calculator, calendar, notes, employee card, then the zoom control");
   for (const trigger of ["desk-notes-widget", "employee-quick-card-widget"]) {
-    assert.match(source(`components/layout/${trigger}.tsx`), /className=\{cn\("hidden sm:inline-flex", deskToolButtonClassName/,
-      `${trigger}: hidden below 640px — the admin topbar already fills a 375px phone, and one more button is a sideways scroll`);
+    assert.match(source(`components/layout/${trigger}.tsx`), /className=\{cn\("hidden @min-\[40rem\]\/strip:inline-flex", deskToolButtonClassName/,
+      `${trigger}: hidden in a strip under 40rem — the admin topbar already fills a 375px phone, and one more button is a sideways scroll`);
   }
 }

@@ -218,7 +218,7 @@ export function runAutomatedPayrollDeductionReconciliationTests() {
     assert.equal(over?.verdict, "charged more");
     assert.equal(over?.difference, -50);
     assert.equal(report.netDifference, 433.33);
-    assert.match(describeReconciliation(report), /2 figure\(s\) differ/);
+    assert.match(describeReconciliation(report), /2 figures differ/);
     assert.match(describeReconciliation(report), /Employee B-54/, "the report names people");
   }
 
@@ -257,7 +257,7 @@ export function runAutomatedPayrollDeductionReconciliationTests() {
       sources: sources([]),
       deductions: deductionMap([["A-7", approved({ unpaidVacation: 733.33 })]]),
       draftRows: [draft("A-7", { p1odCrmValue: 0, settledInPart1: null })],
-      names: new Map([[compact("A-7"), "Ahmed Mohamed Rabiee Fayk Elkawas"]]),
+      names: new Map([[compact("A-7"), "Abdelnaser Merna Ramy Fathy Elsebaey"]]),
     });
     assert.equal(
       report.unreachable.length,
@@ -271,7 +271,7 @@ export function runAutomatedPayrollDeductionReconciliationTests() {
     );
     assert.equal(
       report.unreachable[0]?.fullName,
-      "Ahmed Mohamed Rabiee Fayk Elkawas",
+      "Abdelnaser Merna Ramy Fathy Elsebaey",
       "names, never codes — and this is exactly the row with no population name to fall back on",
     );
     assert.equal(report.differences.length, 0);

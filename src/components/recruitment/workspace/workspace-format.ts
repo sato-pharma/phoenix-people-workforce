@@ -91,7 +91,7 @@ export const chipToneClassName: Record<RecruitmentPillTone, string> = {
 // Interview outcome — what the row's chip says
 // ---------------------------------------------------------------------------------------------
 
-const PASSED = new Set(["shortlisted", "prioritized"]);
+const PASSED = new Set(["shortlisted", "prioritized", "selected"]);
 const NO_SHOW = new Set(["did_not_come", "no_answer", "withdrew", "will_reschedule"]);
 
 /** The interview chip: passed, failed, a no-show, or the booked time when there is no outcome yet. */
@@ -165,6 +165,8 @@ export function placedByLabel(placement: WorkspacePlacement): string {
       return "from the WhatsApp reply";
     case "website":
       return "from the careers form";
+    case "facebook":
+      return "from the Facebook form";
     case "migration":
       return "carried over";
     default:
@@ -200,9 +202,4 @@ export function filterQuery(filters: WorkspaceFilters): string {
 /** The page's own URL query — the filters plus the opened CV. */
 export function pageQuery(filters: WorkspaceFilters): string {
   return serializeWorkspaceFilters(filters).toString();
-}
-
-/** A plain, stable message from anything thrown. */
-export function errorText(error: unknown, fallback = "Something went wrong."): string {
-  return error instanceof Error && error.message ? error.message : fallback;
 }

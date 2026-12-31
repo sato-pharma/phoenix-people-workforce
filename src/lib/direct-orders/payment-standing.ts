@@ -13,9 +13,9 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 // السبستم يوضح لنا ان العميل ده مش ملتزم وبالتالى لازم ساعتها موافقه». His choices on the questions put to him:
 //   • an earlier approved order of the SAME product (product code — Lacto Advanced 1, not its family) with
 //     NOTHING collected refuses the new order outright;
-//   • the same product PART-paid lets it climb, but only Dr Anwar's own approval finishes it;
+//   • the same product PART-paid lets it climb, but only the CEO's own approval finishes it;
 //   • a pharmacy with any order still owing money after its recorded collection date is "not committed":
-//     its new order is flagged and, again, only Dr Anwar's own approval finishes it;
+//     its new order is flagged and, again, only the CEO's own approval finishes it;
 //   • another product (Ivyronc, Guamusin) is untouched by the same-product rule.
 // And the receipt rule beside it: a manager with a receipt original past its due date raises no new order.
 //
@@ -44,7 +44,7 @@ export type PaymentStandingEntry = PaymentStandingOrder & { owed: number };
 export type PharmacyPaymentStanding = {
   /** Earlier orders of a product in the new order with nothing collected at all — the new order is refused. */
   unpaidSameProduct: PaymentStandingEntry[];
-  /** Earlier orders of a product in the new order, part-paid — Dr Anwar's own approval is needed. */
+  /** Earlier orders of a product in the new order, part-paid — the CEO's own approval is needed. */
   partPaidSameProduct: PaymentStandingEntry[];
   /** Orders still owing money after their collection date — the pharmacy is not committed. */
   overdue: PaymentStandingEntry[];
@@ -104,7 +104,7 @@ function productList(entries: readonly PaymentStandingEntry[], wanted: readonly 
   return [...names].join(", ");
 }
 
-/** What the standing means for the new order: refused, Dr Anwar's own approval, or clear. */
+/** What the standing means for the new order: refused, the CEO's own approval, or clear. */
 export function paymentStandingVerdict(standing: PharmacyPaymentStanding, productCodes: readonly string[]): PaymentStandingVerdict {
   if (standing.unpaidSameProduct.length > 0) {
     const owed = standing.unpaidSameProduct.reduce((sum, entry) => sum + entry.owed, 0);
@@ -258,7 +258,7 @@ export async function assertDirectOrderMayBeRaised(input: {
 /**
  * At the CEO's step, on approve: an order of a still-unpaid product is refused outright, and a flagged
  * one (part-paid product, a late payer) is finished only by the CEO himself — never the Super Admin
- * answering for him (owner, 27 Nov 2026: Dr Anwar decides).
+ * answering for him (owner, 27 Nov 2026: the CEO decides).
  */
 export async function assertPaymentStandingAllowsFinalApproval(input: {
   actorRole: string;

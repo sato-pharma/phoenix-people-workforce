@@ -128,8 +128,12 @@ export function placeWithoutMeasurements(place: ListPlace): ListPlace {
     session: place.session ?? null,
     ...(place.venueTimetableOnFile === undefined ? {} : { venueTimetableOnFile: place.venueTimetableOnFile }),
     ...(place.venueHeld === undefined ? {} : { venueHeld: place.venueHeld }),
+    // The hospital waits for its building to be confirmed: what it waits for, and nothing about him.
+    ...(place.ownBuildingHeld ? { ownBuildingHeld: true } : {}),
     // "New signboard photo needed": the sentence he must read to fix his photo, measuring nothing.
     signboardRetake: place.signboardRetake ?? null,
+    // His clinic's days came from its own sign: why the form will not change them, measuring nothing.
+    fixedDays: place.fixedDays ?? null,
   };
 }
 

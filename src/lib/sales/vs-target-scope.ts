@@ -109,10 +109,13 @@ export function vsTargetBoundFromSalesScope(
   // the line bound otherwise. Same precedence portal Targets uses.
   const geography = resolveSalesGeographyBound(scope, () => new Set<string>());
   if (geography.areaCodes && geography.areaCodes.size > 0) {
+    // His line resolved to none of the three field lines. An area code repeats across lines (CA1 is CNS
+    // and Pedia), so areas alone would show him the other lines' sales too. Targets fails closed here as well.
+    if (lineCodes && lineCodes.size === 0) return { kind: "none" };
     return {
       kind: "areas",
       areaCodes: new Set(Array.from(geography.areaCodes).map(normalizeAreaCode)),
-      lineCodes: lineCodes && lineCodes.size > 0 ? lineCodes : null,
+      lineCodes,
       ...(scope.allowedEarlierMonthAreas ? { earlierMonthAreas: scope.allowedEarlierMonthAreas } : {}),
     };
   }

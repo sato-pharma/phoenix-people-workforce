@@ -25,7 +25,7 @@ import { stripSqlComments } from "./support/comment-strip.ts";
 //     old crm data"). The arm writes what it is offered — `name = coalesce(excluded.name, c.name)` —
 //     so a rename or a corrected speciality reaches crm_contacts the moment the rep saves it, and a
 //     blank in Phoenix never erases a value. Until 20261022163200 the arm filled blanks only, which
-//     kept the vendor's speciality on Dr Tharwat Milad after Phoenix had changed it.
+//     kept the vendor's speciality on Dr Raouf Halim after Phoenix had changed it.
 //   · THE WHEN CLAUSE IS THE REFRESH PASS'S OWN FILTER. Not a test row, and `status = 'outside'`
 //     writes no name row here either — a customer met out of list is on nobody's list yet, and the
 //     refresh has always excluded him. Since 20261029212200 a "Campaign visit N" holder (the row the
@@ -211,7 +211,7 @@ export function runPhoenixCrmAddPathNameRowTests() {
       addArm.includes(`${column} = coalesce(excluded.${column}, c.${column})`),
       `the conflict arm must write Phoenix's ${column} — \`coalesce(excluded.${column}, c.${column})\`. The ` +
         "blank-only arm (`coalesce(c.x, excluded.x)`) kept the vendor's value on every doctor Phoenix corrected: " +
-        "Dr Tharwat Milad read Internal Medicine after Phoenix changed him to General Surgery",
+        "Dr Raouf Halim read Internal Medicine after Phoenix changed him to General Surgery",
     );
     assert.ok(
       !new RegExp(`${column} = excluded\\.${column}(?!\\w)`).test(addArm),

@@ -1,4 +1,4 @@
-// WHO MAY FILL, READ AND SIGN THE THREE REP DEVELOPMENT FORMS (owner, 9 Dec 2026, Salma Labib's
+// WHO MAY FILL, READ AND SIGN THE THREE REP DEVELOPMENT FORMS (owner, 9 Dec 2026, OF-0006's
 // forms). The permission matrix (`rep_development`) is the coarse gate; these are the fine ones, and
 // every route and page calls them after `assertPermission`.
 //
@@ -20,7 +20,7 @@
 //             door at all — rollout.ts holds the one switch, and the matrix and the portal row read it.
 //
 // THIS IS NOT THE TEAM COACHING SKILLS SURVEY. That quarterly survey is never shown to the person
-// rated (owner and Salma Labib, 2026-10-31) and none of its rules or data are touched here.
+// rated (owner and OF-0006, 2026-10-31) and none of its rules or data are touched here.
 // Pinned by tests/rep-development-access.test.ts.
 
 import { normalizeHrId, type AccessContext, type PhoenixRole } from "@/lib/auth/permissions";
@@ -110,6 +110,15 @@ export function isRepDevelopmentFiller(person: Pick<EmployeeDirectoryRow, "jobTi
   return fillerRoles.has(resolveJobFunctionRole(person.jobTitle)) || fillerRoles.has(resolveJobFunctionRole(person.positionTitle));
 }
 
+/**
+ * Who has a list of the Field Coaching Reports he wrote (./my-reports.ts, owner, 28 Dec 2026: "anyone who
+ * can submit a coaching report"): the District Manager and the Training Manager, the two
+ * `canWriteCoachingReportForRep` ever says yes to.
+ */
+export function writesFieldCoachingReports(viewer: RepDevelopmentViewer): boolean {
+  return canFillRepDevelopment(viewer) || (viewer.role === "Training Manager" && Boolean(normalizeHrId(viewer.hrId)));
+}
+
 export function canGiveHrSignOff(viewer: RepDevelopmentViewer): boolean {
   return hrSignOffRoles.has(viewer.role);
 }
@@ -117,7 +126,7 @@ export function canGiveHrSignOff(viewer: RepDevelopmentViewer): boolean {
 /**
  * Who changes the rules on the Settings tab — the overdue days, the reminder channels, the focus
  * products and the pharmacy visits a day (owner, 9 Dec 2026: "setting page for administrator and
- * Salma"): the Training Manager and the Super Admin, and nobody else reads the tab.
+ * OF-0006"): the Training Manager and the Super Admin, and nobody else reads the tab.
  */
 export function canChangeRepDevelopmentSettings(viewer: RepDevelopmentViewer): boolean {
   return viewer.role === "Super Admin" || viewer.role === "Training Manager";

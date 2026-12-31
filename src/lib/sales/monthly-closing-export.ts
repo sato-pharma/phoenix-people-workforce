@@ -1,10 +1,13 @@
 import ExcelJS from "exceljs";
 
 import { systemIdentity } from "@/config/system-settings";
+import { writeWorkbookUnhurried } from "@/lib/export/unhurried-xlsx";
+import { createPacer } from "@/lib/platform/yield-to-event-loop";
 import { directRowsCarryOwnArea, isSyntheticDirectArea } from "@/lib/sales/closing-direct-area";
 import { CLOSING_EPDA_SHEET_NAME, closingEpdaSheetSpec } from "@/lib/sales/closing-epda-sheet";
 import type { ClosingPharmacyCounts } from "@/lib/sales/closing-pharmacy-counts";
 import { buildPharmacyLookup, pharmacyBrickRows } from "@/lib/sales/closing-pharmacy-lookup";
+import { countDistributorCompanies } from "@/lib/sales/distributor-company";
 import { normalizeCode } from "@/lib/sales/master-data/definitions";
 import {
   emptyClosingCell,
@@ -149,7 +152,7 @@ const CALC_SHEET = "Calc";
 type DataRefs = {
   abdArea: string; abdDist: string; abdValue: string;
   brkDist: string; brkId: string; brkUnits: string; brkValue: string;
-  custCode: string; custDist: string; custUnits: string; custValue: string;
+  custCode: string; custCompany: string; custDist: string; custOnce: string; custUnits: string; custValue: string;
   dpArea: string; dpDist: string; dpProduct: string; dpRegion: string; dpUnits: string; dpValue: string;
   maCode: string; mbId: string;
   pbdDist: string; pbdProduct: string; pbdValue: string;
@@ -166,7 +169,10 @@ function planDataLayout(data: ClosingExportData): { blocks: DataBlock[]; ref: Da
       headers: ["Distributor", "Region Code", "Region", "Area Code", "Area", "Product Code", "Product", "Units", "Value"],
       rows: data.distProduct.map((r) => [r.distributorCode, r.regionCode, r.regionName, r.areaCode, r.areaName, r.productCode, r.productName, r.units, r.value]),
     },
-    { headers: ["Client Code", "Client", "Distributor", "Units", "Value"], rows: data.customers.map((c) => [c.clientCode, c.clientName, c.distributorCode, c.units, c.value]) },
+    {
+      headers: ["Client Code", "Client", "Distributor", "Units", "Value", "Company", "Counted Once"],
+      rows: data.customers.map((c) => [c.clientCode, c.clientName, c.distributorCode, c.units, c.value, c.companyCode, c.countsOnce]),
+    },
     { headers: ["Distributor", "Brick ID", "Brick", "Units", "Value"], rows: data.bricks.map((b) => [b.distributorCode, b.brickId, b.brickName, b.units, b.value]) },
     { headers: ["Distributor", "Product Code", "Value"], rows: data.productByDist.map((p) => [p.distributorCode, p.productCode, p.value]) },
     { headers: ["Distributor", "Area Code", "Value"], rows: data.areaByDist.map((a) => [a.distributorCode, a.areaCode, a.value]) },
@@ -190,7 +196,7 @@ function planDataLayout(data: ClosingExportData): { blocks: DataBlock[]; ref: Da
   const ref: DataRefs = {
     abdArea: range("B", abd), abdDist: range("A", abd), abdValue: range("C", abd),
     brkDist: range("A", brk), brkId: range("B", brk), brkUnits: range("D", brk), brkValue: range("E", brk),
-    custCode: range("A", cust), custDist: range("C", cust), custUnits: range("D", cust), custValue: range("E", cust),
+    custCode: range("A", cust), custCompany: range("F", cust), custDist: range("C", cust), custOnce: range("G", cust), custUnits: range("D", cust), custValue: range("E", cust),
     dpArea: range("D", dp), dpDist: range("A", dp), dpProduct: range("F", dp), dpRegion: range("B", dp), dpUnits: range("H", dp), dpValue: range("I", dp),
     maCode: range("A", ma), mbId: range("A", mb),
     pbdDist: range("A", pbd), pbdProduct: range("B", pbd), pbdValue: range("C", pbd),
@@ -294,8 +300,11 @@ function columnLetter(index: number): string {
 /**
  * One row per imported invoice line, exactly as it came off the distributor sheet, with the
  * Phoenix master joined on. This is the sheet a reader re-adds by hand to check the closing.
+ *
+ * The one sheet as long as the month itself (25,170 rows for twelve months of Pedia), so it rests between
+ * rows: see src/lib/export/unhurried-xlsx.ts for what happened when it did not.
  */
-function writeRawDataSheet(
+async function writeRawDataSheet(
   workbook: ExcelJS.Workbook,
   sheetName: string,
   rows: ClosingDetailRow[],
@@ -303,6 +312,8 @@ function writeRawDataSheet(
   line: string | null,
   period: string | null,
 ) {
+  const pace = createPacer();
+  await pace.rest();
   const sheet = workbook.addWorksheet(sanitizeSheetName(sheetName), {
     views: [{ state: "frozen", ySplit: 5 }],
   });
@@ -321,27 +332,30 @@ function writeRawDataSheet(
   });
   headerRow.height = 20;
 
-  rows.forEach((row, rowIndex) => {
+  // One object per look, shared by every cell that wears it: there are thirty cells to a row.
+  const includedFont: Partial<ExcelJS.Font> = { color: { argb: SLATE }, name: "Calibri", size: 10 };
+  const excludedFont: Partial<ExcelJS.Font> = { color: { argb: MUTED }, name: "Calibri", size: 10 };
+  const excludedFill: ExcelJS.Fill = { fgColor: { argb: AMBER }, pattern: "solid", type: "pattern" };
+  const zebraFill: ExcelJS.Fill = { fgColor: { argb: ZEBRA }, pattern: "solid", type: "pattern" };
+  const border = gridBorder();
+  for (const [rowIndex, row] of rows.entries()) {
     const excelRow = sheet.getRow(6 + rowIndex);
     RAW_COLUMNS.forEach((column, index) => {
       const cell = excelRow.getCell(index + 1);
       const value = column.value(row);
       cell.value = value === "" ? "" : value;
       if (typeof value === "number" && column.numFmt) cell.numFmt = column.numFmt;
-      cell.font = {
-        color: { argb: row.includedInClosing ? SLATE : MUTED },
-        name: "Calibri",
-        size: 10,
-      };
-      cell.border = gridBorder();
+      cell.font = row.includedInClosing ? includedFont : excludedFont;
+      cell.border = border;
       // Excluded rows are tinted so "why doesn't this match the headline?" answers itself.
       if (!row.includedInClosing) {
-        cell.fill = { fgColor: { argb: AMBER }, pattern: "solid", type: "pattern" };
+        cell.fill = excludedFill;
       } else if (rowIndex % 2 === 1) {
-        cell.fill = { fgColor: { argb: ZEBRA }, pattern: "solid", type: "pattern" };
+        cell.fill = zebraFill;
       }
     });
-  });
+    if (pace.due()) await pace.rest();
+  }
 
   if (rows.length > 0) sheet.autoFilter = { from: { column: 1, row: 5 }, to: { column: RAW_COLUMNS.length, row: 5 } };
   return sheet;
@@ -604,8 +618,18 @@ function writeTotalSheet(
       left.productName.localeCompare(right.productName),
   );
 
-  const sumOf = (predicate: (row: ClosingDetailRow) => boolean, pick: (row: ClosingDetailRow) => number) =>
-    details.rows.reduce((total, row) => (predicate(row) ? total + pick(row) : total), 0);
+  // Each area and product's Data rows, added ONCE in the rows' own order, so every sum is the one a walk of
+  // the whole sheet gives. It used to be that walk, three times for every line of this grid.
+  const dataSums = new Map<string, { effective: number; units: number; value: number }>();
+  const dataKey = (areaCode: string, productCode: string) => `${normalizeCode(areaCode)}|${normalizeCode(productCode)}`;
+  for (const row of included) {
+    const key = dataKey(row.areaCode, row.productCode);
+    const sums = dataSums.get(key) ?? { effective: 0, units: 0, value: 0 };
+    sums.effective += row.effectiveUnits;
+    sums.units += row.qty;
+    sums.value += row.salesValue;
+    dataSums.set(key, sums);
+  }
 
   // writeTable puts its title on the start row and the column headers under it, so the grid's
   // first row is two below. Sales Units and Sales Value are formulas over their own row's cells.
@@ -613,13 +637,10 @@ function writeTotalSheet(
   const firstGridRow = gridStartRow + 2;
   const sum = { directUnits: 0, directValue: 0, splitUnits: 0, splitValue: 0 };
   const rows: CellValue[][] = ordered.map((entry, index) => {
-    const match = (candidate: ClosingDetailRow) =>
-      candidate.includedInClosing &&
-      normalizeCode(candidate.areaCode) === normalizeCode(entry.areaCode) &&
-      normalizeCode(candidate.productCode) === normalizeCode(entry.productCode);
-    const dataUnits = entry.sumsData ? sumOf(match, (r) => r.qty) : 0;
-    const dataEffective = entry.sumsData ? sumOf(match, (r) => r.effectiveUnits) : 0;
-    const dataValue = entry.sumsData ? sumOf(match, (r) => r.salesValue) : 0;
+    const data = entry.sumsData ? dataSums.get(dataKey(entry.areaCode, entry.productCode)) : undefined;
+    const dataUnits = data?.units ?? 0;
+    const dataEffective = data?.effective ?? 0;
+    const dataValue = data?.value ?? 0;
     const codes: CellValue[] = [entry.regionCode, entry.areaCode];
     const base: CellValue[] = [
       entry.regionName,
@@ -1427,8 +1448,8 @@ function writeComparisonSheet(workbook: ExcelJS.Workbook, c: MonthlyClosingCompa
       F(countifs([[ref.pbdDist, d.distributorCode], [ref.pbdValue, ">0"]]), d.productCount),
       F(countifs([[ref.abdDist, d.distributorCode], [ref.abdValue, ">0"]]), d.areaCount),
       F(countifs([[ref.brkDist, d.distributorCode], [ref.brkValue, ">0"]]), d.brickCount),
-      F(countifs([[ref.custDist, d.distributorCode]]), d.customerCount),
-      F(div0(sumifs(ref.dpValue, [[ref.dpDist, d.distributorCode]]), countifs([[ref.custDist, d.distributorCode]])), d.avgValuePerCustomer),
+      F(sumifs(ref.custOnce, [[ref.custCompany, d.distributorCode]]), d.customerCount),
+      F(div0(sumifs(ref.dpValue, [[ref.dpDist, d.distributorCode]]), sumifs(ref.custOnce, [[ref.custCompany, d.distributorCode]])), d.avgValuePerCustomer),
     ]),
     title: "By Distributor",
     totals: ["TOTAL", F(sumAll(ref.dpUnits), c.national.units), F(sumAll(ref.dpValue), c.national.value), null, null, null, null, null, null],
@@ -2162,11 +2183,10 @@ function writeRankingsSheet(workbook: ExcelJS.Workbook, c: MonthlyClosingCompari
   const sheet = workbook.addWorksheet(sanitizeSheetName("Rankings & Mix"));
   bandHeader(sheet, c.line, c.period, "Rankings & Mix", 6);
   let row = 4;
-  const distName = new Map(c.distributors.map((d) => [d.code, d.name]));
 
-  const rankCols = (label: string, sub?: string): TableColumn[] => [
+  const rankCols = (label: string, sub?: string, subWidth = 16): TableColumn[] => [
     { label: "#", numFmt: UNITS_FMT, right: true, width: 5 }, { label, width: 24 },
-    ...(sub ? [{ label: sub, width: 16 } as TableColumn] : []),
+    ...(sub ? [{ label: sub, width: subWidth } as TableColumn] : []),
     { label: "Units", numFmt: UNITS_FMT, right: true }, { dataBar: true, label: "Value", numFmt: VALUE_FMT, right: true }, { label: "% Share", numFmt: PCT_FMT, right: true },
   ];
   const keyRank = (rows: MonthlyClosingComparison["rankings"]["products"], keyUnits: string, keyValue: string, keyRange: string, withSub: boolean) =>
@@ -2186,9 +2206,10 @@ function writeRankingsSheet(workbook: ExcelJS.Workbook, c: MonthlyClosingCompari
   const topCustomers = [...c.data.customers].sort((a, b) => b.value - a.value).slice(0, 10);
   const custTotal = c.data.customers.reduce((sum, cu) => sum + cu.value, 0);
   row = writeTable(sheet, row, {
-    columns: rankCols("Customer", "Distributor"),
+    // Wide enough for a file's full name: "Pharma Overseas (tender file)".
+    columns: rankCols("Customer", "Distributor", 30),
     rows: topCustomers.map((cu, index) => [
-      index + 1, cu.clientName, distName.get(cu.distributorCode) ?? cu.distributorCode,
+      index + 1, cu.clientName, cu.distributorName,
       F(sumifs(ref.custUnits, [[ref.custCode, cu.clientCode], [ref.custDist, cu.distributorCode]]), cu.units),
       F(sumifs(ref.custValue, [[ref.custCode, cu.clientCode], [ref.custDist, cu.distributorCode]]), cu.value),
       F(div0(sumifs(ref.custValue, [[ref.custCode, cu.clientCode], [ref.custDist, cu.distributorCode]]), sumAll(ref.custValue)), custTotal > 0 ? cu.value / custTotal : 0),
@@ -2392,7 +2413,7 @@ function writeSummarySheet(workbook: ExcelJS.Workbook, c: MonthlyClosingComparis
       ["Line", c.line ?? "—"], ["Month", c.period ?? "—"],
       ["Total Value (EGP)", F(sumAll(ref.dpValue), c.national.value)],
       ["Total Units", F(sumAll(ref.dpUnits), c.national.units)],
-      ["Distributors", c.distributors.length],
+      ["Distributors", countDistributorCompanies(c.distributors.map((d) => d.code))],
       ["Products sold", c.national.productCount],
       ["Areas with sales", c.national.areaCount],
       ["Customers", F(`COUNTA(${ref.custCode})`, c.national.customerCount)],
@@ -2881,7 +2902,7 @@ function writeSourceCoverageSheet(workbook: ExcelJS.Workbook, coverage: MonthlyS
         + "by the owner's instruction. Nothing is owed.";
   row = writeTable(sheet, row, {
     columns: [
-      { label: "Source", width: 26 },
+      { label: "Source", width: 32 },
       { label: `${coverage.prevPeriod} Units`, numFmt: UNITS_FMT, right: true, width: 15 },
       { dataBar: true, label: `${coverage.prevPeriod} Value (EGP)`, numFmt: VALUE_FMT, right: true, width: 19 },
     ],
@@ -2923,7 +2944,7 @@ function writeSourceCoverageSheet(workbook: ExcelJS.Workbook, coverage: MonthlyS
   const asOf = formatCairoTimestamp(coverage.latestUploadAt);
   writeTable(sheet, row, {
     columns: [
-      { label: "Source", width: 26 },
+      { label: "Source", width: 32 },
       { label: `${coverage.prevPeriod} Units`, numFmt: UNITS_FMT, right: true, width: 15 },
       { label: `${coverage.prevPeriod} Value`, numFmt: VALUE_FMT, right: true, width: 17 },
       { label: `${coverage.period} Units`, numFmt: UNITS_FMT, right: true, width: 15 },
@@ -3845,6 +3866,8 @@ export async function buildMonthlyClosingWorkbook(
     } | null;
   },
 ): Promise<Buffer> {
+  // Between sheets the server answers everyone else: unhurried-xlsx.ts says why.
+  const pace = createPacer();
   const workbook = new ExcelJS.Workbook();
   workbook.creator = systemIdentity.appName;
   workbook.created = new Date();
@@ -3890,6 +3913,7 @@ export async function buildMonthlyClosingWorkbook(
   // matrix when there is no Office data would present the ENTIRE closing as Office — 105,152 units
   // read as 42,838. Omitting the sheet says "not available"; the fallback said something false. The
   // portal path below already guarded it this way, so this also makes the two agree.
+  await pace.rest();
   if (office) writeOfficeSheet(workbook, office, options?.filterNote);
   writeEpdaSheet(workbook, matrix, options?.epdaUnits);
   // The master's two halves, immediately beside it: the same money split by channel so the retail
@@ -3925,6 +3949,7 @@ export async function buildMonthlyClosingWorkbook(
   }
   // Then: whether the month is COMPLETE, before how it performed — July 2026 was reported on 4 of
   // ~18 source files and nothing in the file said so.
+  await pace.rest();
   if (options?.coverage) {
     writeSourceCoverageSheet(workbook, options.coverage);
   }
@@ -3945,6 +3970,7 @@ export async function buildMonthlyClosingWorkbook(
     const splitSourceRows = options?.storeSplitRows ?? details.rows;
     // Several months: each split on its own and then added — see the option's own comment.
     const consolidated = options?.consolidatedMonths;
+    await pace.rest();
     writeStoreSplitSheet(
       workbook,
       matrix.line,
@@ -3963,26 +3989,26 @@ export async function buildMonthlyClosingWorkbook(
     );
     // Straight after it: which shop caused each moved number, on which product — the detail the
     // area summary cannot hold, because by then every store of a city is folded together.
+    await pace.rest();
+    const splitByCustomer = consolidated
+      ? foldStoreSplitByCustomer(consolidated.months)
+      : summariseStoreSplitByCustomer(splitSourceRows, matrix.period, options?.storeSplitRegions);
+    await pace.rest();
+    const splitDetail = consolidated
+      ? foldStoreSplitDetail(consolidated.months)
+      : detailStoreSplitByCustomer(splitSourceRows, matrix.period, options?.storeSplitRegions);
+    await pace.rest();
     writeStoreSplitDetailSheet(
       workbook,
       matrix.line,
       matrix.period,
-      maskSplitEntries(
-        consolidated
-          ? foldStoreSplitByCustomer(consolidated.months)
-          : summariseStoreSplitByCustomer(splitSourceRows, matrix.period, options?.storeSplitRegions),
-        options?.storeSplitMaskedClients,
-      ),
-      maskSplitEntries(
-        consolidated
-          ? foldStoreSplitDetail(consolidated.months)
-          : detailStoreSplitByCustomer(splitSourceRows, matrix.period, options?.storeSplitRegions),
-        options?.storeSplitMaskedClients,
-      ),
+      maskSplitEntries(splitByCustomer, options?.storeSplitMaskedClients),
+      maskSplitEntries(splitDetail, options?.storeSplitMaskedClients),
       options?.storeSplitFrozen ?? false,
       matrixAreaNames(matrix, splitSourceRows),
     );
   }
+  await pace.rest();
   writeComparisonSheet(workbook, comparison, ref);
   // Straight after "who sold it" comes "who bought it" — the same money split by customer channel,
   // and the only sheet in the book that looks at the months either side of this one.
@@ -4008,6 +4034,7 @@ export async function buildMonthlyClosingWorkbook(
   if (options?.channelBreakdown) {
     writeChannelBreakdownSheet(workbook, options.channelBreakdown, matrix, comparison);
   }
+  await pace.rest();
   writeRankingsSheet(workbook, comparison, ref);
   writeGapsSheet(workbook, comparison, ref);
   writeSummarySheet(workbook, comparison, ref);
@@ -4017,7 +4044,7 @@ export async function buildMonthlyClosingWorkbook(
   if (details) {
     const visible = details.rows.filter((row) => !row.isConfidential);
     const confidential = details.rows.filter((row) => row.isConfidential);
-    writeRawDataSheet(
+    await writeRawDataSheet(
       workbook,
       "Data",
       visible,
@@ -4058,6 +4085,7 @@ export async function buildMonthlyClosingWorkbook(
         value: Number(placedValue.toFixed(2)),
       },
     };
+    await pace.rest();
     writeTotalSheet(
       workbook,
       headline,
@@ -4077,7 +4105,7 @@ export async function buildMonthlyClosingWorkbook(
       },
     );
     if (confidential.length > 0) {
-      writeRawDataSheet(
+      await writeRawDataSheet(
         workbook,
         "Confidential",
         confidential,
@@ -4088,6 +4116,7 @@ export async function buildMonthlyClosingWorkbook(
     }
   }
 
+  await pace.rest();
   writeDataSheet(workbook, blocks);
 
   // Last, now that every sheet exists: fill tab 1 with what this particular export contains.
@@ -4097,7 +4126,7 @@ export async function buildMonthlyClosingWorkbook(
 
   unprotectExcelWorkbook(workbook);
 
-  const buffer = await workbook.xlsx.writeBuffer();
+  const buffer = await writeWorkbookUnhurried(workbook);
   return Buffer.from(buffer);
 }
 
@@ -4132,10 +4161,10 @@ export async function buildClosingDetailsWorkbook(details: ClosingDetailsResult)
   const visible = details.rows.filter((row) => !row.isConfidential);
   const confidential = details.rows.filter((row) => row.isConfidential);
 
-  writeRawDataSheet(workbook, "Data", visible, SCOPED_DATA_SUBTITLE, details.line, details.period);
+  await writeRawDataSheet(workbook, "Data", visible, SCOPED_DATA_SUBTITLE, details.line, details.period);
   writeTotalSheet(workbook, null, { ...details, rows: visible }, "Data");
   if (confidential.length > 0) {
-    writeRawDataSheet(
+    await writeRawDataSheet(
       workbook,
       "Confidential",
       confidential,
@@ -4149,7 +4178,7 @@ export async function buildClosingDetailsWorkbook(details: ClosingDetailsResult)
 
   unprotectExcelWorkbook(workbook);
 
-  const buffer = await workbook.xlsx.writeBuffer();
+  const buffer = await writeWorkbookUnhurried(workbook);
   return Buffer.from(buffer);
 }
 
@@ -4245,7 +4274,7 @@ export async function buildPortalClosingWorkbook(
   writeRankingsSheet(workbook, comparison, ref);
   writeGapsSheet(workbook, comparison, ref);
   writeSummarySheet(workbook, comparison, ref);
-  writeRawDataSheet(workbook, "Data", visible, SCOPED_DATA_SUBTITLE, details.line, details.period);
+  await writeRawDataSheet(workbook, "Data", visible, SCOPED_DATA_SUBTITLE, details.line, details.period);
   const headline: ClosingHeadline = {
     salesUnits: rebuiltMatrix.grandTotal.cells.reduce((sum, cell) => sum + cell.salesUnits, 0),
     salesValue: rebuiltMatrix.grandTotal.rowTotal.salesValue,
@@ -4284,7 +4313,7 @@ export async function buildPortalClosingWorkbook(
     { direct: directByTotalCell(rebuiltMatrix, invoiceOnly), matrix: rebuiltMatrix, storeSplit: new Map() },
   );
   if (confidential.length > 0) {
-    writeRawDataSheet(
+    await writeRawDataSheet(
       workbook,
       "Confidential",
       confidential,
@@ -4307,6 +4336,6 @@ export async function buildPortalClosingWorkbook(
 
   unprotectExcelWorkbook(workbook);
 
-  const buffer = await workbook.xlsx.writeBuffer();
+  const buffer = await writeWorkbookUnhurried(workbook);
   return Buffer.from(buffer);
 }

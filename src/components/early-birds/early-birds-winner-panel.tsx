@@ -128,7 +128,7 @@ export function EarlyBirdsWinnerPanel({
 
         <div className="min-w-0 flex-1">
           {/* The largest type on the board, holding the longest string on it. At 375px
-              "Hana Abdelaziz Samir Abdelaziz Ghoniem" is ~2.5 screens wide at 20px/900 — it wraps. */}
+              "B-110 Ghoniem" is ~2.5 screens wide at 20px/900 — it wraps. */}
           <p className="break-words text-xl font-black leading-tight text-slate-900" dir="auto">
             {winner.employeeName}
           </p>
@@ -166,7 +166,7 @@ export function EarlyBirdsWinnerPanel({
             // Say so plainly. A rep should never be told his manager chose him when nobody did.
             // A whole sentence, so it wraps — it carried `whitespace-nowrap` and ran ~60px past a
             // 375px screen inside this panel's own overflow-hidden, i.e. clipped, not scrolled.
-            <p className="mt-3 text-phx-xs font-semibold text-slate-400">
+            <p className="mt-3 text-phx-xs font-semibold text-slate-500">
               Confirmed automatically — no decision was recorded in time.
             </p>
           )}

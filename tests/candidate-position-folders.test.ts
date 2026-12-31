@@ -22,7 +22,7 @@ import type { Candidate, SentForPosition } from "../src/lib/recruitment/types.ts
  * The owner, 2026-08-28. Until then a send recorded who the CV went to and — since the night before
  * — that manager's own seat. Neither answers the question a manager actually asks, because a
  * manager's seat is not the seat he is hiring for and one manager holds several of the second.
- * Measured in production that morning: 35 open vacancies across 34 areas, and Ahmed Mohamed Nagy is
+ * Measured in production that morning: 35 open vacancies across 34 areas, and PD-0006 is
  * the named manager on five of them.
  *
  * Three properties this file holds still.
@@ -208,13 +208,9 @@ export async function runCandidatePositionFolderTests() {
   // sent_for_* columns is a separate, announced step. In the window between them PostgREST answers
   // an update naming an unknown column with PGRST204 / 42703 — and this update is the one that
   // RECORDS the send, so a bare throw there would mean "Send to manager" is simply broken until
-  // somebody runs a migration.
+  // somebody runs a migration. The three widths themselves are driven, against a database missing one set of
+  // columns and then both, in tests/recruitment-send-names-its-seat.test.ts.
   const notify = read("src/lib/recruitment/hiring-manager-notify.ts");
-  assert.match(
-    notify,
-    /const tiers = \[\s*\{ \.\.\.identity, \.\.\.seat, \.\.\.position \},\s*\{ \.\.\.identity, \.\.\.seat \},\s*identity,/,
-    "THREE tiers, widest first: the seat columns and the position columns arrive in separate migrations, so a database can have one and not the other",
-  );
   assert.match(
     notify,
     /if \(!isMissingSeatColumn\(attempt\.error\)\) break;/,

@@ -26,7 +26,7 @@ import { buildOrgIndex, heldManagerSeats, ownTerritories, territoriesInScope, ty
  * Phoenix CRM — asking to edit a week that is already sent (owner, 2026-10-01).
  *
  * "REQUEST TO EDIT FROM DISTRICT MANAGER APPROVAL THEN SFE THEN HR ACKNOWLEDGEMENT WITH EMAILS IN APP
- * AND TELEGRAM FOR EVERY STEP" — and HR is Omar Gawish himself, the week opens only after HR, the rep
+ * AND TELEGRAM FOR EVERY STEP" — and HR is the owner himself, the week opens only after HR, the rep
  * gives no reason, any refusal ends it. What this file pins:
  *   1. the steps run in order, a vacant manager chain starts at SFE, and HR only acknowledges;
  *   2. WHO takes each step — the district manager, the SFE Manager, B-10 — and nobody else, in either
@@ -138,7 +138,7 @@ export function runPhoenixCrmPlanEditRequestTests(): void {
     }
     assert.deepEqual(planEditDecisionsFor("manager"), ["approve", "refuse"]);
     assert.deepEqual(planEditDecisionsFor("sfe"), ["approve", "refuse"]);
-    assert.equal(PHOENIX_CRM_ADMINISTRATOR_HR_ID, "B-10", "the Administrator is Omar Gawish himself");
+    assert.equal(PHOENIX_CRM_ADMINISTRATOR_HR_ID, "B-10", "the Administrator is Omayma Gaweesh himself");
   }
 
   // ── 2. Who takes each step ──────────────────────────────────────────────────────────────────────
@@ -271,7 +271,7 @@ export function runPhoenixCrmPlanEditRequestTests(): void {
   {
     assert.equal(PLAN_EDIT_ASKS_PER_WEEK, 2, "🔴 a rep asks to edit one week twice at most — the owner's number");
     assert.deepEqual([0, 1, 2, 3].map((asked) => planEditAsksLeft(asked)), [2, 1, 0, 0], "every request raised counts, and the count never runs below none");
-    // 🔴 The owner's one-week exception (19 Nov 2026): Salma Sabry's week of 14 November gets one ask more —
+    // 🔴 The owner's one-week exception (19 Nov 2026): AI-0032's week of 14 November gets one ask more —
     // that week's plan alone; no other week or person is widened by it.
     const salmaWeek = "5c11089c-8d95-4f86-b445-84446a7b9ba7";
     assert.equal(PLAN_EDIT_EXTRA_ASKS[salmaWeek], 1, "the owner granted that one week a single extra ask");

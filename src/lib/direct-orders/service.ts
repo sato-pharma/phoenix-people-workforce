@@ -32,6 +32,7 @@ import {
   type RecordConversationComment,
 } from "@/lib/conversations/comments";
 import { assertPharmacyRegistryAccess, canManagePharmacyRegistry } from "@/lib/direct-orders/registry-access";
+import { customerListsToSearch, mergeCodeAndNameMatches, oneRowPerCustomer, typedCustomerCode } from "@/lib/direct-orders/customer-code-search";
 import {
   assertVenueContactInScope,
   describeVenueContacts,
@@ -42,6 +43,7 @@ import type { SystemNotificationChannel } from "@/lib/notifications/system";
 import { logError } from "@/lib/observability/log";
 import { canonicalizeRegionName, resolveSalesAccessScope } from "@/lib/sales/access-scope";
 import { customerGeographyKey, resolveCustomerGeography } from "@/lib/sales/customer-geography";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import { listSourceOfSalesProducts, loadSalesReferenceData } from "@/lib/sales/monthly-distributor-import";
 import {
   isSalesPeriodReleasedCompanyWide,
@@ -67,6 +69,7 @@ import {
 import { resolveSubmittedCampaignId } from "@/lib/direct-orders/campaign-link";
 import { pingDirectOrderSheet } from "@/lib/direct-orders/sheet-webhook";
 import { afterResponse } from "@/lib/http/after-response";
+import { assertNotOnHold, heldForAdministrator, isOnHoldError, loadRequestHold, onHoldError, requestsOnHold, tellAdministratorOfHolds } from "@/lib/approvals/fake-location-holds";
 import { invalidateFinanceDashboardCache } from "@/lib/dashboard/invalidation";
 import { loadOffsetTotalForOrder } from "@/lib/direct-orders/marketing-offset-service";
 import {
@@ -84,7 +87,8 @@ import {
   getDirectOrderPharmacyValidationForRequest,
   loadDirectOrderVenueFieldEvidence,
 } from "@/lib/direct-orders/pharmacy-validation";
-import { loadDirectOrderVenueValidationPhotos } from "@/lib/direct-orders/venue-validation-photos";
+import { findMarketingPharmacyIds, loadDirectOrderVenueValidationPhotos } from "@/lib/direct-orders/venue-validation-photos";
+import { loadDirectOrderReceiptPanel } from "@/lib/direct-orders/receipt-books";
 import { loadSamePharmacyFlagForDirectOrder } from "@/lib/direct-orders/same-pharmacy-cross-use-loader";
 import { directOrderFieldEvidenceGap } from "@/lib/direct-orders/field-evidence-gap";
 import { isCertainWholesalerVenue } from "@/lib/venues/wholesaler-venue-guard";
@@ -245,6 +249,8 @@ import {
   assertDirectOrderMayBeRaised,
   assertPaymentStandingAllowsFinalApproval,
   assertRequesterHasNoLateReceipts,
+  loadDirectOrderPaymentStandingNotice,
+  type PaymentStandingNotice,
 } from "@/lib/direct-orders/payment-standing";
 import {
   approvedStepActors,
@@ -253,6 +259,8 @@ import {
   isDirectOrderSuperAdmin,
 } from "@/lib/direct-orders/super-admin-decision";
 import { assertSuperAdminDecisionStands } from "@/lib/phoenix-crm/server/super-admin-approval";
+import { cairoDate } from "@/lib/format/cairo-datetime";
+import { plural } from "@/lib/format/plural";
 
 const NOTIFY_CHANNELS: SystemNotificationChannel[] = ["in_app", "email", "telegram"];
 const CHAIN_DEPTH_CAP = 6;
@@ -349,6 +357,9 @@ async function ccRecipients(): Promise<string[]> {
   return [...sfe, ...admins];
 }
 
+/** The notices that ask an approver to act. On an order the administrator holds, he is told and nobody else is asked. */
+const ASKS_AN_APPROVER = new Set(["submitted", "resubmitted", "approve", "released", "revived", "approval_rung_repaired"]);
+
 async function notifyDirectOrder(input: {
   recipients: Array<string | null | undefined>;
   title: string;
@@ -400,6 +411,10 @@ async function notifyDirectOrder(input: {
     ).values(),
   );
   if (recipientHrIds.length === 0) return;
+  if (ASKS_AN_APPROVER.has(input.eventType) && (await heldForAdministrator("direct_order", input.requestId).catch(() => false))) {
+    await tellAdministratorOfHolds();
+    return;
+  }
   // createSystemNotificationForRecipients consolidates email into ONE To/Cc envelope and
   // suffixes the idempotency key per recipient itself — looping createSystemNotification here
   // is exactly the per-recipient-copies bug it was built to close (2026-07-22).
@@ -940,21 +955,26 @@ async function attachCodeOwnership(pharmacy: DirectOrderPharmacy): Promise<Direc
   }
 }
 
-/** distributor_code → distributor_name, for display. */
+/** distributor_code → its file's name under its company, for display. */
 async function loadDistributorNames(): Promise<Map<string, string>> {
   const supabase = getSupabaseAdmin();
   const { data } = await supabase.from("source_of_sales_distributors").select("distributor_code, distributor_name");
   const map = new Map<string, string>();
   for (const row of (data ?? []) as Array<{ distributor_code: string; distributor_name: string | null }>) {
-    if (row.distributor_code) map.set(row.distributor_code, row.distributor_name ?? row.distributor_code);
+    if (row.distributor_code) map.set(row.distributor_code, distributorFileLabel(row.distributor_code, row.distributor_name));
   }
   return map;
 }
 
 /** Populate `distributorCodes` on each pharmacy from the child table (+ distributor names). */
 async function attachDistributorCodes(pharmacies: DirectOrderPharmacy[]): Promise<void> {
-  const ids = pharmacies.map((pharmacy) => pharmacy.id);
-  if (ids.length === 0) return;
+  if (pharmacies.length === 0) return;
+  const byPharmacy = await loadDistributorCodesByPharmacy(pharmacies.map((pharmacy) => pharmacy.id));
+  for (const pharmacy of pharmacies) pharmacy.distributorCodes = byPharmacy.get(pharmacy.id) ?? [];
+}
+
+/** pharmacy id → its distributor pairs, names included. */
+async function loadDistributorCodesByPharmacy(ids: string[]): Promise<Map<string, DirectOrderPharmacyDistributorCode[]>> {
   const supabase = getSupabaseAdmin();
   // PostgREST folds every .in() value into the request URL; an unbatched array of a few hundred
   // ids can push the URL past undici's ~16KB header limit and throw "TypeError: fetch failed" /
@@ -985,7 +1005,7 @@ async function attachDistributorCodes(pharmacies: DirectOrderPharmacy[]): Promis
     });
     byPharmacy.set(pharmacyId, list);
   }
-  for (const pharmacy of pharmacies) pharmacy.distributorCodes = byPharmacy.get(pharmacy.id) ?? [];
+  return byPharmacy;
 }
 
 /**
@@ -1059,7 +1079,7 @@ function normalizeDistributorCodePairs(
       // UNIQUE (pharmacy_id, distributor_code) would reject this anyway, but as an opaque
       // database error. Say plainly what is wrong instead.
       badRequest(
-        `${distributorCode} appears twice. A pharmacy holds ONE customer code per distributor — ` +
+        `${distributorFileLabel(distributorCode)} appears twice. A pharmacy holds ONE customer code per distributor — ` +
           "add the second code under the distributor it actually belongs to.",
       );
     }
@@ -1402,11 +1422,11 @@ export async function createDirectOrderPharmacy(
   // That is a decision waiting to be made, not a gap waiting to be filled.
   const reviewReason =
     contestedCodeClaims.length > 0
-      ? `${contestedCodeClaims.length} code(s) are claimed by another pharmacy and the submitter says this is a different one`
+      ? `${contestedCodeClaims.length} ${plural(contestedCodeClaims.length, "code")} ${contestedCodeClaims.length === 1 ? "is" : "are"} claimed by another pharmacy and the submitter says this is a different one`
       : claimablePairs.size === 0
         ? "no distributor or customer code was given"
         : unresolved.length > 0
-          ? `${unresolved.length} customer code(s) are not in the distributor's own list`
+          ? `${unresolved.length} customer ${plural(unresolved.length, "code")} ${unresolved.length === 1 ? "is" : "are"} not in the distributor's own list`
           : "the venue was typed in by hand rather than picked from Phoenix";
 
   await writeRequiredAuditLog({
@@ -1827,9 +1847,9 @@ export async function rejectDirectOrderPharmacy(
     },
     summary:
       `Direct-order pharmacy ${String((before as { phoenix_pharmacy_code?: string }).phoenix_pharmacy_code ?? "")} ` +
-      `rejected as FALSE by ${access.hrId ?? "unknown"} — ${reason}. ${affected.length} order(s) refused with it.` +
+      `rejected as FALSE by ${access.hrId ?? "unknown"} — ${reason}. ${affected.length} ${plural(affected.length, "order")} refused with it.` +
       (approvedKept.length > 0
-        ? ` ${approvedKept.length} APPROVED order(s) worth ${approvedValueKept.toFixed(2)} EGP were NOT refused ` +
+        ? ` ${approvedKept.length} APPROVED ${plural(approvedKept.length, "order")} worth ${approvedValueKept.toFixed(2)} EGP were NOT refused ` +
           "and are still standing — approved money is reversed by a person, never by rejecting the venue."
         : ""),
   });
@@ -2071,7 +2091,7 @@ async function moveHeldDirectOrdersIntoChain(
   // still held, or a rep would be told their pharmacy is confirmed while their order sits frozen.
   if (failures.length > 0) {
     throw new Error(
-      `${failures.length} of ${requests.length} held order(s) could not be revived and remain held: ` +
+      `${failures.length} of ${requests.length} held ${plural(requests.length, "order")} could not be revived and remain held: ` +
         failures.map((f) => f.requestId).join(", "),
     );
   }
@@ -2221,7 +2241,7 @@ export async function keepDirectOrderHeld(
     entityType: "direct_order_request",
     entityId: `pharmacy:${input.pharmacyId}`,
     newValues: { holdReleaseGround: "kept_held", reason, ordersHeld: requests.length },
-    summary: `${requests.length} held order(s) deliberately kept held by a System Admin. Reason: ${reason}`,
+    summary: `${requests.length} held ${plural(requests.length, "order")} deliberately kept held by a System Admin. Reason: ${reason}`,
   });
   return { pharmacyId: input.pharmacyId, ordersHeld: requests.length };
 }
@@ -2689,6 +2709,43 @@ export async function cancelHeldDirectOrder(
   return { requestId: detail.request.id, status: "cancelled" };
 }
 
+/**
+ * The administrator answered an order he had on hold (fake-location-hold-decision.ts). Released: whoever holds its current
+ * step is told it waits for him. Cancelled: the requester is told, and never why.
+ */
+export async function announceDirectOrderAfterHold(requestId: string, outcome: "released" | "cancelled"): Promise<void> {
+  pingDirectOrderSheet(outcome === "released" ? "hold_released" : "hold_cancelled");
+  const { data, error } = await getSupabaseAdmin().from("direct_order_requests").select("*").eq("id", requestId).maybeSingle();
+  if (error) throw error;
+  if (!data) return;
+  const request = mapRequestRow(data as Record<string, unknown>);
+  const [resolveName, pharmacies] = await Promise.all([nameLookup(), loadPharmaciesByIds([request.pharmacyId])]);
+  const context = await buildNotifyContext(request, resolveName(request.requesterHrId) ?? request.requesterHrId, pharmacies.get(request.pharmacyId) ?? null);
+  const about = { metrics: buildDirectOrderNotificationMetrics(context), requestId, subjectHrId: request.requesterHrId };
+  if (outcome === "cancelled") {
+    await notifyDirectOrder({
+      ...about,
+      channels: ["in_app", "telegram", "push"],
+      eventType: "cancelled",
+      message: `${buildDirectOrderNotificationLine(context)} It was cancelled by the administrator.`,
+      recipients: [request.requesterHrId],
+      title: "Direct order cancelled",
+    });
+    return;
+  }
+  const step = resolveActiveStep(await loadSteps(requestId));
+  if (!step) return;
+  await notifyDirectOrder({
+    ...about,
+    eventType: "released",
+    // An order can be held and released more than once, and each release is news.
+    idempotencySuffix: new Date().toISOString(),
+    message: `${buildDirectOrderNotificationLine(context)} It is back in approval and waits for you.`,
+    recipients: step.kind === "role" && step.role ? await hrIdsForRole(step.role) : [step.approverHrId],
+    title: "Direct order awaiting your approval",
+  });
+}
+
 // ── The Held Desk (spec C3) ───────────────────────────────────────────────────
 
 
@@ -2851,7 +2908,7 @@ export async function listReturnedDirectOrdersAgeing(
       pharmacyName: pharmacy?.pharmacyName ?? "—",
       phoenixPharmacyCode: pharmacy?.phoenixPharmacyCode ?? "—",
       distributorCodes: (pharmacy?.distributorCodes ?? []).map(
-        (pair) => `${pair.distributorCode} ${pair.customerCode}`,
+        (pair) => `${distributorFileLabel(pair.distributorCode, pair.distributorName)} ${pair.customerCode}`,
       ),
       returnedAt,
       daysWaiting,
@@ -3809,7 +3866,10 @@ export async function replaceDirectOrderPharmacyCodes(
 const DIRECT_ORDER_EXCLUDED_DISTRIBUTOR_CODES = new Set(["direct", "directreq"]);
 
 export type DirectOrderCustomerOption = {
+  /** The list this customer is in — for Ibn Sina it may be another of its files than the one chosen. */
+  distributorCode: string;
   customerCode: string;
+  /** Empty when the distributor lists no name; offered only to a search by code. */
   customerName: string;
   address: string | null;
   /** Geography as NAMES — the owner's rule applies to the picker too, not just the read views. */
@@ -3822,7 +3882,7 @@ export type DirectOrderCustomerOption = {
 };
 
 /**
- * The distributor's OWN customers, searched by name, bounded to the submitter's territory.
+ * The distributor's OWN customers, searched by name or by code, bounded to the submitter's territory.
  *
  * This exists because a submitter had to type the distributor's customer code from memory.
  * Nobody knows those codes, and a wrong one is not a harmless typo: retail sales match on
@@ -3858,44 +3918,68 @@ export async function searchDistributorCustomers(
   const unrestricted = reportScope === "all" || reportScope === "line";
   if (!unrestricted && allowedAreaCodes.size === 0) return [];
 
-  const supabase = getSupabaseAdmin();
-  let query = supabase
-    .from("source_of_sales_customer_map")
-    .select("customer_code, customer_name, address, brick_id, area_code, region_code")
-    .eq("active", true)
-    .eq("distributor_code", distributorCode);
-
   const wantedArea = String(input.areaCode ?? "").trim();
   const wantedRegion = String(input.regionCode ?? "").trim();
+  // Narrowing only: an area the caller may not see yields nothing rather than being honoured.
   if (wantedArea) {
-    // Narrowing only: an area the caller may not see yields nothing rather than being honoured.
     if (!unrestricted && !allowedAreaCodes.has(wantedArea.toUpperCase())) return [];
-    query = query.eq("area_code", wantedArea);
-  } else if (wantedRegion) {
-    query = query.eq("region_code", wantedRegion);
   }
+
+  const supabase = getSupabaseAdmin();
+  const limit = Math.min(input.limit ?? 50, 200);
+  const lists = customerListsToSearch(distributorCode);
+  // A customer may be in every list, so each question asks for enough rows to fill the page once they are one.
+  const rowLimit = limit * lists.length;
+  const customersInScope = () => {
+    let query = supabase
+      .from("source_of_sales_customer_map")
+      .select("distributor_code, customer_code, customer_name, address, brick_id, area_code, region_code")
+      .eq("active", true)
+      .in("distributor_code", lists);
+    if (wantedArea) query = query.eq("area_code", wantedArea);
+    else if (wantedRegion) query = query.eq("region_code", wantedRegion);
+    // The caller's areas are asked for HERE, before the limit: 50 company-wide matches of a common name or
+    // a short code, cut to the caller's areas afterwards, left his own pharmacy off a list that looked whole.
+    if (!unrestricted) query = query.in("area_code", areas.map((area) => area.areaCode));
+    return query;
+  };
 
   const search = String(input.query ?? "").trim();
-  if (search) {
-    // A stray `%` must not widen the match — but `,` `(` `)` were never dangerous here. This is
-    // `.ilike()`, the client's own method: the pattern is one URL-encoded query parameter, not an
-    // expression PostgREST parses. Blanking a parenthesis made this customer picker unable to find
-    // the 787 mapped customers whose name holds one (`ابن القيم(حسام حسن)` returned 0 rows on
-    // production), which is the same unfindable-row half of B04-01 seen from the other side.
-    const pattern = ilikeContainsPattern(search);
-    if (pattern) query = query.ilike("customer_name", pattern);
-  }
+  // A stray `%` must not widen the match — but `,` `(` `)` were never dangerous here. This is
+  // `.ilike()`, the client's own method: the pattern is one URL-encoded query parameter, not an
+  // expression PostgREST parses. Blanking a parenthesis made this customer picker unable to find
+  // the 787 mapped customers whose name holds one (`ابن القيم(حسام حسن)` returned 0 rows on
+  // production), which is the same unfindable-row half of B04-01 seen from the other side.
+  const pattern = search ? ilikeContainsPattern(search) : null;
+  let byName = customersInScope();
+  if (pattern) byName = byName.ilike("customer_name", pattern);
 
-  const { data, error } = await query.order("customer_name", { ascending: true }).limit(Math.min(input.limit ?? 50, 200));
-  if (error) throw error;
+  // A code typed off an invoice is searched as a code too. The exact one is asked for by itself, so a
+  // short code is never lost among the hundreds that merely contain it.
+  const typedCode = typedCustomerCode(search);
+  const codePattern = typedCode ? ilikeContainsPattern(typedCode) : null;
+  const [nameMatches, exactCode, codeMatches] = await Promise.all([
+    byName.order("customer_name", { ascending: true }).limit(rowLimit),
+    typedCode ? customersInScope().eq("customer_code", typedCode).limit(lists.length) : null,
+    codePattern ? customersInScope().ilike("customer_code", codePattern).order("customer_code", { ascending: true }).limit(rowLimit) : null,
+  ]);
+  for (const answer of [nameMatches, exactCode, codeMatches]) if (answer?.error) throw answer.error;
+  const oneEach = (rows: unknown) => oneRowPerCustomer((rows ?? []) as Array<Record<string, unknown>>, lists);
+  const nameRows = oneEach(nameMatches.data);
+  const data = (
+    typedCode
+      ? mergeCodeAndNameMatches(typedCode, oneEach([...(exactCode?.data ?? []), ...(codeMatches?.data ?? [])]), nameRows)
+      : nameRows
+  ).slice(0, limit);
 
   const geoMaps = await loadDirectOrderGeoNames();
-  return ((data ?? []) as Array<Record<string, unknown>>)
+  return data
     .map((row) => {
       const areaCode = row.area_code ? String(row.area_code) : null;
       const regionCode = row.region_code ? String(row.region_code) : null;
       const brickId = row.brick_id ? String(row.brick_id) : null;
       return {
+        distributorCode: String(row.distributor_code ?? distributorCode),
         customerCode: String(row.customer_code ?? ""),
         customerName: String(row.customer_name ?? "").trim(),
         address: row.address ? String(row.address) : null,
@@ -3908,14 +3992,15 @@ export async function searchDistributorCustomers(
       };
     })
     // A customer with no name cannot be picked by name — ~12% of the catalogue is unnamed, and
-    // offering a blank row would just be a code the submitter still cannot identify.
-    .filter((option) => option.customerName.length > 0)
+    // offering a blank row would just be a code the submitter still cannot identify. A typed CODE
+    // is what identifies him, so there he is offered, labelled "(no name on file)".
+    .filter((option) => option.customerName.length > 0 || typedCode !== null)
     // Belt and braces: the query is already scoped, but never return a row outside the caller's
     // areas even if the catalogue holds an area the scope resolver does not know about.
     .filter((option) => unrestricted || !option.areaCode || allowedAreaCodes.has(option.areaCode.toUpperCase()))
     // Owner rule 2026-09-22 ("never never never"): a wholesaler / makhzan is a distributor's own
     // warehouse, not an end customer — it is never offered as a matchable venue in this picker.
-    .filter((option) => !isCertainWholesalerVenue(option.customerName, option.customerCode, distributorCode));
+    .filter((option) => !isCertainWholesalerVenue(option.customerName, option.customerCode, option.distributorCode));
 }
 
 /** One hit from the pharmacy combo box (spec B1/B2 — docs/specs/direct-orders-v2.md). */
@@ -4133,7 +4218,8 @@ export async function listDirectOrderDistributorOptions(): Promise<Array<{ distr
   return ((data ?? []) as Array<{ distributor_code: string; distributor_name: string | null }>)
     .filter((row) => row.distributor_code)
     .filter((row) => !DIRECT_ORDER_EXCLUDED_DISTRIBUTOR_CODES.has(row.distributor_code.trim().toLowerCase()))
-    .map((row) => ({ distributorCode: row.distributor_code, distributorName: row.distributor_name ?? row.distributor_code }));
+    .map((row) => ({ distributorCode: row.distributor_code, distributorName: distributorFileLabel(row.distributor_code, row.distributor_name) }))
+    .sort((left, right) => left.distributorName.localeCompare(right.distributorName));
 }
 
 // ── Submit ────────────────────────────────────────────────────────────────────
@@ -5082,6 +5168,8 @@ export async function decideDirectOrder(
   if (!isSuperAdmin && !isAssigned) {
     badRequest("Only the current assigned approver can act on this request.");
   }
+  // Refused for the Super Admin too: he releases it or cancels it, and never answers it from a step.
+  await assertNotOnHold("direct_order", request.id);
 
   const comment = input.comment?.trim() || null;
   if ((input.decision === "reject" || input.decision === "return") && !comment) {
@@ -5162,7 +5250,7 @@ export async function decideDirectOrder(
     p_now: now.toISOString(),
     p_sales_month: salesMonth,
   });
-  if (rpcError) throw rpcError;
+  if (rpcError) throw isOnHoldError(rpcError) ? onHoldError() : rpcError;
   const result = mapRequestRow((Array.isArray(updated) ? updated[0] : updated) as Record<string, unknown>);
   // The finance landing counts awaiting and approved orders; this decision just moved one.
   invalidateFinanceDashboardCache("direct order decided");
@@ -5309,7 +5397,7 @@ export async function decideDirectOrder(
     });
   });
 
-  // On FINAL approval of a normal order, the polished "approved" email (To Ahmed, CC
+  // On FINAL approval of a normal order, the polished "approved" email (To B-185, CC
   // CEO + system admin) is dispatched by the decision route via Next.js after() — AFTER
   // the response is sent — so a synchronous email send never adds latency to, or blocks,
   // the approver's action. See dispatchDirectOrderApprovedEmail below.
@@ -5380,7 +5468,7 @@ export async function rebuildDirectOrderApprovalChain(
   );
   if (decided.length > 0) {
     badRequest(
-      `This chain already has ${decided.length} decided step(s); rebuilding would erase a real approval. ` +
+      `This chain already has ${decided.length} decided ${plural(decided.length, "step")}; rebuilding would erase a real approval. ` +
         "Return the request to the requester and have them resubmit instead.",
     );
   }
@@ -5673,11 +5761,13 @@ export async function getDirectOrderRequest(
   // 22P02 invalid-uuid error and a crashed page (System Audit APP-518F5E21 / APP-39BE50BC).
   if (!isUuid(requestId)) return null;
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase.from("direct_order_requests").select("*").eq("id", requestId).maybeSingle();
+  const [{ data, error }, steps] = await Promise.all([
+    supabase.from("direct_order_requests").select("*").eq("id", requestId).maybeSingle(),
+    loadSteps(requestId),
+  ]);
   if (error) throw error;
   if (!data) return null;
   const request = mapRequestRow(data as Record<string, unknown>);
-  const steps = await loadSteps(request.id);
   // Scope guard lives here, at the single read choke point, so every current and future caller
   // inherits it. Returns null (same as "no such request") rather than throwing, so an out-of-scope
   // id cannot be used to probe which request ids exist.
@@ -5848,15 +5938,22 @@ async function loadPharmaciesByIds(pharmacyIds: string[]): Promise<Map<string, D
   if (ids.length === 0) return map;
   const supabase = getSupabaseAdmin();
   const data: Array<Record<string, unknown>> = [];
-  for (let i = 0; i < ids.length; i += 100) {
-    const batch = ids.slice(i, i + 100);
-    const { data: rows, error } = await supabase.from("direct_order_pharmacies").select("*").in("id", batch);
-    if (error) throw error;
-    data.push(...((rows ?? []) as Array<Record<string, unknown>>));
+  // The codes are asked for by the same ids, so they are read beside the pharmacies, never after them.
+  const [codesByPharmacy] = await Promise.all([
+    loadDistributorCodesByPharmacy(ids),
+    (async () => {
+      for (let i = 0; i < ids.length; i += 100) {
+        const batch = ids.slice(i, i + 100);
+        const { data: rows, error } = await supabase.from("direct_order_pharmacies").select("*").in("id", batch);
+        if (error) throw error;
+        data.push(...((rows ?? []) as Array<Record<string, unknown>>));
+      }
+    })(),
+  ]);
+  for (const pharmacy of data.map(mapPharmacyRow)) {
+    pharmacy.distributorCodes = codesByPharmacy.get(pharmacy.id) ?? [];
+    map.set(pharmacy.id, pharmacy);
   }
-  const pharmacies = data.map(mapPharmacyRow);
-  await attachDistributorCodes(pharmacies);
-  for (const pharmacy of pharmacies) map.set(pharmacy.id, pharmacy);
   return map;
 }
 
@@ -6048,7 +6145,9 @@ export async function getDirectOrderWorkspaceData(
         return heldRequests;
       })();
 
-  const [pending, historyRequests, heldRequests] = await Promise.all([pendingRead, historyRead, heldRead]);
+  const [allPending, historyRequests, heldRequests, onHold] = await Promise.all([pendingRead, historyRead, heldRead, requestsOnHold("direct_order")]);
+  // One on hold with the administrator asks nobody here for anything: he answers it on the On Hold page.
+  const pending = allPending.filter((request) => !onHold.has(request.id));
 
   const allRequests = [...pending, ...historyRequests, ...heldRequests];
   // Five independent reads — none consumes another's result — batched together instead of run
@@ -6146,7 +6245,10 @@ export async function countDirectOrderAwaitingFast(access: AccessContext): Promi
     .eq("status", "pending_approval");
   if (pendingError) throw pendingError;
 
-  const ids = ((pendingRows ?? []) as Array<{ id: string }>).map((row) => String(row.id));
+  const pendingIds = ((pendingRows ?? []) as Array<{ id: string }>).map((row) => String(row.id));
+  if (pendingIds.length === 0) return 0;
+  const onHold = await requestsOnHold("direct_order");
+  const ids = pendingIds.filter((id) => !onHold.has(id));
   if (ids.length === 0) return 0;
 
   // Same 100-id batching as loadStepsForRequests, and for the same reason: PostgREST folds every
@@ -6529,19 +6631,21 @@ export type DirectOrderHistoryVisibility = {
 };
 
 async function resolveHistoryVisibility(access: AccessContext): Promise<DirectOrderHistoryVisibility> {
-  const lineName = await resolveDirectOrderRequesterLineName(access);
-  const products = await listSourceOfSalesProducts();
-  // A failed read withholds every month from the floor up and says so: never a reason the approval
-  // screen fails to open, and never a reason to show a month that may not be published.
-  const publishedKeys = readsUnpublishedSalesTools(access)
-    ? null
-    : await loadSalesReleaseKeys().catch((error: unknown) => {
-        logError("Direct order retail months could not be checked", {
-          labels: { event: "direct_order_retail_months_failed" },
-          error,
-        });
-        return new Set<string>();
-      });
+  const [lineName, products, publishedKeys] = await Promise.all([
+    resolveDirectOrderRequesterLineName(access),
+    listSourceOfSalesProducts(),
+    // A failed read withholds every month from the floor up and says so: never a reason the approval
+    // screen fails to open, and never a reason to show a month that may not be published.
+    readsUnpublishedSalesTools(access)
+      ? null
+      : loadSalesReleaseKeys().catch((error: unknown) => {
+          logError("Direct order retail months could not be checked", {
+            labels: { event: "direct_order_retail_months_failed" },
+            error,
+          });
+          return new Set<string>();
+        }),
+  ]);
   const lineByCode = new Map<string, string>();
   for (const product of products) {
     const code = String((product as { productCode?: string }).productCode ?? "").trim();
@@ -6696,33 +6800,205 @@ async function loadPharmacyRetailHistory(
   }
 }
 
+/** An order its viewer was already proved to reach, with its lines on their way. */
+type OpenedDirectOrder = {
+  request: DirectOrderRequest;
+  steps: DirectOrderStepState[];
+  items: Promise<DirectOrderRequestItem[]>;
+};
+
+/**
+ * The approver's reason for sending it back. Loaded ONLY for a returned order, and read from the
+ * events table rather than the approval step: the decision RPC writes `decision_comment` only
+ * when the step moves to approved/rejected, so a RETURN leaves no reason on the step at all.
+ * Without this the requester is told to "fix and resubmit" with no way to see what to fix.
+ */
+async function loadDirectOrderReturnEvent(
+  request: DirectOrderRequest,
+): Promise<{ message: string; actorHrId: string | null; createdAt: string } | null> {
+  if (request.status !== "returned") return null;
+  const { data } = await getSupabaseAdmin()
+    .from("direct_order_events")
+    .select("message, actor_hr_id, created_at")
+    .eq("request_id", request.id)
+    .eq("event_type", "return")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const row = data as { message?: string | null; actor_hr_id?: string | null; created_at?: string } | null;
+  return row?.message ? { message: row.message, actorHrId: row.actor_hr_id ?? null, createdAt: row.created_at ?? "" } : null;
+}
+
+/**
+ * The order's payment history (19 Nov 2026), from its own collection events: every one carries the total it
+ * replaced and the total it wrote, so each instalment and its date can be shown. Only approved orders can hold
+ * a collection, so nothing is read for any other. A failed read shows no history; it never fails the window.
+ */
+async function loadDirectOrderCollectionHistory(
+  request: DirectOrderRequest,
+): Promise<ReturnType<typeof buildDirectOrderCollectionHistory>> {
+  if (request.status !== "approved" && request.paidAmount == null) return [];
+  const { data, error } = await getSupabaseAdmin()
+    .from("direct_order_events")
+    .select("event_type, created_at, actor_hr_id, metadata")
+    .eq("request_id", request.id)
+    .in("event_type", ["collection_recorded", "collection_cleared"])
+    .order("created_at", { ascending: true });
+  if (error) {
+    logError("Direct orders: the payment history could not be read", {
+      error,
+      labels: { event: "direct_order_collection_history_failed", requestId: request.id },
+    });
+    return [];
+  }
+  return buildDirectOrderCollectionHistory(
+    (data ?? []) as Array<{
+      event_type: string | null;
+      created_at: string | null;
+      actor_hr_id: string | null;
+      metadata: Record<string, unknown> | null;
+    }>,
+  );
+}
+
+/** The territory the evidence photo's own pin falls in, or why it could not be said. */
+async function resolveDirectOrderPhotoTerritory(
+  evidence: { capturedLatitude: number | null; capturedLongitude: number | null } | null,
+): Promise<{
+  photoTerritory: DirectOrderPhotoTerritory | null;
+  photoPinUnresolved: "brick_map_unavailable" | "no_brick_near" | null;
+}> {
+  const photoLat = evidence?.capturedLatitude ?? null;
+  const photoLon = evidence?.capturedLongitude ?? null;
+  if (photoLat === null || photoLon === null) return { photoTerritory: null, photoPinUnresolved: null };
+  // `loadBrickCentroids` answers [] when the read fails, and about 700 bricks carry a centre, so an
+  // empty list is the map not loading — said as such, never as a request with no GPS photo.
+  const centroids = await loadBrickCentroids();
+  const point = centroids.length > 0 ? resolveBrickForPoint(photoLat, photoLon, centroids) : null;
+  if (!point) return { photoTerritory: null, photoPinUnresolved: centroids.length === 0 ? "brick_map_unavailable" : "no_brick_near" };
+  return {
+    photoTerritory: {
+      brickId: point.brickId,
+      brickName: point.brickName,
+      areaCode: point.areaCode,
+      areaName: point.areaName,
+      distanceKm: point.distanceKm,
+    },
+    photoPinUnresolved: null,
+  };
+}
+
+/**
+ * Everything the two order pages (portal and admin) read, asked for together: the detail, the delivery
+ * receipt (owner, 26 Nov 2026: "Build the check") and, while the order is still being decided, what the
+ * pharmacy owes (owner, 27 Nov 2026). 🔴 The scope check answers FIRST: an order out of this viewer's reach
+ * is all nulls, and neither the receipt nor the debt is read for it.
+ */
+export async function loadDirectOrderPage(
+  access: AccessContext,
+  requestId: string,
+): Promise<{
+  detail: DirectOrderApprovalDetail | null;
+  receiptPanel: Awaited<ReturnType<typeof loadDirectOrderReceiptPanel>>;
+  paymentNotice: PaymentStandingNotice | null;
+}> {
+  const opened = await getDirectOrderRequest(access, requestId);
+  if (!opened) return { detail: null, receiptPanel: null, paymentNotice: null };
+  const { request } = opened;
+  const items = loadDirectOrderItems(request.id);
+  const [detail, receiptPanel, paymentNotice] = await Promise.all([
+    getDirectOrderApprovalDetail(access, requestId, { ...opened, items }),
+    loadDirectOrderReceiptPanel(access, request.id),
+    items.then((lines) =>
+      loadDirectOrderPaymentStandingNotice({
+        requestId: request.id,
+        status: request.status,
+        pharmacyId: request.pharmacyId,
+        productCodes: lines.map((line) => line.productCode),
+        isReversal: Boolean(request.reversalOfRequestId),
+      }),
+    ),
+  ]);
+  return { detail, receiptPanel, paymentNotice };
+}
+
+/**
+ * The order's detail. Once the viewer is known to reach the order, every read starts as soon as the one it
+ * really needs has answered (owner, 25 Dec 2026: "Fix direct order page"): asked one after another, one order
+ * waited 14 to 23 times in a row and took 3 to 8 seconds to open.
+ *
+ * 🔴 All of them sit in the ONE `Promise.all` below. A read started above it and awaited after it would, on a
+ * failure, end the process as an unhandled rejection. Nothing here is read before the scope check answers.
+ *
+ * `opened` is `loadDirectOrderPage`'s own: the order it already proved this viewer may see.
+ */
 export async function getDirectOrderApprovalDetail(
   access: AccessContext,
   requestId: string,
+  opened?: OpenedDirectOrder,
 ): Promise<DirectOrderApprovalDetail | null> {
-  const loaded = await getDirectOrderRequest(access, requestId);
+  const loaded = opened ?? (await getDirectOrderRequest(access, requestId));
   if (!loaded) return null;
   const { request, steps } = loaded;
-  const [nameOf, pharmacies, caps, items] = await Promise.all([
-    nameLookup(),
-    loadPharmaciesByIds([request.pharmacyId]),
-    loadDirectOrderCaps(),
-    // In the same round trip as the rest — an approver cannot decide without the lines, so
-    // fetching them later would only move the wait.
-    loadDirectOrderItems(request.id),
-  ]);
-  const pharmacy = pharmacies.get(request.pharmacyId) ?? null;
+  // Whether anyone ever stood in front of this venue (owner, 2026-09-29). Asked of the VENUE, not of
+  // the order's own claim — that one is the most recent, and a venue captured in the field earlier
+  // would read as uncaptured. Never the render gate on `pharmacyEvidence`: the loudest case in
+  // production is a venue with no validation row at all.
+  //
+  // APPROVER-ONLY, never the portal and never the order's own requester (his ruling the same day).
+  // Decided BEFORE the read, so a withheld line costs the rep's page nothing and the fact never
+  // enters his payload — withheld here, not hidden on the screen.
+  const showFieldEvidenceGap = canViewDirectOrderFieldEvidenceGap({
+    viewerHrId: access.hrId,
+    requesterHrId: request.requesterHrId,
+    navigationMode: resolveNavigationMode(access),
+  });
+  // The reads others wait for. Each is awaited inside the `Promise.all` too, so none is left on its own.
+  const namesRead = nameLookup();
+  const pharmacyRead = loadPharmaciesByIds([request.pharmacyId]).then((found) => found.get(request.pharmacyId) ?? null);
+  // An approver cannot decide without the lines, so fetching them later would only move the wait.
+  const itemsRead = opened?.items ?? loadDirectOrderItems(request.id);
   // Confidentiality + line scoping for THIS viewer, resolved once and handed to both history
   // loaders. Server-side by design: a component filter would leave the data in the payload.
-  const historyVisibility = await resolveHistoryVisibility(access);
-  // Geography names and the area's medical rep are resolved HERE, at the single choke point
-  // every approval surface reads, rather than in the components — which is why both of them
-  // used to print raw brick/area codes.
-  const [geoMaps, rep, pharmacyHistory, retail, productPrices] = await Promise.all([
+  const visibilityRead = resolveHistoryVisibility(access);
+  const evidenceRead = getDirectOrderPharmacyValidationForRequest(request.id, request.pharmacyId);
+  // The venue's marketing pharmacies, searched once for the photos and the same-pharmacy flag.
+  const marketingPharmacyIds = findMarketingPharmacyIds(request.pharmacyId);
+  const [
+    nameOf,
+    pharmacy,
+    items,
+    rawEvidence,
+    caps,
+    geoMaps,
+    rep,
+    pharmacyHistory,
+    retail,
+    productPrices,
+    pharmacyFieldEvidenceGap,
+    venueValidationPhotos,
+    samePharmacyMarketingRequests,
+    { invoiceExpected, orderInvoice },
+    returnEvent,
+    collections,
+    possibleDistributorMatches,
+    { photoTerritory, photoPinUnresolved },
+    fakeLocationHold,
+  ] = await Promise.all([
+    namesRead,
+    pharmacyRead,
+    itemsRead,
+    evidenceRead,
+    loadDirectOrderCaps(),
+    // Geography names and the area's medical rep are resolved HERE, at the single choke point
+    // every approval surface reads, rather than in the components — which is why both of them
+    // used to print raw brick/area codes.
     loadDirectOrderGeoNames(),
-    resolveAreaRep({ line: request.line, areaCode: pharmacy?.areaCode ?? null }, { nameOf }),
-    loadPharmacyOrderHistory(pharmacy, request.id, historyVisibility),
-    loadPharmacyRetailHistory(pharmacy, historyVisibility),
+    Promise.all([namesRead, pharmacyRead]).then(([nameOf, pharmacy]) =>
+      resolveAreaRep({ line: request.line, areaCode: pharmacy?.areaCode ?? null }, { nameOf }),
+    ),
+    Promise.all([pharmacyRead, visibilityRead]).then(([pharmacy, visibility]) => loadPharmacyOrderHistory(pharmacy, request.id, visibility)),
+    Promise.all([pharmacyRead, visibilityRead]).then(([pharmacy, visibility]) => loadPharmacyRetailHistory(pharmacy, visibility)),
     // The product's CURRENT prices, so the window can distinguish "never entered" from
     // "entered, but not the basis for this deal" — a discount order otherwise reported a
     // pharmacy price of "not set" for a product that had one.
@@ -6731,10 +7007,65 @@ export async function getDirectOrderApprovalDetail(
       .select("pharmacy_price, public_price")
       .eq("product_code", request.productCode)
       .maybeSingle(),
+    showFieldEvidenceGap ? loadDirectOrderVenueFieldEvidence(request.pharmacyId).then(directOrderFieldEvidenceGap) : null,
+    // EVERY validation photo of the venue — its Direct Order claims, its marketing pharmacy and the
+    // marketing customers validated there — each with its full captured details (owner, 2026-10-21:
+    // "never hide a picture if available"). Ungated like pharmacyEvidence: anyone who may open the
+    // order is deciding on the same venue. Never throws.
+    loadDirectOrderVenueValidationPhotos(request.pharmacyId, marketingPharmacyIds),
+    // Same pharmacy, same person, BOTH modules (owner, 2026-10-28): the requester's live marketing
+    // requests for this venue, flagged to every rung of the chain, the CEO included — a direct order
+    // already carries its bonus or discount, so a marketing request on top pays the pharmacy twice.
+    // Only when a line is above its product's normal deal (Ivyronc over 20% bonus, Lacto Advanced over
+    // 15% discount, Guamusin over 10% bonus) — a normal order reads nothing. Flagged, never blocked.
+    // Never throws.
+    Promise.all([namesRead, pharmacyRead, itemsRead]).then(([nameOf, pharmacy, items]) =>
+      loadSamePharmacyFlagForDirectOrder({
+        orderId: request.id,
+        lines: items,
+        marketingRequestId: request.marketingRequestId,
+        pharmacyId: request.pharmacyId,
+        pharmacyName: pharmacy?.pharmacyName ?? null,
+        requesterHrId: request.requesterHrId,
+        requesterName: nameOf(request.requesterHrId) ?? null,
+        marketingPharmacyIds,
+      }),
+    ),
+    // The invoice the rep used (owner, 2026-09-14). "Expected" is a NEW pharmacy with a distributor
+    // account — exactly what the SFE Manager confirms on this order — so a missing invoice is said out
+    // loud there instead of reading as nothing to see.
+    pharmacyRead.then(async (pharmacy) => {
+      const invoiceExpected = pharmacy?.verificationStatus === "pending_review" && venueRequiresDistributorCode(pharmacy.venueType);
+      return { invoiceExpected, orderInvoice: await loadDirectOrderRequestInvoice(request, { countRequesterSlots: invoiceExpected }) };
+    }),
+    loadDirectOrderReturnEvent(request),
+    loadDirectOrderCollectionHistory(request),
+    // Ownership MUST be resolved here, not skipped as a read-path economy. Auto-link runs at
+    // registration and at submit, so a candidate still sitting unlinked was refused on purpose — and
+    // "owned by another Phoenix pharmacy" is both the most likely refusal and the only one invisible
+    // from the row itself. Without it the panel prints "Phoenix did not link it automatically" and
+    // then cannot say why, which is exactly the "Not flagged" failure this screen was rewritten to
+    // kill. Naming the holder is also the finding: it is how the duplicate registration surfaces.
+    pharmacyRead.then(async (pharmacy) => {
+      if ((pharmacy?.distributorCodes?.length ?? 0) > 0) return [];
+      const rawMatches = await findPossibleDistributorMatchesByPharmacyName(pharmacy?.pharmacyName);
+      return pharmacy ? attachCandidateOwnership(pharmacy.id, rawMatches) : rawMatches;
+    }),
+    // THE PHOTO IS THE PRIMARY SOURCE OF TRUST (owner, 2026-10-18). The territory the live evidence
+    // photo's own pin falls in is read from the SAME brick centres the evidence stamp uses, so the
+    // panel can never disagree with the words printed on the photo. Read from the raw row — the
+    // adjudicator-facing note is stripped for some viewers, the coordinates are not that note.
+    evidenceRead.then((evidence) => resolveDirectOrderPhotoTerritory(evidence)),
+    // On hold with the administrator: the band, with why for him alone. Never throws.
+    loadRequestHold(access, "direct_order", request.id),
   ]);
+  const collectionHistory: DirectOrderApprovalDetail["collectionHistory"] = collections.map((entry) => ({
+    ...entry,
+    byName: entry.byHrId ? nameOf(entry.byHrId) ?? entry.byHrId : null,
+  }));
   const priceRow = productPrices.data as { pharmacy_price?: number | null; public_price?: number | null } | null;
   const active = resolveActiveStep(steps);
-  const canAct = request.status === "pending_approval" && viewerCanActOnStep(access, active);
+  const canAct = request.status === "pending_approval" && fakeLocationHold === null && viewerCanActOnStep(access, active);
   const bonusOverCap = isRequestOverCap(request, caps);
   // Derived from the chain that was actually built, plus the role AS STORED ON THE REQUEST — never
   // from today's org. The two live cases were built while their manager did not yet exist, and
@@ -6745,63 +7076,16 @@ export async function getDirectOrderApprovalDetail(
     steps,
   });
 
-  // Fetched AFTER the block above, deliberately: a fixed-window source-text test
-  // (direct-orders-approval-detail-names.test.ts) looks for loadDirectOrderGeoNames(/
-  // resolveAreaRep( within the first ~2200 characters of this function's body, and inserting
-  // earlier would push those past it for no reason. Null for the common case — most orders never
-  // touch the held/validation lane. AI note stripped for the requester's own view (owner rule,
-  // 2026-08-08): they see their own photo/GPS, not the adjudicator-facing reading of it.
-  const rawEvidence = await getDirectOrderPharmacyValidationForRequest(request.id, request.pharmacyId);
+  // AI note stripped for the requester's own view (owner rule, 2026-08-08): they see their own
+  // photo/GPS, not the adjudicator-facing reading of it. Null for the common case — most orders never
+  // touch the held/validation lane.
   const pharmacyEvidence =
     rawEvidence && !canViewDirectOrderEvidenceAiNote(access.hrId, request)
       ? { ...rawEvidence, evidenceCheck: null }
       : rawEvidence;
-  // Whether anyone ever stood in front of this venue (owner, 2026-09-29). Asked of the VENUE, not of
-  // the single row above — that one is the most recent claim, and a venue captured in the field
-  // earlier would read as uncaptured. Never the render gate on `pharmacyEvidence`: the loudest case
-  // in production is a venue with no validation row at all.
-  //
-  // APPROVER-ONLY, never the portal and never the order's own requester (his ruling the same day).
-  // Decided BEFORE the read, so a withheld line costs the rep's page nothing and the fact never
-  // enters his payload — withheld here, not hidden on the screen.
-  const showFieldEvidenceGap = canViewDirectOrderFieldEvidenceGap({
-    viewerHrId: access.hrId,
-    requesterHrId: request.requesterHrId,
-    navigationMode: resolveNavigationMode(access),
-  });
-  const pharmacyFieldEvidenceGap = showFieldEvidenceGap
-    ? directOrderFieldEvidenceGap(await loadDirectOrderVenueFieldEvidence(request.pharmacyId))
-    : null;
-  // EVERY validation photo of the venue — its Direct Order claims, its marketing pharmacy and the
-  // marketing customers validated there — each with its full captured details (owner, 2026-10-21:
-  // "never hide a picture if available"). Ungated like pharmacyEvidence above: anyone who may open
-  // the order is deciding on the same venue. Never throws.
-  // Same pharmacy, same person, BOTH modules (owner, 2026-10-28): the requester's live marketing
-  // requests for this venue, flagged to every rung of the chain, the CEO included — a direct order
-  // already carries its bonus or discount, so a marketing request on top pays the pharmacy twice.
-  // Only when a line is above its product's normal deal (Ivyronc over 20% bonus, Lacto Advanced over
-  // 15% discount, Guamusin over 10% bonus) — a normal order reads nothing. Flagged, never blocked.
-  // Never throws.
-  const [venueValidationPhotos, samePharmacyMarketingRequests] = await Promise.all([
-    loadDirectOrderVenueValidationPhotos(request.pharmacyId),
-    loadSamePharmacyFlagForDirectOrder({
-      orderId: request.id,
-      lines: items,
-      marketingRequestId: request.marketingRequestId,
-      pharmacyId: request.pharmacyId,
-      pharmacyName: pharmacy?.pharmacyName ?? null,
-      requesterHrId: request.requesterHrId,
-      requesterName: nameOf(request.requesterHrId) ?? null,
-    }),
-  ]);
-  // The invoice the rep used (owner, 2026-09-14). "Expected" is a NEW pharmacy with a distributor
-  // account — exactly what the SFE Manager confirms on this order — so a missing invoice is said out
-  // loud there instead of reading as nothing to see.
-  const invoiceExpected = pharmacy?.verificationStatus === "pending_review" && venueRequiresDistributorCode(pharmacy.venueType);
-  const orderInvoice = await loadDirectOrderRequestInvoice(request, { countRequesterSlots: invoiceExpected });
   // Mirrors attachDirectOrderInvoice's own guard — if these disagree, the control appears for someone
   // the server refuses, or (as happened) is withheld from someone the server accepts. NOT gated on
-  // invoiceExpected (owner, 2026-09-14): Samaa's order stood on a pharmacy verified days earlier, so
+  // invoiceExpected (owner, 2026-09-14): AI-0014's order stood on a pharmacy verified days earlier, so
   // her order had no invoice box at all and the invoice she used could never reach her approvers. The
   // server already saves such an invoice "for your approvers" without taking a validation slot.
   const canAttachInvoice =
@@ -6812,67 +7096,6 @@ export async function getDirectOrderApprovalDetail(
       activeStepConfirmsPharmacy: active ? isPharmacyConfirmingStep(active) : false,
     });
 
-  // The approver's reason for sending it back. Loaded ONLY for a returned order, and read from the
-  // events table rather than the approval step: the decision RPC writes `decision_comment` only
-  // when the step moves to approved/rejected, so a RETURN leaves no reason on the step at all.
-  // Without this the requester is told to "fix and resubmit" with no way to see what to fix.
-  let returnEvent: { message: string; actorHrId: string | null; createdAt: string } | null = null;
-  if (request.status === "returned") {
-    const { data: returnRow } = await getSupabaseAdmin()
-      .from("direct_order_events")
-      .select("message, actor_hr_id, created_at")
-      .eq("request_id", request.id)
-      .eq("event_type", "return")
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const row = returnRow as { message?: string | null; actor_hr_id?: string | null; created_at?: string } | null;
-    if (row?.message) {
-      returnEvent = {
-        message: row.message,
-        actorHrId: row.actor_hr_id ?? null,
-        createdAt: row.created_at ?? "",
-      };
-    }
-  }
-  // The order's payment history (19 Nov 2026), from its own collection events: every one carries the total it
-  // replaced and the total it wrote, so each instalment and its date can be shown. Only approved orders can hold
-  // a collection, so nothing is read for any other. A failed read shows no history; it never fails the window.
-  let collectionHistory: DirectOrderApprovalDetail["collectionHistory"] = [];
-  if (request.status === "approved" || request.paidAmount != null) {
-    const { data: collectionRows, error: collectionError } = await getSupabaseAdmin()
-      .from("direct_order_events")
-      .select("event_type, created_at, actor_hr_id, metadata")
-      .eq("request_id", request.id)
-      .in("event_type", ["collection_recorded", "collection_cleared"])
-      .order("created_at", { ascending: true });
-    if (collectionError) {
-      logError("Direct orders: the payment history could not be read", {
-        error: collectionError,
-        labels: { event: "direct_order_collection_history_failed", requestId: request.id },
-      });
-    } else {
-      collectionHistory = buildDirectOrderCollectionHistory(
-        (collectionRows ?? []) as Array<{
-          event_type: string | null;
-          created_at: string | null;
-          actor_hr_id: string | null;
-          metadata: Record<string, unknown> | null;
-        }>,
-      ).map((entry) => ({ ...entry, byName: entry.byHrId ? nameOf(entry.byHrId) ?? entry.byHrId : null }));
-    }
-  }
-  const rawMatches =
-    (pharmacy?.distributorCodes?.length ?? 0) === 0
-      ? await findPossibleDistributorMatchesByPharmacyName(pharmacy?.pharmacyName)
-      : [];
-  // Ownership MUST be resolved here, not skipped as a read-path economy. Auto-link runs at
-  // registration and at submit, so a candidate still sitting unlinked was refused on purpose — and
-  // "owned by another Phoenix pharmacy" is both the most likely refusal and the only one invisible
-  // from the row itself. Without it the panel prints "Phoenix did not link it automatically" and
-  // then cannot say why, which is exactly the "Not flagged" failure this screen was rewritten to
-  // kill. Naming the holder is also the finding: it is how the duplicate registration surfaces.
-  const possibleDistributorMatches = pharmacy ? await attachCandidateOwnership(pharmacy.id, rawMatches) : rawMatches;
   const autoLinkRefusal =
     possibleDistributorMatches.length > 0
       ? (() => {
@@ -6899,30 +7122,6 @@ export async function getDirectOrderApprovalDetail(
   // — answering the less important half of the question and hiding that the brick agrees too.
   const masterBrickId = resolvedPair?.mappedBrickId ?? candidate?.brickId ?? null;
   const masterAreaCode = resolvedPair?.mappedAreaCode ?? candidate?.areaCode ?? null;
-  // THE PHOTO IS THE PRIMARY SOURCE OF TRUST (owner, 2026-10-18). The territory the live evidence
-  // photo's own pin falls in is read from the SAME brick centres the evidence stamp uses, so the
-  // panel can never disagree with the words printed on the photo. Read from the raw row — the
-  // adjudicator-facing note is stripped for some viewers, the coordinates are not that note.
-  let photoTerritory: DirectOrderPhotoTerritory | null = null;
-  let photoPinUnresolved: "brick_map_unavailable" | "no_brick_near" | null = null;
-  const photoLat = rawEvidence?.capturedLatitude ?? null;
-  const photoLon = rawEvidence?.capturedLongitude ?? null;
-  if (photoLat !== null && photoLon !== null) {
-    // `loadBrickCentroids` answers [] when the read fails, and about 700 bricks carry a centre, so an
-    // empty list is the map not loading — said as such, never as a request with no GPS photo.
-    const centroids = await loadBrickCentroids();
-    const point = centroids.length > 0 ? resolveBrickForPoint(photoLat, photoLon, centroids) : null;
-    if (!point) photoPinUnresolved = centroids.length === 0 ? "brick_map_unavailable" : "no_brick_near";
-    if (point) {
-      photoTerritory = {
-        brickId: point.brickId,
-        brickName: point.brickName,
-        areaCode: point.areaCode,
-        areaName: point.areaName,
-        distanceKm: point.distanceKm,
-      };
-    }
-  }
   const geographyCheck = pharmacy
     ? checkDirectOrderGeography({
         photoTerritory,
@@ -7026,6 +7225,7 @@ export async function getDirectOrderApprovalDetail(
     pharmacyFieldEvidenceGap,
     venueValidationPhotos,
     samePharmacyMarketingRequests,
+    fakeLocationHold,
     orderInvoice,
     invoiceExpected,
     canAttachInvoice,
@@ -7081,17 +7281,6 @@ const DIRECT_ORDER_REPORT_SEE_ALL_ROLES: PhoenixRole[] = [
  * Steps 3 and 5 must never swap. Paginating first and trimming after gives short pages and a total
  * that describes rows the viewer may not see.
  */
-/**
- * How many pharmacies / people a search term may resolve to before it stops being a search.
- *
- * NOT a silent truncation. Overflow is reported to the person as "narrow this down", because a
- * quietly capped list looks exactly like "your order is not here" — and the whole point of moving
- * this query server-side was to stop the list lying about what it contains.
- */
-const DIRECT_ORDER_SEARCH_MATCH_LIMIT = 400;
-
-type SearchMatches = { values: string[]; overflowed: boolean };
-
 /** PostgREST needs `in.()` members quoted once a value can hold a comma, a space or a paren.
  *
  * The escaping itself belongs to the shared helper, not here. PostgREST escapes a `"` inside a
@@ -7103,53 +7292,37 @@ type SearchMatches = { values: string[]; overflowed: boolean };
 const quoteInList = quotedInList;
 
 /**
- * Pharmacies whose NAME or CUSTOMER CODE matches, as ids this table can be filtered by.
+ * The order's own pharmacy, joined only so its name and code can be searched.
  *
- * `direct_order_requests` holds `pharmacy_id` and nothing else about the pharmacy, so searching by
- * name means resolving ids first. One indexed query, bounded — still far cheaper than the
- * full-table report read that used to back this search.
+ * 🔴 NEVER A LIST OF PHARMACY IDS. Until 28 Dec 2026 the matching pharmacies were read first and their ids put
+ * in the address of this query. "h" matches 208 of them, the address passed 16 KB, and Finance's Orders list
+ * answered with an error page. The database follows the order to its pharmacy itself, whatever the letters match.
  */
-async function findPharmacyIdsMatchingSearch(term: string): Promise<SearchMatches> {
-  // The term goes through the shared helper, which double-quotes it. Spliced in raw, a name
-  // holding a comma split the two conditions this asks for into four fragments — two of them
-  // carrying no operator at all — and PostgREST answered 400, so the search box simply stopped
-  // working for `El Salam, Nasr City`. The helper returns "" when the term has no searchable
-  // content left, and `.or("")` is itself a 400: that case is no pharmacy match, which is what
-  // the caller already handles (it only pushes `pharmacy_id.in.(…)` for a non-empty list).
-  const filter = ilikeAnyFilter(["pharmacy_name", "phoenix_pharmacy_code"], term);
-  if (!filter) return { values: [], overflowed: false };
-  const { data, error } = await getSupabaseAdmin()
-    .from("direct_order_pharmacies")
-    .select("id")
-    .or(filter)
-    // One over the limit, so overflow is DETECTED rather than assumed from a full page.
-    .limit(DIRECT_ORDER_SEARCH_MATCH_LIMIT + 1);
-  if (error) throw error;
-  const ids = ((data ?? []) as Array<{ id: string }>).map((row) => String(row.id));
-  return { values: ids.slice(0, DIRECT_ORDER_SEARCH_MATCH_LIMIT), overflowed: ids.length > DIRECT_ORDER_SEARCH_MATCH_LIMIT };
-}
+const SEARCHED_PHARMACY = "searched_pharmacy";
+const ORDER_WITH_SEARCHED_PHARMACY = `*, ${SEARCHED_PHARMACY}:direct_order_pharmacies!direct_order_requests_pharmacy_id_fkey(id)`;
 
 /**
- * People whose name matches, as the requester_hr_id values actually stored on the row.
+ * People whose name matches AND who have raised an order, as the requester_hr_id values stored on the rows.
  *
- * Costs no query: it is the cached list `nameLookup` reads, so whoever is named on a row can be searched for,
- * a person who has left included.
- * Each match is expanded through `hrIdLookupKeys` for the same reason the scope predicate is —
- * the column's casing is not guaranteed, and an exact match would silently lose rows.
+ * The names are the cached list `nameLookup` reads, so whoever is named on a row can be searched for, a person
+ * who has left included. Only those who raised an order are listed (19 of 266 on 28 Dec 2026): "h" is in 226
+ * names, and listing them all is the other half of what made the address too long. Compared through
+ * `hrIdLookupKeys` because the column's casing is not guaranteed, and an exact match would silently lose rows.
  */
-async function findRequesterHrIdsMatchingSearch(term: string): Promise<SearchMatches> {
+async function findRequesterHrIdsMatchingSearch(term: string): Promise<string[]> {
   const needle = term.trim().toLowerCase();
-  const employees = await getEmployeeDirectoryRows({ includeInactive: true });
-  const keys = new Set<string>();
-  let matched = 0;
+  const [employees, raised] = await Promise.all([
+    getEmployeeDirectoryRows({ includeInactive: true }),
+    getSupabaseAdmin().from("direct_order_requests").select("requester_hr_id"),
+  ]);
+  if (raised.error) throw raised.error;
+  const matched = new Set<string>();
   for (const employee of employees) {
     const haystack = `${employee.displayName ?? ""} ${employee.fullName ?? ""}`.toLowerCase();
-    if (!haystack.includes(needle)) continue;
-    matched += 1;
-    if (matched > DIRECT_ORDER_SEARCH_MATCH_LIMIT) break;
-    for (const key of hrIdLookupKeys(employee.hrId)) keys.add(key);
+    if (haystack.includes(needle)) for (const key of hrIdLookupKeys(employee.hrId)) matched.add(key);
   }
-  return { values: Array.from(keys), overflowed: matched > DIRECT_ORDER_SEARCH_MATCH_LIMIT };
+  const requesters = new Set(((raised.data ?? []) as Array<Record<string, unknown>>).map((row) => String(row.requester_hr_id ?? "")));
+  return [...requesters].filter((hrId) => matched.has(hrId) || hrIdLookupKeys(hrId).some((key) => matched.has(key)));
 }
 
 export async function listDirectOrderOperationalPage(
@@ -7222,10 +7395,12 @@ export async function listDirectOrderOperationalPage(
     );
   }
 
+  const q = (filters.q ?? "").trim();
+  const pharmacyFilter = q ? ilikeAnyFilter(["pharmacy_name", "phoenix_pharmacy_code"], q) : "";
   const supabase = getSupabaseAdmin();
   let query = supabase
     .from("direct_order_requests")
-    .select("*", { count: "exact" })
+    .select((pharmacyFilter ? ORDER_WITH_SEARCHED_PHARMACY : "*") as "*", { count: "exact" })
     .order("created_at", { ascending: false });
 
   // ── 3. AUTHORIZATION, as a predicate on the query ──────────────────────────
@@ -7256,11 +7431,10 @@ export async function listDirectOrderOperationalPage(
     query = query.eq("sales_month", filters.salesMonth);
   }
 
-  // Free text over the columns this table actually holds. Pharmacy name/code, area and region live
-  // on joined tables and are resolved for display AFTER the page is fetched, so they are not
-  // searchable here yet — see the note in the Orders view. Promising a field the query cannot match
-  // is worse than omitting it.
-  const q = (filters.q ?? "").trim();
+  // Free text over the product, the order's own id, its pharmacy's name and code, and the person who
+  // raised it. Area and region are resolved for display AFTER the page is fetched, so they are not
+  // searchable here — see the note in the Orders view. Promising a field the query cannot match is
+  // worse than omitting it.
   if (q) {
     // Quoted by the shared helper for the same reason as the pharmacy lookup above: `,` and `()`
     // are structural in this grammar, so a product name carrying one used to split the expression
@@ -7284,21 +7458,19 @@ export async function listDirectOrderOperationalPage(
     if (looksLikeDirectOrderId(q)) clauses.push(`id.eq.${q}`);
 
     // Pharmacy and person are what people actually search by, and neither is a column on this
-    // table — so they are resolved to ids first and matched here. Without this the server search
-    // would be NARROWER than the client-side one it replaces: a regression dressed as an
-    // optimisation, and one nobody would report as a bug. They would just stop trusting the box.
-    const [pharmacies, requesters] = await Promise.all([
-      findPharmacyIdsMatchingSearch(q),
-      findRequesterHrIdsMatchingSearch(q),
-    ]);
-    if (pharmacies.overflowed || requesters.overflowed) {
-      badRequest(
-        `"${q}" matches too many pharmacies or people to search by. Add a few more letters — a ` +
-          "partial list would look exactly like the order not being there.",
-      );
+    // table. Without them the server search would be NARROWER than the client-side one it replaces:
+    // a regression dressed as an optimisation, and one nobody would report as a bug. They would
+    // just stop trusting the box.
+    //
+    // The filter below empties the joined pharmacy unless it matches; the clause then keeps the
+    // orders that still have one. `ilikeAnyFilter` answers "" when the term has no searchable
+    // content left, and `.or("")` is a 400, so then there is neither a join nor a clause.
+    if (pharmacyFilter) {
+      query = query.or(pharmacyFilter, { referencedTable: SEARCHED_PHARMACY });
+      clauses.push(`${SEARCHED_PHARMACY}.not.is.null`);
     }
-    if (pharmacies.values.length) clauses.push(`pharmacy_id.in.(${quoteInList(pharmacies.values)})`);
-    if (requesters.values.length) clauses.push(`requester_hr_id.in.(${quoteInList(requesters.values)})`);
+    const requesters = await findRequesterHrIdsMatchingSearch(q);
+    if (requesters.length) clauses.push(`requester_hr_id.in.(${quoteInList(requesters)})`);
 
     // A term that resolved to nothing searchable and matched no pharmacy or person leaves no
     // clause at all, and `.or("")` is a 400 — so the page falls back to the SCOPED, unfiltered
@@ -7312,6 +7484,17 @@ export async function listDirectOrderOperationalPage(
   const { data, error, count } = await query.range(from, from + pageSize - 1);
   // No retry-on-error path. A query error is a real fault and is thrown — the previous fallback
   // silently answered from an unscoped query, which is strictly worse than an error page.
+  //
+  // A page past the end is not a fault: an old link keeps its page number while the list gets shorter. PostgREST
+  // refuses it (PGRST103), or answers no rows when it starts exactly at the end. The last real page is shown, and
+  // it is asked of THIS function again, so its scope and filters are the same ones. The page number only goes
+  // down, so it ends at page 1 at the latest.
+  const pastTheEnd = page > 1 && (error ? error.code === "PGRST103" : (data ?? []).length === 0);
+  if (pastTheEnd) {
+    const first = await listDirectOrderOperationalPage(access, { ...input, page: 1 });
+    const last = Math.min(Math.ceil(first.totalCount / pageSize), page - 1);
+    return last <= 1 ? first : listDirectOrderOperationalPage(access, { ...input, page: last });
+  }
   if (error) throw error;
 
   return {
@@ -7924,14 +8107,14 @@ export async function resolvePharmacyGeoVariance(
 
 /**
  * The one person the owner named to book a direct order into a month (2026-08-03):
- * Ahmed El Maraghy, Finance Manager. Deliberately an HR_ID and not the "Finance Manager" ROLE —
+ * B-185, Finance Manager. Deliberately an HR_ID and not the "Finance Manager" ROLE —
  * this moves money between months, and a second Finance Manager joining later must not inherit
  * that silently. If the duty moves, this constant is the single line to change.
  */
 export const DIRECT_ORDER_SALES_MONTH_SETTER_HR_ID = DIRECT_ORDER_FINANCE_HR_ID;
 
 /**
- * Ahmed, or a Super Admin. The CEO and SFE Manager can SEE the month but never set it.
+ * B-185, or a Super Admin. The CEO and SFE Manager can SEE the month but never set it.
  *
  * Delegates to `finance-authority.ts` rather than re-deriving the rule — that module is the single
  * place Finance's direct-order authority is defined, so reassigning the duty is a one-file change.
@@ -8018,7 +8201,7 @@ export async function setDirectOrderSalesMonth(
 ): Promise<DirectOrderRequest> {
   await assertPermission(access, "direct_orders", "read");
   if (!canSetDirectOrderSalesMonth(access)) {
-    throw new Error("Forbidden: only Finance (Ahmed El Maraghy) or a System Admin can set the sales month.");
+    throw new Error("Forbidden: only the Finance and Admin Manager or a System Admin can set the sales month.");
   }
 
   const supabase = getSupabaseAdmin();
@@ -8204,7 +8387,7 @@ export async function recordDirectOrderCollection(
 ): Promise<DirectOrderRequest> {
   await assertPermission(access, "direct_orders", "read");
   if (!canRecordDirectOrderCollection(access)) {
-    throw new Error("Forbidden: only Finance (Ahmed El Maraghy) or a System Admin can record a collection.");
+    throw new Error("Forbidden: only the Finance and Admin Manager or a System Admin can record a collection.");
   }
 
   const supabase = getSupabaseAdmin();
@@ -8296,14 +8479,14 @@ export async function recordDirectOrderCollection(
       ? {
           summary: `Direct order payment of ${addedPayment} EGP recorded by ${actorKey}; ${rpcArgs.p_paid_amount} EGP collected in total.`,
           eventType: "collection_recorded",
-          message: `Payment of ${addedPayment} EGP received on ${rpcArgs.p_payment_date}; ${rpcArgs.p_paid_amount} EGP collected in total — paid in full.`,
-          messageOutstanding: `Payment of ${addedPayment} EGP received on ${rpcArgs.p_payment_date}; ${rpcArgs.p_paid_amount} EGP collected in total, {remaining} EGP still outstanding.`,
+          message: `Payment of ${addedPayment} EGP received on ${cairoDate(rpcArgs.p_payment_date)}; ${rpcArgs.p_paid_amount} EGP collected in total — paid in full.`,
+          messageOutstanding: `Payment of ${addedPayment} EGP received on ${cairoDate(rpcArgs.p_payment_date)}; ${rpcArgs.p_paid_amount} EGP collected in total, {remaining} EGP still outstanding.`,
         }
       : {
           summary: `Direct order collection of ${rpcArgs.p_paid_amount} EGP recorded by ${actorKey}.`,
           eventType: "collection_recorded",
-          message: `Collected ${rpcArgs.p_paid_amount} EGP on ${rpcArgs.p_payment_date} — paid in full.`,
-          messageOutstanding: `Collected ${rpcArgs.p_paid_amount} EGP on ${rpcArgs.p_payment_date}; {remaining} EGP still outstanding.`,
+          message: `Collected ${rpcArgs.p_paid_amount} EGP on ${cairoDate(rpcArgs.p_payment_date)} — paid in full.`,
+          messageOutstanding: `Collected ${rpcArgs.p_paid_amount} EGP on ${cairoDate(rpcArgs.p_payment_date)}; {remaining} EGP still outstanding.`,
         };
 
   // ONE locked write (F-MKT-005), WITH ITS RECORDS (REC-038 close-out, 19 Nov 2026; owner: "fix the direct-order

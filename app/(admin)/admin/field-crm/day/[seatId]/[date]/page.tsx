@@ -72,7 +72,7 @@ export default async function AdminPhoenixCrmDayPage({
         <CrmPanel>
           {load.kind === "failed" ? (
             <CrmEmpty
-              message="This is a load failure, not an empty day. Reload the page in a minute."
+              message="The day could not be read just now. Nothing is lost; reload the page in a minute."
               title="Phoenix CRM could not load this day"
             />
           ) : (

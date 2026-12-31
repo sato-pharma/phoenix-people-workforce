@@ -9,6 +9,7 @@ import { AppPasswordControlsCard } from "@/components/new-hire-mailbox/app-passw
 import { AppPasswordRehearsalCard } from "@/components/new-hire-mailbox/app-password-rehearsal-card";
 import { InviteInboxCard } from "@/components/new-hire-mailbox/invite-inbox-card";
 import { INVITE_INBOX_ADDRESS } from "@/lib/new-hire-mailbox/robot/invite-inbox";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { PremiumHero } from "@/components/ui/premium-hero";
 import { employeeLeftLabel } from "@/lib/employees/left-flag";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
@@ -20,6 +21,9 @@ import {
 } from "@/lib/new-hire-mailbox/messages";
 import type { NewHireMailboxTask } from "@/lib/new-hire-mailbox/service";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -99,7 +103,7 @@ function PendingCard({
           : `${task.subject.displayName} marked as needing no company email.`,
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The save did not go through.");
+      setError(saveFailureMessage(err, "The save did not go through."));
     } finally {
       setSaving(false);
     }
@@ -147,7 +151,7 @@ function PendingCard({
           .filter((detail) => detail.label !== "Employee")
           .map((detail) => (
           <div className="min-w-0" key={detail.label}>
-            <dt className="text-[11px] font-black uppercase tracking-wider text-slate-400">{detail.label}</dt>
+            <dt className="text-[11px] font-black uppercase tracking-wider text-slate-500">{detail.label}</dt>
             <dd className="break-words text-sm font-medium text-slate-800">{detail.value}</dd>
           </div>
           ))}
@@ -188,7 +192,7 @@ function PendingCard({
                   autoComplete="off"
                   className={phxFieldClassName}
                   onChange={(event) => setAppPassword(event.target.value)}
-                  placeholder="The letters Turbify showed, spaces or not"
+                  placeholder="The letters Turbify showed"
                   spellCheck={false}
                   type="password"
                   value={appPassword}
@@ -282,6 +286,7 @@ export function NewHireMailboxPanel({
       return leftHit - rightHit;
     });
   }, [rows, spotlightKey, term]);
+  const [pendingPage, markPendingTop] = usePagedList(filtered, 20, term);
 
   const spotlightAlreadyDone = spotlightKey
     ? recentlyResolved.find((task) => task.subject.hrId.toLowerCase() === spotlightKey)
@@ -402,8 +407,8 @@ export function NewHireMailboxPanel({
             </p>
           </div>
         ) : (
-          <div className="space-y-3">
-            {filtered.map((task) => (
+          <div className="scroll-mt-28 space-y-3" ref={markPendingTop}>
+            {pendingPage.rows.map((task) => (
               <PendingCard
                 canConnect={canConnect}
                 key={task.subject.hrId}
@@ -412,6 +417,7 @@ export function NewHireMailboxPanel({
                 task={task}
               />
             ))}
+            <PaginationControls {...pendingPage.controls} />
           </div>
         )}
 
@@ -426,7 +432,7 @@ export function NewHireMailboxPanel({
                   <p className="break-words text-sm font-bold text-slate-900">{task.subject.displayName}</p>
                   <p className="mt-1 break-words text-sm text-slate-700">{outcomeLabel(task)}</p>
                   {task.status === "connected" && task.subject.emailAddress ? (
-                    <p className="break-all text-xs text-slate-600">{task.subject.emailAddress}</p>
+                    <p className="break-words text-xs text-slate-600"><BreakableCode value={task.subject.emailAddress} /></p>
                   ) : null}
                   {task.resolutionNote ? <p className="break-words text-xs text-slate-500">{task.resolutionNote}</p> : null}
                   <p className="mt-1 break-words text-xs text-slate-500">
@@ -468,11 +474,11 @@ export function NewHireMailboxPanel({
                         {outcomeLabel(task)}
                         {task.resolutionNote ? <span className="block text-xs text-slate-500">{task.resolutionNote}</span> : null}
                       </td>
-                      <td className="break-all px-3 py-2.5 align-top text-sm text-slate-700">
+                      <td className="[overflow-wrap:anywhere] px-3 py-2.5 align-top text-sm text-slate-700">
                         {task.status === "connected" && task.subject.emailAddress ? (
                           task.subject.emailAddress
                         ) : (
-                          <span className="text-slate-400">{NOT_RECORDED}</span>
+                          <span className="text-slate-500">{NOT_RECORDED}</span>
                         )}
                       </td>
                       <td className="break-words px-3 py-2.5 align-top text-sm text-slate-700">

@@ -43,23 +43,23 @@ function functionBody(source: string, name: string): string {
 export function runOutstationReadersResolveTheLiveEmployeeNameTests() {
   // ── The resolver ──────────────────────────────────────────────────────────
   const directory = names({
-    "b-184": "Sally Saied Sedhom Mankrios Sedhom",
-    "b-118": "Amgad Ibrahim Tawfik Farag",
+    "b-184": "Sahar Sobeih Sara Mounir Sara",
+    "b-118": "Asmaa Ismaiel Thabet Fadel",
   });
 
   assert.equal(
-    liveOutstationEmployeeName(directory, "B-184", "Sally.Saeed"),
-    "Sally Saied Sedhom Mankrios Sedhom",
+    liveOutstationEmployeeName(directory, "B-184", "Sahar.Saeed"),
+    "Sahar Sobeih Sara Mounir Sara",
     "a row frozen with the login handle must render the name the directory holds today",
   );
   assert.equal(
-    liveOutstationEmployeeName(directory, "b-184", "Sally.Saeed"),
-    "Sally Saied Sedhom Mankrios Sedhom",
+    liveOutstationEmployeeName(directory, "b-184", "Sahar.Saeed"),
+    "Sahar Sobeih Sara Mounir Sara",
     "the HR id is matched canonically — AccessContext carries the lowercase comparison key",
   );
   assert.equal(
-    liveOutstationEmployeeName(directory, "B-999", "Mahmoud Eldaly"),
-    "Mahmoud Eldaly",
+    liveOutstationEmployeeName(directory, "B-999", "Mosheer Elsayed"),
+    "Mosheer Elsayed",
     "an HR id the directory does not know keeps the stored name rather than blanking",
   );
   assert.equal(
@@ -68,25 +68,25 @@ export function runOutstationReadersResolveTheLiveEmployeeNameTests() {
     "an imported row carrying only a name keeps it — there is no id to resolve",
   );
   assert.equal(
-    liveOutstationEmployeeName(names({}), "B-184", "Sally.Saeed"),
-    "Sally.Saeed",
+    liveOutstationEmployeeName(names({}), "B-184", "Sahar.Saeed"),
+    "Sahar.Saeed",
     "a directory that could not be read falls back to the stored name, never to a blank screen",
   );
   assert.equal(
-    liveOutstationEmployeeName(names({ "b-122": "B-122" }), "B-122", "Amr Naguib"),
-    "Amr Naguib",
+    liveOutstationEmployeeName(names({ "b-122": "B-122" }), "B-122", "Alhammed Nazmi"),
+    "Alhammed Nazmi",
     "a record with no usable name of its own resolves to its HR id — the stored name is better",
   );
 
   // ── A read shows the nickname (owner, 2026-11-03) ─────────────────────────
-  const sally = { displayName: "Sally Saied", fullName: "Sally Saied Sedhom Mankrios Sedhom", hrId: "B-184" };
+  const sahar = { displayName: "Sahar Sobeih", fullName: "Sahar Sobeih Sara Mounir Sara", hrId: "B-184" };
   assert.equal(
     liveOutstationEmployeeName(
-      names({ "b-184": employeeShownName(sally) }),
+      names({ "b-184": employeeShownName(sahar) }),
       "B-184",
-      "Sally Saied Sedhom Mankrios Sedhom",
+      "Sahar Sobeih Sara Mounir Sara",
     ),
-    "Sally Saied",
+    "Sahar Sobeih",
     "a row stamped with the full name reads back as the display name",
   );
   const employeeNameSource = readFileSync(EMPLOYEE_NAME, "utf8");
@@ -101,7 +101,7 @@ export function runOutstationReadersResolveTheLiveEmployeeNameTests() {
 
   // ── The list applier ──────────────────────────────────────────────────────
   const rows = [
-    { employeeHrId: "B-184", employeeName: "Sally.Saeed", id: 1 },
+    { employeeHrId: "B-184", employeeName: "Sahar.Saeed", id: 1 },
     { employeeHrId: "B-999", employeeName: "Someone Who Left", id: 2 },
   ];
   const before = JSON.parse(JSON.stringify(rows));
@@ -113,7 +113,7 @@ export function runOutstationReadersResolveTheLiveEmployeeNameTests() {
   );
 
   assert.deepEqual(rows, before, "the applier must copy rows, never mutate the caller's array");
-  assert.equal(resolved[0].employeeName, "Sally Saied Sedhom Mankrios Sedhom");
+  assert.equal(resolved[0].employeeName, "Sahar Sobeih Sara Mounir Sara");
   assert.equal(
     resolved[1].employeeName,
     "Someone Who Left",
@@ -202,8 +202,8 @@ export function runOutstationReadersResolveTheLiveEmployeeNameTests() {
 
   // ── The write side is unchanged by all of this ────────────────────────────
   assert.equal(
-    outstationRecordName({ displayName: "Sally.Saeed", fullName: "Sally Saied", hrId: "B-184" }),
-    "Sally Saied",
+    outstationRecordName({ displayName: "Sahar.Saeed", fullName: "Sahar Sobeih", hrId: "B-184" }),
+    "Sahar Sobeih",
     "the write-side resolver still stamps the record name from its new home",
   );
 

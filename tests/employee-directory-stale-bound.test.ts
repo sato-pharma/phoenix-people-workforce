@@ -150,12 +150,13 @@ export async function runEmployeeDirectoryStaleBoundTests() {
     3,
     `RED all three caches — the directory, its rows and the lean name roster — must refuse to stamp a load that began before an invalidation (found ${stampGuards})`,
   );
-  // A pass at probation makes the person payroll-eligible, and payroll reads eligibility from the directory.
+  // A pass at probation writes the employee's status (the status alone since 23 Dec 2026: payroll eligibility and
+  // the organogram flag stay as HR set them), and every screen and the payroll draft read the directory.
   const probationDecision = stripComments(readFileSync(new URL("../src/lib/probation/intelligence/decision.ts", import.meta.url), "utf8"));
   assert.match(
     probationDecision,
-    /payroll_eligible: true[\s\S]*?if \(error\) throw error;\s*invalidateEmployeeDirectoryCache\(\);/,
-    "RED a pass at probation must drop the cached directory, or a payroll draft in the next 90 s leaves the new permanent employee out",
+    /employment_status: "active"[\s\S]*?if \(error\) throw error;(?:(?!\} else \{)[\s\S])*?invalidateEmployeeDirectoryCache\(\);/,
+    "RED a pass at probation must drop the cached directory, or screens and a payroll draft read the old status for the next 90 s",
   );
   assert.equal(
     [...code.matchAll(/loadDirectoryShared\(\)\.catch\(\(\) => undefined\)|loadShared\(\)\.catch\(\(\) => undefined\)/g)].length,

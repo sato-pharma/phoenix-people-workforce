@@ -59,7 +59,8 @@ import {
   adminHeroActionSecondaryClassName,
 } from "@/components/admin/admin-design-tokens";
 import { RecruitmentEmptyState, RecruitmentPanel } from "@/components/recruitment/recruitment-premium";
-import { phxButtonAccentClassName, phxButtonGhostClassName } from "@/components/ui/form-tokens";
+import { phxButtonAccentClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * The small square action every row on this tab uses — "Put back in the pool", "Open profile". A
@@ -148,7 +149,7 @@ export function CandidateFoldersTab({
       await deleteRequest(`/api/recruitment/candidates/${candidate.id}/folder`);
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Failed to return this CV to the pool.");
+      setError(saveFailureMessage(cause, "Failed to return this CV to the pool."));
     } finally {
       setBusyId(null);
     }
@@ -222,7 +223,7 @@ export function CandidateFoldersTab({
                 >
                   {candidate.fullName}
                 </button>
-                <span className="min-w-0 break-all text-[12px] tabular-nums text-slate-500">
+                <span className="min-w-0 [overflow-wrap:anywhere] text-[12px] tabular-nums text-slate-500">
                   {candidate.phone ?? candidate.email ?? ""}
                 </span>
                 <button
@@ -236,7 +237,7 @@ export function CandidateFoldersTab({
                   ) : (
                     <Undo2 aria-hidden className="h-3.5 w-3.5" />
                   )}
-                  {busyId === candidate.id ? "Putting back..." : "Put back in the pool"}
+                  {busyId === candidate.id ? "Putting back…" : "Put back in the pool"}
                 </button>
               </li>
             ))}
@@ -557,7 +558,7 @@ function DeclaredFilingsPanel({
       });
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Failed to file these CVs.");
+      setError(saveFailureMessage(cause, "Failed to file these CVs."));
     } finally {
       setBusy(false);
     }
@@ -621,7 +622,7 @@ function DeclaredFilingsPanel({
           {groups.map((group) => (
             <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5" key={group.label}>
               <FolderInput aria-hidden className="h-3.5 w-3.5 shrink-0 text-orange-600" />
-              <span className="whitespace-nowrap text-sm font-bold text-slate-950">{group.label}</span>
+              <span className="min-w-0 break-words text-sm font-bold text-slate-950">{group.label}</span>
               <span
                 className={`whitespace-nowrap border border-orange-200 bg-orange-50 px-1.5 text-phx-2xs font-black tabular-nums text-orange-800 ${adminChipDepthClassName}`}
               >

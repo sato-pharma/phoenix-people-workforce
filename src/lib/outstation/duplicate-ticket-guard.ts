@@ -4,11 +4,11 @@
  * Owner-reported (October expense audit, 22 Nov 2026, "build the guards"). The same-trip guard
  * (duplicate-trip-guard.ts) refuses a copy only when person, day AND destination match, and three
  * real copies passed it because their destinations were worded differently:
- *  - OUTSTATION-318 and 320, Ali Mohamed Ali Elsayed, 28 Oct 2026: two Kafr El-Sheikh areas on one
+ *  - OUTSTATION-318 and 320, A-12, 28 Oct 2026: two Kafr El-Sheikh areas on one
  *    day, each claiming the same train tickets (130 + 220) and the same 200 other cost (parking).
- *  - OUTSTATION-401 and 402, Mohamed Ramadan, 18-19 and 19 Nov 2026: two New Cairo areas, each
+ *  - OUTSTATION-401 and 402, PD-0015, 18-19 and 19 Nov 2026: two New Cairo areas, each
  *    claiming the same 230 + 230 Cairo fare, filed an hour apart.
- *  - OUTSTATION-164 and 175, Nahed Tarek, 20-23 Sep 2026: "First Al Minya" and "Minya", the second
+ *  - OUTSTATION-164 and 175, A-10, 20-23 Sep 2026: "First Al Minya" and "Minya", the second
  *    carrying the first one's bus ticket photo again (IMG_1649.jpg, 361,687 bytes).
  *
  * So the money itself is compared, not the place. A claim repeats another live claim of the same
@@ -22,7 +22,7 @@
  *  - READ TICKET: a ticket the reader read (ticket-scan.ts) carries the same train or bus number and the
  *    same travel day as a read ticket already on the other claim — the same ticket photographed again
  *    is a new file, so the receipt print never sees it (owner, 2026-11-28, ZERO leniency: "مفيش فيها
- *    تهاون", after Weaam Gweed's Superjet 2244150 was photographed twice and her train 976 sent three
+ *    تهاون", after AI-0013's Superjet 2244150 was photographed twice and her train 976 sent three
  *    times as legs of two claims). `sameTicketTwice` holds the same key inside one claim and one upload.
  *  - BOOKING: an online ticket's booking number (the reader reads it from the operator's PDF) is already on
  *    another claim of the same employee, whatever its day — a booking is claimed once (owner, 28 Nov 2026,

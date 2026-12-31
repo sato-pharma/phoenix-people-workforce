@@ -54,7 +54,7 @@ export default async function DoubleVisitReportPage({
 
   return (
     <EmployeePortalPageShell
-      badge="Sales Intelligence"
+      badge="Field Work"
       description="Every double visit in your scope — filterable, sortable, and exportable — plus who's never been visited and who's on probation."
       errorBoundaryTitle="Double Visit Report unavailable"
       title="Double Visit Report"

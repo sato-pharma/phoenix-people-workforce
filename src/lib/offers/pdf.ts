@@ -250,7 +250,7 @@ export async function renderOfferPdf(
   }
 }
 
-/** `Offer_of_Employment_SAMAA_SHALABY.pdf` — safe on every filesystem and mail client. */
+/** `Offer_of_Employment_SANAA_SHOKEIR.pdf` — safe on every filesystem and mail client. */
 export function offerPdfFilename(fields: Pick<OfferFields, "candidateName" | "reference">): string {
   const who = (fields.candidateName || "Candidate")
     .normalize("NFKD")

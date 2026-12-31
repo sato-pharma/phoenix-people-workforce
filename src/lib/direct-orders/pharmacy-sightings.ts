@@ -11,6 +11,7 @@
  */
 
 import { isUuid } from "@/lib/http/uuid";
+import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 export type SightingBox = { minLat: number; maxLat: number; minLon: number; maxLon: number };
@@ -56,19 +57,36 @@ function textOrNull(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-/** The active, unmerged marketing pharmacies captured inside the box. A box about 3 km across holds tens, so the read is not paged. */
+const byId = { cursorColumn: "id", cursorOf: (row: Row) => String(row.id) };
+
+/** The rows of these ids, a hundred to a request: Customer Validation asks for a whole area's at once. */
+async function rowsOf(table: string, columns: string, column: string, ids: readonly string[]): Promise<Row[]> {
+  const wanted = [...new Set(ids)];
+  const parts = Array.from({ length: Math.ceil(wanted.length / 100) }, (_, index) => wanted.slice(index * 100, index * 100 + 100));
+  const reads = await Promise.all(parts.map((part) => getSupabaseAdmin().from(table).select(columns).in(column, part)));
+  return reads.flatMap((read) => {
+    fail(read.error);
+    return (read.data ?? []) as unknown as Row[];
+  });
+}
+
+/**
+ * The active, unmerged marketing pharmacies inside the box. 🔴 One placed at Google's point of a distributor's shop is
+ * left out: the sheet's own shop stands there and speaks for both, and a link to the copy would keep that point past
+ * its 30 days.
+ */
 export async function readMarketingPharmaciesInBox(box: SightingBox): Promise<MarketingPharmacyPoint[]> {
-  const { data, error } = await getSupabaseAdmin()
+  const rows = await fetchAllRowsKeyset<Row>(() => getSupabaseAdmin()
     .from("marketing_pharmacies")
     .select("id, display_name, captured_latitude, captured_longitude, validation_status, venue_type")
     .eq("active", true)
     .is("merged_into_pharmacy_id", null)
+    .or("location_source.is.null,location_source.neq.shop_point")
     .gte("captured_latitude", box.minLat)
     .lte("captured_latitude", box.maxLat)
     .gte("captured_longitude", box.minLon)
-    .lte("captured_longitude", box.maxLon);
-  fail(error);
-  return ((data ?? []) as Row[]).map((row) => ({
+    .lte("captured_longitude", box.maxLon), byId);
+  return rows.map((row) => ({
     id: String(row.id),
     name: String(row.display_name ?? ""),
     lat: Number(row.captured_latitude),
@@ -85,28 +103,26 @@ export async function readMarketingPharmaciesInBox(box: SightingBox): Promise<Ma
  */
 export async function readDirectOrderValidationsInBox(box: SightingBox): Promise<DirectOrderValidationPoint[]> {
   const supabase = getSupabaseAdmin();
-  const columns = "pharmacy_id, claimed_pharmacy_name, captured_latitude, captured_longitude, photo_latitude, photo_longitude";
+  const columns = "id, pharmacy_id, claimed_pharmacy_name, captured_latitude, captured_longitude, photo_latitude, photo_longitude";
   const [byCapture, byPhoto] = await Promise.all([
-    supabase
+    fetchAllRowsKeyset<Row>(() => supabase
       .from("direct_order_pharmacy_validations")
       .select(columns)
       .in("status", DIRECT_ORDER_VALIDATED)
       .gte("captured_latitude", box.minLat)
       .lte("captured_latitude", box.maxLat)
       .gte("captured_longitude", box.minLon)
-      .lte("captured_longitude", box.maxLon),
-    supabase
+      .lte("captured_longitude", box.maxLon), byId),
+    fetchAllRowsKeyset<Row>(() => supabase
       .from("direct_order_pharmacy_validations")
       .select(columns)
       .in("status", DIRECT_ORDER_VALIDATED)
       .gte("photo_latitude", box.minLat)
       .lte("photo_latitude", box.maxLat)
       .gte("photo_longitude", box.minLon)
-      .lte("photo_longitude", box.maxLon),
+      .lte("photo_longitude", box.maxLon), byId),
   ]);
-  fail(byCapture.error);
-  fail(byPhoto.error);
-  return [...((byCapture.data ?? []) as Row[]), ...((byPhoto.data ?? []) as Row[])].map((row) => ({
+  return [...byCapture, ...byPhoto].map((row) => ({
     pharmacyId: String(row.pharmacy_id ?? ""),
     claimedName: String(row.claimed_pharmacy_name ?? ""),
     capturedLat: numberOrNull(row.captured_latitude),
@@ -120,12 +136,8 @@ export async function readDirectOrderValidationsInBox(box: SightingBox): Promise
 export async function readMarketingDirectOrderVenues(marketingPharmacyIds: ReadonlyArray<string>): Promise<Map<string, string>> {
   const result = new Map<string, string>();
   if (marketingPharmacyIds.length === 0) return result;
-  const { data, error } = await getSupabaseAdmin()
-    .from("marketing_pharmacy_direct_order_venues")
-    .select("marketing_pharmacy_id, direct_order_pharmacy_id")
-    .in("marketing_pharmacy_id", [...marketingPharmacyIds]);
-  fail(error);
-  for (const row of (data ?? []) as Row[]) result.set(String(row.marketing_pharmacy_id), String(row.direct_order_pharmacy_id));
+  const rows = await rowsOf("marketing_pharmacy_direct_order_venues", "marketing_pharmacy_id, direct_order_pharmacy_id", "marketing_pharmacy_id", marketingPharmacyIds);
+  for (const row of rows) result.set(String(row.marketing_pharmacy_id), String(row.direct_order_pharmacy_id));
   return result;
 }
 
@@ -137,19 +149,12 @@ export async function loadDirectOrderPharmacyRefs(ids: ReadonlyArray<string>): P
   const result = new Map<string, DirectOrderPharmacyRef>();
   const wanted = ids.filter((id) => isUuid(id));
   if (wanted.length === 0) return result;
-  const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase
-    .from("direct_order_pharmacies")
-    .select("id, pharmacy_name, phoenix_pharmacy_code, active, verification_status, venue_type, merged_into_pharmacy_id")
-    .in("id", wanted);
-  fail(error);
-  const rows = (data ?? []) as Row[];
+  const rows = await rowsOf("direct_order_pharmacies", "id, pharmacy_name, phoenix_pharmacy_code, active, verification_status, venue_type, merged_into_pharmacy_id", "id", wanted);
   const mergedTargets = rows.map((row) => textOrNull(row.merged_into_pharmacy_id)).filter((id): id is string => Boolean(id));
   const targets = new Map<string, Row>();
   if (mergedTargets.length > 0) {
-    const merged = await supabase.from("direct_order_pharmacies").select("id, pharmacy_name, phoenix_pharmacy_code, active, verification_status, venue_type").in("id", mergedTargets);
-    fail(merged.error);
-    for (const row of (merged.data ?? []) as Row[]) targets.set(String(row.id), row);
+    const merged = await rowsOf("direct_order_pharmacies", "id, pharmacy_name, phoenix_pharmacy_code, active, verification_status, venue_type", "id", mergedTargets);
+    for (const row of merged) targets.set(String(row.id), row);
   }
   for (const row of rows) {
     const target = textOrNull(row.merged_into_pharmacy_id) ? targets.get(String(row.merged_into_pharmacy_id)) : row;
@@ -189,19 +194,14 @@ export type DirectOrderDistributorCodeRow = { distributorCode: string; customerC
  * Each direct-order pharmacy's distributor codes as the desk holds them (`direct_order_pharmacy_distributor_codes`),
  * by pharmacy id. Phoenix CRM puts the Pharma Overseas and Ibn Sina ones on a linked pharmacy the moment its Sato
  * code is on it (owner, 13 Dec 2026: "the system identify this pharmacy distributor code and put it"). A pharmacy
- * with none comes back with an empty list. One pharmacy holds a handful, so the read is not paged.
+ * with none comes back with an empty list. One pharmacy holds a handful, so a hundred of them fit one answer.
  */
 export async function readDirectOrderDistributorCodes(pharmacyIds: ReadonlyArray<string>): Promise<Map<string, DirectOrderDistributorCodeRow[]>> {
   const result = new Map<string, DirectOrderDistributorCodeRow[]>();
   const wanted = [...new Set(pharmacyIds.filter((id) => isUuid(id)))];
   for (const id of wanted) result.set(id, []);
   if (wanted.length === 0) return result;
-  const { data, error } = await getSupabaseAdmin()
-    .from("direct_order_pharmacy_distributor_codes")
-    .select("pharmacy_id, distributor_code, customer_code")
-    .in("pharmacy_id", wanted);
-  fail(error);
-  for (const row of (data ?? []) as Row[]) {
+  for (const row of await rowsOf("direct_order_pharmacy_distributor_codes", "pharmacy_id, distributor_code, customer_code", "pharmacy_id", wanted)) {
     const distributorCode = textOrNull(row.distributor_code);
     const customerCode = textOrNull(row.customer_code);
     if (!distributorCode || !customerCode) continue;

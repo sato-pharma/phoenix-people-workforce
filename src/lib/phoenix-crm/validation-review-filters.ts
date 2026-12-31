@@ -7,6 +7,8 @@
  * rows carry every field a filter reads, so one set of functions narrows all three sections.
  */
 
+import { compareNamesInArabicOrder } from "@/lib/phoenix-crm/name-order";
+
 /**
  * Which sections are shown. "all" is everything; the rest narrow to one outcome.
  *
@@ -36,7 +38,7 @@ export type ValidationReviewFilters = {
   text: string;
   /**
    * Who decided it, by the name the board shows — a person, or "The system" (owner, 2026-10-26: "i want
-   * to be able to view only approved by me or only by khaled bedair"). Empty is anyone. The Super
+   * to be able to view only approved by me or only by [A-2]"). Empty is anyone. The Super
    * Admin's and the SFE Manager's board only: a manager's board never names a decider.
    */
   decider: string;
@@ -75,13 +77,16 @@ export type ValidationReviewFilterable = {
   photoDistrict?: string | null;
 };
 
-/** The distinct, non-empty values of a column across every row, sorted for a dropdown. */
+/**
+ * The distinct, non-empty values of a column across every row, sorted for a dropdown: the same order on the
+ * server and on every phone (`name-order.ts`), never the engine's own language.
+ */
 export function distinctValues(values: ReadonlyArray<string | null | undefined>): string[] {
   const seen = new Set<string>();
   for (const value of values) {
     if (typeof value === "string" && value.trim().length > 0) seen.add(value);
   }
-  return [...seen].sort((left, right) => left.localeCompare(right));
+  return [...seen].sort(compareNamesInArabicOrder);
 }
 
 /** The oldest timestamp a period allows, or null for "any time". `now` is injectable so a test is deterministic. */
@@ -170,26 +175,40 @@ export function sharedPlacePassesOutcome(
 /**
  * Whether a row was decided by the chosen decider. Nobody chosen passes every row; once somebody is
  * chosen, a row NOBODY decided — a place still waiting, a building still held, a place in use nobody
- * ever reviewed — passes no one, because "approved by Khaled Bedair" cannot hold a row he never touched.
+ * ever reviewed — passes no one, because "approved by A-2" cannot hold a row he never touched.
  */
 export function decidedByMatches(decidedByName: string | null | undefined, decider: string): boolean {
   if (decider === "") return true;
   return decidedByName === decider;
 }
 
+/** How long a decided review stays on the page beside the waiting ones. */
+export const DECIDED_SHOWN_DAYS = 14;
+
+/**
+ * Whether the board must show the decisions older than its `DECIDED_SHOWN_DAYS` window: a decider is chosen, or
+ * the period reaches further back. Last 30 days left out every approval 15 to 30 days old and said nothing
+ * (code review, 23 Dec 2026). "Any time" stays the recent window, as the page opens.
+ */
+export function needsOlderDecisions(filters: Pick<ValidationReviewFilters, "decider" | "period">): boolean {
+  return filters.decider !== "" || Number(filters.period) > DECIDED_SHOWN_DAYS;
+}
+
 /**
  * The History tab's title for the decided places. With a decider chosen it names that person and drops
  * "the last 14 days", because the board then holds every decision of theirs, not only the recent ones;
- * a manager's board says "settled" and never names anyone.
+ * a manager's board says "settled" and never names anyone. A longer period says its own days, except on a
+ * manager's board, which is only ever handed the recent window.
  */
-export function decidedSectionTitle(filters: Pick<ValidationReviewFilters, "outcome" | "decider">, team: boolean): string {
+export function decidedSectionTitle(filters: Pick<ValidationReviewFilters, "outcome" | "decider" | "period">, team: boolean): string {
   if (!team && filters.decider !== "") {
     const verb = filters.outcome === "approved" ? "Approved" : filters.outcome === "rejected" ? "Rejected" : "Decided";
     return `${verb} by ${filters.decider}`;
   }
-  if (filters.outcome === "approved") return "Approved in the last 14 days";
-  if (filters.outcome === "rejected") return "Rejected in the last 14 days";
-  return team ? "Settled in the last 14 days" : "Decided in the last 14 days";
+  const days = !team && needsOlderDecisions(filters) ? filters.period : DECIDED_SHOWN_DAYS;
+  if (filters.outcome === "approved") return `Approved in the last ${days} days`;
+  if (filters.outcome === "rejected") return `Rejected in the last ${days} days`;
+  return `${team ? "Settled" : "Decided"} in the last ${days} days`;
 }
 
 /** Whether any narrowing filter is set — the outcome selector alone does not count, since "Clear" also resets it. */

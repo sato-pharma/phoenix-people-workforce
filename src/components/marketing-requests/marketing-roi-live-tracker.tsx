@@ -63,6 +63,8 @@ import { emptyRoiFilterState } from "@/lib/marketing-requests/roi-report-types";
 import type { RoiTrackerReport, RoiTrackerRow } from "@/lib/marketing-requests/roi-tracker-service";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 const money = (value: number) => `EGP ${Math.round(value).toLocaleString("en-US")}`;
 const compact = (value: number) =>
@@ -99,9 +101,10 @@ const STAGE_META: Record<Stage, { label: string; bar: string; chip: string; help
     help: "Window fully covered by validated sales — the number is final",
     label: "Judged",
   },
+  // Never orange: the portal paints "judged" (emerald) orange, so the two stages looked like one there.
   measuring: {
-    bar: "bg-orange-400",
-    chip: "border-orange-200 bg-orange-50 text-orange-700",
+    bar: "bg-slate-600",
+    chip: "border-slate-600 bg-white text-slate-700",
     help: "Paid, inside its window — too early to judge",
     label: "In measurement",
   },
@@ -299,7 +302,7 @@ function FacetSelect({
     <details className="max-md:static md:relative" onToggle={(event) => setOpen(event.currentTarget.open)} ref={detailsRef}>
       <summary
         className={cn(
-          "flex min-h-10 cursor-pointer list-none items-center gap-1.5 border px-2 py-1 text-xs font-semibold transition md:min-h-0",
+          "flex min-h-10 cursor-pointer list-none items-center gap-1.5 border px-2 py-1 text-xs font-semibold transition md:pointer-fine:min-h-0",
           selected.length > 0
             ? "border-slate-900 bg-slate-900 text-white"
             : "border-slate-200 text-slate-700 hover:border-slate-300",
@@ -333,7 +336,7 @@ function FacetSelect({
           </button>
         ) : null}
         {options.map((option) => (
-          <label className="flex cursor-pointer items-center gap-2 px-1 py-1 text-xs hover:bg-slate-50" key={option}>
+          <label className="flex cursor-pointer items-center gap-2 px-1 py-2 text-xs hover:bg-slate-50 md:pointer-fine:py-1" key={option}>
             <input checked={selected.includes(option)} onChange={() => toggle(option)} type="checkbox" />
             <span className="min-w-0 flex-1 break-words text-slate-700">{option}</span>
           </label>
@@ -501,7 +504,7 @@ function JudgementCalendar({ rows, dataFrontier }: { rows: RoiTrackerRow[]; data
           const share = peak > 0 ? entry.committed / peak : 0;
           return (
             <li className="flex items-center gap-3" key={month}>
-              <span className={cn("w-20 shrink-0 text-xs tabular-nums", knowable ? "text-slate-700" : "text-slate-400")}>
+              <span className={cn("w-20 shrink-0 text-xs tabular-nums", knowable ? "text-slate-700" : "text-slate-500")}>
                 {monthLabel(month)}
               </span>
               <span className="w-16 shrink-0 text-right text-xs tabular-nums text-slate-500">{compact(entry.committed)}</span>
@@ -589,7 +592,7 @@ function WaitingOnAPerson({ rows, onPick }: { rows: RoiTrackerRow[]; onPick: (re
                 {entry.since ? `since ${cairoDate(entry.since)}` : "not started"}
               </span>
               <span className="ml-auto text-xs font-semibold tabular-nums text-slate-700">{money(entry.row.estimatedCost)}</span>
-              <span className="text-phx-sm text-slate-400">{entry.row.requestCode}</span>
+              <span className="text-phx-sm text-slate-500">{entry.row.requestCode}</span>
             </div>
           </li>
         ))}
@@ -698,7 +701,7 @@ function RequestCard({
   return (
     <article className={cn("overflow-hidden border bg-white", open ? "border-slate-900" : "border-slate-200")}>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-3 py-2">
-        <span className="min-w-0 basis-full break-words font-semibold text-slate-900 [overflow-wrap:anywhere]" dir="auto">
+        <span className="min-w-0 basis-full break-words text-left font-semibold text-slate-900 [overflow-wrap:anywhere]" dir="auto">
           {row.customerName}
         </span>
         <span className="text-phx-xs text-slate-500">{row.requestCode}</span>
@@ -723,7 +726,7 @@ function RequestCard({
         </Badge>
         <button
           aria-expanded={open}
-          className="ml-auto inline-flex items-center gap-1 border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 transition hover:border-slate-300"
+          className="ml-auto inline-flex min-h-10 items-center gap-1 border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 transition hover:border-slate-300 md:pointer-fine:min-h-0"
           onClick={onToggle}
           type="button"
         >
@@ -736,16 +739,16 @@ function RequestCard({
       <div className="grid gap-4 px-3 py-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-1">
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-xs">
-            <dt className="text-slate-400">Region</dt>
-            <dd className={row.region ? "break-words text-slate-700" : "text-slate-400 italic"}>{row.region ?? "Not recorded yet"}</dd>
-            <dt className="text-slate-400">Line</dt>
+            <dt className="text-slate-500">Region</dt>
+            <dd className={row.region ? "break-words text-slate-700" : "text-slate-500 italic"}>{row.region ?? "Not recorded yet"}</dd>
+            <dt className="text-slate-500">Line</dt>
             <dd className="break-words text-slate-700">{row.line ?? "—"}</dd>
-            <dt className="text-slate-400">Requester</dt>
+            <dt className="text-slate-500">Requester</dt>
             <dd className="break-words text-slate-700">{requesterLabel(row)}</dd>
-            <dt className="text-slate-400">Status</dt>
+            <dt className="text-slate-500">Status</dt>
             <dd className="text-slate-700">{readableRequestStatus(row.status)}</dd>
             {/* "Paid" only once the money has actually gone out; before that the date is a plan. */}
-            <dt className="text-slate-400">{paidOut ? "Paid" : "Pay date (planned)"}</dt>
+            <dt className="text-slate-500">{paidOut ? "Paid" : "Pay date (planned)"}</dt>
             <dd className="tabular-nums text-slate-700">{row.payDate ? utcDate(row.payDate) : "Not set"}</dd>
           </dl>
           <div className="mt-1 border-t border-slate-100 pt-2">
@@ -799,7 +802,7 @@ function RequestCard({
             <ol className="flex flex-col gap-1">
               {row.approvals.map((approval) => (
                 <li className="flex flex-wrap items-center gap-2 text-xs" key={`${approval.sequence}-${approval.stepName}`}>
-                  <span className="w-6 shrink-0 tabular-nums text-slate-400">{approval.sequence}</span>
+                  <span className="w-6 shrink-0 tabular-nums text-slate-500">{approval.sequence}</span>
                   <span className="font-semibold text-slate-800">{approval.stepName}</span>
                   <span className="text-slate-500">{approval.assignedRole}</span>
                   <Badge
@@ -816,7 +819,7 @@ function RequestCard({
                   {approval.decisionAt ? (
                     <span className="tabular-nums text-slate-500">{cairoDate(approval.decisionAt)}</span>
                   ) : null}
-                  {approval.isCc ? <span className="text-slate-400">(cc)</span> : null}
+                  {approval.isCc ? <span className="text-slate-500">(cc)</span> : null}
                 </li>
               ))}
             </ol>
@@ -936,7 +939,7 @@ export function MarketingRoiLiveTracker({
         const payload = await fetchReport();
         if (!cancelled) setReport(payload);
       } catch (caught) {
-        if (!cancelled) setError(caught instanceof Error ? caught.message : "Could not load the ROI tracker.");
+        if (!cancelled) setError(readFailureMessage(caught, "Could not load the ROI tracker."));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -952,7 +955,7 @@ export function MarketingRoiLiveTracker({
     try {
       setReport(await fetchReport());
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not load the ROI tracker.");
+      setError(readFailureMessage(caught, "Could not load the ROI tracker."));
     } finally {
       setLoading(false);
     }
@@ -1032,7 +1035,8 @@ export function MarketingRoiLiveTracker({
       <div className="flex flex-wrap items-center gap-2">
         {dataFrontier ? (
           <AdminInsightChip tone="slate">Validated sales through {monthLabel(dataFrontier)}</AdminInsightChip>
-        ) : (
+        ) : loading ? null : (
+          // Only once the read has answered: while it loads, "no data" is not known yet.
           <AdminInsightChip tone="orange">No validated sales data loaded</AdminInsightChip>
         )}
         {report?.includedRestricted ? <AdminInsightChip tone="orange">Includes confidential products</AdminInsightChip> : null}
@@ -1052,7 +1056,7 @@ export function MarketingRoiLiveTracker({
         </AdminCallout>
       ) : null}
 
-      {loading ? <p className="text-sm text-slate-500">Loading the ROI tracker…</p> : null}
+      {loading ? <LoadingLine className="text-sm text-slate-500">Loading the ROI tracker…</LoadingLine> : null}
 
       {/*
         One line, deliberately — the owner removed the earlier explanatory block. But a page that
@@ -1090,20 +1094,21 @@ export function MarketingRoiLiveTracker({
                 <div className="flex flex-wrap items-center gap-2">
                   {stageFocus ? (
                     <button
-                      className="inline-flex min-h-10 items-center gap-1 border border-slate-900 bg-slate-900 px-2 py-1 text-xs font-semibold text-white md:min-h-0"
+                      className="inline-flex min-h-10 items-center gap-1 border border-slate-900 bg-slate-900 px-2 py-1 text-xs font-semibold text-white md:pointer-fine:min-h-0"
                       onClick={() => setStageFocus(null)}
                       type="button"
                     >
                       {STAGE_META[stageFocus].label} · clear
                     </button>
                   ) : null}
-                  <label className="relative flex w-full items-center sm:w-auto">
+                  {/* 16rem holds the whole hint beside the clear button a search box keeps room for. */}
+                  <label className="relative flex w-full items-center sm:w-64">
                     <Search aria-hidden="true" className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-slate-400" />
                     <input
                       aria-label="Search requests"
-                      className={cn(phxFieldClassName, "pl-7 lg:w-56")}
+                      className={cn(phxFieldClassName, "pl-7")}
                       onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Request, customer, requester…"
+                      placeholder="Request, customer, requester"
                       type="search"
                       value={search}
                     />

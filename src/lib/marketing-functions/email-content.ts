@@ -2,8 +2,8 @@
 // the directory and the sheet, then hands them here; the tests call these directly.
 //
 // The owner's answers of 2026-12-05 ("make this module automate sending premium polished emails"):
-//   * Submitted → To the author's direct manager (Dr. Rasha for Dr. Ahmed and Dr. Nourhan, Hossam for
-//     Dr. Nahed), CC the Marketing Manager, BCC Omar Gawish.
+//   * Submitted → To the author's direct manager (A-8 for two Product Managers, A-9 for
+//     A-10), CC the Marketing Manager, BCC the owner.
 //   * Reviewed or reopened → To the Product Manager, with the reviewer's note and every per-item note.
 //   * On the 1st → one summary of last month to the Group Product Manager and the Marketing Manager.
 //   * On the 15th → each Product Manager whose draft still holds items with no status gets a reminder
@@ -76,7 +76,7 @@ export function groupProductManagerOf(people: readonly EmailPerson[]): EmailPers
 
 /**
  * "Submitted": To the author's direct manager, CC the Marketing Manager, BCC the owner (owner,
- * 2026-12-05: "Hossam bcc omar gawish"). The Marketing Manager is not copied on his own To, and the
+ * 2026-12-05: "A-9 bcc omar gawish"). The Marketing Manager is not copied on his own To, and the
  * owner is not blind-copied where he already reads it. No manager address → no email (the bell still
  * rings for a manager with an HR id); the copies never stand in for a missing To.
  */

@@ -15,7 +15,7 @@ import { stripComments } from "./support/comment-strip.ts";
  * The manager-day page's failure card tries the page once more by itself, and never more than once (owner, 18 Dec
  * 2026, pressed "Self-retry card": "make the manager-day failure card reload itself once").
  *
- * Measured that day at 14:36 Cairo: one read of Dina Hamdy's day of 17 December never reached Supabase (no edge-log
+ * Measured that day at 14:36 Cairo: one read of B-12's day of 17 December never reached Supabase (no edge-log
  * line, while every other request of those fifteen seconds was answered), the page drew "Phoenix CRM could not load
  * this day", and his reload four seconds later loaded it in full.
  */

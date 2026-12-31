@@ -24,6 +24,7 @@ import {
   ClipboardList,
   CircleQuestionMark,
   Clock,
+  Coins,
   CopyCheck,
   Download,
   Columns3,
@@ -73,6 +74,7 @@ import {
   PauseCircle,
   Megaphone,
   MessageCircle,
+  MessageCircleQuestionMark,
   MessageSquareQuote,
   MessageSquareText,
   MessageSquareWarning,
@@ -103,6 +105,7 @@ import {
   Tablet,
   Tags,
   Target,
+  TableProperties,
   TrendingUp,
   TriangleAlert,
   Trash2,
@@ -113,6 +116,7 @@ import {
   ScanEye,
   UserRoundPlus,
   UserRoundSearch,
+  UserSearch,
   Users,
   UsersRound,
   Waypoints,
@@ -177,7 +181,7 @@ export type NavigationSectionItem = {
    * shortcuts carry his exact wording here (27 Nov 2026).
    */
   fullLabel?: string;
-  navBadge?: "direct-orders-needs-action" | "direct-orders-approvals-pending" | "direct-orders-unbooked" | "approvals-hub-pending" | "vacation-approvals-pending" | "excuse-approvals-pending" | "plan-approvals-pending" | "marketing-approvals-pending" | "market-awareness-approvals-pending" | "calendar-disputes-pending" | "deduction-disputes-pending" | "place-checks-pending" | "sfe-recommended-checks-pending" | "camera-reviews-pending" | "recorded-visits-pending" | "owner-list-adds" | "owner-double-visit-requests" | "owner-visit-asks" | "owner-probation" | "owner-contract-renewals" | "owner-held-emails";
+  navBadge?: "direct-orders-needs-action" | "direct-orders-approvals-pending" | "direct-orders-unbooked" | "approvals-hub-pending" | "vacation-approvals-pending" | "excuse-approvals-pending" | "plan-approvals-pending" | "marketing-approvals-pending" | "market-awareness-approvals-pending" | "calendar-disputes-pending" | "deduction-disputes-pending" | "place-checks-pending" | "sfe-recommended-checks-pending" | "camera-reviews-pending" | "recorded-visits-pending" | "owner-list-adds" | "owner-double-visit-requests" | "owner-visit-asks" | "owner-probation" | "owner-contract-renewals" | "owner-held-emails" | "owner-request-holds";
 };
 
 export type NavigationSection = {
@@ -340,6 +344,9 @@ export const adminNavigationSectionSeeds = [
       // 2026-12-05 (what the bot cannot solve, "loop it to me"): the page and every route under
       // /api/admin/support-bot test the role itself, so this row names that one role and carries no `permissions`.
       { href: "/admin/phoenix-support", icon: LifeBuoy, label: "Phoenix Support", roles: ["Super Admin"] },
+      // Fino Questions — what people of every job ask Fino, with the answer each was given
+      // (app/(admin)/admin/fino-questions/page.tsx). SUPER ADMIN ONLY, owner 2026-12-28: the page tests the role itself.
+      { href: "/admin/fino-questions", icon: MessageCircleQuestionMark, label: "Fino Questions", roles: ["Super Admin"] },
       { href: "/admin/ceo-command-center", icon: LayoutDashboard, label: "CEO Command Center", permissions: [{ resource: "admin" }, { resource: "overview" }], roles: ["CEO"] },
       // `roles` alone already keeps this off the CEO's sidebar, but NOT off Super Admin's — the
       // system-administrator workspace bypasses role gating. excludedRoles is now honoured through
@@ -700,6 +707,9 @@ export const adminNavigationSectionSeeds = [
       // unbooked half is a booking duty, not an approval, and it is the Finance Manager's only
       // chaser — so it stays on the workspace row and does not follow the module name in here.
       { href: "/admin/direct-orders?view=needs-action", icon: ReceiptText, label: "D.Orders Approvals", permissions: [{ resource: "direct_orders", action: "read" }], navBadge: "direct-orders-approvals-pending" },
+      // ON HOLD (owner, 2026-12-26): marketing requests and direct orders whose customer a rep used a fake
+      // location on. Nobody decides one until he releases it or cancels it, so the row is his alone.
+      { href: "/admin/approvals/on-hold", icon: PauseCircle, label: "On Hold", fullLabel: "Requests on hold for a fake location", roles: ["Super Admin"], navBadge: "owner-request-holds" },
       // MARKETING INBOX and AWARENESS APPROVALS moved out of "Marketing Workspace" with their
       // gates and badges unchanged — same roles, same permissions, same badge kinds, so nobody
       // gains or loses a route. Both keep their measured labels: "Marketing Inbox" was shortened to
@@ -1514,6 +1524,10 @@ export const adminNavigationSectionSeeds = [
       // including the months before the rep was hired (owner, 2026-11-28). Same gate and roles as
       // Rankings; the page also requires a company-wide sales bound.
       { href: "/sales/dm-assessment", icon: ClipboardCheck, label: "DM Assessment", permissions: [{ action: "read", resource: "sales" }], roles: ["Super Admin", "SFE Manager", "CEO"] },
+      // Incentives — every rep's sales, target and achievement month by month, the semester so far and the
+      // incentive in EGP (owner, 24 Dec 2026). The EGP comes from the salary, so it is the Super Admin's
+      // alone: the page and buildIncentiveBoard both refuse every other role.
+      { href: "/sales/incentives", icon: Coins, label: "Incentives", permissions: [{ action: "read", resource: "incentive" }], roles: ["Super Admin"] },
       // Make It Happen — the forecast planner (owner 2026-09-13). Of the admin-shell roles only SFE
       // Manager and Super Admin were named; the CEO was not. Enforced by canUseMakeItHappen in
       // src/lib/sales/make-it-happen/scope.ts; portal roles are redirected to their own twin.
@@ -1715,8 +1729,8 @@ export const adminNavigationSectionSeeds = [
   // ── Tier 7b2: Production planning ────────────────────────────────────────────
   // Ivyronc is toll-manufactured by EGPI and Sato supplies most of its raw materials, so this is
   // where a production order turns into a buy list. 🔴 THE SIDEBAR IS NOT THE GATE here in an
-  // unusual way: the module's MAIN USER cannot be listed. Dr. Sahar Khalil, the Toll Manufacturing Manager, holds
-  // `Manager` — a portal-shell role whose other holder is the QPPV — and Reham Elwiy holds
+  // unusual way: the module's MAIN USER cannot be listed. AB, the Toll Manufacturing Manager, holds
+  // `Manager` — a portal-shell role whose other holder is the QPPV — and OF-0004 holds
   // `Employee`, which is the whole company. Both reach the module through its PORTAL twin, whose
   // link is drawn by `showProductionPlanningTab` from the named HR-ID list
   // (src/lib/production-planning/access.ts), not from these seeds. The CEO is listed because the
@@ -1825,12 +1839,14 @@ const employeePortalNavigationSectionSeeds = [
       // MR Performance Appraisal. A Medical Rep opens his own three forms from the same row ONLY once it is
       // opened to the reps: his `rep_development` permission follows the one switch (rollout.ts).
       { href: "/employee-portals/rep-development", icon: ClipboardList, label: "Rep Development", permissions: [{ resource: "rep_development", action: "read" }], roles: [...repDevelopmentRepNavigationRoles, "District Manager", "Regional Manager", "National Sales Manager", "Training Manager"] },
+      // The Field Coaching Reports the viewer wrote and who has acknowledged each (owner, 28 Dec 2026).
+      { href: "/employee-portals/my-coaching-reports", icon: ClipboardCheck, label: "My Coaching Reports", permissions: [{ resource: "rep_development", action: "read" }], roles: ["District Manager", "Training Manager"] },
       { href: "/employee-portals/training-manager/field-coaching", icon: ClipboardCheck, label: "Field Coaching", permissions: [{ resource: "coaching" }], roles: ["Training Manager"] },
       // Every rep's published achievement % per product — month, quarter, semester (owner, 2026-10-26).
       { href: "/employee-portals/training-manager/rep-achievement", icon: Trophy, label: "Rep Achievement", permissions: [{ resource: "rep_product_achievement", action: "read" }], roles: ["Training Manager"] },
       // Her Phoenix CRM weekly plan (owner, 2026-10-24) — the Plan module page, from her own section.
       { href: "/employee-portals/field-crm/plan", icon: CalendarRange, label: "Weekly Plan", permissions: [{ resource: "phoenix_crm", action: "read" }], roles: ["Training Manager"] },
-      { href: "/employee-portals/coaching", icon: ClipboardCheck, label: "My Coaching Reports", permissions: [{ resource: "coaching" }], roles: ["Medical Rep"] },
+      { href: "/employee-portals/coaching", icon: ClipboardCheck, label: "Earlier Coaching Reports", permissions: [{ resource: "coaching" }], roles: ["Medical Rep"] },
       { href: "/employee-portals/coaching", icon: ClipboardCheck, label: "Team Coaching Reports", permissions: [{ resource: "coaching" }], roles: ["District Manager", "National Sales Manager"] },
       { href: "/employee-portals/contact-hr-support", icon: LifeBuoy, label: "HR Support", permissions: [{ resource: "support_requests", action: "create" }] },
       // Phoenix Support on Telegram, for every portal role (owner, 9 Dec 2026: "Phoenix Support in the menu").
@@ -2028,12 +2044,14 @@ const employeePortalNavigationSectionSeeds = [
       // module is invisible again.
       { href: "/employee-portals/field-activity", icon: MapPinned, label: "Field Activity", permissions: [{ resource: "double_visit_analytics", action: "read" }], roles: ["District Manager", "Regional Manager", "National Sales Manager", "Product Manager", "Group Product Manager"] },
       // Visits Report (owner, 6 Dec 2026: "New simple module") — one person's visits over a range, a brick and a list,
-      // as a table and as Excel. Field Activity's audience and scope, and its rail flag (showFieldActivityTab).
-      { href: "/employee-portals/visits-list", icon: ListChecks, label: "Visits Report", permissions: [{ resource: "double_visit_analytics", action: "read" }], roles: ["District Manager", "Regional Manager", "National Sales Manager", "Product Manager", "Group Product Manager"] },
+      // as a table and as Excel. Field Activity's audience and scope, and its own rail flag (showVisitsReportTab). The
+      // Medical Rep joined on 24 Dec 2026, on his own visits and his own crm_visits grant (younisGrant).
+      { href: "/employee-portals/visits-list", icon: ListChecks, label: "Visits Report", permissions: [{ resource: "double_visit_analytics", action: "read" }, { resource: "crm_visits", action: "read" }], roles: ["Medical Rep", "District Manager", "Regional Manager", "National Sales Manager", "Product Manager", "Group Product Manager"] },
       // Younis (owner, 18 Dec 2026) — one rep's month: every doctor against every day, the visits against the grade and the
       // days between them, as a sheet and as Excel. Field Activity's scope, its audience plus Marketing and Training
-      // (YOUNIS_ROLES), and its own rail flag (showYounisTab).
-      { href: "/employee-portals/younis", icon: CalendarCheck2, label: "Younis", permissions: [{ resource: "double_visit_analytics", action: "read" }], roles: ["District Manager", "Regional Manager", "National Sales Manager", "Product Manager", "Group Product Manager", "Marketing Manager", "Training Manager"] },
+      // (YOUNIS_ROLES), and its own rail flag (showYounisTab). The Medical Rep joined on 24 Dec 2026 ("show Younis to
+      // reps"), on his own month and his own crm_visits grant (younisGrant).
+      { href: "/employee-portals/younis", icon: CalendarCheck2, label: "Younis", permissions: [{ resource: "double_visit_analytics", action: "read" }, { resource: "crm_visits", action: "read" }], roles: ["Medical Rep", "District Manager", "Regional Manager", "National Sales Manager", "Product Manager", "Group Product Manager", "Marketing Manager", "Training Manager"] },
       // Field Absence Calendar — the portal half, the National Sales Manager's own line. The portal
       // rail row is drawn by showFieldAbsenceTab; this row feeds the command palette and Modules Control.
       { href: "/employee-portals/field-absence", icon: CalendarX2, label: "Field Absence Calendar", permissions: [{ resource: "field_absence", action: "read" }], roles: ["National Sales Manager"] },
@@ -2101,7 +2119,7 @@ const employeePortalNavigationSectionSeeds = [
     label: "Market Awareness",
   },
   {
-    // Dr. Rasha's two sheets (owner, 2026-11-10). Mirrors MARKETING_FUNCTIONS_PORTAL_ROLES and
+    // A-8's two sheets (owner, 2026-11-10). Mirrors MARKETING_FUNCTIONS_PORTAL_ROLES and
     // FIELD_FEEDBACK_PORTAL_ROLES, which draw the portal links; UX only, the routes gate.
     id: "employee-marketing-functions",
     items: [
@@ -2120,6 +2138,22 @@ const employeePortalNavigationSectionSeeds = [
         label: "Field Visit Feedback",
         permissions: [{ resource: "marketing_field_feedback", action: "read" }],
         roles: ["Product Manager", "Group Product Manager", "Marketing Manager", "National Sales Manager", "CEO", "Super Admin"],
+      },
+      {
+        // Competitor trials from ClinicalTrials.gov (owner, 2026-12-22), for the same seats as the sheet above.
+        href: "/employee-portals/clinical-trials",
+        icon: FlaskConical,
+        label: "Clinical Trials",
+        permissions: [{ resource: "marketing_functions", action: "read" }],
+        roles: ["Product Manager", "Group Product Manager", "Marketing Manager", "CEO", "Super Admin"],
+      },
+      {
+        // Recall notices and the week's medicine news (owner, 2026-12-24), for the same seats as Clinical Trials.
+        href: "/employee-portals/market-watch",
+        icon: Radar,
+        label: "Market Watch",
+        permissions: [{ resource: "marketing_functions", action: "read" }],
+        roles: ["Product Manager", "Group Product Manager", "Marketing Manager", "CEO", "Super Admin"],
       },
     ],
     label: "Marketing Functions",
@@ -2251,8 +2285,8 @@ const employeePortalNavigationSectionSeeds = [
         // 161px against a 136px budget. It already sits under the Marketing Requests section, so
         // the "Marketing" prefix was doing no work in the rail. Page title keeps it in full.
         label: "Coverage Report",
+        // No Medical Rep: the tab it opens is hidden from reps (canOpenEmployeePortalCoverageTab).
         roles: [
-          "Medical Rep",
           "District Manager",
           "Regional Manager",
           "National Sales Manager",
@@ -2337,15 +2371,24 @@ const employeePortalNavigationSectionSeeds = [
       // NO `roles:` list: `canReadMyMap` (a seat of his own, a manager's scope, or the company roles) is the
       // boundary inside the page, and a roles list would hide it from an acting district manager.
       { href: "/employee-portals/my-map", icon: MapIcon, label: "My map", permissions: [{ resource: "phoenix_crm", action: "read" }] },
+      // Prospection — hospitals, clinics and doctors of his area on none of our reps' lists (owner, 25 Dec 2026).
+      // NO `roles:` list: `canReadProspection` (My map's readers and the marketers) is the boundary inside the page.
+      { href: "/employee-portals/prospection", icon: UserSearch, label: "Prospection", permissions: [{ resource: "phoenix_crm", action: "read" }] },
       // Far-visit week — each rep's week, clean or rejected day by day (owner, 28 Nov 2026). NO `roles:` list:
       // `canReadFarVisitWeekReport` (a District or National Sales Manager, his own scope) is the boundary inside the page.
       { href: "/employee-portals/far-visit-week", icon: CalendarRange, label: "Far-visit week", permissions: [{ resource: "phoenix_crm", action: "read" }] },
+      // Potential summary — how many customers each rep put at each range of prescriptions, by product (the CEO, 27 Dec 2026).
+      // NO `roles:` list: `canReadPotentialRanges` (the people he named, each in his own reach) is the boundary inside the page.
+      { href: "/employee-portals/potential-summary", icon: TableProperties, label: "Potential summary", permissions: [{ resource: "phoenix_crm", action: "read" }] },
       // Customer potential — each PM customer's prescriptions a month per product and his pharmacies (owner, 13 Dec 2026).
       // NO `roles:` list: `canReadPotentialBoard` (a sales manager's team, the product people's line, the company roles) is the boundary.
       { href: "/employee-portals/customer-potential", icon: Pill, label: "Customer potential", permissions: [{ resource: "phoenix_crm", action: "read" }] },
       // Potential vs sales — each customer's prescriptions as a target in boxes against what his pharmacies bought (owner, 17 Dec 2026).
       // NO `roles:` list: `canReadPotentialSales` (the board's readers, and every rep for his own customers) is the boundary.
       { href: "/employee-portals/potential-sales", icon: TrendingUp, label: "Potential vs sales", permissions: [{ resource: "phoenix_crm", action: "read" }] },
+      // Suspicious — the visits blocked for a fake location that were sent to this manager (owner, 26 Dec 2026). NO `roles:`
+      // list: `canReadSuspiciousVisits` (whoever holds a manager seat, his own tries) is the boundary inside the page.
+      { href: "/employee-portals/suspicious", icon: ShieldAlert, label: "Suspicious", permissions: [{ resource: "phoenix_crm", action: "read" }] },
     ],
     label: "Leave Management",
   },
@@ -3653,7 +3696,7 @@ export const customersDatabasePageItems: readonly AdminToolsPageItem[] = [
     href: "/admin/pharmacy-master",
     icon: Building2,
     label: "Pharmacy Master",
-    description: "Review pharmacies possibly duplicated across distributors under different names.",
+    description: "Every pharmacy once, with its Sato code and every distributor's code of it.",
     roles: ["Super Admin", "CEO"],
   },
   {
@@ -3907,7 +3950,7 @@ export const payrollManagementPageItems: readonly AdminToolsPageItem[] = [
     href: "/admin/payroll-copilot",
     icon: Sparkles,
     label: "Payroll Copilot",
-    description: "AI-assisted payroll assembly, review, and deduction recommendations.",
+    description: "Payroll assembly, review, and deduction recommendations.",
     permissions: [{ resource: "payroll" }],
     roles: ["CEO", "Super Admin"],
     excludedRoles: ["CEO"],
@@ -4043,10 +4086,10 @@ export const marketingRoiPageItems: readonly AdminToolsPageItem[] = [
     ],
   },
   {
-    href: "/admin/sales-marketing-intelligence",
+    href: "/admin/roi-dashboard",
     icon: ChartColumnBig,
     label: "ROI Dashboard",
-    description: "Marketing ROI & Customer Intelligence BI dashboard — spend vs. realized sales, coverage gaps, customer impact.",
+    description: "Marketing ROI at a glance — spend vs. realized sales, coverage gaps, customer impact.",
     roles: ["Super Admin", "CEO", "SFE Manager"],
   },
   {
@@ -4072,6 +4115,22 @@ export const marketingRoiPageItems: readonly AdminToolsPageItem[] = [
     icon: ClipboardList,
     label: "Marketing Functions",
     description: "Each Product Manager's Monthly Marketing Functions sheet: planned, actual, and where each item stands.",
+    permissions: [{ resource: "marketing_functions", action: "read" }],
+    roles: ["Super Admin", "CEO"],
+  },
+  {
+    href: "/admin/clinical-trials",
+    icon: FlaskConical,
+    label: "Clinical Trials",
+    description: "Trials around the world of our active ingredients, and of other treatments for the diseases our products are sold for, from ClinicalTrials.gov.",
+    permissions: [{ resource: "marketing_functions", action: "read" }],
+    roles: ["Super Admin", "CEO"],
+  },
+  {
+    href: "/admin/market-watch",
+    icon: Radar,
+    label: "Market Watch",
+    description: "Drug Authority recalls and fake-pack warnings, and weekly news on medicine prices, shortages and other companies in Egypt.",
     permissions: [{ resource: "marketing_functions", action: "read" }],
     roles: ["Super Admin", "CEO"],
   },
@@ -4332,11 +4391,12 @@ export const peopleManagementPageItems: readonly AdminToolsPageItem[] = [
   },
   {
     // Training passes earn the Open Badge "Training passed" (owner, 15 Dec 2026). Recording needs
-    // employees:update, which the route checks on its own; this card only needs the read.
+    // employees:update, which the route checks on its own; this card only needs the read. The Super Admin
+    // also awards "Project completed" here (26 Dec 2026).
     href: "/admin/training-passes",
     icon: Award,
-    label: "Training Passes",
-    description: "Record who passed a training; each earns a signed badge anyone can check.",
+    label: "Badges",
+    description: "Record who passed a training or completed a project; each earns a signed badge anyone can check.",
     permissions: [{ resource: "employees", action: "read" }],
   },
   {
@@ -4485,6 +4545,14 @@ export const peopleManagementPageItems: readonly AdminToolsPageItem[] = [
     icon: HeartPulse,
     label: "Retention Register",
     description: "Stay discussions and exit interviews, summarised into themes.",
+    permissions: [{ resource: "retention" }],
+  },
+  {
+    // Owner, 26 Dec 2026. The register's own permission: it names who left each manager.
+    href: "/retention/leaving",
+    icon: Hourglass,
+    label: "When People Leave",
+    description: "How long people stay before they go, by line and by manager.",
     permissions: [{ resource: "retention" }],
   },
   {
@@ -4641,7 +4709,7 @@ export const fieldCoachingPageItems: readonly AdminToolsPageItem[] = [
     description: "Each District Manager rates their team's coaching skills once a quarter. Ranking and analysis are automatic.",
     permissions: [{ resource: "coaching_skills_survey", action: "read" }],
   },
-  // Rep Development (owner, 9 Dec 2026, Salma Labib's three forms). Read only in this shell; the
+  // Rep Development (owner, 9 Dec 2026, OF-0006's three forms). Read only in this shell; the
   // District Managers fill the forms in the employee portal.
   {
     href: "/coaching/rep-development",
@@ -4741,7 +4809,7 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     roles: ["Super Admin", "SFE Manager"],
   },
   {
-    // Cut from Field Coaching (2026-08-02): double-visit intelligence is CRM visit data.
+    // Cut from Field Coaching (2026-08-02): double-visit analytics is CRM visit data.
     href: "/admin/double-visit-analytics",
     icon: UsersRound,
     label: "Double Visit Analytics",
@@ -5036,6 +5104,16 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     roles: ["Super Admin", "CEO", "SFE Manager"],
   },
   {
+    // Prospection as any territory's rep sees it (owner, 25 Dec 2026). `canReadMyMap` is the enforcing gate inside the
+    // page; this card only draws the link. Every other reader opens /employee-portals/prospection.
+    href: "/admin/phoenix-crm/prospection",
+    icon: UserSearch,
+    label: "Prospection",
+    description: "Hospitals, clinics and doctors on the free public map who are on none of our reps' lists, one territory at a time, with a phone number and directions.",
+    permissions: [{ resource: "phoenix_crm", action: "read" }],
+    roles: ["Super Admin", "CEO", "SFE Manager"],
+  },
+  {
     // The Far-visit week (owner, 28 Nov 2026): every rep's week day by day, green where it was clean and red
     // where a visit was refused for where it was logged, each red day opening onto its visits and maps, and the
     // same week as Excel. A District or National Sales Manager reads his own scope at /employee-portals/far-visit-week.
@@ -5046,6 +5124,17 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     description: "Every rep's week, day by day: clean, or rejected for where the visit was logged. Open a red day for each visit and its map; download the week as Excel. Shown to no rep.",
     permissions: [{ resource: "phoenix_crm", action: "read" }],
     roles: ["Super Admin", "SFE Manager"],
+  },
+  {
+    // The Potential summary (the CEO, 27 Dec 2026, through the owner): one product at a time, the reps down the side and the
+    // ranges of prescriptions a month across the top. `canReadPotentialRanges` is the enforcing gate inside the page; this
+    // card only draws the link. The SFE Manager was not named, so he is not on it.
+    href: "/admin/phoenix-crm/potential-summary",
+    icon: TableProperties,
+    label: "Potential Summary",
+    description: "How many customers are at 0, 1 to 3, 4 to 8, 9 to 15 and above 15 prescriptions a month: by line and product, then by region and manager, then by medical rep. Press a number for the customers behind it, and a customer's visits for the whole history.",
+    permissions: [{ resource: "phoenix_crm", action: "read" }],
+    roles: ["Super Admin", "CEO"],
   },
   {
     // The Customer potential dashboard (owner, 13 and 17 Dec 2026): a summary by line, district and rep, the list of every
@@ -5087,6 +5176,17 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     roles: ["Super Admin", "SFE Manager"],
   },
   {
+    // Suspicious (owner, 26 Dec 2026): every visit and validation blocked for a fake location, which try it was, the app,
+    // who was told, and every detail. HR's page is the Super Admin's alone (`viewer.isSuperAdmin` inside the page); a
+    // district or national manager reads the tries sent to them at /employee-portals/suspicious.
+    href: "/admin/phoenix-crm/suspicious",
+    icon: ShieldAlert,
+    label: "Suspicious",
+    description: "Every visit Phoenix blocked because the phone sent a fake location: the app, which attempt it was, who was told, and every detail with its map.",
+    permissions: [{ resource: "phoenix_crm", action: "read" }],
+    roles: ["Super Admin"],
+  },
+  {
     // Each rep's AM and PM list — validated, not validated, and of those tried-and-blocked or never tried —
     // with the hiring date, and an Excel export read live on each press (owner, 2026-11-26). The same two
     // readers as Refused Readings, whose table the blocked tries come from; the enforcing gate is
@@ -5100,7 +5200,7 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
   },
   {
     // A rep's visit submitted away from the customer's saved place and KEPT AS A REFUSED ATTEMPT: after five far
-    // refusals from one tight spot (owner, 2026-11-10, after Momen Fathy was refused 51 times at Dr. Doria
+    // refusals from one tight spot (owner, 2026-11-10, after PD-0005 was refused 51 times at Dr. Doria
     // Darraz's door), or logged before the customer had a place. 🔴 REFUSED BY DEFAULT, NOBODY APPROVES ONE
     // (owner, 9 Dec 2026: "No option to approve … the screen is only showing me their trials"): the page shows who
     // tried and the map, and it left his queue shortcuts that day because nothing on it waits. The enforcing gate
@@ -5590,6 +5690,7 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           "/contracts",
           "/resignations",
           "/retention",
+          "/retention/leaving",
           "/mailbox-offboarding",
           "/new-hire-mailboxes",
           "/devices",
@@ -5860,6 +5961,8 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           "/admin/phoenix-crm/visit-report",
           // Each rep's week, clean or rejected day by day: a board, not data quality.
           "/admin/phoenix-crm/far-visit-week",
+          // How many customers each rep put at each range of prescriptions: a board, not data quality.
+          "/admin/phoenix-crm/potential-summary",
           // Each PM customer's potential and his pharmacies: a board, not data quality.
           "/admin/phoenix-crm/customer-potential",
           // Each customer's potential against his pharmacies' sales: a board, not data quality.
@@ -5868,6 +5971,8 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           "/admin/phoenix-crm/double-visit-requests",
           // Where the validated customers are: a board, not data quality.
           "/admin/phoenix-crm/my-map",
+          // Who a rep could still visit: a board, not data quality.
+          "/admin/phoenix-crm/prospection",
         ],
       },
       {
@@ -5891,6 +5996,8 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           "/admin/phoenix-crm/master-list",
           // A rep turned away on his location: housekeeping like the duplicates row, same band.
           "/admin/phoenix-crm/refused-readings",
+          // The refusals that are not housekeeping: a fake location, the Super Admin's page.
+          "/admin/phoenix-crm/suspicious",
           // Each rep's list, validated or still waiting: the same housekeeping band as the refused tries it counts.
           "/admin/phoenix-crm/validation-progress",
           // A far visit kept as a refused attempt (nobody approves one since 9 Dec 2026): the same stuck rep, the same band.
@@ -5938,7 +6045,7 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
         sectionId: "hub-marketing-roi",
         hrefs: [
           "/admin/marketing-roi-tracker",
-          "/admin/sales-marketing-intelligence",
+          "/admin/roi-dashboard",
           "/admin/marketing-requests/roi-tracking",
           "/admin/marketing-requests/manager-scorecard",
           "/admin/marketing-roi-report",
@@ -5963,9 +6070,11 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           // than under ROI, which is where a reporting-shaped name would have put it. Naming it
           // here is what stops it being appended silently to the FIRST band.
           "/admin/market-awareness",
-          // Dr. Rasha's two sheets: a Product Manager's month and his field visit forms (2026-11-10).
+          // A-8's two sheets: a Product Manager's month and his field visit forms (2026-11-10).
           "/admin/marketing-functions",
           "/admin/marketing-feedback",
+          "/admin/clinical-trials",
+          "/admin/market-watch",
           // Visual Aids is marketing MATERIAL the field uses, managed like a request's artwork, so it
           // sits beside Market Awareness rather than being appended silently to the first band.
           "/admin/visual-aids",

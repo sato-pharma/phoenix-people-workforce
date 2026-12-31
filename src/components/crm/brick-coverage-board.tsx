@@ -120,7 +120,7 @@ export function BrickCoverageBoard({
           title={`Brick Coverage — ${board.monthLabel}`}
         >
           <div className="space-y-4 p-5">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="phx-tiles-6 gap-2">
               <Tile
                 label="Sales covered"
                 sub="units in bricks they stood in"
@@ -133,12 +133,12 @@ export function BrickCoverageBoard({
                 tone={toneFor(totals.brickCoveragePct)}
                 value={`${totals.brickCoveragePct}%`}
               />
-              <Tile label="Units in territory" sub="sales-carrying bricks" value={totals.unitsInTerritory.toLocaleString()} />
+              <Tile label="Units in territory" sub="sales-carrying bricks" value={totals.unitsInTerritory.toLocaleString("en-US")} />
               <Tile
                 label="Units unvisited"
                 sub="sold where nobody went"
                 tone="rose"
-                value={(totals.unitsInTerritory - totals.unitsCovered).toLocaleString()}
+                value={(totals.unitsInTerritory - totals.unitsCovered).toLocaleString("en-US")}
               />
               <Tile label="Reps scored" sub="had a GPS feed" value={String(totals.measuredReps)} />
               <Tile label="Reps not scored" sub="no check-in this month" tone={totals.unmeasuredReps > 0 ? "amber" : undefined} value={String(totals.unmeasuredReps)} />

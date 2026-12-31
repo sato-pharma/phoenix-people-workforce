@@ -75,6 +75,9 @@ export type CompanyActivityDayInputs = {
    * see service.ts's isDayAfterEmployeeExit. Always false for an active/on_leave employee, and
    * always false on/before the exit date itself. */
   isAfterExit: boolean;
+  /** True when this date is strictly before the employee's own hire date — see service.ts's
+   * isDayBeforeEmployeeHire. Optional: false when omitted. */
+  isBeforeHire?: boolean;
 };
 
 export function reconcileCompanyActivityDay(input: CompanyActivityDayInputs): CompanyActivityDayRow {
@@ -111,6 +114,11 @@ export function reconcileCompanyActivityDay(input: CompanyActivityDayInputs): Co
     dayType = "after_exit";
     outcome = "after_exit";
     reason = "No longer employed here — this date is after the employee's last working date.";
+  } else if (input.isBeforeHire) {
+    // The mirror of after_exit: a day before the person joined is never a working day of theirs.
+    dayType = "before_hire";
+    outcome = "before_hire";
+    reason = "Not employed yet — this date is before the employee's hire date.";
   } else {
     dayType = "working";
     if (hasOfficePunch) {
@@ -150,8 +158,13 @@ export function reconcileCompanyActivityDay(input: CompanyActivityDayInputs): Co
     }
   }
 
+  // A half-day leave (AM only / PM only) with the other half worked is the normal case, never a
+  // disagreement between the sources — only a WHOLE-day leave beside presence is a conflict.
+  const leaveIsHalfDay = input.leave?.dayPart === "am_only" || input.leave?.dayPart === "pm_only";
   const conflict =
-    dayType === "working" && (hasOfficePunch || hasCrmFieldVisit) && (hasCrmLeave || leaveApproved || leavePending);
+    dayType === "working" &&
+    (hasOfficePunch || hasCrmFieldVisit) &&
+    (hasCrmLeave || ((leaveApproved || leavePending) && !leaveIsHalfDay));
 
   return {
     employeeHrId: input.employeeHrId,

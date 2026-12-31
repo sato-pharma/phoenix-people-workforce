@@ -7,8 +7,7 @@ import { fileBrickForPoint, resolveBrickForPoint } from "@/lib/crm/brick-geo";
 // A CAPTURE IS FILED IN THE TERRITORY IT WAS TAKEN IN — the capturing seat's own area breaks a near
 // tie between brick centroids.
 //
-// Owner, 2026-10-10: "they capture the location in a place and is saved in another. Example Hana
-// Abdelaziz captured Tabark in Faisal but it is saved in Imbaba."
+// Owner, 2026-10-10: "they capture the location in a place and is saved in another. Example B-110 captured Tabark in Faisal but it is saved in Imbaba."
 //
 // 🔴 THE CAUSE IS NOT THE GPS AND NOT THE PHOTO — IT IS THE BRICK MASTER'S REFERENCE POINTS. A brick
 // has one geocoded centroid and no polygon, so `resolveBrickForPoint` answers with the nearest
@@ -19,7 +18,7 @@ import { fileBrickForPoint, resolveBrickForPoint } from "@/lib/crm/brick-geo";
 // hold first, which is not a geographic fact at all:
 //
 //   - 30.0130557, 31.2088526 is carried by تكلا (GZ3, Imbaba) and by three Helwan-Maadi bricks. It
-//     sat 1.26 km from Hana Abdelaziz's capture at Tabarak hospital on King Faisal Street, while the
+//     sat 1.26 km from B-110's capture at Tabarak hospital on King Faisal Street, while the
 //     real Haram-Faisal brick كفر طهرمس sat 1.45 km away — so her clinic was filed in Imbaba.
 //   - 26.1551, 32.7160 is carried by مدينة قنا (UE7, Qena 1) and by كامولا (UE8, Qena 2) to thirteen
 //     decimals. Six Qena 1 captures between 7 and 10 October were filed in Qena 2 on that tie, and
@@ -56,7 +55,7 @@ const brick = (
   regionName: areaCode.startsWith("GZ") ? "Giza" : "Upper Egypt",
 });
 
-/** Hana Abdelaziz's capture: Tabarak hospital, King Faisal Street, filed from seat SEAT-PED-REP-GZ4. */
+/** B-110's capture: Tabarak hospital, King Faisal Street, filed from seat SEAT-PED-REP-GZ4. */
 const TABARAK = { lat: 30.0126356327815, lon: 31.1958162077664 };
 const TEKLA = brick("B160-2", "تكلا", "GZ3", "Imbaba - Imbaba Centers", SHARED_GIZA);
 const TEBBIN = brick("B197-1", "تبين", "GZ5", "Helwan-Maadi", SHARED_GIZA);
@@ -202,7 +201,7 @@ export function runPhoenixCrmCaptureBrickTerritoryTests() {
 // 8. THE CLINIC'S ADDRESS PICKS THE BRICK WHEN IT NAMES ONE OF THE REP'S OWN BRICKS (owner,
 // 2026-12-21: "Address picks the brick").
 //
-// Measured on Mohamed Hamed's Cairo East 1 list (SEAT-AIF-REP-CA3) that evening: three clinics whose
+// Measured on Mohamed Hamdy's Cairo East 1 list (SEAT-AIF-REP-CA3) that evening: three clinics whose
 // Google address named one of his bricks were filed in another, because that brick's centre was a
 // little nearer. The coordinates and centres below are production's, to six and five decimals.
 // ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -279,7 +278,7 @@ function runAddressPicksTheBrickTests() {
 
   // ── 8c. The three clinics, filed where their address says ───────────────────────────────────────
   {
-    // Dr. محمود ربيع عصمت: المطريه's centre 514 m, عين شمس الشرقيه's 596 m.
+    // Dr. محمود ربيع حكمت: المطريه's centre 514 m, عين شمس الشرقيه's 596 m.
     const at = { lat: 30.129368, lon: 31.32086 };
     const address = "8 El-Shaheed Ahmed Esmat, Ain Shams Sharkeya, Ain Shams, Cairo Governorate 4540083, Egypt";
     assert.equal(file(at, null).filed?.brickName, "المطريه", "the defect: without the address the nearer centre wins");

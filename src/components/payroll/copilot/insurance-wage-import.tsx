@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { plural } from "@/lib/format/plural";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Issue = { row: number; message: string };
 type Unmatched = { hrId: string; wage: number };
@@ -59,7 +61,7 @@ export function InsuranceWageImport() {
         setApplied(null);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setError(saveFailureMessage(err, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -112,7 +114,7 @@ export function InsuranceWageImport() {
             <div className="border-b border-slate-200 bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
               Preview
             </div>
-            <div className="grid grid-cols-3 gap-3 p-4">
+            <div className="phx-tiles-3 [--tile-min:7.5rem] [--tile-gap:0.75rem] gap-3 p-4">
               <Stat label="Will update" value={preview.matchedCount} tone="text-emerald-600" />
               <Stat label="Unmatched HR_ID" value={preview.unmatchedCount} tone="text-amber-600" />
               <Stat label="Rows with issues" value={preview.issues.length} tone="text-rose-600" />
@@ -151,7 +153,7 @@ export function InsuranceWageImport() {
                 disabled={busy || preview.matchedCount === 0}
                 className="bg-orange-500 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
               >
-                Apply to {preview.matchedCount} employee(s)
+                Apply to {preview.matchedCount} {plural(preview.matchedCount, "employee")}
               </button>
             </div>
           </section>
@@ -159,7 +161,7 @@ export function InsuranceWageImport() {
 
         {applied ? (
           <div className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-            Updated {applied.updated} employee(s).{" "}
+            Updated {applied.updated} {plural(applied.updated, "employee")}.{" "}
             {applied.unmatchedCount > 0 ? `${applied.unmatchedCount} HR_ID(s) were unmatched and skipped. ` : ""}
             {applied.failed.length > 0 ? `${applied.failed.length} failed.` : "No failures."}
           </div>

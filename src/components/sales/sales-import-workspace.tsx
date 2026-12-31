@@ -44,9 +44,12 @@ import { SosCoverageTab } from "@/components/sales/sos-coverage-tab";
 import { SourceOfSalesMappingTab } from "@/components/sales/source-of-sales-mapping-tab";
 import { SourceOfSalesProductsTab } from "@/components/sales/source-of-sales-products-tab";
 import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SortableTh, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import type { ExportColumn, ExportRow } from "@/lib/export/table-workbook";
 import { humanizeCode } from "@/lib/format/code-label";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import type {
   DistributorSalesAreaSummary,
@@ -63,11 +66,22 @@ import type {
   SourceOfSalesProduct,
   SourceOfSalesUploadBatch,
 } from "@/lib/sales/monthly-distributor-import";
+import {
+  countDistributorCompanies,
+  distributorCompanyCode,
+  distributorCompanyOptions,
+  distributorFileLabel,
+} from "@/lib/sales/distributor-company";
 import type { SalesHistoryRow } from "@/lib/sales/types";
 import type { MappingReferences } from "@/lib/sales/normalizer/service";
 import { cn } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { askConfirm } from "@/components/ui/ask";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 
 type Props = {
@@ -122,6 +136,7 @@ const tableHeaderClassName = "px-4 py-3 text-xs font-black uppercase tracking-[0
 // mount of six full tables), slow enough to stall the very first click after load. Cap the default DOM
 // to a manageable slice; full data stays one click (or an Export XLSX) away.
 const SUMMARY_TABLE_ROW_CAP = 50;
+const UPLOADS_PER_PAGE = 25;
 
 function numberWithDecimals(value: number) {
   return new Intl.NumberFormat("en-US", {
@@ -160,7 +175,7 @@ function StatusBanner({ result, error }: { error: string | null; result: Distrib
         <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
         <div>
           <p className="font-semibold">Validation passed</p>
-          <p className="mt-1 leading-6">The sheet is clean for {result.distributor.name} / {result.distributor.code}.</p>
+          <p className="mt-1 leading-6">The sheet is clean for {distributorFileLabel(result.distributor.code, result.distributor.name)} / {result.distributor.code}.</p>
         </div>
       </AdminCallout>
     );
@@ -183,11 +198,11 @@ function TotalsGrid({ result }: { result: DistributorSalesValidationResult }) {
       <Metric label="Rows Read" value={formatNumber(result.rowCount)} />
       <Metric label="Importable Rows" tone={result.failedRows > 0 ? "warn" : "good"} value={formatNumber(result.importableRows)} />
       <Metric label="Failed Rows" tone={result.failedRows > 0 ? "bad" : "good"} value={formatNumber(result.failedRows)} />
-      <Metric label="Period" value={result.period ?? "Multiple / Missing"} />
+      <Metric label="Period" value={result.period ? periodShortLabel(result.period) : "Several, or missing"} />
       <Metric label="Total Qty" value={numberWithDecimals(result.totals.totalQty)} />
       <Metric label="Total B. Qty" value={numberWithDecimals(result.totals.totalBonusQty)} />
       <Metric label="Total Value" value={formatCurrency(result.totals.totalValue)} />
-      <Metric label="Distributor" value={`${result.distributor.name} / ${result.distributor.code}`} />
+      <Metric label="Distributor" value={`${distributorFileLabel(result.distributor.code, result.distributor.name)} / ${result.distributor.code}`} />
     </div>
   );
 }
@@ -399,6 +414,12 @@ function DashboardDistributorTable({ rows }: { rows: SourceOfSalesDashboardDistr
 
 type SummaryEntry = { display: string[]; raw: ExportRow | null; index: number };
 
+/** The name in front and the money at the end need more room than the counts between them. */
+function summaryColumnWidth(index: number, count: number): string {
+  const weight = index === 0 ? 1.6 : index === count - 1 ? 1.2 : 1;
+  return `${(weight / (count + 0.8)) * 100}%`;
+}
+
 function SummaryTable({
   columns,
   exportColumns,
@@ -445,7 +466,7 @@ function SummaryTable({
             value={table.query}
             onChange={table.setQuery}
             onClear={table.clearQuery}
-            placeholder="Filter rows..."
+            placeholder="Filter rows"
             size="sm"
           />
         </div>
@@ -492,7 +513,7 @@ function SummaryTable({
         </div>
         {table.rows.length === 0 ? (
           <p className="px-3 py-6 text-center text-sm text-phx-ink-faint">
-            {table.isFiltered ? "No rows match the filter." : "No data."}
+            {table.isFiltered ? "No rows match the filter." : "No rows yet."}
           </p>
         ) : (
           <div className="divide-y divide-phx-line">
@@ -518,7 +539,7 @@ function SummaryTable({
             {hiddenCount > 0 && (
               <div className="px-3 py-3 text-center">
                 <button
-                  className="text-sm font-semibold text-phx-accent hover:underline"
+                  className="text-sm font-semibold text-phx-accent-press hover:underline"
                   onClick={() => setShowAll(true)}
                   type="button"
                 >
@@ -533,8 +554,8 @@ function SummaryTable({
         <div>
           <table className="w-full table-fixed text-left text-sm">
             <colgroup>
-              {columns.map((column) => (
-                <col key={column} style={{ width: `${100 / columns.length}%` }} />
+              {columns.map((column, i) => (
+                <col key={column} style={{ width: summaryColumnWidth(i, columns.length) }} />
               ))}
             </colgroup>
             <thead className="bg-phx-paper">
@@ -556,7 +577,7 @@ function SummaryTable({
               {table.rows.length === 0 ? (
                 <tr>
                   <td className="px-4 py-6 text-center text-sm text-phx-ink-faint" colSpan={columns.length}>
-                    {table.isFiltered ? "No rows match the filter." : "No data."}
+                    {table.isFiltered ? "No rows match the filter." : "No rows yet."}
                   </td>
                 </tr>
               ) : (
@@ -580,7 +601,7 @@ function SummaryTable({
                     <tr>
                       <td className="px-4 py-3 text-center" colSpan={columns.length}>
                         <button
-                          className="text-sm font-semibold text-phx-accent hover:underline"
+                          className="text-sm font-semibold text-phx-accent-press hover:underline"
                           onClick={() => setShowAll(true)}
                           type="button"
                         >
@@ -671,7 +692,8 @@ function UploadedSheetsTable({
     for (const batch of batches) {
       if (batch.distributorCode) map.set(batch.distributorCode, batch.distributorName || batch.distributorCode);
     }
-    return [...map.entries()].map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name));
+    // One choice per company: Ibn Sina lists every sheet Ibn Sina sent.
+    return distributorCompanyOptions([...map.entries()].map(([code, name]) => ({ code, name })));
   }, [batches]);
 
   const periodOptions = useMemo(() => {
@@ -683,7 +705,7 @@ function UploadedSheetsTable({
   const filtered = useMemo(
     () =>
       batches.filter((batch) => {
-        if (distributorFilter !== "all" && batch.distributorCode !== distributorFilter) return false;
+        if (distributorFilter !== "all" && distributorCompanyCode(batch.distributorCode) !== distributorFilter) return false;
         if (periodFilter.length > 0 && !(batch.period && periodFilter.includes(batch.period))) return false;
         return true;
       }),
@@ -696,6 +718,24 @@ function UploadedSheetsTable({
   const clearFilters = () => {
     setDistributorFilter("all");
     setPeriodFilter([]);
+  };
+  // The page belongs to the filters, so deleting a sheet leaves him where he was.
+  const [paged, markTop] = usePagedList(filtered, UPLOADS_PER_PAGE, JSON.stringify([distributorFilter, periodFilter]));
+
+  /** The same button in the table row and on the phone card. */
+  const deleteButton = (batch: SourceOfSalesUploadBatch) => {
+    const deleting = deleteLoadingId === batch.batchId;
+    return (
+      <Button
+        className="gap-1"
+        disabled={deleting}
+        onClick={() => onDelete(batch.batchId)}
+        variant="destructive"
+      >
+        {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+        Delete
+      </Button>
+    );
   };
 
   return (
@@ -750,14 +790,14 @@ function UploadedSheetsTable({
                       className={cn(
                         "h-7 rounded-full border px-2.5 text-xs font-bold transition",
                         active
-                          ? "border-phx-accent bg-phx-accent text-white"
+                          ? "border-orange-600 bg-orange-600 text-white"
                           : "border-phx-line bg-white text-phx-ink hover:border-phx-accent",
                       )}
                       key={period}
                       onClick={() => togglePeriod(period)}
                       type="button"
                     >
-                      {period}
+                      {periodShortLabel(period)}
                     </button>
                   );
                 })}
@@ -782,84 +822,100 @@ function UploadedSheetsTable({
               </div>
             </AdminCallout>
           ) : (
-            <div>
-              {/* Ten columns do not fit a laptop. Qty and B. Qty MERGE into one Quantity
-                  cell, and the four detail columns fold into the File cell below lg, so
-                  nothing is dropped at either width. */}
-              <div className="overflow-hidden rounded-[16px] border border-phx-line">
+            <div className="scroll-mt-28" ref={markTop}>
+              {/* A phone gets one card a sheet: four columns there put the status over the value and
+                  cut Delete off at the edge. */}
+              <div className="divide-y divide-phx-line border border-phx-line md:hidden">
+                {paged.rows.map((batch) => (
+                  <CrmCard
+                    accent={batch.status === "validated" ? "border-l-emerald-500" : "border-l-rose-500"}
+                    actions={deleteButton(batch)}
+                    key={batch.batchId}
+                    meta={[batch.distributorName, batch.period ? periodShortLabel(batch.period) : null].filter(Boolean).join(" · ")}
+                    status={
+                      <Badge variant={batch.status === "validated" ? "success" : "danger"}>{humanizeCode(batch.status)}</Badge>
+                    }
+                    title={<BreakableCode value={batch.fileName} />}
+                  >
+                    <CrmFacts
+                      facts={[
+                        { label: "Value", value: formatCurrency(batch.totalValue) },
+                        { label: "Rows", value: formatNumber(batch.rowCount) },
+                        { label: "Quantity", value: numberWithDecimals(batch.totalQty) },
+                        { label: "Bonus", value: numberWithDecimals(batch.totalBonusQty) },
+                        { label: "Uploaded", value: cairoDateTime(batch.createdAt) },
+                        { label: "Uploaded by", value: batch.uploadedByName ?? batch.uploadedBy },
+                      ]}
+                    />
+                  </CrmCard>
+                ))}
+              </div>
+              {/* Ten columns do not fit a laptop. Rows, Qty and B. Qty MERGE into one Quantity
+                  cell and the month sits under its distributor, so no heading is cut inside a
+                  word and the Delete button has its own width. The three detail columns fold
+                  into the File cell below lg, so nothing is dropped at either width. */}
+              <div className="hidden overflow-hidden rounded-[16px] border border-phx-line md:block">
                 <table className="w-full table-fixed text-left text-sm">
                   <colgroup>
-                    <col className="w-[40%] lg:w-[20%]" />
-                    <col className="hidden lg:table-column lg:w-[14%]" />
-                    <col className="hidden lg:table-column lg:w-[8%]" />
-                    <col className="w-[22%] lg:w-[10%]" />
-                    <col className="hidden lg:table-column lg:w-[8%]" />
-                    <col className="hidden lg:table-column lg:w-[11%]" />
-                    <col className="w-[22%] lg:w-[11%]" />
-                    <col className="hidden lg:table-column lg:w-[10%]" />
-                    <col className="w-[16%] lg:w-[8%]" />
+                    <col className="w-[34%] lg:w-[16%]" />
+                    <col className="hidden lg:table-column lg:w-[15%]" />
+                    <col className="w-[22%] lg:w-[12.5%]" />
+                    <col className="hidden lg:table-column lg:w-[13%]" />
+                    <col className="w-[24%] lg:w-[16%]" />
+                    <col className="hidden lg:table-column lg:w-[13%]" />
+                    <col className="w-[20%] lg:w-[14.5%]" />
                   </colgroup>
                   <thead className="bg-phx-paper">
                     <tr>
                       <th className={tableHeaderClassName}>File</th>
-                      <th className={`${tableHeaderClassName} hidden lg:table-cell`}>Distributor</th>
-                      <th className={`${tableHeaderClassName} hidden lg:table-cell`}>Period</th>
+                      <th className={`${tableHeaderClassName} hidden lg:table-cell`}>Distributor / Period</th>
                       <th className={tableHeaderClassName}>Status</th>
-                      <th className={`${tableHeaderClassName} hidden lg:table-cell`}>Rows</th>
-                      <th className={`${tableHeaderClassName} hidden lg:table-cell`}>Quantity</th>
+                      <th className={`${tableHeaderClassName} hidden lg:table-cell`}>Rows / Quantity</th>
                       <th className={tableHeaderClassName}>Value</th>
                       <th className={`${tableHeaderClassName} hidden lg:table-cell`}>Uploaded</th>
                       <th className={tableHeaderClassName}>Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-phx-line">
-                    {filtered.map((batch) => {
-                      const deleting = deleteLoadingId === batch.batchId;
-                      return (
-                        <tr className="text-phx-ink-soft" key={batch.batchId}>
-                          <td className="px-4 py-3 align-top">
-                            <p className="break-words font-semibold text-phx-ink">{batch.fileName}</p>
-                            <p className="mt-1 break-words text-xs text-phx-ink-soft">{batch.uploadedBy}</p>
-                            <p className="mt-1 break-words text-xs text-phx-ink-soft lg:hidden">
-                              {batch.distributorName} · {batch.period ?? "—"}
-                            </p>
-                            <p className="mt-0.5 text-xs tabular-nums text-phx-ink-soft lg:hidden">
-                              {formatNumber(batch.rowCount)} rows · {numberWithDecimals(batch.totalQty)} qty
-                              {" · "}{numberWithDecimals(batch.totalBonusQty)} bonus
-                            </p>
-                            <p className="mt-0.5 text-xs text-phx-ink-soft lg:hidden">{new Date(batch.createdAt).toLocaleString()}</p>
-                          </td>
-                          <td className="hidden break-words px-4 py-3 align-top lg:table-cell">{batch.distributorName}</td>
-                          <td className="hidden px-4 py-3 align-top lg:table-cell">{batch.period ?? "—"}</td>
-                          <td className="px-4 py-3 align-top">
-                            <Badge variant={batch.status === "validated" ? "success" : "danger"}>
-                              {humanizeCode(batch.status)}
-                            </Badge>
-                          </td>
-                          <td className="hidden px-4 py-3 align-top tabular-nums lg:table-cell">{formatNumber(batch.rowCount)}</td>
-                          <td className="hidden px-4 py-3 align-top tabular-nums lg:table-cell">
-                            <span className="block">{numberWithDecimals(batch.totalQty)}</span>
-                            <span className="block text-xs text-phx-ink-soft">bonus {numberWithDecimals(batch.totalBonusQty)}</span>
-                          </td>
-                          <td className="break-words px-4 py-3 align-top tabular-nums">{formatCurrency(batch.totalValue)}</td>
-                          <td className="hidden break-words px-4 py-3 align-top lg:table-cell">{new Date(batch.createdAt).toLocaleString()}</td>
-                          <td className="px-4 py-3 align-top">
-                            <Button
-                              className="gap-1"
-                              disabled={deleting}
-                              onClick={() => onDelete(batch.batchId)}
-                              variant="destructive"
-                            >
-                              {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                              Delete
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {paged.rows.map((batch) => (
+                      <tr className="text-phx-ink-soft" key={batch.batchId}>
+                        <td className="px-4 py-3 align-top">
+                          <p className="break-words font-semibold text-phx-ink"><BreakableCode value={batch.fileName} /></p>
+                          <p className="mt-1 break-words text-xs text-phx-ink-soft">{batch.uploadedByName ?? batch.uploadedBy}</p>
+                          <p className="mt-1 break-words text-xs text-phx-ink-soft lg:hidden">
+                            {batch.distributorName} · {batch.period ? periodShortLabel(batch.period) : "—"}
+                          </p>
+                          <p className="mt-0.5 text-xs tabular-nums text-phx-ink-soft lg:hidden">
+                            {formatNumber(batch.rowCount)} rows · {numberWithDecimals(batch.totalQty)} qty
+                            {" · "}{numberWithDecimals(batch.totalBonusQty)} bonus
+                          </p>
+                          <p className="mt-0.5 text-xs text-phx-ink-soft lg:hidden">{cairoDateTime(batch.createdAt)}</p>
+                        </td>
+                        <td className="hidden break-words px-4 py-3 align-top lg:table-cell">
+                          <span className="block">{batch.distributorName}</span>
+                          <span className="block text-xs text-phx-ink-soft">{batch.period ? periodShortLabel(batch.period) : "—"}</span>
+                        </td>
+                        <td className="px-4 py-3 align-top">
+                          <Badge variant={batch.status === "validated" ? "success" : "danger"}>
+                            {humanizeCode(batch.status)}
+                          </Badge>
+                        </td>
+                        <td className="hidden px-4 py-3 align-top tabular-nums lg:table-cell">
+                          <span className="block">{formatNumber(batch.rowCount)} rows</span>
+                          <span className="block">{numberWithDecimals(batch.totalQty)} qty</span>
+                          <span className="block text-xs text-phx-ink-soft">bonus {numberWithDecimals(batch.totalBonusQty)}</span>
+                        </td>
+                        <td className="break-words px-4 py-3 align-top tabular-nums">{formatCurrency(batch.totalValue)}</td>
+                        <td className="hidden break-words px-4 py-3 align-top lg:table-cell">{cairoDateTime(batch.createdAt)}</td>
+                        <td className="px-4 py-3 align-top">
+                          {deleteButton(batch)}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
+              <PaginationControls {...paged.controls} />
             </div>
           )}
         </div>
@@ -912,7 +968,7 @@ function SourceOfSalesDashboardPanel({
               {dashboard.availablePeriods.length === 0 ? (
                 <option value="">No validated month</option>
               ) : dashboard.availablePeriods.map((period) => (
-                <option key={period} value={period}>{period}</option>
+                <option key={period} value={period}>{periodShortLabel(period)}</option>
               ))}
             </SearchableSelect>
             <Button className="gap-2" disabled={refreshing} onClick={onRefresh} variant="secondary">
@@ -926,7 +982,7 @@ function SourceOfSalesDashboardPanel({
       >
         <div className="space-y-5 p-4 md:p-5">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Metric label="Period" value={dashboard.period ?? "No validated data"} />
+            <Metric label="Period" value={dashboard.period ? periodShortLabel(dashboard.period) : "No validated data"} />
             <Metric label="Validated Sheets" value={formatNumber(dashboard.sheetCount)} />
             <Metric label="Total Qty" value={numberWithDecimals(dashboard.totals.totalQty)} />
             <Metric label="Total B. Qty" value={numberWithDecimals(dashboard.totals.totalBonusQty)} />
@@ -1010,8 +1066,8 @@ function UploadStatusPanel({
           <p className="mt-0.5 text-sm font-semibold text-phx-ink">
             {periodOptions.length === 0
               ? "No uploads yet"
-              : `${validatedCount} of ${distributors.length} distributors validated`}
-            {selectedPeriod ? ` — ${selectedPeriod}` : ""}
+              : `${validatedCount} of ${distributors.length} files validated, from ${countDistributorCompanies(distributors.map((d) => d.code))} distributors`}
+            {selectedPeriod ? ` — ${periodShortLabel(selectedPeriod)}` : ""}
           </p>
         </div>
         {periodOptions.length > 0 ? (
@@ -1041,14 +1097,14 @@ function UploadStatusPanel({
                   )}
                   key={d.code}
                   onClick={() => { if (!done) onSelectDistributor(d.code); }}
-                  title={done ? `${d.name} validated for ${selectedPeriod}` : `Click to select ${d.name} for upload`}
+                  title={done ? `${d.name} validated for ${periodShortLabel(selectedPeriod)}` : `Click to select ${d.name} for upload`}
                   type="button"
                 >
                   {done
                     ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
                     : <Clock className="h-4 w-4 shrink-0 text-phx-ink-faint" />}
                   <div className="min-w-0">
-                    <p className={cn("truncate text-xs font-black", done ? "text-emerald-800" : "text-phx-ink")}>{d.name}</p>
+                    <p className={cn("min-w-0 break-words text-xs font-black", done ? "text-emerald-800" : "text-phx-ink")}>{d.name}</p>
                     <p className={cn("text-phx-xs font-semibold", done ? "text-emerald-600" : "text-phx-ink-soft")}>{d.code} · {done ? "Validated ✓" : "Pending"}</p>
                   </div>
                 </button>
@@ -1129,12 +1185,12 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
       if (payload.success && payload.data) {
         setDashboard(payload.data);
       } else {
-        setActionMessage({ type: "error", text: payload.error ?? "Failed to refresh Source of Sales dashboard." });
+        setActionMessage({ type: "error", text: replyMessage(payload, "Failed to refresh Source of Sales dashboard.") });
       }
     } catch (caught) {
       setActionMessage({
         type: "error",
-        text: caught instanceof Error ? caught.message : "Failed to refresh Source of Sales dashboard.",
+        text: readFailureMessage(caught, "Failed to refresh Source of Sales dashboard."),
       });
     } finally {
       setIsRefreshingDashboard(false);
@@ -1149,12 +1205,12 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
       if (payload.success) {
         setBatches(payload.data ?? []);
       } else {
-        setActionMessage({ type: "error", text: payload.error ?? "Failed to refresh uploaded sheets." });
+        setActionMessage({ type: "error", text: replyMessage(payload, "Failed to refresh uploaded sheets.") });
       }
     } catch (caught) {
       setActionMessage({
         type: "error",
-        text: caught instanceof Error ? caught.message : "Failed to refresh uploaded sheets.",
+        text: readFailureMessage(caught, "Failed to refresh uploaded sheets."),
       });
     } finally {
       setIsRefreshingBatches(false);
@@ -1163,7 +1219,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
 
   async function handleDeleteBatch(batchId: string) {
     const target = batches.find((batch) => batch.batchId === batchId);
-    if (!window.confirm(`Delete uploaded sheet${target ? ` "${target.fileName}"` : ""}?`)) return;
+    if (!(await askConfirm(`Delete uploaded sheet${target ? ` "${target.fileName}"` : ""}?`, { title: "Delete sheet", confirmLabel: "Delete", tone: "danger" }))) return;
 
     setDeleteLoadingId(batchId);
     setActionMessage(null);
@@ -1176,10 +1232,10 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
         if (result?.batchId === batchId) setResult(null);
         await reloadDashboard(dashboard?.period);
       } else {
-        setActionMessage({ type: "error", text: payload.error ?? "Delete failed." });
+        setActionMessage({ type: "error", text: replyMessage(payload, "Delete failed.") });
       }
     } catch (caught) {
-      setActionMessage({ type: "error", text: caught instanceof Error ? caught.message : "Delete failed." });
+      setActionMessage({ type: "error", text: saveFailureMessage(caught, "Delete failed.") });
     } finally {
       setDeleteLoadingId(null);
     }
@@ -1227,12 +1283,12 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
       if (best && confidence === "high" && distributors.some((d) => d.code === best.distributorCode)) {
         if (best.distributorCode !== selectedDistributorCode) {
           setSelectedDistributorCode(best.distributorCode);
-          setDetection({ text: `Auto-selected ${best.distributorName} (${best.distributorCode}) from the file's columns.`, tone: "good" });
+          setDetection({ text: `Auto-selected ${distributorFileLabel(best.distributorCode, best.distributorName)} (${best.distributorCode}) from the file's columns.`, tone: "good" });
         } else {
-          setDetection({ text: `Confirmed ${best.distributorName} (${best.distributorCode}) from the file's columns.`, tone: "good" });
+          setDetection({ text: `Confirmed ${distributorFileLabel(best.distributorCode, best.distributorName)} (${best.distributorCode}) from the file's columns.`, tone: "good" });
         }
       } else if (matches.length > 1) {
-        setDetection({ text: `Couldn't auto-detect — the columns match ${matches.length} distributors. Please confirm the distributor above.`, tone: "info" });
+        setDetection({ text: `Couldn't auto-detect — the columns match ${matches.length} files. Please confirm the distributor above.`, tone: "info" });
       }
       // confidence "none" → stay silent (unrecognized layout; the user picks manually).
     } catch {
@@ -1307,10 +1363,10 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
       setResult(data);
       setPendingStoragePath(storagePath);
       if (!payload.success && !data) {
-        setError(payload.error ?? "Preview failed.");
+        setError(replyMessage(payload, "Preview failed."));
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Preview failed.");
+      setError(readFailureMessage(caught, "Preview failed."));
     } finally {
       setIsValidating(false);
     }
@@ -1356,7 +1412,7 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
         await reloadBatches();
         await reloadDashboard(data.period ?? null);
         const periodLabel = data.period ?? "an undated period (check the sheet's dates)";
-        const distributorLabel = data.distributor?.name ?? selectedDistributorCode;
+        const distributorLabel = distributorFileLabel(data.distributor?.code ?? selectedDistributorCode, data.distributor?.name);
         setActionMessage({
           type: "success",
           text: `Saved ${formatNumber(data.rowCount)} rows — ${formatCurrency(data.totals.totalValue)} for ${periodLabel} (${distributorLabel}). Dashboard updated.`,
@@ -1364,10 +1420,10 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
         setActiveTab("dashboard");
       } else {
         if (data) setResult(data);
-        setError(payload.error ?? "Import failed.");
+        setError(replyMessage(payload, "Import failed."));
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Import failed.");
+      setError(saveFailureMessage(caught, "Import failed."));
     } finally {
       setIsCommitting(false);
     }
@@ -1411,25 +1467,25 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
               </div>
             </div>
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-              <Link href="/sales">
-                <Button className="gap-2 rounded-xl bg-[#0B0B0B] font-black text-white shadow-[0_12px_26px_rgba(15,23,42,0.18)] transition hover:bg-phx-accent">
+              <Button asChild className="gap-2 rounded-xl bg-[#0B0B0B] font-black text-white shadow-[0_12px_26px_rgba(15,23,42,0.18)] transition hover:bg-phx-accent">
+                <Link href="/sales">
                   <Table2 className="h-4 w-4" />
                   Dashboard
-                </Button>
-              </Link>
-              <Link href="/sales/import?tab=approvals">
-                <Button className="gap-2" variant="secondary">
+                </Link>
+              </Button>
+              <Button asChild className="gap-2" variant="secondary">
+                <Link href="/sales/import?tab=approvals">
                   <Package className="h-4 w-4" />
                   Old Queue
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </div>
           </div>
           <div className="relative mt-5 flex flex-wrap gap-2 border-t border-phx-line pt-4">
-            <AdminInsightChip>Distributors: {formatNumber(distributors.length)}</AdminInsightChip>
+            <AdminInsightChip>Distributors: {formatNumber(countDistributorCompanies(distributors.map((d) => d.code)))}</AdminInsightChip>
             <AdminInsightChip>Uploaded sheets: {formatNumber(batches.length)}</AdminInsightChip>
             <AdminInsightChip>Products: {formatNumber(productsCount)}</AdminInsightChip>
-            <AdminInsightChip>Dashboard month: {dashboard?.period ?? "No validated data"}</AdminInsightChip>
+            <AdminInsightChip>Dashboard month: {dashboard?.period ? periodShortLabel(dashboard.period) : "No validated data"}</AdminInsightChip>
             {selectedDistributor ? <AdminInsightChip tone="orange">{selectedDistributor.name} / {selectedDistributor.code}</AdminInsightChip> : null}
             <AdminInsightChip tone="slate">New source tables</AdminInsightChip>
           </div>
@@ -1627,12 +1683,12 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
                       <span className="flex min-w-0 items-center gap-3">
                         <span className={cn(
                           "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border shadow-[0_8px_20px_rgba(249,115,22,0.10)]",
-                          selectedFile ? "border-emerald-200 bg-emerald-50 text-emerald-600" : "border-[#FED7AA] bg-phx-accent-soft text-phx-accent",
+                          selectedFile ? "border-emerald-200 bg-emerald-50 text-emerald-600" : "border-[#FED7AA] bg-phx-accent-soft text-phx-accent-press",
                         )}>
                           {selectedFile ? <CheckCircle2 className="h-5 w-5" /> : <FileSpreadsheet className="h-5 w-5" />}
                         </span>
                         <span className="min-w-0">
-                          <span className="block truncate text-sm font-semibold text-phx-ink">
+                          <span className="block min-w-0 break-words text-sm font-semibold text-phx-ink">
                             {selectedFile?.name ?? "Choose monthly distributor sheet"}
                           </span>
                           <span className="mt-1 block text-xs leading-5 text-phx-ink-soft">
@@ -1706,13 +1762,13 @@ export function SalesImportWorkspace({ distributors, initialBatches, initialDash
                   </p>
                 ) : (
                   <Button
-                    className="h-11 gap-2 bg-phx-accent font-black text-white shadow-[0_8px_20px_rgba(249,115,22,0.25)] transition hover:bg-phx-accent-hover"
+                    className="h-11 gap-2 bg-orange-600 font-black text-white shadow-[0_8px_20px_rgba(249,115,22,0.25)] transition hover:bg-orange-700"
                     disabled={isCommitting}
                     onClick={() => void handleConfirmImport()}
                     type="button"
                   >
                     {isCommitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
-                    Confirm &amp; Upload
+                    Confirm and upload
                   </Button>
                 )}
               </div>

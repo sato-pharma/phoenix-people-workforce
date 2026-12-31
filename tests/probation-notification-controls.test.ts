@@ -54,16 +54,16 @@ export function runProbationNotificationControlsTests() {
   // ── MOD-4: pre-send correctness audit ───────────────────────────────────────────
   const base = (over: Partial<NotificationEmailInput> = {}): NotificationEmailInput => ({
     notificationType: "probation",
-    subject: "Probation feedback needed — Momen Abdelhady",
-    summary: "A Double-Visit day was completed with Momen Abdelhady.",
-    title: "Probation feedback needed — Momen Abdelhady",
+    subject: "Probation feedback needed — Mustafa Abdelhalim",
+    summary: "A Double-Visit day was completed with Mustafa Abdelhalim.",
+    title: "Probation feedback needed — Mustafa Abdelhalim",
     employeeHrId: "AI-0002",
     metrics: [
-      { label: "Employee", value: "Momen Abdelhady" },
+      { label: "Employee", value: "Mustafa Abdelhalim" },
       { label: "Visit date", value: "2026-06-23" },
       { label: "Status", value: "Feedback needed" },
     ],
-    templateContext: { employeeName: "Momen Abdelhady", line: "Pedia" },
+    templateContext: { employeeName: "Mustafa Abdelhalim", line: "Pedia" },
     ...over,
   });
 
@@ -76,7 +76,7 @@ export function runProbationNotificationControlsTests() {
     auditProbationOutboundEmail(base({ metrics: [{ label: "Employee", value: "{{employeeName}}" }] })).ok,
     false, "unresolved token in a metric value is blocked");
   assert.equal(
-    auditProbationOutboundEmail(base({ templateContext: { employeeName: "Momen", digestTable: "{{digestTable}}" } })).ok,
+    auditProbationOutboundEmail(base({ templateContext: { employeeName: "Mustafa", digestTable: "{{digestTable}}" } })).ok,
     false, "unresolved token in a template-context value is blocked");
 
   // A blank subject AND title is a fail.

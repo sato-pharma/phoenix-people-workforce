@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { useDismissOnOutsideInteraction } from "@/hooks/use-dismiss-on-outside-interaction";
 import { usePersonalMailboxAlerts } from "@/hooks/use-personal-mailbox-alerts";
 import { useRepositionOnViewportChange } from "@/hooks/use-reposition-on-viewport-change";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * The topbar envelope: its button, its unread count, and the state behind the messages panel. The
@@ -178,7 +179,7 @@ export function InternalMessagesMenu({
       setUnreadCount(payload.unreadCount ?? 0);
       if (options?.markRead) void markInboxRead(payload.messages ?? []);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Messages failed to load.");
+      setError(readFailureMessage(loadError, "Messages failed to load."));
     } finally {
       setLoading(false);
     }
@@ -268,7 +269,7 @@ export function InternalMessagesMenu({
       setSuccess("Message sent internally. Email delivery was attempted when configured.");
       await loadMessages();
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "Message send failed.");
+      setError(saveFailureMessage(sendError, "Message send failed."));
     } finally {
       setSending(false);
     }
@@ -329,7 +330,7 @@ export function InternalMessagesMenu({
       >
         <Mail className="h-[18px] w-[18px]" />
         {badgeLabel ? (
-          <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded bg-phx-accent px-1 text-phx-3xs font-black text-white">
+          <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded bg-orange-600 px-1 text-phx-3xs font-black text-white">
             {badgeLabel}
           </span>
         ) : null}

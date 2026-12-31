@@ -144,12 +144,24 @@ function refusalTests() {
     assert.ok(newErrorAlertRefusal({ appEnv, message: "boom" }), `APP_ENV=${String(appEnv)} sends nothing`);
   }
   assert.equal(newErrorAlertRefusal({ appEnv: "production", message: "   " }), "no message");
-  for (const message of ["Load failed", "Failed to fetch", "Error in input stream", "network error", CROSS_ORIGIN_MASKED_DISPLAY]) {
+  for (const message of ["Load failed", "Failed to fetch", "Failed to fetch (phoenix-hr.satopharma.com)", "Error in input stream", "network error", CROSS_ORIGIN_MASKED_DISPLAY]) {
     assert.equal(isBrowserNoiseMessage(message), true, `${message} is the browser talking, not Phoenix`);
     assert.equal(newErrorAlertRefusal({ appEnv: "production", message }), "browser noise");
   }
   assert.equal(isBrowserNoiseMessage("Connection closed."), false, "'Connection closed.' was once a REAL Supabase failure and must stay visible");
   assert.equal(isBrowserNoiseMessage("Failed to fetch the incentive table"), false, "the match is exact, never a substring");
+  // Newer Chrome names the host after its words (11 Nov 2026, one row on a marketing request). A host only: words of ours stay an error.
+  assert.equal(isBrowserNetworkFailureMessage("Failed to fetch (localhost:3000)"), true, "a local copy's host is a host");
+  for (const ours of [
+    "Failed to fetch (incentives)",
+    "Failed to fetch (visit list)",
+    "Failed to fetch visits (phoenix-hr.satopharma.com)",
+    "Failed to fetch (phoenix-hr.satopharma.com) while saving",
+    "Connection closed. (phoenix-hr.satopharma.com)",
+  ]) {
+    assert.equal(isBrowserNoiseMessage(ours), false, `"${ours}" is not the browser talking and stays an error`);
+    assert.equal(newErrorAlertRefusal({ appEnv: "production", message: ours }), null, `"${ours}" still sends`);
+  }
   // Safari's words when iOS kills its storage process under the OneSignal SDK's IndexedDB (19 Dec 2026, Visits).
   const safariStorageLost = "Connection to Indexed Database server lost. Refresh the page to try again";
   assert.equal(isBrowserNoiseMessage(safariStorageLost), true, "Safari losing its storage process is the browser talking");

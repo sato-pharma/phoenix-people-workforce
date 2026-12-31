@@ -29,7 +29,7 @@ function line(overrides: Partial<DeductionsPortalLine> = {}): DeductionsPortalLi
     decisionId: "dec-1",
     employeeCode: "B-76",
     employeeHrIdCompact: "b76",
-    employeeName: "Salim Salim Abdo Ibrahim Gomaa",
+    employeeName: "Sadek Sadek Abdelghafar Ismaiel Gamal",
     monthKey: "2026-09",
     sourceModule: "DEDUCTIONS_MODULE",
     deductionType: "crm",
@@ -79,7 +79,7 @@ const approved: DisputeDecisionRow = {
   decided_at: "2026-10-06T01:00:00.000Z",
 };
 
-const names = new Map([["b-10", "Omar Gawish"]]);
+const names = new Map([["b-10", "Omayma Gaweesh"]]);
 const nameFor = (hrId: string | null | undefined) => names.get(String(hrId ?? "").toLowerCase()) ?? null;
 
 export function runDeductionsDisputeBasisTests() {
@@ -110,8 +110,8 @@ export function runDeductionsDisputeBasisTests() {
       "empty lists (no holidays, no suspect days) add no row",
     );
     assert.equal(basis.decision?.status, "Approved for Payroll");
-    assert.equal(basis.decision?.decidedByName, "Omar Gawish", "the decider is a NAME, never an HR id");
-    assert.equal(basis.pushedByName, "Omar Gawish");
+    assert.equal(basis.decision?.decidedByName, "Omayma Gaweesh", "the decider is a NAME, never an HR id");
+    assert.equal(basis.pushedByName, "Omayma Gaweesh");
     assert.equal(basis.decision?.appliedDates, null, "null = HR never narrowed the days");
   }
 
@@ -145,7 +145,7 @@ export function runDeductionsDisputeBasisTests() {
     const basis = buildDisputeBasis({
       candidate,
       decision: { ...approved, candidate_id: "cand-2" },
-      line: line({ appliedAmount: 466.67, employeeName: "Mohamed Khaled Abdullah Ahmed" }),
+      line: line({ appliedAmount: 466.67, employeeName: "Merna Kareem Aisha Abdelnaser" }),
       lineExtra: null,
       nameFor,
     });
@@ -159,6 +159,32 @@ export function runDeductionsDisputeBasisTests() {
     assert.match(facts.get("Vacation and work on the same day") ?? "", /^Yes/);
     assert.equal(basis.ratePerUnit, 466.67);
     assert.equal(basis.pushedByName, null, "no push row = no pusher named");
+  }
+
+  // 2b. A leave request approved with unpaid days: the panel gives that request's own reason, never "used more
+  //     days than the balance allowed" for a day that was unpaid because it was sent after 11:00.
+  {
+    const basis = buildDisputeBasis({
+      candidate: {
+        id: "cand-2b",
+        category: "unpaid_vacation",
+        source_system: "vacation_balance",
+        unit: "days",
+        raw_value: "1.00",
+        estimated_amount: "1000.00",
+        calculation_status: "calculated",
+        severity: "Medium",
+        reason: "Approved emergency vacation is unpaid because it was sent after 11:00 AM on the day itself",
+        evidence: { requestEndDate: "2026-12-31", requestStartDate: "2026-12-31", unpaidReason: "late_emergency", vacationType: "emergency" },
+        dates: ["2026-12-31"],
+      },
+      decision: { ...approved, candidate_id: "cand-2b" },
+      line: line({ appliedAmount: 1000 }),
+      lineExtra: null,
+      nameFor,
+    });
+    assert.doesNotMatch(`${basis.detectedBy} ${basis.explanation}`, /balance|entitlement/i);
+    assert.equal(basis.facts.find((fact) => fact.label === "Why the days are unpaid")?.value, "Leave for the same day, sent after 11:00 AM");
   }
 
   // 3. A fingerprint day: the absences the reader needs to SEE are written out ("None on record"),

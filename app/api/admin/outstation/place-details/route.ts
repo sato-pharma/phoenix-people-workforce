@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { assertOutstationAdminAccess } from "@/lib/outstation/admin-access";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { readOutsideJson } from "@/lib/http/outside-reply";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,7 +68,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const result = (await response.json()) as {
+    const result = (await readOutsideJson(response, "Google Maps")) as {
       addressComponents?: Array<{
         longText?: string;
         shortText?: string;

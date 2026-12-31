@@ -6,7 +6,7 @@
 // the remark); and the recurring gaps (Average or Poor on at least two of the last three), which are
 // the ones that "may require a specific development plan or training intervention". Across the team,
 // the gaps are grouped under her three addressees: Marketing, the Sales Manager, and selling skills
-// with Dr. Salma.
+// with the Training Manager.
 
 import {
   CALL_REMARKS,

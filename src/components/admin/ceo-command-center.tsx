@@ -23,8 +23,7 @@ import {
 import { AdminHeroFrame } from "@/components/admin/admin-design-system";
 import { CeoHeroIdentity } from "@/components/admin/ceo-hero-identity";
 import { CeoTopMoversTable } from "@/components/admin/ceo-top-movers-table";
-import { PushOptInNudge } from "@/components/notifications/push-opt-in-nudge";
-import { TelegramHomeCard } from "@/components/notifications/telegram-home-card";
+import { HomeNoticeCards } from "@/components/notifications/home-notice-cards";
 import type { AccessContext } from "@/lib/auth/permissions";
 import type {
   CeoAttentionTone,
@@ -33,6 +32,17 @@ import type {
 import { sosPeriodDisplayLabel } from "@/lib/ceo/command-center";
 import type { UncomputedRate } from "@/lib/platform/metrics";
 import { cn } from "@/lib/utils";
+import { periodProseLabel } from "@/lib/sales/periods";
+import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
+
+/**
+ * "11/2026" read as "November 2026". Only here: the payroll reconciliation check parses the stored label
+ * (src/lib/reconciliation/checks/payroll.ts), so the label itself keeps its shape.
+ */
+function payrollMonthWords(label: string): string {
+  const match = /^(\d{1,2})\/(\d{4})$/.exec(label);
+  return match ? periodProseLabel(`${match[2]}-${match[1].padStart(2, "0")}`) : label;
+}
 
 /**
  * The identity band's data. Back, and it is the ORIGINAL band, not the thin strip.
@@ -121,7 +131,7 @@ export function MetricTile({
         {label}
       </div>
       <p className={`mt-4 text-3xl font-black leading-none ${toneClass}`}>{value}</p>
-      <p className="mt-2 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">{sub}</p>
+      <p className="mt-2 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">{sub}</p>
     </div>
   );
 }
@@ -378,7 +388,7 @@ function PerfCard({
       </div>
       <div className="border-b border-slate-100 px-4 py-4">
         <p className="text-[32px] font-black leading-none tracking-tight text-slate-900">{headline}</p>
-        <p className="mt-1 text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-400">{headlineSub}</p>
+        <p className="mt-1 text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-500">{headlineSub}</p>
       </div>
       <div className="flex-1 px-4 py-4">{children}</div>
     </div>
@@ -410,7 +420,7 @@ export function QuickLinkCard({
       <div className="flex flex-1 flex-col items-start justify-between gap-6 px-4 py-5">
         <div>
           <p className="text-[28px] font-black leading-none tracking-tight text-slate-900">Open →</p>
-          <p className="mt-2 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">{headline}</p>
+          <p className="mt-2 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">{headline}</p>
         </div>
         <div className="border border-slate-200 px-3 py-2 text-xs text-slate-500 group-hover:border-orange-300 group-hover:text-orange-700">
           {sub}
@@ -473,7 +483,7 @@ export function CeoCommandCenter({
 }) {
   const { attention, approvals, dataUnavailable, headcount, health, payroll, publishedSales, sos } = data;
   // The sales card's month: the PUBLISHED Monthly Closing (owner, 27 Nov 2026), named as one.
-  const publishedLabel = publishedSales ? `${publishedSales.period} closing` : null;
+  const publishedLabel = publishedSales ? `${periodProseLabel(publishedSales.period)} closing` : null;
   const publishedTopLines = (publishedSales?.byLine ?? []).slice(0, 5).map((line) => ({ label: line.name, value: line.value }));
   const publishedTopRegions = (publishedSales?.byRegion ?? []).slice(0, 5).map((region) => ({ label: region.name, value: region.value }));
   // Name the month AND say what it is, everywhere the month appears. This card shows the last
@@ -492,11 +502,7 @@ export function CeoCommandCenter({
     ? attention.filter((item) => SFE_ATTENTION_KEYS.has(item.key))
     : attention;
   const visibleDataUnavailable = dataUnavailable.filter((source) => !isSfe || isSfeDataSource(source));
-  const generatedLabel = new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Africa/Cairo",
-  }).format(new Date(data.generatedAt));
+  const generatedLabel = cairoDateTime12h(data.generatedAt);
 
   const dataAvailable = visibleDataUnavailable.length === 0;
   /**
@@ -585,8 +591,7 @@ export function CeoCommandCenter({
           (CEO, SFE, admin) including /admin, which passes `welcome={null}` and draws its own
           identity strip one level up in SystemAdminOverview. One nudge here reaches all three
           admin-shell home surfaces this component serves. */}
-      <PushOptInNudge />
-      <TelegramHomeCard />
+      <HomeNoticeCards />
 
       <DataUnavailableNotice
         owner={variant === "sfe" ? "SFE" : variant === "admin" ? "system" : "CEO"}
@@ -677,7 +682,7 @@ export function CeoCommandCenter({
             icon={<BarChart3 className="h-3.5 w-3.5" />}
             label="Lines"
             value={workforceWasRead ? n(headcount.uniqueLines) : "—"}
-            sub="Lookup-backed count"
+            sub="Lines with an active employee"
           />}
           {/* NOT the region count: regions cannot be filtered to his lines (see
               applySfeSalesLineScope), so that tile would read a flat "0" and assert nobody is
@@ -698,7 +703,7 @@ export function CeoCommandCenter({
             icon={<Wallet className="h-3.5 w-3.5" />}
             label="Net payroll"
             value={egp(payroll.net)}
-            sub={payroll.batchLabel}
+            sub={payrollMonthWords(payroll.batchLabel)}
             tone={payroll.available ? "slate" : "amber"}
           /> : null}
           {!isSfe ? <MetricTile
@@ -925,11 +930,12 @@ export function CeoCommandCenter({
         </div>
 
         {/* ── Company field-sales command — NSM-parity dashboards at company scope ── */}
-        {/* FIVE cards, so five columns - one full row, no blank cells. It said "six cards" and
+        {/* FIVE cards, so five columns, and the last row stretches when five do not fit: no blank
+            cells. It said "six cards" and
             split 3/4 until 2026-08-30, which was true until ruling 11 removed the Sales Analytics
             card and left the column counts behind: the CEO saw 4 + 1 with three empty cells
             (413px), the SFE Manager 3 + 2 with one. Count the cards below before changing this. */}
-        <div className="grid divide-x divide-slate-200 border-t border-slate-200 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="phx-tiles-5 [--tile-min:11rem] divide-x divide-slate-200 border-t border-slate-200">
           <QuickLinkCard
             title="Weekly Sales · Company"
             icon={<Activity className="h-3.5 w-3.5" />}
@@ -967,7 +973,7 @@ export function CeoCommandCenter({
             itself on 2026-09-17; its old addresses redirect.
           */}
           <QuickLinkCard
-            title="Double-Visit Intelligence"
+            title="Double-Visit Analytics"
             icon={<MapPinned className="h-3.5 w-3.5" />}
             headline="Coverage, AM/PM split, per-rep intensity"
             sub="Open Double-Visit Analytics"

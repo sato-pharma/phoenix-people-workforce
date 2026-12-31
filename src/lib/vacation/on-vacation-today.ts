@@ -38,6 +38,8 @@ const vacationRequestsTable = "v2_vacation_requests";
 export type OnVacationTodayRow = {
   /** "Full day", "AM only", "PM only" — never the stored key. */
   dayPartLabel: string;
+  /** The last day of the leave, as a day (YYYY-MM-DD). */
+  endDate: string;
   /** Where it is actioned: the seat's own Vacation Report, filtered to this request. */
   href: string;
   hrId: string;
@@ -105,6 +107,7 @@ export function buildOnVacationTodayRows(
       const endDate = cleanString(record.end_date);
       return {
         dayPartLabel: vacationDayPartLabel(cleanString(record.day_part)),
+        endDate: endDate || todayIso,
         href: `/hr/leave-management/vacation-report?requestId=${encodeURIComponent(id)}`,
         hrId,
         id,

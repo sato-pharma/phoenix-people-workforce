@@ -22,6 +22,7 @@ import { writeAuditLog } from "@/lib/admin/audit";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { normalizeHrIdForAccess } from "@/lib/hr-id";
 import type { CrmContactKind } from "@/lib/crm/contact-taxonomy";
+import { plural } from "@/lib/format/plural";
 
 export type DoctorCoverageGradeTier = "A" | "B" | "C";
 /** Scored kinds only — `unclassified` is never scored, by construction. */
@@ -33,7 +34,7 @@ export type DoctorCoverageNorms = Record<ScoredContactKind, Record<DoctorCoverag
  * Per-viewer line scope: canonical hr id → the line ids that viewer covers.
  *
  * A line-scoped role (PM / GPM / NSM) is normally bound to the single line on their employee
- * record. Ahmed Sharaf (B-155) manages brands across two lines, so the owner asked for him to see
+ * record. B-155 manages brands across two lines, so the owner asked for him to see
  * Pedia AND Anti Infective (2026-08-09). Editing his employee record would be the wrong fix — his
  * line really is Pedia, and that field feeds payroll and org structure — so the exception lives
  * here, scoped to this board alone.
@@ -309,7 +310,7 @@ export async function updateDoctorCoverageNorms(input: {
     oldValues: { lineOverrides: previous.lineOverrides, norms: previous.norms },
     summary:
       `Doctor Coverage settings updated (SP A/B/C = ${norms.sp.A}/${norms.sp.B}/${norms.sp.C}, ` +
-      `HCP A/B/C = ${norms.hcp.A}/${norms.hcp.B}/${norms.hcp.C}, ${overrideCount} line override(s))`,
+      `HCP A/B/C = ${norms.hcp.A}/${norms.hcp.B}/${norms.hcp.C}, ${overrideCount} line ${plural(overrideCount, "override")})`,
   });
 
   return { lineOverrides, norms, updatedAt, updatedBy: input.actorLoginId ?? null };

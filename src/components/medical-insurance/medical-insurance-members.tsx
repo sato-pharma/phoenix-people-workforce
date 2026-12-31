@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { phxFieldClassName, phxFieldGridTwoClassName, phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-detail";
 import { formatLeftDay } from "@/lib/employees/left-flag";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { MEDICAL_INSURANCE_CATEGORIES } from "@/lib/medical-insurance/cost";
 import { coveragePeriodWords, DECLINED_REASON, employeeRecordWords, MEMBER_TYPE_WORDS, splitRegister, type MedicalInsuranceMemberRow, type MedicalInsuranceView } from "@/lib/medical-insurance/view";
 import { cn } from "@/lib/utils";
@@ -57,7 +58,7 @@ export function MedicalInsuranceMembersTab({ canCreate, canEdit, canExport, view
     try {
       await downloadPosted("/api/medical-insurance/movement-file", { kind: "everyone" }, "Libano-Suisse-members-everyone-covered.xlsx");
     } catch (caught) {
-      setFileError(caught instanceof Error ? caught.message : "The file could not be built. Try again.");
+      setFileError(readFailureMessage(caught, "The file could not be built. Try again."));
     } finally {
       setFileBusy(false);
     }
@@ -65,6 +66,7 @@ export function MedicalInsuranceMembersTab({ canCreate, canEdit, canExport, view
 
   const principals = view.members.filter((row) => row.open && row.memberType === "employee").sort((a, b) => a.name.localeCompare(b.name));
   const { onCover } = splitRegister(view.members);
+  const excludedMemberIds = new Set(view.actions.flatMap((action) => (action.excludedBy && action.memberId ? [action.memberId] : [])));
   const visible = onCover.filter((member) => matchesMember(member, query));
 
   function toggle(id: string, mode: Mode) {
@@ -76,6 +78,7 @@ export function MedicalInsuranceMembersTab({ canCreate, canEdit, canExport, view
       <>
         <p className="break-words text-phx-xs font-bold text-phx-ink">{coveragePeriodWords(member.coverageStart, member.coverageEnd, formatLeftDay)}</p>
         {member.endReason ? <p className="break-words text-phx-xs font-semibold text-phx-ink-soft" dir="auto">{member.endReason}</p> : null}
+        {excludedMemberIds.has(member.id) ? <p className="break-words text-phx-xs font-black text-phx-danger">Excluded. Waiting under To remove for the deletion to be sent.</p> : null}
         {member.notes ? <p className="break-words text-phx-xs font-semibold text-phx-ink-faint" dir="auto">{member.notes}</p> : null}
       </>
     );
@@ -89,7 +92,7 @@ export function MedicalInsuranceMembersTab({ canCreate, canEdit, canExport, view
         {!(member.memberType === "employee" && member.hrId) ? (
           <button className={textLinkClassName} onClick={() => toggle(member.id, "family")} type="button">Move under an employee</button>
         ) : null}
-        {member.memberType === "employee" && member.hrId ? (
+        {member.memberType === "employee" && member.hrId && !excludedMemberIds.has(member.id) ? (
           <button className={textLinkClassName} onClick={() => toggle(member.id, "exclude")} type="button">Exclude</button>
         ) : null}
         <button className={textLinkClassName} onClick={() => toggle(member.id, "end")} type="button">End cover</button>
@@ -246,14 +249,14 @@ function MemberForm({ member, mode, onDone, principals }: { member: MedicalInsur
     return (
       <div className="space-y-3">
         <p className="break-words text-phx-xs font-semibold text-phx-ink-soft">
-          Medical insurance is optional. Excluding ends {member.name}&apos;s cover on the day it started, ends their spouse and children with them, and keeps them off the policy so the add list does not ask for them again. Put back on the Deletions tab, or the exceptions list, reverses it.
+          Medical insurance is optional. Excluding puts {member.name} under To remove, with their spouse and children, so the deletion can be sent to Libano-Suisse. Their cover ends when it is sent, and the add list does not ask for them again. Removing them from the exceptions list before that keeps them on.
         </p>
         <label className="block max-w-xl">
           <span className={phxLabelClassName}>Reason</span>
           <input className={phxFieldClassName} onChange={(event) => setDeclined(event.target.value)} value={declined} />
         </label>
         <SaveError error={error} />
-        <Button className="h-10" disabled={busy || !declined.trim()} onClick={() => void save(() => sendJson(url, "PATCH", { action: "end", coverageEnd: member.coverageStart, endReason: declined, keepOut: true }), onDone)}>Exclude from medical insurance</Button>
+        <Button className="h-10" disabled={busy || !declined.trim()} onClick={() => void save(() => sendJson("/api/medical-insurance/exceptions", "POST", { decision: "keep_out", hrId: member.hrId, reason: declined }), onDone)}>Exclude from medical insurance</Button>
       </div>
     );
   }

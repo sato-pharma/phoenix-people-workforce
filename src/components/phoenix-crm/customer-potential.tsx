@@ -5,7 +5,7 @@
  * 13 Dec 2026).
  *
  * The rep writes, once, how many prescriptions a month the customer writes for each product of his line, and
- * links at least two and up to four pharmacies within 1,500 m of one of the customer's clinics — picked from the ones the system
+ * links at least two and up to five pharmacies within 1,500 m of one of the customer's clinics — picked from the ones the system
  * knows, or added by hand with a code (or the direct-order mark) and the location read at the pharmacy. A
  * saved figure and a linked pharmacy are kept for good: only the System Administrator changes or removes them,
  * so the rep confirms before either is saved. A direct-order pharmacy needs only its name and location; one the
@@ -110,10 +110,10 @@ function SavedBox({ box, canAdminister, onChanged, props }: { box: PotentialBox;
             <CrmField htmlFor={`potential-admin-${box.family}`} label="Prescriptions a month">
               <input className={crmInputClassName} id={`potential-admin-${box.family}`} inputMode="numeric" onChange={(event) => setTyped(digits(event.target.value))} value={typed} />
             </CrmField>
-            <CrmButton busy={busy} disabled={typed === ""} onClick={() => void administer("set_potential")} variant="primary">
+            <CrmButton busy={busy} disabled={typed === ""} onClick={() => void administer("set_potential")} size="field" variant="primary">
               Save the change
             </CrmButton>
-            <CrmButton disabled={busy} onClick={() => setEditing(false)} variant="ghost">
+            <CrmButton disabled={busy} onClick={() => setEditing(false)} size="field" variant="ghost">
               Cancel
             </CrmButton>
           </div>

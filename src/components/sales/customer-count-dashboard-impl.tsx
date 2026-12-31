@@ -36,6 +36,8 @@ import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
 import { MultiSelectFilter, type MultiSelectFilterMode } from "@/components/ui/multi-select-filter";
 import { TableSearchInput } from "@/components/ui/sortable-table";
 import type { ExportColumn, ExportRow } from "@/lib/export/table-workbook";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import {
   breakdown,
   DIMENSION_LABELS,
@@ -92,7 +94,7 @@ function chosen(choice: Choice, codes: string[]): number[] | undefined {
 }
 
 function Change({ value }: { value: number | null }) {
-  if (value == null) return <span className="text-slate-300">—</span>;
+  if (value == null) return <span className="text-slate-400">—</span>;
   if (value === 0)
     return (
       <span className="inline-flex items-center gap-0.5 font-black tabular-nums text-slate-500">
@@ -340,14 +342,14 @@ export function CustomerCountDashboard({ endpoint }: { endpoint: string }) {
     fetch(`${endpoint}${search ? `?${search}` : ""}`, { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
         const body = (await response.json().catch(() => null)) as { success?: boolean; data?: CustomerCountPayload; error?: string } | null;
-        if (!response.ok || !body?.success || !body.data) throw new Error(body?.error || "The customer count could not be read.");
+        if (!response.ok || !body?.success || !body.data) throw new Error(replyMessage(body, "The customer count could not be read."));
         setPayload(body.data);
         setError(null);
         setSettledKey(requestKey);
       })
       .catch((caught: unknown) => {
         if ((caught as { name?: string })?.name === "AbortError") return;
-        setError(caught instanceof Error ? caught.message : "The customer count could not be read.");
+        setError(readFailureMessage(caught, "The customer count could not be read."));
         setSettledKey(requestKey);
       });
     return () => controller.abort();
@@ -622,7 +624,7 @@ export function CustomerCountDashboard({ endpoint }: { endpoint: string }) {
               {trendData.map((point, index) => (
                 <div key={point.month} className="text-center">
                   <p className={`text-sm font-black tabular-nums ${index === trendData.length - 1 ? "text-slate-900" : "text-slate-500"}`}>{point.depth.toFixed(2)}</p>
-                  <p className="text-phx-xs font-semibold text-slate-400">products each</p>
+                  <p className="text-phx-xs font-semibold text-slate-500">products each</p>
                 </div>
               ))}
             </div>
@@ -664,7 +666,7 @@ export function CustomerCountDashboard({ endpoint }: { endpoint: string }) {
                       <p className="text-sm">
                         <Change value={point.net} />
                       </p>
-                      <p className="text-phx-xs font-semibold text-slate-400">net</p>
+                      <p className="text-phx-xs font-semibold text-slate-500">net</p>
                     </div>
                   ))}
                 </div>
@@ -772,7 +774,7 @@ export function CustomerCountDashboard({ endpoint }: { endpoint: string }) {
                 const latest = row.perMonth.at(-1) ?? 0;
                 return (
                   <tr key={row.key} className="transition-colors even:bg-slate-50/70 hover:bg-orange-50">
-                    <td className="px-2 py-2 text-center font-black tabular-nums text-slate-400">{String(rowIndex + 1).padStart(2, "0")}</td>
+                    <td className="px-2 py-2 text-center font-black tabular-nums text-slate-500">{String(rowIndex + 1).padStart(2, "0")}</td>
                     <td className="px-2.5 py-2">
                       <p className="break-words font-black text-slate-900">{row.label}</p>
                       {/* The row's size against the biggest row this month. */}
@@ -820,7 +822,7 @@ export function CustomerCountDashboard({ endpoint }: { endpoint: string }) {
                 <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-orange-600" />
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-phx-xs font-black tabular-nums text-slate-400">{String(rowIndex + 1).padStart(2, "0")}</p>
+                    <p className="text-phx-xs font-black tabular-nums text-slate-500">{String(rowIndex + 1).padStart(2, "0")}</p>
                     <p className="break-words text-sm font-black text-slate-900">{row.label}</p>
                     {row.parent ? <p className="text-xs font-semibold text-slate-500">{row.parent}</p> : null}
                   </div>

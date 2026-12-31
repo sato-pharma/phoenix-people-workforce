@@ -12,8 +12,7 @@ import { applyVisitFilter, buildParticipantCrmIdOrFilter, type VisitFilterableQu
  *
  * THREE columns since 2026-10-07, not two: the visits door carries a SECOND partner slot, because a
  * chain visit's other person — the senior above the manager, or the product manager who came with him
- * — was being dropped entirely. On production that is Hany Saad Omar's 4 October rows and Rasha Sabry
- * Khalifa's 6, every one of them in slot 2 and invisible while this filter asked two columns.
+ * — was being dropped entirely. On production that is PD-0001's 4 October rows and A-8's 6, every one of them in slot 2 and invisible while this filter asked two columns.
  */
 
 type Call = [method: string, ...args: unknown[]];

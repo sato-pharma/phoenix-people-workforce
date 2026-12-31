@@ -444,9 +444,10 @@ export async function adminDisableTelegram(access: AccessContext, userId: string
     })
     .eq("user_id", userId);
   if (error) throw error;
-  await supabase
+  const { error: preferenceError } = await supabase
     .from("notification_preferences")
     .upsert({ telegram_enabled: false, updated_at: now, user_id: userId }, { onConflict: "user_id" });
+  if (preferenceError) throw preferenceError;
   await writeAuditLog({
     actorLoginId: actor(access),
     entityId: userId,
@@ -469,9 +470,10 @@ export async function adminDisconnectTelegram(access: AccessContext, userId: str
     })
     .eq("user_id", userId);
   if (error) throw error;
-  await supabase
+  const { error: preferenceError } = await supabase
     .from("notification_preferences")
     .upsert({ telegram_enabled: false, updated_at: now, user_id: userId }, { onConflict: "user_id" });
+  if (preferenceError) throw preferenceError;
   await writeAuditLog({
     actorLoginId: actor(access),
     entityId: userId,

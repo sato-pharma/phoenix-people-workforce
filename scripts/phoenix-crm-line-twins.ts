@@ -8,6 +8,8 @@
  *      one point: the better-evidenced one (moved > shared place > trusted > photo > pin).
  *   2. SHARE — a row still waiting on one line whose twin is validated on another is validated with the
  *      twin's places (`phoenix_crm_share_line_validation`).
+ *   3. CLINICS — a validated row standing on its twin's door takes the clinics the twin has and it lacks
+ *      (`phoenix_crm_copy_line_clinics`).
  * Account: docs/phoenix-crm-line-twins.md.
  *
  * DRY RUN IS THE DEFAULT: it plans both and writes nothing. --apply carries them out (a bulk production
@@ -67,6 +69,11 @@ for (const skip of pass.plan.skipped.slice(0, SAMPLE)) {
   console.log(`  ${skip.name} · ${lineOf(skip.seatId)} · ${areaOf(skip.seatId)} — ${LINE_TWIN_SKIP_TEXT[skip.reason as LineTwinSkipReason]}`);
 }
 
+console.log(`\nSecond clinics copied (${pass.clinics.length}), the first ${Math.min(SAMPLE, pass.clinics.length)}:`);
+for (const copy of pass.clinics.slice(0, SAMPLE)) {
+  console.log(`  ${copy.name} · ${lineOf(copy.seatId)} · ${areaOf(copy.seatId)} — ${copy.sourcePlaceIds.length} clinic(s)`);
+}
+
 if (!apply) {
   console.log("\nDry run — nothing written. Add --apply to carry it out.");
 } else {
@@ -74,4 +81,5 @@ if (!apply) {
   console.log(
     `Shares: ${pass.shared?.validated ?? 0} validated, ${pass.shared?.failed ?? 0} failed, skipped at the door: ${JSON.stringify(pass.shared?.skipped ?? {})}.`,
   );
+  console.log(`Clinics: ${pass.copied?.copied ?? 0} copied, ${pass.copied?.failed ?? 0} failed, skipped at the door: ${JSON.stringify(pass.copied?.skipped ?? {})}.`);
 }

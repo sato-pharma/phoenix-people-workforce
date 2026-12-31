@@ -55,6 +55,11 @@ export const SOURCE_QUIET_PERIODS: readonly SourceQuietPeriod[] = [
     periods: ["2026-09"],
     reason: 'owner, 2026-10-09: "ebda and mec are not comming this month" — mec, the separate distributor',
   },
+  {
+    code: "SF-T",
+    periods: ["2026-08"],
+    reason: 'owner, 2026-12-24, asked whether Sofico Tender sent an August sheet: "No, nothing in August"',
+  },
 ];
 
 /** The declaration covering this source in this period, or null. Codes are compared folded. */

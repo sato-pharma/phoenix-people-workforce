@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 
 function hiringDocumentsPageError(error: unknown) {
   if (isHiringDocumentsSchemaMissing(error)) {
-    return "Hiring documents schema is not ready. Run the Supabase migration for hiring documents.";
+    return "This page is not set up yet. Tell the system administrator.";
   }
   return hiringDocumentsErrorMessage(error);
 }

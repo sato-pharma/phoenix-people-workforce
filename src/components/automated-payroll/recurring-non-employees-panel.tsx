@@ -13,9 +13,12 @@ import type {
 } from "@/lib/automated-payroll/types";
 import { cn } from "@/lib/utils";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 import { formatPayrollMoney } from "./format";
 import { WrappingTextField } from "./wrapping-text-field";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type Props = {
   /** Refreshed after a change so the caller can offer a re-sync. Must be referentially stable. */
@@ -81,7 +84,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to load the standing roster.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load the standing roster."));
       const loaded = data.rows as RecurringNonEmployeeRow[];
       setRows(loaded);
       setEdits(
@@ -101,7 +104,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
         ),
       );
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Failed to load the standing roster.");
+      setError(readFailureMessage(loadError, "Failed to load the standing roster."));
     } finally {
       setLoading(false);
     }
@@ -139,10 +142,10 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to save.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to save."));
       await afterWrite();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Failed to save.");
+      setError(saveFailureMessage(saveError, "Failed to save."));
     } finally {
       setBusyId(null);
     }
@@ -156,10 +159,10 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to remove.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to remove."));
       await afterWrite();
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "Failed to remove.");
+      setError(saveFailureMessage(deleteError, "Failed to remove."));
     } finally {
       setBusyId(null);
     }
@@ -232,11 +235,11 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to add.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to add."));
       setNewRows((prev) => prev.filter((row) => row.tempId !== tempId));
       await afterWrite();
     } catch (addError) {
-      setError(addError instanceof Error ? addError.message : "Failed to add.");
+      setError(saveFailureMessage(addError, "Failed to add."));
     } finally {
       setBusyId(null);
     }
@@ -246,7 +249,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
   const monthlyTotal = activeRows.reduce((sum, row) => sum + row.totalSalary, 0);
 
   if (loading) {
-    return <div className="p-6 text-sm text-slate-500">Loading the standing roster…</div>;
+    return <LoadingLine className="p-6 text-sm text-slate-500">Loading the standing roster…</LoadingLine>;
   }
 
   return (
@@ -464,7 +467,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
           </tbody>
         </table>
         {rows.length === 0 && newRows.length === 0 ? (
-          <p className="border-t border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
+          <p className="border-t border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
             Nobody on the standing list yet — anyone added here joins every future month automatically.
           </p>
         ) : null}
@@ -497,14 +500,14 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
               {pendingDeleteId === row.id ? <div className="mb-2">{deletePrompt(row)}</div> : null}
               <div className="flex flex-col gap-2">
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (EN)</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (EN)</span>
                   <WrappingTextField
                     value={draft.fullNameEn}
                     onChange={(event) => setEditField(row.id, "fullNameEn", event.target.value)}
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (AR)</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (AR)</span>
                   <WrappingTextField
                     value={draft.fullNameAr}
                     dir="rtl"
@@ -512,21 +515,21 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Name</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Name</span>
                   <WrappingTextField
                     value={draft.bankName ?? ""}
                     onChange={(event) => setEditField(row.id, "bankName", event.target.value)}
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Account</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Account</span>
                   <WrappingTextField
                     value={draft.bankAccount ?? ""}
                     onChange={(event) => setEditField(row.id, "bankAccount", event.target.value)}
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Total Salary</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Total Salary</span>
                   <Input
                     type="number"
                     value={String(draft.totalSalary)}
@@ -535,7 +538,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Paid With</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Paid With</span>
                   <select
                     value={draft.part ?? "first"}
                     onChange={(event) => setEditField(row.id, "part", event.target.value)}
@@ -577,7 +580,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
             </div>
             <div className="flex flex-col gap-2">
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (EN)</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (EN)</span>
                 <WrappingTextField
                   value={row.fullNameEn}
                   placeholder="Full name (English)"
@@ -585,7 +588,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (AR)</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (AR)</span>
                 <WrappingTextField
                   value={row.fullNameAr}
                   placeholder="الاسم بالعربية"
@@ -594,7 +597,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Name</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Name</span>
                 <WrappingTextField
                   value={row.bankName ?? ""}
                   placeholder="Bank Name"
@@ -602,7 +605,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Account</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Account</span>
                 <WrappingTextField
                   value={row.bankAccount ?? ""}
                   placeholder="Bank Account"
@@ -610,7 +613,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Total Salary</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Total Salary</span>
                 <Input
                   type="number"
                   value={String(row.totalSalary)}
@@ -619,7 +622,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Paid With</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Paid With</span>
                 <select
                   value={row.part ?? "first"}
                   onChange={(event) => setNewRowField(row.tempId, "part", event.target.value)}
@@ -642,7 +645,7 @@ export function RecurringNonEmployeesPanel({ onChanged }: Props) {
         ))}
 
         {rows.length === 0 && newRows.length === 0 ? (
-          <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
+          <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
             Nobody on the standing list yet — anyone added here joins every future month automatically.
           </div>
         ) : null}

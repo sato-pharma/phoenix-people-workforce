@@ -5,7 +5,7 @@
  *      file's capitals beside every active one in proper case, because the directory it swapped names from holds
  *      ACTIVE staff only. `personNameLookup` now asks `employees` by HR id, any status, for the ids the directory
  *      did not answer — nickname first, then full name.
- *   2. The Business Review's district filter and cards printed "SAHAR EL GALLAD": the review directory took
+ *   2. The Business Review's district filter and cards printed "PD-0028": the review directory took
  *      `full_name` raw and ignored the nickname. `reviewDisplayName` is nickname-first and tidies capitals.
  *   3. A name the HR team typed in mixed case is never re-cased — only an all-capitals Latin name is tidied.
  */
@@ -31,44 +31,44 @@ export async function runBusinessReviewPersonNamesTests() {
   // ── 1. The departed manager on the Top Reps board ─────────────────────────────────────────────────
   {
     const lookup = await personNameLookup(
-      [{ hrId: "PD-0028", displayName: "Sahar El Gallad" }],
+      [{ hrId: "PD-0028", displayName: "Shawky El Gawish" }],
       ["B-23", "PD-0028", "B-999"],
       client([
-        { hr_id: "B-23", full_name: "Yehya Kamal", nickname: null, employment_status: "resigned" },
-        { hr_id: "PD-0028", full_name: "SAHAR EL GALLAD", nickname: null, employment_status: "active" },
+        { hr_id: "B-23", full_name: "Youns Khalil", nickname: null, employment_status: "resigned" },
+        { hr_id: "PD-0028", full_name: "SHAWKY EL GAWISH", nickname: null, employment_status: "active" },
       ]),
     );
     assert.equal(
-      lookup("B-23", "YEHYA MOHAMED KAMAL ELDEEN SAAD MOHAMED"),
-      "Yehya Kamal",
+      lookup("B-23", "YOUNS MERNA KHALIL ELDEEN SHEHATA MERNA"),
+      "Youns Khalil",
       "a manager who has LEFT is printed by the employees row's name, never the sales file's capitals",
     );
-    assert.equal(lookup("b23", "x"), "Yehya Kamal", "any spelling of the HR id finds the same person");
-    assert.equal(lookup("PD-0028", "SAHAR EL GALLAD"), "Sahar El Gallad", "an active person keeps the directory's name");
-    assert.equal(lookup("B-999", "MONA SAMIR"), "Mona Samir", "no row anywhere → the fallback, tidied out of capitals");
+    assert.equal(lookup("b23", "x"), "Youns Khalil", "any spelling of the HR id finds the same person");
+    assert.equal(lookup("PD-0028", "SHAWKY EL GAWISH"), "Shawky El Gawish", "an active person keeps the directory's name");
+    assert.equal(lookup("B-999", "MONA SOAD"), "Mona Soad", "no row anywhere → the fallback, tidied out of capitals");
     assert.equal(lookup(null, "Unassigned"), "Unassigned");
   }
   {
     // A failed read costs the departed names, never the page.
     const broken = fakeSupabaseClient({ employees: [] }, { failOn: { employees: "connection reset by peer" } });
     const lookup = await personNameLookup([], ["B-23"], broken as unknown as EmployeeNameLookupClient);
-    assert.equal(lookup("B-23", "YEHYA KAMAL"), "Yehya Kamal");
+    assert.equal(lookup("B-23", "YOUNS KHALIL"), "Youns Khalil");
   }
 
   // ── 2. The Business Review directory: nickname first, capitals tidied ─────────────────────────────
-  assert.equal(reviewDisplayName({ full_name: "SAHAR EL GALLAD", nickname: null }, "PD-0028"), "Sahar El Gallad");
+  assert.equal(reviewDisplayName({ full_name: "SHAWKY EL GAWISH", nickname: null }, "PD-0028"), "Shawky El Gawish");
   assert.equal(
-    reviewDisplayName({ full_name: "Hana Abdelaziz Samir Abdelaziz", nickname: "Hana Abdelaziz" }, "B-110"),
-    "Hana Abdelaziz",
+    reviewDisplayName({ full_name: "Hanafi Adly Soad Adly", nickname: "Hanafi Adly" }, "B-110"),
+    "Hanafi Adly",
     "the review prints the nickname the person is known by, as every other board does",
   );
   assert.equal(reviewDisplayName({ full_name: "", nickname: "" }, "B-77"), "B-77");
 
   // ── 3. Only an all-capitals Latin name is re-cased ────────────────────────────────────────────────
-  assert.equal(tidyAllCapitalsName("Mohamed ElSayed"), "Mohamed ElSayed", "a mixed-case name stays exactly as stored");
-  assert.equal(tidyAllCapitalsName("AHMED ABD-EL RAHMAN"), "Ahmed Abd-El Rahman");
+  assert.equal(tidyAllCapitalsName("Merna ElSayed"), "Merna ElSayed", "a mixed-case name stays exactly as stored");
+  assert.equal(tidyAllCapitalsName("ABDELNASER ABD-EL RAHMAN"), "Abdelnaser Abd-El Rahman");
   assert.equal(tidyAllCapitalsName("محمد علي"), "محمد علي", "an Arabic name has no case and is left alone");
-  assert.equal(resolvePersonDisplayName("SAHAR EL GALLAD", null, "PD-0028"), "Sahar El Gallad");
+  assert.equal(resolvePersonDisplayName("SHAWKY EL GAWISH", null, "PD-0028"), "Shawky El Gawish");
 
   // ── 4. A rep's own review and pack are headed with her name, never her HR id (2026-10-29) ──────────
   //

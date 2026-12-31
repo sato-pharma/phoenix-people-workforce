@@ -1,6 +1,6 @@
 /**
- * A person's name as a CHART axis label: first word and last word, so "Hany Mohamed Ali Saad" reads
- * "Hany Saad" and fits the axis on one line. Tables, cards and tooltips keep the full name; this is
+ * A person's name as a CHART axis label: first word and last word, so "PD-0001 Ali Saad" reads
+ * "PD-0001" and fits the axis on one line. Tables, cards and tooltips keep the full name; this is
  * for the narrow places only (owner, 2026-10-26: the DSM charts wrapped full legal names one word
  * per line and collided). A label that is not a person's name — "Giza — no regional manager" — is
  * returned untouched, as is a one- or two-word name.

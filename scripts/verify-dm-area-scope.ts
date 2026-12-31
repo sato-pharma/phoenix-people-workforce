@@ -2,7 +2,7 @@
  * READ-ONLY verification of the seat-derived DM/RM area scope against live data.
  *
  * Asserts, for the real production org structure, that a District Manager whose district contains an
- * out-of-region area (Saad Salama / B-119, whose CNS Alex-BHR district owns D16 "Kafr El-Sheikh 1" —
+ * out-of-region area (B-119 / B-119, whose CNS Alex-BHR district owns D16 "Kafr El-Sheikh 1" —
  * geographically Delta (1)) now resolves that area, and that the sibling DM's other Delta (1) areas
  * stay out. Issues only SELECTs. Run with:
  *
@@ -69,9 +69,9 @@ async function main() {
   console.log(`PASS  D16 CNS rows now in his scope: ${factRows.length} rows, ${units.toFixed(0)} units`);
   assert.ok(factRows.length > 0, "there is real D16 CNS data to unhide");
 
-  // 4. The Delta (1) DM must NOT gain Saad's areas — and, in the other direction, must LOSE the ones
+  // 4. The Delta (1) DM must NOT gain B-119's areas — and, in the other direction, must LOSE the ones
   //    the old region-name bound wrongly gave him. Scoping him by region name "Delta (1)" handed him
-  //    every D1x area, including Saad's D16 and D17 (which belongs to the CNS "Others" pseudo-DM seat).
+  //    every D1x area, including B-119's D16 and D17 (which belongs to the CNS "Others" pseudo-DM seat).
   const siblingScope = await resolveSeatAreaScope(ctxFor("B-120", "District Manager", "team"));
   assert.ok(siblingScope, "B-120 must resolve a seat area scope too");
   assert.equal(siblingScope!.areaCodes.has("D16"), false, "the Delta (1) DM does NOT get D16 (it is Saad's)");

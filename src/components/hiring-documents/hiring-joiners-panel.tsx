@@ -5,6 +5,7 @@ import * as React from "react";
 
 import { AdminCallout, AdminTableShell } from "@/components/admin/admin-design-system";
 import { WhatsAppGlyph } from "@/components/organogram/whatsapp-button";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Button } from "@/components/ui/button";
 import { CheckTile, FieldLabel, FormError } from "@/components/ui/form-kit";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
@@ -28,9 +29,10 @@ import type {
   HiringJoiner,
   HiringJoinersData,
 } from "@/lib/hiring-documents/types";
-import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { stableEnGbFormatter, utcDate } from "@/lib/format/cairo-datetime";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { daysUntilLabel } from "@/lib/hr/talent-acquisition-logic";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { toWhatsAppDialNumber, whatsAppSendUrl } from "@/lib/recruitment/whatsapp-templates/send-link";
 import { cn } from "@/lib/utils";
 
@@ -60,7 +62,7 @@ async function readJoiners(): Promise<JoinersRead> {
     if (!response.ok || !body?.joiners) return { data: null, error: body?.message ?? fallback };
     return { data: body, error: null };
   } catch (error) {
-    return { data: null, error: error instanceof Error ? error.message : fallback };
+    return { data: null, error: readFailureMessage(error, fallback) };
   }
 }
 
@@ -86,7 +88,7 @@ function isDirty(joiner: HiringJoiner, draft: Draft): boolean {
 function formatDay(key: string): string {
   const date = new Date(`${key}T00:00:00`);
   if (Number.isNaN(date.getTime())) return key;
-  return new Intl.DateTimeFormat("en", { day: "2-digit", month: "short", year: "numeric" }).format(date);
+  return utcDate(key);
 }
 
 function formatSavedAt(iso: string): string {
@@ -196,7 +198,7 @@ export function HiringJoinersPanel({ canManage, documents, employees, onArriving
       setSavedId(joiner.offerId);
     } catch (error) {
       setRowError({
-        message: error instanceof Error ? error.message : "That could not be saved. Try again.",
+        message: saveFailureMessage(error, "That could not be saved. Try again."),
         offerId: joiner.offerId,
       });
     } finally {
@@ -272,7 +274,7 @@ export function HiringJoinersPanel({ canManage, documents, employees, onArriving
     return (
       <div className="space-y-1.5 text-phx-xs font-semibold">
         {joiner.mobile ? (
-          <a className="flex items-center gap-1.5 text-phx-accent hover:underline" dir="ltr" href={`tel:${joiner.mobile}`}>
+          <a className="flex items-center gap-1.5 text-phx-accent-press hover:underline" dir="ltr" href={`tel:${joiner.mobile}`}>
             <Phone className="h-3.5 w-3.5 shrink-0" />
             {joiner.mobile}
           </a>
@@ -281,7 +283,7 @@ export function HiringJoinersPanel({ canManage, documents, employees, onArriving
         )}
         {whatsApp ? (
           <a
-            className="flex items-center gap-1.5 text-phx-accent hover:underline"
+            className="flex items-center gap-1.5 text-phx-accent-press hover:underline"
             href={whatsApp}
             rel="noopener noreferrer"
             target="_blank"
@@ -292,9 +294,11 @@ export function HiringJoinersPanel({ canManage, documents, employees, onArriving
           </a>
         ) : null}
         {joiner.email ? (
-          <a className="flex items-start gap-1.5 break-all text-phx-accent hover:underline" href={`mailto:${joiner.email}`}>
+          <a className="flex items-start gap-1.5 text-phx-accent-press hover:underline" href={`mailto:${joiner.email}`}>
             <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            {joiner.email}
+            <span className="min-w-0 break-words">
+              <BreakableCode value={joiner.email} />
+            </span>
           </a>
         ) : (
           <p className="text-phx-ink-faint">No email on file</p>

@@ -16,6 +16,7 @@ import {
   type PrivateCalendarVisitRecord,
   type PrivateCalendarVisitSummary,
 } from "@/lib/private-calendar/activity-kinds";
+import { plural } from "@/lib/format/plural";
 
 export type PrivateCalendarSource = "attendance" | "correction" | "day_record" | "double_visit" | "excuse" | "field_visit" | "holiday" | "interview" | "outstation" | "plan" | "vacation";
 export type PrivateCalendarSeverity = "danger" | "info" | "success" | "warning";
@@ -114,7 +115,7 @@ export type PrivateCalendarItem = {
   tileWith?: string[];
   // The same people as `tileWith`, each WITH their HR id where the loader knows it. The tile dedupes on the id, because
   // one person reaches it under two spellings — the visit mirror's full name and Phoenix's nickname — and printed twice
-  // ("With Hana Abdelaziz Samir Abdelaziz, Hana Abdelaziz", audit 2026-10-26).
+  // ("With B-110, B-110", audit 2026-10-26).
   tileWithPeople?: PrivateCalendarTilePerson[];
   time: string | null;
   title: string;
@@ -145,7 +146,7 @@ export type PrivateCalendarItem = {
  */
 export type PrivateCalendarPlanActivity = {
   half: "AM" | "PM" | "Full day";
-  /** The plan's own words: "Double Visit", "With Hassan Mohamed", "Office". */
+  /** The plan's own words: "Double Visit", "With B-158", "Office". */
   label: string;
   /** The plan's area, when it named one. */
   place: string | null;
@@ -639,8 +640,8 @@ export function mapVacationRowToPrivateCalendarItem(
       : "Approved vacation appears on the employee private calendar and explains the covered attendance day.",
     description: nullableText(row.notes),
     detailLines: [
-      duration ? `Duration: ${duration} day(s)` : null,
-      paid && paid !== duration ? `Paid: ${paid} day(s)` : null,
+      duration ? `Duration: ${duration} ${plural(duration, "day")}` : null,
+      paid && paid !== duration ? `Paid: ${paid} ${plural(paid, "day")}` : null,
       row.payment_status ? `Payment: ${displayEnum(row.payment_status)}` : null,
     ].filter((value): value is string => Boolean(value)),
     employeeDepartmentName: null,
@@ -868,7 +869,7 @@ export function buildAcceptedCorrectionItems(disputes: PrivateCalendarAcceptedCo
   }
   return Array.from(byDay.entries()).map(([key, accepted]) => {
     const first = accepted[0]!;
-    // The same claim filed twice for one day (Shahd's "Training" twice, 2026-10-29) is ONE claim with two proofs:
+    // The same claim filed twice for one day (PD-0026's "Training" twice, 2026-10-29) is ONE claim with two proofs:
     // listed once, its sources joined, never "Training · Training".
     const byClaim = new Map<string, { claim: string; origin: string; sources: string[]; notes: string[] }>();
     for (const dispute of accepted) {

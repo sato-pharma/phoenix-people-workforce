@@ -335,12 +335,14 @@ export function runVisitCountGoldenRuleTests() {
   {
     const visits = readFileSync("src/lib/business-review/sources/visits.ts", "utf8");
     assert.match(visits, /visitCountBucket\(\{/, "the review buckets through the one shared authority, never a second copy");
-    assert.match(visits, /ampm, contact_crm_id/, "its projection carries the period tag");
-    assert.match(visits, /speciality, visit_date, visit_type/, "and the contact speciality that marks a pharmacy");
+    const rows = readFileSync("src/lib/crm/company-visit-rows.ts", "utf8");
+    assert.match(visits, /readCompanyVisitRows\(window\.periods\)/, "it reads the visits a month a request");
+    assert.match(rows, /ampm, contact_crm_id/, "the projection carries the period tag");
+    assert.match(rows, /speciality, visit_date, visit_type/, "and the contact speciality that marks a pharmacy");
     assert.match(
       visits,
-      /visitTypes: \[UNLABELLED_FIELD_VISIT_TYPE\]/,
-      "the vendor's -30 field visit carries no contact, so its comment is read by a second narrow query",
+      /comment: row\.visit_type === UNLABELLED_FIELD_VISIT_TYPE \? row\.comment : null,/,
+      "the vendor's -30 field visit carries no contact, so its own comment decides",
     );
     // THE CATCH-ALL. Contact 100000 is a slot the vendor writes when the rep named nobody. Every
     // other CRM surface excludes it; this one did not, and added a phantom customer wherever it
@@ -367,7 +369,8 @@ export function runVisitCountGoldenRuleTests() {
 
     for (const [file, label] of [
       ["src/components/business-review/dashboard.client.tsx", "the admin dashboard"],
-      ["src/components/business-review/portal-review.client.tsx", "the portal page"],
+      ["src/components/business-review/field-board.client.tsx", "the portal page's field work"],
+      ["src/components/business-review/review-parts.tsx", "the parts the portal page is drawn from"],
       ["src/components/business-review/rollups.client.tsx", "the shared rollup tables"],
       ["src/lib/business-review/excel-export.ts", "the workbook"],
     ] as const) {
@@ -641,7 +644,7 @@ function runPhoenixPharmacyFigureTests() {
     // every visit as type 0, so the review reads its is_unplanned mark; an archive day's campaign code (-8)
     // still counts as unplanned, and an archive month's planned figure is type 0 exactly, as before.
     const reviewVisits = src("src/lib/business-review/sources/visits.ts");
-    assert.ok(reviewVisits.includes("double2_name, is_unplanned, speciality, visit_date, visit_type"), "the review reads the unplanned mark");
+    assert.ok(src("src/lib/crm/company-visit-rows.ts").includes("double2_name, is_unplanned, speciality, visit_date, visit_type"), "the review reads the unplanned mark");
     assert.ok(
       reviewVisits.includes("const isUnplanned = isUnplannedFieldVisit({ is_unplanned: row.is_unplanned, visit_type: row.visit_type });") &&
         reviewVisits.includes("if (isRegular && !isUnplanned) agent.regularVisits += 1;") &&
@@ -664,7 +667,7 @@ function runPhoenixPharmacyFigureTests() {
     }
     for (const [file, label] of [
       ["src/components/business-review/dashboard.client.tsx", "the admin dashboard"],
-      ["src/components/business-review/portal-review.client.tsx", "the portal page"],
+      ["src/components/business-review/review-parts.tsx", "the portal page"],
       ["src/components/business-review/rollups.client.tsx", "the shared rollup tables"],
       ["src/lib/business-review/excel-export.ts", "the workbook"],
     ] as const) {

@@ -29,6 +29,7 @@ import {
   type DailyDeductionsPortalLine,
   type DailyDeductionsPublication,
 } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 type ConnectorRunner = (input: { month: number; year: number }) => Promise<DeductionsCandidateDraft[]>;
 
@@ -55,7 +56,7 @@ export async function runConnectorForRange(input: {
   connector: DailyDeductionConnector;
   range: DailyDeductionRange;
   todayIso: string;
-}): Promise<DailyConnectorTally & { effectiveTo: string; from: string; truncated: boolean }> {
+}): Promise<DailyConnectorTally & { effectiveTo: string; failed: string[]; from: string; truncated: boolean }> {
   const label = dailyDeductionConnectorLabels[input.connector];
   const resolved = resolveDailyRange(input.range, input.todayIso);
 
@@ -71,6 +72,7 @@ export async function runConnectorForRange(input: {
         `${label}: the range has no fully-elapsed day yet — a day is only counted once it has ended (Cairo). Nothing to compute through ${resolved.effectiveTo}.`,
       ],
       effectiveTo: resolved.effectiveTo,
+      failed: [],
       from: resolved.from,
       truncated: resolved.truncated,
     };
@@ -79,6 +81,8 @@ export async function runConnectorForRange(input: {
   const runner = CONNECTOR_RUNNERS[input.connector];
   const clipped: ClippedDraftLine[] = [];
   const warnings: string[] = [];
+  // The months this check could not judge, apart from the notes: a caller that keeps the result must not keep a partial one.
+  const failed: string[] = [];
   // A day the employee won a dispute on is never raised again (owner, 2026-11-13). Read once, before any
   // connector runs, and fails closed: an unreadable list stops the tally rather than re-raising won days.
   const spared = await loadSparedDailyDays();
@@ -93,23 +97,23 @@ export async function runConnectorForRange(input: {
         if (line) clipped.push(line);
       }
     } catch (error) {
-      warnings.push(
-        `${label} — ${String(period.month).padStart(2, "0")}/${period.year}: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      const failure = `${label} — ${String(period.month).padStart(2, "0")}/${period.year}: ${error instanceof Error ? error.message : String(error)}`;
+      failed.push(failure);
+      warnings.push(failure);
     }
   }
 
   const aggregated = aggregateClippedLines(clipped);
   if (aggregated.droppedUnidentified > 0) {
     warnings.push(
-      `${label}: ${aggregated.droppedUnidentified} finding(s) had no resolvable HR id and were left out of the tally.`,
+      `${label}: ${aggregated.droppedUnidentified} ${plural(aggregated.droppedUnidentified, "finding")} had no resolvable HR id and were left out of the tally.`,
     );
   }
   if (aggregated.amountUnknownEmployees.length > 0) {
     const shown = aggregated.amountUnknownEmployees.slice(0, 8).join(", ");
     const more = aggregated.amountUnknownEmployees.length > 8 ? `, …and ${aggregated.amountUnknownEmployees.length - 8} more` : "";
     warnings.push(
-      `${label}: ${aggregated.amountUnknownEmployees.length} employee(s) have counted days but no computable amount (usually a missing base salary) — days are counted, but the line is held back from release until the salary is on file: ${shown}${more}.`,
+      `${label}: ${aggregated.amountUnknownEmployees.length} ${plural(aggregated.amountUnknownEmployees.length, "employee")} ${aggregated.amountUnknownEmployees.length === 1 ? "has" : "have"} counted days but no computable amount (usually a missing base salary) — days are counted, but the line is held back from release until the salary is on file: ${shown}${more}.`,
     );
   }
   if (resolved.truncated) {
@@ -129,6 +133,7 @@ export async function runConnectorForRange(input: {
     totalAmount,
     warnings,
     effectiveTo: resolved.effectiveTo,
+    failed,
     from: resolved.from,
     truncated: resolved.truncated,
   };

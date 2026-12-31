@@ -7,12 +7,15 @@ import { createPortal } from "react-dom";
 import { Badge } from "@/components/ui/badge";
 import { CrmCard, CrmCardsOnPhone, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
 import { Button } from "@/components/ui/button";
+import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { customerKey, savedCustomerKeys } from "@/lib/sales/customer-key";
 import type { BrickSuggestionView, UnmappedCustomer } from "@/lib/sales/brick-suggestions";
 import type { ImportPreviewDiff } from "@/lib/sales/import-preview";
 import type { ImportSplitPlan } from "@/lib/sales/import-split-preview";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import type { DistributorSalesValidationResult } from "@/lib/sales/monthly-distributor-import";
+import { periodProseLabel, periodShortLabel } from "@/lib/sales/periods";
 
 export type PreviewResult = DistributorSalesValidationResult & {
   previewDiff?: ImportPreviewDiff;
@@ -98,9 +101,9 @@ function SuggestionsSection({ suggestions }: { suggestions: BrickSuggestionView[
       const payload = (await response.json().catch(() => ({ success: false }))) as AcceptResponse;
       const okKeys = savedCustomerKeys(payload.data?.results ?? []);
       if (okKeys.length > 0) setAccepted((prev) => new Set([...prev, ...okKeys]));
-      setMessage(payload.message ?? payload.error ?? "Done.");
+      setMessage(replyMessage(payload, "Done."));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Failed to add mappings.");
+      setMessage(saveFailureMessage(error, "Failed to add mappings."));
     }
   }
 
@@ -225,7 +228,7 @@ function SplitPlanSection({ plan }: { plan: ImportSplitPlan | undefined }) {
       <div className="space-y-1.5">
         <p className="text-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">How it will be distributed</p>
         <p className="rounded-lg border border-phx-line bg-phx-paper px-4 py-3 text-sm text-phx-ink-soft">
-          The city split does not apply to {plan.period || "this period"} — every customer&rsquo;s sales stay in
+          The city split does not apply to {plan.period ? periodShortLabel(plan.period) : "this period"} — every customer&rsquo;s sales stay in
           the area the file gives them.
         </p>
       </div>
@@ -367,7 +370,7 @@ export function ImportPreviewModal({ committing, onCancel, onConfirm, result }: 
             </div>
             <p className="mt-1 text-sm text-phx-ink-soft">
               {distributorLabel}
-              {result.period ? ` · ${result.period}` : ""} · {result.sheetName}
+              {result.period ? ` · ${periodProseLabel(result.period)}` : ""} · {result.sheetName}
             </p>
           </div>
           <button

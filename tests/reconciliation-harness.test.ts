@@ -499,7 +499,7 @@ export async function runReconciliationHarnessTests() {
     {
       employeeHrIdCompact: "b185",
       employeeHrId: "B-185",
-      employeeName: "Ahmed El Maraghy",
+      employeeName: "Abdelnaser El Marina",
       category: "unpaid_vacation",
       sourceSystem: "vacation_balance",
       dates: ["2026-07-07"],
@@ -507,7 +507,7 @@ export async function runReconciliationHarnessTests() {
     {
       employeeHrIdCompact: "b185",
       employeeHrId: "B-185",
-      employeeName: "Ahmed El Maraghy",
+      employeeName: "Abdelnaser El Marina",
       category: "unpaid_vacation",
       sourceSystem: "crm_vacation_signal",
       dates: ["2026-07-07"],
@@ -522,7 +522,7 @@ export async function runReconciliationHarnessTests() {
     "unpaid_vacation/vacation_balance",
     "unpaid_vacation/crm_vacation_signal",
   ], "the alert must name BOTH claiming sources, or nobody can tell which feeder to correct");
-  assert.equal(sameCategoryTwoFeeders[0].employeeName, "Ahmed El Maraghy", "HR acts on a person; a bare HR code makes them go and look it up");
+  assert.equal(sameCategoryTwoFeeders[0].employeeName, "Abdelnaser El Marina", "HR acts on a person; a bare HR code makes them go and look it up");
 
   assert.deepEqual(
     findDuplicateEmployeeDays([
@@ -573,7 +573,7 @@ export async function runReconciliationHarnessTests() {
   // test_persona_of_hr_id naming the employee it mirrors (src/lib/auth/test-persona.ts).
   const withTestAccounts = partitionLoginsWithoutEmployeeRow([
     { login: "admin-HR" },
-    { login: "TEST-AYA", isTestPersona: true },
+    { login: "TEST-AMIR", isTestPersona: true },
     { login: "TEST-RAGAA", isTestPersona: true },
   ]);
   assert.deepEqual(
@@ -594,13 +594,13 @@ export async function runReconciliationHarnessTests() {
 
   // Fail-CLOSED, and this is the half worth pinning: the flag alone must not buy silence.
   const flagOnARealLogin = partitionLoginsWithoutEmployeeRow([
-    { login: "AYA-IBRAHIM", isTestPersona: true },
-    { login: "TEST-AYA", isTestPersona: false },
-    { login: "TEST-AYA", isTestPersona: null },
+    { login: "AMIR-ISMAIEL", isTestPersona: true },
+    { login: "TEST-AMIR", isTestPersona: false },
+    { login: "TEST-AMIR", isTestPersona: null },
   ]);
   assert.deepEqual(
     flagOnARealLogin.unexplained,
-    ["AYA-IBRAHIM", "TEST-AYA", "TEST-AYA"],
+    ["AMIR-ISMAIEL", "TEST-AMIR", "TEST-AMIR"],
     "is_test_persona on a login that is not a valid TEST-… id, or a TEST-… login without the flag, stays a breach — flipping one column must never silence this check for a real person's account",
   );
 

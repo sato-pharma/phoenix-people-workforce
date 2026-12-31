@@ -160,7 +160,7 @@ export async function runDeductionsHalfDayTests(): Promise<void> {
   }
 
   // ── A half OUTSIDE the contract was never owed, so no trace is asked for ──
-  // Owner, 2026-10-12: "ahmed farag is part time he works pm only" — said after the October trace
+  // Owner, 2026-10-12: "[AI-0020] is part time he works pm only" — said after the October trace
   // report listed five of his afternoons as mornings he had failed to record. The block above is
   // the SAME day and it charges; the only difference here is that the contract is on file.
   {
@@ -181,7 +181,7 @@ export async function runDeductionsHalfDayTests(): Promise<void> {
     // trace present the two readings differ: read the contract first and the day was never owed;
     // read the trace first and the same day comes back "cleared", which credits his afternoon with
     // morning evidence and quietly keeps a part-timer inside the witnessed days. These were five of
-    // Ahmed Farag's October afternoons.
+    // AI-0020's October afternoons.
     assert.deepEqual(
       verdictFor({
         visits: afternoon,
@@ -440,6 +440,12 @@ export async function runDeductionsHalfDayTests(): Promise<void> {
       assert.match(judged, clause, `Thursdays, Fridays, national holidays, CRM gap days and GPS gap days are never judged (${clause})`);
     }
     assert.match(connector, /detectSuspectDatesFromCounts\(gpsTraceCounts\)/, "a day whose GPS arrived short is detected like a CRM gap day");
+    assert.match(
+      connector,
+      /countGpsTracesByDate\(\{ days: days\.filter\(\(day\) => day < todayIso\), visits, checkins \}\)/,
+      "only ENDED Cairo days are counted: a day still to come sits at zero and hides a real GPS gap",
+    );
+    assert.match(connector, /const judgedDays = days\.filter\(\s*\(day\) =>\s*day < todayIso &&/, "and today is never judged while its afternoon is still to come");
     assert.match(connector, /scanVisitsForRangeIncludingDeparted[<(]/, "a resigned rep's rows — and the manager's double visits on them — must stay in view");
     assert.match(connector, /includeResignedAgents: true/, "a resigned rep's check-ins must stay in view too");
     assert.match(connector, /rawValue: 0\.5/, "each half day is half a day, never a whole one");

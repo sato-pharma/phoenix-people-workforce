@@ -140,6 +140,7 @@ import {
   readReachabilityTextAtRef,
 } from "./memory-index-reachability.mjs";
 import { cloudMirrorDrift, cloudMirrorDriftReport, crlfToLf } from "./cloud-mirror-drift.mjs";
+import { withoutOwnersName } from "./lib/private-notes.mjs";
 import { readCloudMirror } from "./cloud-mirror-source.mjs";
 import { classifyBranchPr, listBranchPrs } from "./branch-pr-state.mjs";
 import { commitDeltaLandedOnMain } from "./delta-landed.mjs";
@@ -151,7 +152,8 @@ import {
   parseGitConfigList,
   parseLooseObjectCount,
 } from "./repo-doctor-git-maintenance.mjs";
-import { archivePushTarget, listArchiveRefs, strandedArchives } from "./repo-doctor-archive-refs.mjs";
+import { ARCHIVE_REMOTE, archivePushTarget, laptopOnlyBranches, listArchiveRefs, splitByHistory, strandedArchives } from "./repo-doctor-archive-refs.mjs";
+import { untrackedDocuments } from "./lib/untracked-documents.mjs";
 // NOT from check-required-checks.mjs: that file is a CLI and runs its whole report at import time.
 import { compareToProtection, declaredRequiredChecks, readProtectionContexts } from "./required-check-names.mjs";
 // Same reason for check-dependabot-alerts.mjs: the CLI reports at import time, so the read and the
@@ -226,11 +228,15 @@ if (stripIdle && (rawThreshold === "" || !Number.isFinite(idleThresholdMin) || i
   process.exit(1);
 }
 
+/** Node's own default is 1 MB. main's `ls-tree` passed it (1.7 MB, 23 Dec 2026) and read as "main unreadable". */
+const GIT_MAX_BUFFER = 64 * 1024 * 1024;
+
 function git(gitArgs, opts = {}) {
   try {
     return execFileSync("git", gitArgs, {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: GIT_MAX_BUFFER,
       ...opts,
     }).trim();
   } catch {
@@ -675,6 +681,7 @@ function gitTolerant(gitArgs, opts = {}) {
     return execFileSync("git", gitArgs, {
       encoding: "utf8",
       stdio: ["pipe", "pipe", "ignore"],
+      maxBuffer: GIT_MAX_BUFFER,
       ...opts,
     });
   } catch (err) {
@@ -1027,12 +1034,22 @@ if (merged.length) {
     else if (m.unpushed) warn.push(`${num(m.unpushed)} commit(s) found NOWHERE upstream`);
     const note = warn.length ? `  -- ${warn.join(" + ")}, review before removing` : "";
     console.log(`  PR #${m.pr}  ${m.branch}${note}`);
+    // `git worktree remove` deletes ignored files with the folder and says nothing, and `git status`
+    // calls such a folder clean. So no removal line is printed while one holds the only copy of a
+    // document — the same check, and the same refusal, as `new-session.mjs --remove`.
+    const onlyCopies = untrackedDocuments(m.dir);
+    if (onlyCopies.length) {
+      console.log(`    # STOP - ${num(onlyCopies.length)} spreadsheet(s), PDF(s) or document(s) here are in no commit, so this is`);
+      console.log("    #        the only copy. Move them out, then re-run for the removal commands:");
+      for (const f of onlyCopies) console.log(`    #   ${f}`);
+      continue;
+    }
     console.log(`    git worktree remove "${m.dir}"`);
     // Archive OFF this laptop before the delete, and in that order. `git update-ref
     // refs/deleted-branches/...` is what this repo reached for historically, but that ref lives in
     // this checkout only: a sweep on 2026-08-29 found 17 of 129 such archives existing nowhere
-    // else at all. AGENTS.md section 2.1 is explicit that refs/backups/* on ORIGIN is the only copy
-    // that survives losing this machine, so that is what gets printed here.
+    // else at all. The copy that survives losing this machine is the one in the PRIVATE repository
+    // (ARCHIVE_REMOTE), so that is what gets printed here. Never origin, which is public.
     //
     // The `else` is belt-and-braces since the gate above went PR-aware: a worktree whose tip could
     // not be read is now held back rather than listed, because an unreadable HEAD cannot be
@@ -1040,7 +1057,7 @@ if (merged.length) {
     // that is merely redundant costs nothing next to one that silently stopped existing.
     if (m.tip) {
       console.log(
-        `    git push origin ${m.tip}:refs/backups/${m.branch}    # archive OFF-laptop FIRST - by SHA, never by name`,
+        `    git push ${ARCHIVE_REMOTE} ${m.tip}:refs/backups/${m.branch}    # archive OFF-laptop FIRST - by SHA, never by name`,
       );
     } else {
       console.log("    # STOP - cannot read this worktree's tip SHA, so no archive line can be");
@@ -1633,7 +1650,6 @@ let autoloadedIndexBytes = null;
 
   const memoryDir = memoryDirFor(primaryRoot);
   const checkoutRoot = git(["rev-parse", "--show-toplevel"]) ?? primaryRoot;
-  const mirrorDir = path.join(checkoutRoot, ".claude", "cloud-context", "memory-mirror");
 
   // 🔴 READ FROM `origin/main`, NOT FROM THIS WORKING TREE. A cloud session clones `main`, so that is
   // the copy deciding what it wakes up knowing; the tree on disk only says what a commit from HERE
@@ -1649,13 +1665,15 @@ let autoloadedIndexBytes = null;
   // memory directory at all, and neither source may be readable — both are "cannot measure", which is
   // a different sentence from "measured, and it is clean". The under-claiming direction is the safe
   // one here exactly as it is for memory reachability above.
-  const mirror = memoryDir === null ? null : readCloudMirror({ root: checkoutRoot, diskDir: mirrorDir });
+  const mirror = memoryDir === null ? null : readCloudMirror({ root: checkoutRoot });
   if (memoryDir === null) {
     console.log("  SKIPPED — no session memory directory here, so there is nothing to compare against.");
     console.log("  (A cloud session HAS no local memory; this check only means anything on the laptop.)");
   } else if (mirror === null) {
-    console.log("  -> COULD NOT READ the mirror at " + mirrorDir + " or on origin/main. Do NOT read this as clean.");
+    // The expected answer since 24 Dec 2026: this repository is public, so the notes left it.
+    console.log("  memory notes    none on origin/main, as the owner decided (24 Dec 2026): the repository is public");
   } else {
+    console.log("  -> MEMORY NOTES ARE ON origin/main, WHICH IS PUBLIC — scripts/lib/private-notes.mjs says how to take them out");
     const readMd = (dir) => {
       const out = new Map();
       for (const name of fs.readdirSync(dir)) {
@@ -1678,7 +1696,9 @@ let autoloadedIndexBytes = null;
     console.log("  " + mirror.label);
     const drift = cloudMirrorDrift({ live: readMd(memoryDir), mirror: mirror.files });
     for (const line of cloudMirrorDriftReport(drift)) console.log(line);
+  }
 
+  if (memoryDir !== null) {
     // ── THE GLOBAL STANDING RULES A CLOUD SESSION READS ──────────────────────────────────────
     //
     // `global-standing-rules.md` sits BESIDE the memory mirror, not inside it, so none of the work
@@ -1697,13 +1717,11 @@ let autoloadedIndexBytes = null;
     const RULES_IN_MIRROR = ".claude/cloud-context/global-standing-rules.md";
     const liveRulesPath = process.env.PHX_GLOBAL_RULES || path.join(os.homedir(), ".claude", "CLAUDE.md");
     const readRules = () => {
-      // Read it from the SAME place the memory mirror was read from, or the label would lie.
-      if (mirror.source === "ref") {
-        try {
-          return execFileSync("git", ["-C", checkoutRoot, "show", `origin/main:${RULES_IN_MIRROR}`],
-            { encoding: "buffer", maxBuffer: 64 * 1024 * 1024 });
-        } catch { return null; }
-      }
+      // From origin/main, the copy a cloud session clones; this checkout's only where that ref cannot be read.
+      try {
+        return execFileSync("git", ["-C", checkoutRoot, "show", `origin/main:${RULES_IN_MIRROR}`],
+          { encoding: "buffer", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
+      } catch { /* no such ref here */ }
       try { return fs.readFileSync(path.join(checkoutRoot, RULES_IN_MIRROR)); } catch { return null; }
     };
     const mirroredRules = readRules();
@@ -1715,7 +1733,7 @@ let autoloadedIndexBytes = null;
       console.log("  standing rules  MISSING from the mirror — a cloud session wakes with no global rules");
     } else {
       const mirrored = crlfToLf(mirroredRules).toString("utf8");
-      const live = crlfToLf(liveRules).toString("utf8");
+      const live = withoutOwnersName(crlfToLf(liveRules)).toString("utf8");
       if (mirrored === live) {
         console.log("  standing rules  in step with the live file");
       } else {
@@ -1735,7 +1753,8 @@ let autoloadedIndexBytes = null;
 // A deleted branch is archived with `git update-ref refs/deleted-branches/<name>` — the deliberate
 // step AGENTS.md section 2.1 exists to insist on, because a plain `git branch -D` archives NOTHING.
 // What that rule ALSO says, and what practice quietly drifted from, is that the local ref is not a
-// backup: refs/backups/* on ORIGIN is the only copy that survives losing this machine.
+// backup: the copy that survives losing this machine is in the private repository, ARCHIVE_REMOTE. Origin is
+// public, so an archive is never pushed there (owner, 31 December 2026).
 //
 // Measured 2026-08-29 — 17 of 129 archives existed nowhere but this disk. One of them was a branch
 // a parallel session deleted about ninety seconds before the only off-laptop copy was pushed, and
@@ -1750,24 +1769,31 @@ let autoloadedIndexBytes = null;
 // stop running.
 {
   console.log("");
-  console.log("BRANCH ARCHIVES (local archive refs with no copy on origin)");
+  console.log("BRANCH ARCHIVES (local archive refs with no copy off this laptop)");
 
   // Patterns and parsing live in `repo-doctor-archive-refs.mjs` so a test can drive the REAL
   // globs against a throwaway repo; this file runs its whole report at import time and cannot be
   // imported from. `null` means git itself failed and must NOT read as "no archives".
   const archiveRefs = listArchiveRefs();
+  // `?? null`, never `?? ""` — the trap this file already documents four times over. git()
+  // returns null when the command FAILED and "" when it succeeded with no output, so collapsing
+  // the two renders an unreachable remote as "every archive is safely backed up". That inversion
+  // would make this check worse than not having it. Not knowing must read LOUDER than clean.
+  const remote = git(["ls-remote", "origin"], { timeout: 60000 });
+  // An archive is kept in the private repository; one also reachable from a branch on origin needs no copy.
+  const kept = git(["ls-remote", ARCHIVE_REMOTE], { timeout: 60000 });
+  const onOrigin = new Set(
+    `${remote ?? ""}\n${kept ?? ""}`
+      .split("\n")
+      .map((line) => line.split("\t")[0])
+      .filter(Boolean),
+  );
 
   if (archiveRefs === null) {
     console.log("  -> COULD NOT READ local archive refs (git failed). Do NOT read this as clean.");
   } else if (archiveRefs.length === 0) {
     console.log("  -> no local archive refs to check.");
   } else {
-    // `?? null`, never `?? ""` — the trap this file already documents four times over. git()
-    // returns null when the command FAILED and "" when it succeeded with no output, so collapsing
-    // the two renders an unreachable remote as "every archive is safely backed up". That inversion
-    // would make this check worse than not having it. Not knowing must read LOUDER than clean.
-    const remote = git(["ls-remote", "origin"], { timeout: 60000 });
-
     if (remote === null) {
       console.log(
         `  ${num(archiveRefs.length)} local archive ref(s) found, but ORIGIN COULD NOT BE READ.`,
@@ -1775,27 +1801,27 @@ let autoloadedIndexBytes = null;
       console.log("  -> CANNOT DETERMINE whether any of them exist off this laptop. Re-run when the");
       console.log("     remote is reachable. Do NOT read this as clean.");
     } else {
-      const onOrigin = new Set(
-        remote
-          .split("\n")
-          .map((line) => line.split("\t")[0])
-          .filter(Boolean),
-      );
       // Not `!onOrigin.has(sha)`: an archived tip is normally an ordinary ANCESTOR of main, not
       // a ref tip. See strandedArchives for why a remote-tracking ref alone cannot prove it.
-      const stranded = strandedArchives(archiveRefs, onOrigin);
+      const { current, old } = splitByHistory(archiveRefs);
+      const stranded = strandedArchives(current, onOrigin);
       console.log(
-        `  ${num(archiveRefs.length)} local archive ref(s), ${num(stranded.length)} with no copy on origin`,
+        `  ${num(current.length)} local archive ref(s) on today's history, ${num(stranded.length)} with no copy off this laptop`,
       );
+      if (kept === null) console.log("  -> the private repository could not be read, so some of these may be safe there already.");
+      if (old.length) {
+        console.log(`  ${num(old.length)} more from before the 31 Dec 2026 rewrite. NEVER push one, anywhere: it would bring back`);
+        console.log("     the history that was purged that day. They stay on this laptop.");
+      }
 
       if (stranded.length === 0) {
-        console.log("  -> none. Every archived tip also exists on origin.");
+        console.log("  -> none. Every one of them also exists off this laptop.");
       } else {
         // Own constant: the MEMORY INDEX section's LIST_LIMIT is block-scoped to that block.
         const ARCHIVE_LIST_LIMIT = 20;
         const shown = deep ? stranded : stranded.slice(0, ARCHIVE_LIST_LIMIT);
         for (const entry of shown) {
-          console.log(`    git push origin ${entry.sha}:${archivePushTarget(entry.ref)}`);
+          console.log(`    git push ${ARCHIVE_REMOTE} ${entry.sha}:${archivePushTarget(entry.ref)}`);
         }
         if (stranded.length > shown.length) {
           console.log(
@@ -1805,9 +1831,31 @@ let autoloadedIndexBytes = null;
           );
         }
         console.log("  -> these commits exist on this disk ONLY. The lines above are ADDITIVE and");
-        console.log("     safe: each creates a new ref on origin and changes no branch, no history.");
+        console.log("     go to the PRIVATE repository. 🔴 Never push an archive to origin: it is public.");
       }
     }
+  }
+
+  // The ordinary branches the archive list skips. One checked out in a worktree is that session's own
+  // work in progress; one with no worktree has nobody left to push it.
+  console.log("");
+  console.log("LAPTOP-ONLY BRANCHES (no worktree, and a tip origin does not hold)");
+  const laptopOnly = remote === null ? null : laptopOnlyBranches(onOrigin);
+  if (laptopOnly === null) {
+    console.log("  -> COULD NOT DETERMINE (origin or the local branches could not be read). Do NOT read this as clean.");
+  } else if (laptopOnly.length === 0) {
+    console.log("  -> none.");
+  } else {
+    const BRANCH_LIST_LIMIT = 20;
+    const shown = deep ? laptopOnly : laptopOnly.slice(0, BRANCH_LIST_LIMIT);
+    console.log(`  ${num(laptopOnly.length)} branch(es), newest first:`);
+    for (const entry of shown) console.log(`    ${entry.sha.slice(0, 9)}  ${entry.ref.slice("refs/heads/".length)}`);
+    if (laptopOnly.length > shown.length) {
+      console.log(`    ... and ${num(laptopOnly.length - shown.length)} more not listed — re-run with --deep for the full list.`);
+    }
+    // No push line on purpose: a branch from before the 31 Dec 2026 history rewrite carries the purged commits.
+    console.log("  -> the work may be on main under another SHA. Read a branch before deleting it, and never push one");
+    console.log("     from before 31 Dec 2026: it would bring back the history that was purged that day.");
   }
 }
 
@@ -1948,11 +1996,13 @@ if (snapshotXlsx || deep) {
       console.log(`  -> --snapshot-xlsx REFUSED: ${snapshotRoot} does not exist. Nothing was copied.`);
     } else {
       const result = takeXlsxSnapshot({ repoRoot: primaryRoot, snapshotRoot });
-      if (result.dir === null) {
+      if (sourceFiles === null) {
+        console.log("  -> --snapshot-xlsx FAILED: xlsx/ could not be read. Nothing was copied.");
+      } else if (result.dir === null && result.collided.length === 0) {
         // A DELTA writes nothing on a quiet day. Say which quiet it is — an empty folder and a
         // fully-covered one are the same output otherwise, and only one of them is good news.
         console.log("  -> --snapshot-xlsx: nothing new to copy; every sheet is already in a snapshot.");
-      } else {
+      } else if (result.dir !== null) {
         console.log(`  -> snapshot written: ${result.dir}`);
         console.log(
           `     ${result.copied} copied, ${result.verified} verified identical by SHA256` +
@@ -1965,6 +2015,10 @@ if (snapshotXlsx || deep) {
           console.log(`     !! ${result.mismatched.length} FILE(S) DID NOT VERIFY — the snapshot is NOT trustworthy:`);
           for (const name of result.mismatched) console.log(`        ${name}`);
         }
+      }
+      if (result.collided.length > 0) {
+        console.log(`     !! ${result.collided.length} FILE(S) SHARE A NAME WITH ANOTHER SOURCE AND WERE NOT COPIED:`);
+        for (const name of result.collided) console.log(`        ${name}`);
       }
     }
   }

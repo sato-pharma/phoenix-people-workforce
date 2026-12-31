@@ -153,8 +153,8 @@ export function roiValueBucket(status: MarketingRoiReportRow["status"]): "approv
  *
  * The ROI index deliberately loads every status that carries a pay date so archived and rejected
  * campaigns stay selectable in the filter panel; without this default an unfiltered page therefore
- * opened on all of them and its headline cost read 1,336,971 EGP against the Sales-Marketing
- * Intelligence dashboard's 762,010. An explicit status selection always wins, so opting back into
+ * opened on all of them and its headline cost read 1,336,971 EGP against the ROI
+ * Dashboard's 762,010. An explicit status selection always wins, so opting back into
  * archived or rejected still works.
  */
 export function resolveRoiStatusScope(status: RoiFilterState["status"]): RoiFilterState["status"] {

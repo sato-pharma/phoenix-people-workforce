@@ -5,6 +5,7 @@ import { FileText, Loader2, Paperclip } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import type { VacationRequestAttachment } from "@/lib/vacation/types";
 
 /*
@@ -119,7 +120,7 @@ export function VacationAttachmentHistory({
       setAddedCount(Array.isArray(payload.added) ? payload.added.length : files.length);
       router.refresh();
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "The documents could not be added.");
+      setError(saveFailureMessage(uploadError, "The documents could not be added."));
     } finally {
       setBusy(false);
     }
@@ -186,7 +187,7 @@ export function VacationAttachmentHistory({
             type="button"
           >
             {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Paperclip className="h-3 w-3" />}
-            {busy ? "Uploading..." : "Add documents"}
+            {busy ? "Uploading…" : "Add documents"}
           </button>
           <p className="text-phx-2xs font-medium leading-4 text-slate-500">
             New files are added to the ones above — nothing already uploaded is replaced or removed.

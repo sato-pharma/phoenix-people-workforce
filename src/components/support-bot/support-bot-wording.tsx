@@ -12,6 +12,7 @@ import { Loader2 } from "lucide-react";
 import { getJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { Action } from "@/components/recruitment/workstation/workstation-look";
 import { phxFieldClassName, phxLabelClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { SupportWordingRowView, SupportWordingView } from "@/lib/support-bot/admin";
 import { SUPPORT_ADMIN_API, type SupportBotLanguage } from "@/lib/support-bot/rules";
 import { cn } from "@/lib/utils";
@@ -37,7 +38,7 @@ export function SupportBotWording() {
       if (next) setView(next);
       setLoadError(next ? null : "The bot's wording could not be read just now.");
     } catch (caught) {
-      setLoadError(caught instanceof Error ? caught.message : "The bot's wording could not be read just now.");
+      setLoadError(readFailureMessage(caught, "The bot's wording could not be read just now."));
     }
   }, []);
 
@@ -143,7 +144,7 @@ function WordingCell({
       if (next) onSaved(next);
       onEdit(false);
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "The wording was not saved.");
+      setProblem(saveFailureMessage(caught, "The wording was not saved."));
     } finally {
       setBusy(false);
     }
@@ -153,7 +154,7 @@ function WordingCell({
     <div className="flex min-w-0 flex-col gap-1.5 border border-phx-line bg-white p-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[10px] font-black uppercase tracking-[0.14em] text-phx-ink-faint">{label}</span>
-        <span className={cn("text-[11px] font-bold", texts.saved ? "text-phx-accent" : "text-phx-ink-soft")}>{texts.saved ? "Your version" : "Original"}</span>
+        <span className={cn("text-[11px] font-bold", texts.saved ? "text-phx-accent-press" : "text-phx-ink-soft")}>{texts.saved ? "Your version" : "Original"}</span>
         {!editing ? (
           <Action
             className="ml-auto"

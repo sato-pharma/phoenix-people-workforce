@@ -79,8 +79,8 @@ The RPC re-checks under the row's lock and answers `{skipped: …}` if the row s
 > "If this doctor have more than one validation by more than one rep, then check those more validations.
 > Okay, so I must know that this is one customer, but it has those validations."
 
-On 20 Nov (03:20) and 22 Nov (21:04) this rule validated two doctors — جوزيف محروس تادرس on CNS and
-عبد الله على الاسود on Anti Infective — from another line's capture, hours after the Super Admin had rejected
+On 20 Nov (03:20) and 22 Nov (21:04) this rule validated two doctors — جوزيف محروس ناشد on CNS and
+عبد الله على الاحمد on Anti Infective — from another line's capture, hours after the Super Admin had rejected
 their own captures (a missing timetable; a photo of paper). Nobody told him. Four more such doctors were his own
 "Same customer" clicks on 19 Nov, and those were his decisions.
 
@@ -98,6 +98,30 @@ another line. `loadBuildingRejections` reads it from the places: a building's re
 and its seats at one instant, so a retired seat whose `retired_at` equals the retired building's
 `decided_at` is a rejection on that date. A later approval still answers it, and a place taken out of a
 building that is still in use is not a rejection.
+
+### 3. A clinic added later follows — two validated rows, one door in common (owner, 24 December 2026: "Fix it")
+
+The share copies places only to a row still waiting. A clinic one line added after the other lines were validated
+never reached them, and a rep standing at that door was refused as far: a CNS doctor in Alexandria had two clinics,
+the Anti Infective list held one, and its rep was refused nine times on 6 December, 2.3 km from the clinic she had.
+Seven such rows on production were filled on his "Copy all 7"; this rule fills the next one by itself.
+
+`planLineTwinClinics` gives a validated row the clinics its validated twin has and it lacks. All of these hold:
+
+- the two rows **already stand on one door** (two active places within 150 m, a copy counting as his). One name on
+  two lines with no door in common may be two doctors, so nothing is copied;
+- the clinic is the twin's own (never a copy) and its validation is **not waiting** for the Super Admin. A clinic
+  held for him follows when he approves it;
+- it is not within 150 m of a clinic the row has, and **a person did not take it off that list**: only a place the
+  system itself retired comes back;
+- never past five places, never when two rows of the name sit on one line or on his own list, never for a row with
+  a drop asked.
+
+`phoenix_crm_copy_line_clinics` (`supabase/migrations/20261224002343_phoenix_crm_copy_line_clinics.sql`) asks every
+guard again under the seat's lock and writes the same `line_twin` copy the share writes, with one `place_added` event
+in the system's name. **No visit is measured again**: "Add another clinic" measures none either, and visits keep the
+distances they were logged with. It runs at the end of `shareAcrossLinesQuietly` for a validated customer, and
+**"Add another clinic" (`addPlace`) now calls that too**. Nobody is told: the clinic is simply on the list.
 
 ## The copy follows its source — `phoenix_crm_places_line_twin_follow`
 

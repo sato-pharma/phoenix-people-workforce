@@ -40,7 +40,7 @@ import {
 } from "@/lib/marketing-functions/vocabulary";
 import { cn } from "@/lib/utils";
 
-// Dr. Rasha's Monthly Marketing Functions sheet, as a screen. Her eight bands, her fills and her column
+// A-8's Monthly Marketing Functions sheet, as a screen. Her eight bands, her fills and her column
 // heads are drawn exactly as her workbook draws them (vocabulary.ts — final, never restyled); what the
 // screen adds is the one-tap status, the Planned / Actual tag, the counts, carry-forward and the review.
 
@@ -678,7 +678,7 @@ export function MarketingFunctionsWorkspace({
                 ) : null}
                 {sheet.canReview ? (
                   <button className={phxButtonApproveClassName} disabled={busy} onClick={() => review("review")} type="button">
-                    Mark Reviewed
+                    Mark reviewed
                   </button>
                 ) : null}
               </div>
@@ -784,7 +784,7 @@ export function MarketingFunctionsWorkspace({
                               </>
                             ) : isAddRow ? (
                               <td className="px-3 py-2" colSpan={4}>
-                                <button className="text-sm font-black text-slate-900 underline underline-offset-2" onClick={() => startNew(category.key)} type="button">
+                                <button className="inline-flex min-h-9 items-center text-left text-sm font-black text-slate-900 underline underline-offset-2" onClick={() => startNew(category.key)} type="button">
                                   Add an item to {category.title}
                                 </button>
                               </td>
@@ -859,7 +859,7 @@ export function MarketingFunctionsWorkspace({
                       ))}
                       {editable ? (
                         <li className="px-3 py-3">
-                          <button className="text-sm font-black text-slate-900 underline underline-offset-2" onClick={() => startNew(category.key)} type="button">
+                          <button className="inline-flex min-h-9 items-center text-left text-sm font-black text-slate-900 underline underline-offset-2" onClick={() => startNew(category.key)} type="button">
                             Add an item to {category.title}
                           </button>
                         </li>

@@ -18,12 +18,13 @@ import { approvalLockFor } from "@/lib/phoenix-crm/server/super-admin-approval";
 import { numberOrNull, seatScoped, selectByIds, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { readEveryPage } from "@/lib/phoenix-crm/server/paged-read";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
+import { otherTimetablePhotosFor } from "@/lib/phoenix-crm/server/timetable-other-photos";
 import { signboardHoldStillReading } from "@/lib/phoenix-crm/signboard-rules";
 import { validationRefusalLabel } from "@/lib/phoenix-crm/validation-feedback";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { DECIDED_SHOWN_DAYS, deciderLabel, isRecord, listingsOf, newestValidatedFirst, photoDistrictOf, reading, REJECTED_SHOWN_DAYS, reviewStillToDecide, type Row, text } from "@/lib/phoenix-crm/server/validation-reviews/shared";
+import { decidedBySystem, DECIDED_SHOWN_DAYS, deciderLabel, isRecord, listingsOf, newestValidatedFirst, photoDistrictOf, reading, REJECTED_SHOWN_DAYS, reviewStillToDecide, type Row, text } from "@/lib/phoenix-crm/server/validation-reviews/shared";
 import type { ValidationBoardRead, ValidationReviewRow } from "@/lib/phoenix-crm/server/validation-reviews/types";
-import { markDoorsCapturedAgain, markEarlierDecisions } from "@/lib/phoenix-crm/server/validation-reviews/capture-marks";
+import { markDoorsCapturedAgain, markEarlierDecisions, markOtherTimetablePhotos } from "@/lib/phoenix-crm/server/validation-reviews/capture-marks";
 import { signboardOf } from "@/lib/phoenix-crm/server/validation-reviews/decided";
 
 /** The review's own columns the board reads; the customer and the place are joined beside them. */
@@ -43,10 +44,10 @@ export async function loadValidationReviews(
   options: {
     /**
      * Every decision ever made, not only the recent ones (owner, 2026-10-26: "view only approved by me or
-     * only by khaled bedair"). 🔴 THE 14-DAY WINDOW WOULD HAVE HIDDEN 86 OF HIS 480 DECISIONS, so a
+     * only by [A-2]"). 🔴 THE 14-DAY WINDOW WOULD HAVE HIDDEN 86 OF HIS 480 DECISIONS, so a
      * "Decided by" filter on the recent read alone answers a smaller number than the one he was told. The
      * Super Admin's page asks for it (772 decisions in all, 2026-10-26); each row says whether it is
-     * `recent`, and the board shows the others only while a decider is chosen.
+     * `recent`, and the board shows the others only while `needsOlderDecisions` says so.
      */
     everyDecision?: boolean;
     /**
@@ -95,7 +96,10 @@ export async function loadValidationReviews(
     readEveryPage<Row>(reviewsOf(true), { maxRows: 50_000, whenFull: "stop", what: "The place checks waiting", uniqueBy: (row) => String(row.id) }),
     // Every decision is three pages today (2,021 decided, 16 Nov 2026): asked for together, not one after
     // another. The recent ones are a single page, so that read stays one page at a time.
-    readEveryPage<Row>(reviewsOf(false), { maxRows: 5_000, whenFull: "stop", what: "The place checks decided", uniqueBy: (row) => String(row.id), concurrentPages: options.everyDecision ? 3 : 1 }),
+    // 🔴 Its ceiling is the waiting read's (code review, 23 Dec 2026): it was 5,000 with 3,185 decided on
+    // production that day, about 31 more a day. Past it the rows captured first leave the page, and a place
+    // has one review row for all time, so an old place rejected yesterday would lose its "Approve after all".
+    readEveryPage<Row>(reviewsOf(false), { maxRows: 50_000, whenFull: "stop", what: "The place checks decided", uniqueBy: (row) => String(row.id), concurrentPages: options.everyDecision ? 3 : 1 }),
   ]);
   throwIfError(waitingRead.error);
   throwIfError(decidedRead.error);
@@ -230,7 +234,9 @@ export async function loadValidationReviews(
       // The system approves a held signboard itself once a reading confirms the customer (2026-10-17,
       // server/signboard-holds.ts), as the actor SYSTEM — a word no person carries, shown as a word.
       decidedByName: decides ? deciderLabel(names, text(row.decided_by_hr_id)) : null,
-      approvedByRule: decides && row.status === "approved" ? text(row.system_approved_rule) : null,
+      // The rule's approval while it stands as the system left it; one he rejected and then approved after
+      // all is his own, whatever mark the row still carries (`decidedBySystem`).
+      approvedByRule: decides && row.status === "approved" && decidedBySystem(row.decided_by_hr_id) ? text(row.system_approved_rule) : null,
       decidedAtText: text(row.decided_at) ? formatPhoenixDateTime(String(row.decided_at)) : null,
       decidedAt: text(row.decided_at),
       decisionNote: decides ? text(row.decision_note) : null,
@@ -256,7 +262,7 @@ export async function loadValidationReviews(
   });
   // Asked for together (23 Nov 2026): the first marks decided rows, the second waiting ones, and neither
   // reads what the other writes. Each keeps its own failed read to itself, as before.
-  await Promise.all([markDoorsCapturedAgain(rows, reviews, placeById), markEarlierDecisions(rows, reviews, decides)]);
+  await Promise.all([markDoorsCapturedAgain(rows, reviews, placeById), markEarlierDecisions(rows, reviews, decides), markOtherTimetablePhotos(rows, decides)]);
   // 🔴 THE LONGER WINDOW IS FOR THE UNDO, NOT FOR THE HISTORY. A rejection older than the ordinary
   // 14 days is kept only while it can still be taken back — its place still retired. One whose place
   // is active again, or gone, has nothing left to reverse, so it drops back under the ordinary window
@@ -298,20 +304,26 @@ export async function loadValidationReviews(
  */
 export async function adviceOnWaitingReview(reviewId: string): Promise<PlaceCheckAdvice | null> {
   try {
-    const { data, error } = await getSupabaseAdmin().from("phoenix_crm_validation_reviews").select("id, status, google, place_id").eq("id", reviewId).maybeSingle();
+    const { data, error } = await getSupabaseAdmin().from("phoenix_crm_validation_reviews").select("id, status, google, place_id, customer_id").eq("id", reviewId).maybeSingle();
     const review = data as Row | null;
     if (error || !review || review.status !== "pending") return null;
-    const [place] = await selectByIds<Row>("phoenix_crm_places", "id, lat, lon, signboard_check, shared_place_id", "id", [text(review.place_id)]);
+    const [place] = await selectByIds<Row>("phoenix_crm_places", "id, lat, lon, signboard_check, shared_place_id, photo_path", "id", [text(review.place_id)]);
     if (!place) return null;
     const venueId = text(place.shared_place_id);
     const [venue] = venueId ? await selectByIds<Row>("phoenix_crm_shared_places", "id, timetable_exempt_at", "id", [venueId]) : [];
     const google = isRecord(review.google) ? review.google : {};
+    // The other photo the row showed, by the board's own reader. Asked only for a timetable's row.
+    const [customer] = venueId && google.verdict === "schedule" ? await selectByIds<Row>("phoenix_crm_customers", "id, name", "id", [text(review.customer_id)]) : [];
+    const others = await otherTimetablePhotosFor(
+      customer ? [{ customerName: String(customer.name ?? ""), key: reviewId, photoPath: text(place.photo_path), sharedPlaceId: venueId }] : [],
+    );
     const nearest = listingsOf(google, { lat: numberOrNull(place.lat) ?? 0, lon: numberOrNull(place.lon) ?? 0 })[0];
     return adviceOnReviewRecord({
       google,
       signboard: signboardOf(place.signboard_check),
       nearestListingMeters: nearest ? nearest.distanceMeters : null,
       buildingHasNoTimetable: text(venue?.timetable_exempt_at) !== null,
+      otherPhoto: others.get(reviewId) ?? null,
     });
   } catch (error) {
     logError("Phoenix CRM place-check advice could not be read before a decision", { error, labels: { event: "phoenix_crm_place_check_advice_unread" } });

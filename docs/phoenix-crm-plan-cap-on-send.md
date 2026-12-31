@@ -10,7 +10,7 @@ One approved weekly plan held **18 PM** customers on a single day against a cap 
 
 | | |
 | --- | --- |
-| Rep | Yasmeen Samy Shawky Mahdy, seat `SEAT-CNS-REP-D11` (CNS, Delta (1)) |
+| Rep | B-130, seat `SEAT-CNS-REP-D11` (CNS, Delta (1)) |
 | Week | `week_start` 2026-10-03; the day is Saturday 3 October |
 | The day | **18 PM** (cap 15) and 2 AM (cap 5 — within) |
 | Plan | `206559bf-3155-4170-a0a7-3bb94b9d4af9`, `is_test = false`, status `approved` |

@@ -17,6 +17,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 const RESOLUTION_OPTIONS: Array<{ label: string; value: UnmappedCrmResolutionAction }> = [
@@ -59,7 +60,7 @@ function EmployeePicker({
             onSelect(null);
             setQuery("");
           }}
-          className="shrink-0 font-bold text-phx-accent hover:underline"
+          className="shrink-0 font-bold text-phx-accent-press hover:underline"
         >
           Change
         </button>
@@ -167,7 +168,7 @@ function ResolutionCell({
             : `Kept ${identity.name} pending.`;
       onResolved(identity.crmId, message);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save.");
+      setError(saveFailureMessage(err, "Failed to save."));
     } finally {
       setSaving(false);
     }
@@ -266,7 +267,7 @@ export function CrmUnmappedIdentitiesPanel({
             type="text"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by CRM name or ID…"
+            placeholder="Search by CRM name or ID"
             className={cn(phxFieldClassName, "pl-8")}
           />
         </div>
@@ -322,13 +323,13 @@ export function CrmUnmappedIdentitiesPanel({
               cols={
                 <colgroup>
                   <col className="w-[8%]" />
-                  <col className="w-[18%]" />
+                  <col className="w-[17%]" />
                   <col className="w-[12%]" />
+                  <col className="w-[13.5%]" />
                   <col className="w-[10%]" />
                   <col className="w-[10%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[22%]" />
-                  <col className="w-[10%]" />
+                  <col className="w-[19%]" />
+                  <col className="w-[10.5%]" />
                 </colgroup>
               }
             >

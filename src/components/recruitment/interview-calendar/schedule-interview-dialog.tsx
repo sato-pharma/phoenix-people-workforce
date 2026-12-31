@@ -69,6 +69,8 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { adminPanelHeaderClassName, adminRecessedDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /** The person: a Recruitment candidate, or (id null) someone from outside kept on the calendar only. */
 export type ScheduleCandidate = { id: string | null; name: string; jobTitle?: string | null };
@@ -232,7 +234,7 @@ export function ScheduleInterviewDialog({
       setSaved(booking);
       onSaved?.(booking);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The interview could not be saved.");
+      setError(saveFailureMessage(reason, "The interview could not be saved."));
     } finally {
       setSaving(false);
     }
@@ -290,8 +292,8 @@ export function ScheduleInterviewDialog({
                   <p className="mt-1 text-[12px] text-slate-600">{zoomStatusSentence(saved.zoomStatus, saved.zoomError)}</p>
                 ) : null}
                 {saved.zoomJoinUrl ? (
-                  <a className="mt-1 block break-all text-[12px] font-semibold text-orange-700 underline" href={saved.zoomJoinUrl} rel="noreferrer" target="_blank">
-                    {saved.zoomJoinUrl}
+                  <a className="mt-1 block [overflow-wrap:anywhere] text-[12px] font-semibold text-orange-700 underline" href={saved.zoomJoinUrl} rel="noreferrer" target="_blank">
+                    <BreakableCode value={saved.zoomJoinUrl} />
                   </a>
                 ) : null}
                 {saved.interviewerName ? <p className="mt-1 text-[12px] text-slate-600">Interviewer: {saved.interviewerName}</p> : null}
@@ -594,7 +596,7 @@ function PlatformCard({
       onClick={onSelect}
       type="button"
     >
-      <span className={cn("shrink-0", selected ? "text-orange-600" : "text-slate-400")}>{icon}</span>
+      <span className={cn("shrink-0", selected ? "text-orange-600" : "text-slate-500")}>{icon}</span>
       <span className="min-w-0">
         <span className="block text-[13px] font-bold">{label}</span>
         <span className="block text-[11px] text-slate-500">{sub}</span>

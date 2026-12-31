@@ -230,15 +230,17 @@ function runSweep(candidates, skip) {
   const results = sweepWorktrees(primaryRoot, dirs, candidates, { dryRun, skip });
   let changed = 0;
   for (const r of results) {
+    if (r.error) console.log(`  sweep ${path.basename(r.dir)}: FAILED — ${r.error}`);
     if (!wasChanged(r)) continue;
     changed++;
     const bits = [];
     if (r.linked.length) bits.push(`${r.linked.length} env file(s) linked`);
     if (r.removed.length) bits.push(`${r.removed.length} stale env copy(ies) removed`);
+    if (r.setAside?.length) bits.push(`${r.setAside.length} differing env file(s) kept aside as ${r.setAside.join(", ")}`);
     if (linkedNodeModules(r.modulesStatus)) bits.push("node_modules " + r.modulesStatus);
     console.log(`  sweep ${path.basename(r.dir)}: ${bits.join(", ")}${dryRun ? " [dry-run]" : ""}`);
   }
-  const considered = results.filter((r) => r.present).length;
+  const considered = results.filter((r) => r.present && !r.error).length;
   console.log(
     changed === 0
       ? `  sweep: all ${considered} other worktree(s) already had node_modules + env`
@@ -280,7 +282,12 @@ if (candidates.length === 0) {
 } else {
   for (const name of candidates) {
     const src = path.join(primaryRoot, name);
-    const status = provisionEnvFile(src, path.join(currentRoot, name), { force, dryRun });
+    const status = provisionEnvFile(src, path.join(currentRoot, name), {
+      force,
+      dryRun,
+      onSetAside: (aside) =>
+        console.log(`  kept   ${path.basename(aside)} (this worktree's ${name} differed from the primary's; its bytes are kept under that name)`),
+    });
     if (status === "absent") continue;
     const size = fs.statSync(src).size;
     if (envFileChanged(status)) {

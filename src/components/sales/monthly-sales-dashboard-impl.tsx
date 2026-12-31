@@ -8,6 +8,7 @@ import {
   BarChart3,
   Boxes,
   CalendarRange,
+  ChevronDown,
   Download,
   Filter,
   Gauge,
@@ -56,9 +57,13 @@ import {
   useSortableTable,
   visibleMax,
 } from "@/components/ui/sortable-table";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { formatCurrency, formatNumber, formatPercent, formatUnits } from "@/lib/sales/format";
 import { periodProseLabel } from "@/lib/sales/periods";
+import { wrapAxisLabel } from "@/lib/sales/sos-portal-words";
 import type { SalesDashboardData, SalesTrendPoint } from "@/lib/sales/types";
+import { chartLegendLabel } from "@/components/ui/chart-legend-label";
 
 // ---------------------------------------------------------------------------
 // Local shapes - the service returns Record<string, any> for several slices, so
@@ -185,7 +190,7 @@ function CurrencyTooltip({ active, payload, label }: { active?: boolean; payload
   if (!active || !payload || payload.length === 0) return null;
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
-      <p className="mb-1 text-phx-sm font-black uppercase tracking-wider text-slate-400">{String(label ?? "")}</p>
+      <p className="mb-1 text-phx-sm font-black uppercase tracking-wider text-slate-500">{String(label ?? "")}</p>
       <div className="space-y-1.5">
         {payload.map((entry, index) => {
           const name = String(entry.name ?? "");
@@ -208,6 +213,19 @@ function CurrencyTooltip({ active, payload, label }: { active?: boolean; payload
   );
 }
 
+/** A product name under its column, slanted and on whole lines. It is never cut. */
+function SlantedNameTick({ x, y, payload }: { x?: number | string; y?: number | string; payload?: { value?: unknown } }) {
+  return (
+    <text fill="#64748B" fontSize={10} fontWeight={700} textAnchor="end" transform={`translate(${Number(x ?? 0)},${Number(y ?? 0)}) rotate(-45)`}>
+      {wrapAxisLabel(String(payload?.value ?? ""), 15).map((line, index) => (
+        <tspan dy={index === 0 ? 4 : 11} key={index} x={0}>
+          {line}
+        </tspan>
+      ))}
+    </text>
+  );
+}
+
 function FilterSelect({
   label,
   icon,
@@ -225,23 +243,31 @@ function FilterSelect({
   onChange: (next: string) => void;
 }) {
   return (
-    <label className="flex h-[58px] cursor-pointer flex-col justify-center rounded-[6px] border border-phx-line bg-white px-3 py-2 shadow-sm transition focus-within:border-phx-accent-line hover:border-phx-accent-line">
+    <label className="flex min-h-[58px] cursor-pointer flex-col justify-center rounded-[6px] border border-phx-line bg-white px-3 py-2 shadow-sm transition focus-within:border-phx-accent-line hover:border-phx-accent-line">
       <span className="mb-1 flex items-center gap-1.5 text-phx-sm font-black uppercase tracking-[0.14em] text-phx-ink-faint">
         {icon}
         {label}
       </span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="w-full truncate bg-transparent text-sm font-black text-phx-ink outline-none"
-      >
-        <option value="">All</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {optionLabels?.[option] ?? option}
-          </option>
-        ))}
-      </select>
+      {/* A closed dropdown paints one line and cuts the rest. The words are drawn whole here, and the real
+          dropdown lies over them unseen: it still takes the click, the keyboard and the screen reader. */}
+      <span className="relative block">
+        <select
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className="absolute inset-0 z-[1] h-full w-full cursor-pointer appearance-none opacity-0"
+        >
+          <option value="">All</option>
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {optionLabels?.[option] ?? option}
+            </option>
+          ))}
+        </select>
+        <span aria-hidden className="flex items-start justify-between gap-1 text-sm font-black text-phx-ink">
+          <span className="min-w-0 break-words">{value ? (optionLabels?.[value] ?? value) : "All"}</span>
+          <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-phx-ink-faint" />
+        </span>
+      </span>
     </label>
   );
 }
@@ -272,9 +298,12 @@ function Bar2({ value, max, color }: { value: number; max: number; color: string
 export function MonthlySalesDashboard({
   initialData,
   initialError,
+  oneMonthDownloads = false,
 }: {
   initialData: SalesDashboardData | null;
   initialError: string | null;
+  /** This reader downloads one month at a time (`downloadsOneClosingMonthOnly`); the route refuses any other choice. */
+  oneMonthDownloads?: boolean;
 }) {
   const [data, setData] = useState<SalesDashboardData | null>(initialData);
   const [error, setError] = useState<string | null>(initialError);
@@ -311,6 +340,9 @@ export function MonthlySalesDashboard({
     [options.products, filters.products, productMode],
   );
 
+  // No month picked is every month here, so the button waits for exactly one.
+  const pickOneMonth = oneMonthDownloads && effectivePeriods.length !== 1;
+
   const queryKey = useMemo(() => {
     const params = new URLSearchParams();
     if (filters.line) params.set("line", filters.line);
@@ -335,14 +367,14 @@ export function MonthlySalesDashboard({
       .then(async (response) => {
         const payload = (await response.json()) as { success: boolean; data?: SalesDashboardData; error?: string };
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(payload.error ?? "Failed to load monthly sales dashboard.");
+          throw new Error(replyMessage(payload, "Failed to load monthly sales dashboard."));
         }
         setData(payload.data);
         setError(null);
       })
       .catch((fetchError: unknown) => {
         if (fetchError instanceof DOMException && fetchError.name === "AbortError") return;
-        setError(fetchError instanceof Error ? fetchError.message : "Failed to load monthly sales dashboard.");
+        setError(readFailureMessage(fetchError, "Failed to load monthly sales dashboard."));
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
@@ -354,7 +386,7 @@ export function MonthlySalesDashboard({
       const response = await fetch(`/api/sales/monthly-dashboard/export?${queryKey}`, { cache: "no-store" });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
-        throw new Error(payload?.message ?? payload?.error ?? "Export failed.");
+        throw new Error(replyMessage(payload, "Export failed."));
       }
       const blob = await response.blob();
       const disposition = response.headers.get("Content-Disposition") ?? "";
@@ -368,7 +400,7 @@ export function MonthlySalesDashboard({
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (exportError) {
-      setError(exportError instanceof Error ? exportError.message : "Export failed.");
+      setError(readFailureMessage(exportError, "Export failed."));
     } finally {
       setDownloading(false);
     }
@@ -421,7 +453,7 @@ export function MonthlySalesDashboard({
   const paretoChartData = useMemo(
     () =>
       pareto.slice(0, 12).map((row) => ({
-        name: row.name.length > 14 ? `${row.name.slice(0, 13)}...` : row.name,
+        name: row.name,
         Sales: Math.round(row.sales),
         "Cumulative %": Math.round(row.cumulativePercent * 1000) / 10,
       })),
@@ -520,7 +552,7 @@ export function MonthlySalesDashboard({
   return (
     <div className="space-y-6 pb-12">
       <AdminPageHero
-        eyebrow="Sales Intelligence"
+        eyebrow="Sales"
         icon={<CalendarRange className="h-4 w-4" />}
         title="Achievement Dashboard"
         description="Approved Source of Sales data — targets, channel mix, territories and trends, fully filterable across every dimension."
@@ -528,12 +560,16 @@ export function MonthlySalesDashboard({
           <button
             type="button"
             onClick={() => void handleExport()}
-            disabled={downloading || loading || !hasData}
-            className="inline-flex items-center gap-1.5 rounded-[6px] border border-phx-accent bg-phx-accent px-3.5 py-2 text-sm font-black text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
-            title="Download a detailed multi-sheet Excel workbook with the current filters applied"
+            disabled={downloading || loading || !hasData || pickOneMonth}
+            className="inline-flex items-center gap-1.5 rounded-[6px] border border-orange-600 bg-orange-600 px-3.5 py-2 text-sm font-black text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
+            title={
+              pickOneMonth
+                ? "You can download one month at a time. Pick a single month, then export it."
+                : "Download a detailed multi-sheet Excel workbook with the current filters applied"
+            }
           >
             {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-            {downloading ? "Preparing…" : "Export Detailed XLSX"}
+            {downloading ? "Preparing…" : pickOneMonth ? "Pick one month to export" : "Export detailed XLSX"}
           </button>
         }
         badges={
@@ -544,7 +580,7 @@ export function MonthlySalesDashboard({
                 : `${trend.length} month${trend.length === 1 ? "" : "s"}`}
             </AdminInsightChip>
             <AdminInsightChip tone="emerald">Achievement {formatPercent(achievementRate, { digits: 1 })}</AdminInsightChip>
-            {loading ? <AdminInsightChip tone="slate">Updating...</AdminInsightChip> : null}
+            {loading ? <AdminInsightChip tone="slate">Updating…</AdminInsightChip> : null}
           </>
         }
         aside={
@@ -589,7 +625,7 @@ export function MonthlySalesDashboard({
             ) : null}
           </div>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+        <div className="phx-tiles-7 [--tile-min:11rem] [--tile-gap:0.75rem] gap-3">
           <MultiSelectFilter
             label="Months"
             icon={<CalendarRange className="h-3 w-3" />}
@@ -736,11 +772,11 @@ export function MonthlySalesDashboard({
             <SafeResponsiveContainer minHeight={300}>
               <ComposedChart data={trendChartData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
-                <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#94A3B8" }} minTickGap={8} />
-                <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
-                <YAxis yAxisId="right" orientation="right" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} width={36} tickFormatter={(v: number) => `${v}%`} />
+                <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} minTickGap={8} />
+                <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
+                <YAxis yAxisId="right" orientation="right" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={36} tickFormatter={(v: number) => `${v}%`} />
                 <Tooltip content={<CurrencyTooltip />} />
-                <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
+                <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                 <Bar yAxisId="left" dataKey="Target" fill="#CBD5E1" radius={[0, 0, 0, 0]} barSize={18} />
                 <Bar yAxisId="left" dataKey="Sales" fill="#F97316" radius={[0, 0, 0, 0]} barSize={18} />
                 <Line yAxisId="right" type="monotone" dataKey="Achievement %" stroke="#0EA5E9" strokeWidth={3} dot={{ r: 3, fill: "#0EA5E9" }} />
@@ -769,7 +805,7 @@ export function MonthlySalesDashboard({
                       ))}
                     </Pie>
                     <Tooltip content={<CurrencyTooltip />} />
-                    <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
+                    <Legend formatter={chartLegendLabel} wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
                   </PieChart>
                 </SafeResponsiveContainer>
               )}
@@ -787,7 +823,7 @@ export function MonthlySalesDashboard({
                 <div className="space-y-3">
                   {[...familyMatrix].sort((a, b) => b.sales - a.sales).slice(0, 8).map((row) => (
                     <div key={row.name} className="flex items-center gap-3">
-                      <span className="w-32 shrink-0 truncate text-xs font-bold text-slate-700" title={row.name}>
+                      <span className="w-32 shrink-0 min-w-0 break-words text-xs font-bold text-slate-700" title={row.name}>
                         {row.name}
                       </span>
                       <div className="flex-1">
@@ -813,9 +849,9 @@ export function MonthlySalesDashboard({
                 <SafeResponsiveContainer minHeight={280}>
                   <ComposedChart data={paretoChartData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
-                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 8, fontWeight: 700, fill: "#94A3B8" }} interval={0} angle={-30} textAnchor="end" height={56} />
-                    <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
-                    <YAxis yAxisId="right" orientation="right" domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }} width={36} tickFormatter={(v: number) => `${v}%`} />
+                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={<SlantedNameTick />} interval={0} height={86} />
+                    <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={44} tickFormatter={(v: number) => compactEGP(v)} />
+                    <YAxis yAxisId="right" orientation="right" domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }} width={36} tickFormatter={(v: number) => `${v}%`} />
                     <Tooltip content={<CurrencyTooltip />} />
                     <Bar yAxisId="left" dataKey="Sales" fill="#8B5CF6" radius={[0, 0, 0, 0]} barSize={16} />
                     <Line yAxisId="right" type="monotone" dataKey="Cumulative %" stroke="#F97316" strokeWidth={3} dot={{ r: 3, fill: "#F97316" }} />
@@ -831,7 +867,7 @@ export function MonthlySalesDashboard({
                 <div className="space-y-3">
                   {[...territories].sort((a, b) => b.sales - a.sales).slice(0, 10).map((row) => (
                     <div key={row.name} className="flex items-center gap-3">
-                      <span className="w-28 shrink-0 truncate text-xs font-bold text-slate-700" title={row.name}>
+                      <span className="w-28 shrink-0 min-w-0 break-words text-xs font-bold text-slate-700" title={row.name}>
                         {row.name}
                       </span>
                       <div className="flex-1">
@@ -892,7 +928,7 @@ export function MonthlySalesDashboard({
                 value={managerTable.query}
                 onChange={managerTable.setQuery}
                 onClear={managerTable.clearQuery}
-                placeholder="Search managers..."
+                placeholder="Search managers"
                 className="w-full sm:w-64"
               />
             }
@@ -901,21 +937,21 @@ export function MonthlySalesDashboard({
               <table className="w-full table-fixed text-sm">
                 {/* Six columns do not fit 349px: measured at 375px, Achv. got 38px for a
                     badge that wants 59px with its cell padding, and the table sat at 369px
-                    inside a 349px container with nothing to scroll it. Top Product folds
-                    below `md` and comes back as a sub-line under the manager, and the
+                    inside a 349px container with nothing to scroll it. Line and Top Product fold
+                    below `md` and come back as sub-lines under the manager, and the
                     padding halves on a phone, which is what buys the numeric columns room. */}
                 <colgroup>
-                  <col className="w-[30%] md:w-[22%]" />
-                  <col className="w-[14%] md:w-[14%]" />
+                  <col className="w-[36%] md:w-[22%]" />
+                  <col className="hidden md:table-column md:w-[14%]" />
                   <col className="hidden md:table-column md:w-[22%]" />
-                  <col className="w-[18%] md:w-[18%]" />
-                  <col className="w-[18%] md:w-[13%]" />
+                  <col className="w-[22%] md:w-[18%]" />
+                  <col className="w-[22%] md:w-[13%]" />
                   <col className="w-[20%] md:w-[11%]" />
                 </colgroup>
                 <thead className="bg-[#020617] text-white">
                   <tr>
                     <SortableTh className="px-2 md:px-3" label="Manager" sortKey="manager" sort={managerTable.sort} onSort={managerTable.toggleSort} />
-                    <SortableTh className="px-2 md:px-3" label="Line" sortKey="line" sort={managerTable.sort} onSort={managerTable.toggleSort} />
+                    <SortableTh className="hidden md:table-cell" label="Line" sortKey="line" sort={managerTable.sort} onSort={managerTable.toggleSort} />
                     <SortableTh className="hidden md:table-cell" label="Top Product" />
                     <SortableTh className="px-2 md:px-3" label="Sales" sortKey="sales" sort={managerTable.sort} onSort={managerTable.toggleSort} align="right" />
                     <SortableTh className="px-2 md:px-3" label="Target" sortKey="target" sort={managerTable.sort} onSort={managerTable.toggleSort} align="right" />
@@ -930,11 +966,10 @@ export function MonthlySalesDashboard({
                       <tr key={`${row.manager}-${row.line}`} className="transition hover:bg-orange-50/40">
                         <td className="break-words px-2 py-2.5 align-top font-bold text-slate-900 md:px-3">
                           {row.manager}
-                          <span className="mt-0.5 block text-xs font-medium text-slate-500 md:hidden">
-                            {row.topProduct}
-                          </span>
+                          <span className="mt-0.5 block text-xs font-medium text-slate-500 md:hidden">{row.line}</span>
+                          <span className="block text-xs font-medium text-slate-500 md:hidden">{row.topProduct}</span>
                         </td>
-                        <td className="break-words px-2 py-2.5 align-top text-slate-600 md:px-3">{row.line}</td>
+                        <td className="hidden break-words px-3 py-2.5 align-top text-slate-600 md:table-cell">{row.line}</td>
                         <td className="hidden break-words px-3 py-2.5 align-top text-slate-600 md:table-cell">{row.topProduct}</td>
                         <td className="px-2 py-2.5 text-right align-top md:px-3">
                           <div className="font-black text-slate-900">{compactEGP(row.sales)}</div>
@@ -958,19 +993,19 @@ export function MonthlySalesDashboard({
               <div>
                 <table className="w-full table-fixed text-sm">
                   <colgroup>
-                    <col className="w-[28%]" />
-                    <col className="w-[24%]" />
-                    <col className="w-[18%]" />
-                    <col className="w-[16%]" />
-                    <col className="w-[14%]" />
+                    <col className="w-[26%] md:w-[28%]" />
+                    <col className="w-[21%] md:w-[24%]" />
+                    <col className="w-[19%] md:w-[18%]" />
+                    <col className="w-[18%] md:w-[16%]" />
+                    <col className="w-[16%] md:w-[14%]" />
                   </colgroup>
                   <thead className="bg-[#020617] text-white">
                     <tr>
-                      <SortableTh label="Line" sortKey="line" sort={lineTable.sort} onSort={lineTable.toggleSort} />
-                      <SortableTh label="Sales" sortKey="sales" sort={lineTable.sort} onSort={lineTable.toggleSort} align="right" />
-                      <SortableTh label="Target" sortKey="target" sort={lineTable.sort} onSort={lineTable.toggleSort} align="right" />
-                      <SortableTh label="Achv." sortKey="achievementRate" sort={lineTable.sort} onSort={lineTable.toggleSort} align="right" />
-                      <SortableTh label="Reps" sortKey="linkedEmployees" sort={lineTable.sort} onSort={lineTable.toggleSort} align="right" />
+                      <SortableTh className="px-2 md:px-3" label="Line" sortKey="line" sort={lineTable.sort} onSort={lineTable.toggleSort} />
+                      <SortableTh className="px-2 md:px-3" label="Sales" sortKey="sales" sort={lineTable.sort} onSort={lineTable.toggleSort} align="right" />
+                      <SortableTh className="px-2 md:px-3" label="Target" sortKey="target" sort={lineTable.sort} onSort={lineTable.toggleSort} align="right" />
+                      <SortableTh className="px-2 md:px-3" label="Achv." sortKey="achievementRate" sort={lineTable.sort} onSort={lineTable.toggleSort} align="right" />
+                      <SortableTh className="px-2 md:px-3" label="Reps" sortKey="linkedEmployees" sort={lineTable.sort} onSort={lineTable.toggleSort} align="right" />
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -979,16 +1014,16 @@ export function MonthlySalesDashboard({
                     ) : (
                       lineTable.rows.map((row) => (
                         <tr key={row.line} className="transition hover:bg-orange-50/40">
-                          <td className="break-words px-3 py-2.5 align-top font-bold text-slate-900">{row.line}</td>
-                          <td className="px-3 py-2.5 text-right">
+                          <td className="break-words px-2 py-2.5 align-top font-bold text-slate-900 md:px-3">{row.line}</td>
+                          <td className="px-2 py-2.5 text-right md:px-3">
                             <div className="font-black text-slate-900">{compactEGP(row.sales)}</div>
                             <Bar2 value={row.sales} max={lineMax} color="#10B981" />
                           </td>
-                          <td className="px-3 py-2.5 text-right text-slate-600">{compactEGP(row.target)}</td>
-                          <td className="px-3 py-2.5 text-right">
+                          <td className="px-2 py-2.5 text-right text-slate-600 md:px-3">{compactEGP(row.target)}</td>
+                          <td className="px-2 py-2.5 text-right md:px-3">
                             <AchievementBadge rate={row.achievementRate} />
                           </td>
-                          <td className="px-3 py-2.5 text-right font-bold text-slate-700">{formatNumber(row.linkedEmployees)}</td>
+                          <td className="px-2 py-2.5 text-right font-bold text-slate-700 md:px-3">{formatNumber(row.linkedEmployees)}</td>
                         </tr>
                       ))
                     )}
@@ -1005,7 +1040,7 @@ export function MonthlySalesDashboard({
                   value={productTable.query}
                   onChange={productTable.setQuery}
                   onClear={productTable.clearQuery}
-                  placeholder="Search products..."
+                  placeholder="Search products"
                   className="w-full sm:w-56"
                 />
               }
@@ -1016,17 +1051,17 @@ export function MonthlySalesDashboard({
                     375px, which the `overflow-auto` above then scrolled sideways. */}
                 <table className="w-full table-fixed text-sm">
                   <colgroup>
-                    <col className="w-[34%]" />
-                    <col className="w-[24%]" />
-                    <col className="w-[21%]" />
-                    <col className="w-[21%]" />
+                    <col className="w-[48%] md:w-[34%]" />
+                    <col className="hidden md:table-column md:w-[24%]" />
+                    <col className="w-[28%] md:w-[21%]" />
+                    <col className="w-[24%] md:w-[21%]" />
                   </colgroup>
                   <thead className="sticky top-0 z-10 bg-[#020617] text-white">
                     <tr>
-                      <SortableTh label="Product" sortKey="product" sort={productTable.sort} onSort={productTable.toggleSort} />
-                      <SortableTh label="Family" sortKey="family" sort={productTable.sort} onSort={productTable.toggleSort} />
-                      <SortableTh label="Sales" sortKey="sales" sort={productTable.sort} onSort={productTable.toggleSort} align="right" />
-                      <SortableTh label="Achv." sortKey="achievementRate" sort={productTable.sort} onSort={productTable.toggleSort} align="right" />
+                      <SortableTh className="px-2 md:px-3" label="Product" sortKey="product" sort={productTable.sort} onSort={productTable.toggleSort} />
+                      <SortableTh className="hidden md:table-cell" label="Family" sortKey="family" sort={productTable.sort} onSort={productTable.toggleSort} />
+                      <SortableTh className="px-2 md:px-3" label="Sales" sortKey="sales" sort={productTable.sort} onSort={productTable.toggleSort} align="right" />
+                      <SortableTh className="px-2 md:px-3" label="Achv." sortKey="achievementRate" sort={productTable.sort} onSort={productTable.toggleSort} align="right" />
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1035,13 +1070,16 @@ export function MonthlySalesDashboard({
                     ) : (
                       productTable.rows.map((row) => (
                         <tr key={row.product} className="transition hover:bg-orange-50/40">
-                          <td className="break-words px-3 py-2.5 align-top font-bold text-slate-900">{row.product}</td>
-                          <td className="break-words px-3 py-2.5 align-top text-slate-600">{row.family}</td>
-                          <td className="px-3 py-2.5 text-right">
+                          <td className="break-words px-2 py-2.5 align-top font-bold text-slate-900 md:px-3">
+                            {row.product}
+                            <span className="mt-0.5 block text-xs font-medium text-slate-500 md:hidden">{row.family}</span>
+                          </td>
+                          <td className="hidden break-words px-3 py-2.5 align-top text-slate-600 md:table-cell">{row.family}</td>
+                          <td className="px-2 py-2.5 text-right md:px-3">
                             <div className="font-black text-slate-900">{compactEGP(row.sales)}</div>
                             <Bar2 value={row.sales} max={productMax} color="#8B5CF6" />
                           </td>
-                          <td className="px-3 py-2.5 text-right">
+                          <td className="px-2 py-2.5 text-right md:px-3">
                             <AchievementBadge rate={row.achievementRate} />
                           </td>
                         </tr>

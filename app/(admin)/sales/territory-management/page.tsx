@@ -50,12 +50,15 @@ export default async function TerritoryManagementPage() {
       // link is at least as privileged as moving a pin, and the server enforces it again — this
       // only decides whether the affordance is drawn.
       canEditPins={access.role === "Super Admin"}
+      // A drawn border decides which brick a photo falls in, so it carries the pin's own bar.
+      canDrawBorders={access.role === "Super Admin"}
       canPublishPreview={access.role === "Super Admin"}
       // The same bar as the Database Mapping page a finding links to; anyone else would only be bounced.
       canReviewBricks={access.role === "Super Admin" || access.scope === "system"}
       // The hexagon view is the admin screen's alone (owner, 15 Dec 2026: "Admin only"). Every portal-shell
       // role was redirected above, and its route refuses one regardless; the portal twin never passes this.
       canSeeHexagons
+      canSuggestFairShare={access.role === "Super Admin"}
       // `admin` is the default, but it is passed explicitly because it is load-bearing: this route
       // renders the workspace BARE, with no shell around it, so the workspace's own header is the
       // only title on the screen and must keep rendering here.

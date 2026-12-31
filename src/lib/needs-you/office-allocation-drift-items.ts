@@ -20,6 +20,7 @@
 import type { OfficeAllocationDriftReport } from "@/lib/sales/office-allocation-drift";
 // Import-free, like everything else this file reaches — the offline contract gate holds.
 import { longMonthLabel } from "@/lib/sales/closing-performance-review-regions";
+import { distributorCompanyName } from "@/lib/sales/distributor-company";
 import { isOfficeRespreadPair } from "@/lib/sales/office-distributor";
 
 import { ageDaysSince, plural } from "./item-fields";
@@ -79,7 +80,7 @@ export function officeAllocationDriftItems(
       const note: string[] = [];
       if (causes.length > 0) {
         // Names, never codes — and spelled out rather than cut off at an ellipsis.
-        const names = causes.map((cause) => cause.distributorName);
+        const names = [...new Set(causes.map((cause) => distributorCompanyName(cause.distributorCode, cause.distributorName)))];
         note.push(
           `${names.join(", ")} ${plural(names.length, "was", "were")} written after the Office book `
           + "was committed, which moved the value base the spread was frozen against.",

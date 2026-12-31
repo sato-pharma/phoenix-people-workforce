@@ -120,8 +120,8 @@ export function MultiSelectFilter({
               aria-label={`Include mode for ${label}`}
               onClick={() => onModeChange("include")}
               className={cn(
-                "px-2 py-1 text-phx-2xs font-black uppercase tracking-wide transition",
-                mode === "include" ? "bg-phx-accent text-white shadow-sm" : "text-phx-ink-soft hover:text-phx-ink",
+                "px-2 py-1.5 text-phx-2xs font-black uppercase tracking-wide transition",
+                mode === "include" ? "bg-orange-600 text-white shadow-sm" : "text-phx-ink-soft hover:text-phx-ink",
               )}
             >
               Include
@@ -131,7 +131,7 @@ export function MultiSelectFilter({
               aria-label={`Exclude mode for ${label}`}
               onClick={() => onModeChange("exclude")}
               className={cn(
-                "px-2 py-1 text-phx-2xs font-black uppercase tracking-wide transition",
+                "px-2 py-1.5 text-phx-2xs font-black uppercase tracking-wide transition",
                 mode === "exclude" ? "bg-phx-ink text-white shadow-sm" : "text-phx-ink-soft hover:text-phx-ink",
               )}
             >
@@ -142,7 +142,7 @@ export function MultiSelectFilter({
             <button
               type="button"
               aria-label={`Select all ${label}`}
-              className="text-phx-ink-soft transition hover:text-phx-accent"
+              className="-mx-1 -my-1 px-1 py-1 text-phx-ink-soft transition hover:text-phx-accent"
               // "All" must mean "show every row," which is mode-dependent: in include mode that
               // means selecting every code (include + all codes = keep everything); in exclude
               // mode selecting every code would mean "exclude everything" (show ZERO rows) — the
@@ -156,7 +156,7 @@ export function MultiSelectFilter({
             <button
               type="button"
               aria-label={`Clear ${label} selection`}
-              className="text-phx-ink-soft transition hover:text-phx-accent disabled:opacity-40"
+              className="-mx-1 -my-1 px-1 py-1 text-phx-ink-soft transition hover:text-phx-accent disabled:opacity-40"
               disabled={count === 0}
               onClick={() => onSelectedChange([])}
             >

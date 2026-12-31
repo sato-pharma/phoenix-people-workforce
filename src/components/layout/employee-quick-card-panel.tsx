@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { DeskPanelFrame, deskPanelTone } from "@/components/layout/desk-panel-frame";
 import type { DeskToolPanelProps } from "@/components/layout/desk-tool";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import type { EmployeeQuickCard } from "@/lib/employees/quick-card";
 import { cn } from "@/lib/utils";
@@ -153,9 +154,9 @@ export function EmployeeQuickCardPanel({ isAdminMode, onClose, onTogglePin, pinn
                           <Mail aria-hidden className={cn("h-3 w-3", tone.muted)} />
                           <span className="sr-only">Email</span>
                         </dt>
-                        <dd className="min-w-0 break-all">
+                        <dd className="min-w-0 break-words">
                           <a className={cn("font-semibold underline-offset-2 hover:underline", tone.accentText)} dir="ltr" href={card.emailHref}>
-                            {card.email}
+                            <BreakableCode value={card.email} />
                           </a>
                         </dd>
                       </div>

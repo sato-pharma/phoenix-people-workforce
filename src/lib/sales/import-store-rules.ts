@@ -1,3 +1,4 @@
+import { logError } from "@/lib/observability/log";
 import { SalesWorkflowError } from "@/lib/sales/contracts";
 import { applyEpdaBonusDeduction } from "@/lib/sales/import-epda-bonus-deduction";
 import { withEpdaOwnerException } from "@/lib/sales/epda-owner-exception";
@@ -23,6 +24,9 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 //      a blocked batch is kept as the sheet said. Then the owner's flat additions for that book and month
 //      (epda-owner-exception.ts), after the deduction so they are counted in full.
 //   2. A locked month is refused (`assertPeriodNotLocked`), and a month whose lock cannot be read too.
+//      So is a row of a line whose closing for that month is locked (`assertClosingNotLocked`): publishing
+//      locks one line, not the month, and until 23 Dec 2026 only the database's row trigger refused it —
+//      after the pending batch and the earlier 500-row chunks were stored.
 //   3. The same workbook already stored under another month is refused (import-duplicate-guard.ts), on
 //      each stored batch's own month's price and deduction — only for a batch that will count as sales.
 //      The same BYTES (the file's fingerprint, REC-069) under another month or another distributor are
@@ -81,6 +85,86 @@ export async function assertPeriodNotLocked(period: string | null, client?: Peri
   }
 }
 
+/** One open lock of `monthly_closing_locks`, as the door reads it. */
+export type ClosingLockRow = { line: string | null; normalized_line: string | null; period: string | null };
+
+/** Reads the open closing locks of some months. Structural, so a test can hand it a fake. */
+export type ClosingLockLoader = (
+  periods: readonly string[],
+) => PromiseLike<{ data: ClosingLockRow[] | null; error: { code?: string; message?: string } | null }>;
+
+const loadOpenClosingLocks: ClosingLockLoader = (periods) =>
+  getSupabaseAdmin()
+    .from("monthly_closing_locks")
+    .select("line,normalized_line,period")
+    .is("unlocked_at", null)
+    .in("period", [...periods]) as unknown as ReturnType<ClosingLockLoader>;
+
+/**
+ * Refuse rows of a line whose closing for their month is LOCKED, before anything is written.
+ *
+ * Publishing a closing locks ONE line for ONE month (`monthly_closing_locks`), and the row trigger
+ * `phx_reject_write_to_locked_closing` refuses any row of it — by the row's own month and its line,
+ * lower-cased and trimmed, which is exactly what is compared here. The door used to read the whole-month
+ * lock only, so such an upload got as far as the trigger: a generic failure, with the pending batch and
+ * the chunks before the refused one left behind. An unreadable lock refuses, as the month lock does.
+ */
+export async function assertClosingNotLocked(
+  rows: readonly { period: string | null | undefined; line: string | null | undefined }[],
+  load: ClosingLockLoader = loadOpenClosingLocks,
+): Promise<void> {
+  const wanted = new Set<string>();
+  const periods = new Set<string>();
+  for (const row of rows) {
+    const period = String(row.period ?? "").trim();
+    if (!period) continue;
+    periods.add(period);
+    wanted.add(`${period}|${String(row.line ?? "").trim().toLowerCase()}`);
+  }
+  if (periods.size === 0) return;
+  const { data, error } = await load([...periods].sort());
+  if (error) {
+    if (MISSING_TABLE_CODES.has(String(error.code ?? ""))) return;
+    throw new SalesWorkflowError(
+      "closing_lock_unreadable",
+      "Could not check whether a closing for this file's month is locked, so nothing was changed. Try again in a minute.",
+      503,
+    );
+  }
+  const hit = (data ?? []).find((lock) => wanted.has(`${String(lock.period ?? "").trim()}|${String(lock.normalized_line ?? "").trim()}`));
+  if (hit) {
+    throw new SalesWorkflowError(
+      "closing_locked",
+      `The ${hit.line ?? hit.normalized_line} closing for ${hit.period} is locked, and this file holds ${hit.line ?? hit.normalized_line} sales for ${hit.period}. ` +
+        "Nothing was imported: a locked closing's sales cannot be added to or replaced until it is unlocked.",
+      409,
+    );
+  }
+}
+
+/**
+ * Remove a batch a failed save left `pending`. A pending batch never became sales, but it kept the file's
+ * fingerprint, so the duplicate guard could go on naming it. Only a batch still pending is touched — a
+ * validated one is live and a blocked one is kept for diagnosis — and a failure here is logged, never
+ * thrown: the caller is already reporting the error that mattered.
+ */
+export async function discardPendingImportBatch(
+  supabase: { from: (table: string) => unknown },
+  batchId: string,
+): Promise<void> {
+  type DeleteQuery = {
+    delete: () => { eq: (column: string, value: unknown) => { eq: (column: string, value: unknown) => PromiseLike<{ error: unknown }> } };
+  };
+  try {
+    const { error } = await (supabase.from("source_of_sales_import_batches") as DeleteQuery)
+      .delete()
+      .eq("id", batchId)
+      .eq("status", "pending");
+    if (error) throw error;
+  } catch (error) {
+    logError("A failed sales import left its pending batch behind", { labels: { event: "sos_pending_batch_not_discarded", batchId }, error });
+  }
+}
 
 /** What every sales row must carry for the import's money rules. */
 export type StoreRuleRow = {
@@ -105,6 +189,7 @@ function sumOf<R extends StoreRuleRow>(rows: readonly R[], pick: (row: R) => num
  */
 export type ImportStoreRuleSeams = {
   lockReader?: PeriodLockReader;
+  loadClosingLocks?: ClosingLockLoader;
   loadPrices?: typeof loadProductPeriodPrices;
   assertNotADuplicate?: typeof assertNotADuplicateUpload;
 };
@@ -134,6 +219,13 @@ export async function applyImportStoreRules<R extends StoreRuleRow>(input: {
   /** The sheet's own totals, stored as they are when no deduction changed a row. */
   sheetTotals?: { totalQty: number; totalValue: number };
   /**
+   * The line a row is stored under (`official_line`). Given, a row of a line whose closing for its month
+   * is locked is refused in step 2; absent, only the whole-month lock is read.
+   */
+  lineOf?: (row: R) => string | null | undefined;
+  /** Each file's own fingerprint, on a batch read from several (uploadMemberFingerprints); compared in step 3. */
+  fileSha256Members?: readonly string[] | null;
+  /**
    * The fingerprint of the bytes the batch is read from (upload-fingerprint.ts, REC-069). The same bytes
    * under another month or distributor are refused in step 3; absent, only name and figures are compared.
    */
@@ -157,8 +249,16 @@ export async function applyImportStoreRules<R extends StoreRuleRow>(input: {
           totalValue: Number(sumOf(rows, (row) => row.value).toFixed(6)),
         };
 
-  // 2. A locked month.
+  // 2. A locked month, then a locked closing: every row that will be stored, by its own month and line —
+  // what the database's row trigger compares, asked here before the batch row exists.
   await assertPeriodNotLocked(input.period, seams.lockReader);
+  const lineOf = input.lineOf;
+  if (lineOf) {
+    await assertClosingNotLocked(
+      rows.map((row) => ({ period: input.priceMonthOf(row), line: lineOf(row) })),
+      seams.loadClosingLocks,
+    );
+  }
 
   // 3. The same workbook already stored under another month.
   if (input.countsAsSales && prices) {
@@ -181,6 +281,7 @@ export async function applyImportStoreRules<R extends StoreRuleRow>(input: {
       distributorCode: input.distributorCode,
       fileName: input.fileName,
       fileSha256: input.fileSha256 ?? null,
+      fileSha256Members: input.fileSha256Members ?? null,
       period: input.period,
       totalRows: input.totalRows,
       totalQty: totals.totalQty,

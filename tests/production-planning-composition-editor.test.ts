@@ -306,7 +306,8 @@ export function runProductionPlanningCompositionEditorTests() {
     "settingsCompositionHint",
     "compositionColMaterial",
     "compositionColQty",
-    "compositionColBasis",
+    "consumptionPerBox",
+    "consumptionPerBatch",
     "compositionColSupplier",
     "compositionEdit",
     "compositionEnter",
@@ -337,7 +338,7 @@ export function runProductionPlanningCompositionEditorTests() {
 
   // Every basis the select offers has to be nameable, or an option renders blank and he picks it by
   // position.
-  assert.equal(COMPOSITION_BASES.length, 6, "six bases; a seventh needs a label in both catalogues");
+  assert.equal(COMPOSITION_BASES.length, 7, "seven bases; an eighth needs a label in both catalogues");
   assert.equal(MATERIAL_SUPPLIERS.length, 3, "three suppliers, one of them the unsettled state");
 
   // ── The formula is the FIRST section in the tab ────────────────────────────────────────────────

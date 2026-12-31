@@ -60,6 +60,9 @@ export type AiCallComponent =
   // ticks each day himself — it never covers a day. One call per month opened, on his own screen.
   | "private_calendar_day_questions"
   | "sales_ai_provider"
+  // `satoslim_comments` reads a public comment under a Satoslim post that the reply rules could not understand (owner,
+  // 23 Dec 2026): one short call, and a second only when the first says it is a price question. Satoslim's key alone pays.
+  | "satoslim_comments"
   // `satoslim_whatsapp` reads what a Satoslim buyer wrote when the order-confirmation bot’s own rules could not
   // (owner, 7 Dec 2026). One short call per unread message, at most 15 a chat, so its cost is answered on its own line.
   | "satoslim_whatsapp"
@@ -97,7 +100,7 @@ type AiCallStatus = "success" | "error" | "failed_over" | "read_again";
  * OpenAI. Every call site says which leg it ran.
  */
 // `cloudflare` is Workers AI (15 Dec 2026): the second reader of CVs for meaning, behind OpenAI (src/lib/ai/cloudflare-embeddings.ts).
-// `anthropic_satoslim` is the Anthropic key only Satoslim's WhatsApp reader may spend (21 Dec 2026, ANTHROPIC_API_KEY_SATOSLIM).
+// `anthropic_satoslim` is the Anthropic key only Satoslim's WhatsApp and comment readers may spend (21 Dec 2026, ANTHROPIC_API_KEY_SATOSLIM).
 export type AiCallProvider =
   | "anthropic"
   | "anthropic_backup"
@@ -160,6 +163,7 @@ const COMPONENT_LABELS: Record<AiCallComponent, string> = {
   private_calendar_day_questions: "Private Calendar — suggesting the days a manager was with the line's training",
   sales_ai_provider: "Sales AI provider",
   sales_normalizer_ai_suggest: "Sales normalizer — AI suggest",
+  satoslim_comments: "Satoslim comments — reading a public comment the reply rules could not understand",
   satoslim_whatsapp: "Satoslim WhatsApp — reading what a buyer wrote to the order bot",
   sales_weekly_ai_verify: "Weekly sales — AI verify",
   support_bot: "Phoenix Support — reading what an employee wrote to the bot",

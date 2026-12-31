@@ -12,6 +12,7 @@ import { Action } from "@/components/recruitment/workstation/workstation-look";
 import { getJson } from "@/components/recruitment/recruitment-fetch";
 import type { InboxPersonOption } from "@/lib/whatsapp-inbox/store";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 type LoadState = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; people: InboxPersonOption[] };
 
@@ -43,7 +44,7 @@ export function InboxPeoplePicker({
         if (!cancelled) setState({ kind: "ready", people: Array.isArray(data.people) ? (data.people as InboxPersonOption[]) : [] });
       })
       .catch((error: unknown) => {
-        if (!cancelled) setState({ kind: "error", message: error instanceof Error ? error.message : "Could not look people up." });
+        if (!cancelled) setState({ kind: "error", message: readFailureMessage(error, "Could not look people up.") });
       });
     return () => {
       cancelled = true;
@@ -67,7 +68,7 @@ export function InboxPeoplePicker({
           className={`${phxFieldClassName} min-w-0 flex-1`}
           dir="auto"
           onChange={(event) => setDraft(event.target.value)}
-          placeholder={candidatesOnly ? "Search candidates by name or phone" : "Search by name or phone"}
+          placeholder={candidatesOnly ? "Candidate name or phone" : "Search by name or phone"}
           value={draft}
         />
         <Action disabled={busy} tone="quiet" type="submit">

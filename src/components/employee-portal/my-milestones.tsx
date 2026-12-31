@@ -10,6 +10,8 @@ import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { milestoneShareCaption } from "@/lib/share/social-share";
 import type { MyMilestoneEntry } from "@/lib/milestones/service";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 type Props = {
   entries: MyMilestoneEntry[];
@@ -282,7 +284,7 @@ export function MyMilestones({ entries, photoUrl }: Props) {
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error || "The card could not be produced. Please try again.");
+        throw new Error(replyMessage(payload, "The card could not be produced. Please try again."));
       }
       const disposition = response.headers.get("Content-Disposition") ?? "";
       const match = /filename="([^"]+)"/.exec(disposition);
@@ -308,7 +310,7 @@ export function MyMilestones({ entries, photoUrl }: Props) {
         anchor.remove();
         URL.revokeObjectURL(url);
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : "The card could not be produced.");
+        setError(readFailureMessage(caught, "The card could not be produced."));
       } finally {
         setBusy(null);
       }
@@ -321,7 +323,7 @@ export function MyMilestones({ entries, photoUrl }: Props) {
     try {
       return await produceCard("png");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The card could not be produced.");
+      setError(readFailureMessage(caught, "The card could not be produced."));
       return null;
     }
   }, [produceCard]);
@@ -470,7 +472,7 @@ export function MyMilestones({ entries, photoUrl }: Props) {
         {/* ── The card for the chosen occasion ──────────────────────────────────────────────────── */}
         {selected ? (
           <SectionCard surface="portal" icon={OccasionIcon(selected.kind)} title={selected.label} subtitle={`${selected.onLong} · ${whenLabel(selected.daysAway)}`}>
-            <div className="space-y-3">
+            <div className="space-y-3 p-4 sm:p-5">
               {showFraming ? (
                 <>
                   {/* The fixed 4:5 frame; the picture is dragged inside it.

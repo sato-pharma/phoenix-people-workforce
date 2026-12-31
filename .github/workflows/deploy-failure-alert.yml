@@ -20,19 +20,33 @@ name: Production Deploy Failure Alert
 # sends ONE Telegram message to the owner's existing alert channel (the same TELEGRAM_BOT_TOKEN /
 # TELEGRAM_ALERT_CHAT_ID secrets as deploy-drift-check.yml — never a new recipient) that states:
 #   - which change failed to ship (the commit subject, not just an id);
-#   - whether it had gone live before failing (a crash after going live is worse than a build that
-#     never produced an image);
+#   - whether it had gone live before failing, and if so whether it CRASHED or only a later REBUILD of
+#     it failed (a crash is worse than a build that never produced an image; a failed rebuild is neither);
 #   - what production is serving and whether that already contains the failed change, read REPEATEDLY
 #     for four minutes (see below), so a failure a later deploy has already covered reads as "no
 #     action" instead of an emergency - and, when the deployment never went live, as NOTHING AT ALL;
 #   - the three CI results on that commit (validate, checks, release-gate), because a red or
 #     unfinished gate is the usual reason a deploy is withheld.
 #
-# ONE ALERT PER DEPLOYMENT. Railway sends several `failure` statuses for one deployment (measured
-# 23 Oct: two failures seconds apart on the same deployment). Only the OLDEST failure status of a
-# deployment alerts; later ones find it in the status list and stay quiet. If the list cannot be
-# read, or does not yet show the current status, the alert is sent — a duplicate is cheaper than a
-# silent failure.
+# ONE ALERT PER FAILURE. Railway sends several `failure` statuses for one failure (measured 23 Oct:
+# two seconds apart; the widest gap since is 5 min 30 s, 14 Nov). A failure that follows another within
+# six minutes, with no `success` between them, is a repeat and stays quiet. It was "one per deployment"
+# until 25 Dec 2026, which left a version that failed once with no alarm for the rest of its life. If
+# the list cannot be read, or does not yet show the current status, the alert is sent — a duplicate is
+# cheaper than a silent failure.
+#
+# A FAILED REBUILD OF A LIVE VERSION IS NOT A CRASH (25 Dec 2026). GitHub holds ONE deployment per
+# commit, so the website, the background worker and every later rebuild of that commit all write into
+# the same status list. A saved key or setting rebuilds both services. That day one of the worker's two
+# rebuilds failed (the image registry's rate limit) and the other succeeded, and this workflow sent "IT
+# HAD GONE LIVE BEFORE IT FAILED ... this is a crash". The tell is in the list: a crash follows the
+# `success` directly, a rebuild puts an `in_progress` between the two. After a rebuild BOTH services are
+# read, because one public address answers for each:
+#   - both ready, on this change, and started AFTER the rebuild began, steady for a minute: another
+#     attempt covered it, so nothing is sent;
+#   - both ready but one still running its older copy: a calm notice, because nothing is down but a key
+#     or setting saved just before is NOT in use there;
+#   - either one not ready, or not on this change: the full alarm, naming which.
 #
 # ONE READING OF HEALTHZ IS A FALSE-ALARM MACHINE, AND IT SENT ONE. Railway posts `failure` for the
 # deployment it is in the middle of replacing, so the live revision is still the OLD one for the
@@ -137,21 +151,38 @@ jobs:
             exit 0
           fi
 
-          # ── ONE ALERT PER DEPLOYMENT ─────────────────────────────────────────────────────────────
-          # The status list is newest-first, so the OLDEST failure/error is the last match. Alert only
-          # when this event IS that status. Unreadable, or not showing this status yet: alert anyway.
+          # ── ONE ALERT PER FAILURE ────────────────────────────────────────────────────────────────
+          # OLDER is what Railway had reported before this status, newest first. Unreadable, or not showing
+          # this status yet: alert anyway.
           STATUSES=$(gh api "repos/${REPO}/deployments/${DEPLOY_ID}/statuses?per_page=100" 2>/dev/null || true)
-          FIRST_FAIL=$(printf '%s' "$STATUSES" | jq -r '[.[]? | select(.state=="failure" or .state=="error")] | last | .id // empty' 2>/dev/null || true)
-          if [ -n "$FIRST_FAIL" ] && [ "$FIRST_FAIL" != "$STATUS_ID" ]; then
-            echo "Deployment ${DEPLOY_ID} already alerted on status ${FIRST_FAIL}; this is a repeat (${STATUS_ID}). Staying quiet."
+          OLDER=$(printf '%s' "$STATUSES" | jq -c --arg id "$STATUS_ID" '
+            (map(.id | tostring) | index($id)) as $at | if $at == null then . else .[$at + 1:] end' 2>/dev/null || true)
+          FAILED_AT=$(printf '%s' "$STATUSES" | jq -r --arg id "$STATUS_ID" '
+            [.[] | select((.id | tostring) == $id)][0].created_at // (now | todateiso8601)' 2>/dev/null || true)
+          REPEAT_OF=$(printf '%s' "$OLDER" | jq -r --arg at "$FAILED_AT" '
+            .[: (map(.state) | index("success")) // length]
+            | [.[] | select(.state == "failure" or .state == "error")
+                   | select(($at | fromdateiso8601) - (.created_at | fromdateiso8601) <= 360)]
+            | last | .id // empty' 2>/dev/null || true)
+          if [ -n "$REPEAT_OF" ]; then
+            echo "Deployment ${DEPLOY_ID} already reported this failure on status ${REPEAT_OF}; this is a repeat (${STATUS_ID}). Staying quiet."
             emit SEND "no"
             exit 0
           fi
           emit SEND "yes"
 
-          # ── DID IT GO LIVE BEFORE IT FAILED? ─────────────────────────────────────────────────────
-          WENT_LIVE=$(printf '%s' "$STATUSES" | jq -r '[.[]? | select(.state=="success")] | length' 2>/dev/null || echo 0)
-          if [ "${WENT_LIVE:-0}" -gt 0 ] 2>/dev/null; then
+          # ── DID IT GO LIVE BEFORE IT FAILED, AND WAS IT BEING REBUILT? ───────────────────────────
+          # REBUILD_AT is when a rebuild of this same commit began: the first `in_progress` after whatever
+          # last finished. Empty means nothing was being built, so a live version simply failed: a crash.
+          # A history that could not be read is "unknown", never 0, or the carried rule below would hush it.
+          WENT_LIVE=$(printf '%s' "$OLDER" | jq -r '[.[] | select(.state == "success")] | length' 2>/dev/null || true)
+          WENT_LIVE="${WENT_LIVE:-unknown}"
+          REBUILD_AT=$(printf '%s' "$OLDER" | jq -r '
+            .[: (map(.state) | map(. == "success" or . == "failure" or . == "error" or . == "inactive") | index(true)) // length]
+            | [.[] | select(.state == "in_progress")] | last | .created_at // empty' 2>/dev/null || true)
+          if [ "$WENT_LIVE" = "unknown" ]; then
+            LIVE_LINE="Whether it had gone live first could not be read, so check production health now."
+          elif [ "$WENT_LIVE" != "0" ]; then
             LIVE_LINE="IT HAD GONE LIVE BEFORE IT FAILED. Check production health now: this is a crash or a failed health check, not a build that never started."
           else
             LIVE_LINE="It never went live. Production keeps serving the previous version, so nothing is down."
@@ -166,6 +197,86 @@ jobs:
           # here is the OLD revision: that is exactly what sent the false alarm on 2026-10-24, where the
           # flip took 28 seconds. Four minutes of readings, stopping the moment production carries it.
           READINGS=12
+
+          # ── A REBUILD OF A LIVE VERSION FAILED: READ BOTH SERVICES, NOT JUST THE WEBSITE ─────────
+          # The failed attempt may be the worker's, which the website's address says nothing about.
+          read_service() { # $1 its name in the message, $2 its address
+            local health rev began ready holds
+            health=$(curl -fsS --max-time 5 "$2/api/healthz" 2>/dev/null || true)
+            rev=$(printf '%s' "$health" | jq -r '.revision // empty' 2>/dev/null || true)
+            began=$(printf '%s' "$health" | jq -r '.startedAt // empty' 2>/dev/null || true)
+            ready=$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' "$2/api/readyz" 2>/dev/null || true)
+            holds="no"
+            if [ -n "$rev" ] && [ "$rev" = "$DEPLOY_SHA" ]; then
+              holds="yes"
+            elif [ -n "$rev" ]; then
+              case "$(gh api "repos/${REPO}/compare/${DEPLOY_SHA}...${rev}" --jq '.status' 2>/dev/null || true)" in
+                identical | ahead) holds="yes" ;;
+              esac
+            fi
+            STARTS="${STARTS}${began} "
+            if [ "$ready" != "200" ]; then
+              DOWN="${DOWN}${DOWN:+ and }${1} is not ready"
+            elif [ "$holds" != "yes" ]; then
+              DOWN="${DOWN}${DOWN:+ and }${1} is not running this change"
+            elif [[ -z "$began" || "${began:0:19}" < "${REBUILD_AT:0:19}" ]]; then
+              OLD="${OLD}${OLD:+ and }${1}"
+            fi
+          }
+
+          if [ "$WENT_LIVE" != "0" ] && [ -n "$REBUILD_AT" ]; then
+            STEADY=0
+            LAST_STARTS=""
+            n=1
+            # Five minutes at most. SECONDS caps it too, for a day when every probe times out.
+            while [ "$n" -le 15 ] && [ "$SECONDS" -lt 330 ]; do
+              DOWN=""
+              OLD=""
+              STARTS=""
+              read_service "the website" "https://phoenix-hr.satopharma.com"
+              read_service "the background worker" "https://phoenix-workforce-worker-production.up.railway.app"
+              if [ -n "${DOWN}${OLD}" ]; then
+                STEADY=0
+              elif [ "$STARTS" = "$LAST_STARTS" ]; then
+                STEADY=$((STEADY + 1))
+              else
+                STEADY=1
+              fi
+              LAST_STARTS="$STARTS"
+              echo "rebuild reading ${n}/15: started ${STARTS}| rebuild began ${REBUILD_AT} | down: ${DOWN:-none} | older copy: ${OLD:-none} | steady ${STEADY}"
+              if [ "$STEADY" -ge 4 ]; then
+                echo "A rebuild of ${DEPLOY_SHA:0:9} failed, and another attempt covered it: both services restarted after it began, on this change, and stayed ready for a minute. Staying quiet."
+                emit SEND "no"
+                exit 0
+              fi
+              n=$((n + 1))
+              if [ "$n" -le 15 ]; then
+                sleep 20
+              fi
+            done
+
+            if [ -z "$DOWN" ]; then
+              if [ -n "$OLD" ]; then
+                COPY_LINE="Still running the copy from before that rebuild: ${OLD}. If a key or setting was just changed, it is not in use there yet."
+              else
+                COPY_LINE="Both started again while this was being checked, so look at Railway once."
+              fi
+              emit TEXT "A REBUILD FAILED, NOTHING IS DOWN
+
+          ${SUBJECT}
+          Commit ${DEPLOY_SHA:0:9}
+
+          This version was already live when a later rebuild of it failed. The website and the background worker are both up and ready on it.
+
+          ${COPY_LINE}
+
+          Railway: ${LOG_URL:-no link in the event}"
+              exit 0
+            fi
+            LIVE_LINE="IT WAS ALREADY LIVE WHEN A LATER REBUILD OF IT FAILED. Check production health now: ${DOWN}."
+            READINGS=1 # the five minutes are already spent; one more look says what the website serves
+          fi
+
           LIVE_SHA=""
           CMP=""
           CARRIED="no"
@@ -204,7 +315,7 @@ jobs:
           else
             case "$CMP" in
               identical | ahead)
-                STAND_LINE="Production now serves ${LIVE_SHA:0:9}, which already contains this change. It is live: a later deployment covered it." ;;
+                STAND_LINE="The website is answering on ${LIVE_SHA:0:9}, which contains this change." ;;
               behind | diverged)
                 STAND_LINE="Production serves ${LIVE_SHA:0:9}, which did NOT contain this change in the four minutes after the failure. It is not live." ;;
               *)

@@ -608,8 +608,8 @@ pending ones too.
 
 | HR ID | Employee | Outstation approved | Paid in payroll | Gap |
 | --- | --- | --- | --- | --- |
-| B-175 | Ahmed Nashaat Ali Ahmed | 1,849.00 | **no July salary record** | **−1,849.00** |
-| B-74 | Ahmed Mohamed Abdallah | 2,603.00 | 2,098.00 | **−505.00** |
+| B-175 | — | 1,849.00 | **no July salary record** | **−1,849.00** |
+| B-74 | — | 2,603.00 | 2,098.00 | **−505.00** |
 | A-7, B-1, B-118, B-119, B-12, B-120, B-154, B-184, B-23, B-5, B-76, B-94 | 12 employees | matched | matched | 0.00 |
 | A-12, A-8, B-122, B-189, B-25, B-34, B-7, B-82, PD-0001 | 9 employees | **none** | 19,354.00 | +19,354.00 |
 
@@ -986,7 +986,7 @@ Things the repository, production data and static analysis cannot settle:
 
 ---
 
-## 27. Questions for Omar
+## 27. Questions for the owner
 
 1. Are B-82 (1,500), PD-0001 (5,000) and B-7 (1,000) **fixed monthly expense allowances**, or should
    those repeated figures have been zero?

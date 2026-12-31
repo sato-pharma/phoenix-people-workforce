@@ -23,7 +23,7 @@ import { cairoDateTime } from "@/lib/format/cairo-datetime";
 type ReadyContext = Extract<ManagerRecommendationContext, { state: "ready" }>;
 
 function formatRenewalDate(value: string) {
-  return formatDateOnly(value, "en", { day: "2-digit", month: "long", year: "numeric" });
+  return formatDateOnly(value, "en-GB", { day: "2-digit", month: "long", year: "numeric" });
 }
 
 function dueText(daysUntil: number | null) {

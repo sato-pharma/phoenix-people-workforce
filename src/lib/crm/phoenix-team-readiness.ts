@@ -27,7 +27,7 @@
  *
  * ## 🔴 ONE PERSON CAN HOLD TWO SEATS, AND EVERY PERSON-SHAPED FIGURE COUNTS HIM ONCE
  *
- * Nosiba Salah Hassanin Moussa (`B-1`) holds BOTH the Anti-Infective Upper Egypt 1 ACTING_DM seat
+ * B-1 (`B-1`) holds BOTH the Anti-Infective Upper Egypt 1 ACTING_DM seat
  * and the `AIF UE1` rep seat under it (production, 2026-10-03). So:
  *   - `people`, `repsWithList` and `newHires` are counts of DISTINCT PEOPLE, keyed on the hr id;
  *   - a person's field visits are taken ONCE, never summed per seat — the visits are keyed by the
@@ -84,7 +84,7 @@ export type TeamReadinessRepSeat = {
 /** One team — an active DM or ACTING_DM seat — as the reads hand it over. */
 export type TeamReadinessFacts = {
   teamSeatId: string;
-  /** "Dina Hamdy · Anti Infective · Delta (1)" — the panel's own title, names only. */
+  /** "B-12 · Anti Infective · Delta (1)" — the panel's own title, names only. */
   team: string;
   lineName: string | null;
   /** The district manager on the team's own seat, for the two-seat note. Names, never ids. */

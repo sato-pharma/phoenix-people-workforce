@@ -62,6 +62,8 @@ export type TeamCalendarDay = {
   /** HR's own approved leave covering this day. A fact, never derived from a gap in the visits. */
   onLeave: boolean;
   activity: PhoenixCrmDayActivity | null;
+  /** The second person's, on a territory two people hold, when it is a different one. */
+  otherActivities?: PhoenixCrmDayActivity[];
   /**
    * 🔴 EVERY OTHER PRIVATE-CALENDAR ENTRY, SHOWN HERE TOO (owner, 2026-11-27: "every single entry … must appear in
    * both calendars"): the approved plan, the outstation trip, the excuse, the office attendance, the interview, the
@@ -218,9 +220,11 @@ export function buildTeamCalendar(
     if (rowWaiting > 0) waiting.set(at, (waiting.get(at) ?? 0) + rowWaiting);
   }
 
-  const activities = new Map<string, PhoenixCrmDayActivity>();
+  const activities = new Map<string, PhoenixCrmDayActivity[]>();
   for (const row of input.activities ?? []) {
-    if (inMonth.has(row.day)) activities.set(key(row.seatId, row.day), row.activity);
+    if (!inMonth.has(row.day)) continue;
+    const held = activities.get(key(row.seatId, row.day)) ?? [];
+    if (!held.includes(row.activity)) activities.set(key(row.seatId, row.day), [...held, row.activity]);
   }
 
   const leave = new Set<string>();
@@ -245,7 +249,7 @@ export function buildTeamCalendar(
     const rowDays = days.map((day) => {
       const at = key(person.seatId, day);
       const dayCounts = counts.get(at) ?? emptyVisitCountSplit();
-      const activity = activities.get(at) ?? null;
+      const [activity = null, ...otherActivities] = activities.get(at) ?? [];
       const onLeave = leave.has(at);
       const dayWaiting = waiting.get(at) ?? 0;
       // A leave this grid already draws is not listed a second time beside its own "On leave".
@@ -255,7 +259,8 @@ export function buildTeamCalendar(
       if (shape === "am") amOnlyDays += 1;
       else if (shape === "pm") pmOnlyDays += 1;
       else if (shape === "both") bothDays += 1;
-      return { activity, awaitingValidation: dayWaiting, calendarEntries: dayEntries, counts: dayCounts, day, onLeave, shape };
+      const cell = { activity, awaitingValidation: dayWaiting, calendarEntries: dayEntries, counts: dayCounts, day, onLeave, shape };
+      return otherActivities.length > 0 ? { ...cell, otherActivities } : cell;
     });
     return { ...person, amOnlyDays, bothDays, days: rowDays, pmOnlyDays, totals };
   });

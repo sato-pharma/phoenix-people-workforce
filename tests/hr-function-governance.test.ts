@@ -396,7 +396,7 @@ const FILES_NAMING_AN_HR_SEAT: readonly string[] = [
   "src/lib/recruitment/inbound/daily-cv-digest.ts",
   "src/lib/recruitment/inbound/recruitment-notify.ts",
   // Names HR Operations in isInterviewCalendarOwner, added 2026-09-21. Owner, that day: "make
-  // Yasmeena HR Operations full access and control to it as admin". Reviewed verdict: it GRANTS
+  // HR-009 HR Operations full access and control to it as admin". Reviewed verdict: it GRANTS
   // reach, and only to the interview calendar: she books, moves and cancels interviews, shares the
   // calendar and records how an interview went. From the calendar she may also search candidates
   // and add an outside person while booking (interview-calendar.ts, mayUseRecruitmentFromCalendar),
@@ -424,7 +424,7 @@ const FILES_NAMING_AN_HR_SEAT: readonly string[] = [
   // application on a requisition she already recruits for, and nothing else.
   "src/lib/recruitment/requisition-attach.ts",
   // Names "HR Resourcing" in resolveHrIdsForRole, added 2026-10-16. Reviewed verdict: it picks the
-  // OWNER written on a requisition the autopilot opens (owner: "Yomna Gamal", read from the role so
+  // OWNER written on a requisition the autopilot opens (owner: "HR-011", read from the role so
   // her successor inherits it). It grants nothing and gates nothing, like role-recipients.ts: being
   // the owner gives her no grant she did not already hold.
   "src/lib/recruitment/requisition-autopilot.ts",
@@ -517,6 +517,26 @@ const FILES_NAMING_AN_HR_SEAT: readonly string[] = [
   // it GRANTS a READ of the territory map, company-wide — bricks, areas and seats, no money. Moving a pin
   // (sales:import) and publishing a link (sales:export) stay out of her bundle.
   "src/lib/territory-management/service.ts",
+  // Names HR Resourcing in HIRING, added 2026-12-28 with Fino's questions for every job. Reviewed verdict: it GRANTS
+  // nothing. It says which six ready questions the hiring seat is offered (its interviews, CVs to screen, offers, joiners'
+  // papers, the managers who did not answer a CV, the vacancies); each question's own page gate is asked on top, when the
+  // list is built and again before every answer, so a page closed to the seat closes its question too.
+  "src/lib/fino/questions.ts",
+  // Names HR Resourcing in FINO_SEATS, added 2026-12-28 when the owner opened Fino for all 16 jobs. Reviewed verdict: it
+  // draws the assistant on the seat's pages. What the assistant may say there is the entry above.
+  "src/lib/fino/access.ts",
+  // Fino's HR answers, added 2026-12-28 (owner: "now teach Fino the HR"). Reviewed verdict: none of the four GRANTS
+  // anything. seats.ts says whose list the questions stand on (HR Resourcing and the Super Admin). The other three repeat,
+  // role by role, the list a page itself asks for (Daily Deductions, Deductions, the probation board, My Workspace), so a
+  // question is closed wherever its page is; the seats' own page fences and permission keys are asked on top of them.
+  "src/lib/fino/hr/seats.ts",
+  "src/lib/fino/hr/pay-sources.ts",
+  "src/lib/fino/hr/records-sources.ts",
+  "src/lib/fino/hr/time-sources.ts",
+  // Names HR Resourcing in trainingHrRecipients, added 2026-12-27 with the training courses: the owner named the seats of
+  // Human Resources that are copied. Reviewed verdict: it GRANTS nothing. It is an address list: the seat is told of a new
+  // joiner's pharmacovigilance training, and the page the notice opens (/admin/training-passes) keeps its own gate.
+  "src/lib/training-courses/notices.ts",
 ];
 
 /**

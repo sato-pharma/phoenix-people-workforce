@@ -7,6 +7,8 @@ import {
   URGENT_BRANCH,
   branchVerdict,
   classifyLive,
+  guardMove,
+  readEvery,
   formatTrailers,
   parseTrailers,
 } from "../scripts/urgent-deploy.mjs";
@@ -72,6 +74,33 @@ export function runUrgentDeployTests(): void {
       branchVerdict({ remote: null, expected: mine }),
       "unknown",
       "an unreadable branch is never a reason to stand down — the guard keeps the fix live",
+    );
+  }
+
+  // ── 2c. One failed GitHub read never ends the guard, and never makes it act ──────────────────
+  // It ran inside the main loop where no test reached it: a 502 on one read ended the watch, a kept reading
+  // called a PR that had merged and gone live "regressed", and a rebuild died on one failed fetch.
+  {
+    const read = (number: number) => {
+      if (number === 2) throw new Error("gh api failed (1): HTTP 502\nsecond line");
+      return { number };
+    };
+    assert.deepEqual(readEvery([1, 3], read), { infos: [{ number: 1 }, { number: 3 }], error: null });
+    assert.deepEqual(readEvery([1, 2], read), { infos: null, error: "gh api failed (1): HTTP 502" }, "a failed read is an answer, never a throw");
+
+    assert.equal(guardMove({ state: "regressed", fresh: true }), "rebuild");
+    assert.equal(guardMove({ state: "regressed", fresh: false }), "watch", "🔒 production is never uploaded again on a reading kept from an earlier pass");
+    assert.equal(guardMove({ state: "handed-over", fresh: false }), "hand-over", "a merge commit once read does not change");
+    for (const state of ["unknown", "urgent-serving"]) assert.equal(guardMove({ state, fresh: true }), "watch");
+
+    const script = stripComments(readFileSync("scripts/urgent-deploy.mjs", "utf8"));
+    const guard = script.slice(script.indexOf("async function guard()"), script.indexOf("async function stop()"));
+    assert.ok(guard.length > 0 && !/prs\.map\(prInfo\)/.test(guard), "the guard reads PRs only through readEvery");
+    assert.match(guard, /guardMove\(\{ state, fresh: readFailures === 0 \}\)/, "and acts only through guardMove");
+    assert.match(
+      guard,
+      /try \{\s*built = buildUrgentCommit\(\{ prs, services \}\);[\s\S]*?\} catch \(error\) \{[\s\S]*?await sleep\(30_000\);\s*continue;\s*\}\s*rebuilds \+= 1;/,
+      "a rebuild that fails is tried again next pass, and is not counted as one of the rebuilds",
     );
   }
 

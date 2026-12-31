@@ -108,7 +108,7 @@ export function WeekCalendar({
             </header>
             <div className="flex-1 space-y-1.5 p-2">
               {items.length === 0 ? (
-                <p className="px-1 py-1 text-xs text-slate-300 md:hidden">Nothing planned</p>
+                <p className="px-1 py-1 text-xs text-slate-500 md:hidden">Nothing planned</p>
               ) : (
                 items.map((reminder) => (
                   <Chip

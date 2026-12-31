@@ -275,7 +275,7 @@ export async function buildSettledSalaryDeductionTotals(
  * employee_hr_id_compact + start_date AND NOTHING ELSE — no method, no request — with its own error
  * discarded. Both halves are the defect removed from the automated-payroll writer in #5032, where
  * the same unscoped supersede destroyed a real employee's leave settlement on production on
- * 2026-08-04: a payroll run retired Khaled Mohamed Ali Bedair's 1.00-day balance settlement of
+ * 2026-08-04: a payroll run retired A-2's 1.00-day balance settlement of
  * 2026-07-12, written by `system:crm-correction-2026-07-21`, and replaced it with nothing.
  *
  * This writer could reach the very same rows. `..._live_idx` is UNIQUE over

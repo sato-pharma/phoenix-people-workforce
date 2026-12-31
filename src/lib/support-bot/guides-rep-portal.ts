@@ -1,14 +1,14 @@
 // Phoenix Support — the guide pages for the rest of a medical rep's menu. Pure: no I/O.
 //
 // THE OWNER'S WORDS (9 Dec 2026): train yourself on every module a medical rep has, so whatever the rep asks
-// "you either answer him, or help him, or guide him, and the last thing, make him talk to Omar Gawish". The
+// "you either answer him, or help him, or guide him, and the last thing, make him talk to the owner". The
 // pages already written covered signing in, Phoenix CRM's visit, list and plan, the map, the forecast, the
 // KPIs, Sales vs Target, the Monthly Closing, Weekly Sales, expenses, leave and the social pages. These cover
 // every other row of a medical rep's menu (read from `src/config/system-navigation.ts` for the role), each
 // written from that screen's own code and quoting its labels as the code prints them (`labels`, `screens`).
 //
 // Like every page, none reaches anybody until the owner has approved it on his Guides tab. None is about pay:
-// the Payroll and Incentive rows are left to the owner (a rep asking about them is handed to Omar Gawish).
+// the Payroll and Incentive rows are left to the owner (a rep asking about them is handed to the owner).
 
 import type { SupportGuide } from "@/lib/support-bot/guides";
 
@@ -746,45 +746,45 @@ export const SUPPORT_GUIDES_REP_PORTAL: readonly SupportGuide[] = [
     screens: [
       "src/config/system-navigation.ts",
       "src/components/business-review/rep-review.client.tsx",
-      "src/components/business-review/review-filter.client.tsx",
+      "src/components/business-review/review-hero.tsx",
+      "src/components/business-review/review-bar.client.tsx",
+      "src/components/business-review/concentration.client.tsx",
       "src/components/business-review/pack-picker.client.tsx",
     ],
     labels: [
       "Business Review",
+      "Change",
       "From",
-      "Apply",
-      "Reset",
-      "My achievement",
-      "My sales",
+      "To",
+      "Show",
+      "Clear",
       "My visits",
       "My products",
-      "Product achievement",
-      "My territory",
-      "Month by month",
-      "Field activity",
-      "My sales sources",
-      "Download the Business Review",
-      "Choose",
+      "My areas",
+      "My field work",
+      "How it reached the market",
+      "Largest bricks",
+      "Largest customers",
+      "Download",
+      "Choose the sections",
       "PDF",
       "Excel",
       "PowerPoint",
-      "Download",
     ],
     body: {
       en: page(
         "“Business Review” shows your own work over several months on one page. It is read-only: nothing on it can be changed.",
         "",
         "1. Open “Business Review” from the menu.",
-        "2. To choose the months, pick the first month under “From” and the last month beside it, then tap “Apply”. “Reset” goes back to the months shown at first.",
-        "3. The cards at the top: “My achievement” (your sales against your target), “My sales”, “My visits” (AM, PM and pharmacies, each apart) and the products at 90% or more.",
-        "4. Scroll down for the sections:",
-        "• “My products” and “Product achievement”: each product you sell against its own target.",
-        "• “My territory”: each of your areas, ranked by achievement.",
-        "• “Month by month”: your sales in each month.",
-        "• “Field activity”: your visits, month by month.",
-        "• “My sales sources”: your top bricks and your top customers.",
+        "2. The dark band at the top is the answer: your achievement (your sales against your target), each month against its own target, the products at 90% or more, and “My visits” (AM, PM and pharmacies, each apart).",
+        "3. To choose the months, pick “From” and “To” under the band, then tap “Show”. On a phone, tap “Change” first. “Clear” goes back to the months shown at first.",
+        "4. Scroll down for the rest:",
+        "• “My products”: each product you sell against its own target.",
+        "• “My areas”: each of your areas, when you have more than one.",
+        "• “My field work”: your visits month by month, and the customers you reached.",
+        "• “How it reached the market”, “Largest bricks” and “Largest customers”: where your sales came from.",
         "",
-        "To keep a copy: under “Download the Business Review” tap “Choose”, tick the sections you want, pick “PDF”, “Excel” or “PowerPoint”, then tap “Download”.",
+        "To keep a copy: tap “Download” at the top, then “PDF”, “Excel” or “PowerPoint”. “Choose the sections” lets you leave some out first.",
         "",
         "Open it here: {link}",
       ),
@@ -792,16 +792,15 @@ export const SUPPORT_GUIDES_REP_PORTAL: readonly SupportGuide[] = [
         "صفحة «Business Review» تعرض شغلك أنت على مدى عدة شهور في صفحة واحدة. هي للقراءة فقط: لا يتغير فيها شيء.",
         "",
         "١. افتح «Business Review» من القائمة.",
-        "٢. لاختيار الشهور: اختر أول شهر تحت «From» وآخر شهر بجانبه، ثم اضغط «Apply». زر «Reset» يرجع للشهور الظاهرة في البداية.",
-        "٣. البطاقات في الأعلى: «My achievement» (مبيعاتك مقابل التارجت)، و«My sales»، و«My visits» (AM وPM والصيدليات، كل واحدة وحدها)، والمنتجات التي وصلت ٩٠٪ أو أكثر.",
-        "٤. انزل لأسفل لتجد الأقسام:",
-        "• «My products» و«Product achievement»: كل منتج تبيعه مقابل التارجت الخاص به.",
-        "• «My territory»: كل منطقة من مناطقك مرتبة حسب نسبة التحقيق.",
-        "• «Month by month»: مبيعاتك في كل شهر.",
-        "• «Field activity»: زياراتك شهرًا بشهر.",
-        "• «My sales sources»: أعلى البريكات وأعلى العملاء عندك.",
+        "٢. الجزء الغامق في الأعلى هو الخلاصة: نسبة التحقيق (مبيعاتك مقابل التارجت)، وكل شهر مقابل التارجت الخاص به، والمنتجات التي وصلت ٩٠٪ أو أكثر، و«My visits» (AM وPM والصيدليات، كل واحدة وحدها).",
+        "٣. لاختيار الشهور: اختر «From» و«To» تحت هذا الجزء، ثم اضغط «Show». من الموبايل اضغط «Change» أولًا. زر «Clear» يرجع للشهور الظاهرة في البداية.",
+        "٤. انزل لأسفل لتجد الباقي:",
+        "• «My products»: كل منتج تبيعه مقابل التارجت الخاص به.",
+        "• «My areas»: كل منطقة من مناطقك، لو عندك أكثر من منطقة.",
+        "• «My field work»: زياراتك شهرًا بشهر، والعملاء الذين زرتهم.",
+        "• «How it reached the market» و«Largest bricks» و«Largest customers»: من أين جاءت مبيعاتك.",
         "",
-        "للاحتفاظ بنسخة: تحت «Download the Business Review» اضغط «Choose»، واختر الأقسام التي تريدها، ثم اختر «PDF» أو «Excel» أو «PowerPoint»، واضغط «Download».",
+        "للاحتفاظ بنسخة: اضغط «Download» في الأعلى، ثم «PDF» أو «Excel» أو «PowerPoint». زر «Choose the sections» يتيح لك أن تترك بعض الأقسام أولًا.",
         "",
         "افتحها من هنا: {link}",
       ),

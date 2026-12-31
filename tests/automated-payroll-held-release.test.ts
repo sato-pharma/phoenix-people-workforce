@@ -21,7 +21,7 @@ import type { EmployeeDirectoryRow } from "../src/lib/employees/employee-directo
 import type { PayrollSalarySource } from "../src/lib/payroll/salary-source-model.ts";
 import { buildStatutorySummaryRows } from "../src/lib/payroll/exports/statutory-summary.ts";
 import { HELD_RELEASE_ONLY_COMMENT } from "../src/lib/payroll/held-release.ts";
-import { DEFAULT_STATUTORY_CONFIG } from "../src/lib/payroll/statutory/config.ts";
+import { STATUTORY_CONFIG_2026 } from "../src/lib/payroll/statutory/defaults.ts";
 import type { SalaryRecord } from "../src/lib/payroll/types.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -29,8 +29,8 @@ import { stripComments } from "./support/comment-strip.ts";
  * HELD SALARY RELEASE (owner, 2026-10-26: "if someone's salary is held, it's not added afterwards").
  *
  * Publish drops a held row, so its Part 2 is never paid — and until this step nothing ever paid it
- * later. September 2026 held 9 people, six of them with money withheld (Ahmed Hemdan 7,265.00,
- * Mohamed Nasr 6,473.00 among them), and no later month carried a pound of it.
+ * later. September 2026 held 9 people, six of them with money withheld (B-58 7,265.00,
+ * B-115 6,473.00 among them), and no later month carried a pound of it.
  *
  * The release step puts the money back on a later month's sheet. What must hold:
  *   1. a release lands in Part 2 only, in Other Additions, and moves nothing else on the row;
@@ -374,7 +374,7 @@ export function runAutomatedPayrollHeldReleaseTests() {
         monthSalary: 6473,
       }),
     ],
-    DEFAULT_STATUTORY_CONFIG,
+    STATUTORY_CONFIG_2026,
     new Map<string, number | null>([
       ["b1", 16700],
       ["b2", 16700],
@@ -388,7 +388,7 @@ export function runAutomatedPayrollHeldReleaseTests() {
   assert.equal(
     buildStatutorySummaryRows(
       [statutoryRecord({ hrId: "B-1", payrollComment: HELD_RELEASE_ONLY_COMMENT, socialInsurance: 1837 })],
-      DEFAULT_STATUTORY_CONFIG,
+      STATUTORY_CONFIG_2026,
       new Map<string, number | null>([["b1", 16700]]),
     ).rows.length,
     1,

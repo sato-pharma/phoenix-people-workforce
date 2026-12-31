@@ -30,7 +30,7 @@ import {
 import { stripComments } from "./support/comment-strip.ts";
 
 // THE FIELD COACHING REPORT IS OWED FOR EVERY DAY A DISTRICT MANAGER WAS CONFIRMED IN THE FIELD WITH A
-// REP, AND HIS NEXT WEEKLY PLAN WAITS FOR IT (owner, 13 Dec 2026, Salma Labib's voice note; and 14 Dec
+// REP, AND HIS NEXT WEEKLY PLAN WAITS FOR IT (owner, 13 Dec 2026, OF-0006's voice note; and 14 Dec
 // 2026: "this plan is confirmed that it is done when the rep submit a double visit with the manager").
 // He chose: from the first week of 2027; one report per rep per day; District Managers only; a report for
 // each rep he went out with, a picked reason for each planned rep he did not ("short + other but remove
@@ -40,7 +40,7 @@ import { stripComments } from "./support/comment-strip.ts";
 const DM = "DM-0100";
 const REP_A = "CN-0901";
 const REP_B = "CN-0902";
-const names: Record<string, string> = { [REP_A]: "Adel Ali", [REP_B]: "Basma Bakr" };
+const names: Record<string, string> = { [REP_A]: "Abdelazim Abdelhady", [REP_B]: "Basma Bakr" };
 const nameOf = (hrId: string) => names[hrId.toUpperCase()] ?? "Unknown";
 /** A visit day well after every planned day below, so an unconfirmed planned day is asked for its reason. */
 const LATER = "2027-02-01";
@@ -74,11 +74,11 @@ function runOwedDays() {
   // A planned AND confirmed day owes the report; one per rep per day, whatever the halves or the visits.
   assert.deepEqual(
     brief(owed({ confirmed: [{ date: "2027-01-03", repHrId: REP_A }, { date: "2027-01-03", repHrId: REP_A }], planned: [{ date: "2027-01-03", repHrId: REP_A }, { date: "2027-01-03", repHrId: REP_A }] })),
-    ["2027-01-03 Adel Ali report"],
+    ["2027-01-03 Abdelazim Abdelhady report"],
     "two halves and two visits with one rep on one day owe one report",
   );
   // A planned day the rep did NOT confirm owes the reason he did not go, never a report.
-  assert.deepEqual(brief(owed({ planned: [{ date: "2027-01-03", repHrId: REP_A }] })), ["2027-01-03 Adel Ali reason"], "planned, not confirmed: a reason");
+  assert.deepEqual(brief(owed({ planned: [{ date: "2027-01-03", repHrId: REP_A }] })), ["2027-01-03 Abdelazim Abdelhady reason"], "planned, not confirmed: a reason");
   // ...but only once the day's visits are closed: on the visit day itself, or before it, the rep may still record it.
   assert.deepEqual(owed({ planned: [{ date: "2027-01-03", repHrId: REP_A }], visitDay: "2027-01-03" }), [], "today's planned day is not asked yet");
   assert.deepEqual(owed({ planned: [{ date: "2027-01-05", repHrId: REP_A }], visitDay: "2027-01-03" }), [], "a day to come is not asked");
@@ -87,8 +87,8 @@ function runOwedDays() {
   // Ordered by date, then name; both kinds in one list.
   assert.deepEqual(
     brief(owed({ confirmed: [{ date: "2027-01-03", repHrId: REP_B }, { date: "2027-01-04", repHrId: REP_A }], planned: [{ date: "2027-01-03", repHrId: REP_A }, { date: "2027-01-04", repHrId: REP_A }] })),
-    ["2027-01-03 Adel Ali reason", "2027-01-03 Basma Bakr report offPlan", "2027-01-04 Adel Ali report"],
-    "he planned Adel on the 3rd but went with Basma: Basma's report (off plan) and Adel's reason",
+    ["2027-01-03 Abdelazim Abdelhady reason", "2027-01-03 Basma Bakr report offPlan", "2027-01-04 Abdelazim Abdelhady report"],
+    "he planned Abdelazim on the 3rd but went with Basma: Basma's report (off plan) and Abdelazim's reason",
   );
   // Nothing before the first week of 2027.
   assert.deepEqual(owed({ confirmed: [{ date: "2027-01-01", repHrId: REP_A }], planned: [{ date: "2026-12-20", repHrId: REP_B }] }), [], "days before 2 Jan 2027 owe nothing");
@@ -104,11 +104,11 @@ function runOwedDays() {
   // A reason he gave answers an unconfirmed planned day, but never a confirmed one: that still owes the report.
   const notHeld = { coachHrId: DM, notHeld: true, repHrId: REP_A, visitDate: "2027-01-03" };
   assert.deepEqual(owed({ filed: [notHeld], planned: [day] }), [], "the reason answers the planned day");
-  assert.deepEqual(brief(owed({ ...both, filed: [notHeld] })), ["2027-01-03 Adel Ali report"], "a reason never stands in for the report of a confirmed day");
+  assert.deepEqual(brief(owed({ ...both, filed: [notHeld] })), ["2027-01-03 Abdelazim Abdelhady report"], "a reason never stands in for the report of a confirmed day");
 
   // Off plan: the shared report still owes why he changed the plan, until he gives it.
   const offPlan = { confirmed: [day] };
-  assert.deepEqual(brief(owed({ ...offPlan, filed: [{ coachHrId: DM, repHrId: REP_A, visitDate: "2027-01-03" }] })), ["2027-01-03 Adel Ali offPlanReason offPlan"], "the report alone is not enough off plan");
+  assert.deepEqual(brief(owed({ ...offPlan, filed: [{ coachHrId: DM, repHrId: REP_A, visitDate: "2027-01-03" }] })), ["2027-01-03 Abdelazim Abdelhady offPlanReason offPlan"], "the report alone is not enough off plan");
   assert.deepEqual(owed({ ...offPlan, filed: [{ coachHrId: DM, offPlanAnswered: true, repHrId: REP_A, visitDate: "2027-01-03" }] }), [], "the report and its reason answer it");
   assert.deepEqual(owed({ ...both, filed: [{ coachHrId: DM, repHrId: REP_A, visitDate: "2027-01-03" }] }), [], "a planned day never asks why the plan changed");
 
@@ -152,10 +152,10 @@ function runTheGateAndItsWords() {
       planned: [{ date: "2027-01-03", repHrId: REP_A }, { date: "2027-01-04", repHrId: REP_B }],
     }),
   );
-  assert.match(message, /Write the Field Coaching Report for Adel Ali \(Sun 3 Jan\)\./, "every owed report by name and day");
+  assert.match(message, /Write the Field Coaching Report for Abdelazim Abdelhady \(Sun 3 Jan\)\./, "every owed report by name and day");
   assert.match(message, /Choose why you changed your plan for Basma Bakr \(Tue 5 Jan\)\./, "the off-plan reason it still needs");
   assert.match(message, /Choose why you did not go out with Basma Bakr \(Mon 4 Jan\), who was in your plan\./, "the planned rep he did not go out with");
-  assert.match(fieldCoachingGateMessage(owed({ confirmed: [{ date: "2027-01-03", repHrId: REP_A }] })), /Adel Ali \(Sun 3 Jan, not in your plan\)/);
+  assert.match(fieldCoachingGateMessage(owed({ confirmed: [{ date: "2027-01-03", repHrId: REP_A }] })), /Abdelazim Abdelhady \(Sun 3 Jan, not in your plan\)/);
   assert.equal(owedKindLabel({ kind: "reason", offPlan: false }), "Planned, but no double visit was recorded: choose why");
   assert.equal(owedKindLabel({ kind: "report", offPlan: true }), "Not in your plan: write the report and choose why");
 }

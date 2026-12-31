@@ -70,6 +70,13 @@ export const HEARTBEAT_GATHER_MS = 3_000;
 
 const PULSE_ENDPOINT = "/api/auth/pulse";
 
+/** Told of every fresh badge answer the server named the viewer of (nav-badge-store.ts keeps it for the next page). */
+let onFreshBadges: ((viewer: string, badges: PulseBadges) => void) | null = null;
+
+export function setFreshBadgesHandler(handler: ((viewer: string, badges: PulseBadges) => void) | null): void {
+  onFreshBadges = handler;
+}
+
 /** The notices half of a pulse, in the shape the bell already reads. */
 export interface PulseNotices {
   data?: unknown[];
@@ -241,13 +248,18 @@ function pulse(): void {
     .then(async (response) => {
       if (response.status === 401 || state.sessionEndVersion !== sessionEndVersion || (!wantBadges && !wantNotices)) return;
       if (heartbeatDue(Date.now())) pulse();
-      const body = (await response.json()) as { badges?: PulseBadges; notices?: PulseNotices } | null;
+      const body = (await response.json()) as {
+        badges?: PulseBadges;
+        badgesViewer?: string | null;
+        notices?: PulseNotices;
+      } | null;
       if (state.sessionEndVersion !== sessionEndVersion) return;
       if (body?.badges) {
         state.badges = body.badges;
         state.lastBadgesAt = Date.now();
         const badges = body.badges;
         state.badgeListeners.forEach((listener) => listener(badges));
+        if (typeof body.badgesViewer === "string" && body.badgesViewer) onFreshBadges?.(body.badgesViewer, badges);
       }
       if (body?.notices) {
         state.notices = body.notices;

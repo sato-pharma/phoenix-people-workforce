@@ -51,6 +51,8 @@ import {
   signboardApplies,
   signboardNameIsUsable,
   signboardReadsRecorded,
+  signboardWaitsOnANote,
+  type PhoenixCrmSignboardCheck,
 } from "@/lib/phoenix-crm/signboard-rules";
 import type { PhoenixCrmListType } from "@/lib/phoenix-crm/types";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -85,7 +87,7 @@ export type HeldSignboardPlace = {
   photoBrick: string | null;
   /** Reads already recorded on the place, the door's included. */
   readsSoFar: number;
-  /** The place's stored `signboard_check`, which carries its lost reads; the hourly queue fills it. */
+  /** The place's `signboard_check`: its lost reads, and whether it already waits on a handwritten note. */
   storedCheck?: unknown;
 };
 
@@ -140,6 +142,16 @@ export async function approveHeldSignboardBySystem(reviewId: string, note: strin
   return true;
 }
 
+/** Whether a held review still waits, asked after the system's approve did not land: no means somebody decided it first, or it could not be read. Never throws. */
+async function heldReviewStillWaits(reviewId: string): Promise<boolean> {
+  try {
+    const { data, error } = await getSupabaseAdmin().from("phoenix_crm_validation_reviews").select("status").eq("id", reviewId).maybeSingle();
+    return !error && (data as Row | null)?.status === "pending";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Read one held place once more and act on what the read says. Never throws: it runs after a rep's
  * reply and inside a cron, and the place is already saved and held whatever happens here.
@@ -153,6 +165,15 @@ export async function settleHeldSignboard(
   context: { seat: OrgSeat | undefined },
 ): Promise<HeldSignboardSettlement> {
   try {
+    // 🔴 A NOTE WRITTEN BY HAND IS HIS AT ONCE (owner, 27 Dec 2026, "Make slips wait too"): the reads are spent
+    // without reading, so neither this pass nor the next can approve the place on a reading that missed the pen.
+    if (signboardWaitsOnANote(place.storedCheck)) {
+      await recordPlaceSignboard(place.placeId, heldSignboardCheckToKeep(place.storedCheck as PhoenixCrmSignboardCheck, SIGNBOARD_HELD_MAX_READS, "done"));
+      if (!place.isTest && context.seat) {
+        await notifyValidationReviewWaiting({ customerName: place.customerName, repHrId: place.repHrId, reviewId: place.reviewId, seat: context.seat });
+      }
+      return "done";
+    }
     // One board, read once (owner, 20 Dec 2026): a doctor photographed since in front of the same board
     // may have had it read with this one's name on it — that confirms him without another read of his.
     const read =
@@ -187,7 +208,19 @@ export async function settleHeldSignboard(
     }
     await recordPlaceSignboard(place.placeId, heldSignboardCheckToKeep(read, reads, outcome));
 
-    if (outcome === "approve") return (await approveHeldSignboardBySystem(place.reviewId)) ? "approved" : "lost";
+    if (outcome === "approve") {
+      if (await approveHeldSignboardBySystem(place.reviewId)) return "approved";
+      // 🔴 A CONFIRMED SIGN WHOSE APPROVAL DID NOT LAND IS HANDED TO HIM, NEVER LEFT IN SILENCE (23 Dec 2026,
+      // the code review). The read above is spent, so the hourly queue never meets this place again, and
+      // `lost` told nobody. `lost` is only a review he decided first; one still waiting is one the approve
+      // call failed on, and he is told now, as for any hold the system gives up on.
+      if (!(await heldReviewStillWaits(place.reviewId))) return "lost";
+      await recordPlaceSignboard(place.placeId, heldSignboardCheckToKeep(read, SIGNBOARD_HELD_MAX_READS, "done"));
+      if (!place.isTest && context.seat) {
+        await notifyValidationReviewWaiting({ customerName: place.customerName, repHrId: place.repHrId, reviewId: place.reviewId, seat: context.seat });
+      }
+      return "done";
+    }
     if (outcome === "done" && !place.isTest && context.seat) {
       await notifyValidationReviewWaiting({
         customerName: place.customerName,

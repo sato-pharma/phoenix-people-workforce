@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { sickLeaveTurnForViewer } from "../src/lib/vacation/approval-flow.ts";
+import { resubmittedLeaveTellsHr, resubmittedLeaveThirdManager, sickLeaveTurnForViewer } from "../src/lib/vacation/approval-flow.ts";
+import { evidenceReviewNotice } from "../src/lib/vacation/evidence-review-notice.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
- * 2026-10-28: a sick leave filed on 27 Oct (Mahmoud ElHassanin, CNS) could not be found in HR's
+ * 2026-10-28: a sick leave filed on 27 Oct (B-120, CNS) could not be found in HR's
  * approvals list, and one filed on 3 Oct had sat there unseen for 25 days. Sick leave runs on the
  * legacy PARALLEL flow — the managers and HR decide side by side and the status stays
  * `pending_manager` until the last of them does — but the hub read HR's turn as `pending_hr`, a
@@ -69,7 +70,7 @@ export function runSickLeaveReachesHrApprovalsTests() {
 
   const partition = bodyOf("async function partitionVacationApprovals(");
   assert.ok(
-    partition.includes("getSickLeaveTurnsForViewer(access, sickCandidates)"),
+    partition.includes("getSickLeaveTurnsForViewer(access, sickCandidates, stepsByRequest)"),
     "the list and the badge read the sick-leave turn from the pending steps",
   );
   assert.ok(
@@ -85,5 +86,68 @@ export function runSickLeaveReachesHrApprovalsTests() {
   assert.ok(
     detail.indexOf("getSickLeaveTurnsForViewer(") < detail.indexOf("readOnlyReasonForStatus("),
     "the sick-leave turn is decided before the read-only branch",
+  );
+
+  // ── Accepting the note says so, and says the leave is not approved (owner, 26 Dec 2026) ──
+  const accepted = evidenceReviewNotice({ evidenceType: "sick", nextStep: "acknowledge", status: "accepted" });
+  assert.equal(accepted?.tone, "accepted");
+  assert.match(accepted?.text ?? "", /^Sick note accepted\. The leave is not approved yet: press “Acknowledge as HR”/, "accepting the note is confirmed, with the press that is left");
+  assert.equal(evidenceReviewNotice({ evidenceType: "sick", nextStep: null, status: "accepted" })?.text, "Sick note accepted.", "once HR has decided, no press is asked for");
+  assert.match(evidenceReviewNotice({ evidenceType: "compensatory", nextStep: "after_managers", status: "accepted" })?.text ?? "", /^Event document accepted\..*when the managers have approved/);
+  assert.match(evidenceReviewNotice({ evidenceType: "sick", nextStep: "acknowledge", status: "rejected" })?.text ?? "", /^Sick note rejected\. The leave itself is still open/);
+  assert.equal(evidenceReviewNotice({ evidenceType: "sick", nextStep: "acknowledge", status: "pending" }), null, "nothing pressed, nothing said");
+  const evidencePanel = stripComments(readFileSync(new URL("../src/components/approvals-hub/vacation-evidence-review.tsx", import.meta.url), "utf8"));
+  assert.match(evidencePanel, /evidenceReviewNotice\(\{ evidenceType, nextStep, status \}\)/, "the panel draws the notice from the status it just saved");
+  assert.match(evidencePanel, /\{notice\.text\}/, "the notice is on the page");
+  assert.match(detail, /readOnlyReasonForStatus\(record\.status, viewerApproved\)/, "an approver who has approved is never told it is not his turn yet");
+
+  // ── A returned leave that comes back (26 Dec 2026, VAC-1046) ─────────────────
+  const steps = (hr: string) => [
+    { status: "approved", stepKey: "direct_manager" as const },
+    { status: "pending", stepKey: "manager_of_manager" as const },
+    { status: hr, stepKey: "hr" as const },
+  ];
+  const tellsHr = (vacationType: "annual" | "sick", hr: string, datesChanged = false, nextStatus: "pending_hr" | "pending_manager" = "pending_manager") =>
+    resubmittedLeaveTellsHr({ datesChanged, nextStatus, steps: steps(hr), vacationType });
+  assert.equal(tellsHr("sick", "pending"), true, "HR decides a sick leave beside the managers, so HR is told it came back");
+  assert.equal(tellsHr("sick", "approved"), false, "HR has already decided and the dates stand: nothing to tell HR");
+  assert.equal(tellsHr("sick", "approved", true), true, "changed dates reopen HR's step, so HR is told");
+  assert.equal(tellsHr("annual", "pending"), false, "an annual leave still on the managers is not HR's turn yet");
+  assert.equal(tellsHr("annual", "pending", false, "pending_hr"), true, "an annual leave back at HR tells HR, as before");
+
+  // The third manager is on his step alone, never on the request row, so the step says when to tell him.
+  const tellsThird = (vacationType: "annual" | "sick", second: string, third: string, datesChanged = false) =>
+    resubmittedLeaveThirdManager({
+      datesChanged,
+      steps: [
+        { approverHrId: "DM-7", status: "approved", stepKey: "direct_manager" },
+        { approverHrId: "RM-8", status: second, stepKey: "manager_of_manager" },
+        { approverHrId: "NSM-9", status: third, stepKey: "manager_level_3" },
+        { approverHrId: "B-10", status: "pending", stepKey: "hr" },
+      ],
+      vacationType,
+    });
+  assert.equal(tellsThird("annual", "approved", "pending"), "NSM-9", "both managers below him have approved: it is his turn");
+  assert.equal(tellsThird("annual", "pending", "pending"), null, "an annual leave still with the manager below him is not his yet");
+  assert.equal(tellsThird("annual", "approved", "pending", true), null, "changed dates start again at the first manager");
+  assert.equal(tellsThird("sick", "pending", "pending"), "NSM-9", "a sick leave's approvers decide side by side, so he is told at once");
+  assert.equal(tellsThird("sick", "pending", "approved"), null, "he has already approved these dates");
+  assert.equal(tellsThird("sick", "pending", "approved", true), "NSM-9", "changed dates reopen his step");
+
+  const service = stripComments(readFileSync(new URL("../src/lib/vacation/service.ts", import.meta.url), "utf8")).replaceAll("\r\n", "\n");
+  const functionBody = (signature: string) => {
+    const start = service.indexOf(signature);
+    assert.ok(start >= 0, `${signature} not found in the vacation service`);
+    return service.slice(start, service.indexOf("\n}\n", start));
+  };
+  const resubmit = functionBody("export async function resubmitVacationRequest(");
+  assert.match(resubmit, /resubmittedLeaveTellsHr\(\{[\s\S]*managerOfManagerHrId, \.\.\.hrReviewerIds\]/, "the resubmit notice adds HR to the managers");
+  // A stored notice is never sent twice under one key, so each round carries its own time.
+  assert.match(functionBody("async function notifyRecipients("), /input\.round \? /, "the notice key carries the round");
+  assert.equal(resubmit.match(/round: now,/g)?.length, 2, "a second resubmission reaches the approvers and the employee again");
+  assert.equal(
+    functionBody("async function returnVacationToEmployee(").match(/round: now,/g)?.length,
+    2,
+    "a second return reaches the employee and HR again",
   );
 }

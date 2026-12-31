@@ -75,7 +75,7 @@ export function ExpenseFilterBar({
           <Filter className="h-4 w-4 text-orange-500" />
           <span className="text-sm font-black tracking-tight text-slate-900">Filters</span>
           <span
-            className={`text-xs font-bold ${loading ? "text-orange-500" : "text-slate-400"}`}
+            className={`text-xs font-bold ${loading ? "text-orange-500" : "text-slate-500"}`}
           >
             {loading ? "Updating…" : "Ready"}
           </span>
@@ -117,7 +117,7 @@ export function ExpenseFilterBar({
       {preset === "custom" ? (
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1">
-            <span className="text-phx-sm font-black uppercase tracking-[0.14em] text-slate-400">From</span>
+            <span className="text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">From</span>
             <input
               className={selectClass}
               type="date"
@@ -126,7 +126,7 @@ export function ExpenseFilterBar({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-phx-sm font-black uppercase tracking-[0.14em] text-slate-400">To</span>
+            <span className="text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">To</span>
             <input
               className={selectClass}
               type="date"

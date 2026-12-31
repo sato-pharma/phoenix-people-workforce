@@ -24,6 +24,7 @@ import { loadDistrictSeatRows } from "@/lib/recruitment/folder-holders";
 import {
   isCandidateSentToManager,
   listAllManagerSends,
+  listFolderHolderSends,
   listSendsForCandidate,
   listSendsForManager,
   managerSendStamp,
@@ -111,6 +112,29 @@ export async function listDistrictBoardsForManager(
     const candidate = candidates.get(send.candidateId);
     if (candidate) candidates.set(candidate.id, { ...candidate, ...managerSendStamp(send) });
   }
+  return fillShelvesFromSends({ candidates, sends: sends.map(folderSendOf), shelves });
+}
+
+/** What the overview's folder row knows of a CV: which one, and when it was sent to this manager. */
+export type SentCv = { id: string; sentAt: string };
+
+/**
+ * This manager's folders as the overview counts them: the shelves of {@link listDistrictBoardsForManager}, filled by the
+ * same rule from the same sends, without reading a single CV (26 Dec 2026, "speed up manager cards"). The row prints how
+ * many CVs a folder holds and how many are unopened, and a send names a CV that exists: `candidate_id` is a foreign key
+ * whose sends go with the CV. So the sends are asked for beside the organogram instead of after it, and the CVs, 71 KB
+ * for thirteen of them, not at all. Somebody holding no seat gets no boards, whatever was sent to him.
+ */
+export async function listManagerFolderCounts(managerHrId: string | null | undefined): Promise<DistrictManagerBoard<SentCv>[]> {
+  if (!String(managerHrId ?? "").trim()) return [];
+  const sendsRead = listFolderHolderSends(managerHrId);
+  // Read only for a folder holder, below; until then a failure must not surface unhandled.
+  sendsRead.catch(() => undefined);
+  const shelves = boardsForManager(managerFolderShelves<SentCv>(await loadDistrictSeatRows()), managerHrId);
+  if (shelves.length === 0) return [];
+  // null means the sends table is not in this database yet: empty shelves, not an error.
+  const sends = (await sendsRead) ?? [];
+  const candidates = new Map(sends.map((send): [string, SentCv] => [send.candidateId, { id: send.candidateId, sentAt: send.sentAt }]));
   return fillShelvesFromSends({ candidates, sends: sends.map(folderSendOf), shelves });
 }
 

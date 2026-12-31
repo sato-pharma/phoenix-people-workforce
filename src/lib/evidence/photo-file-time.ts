@@ -8,7 +8,7 @@
  * wizard reads the camera's own clock out of the file here, burns it into the watermark beside the
  * upload time, and sends it as `fileTakenAt` so the approver reads both.
  *
- * Why: the October audit found Mohamed Ramadan's training arrival photo (OUTSTATION-260) uploaded
+ * Why: the October audit found PD-0015's training arrival photo (OUTSTATION-260) uploaded
  * on the trip's LAST evening — the upload time alone cannot say whether the picture was taken on
  * the way in or days later. The file's own time can, when the file has one.
  *

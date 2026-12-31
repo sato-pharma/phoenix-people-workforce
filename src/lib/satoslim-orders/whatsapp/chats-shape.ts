@@ -1,7 +1,7 @@
 import { SATOSLIM_NAME_FALLBACK, SATOSLIM_REMINDER_TEMPLATE, SATOSLIM_ROUTE_WINDOW_MS, formatEgp, stillWaiting, type SatoslimAnswers, type SatoslimButtonLabels } from "./rules";
 
 /**
- * THE SATOSLIM WHATSAPP CHATS PAGE, its pure half (owner, 8 Dec 2026: "a page for Ahmed Amin in Phoenix with all the
+ * THE SATOSLIM WHATSAPP CHATS PAGE, its pure half (owner, 8 Dec 2026: "a page for OF-0001 in Phoenix with all the
  * WhatsApp conversations so he can review"). The reading is chats.ts; this file shapes what the page draws, so the
  * tests load it with no database.
  *

@@ -48,9 +48,23 @@ function foldAddress(value: unknown): string {
     .replace(/(\p{L})(\d)/gu, "$1 $2")
     // glued admin / landmark words: "مركزالفيوم", "بملكسامي"
     .replace(/(^|[^\p{L}])(مركز|مدينه|محافظه|قريه|بندر|بجوار|امام|خلف|بملك|ناحيه)(?=\p{L})/gu, "$1$2 ")
+    // Ibn Sina joins two address fields with no space: "فوةالسالمية", "فوهش الزهيرى" ("فوهة" is a word of its own)
+    .replace(/(^|[^\p{L}])فوه(?=\p{L}{2}|ش\s)/gu, "$1فوه ")
     // the owner marker glued to the END of a village: "امشولبم فتح الله" is "امشول بم فتح الله"
     .replace(/(\p{L}{3,})بم(?=\s|$)/gu, "$1 بم")
     .replace(/(\p{L}{3,})بملك/gu, "$1 بملك");
+}
+
+/**
+ * The address the matcher reads. It reads Arabic: Ibn Sina sends an English column first and the Arabic one second.
+ * كفر الشيخ حسن is a village of الرحمانية in Beheira: beside those two names, كفر الشيخ is not the governorate, so it
+ * becomes a plain "village" of the same length (a fixed-width sheet is told by its length). All four addresses on
+ * Phoenix that held the two towns' names on 25 Dec 2026 were that village.
+ */
+function arabicAddress(values: (string | null | undefined)[]): string | undefined {
+  const address = values.map((v) => String(v ?? "").trim()).find((v) => /[؀-ۿ]/.test(v));
+  if (!address || !/الرحماني[ةه]/.test(address) || !/(^|\s)حسن(\s|$)/.test(address)) return address;
+  return address.replace(/كفر\s*الشيخ/, (name) => "قرية".padEnd(name.length));
 }
 
 function stripAl(t: string): string {
@@ -63,6 +77,17 @@ const toks = (s: string) => s.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(strip
 const skel = (t: string) => t.replace(/(.{2,})ه$/, "$1").replace(/[اوي]/g, "");
 const baseName = (n: string) => String(n).split(/\s*-\s*/)[0];
 
+/**
+ * A district or brick name as one key, so two spellings of one place meet: "الابراهيمية" and "الإبراهيميه",
+ * "دار السلام 1" and "دار السلام", "الضاهرية" and "الظاهرية". A street keeps its mark: "ش النزهه" in Nasr City
+ * is not the district النزهه. Empty when nothing in it names a place.
+ */
+export function placeKey(name: string): string {
+  const words = toks(foldAddress(baseName(name)).replace(/ض/g, "ظ")).filter((t) => !/^\d+$/.test(t));
+  const core = words.length > 1 && ADMIN_PREFIX.has(words[0]) ? words.slice(1) : words;
+  return core.join("").length < 3 || core.every((t) => GENERIC.has(t)) ? "" : core.join(" ");
+}
+
 // a street marker — or an owner marker (بملك / ملك / بم: the words after it are a PERSON) — ends the
 // place part of a segment
 const STREET = new Set(["ش", "شارع", "طريق", "ميدان", "كوبري", "قنال", "ترعه", "حاره", "زقاق", "عطفه", "ممر", "محور", "كورنيش", "شياخه", "بملك", "ملك", "بم"]);
@@ -73,8 +98,10 @@ const REJECT_BEFORE = new Set(["ميت", "محله", "منيه", "كفر", "نج
 const REJECT_AFTER = new Set(["شرقي", "غربي", "بحري", "قبلي", "جديد", "جديده", "كبير", "كبري", "صغير", "صغري", "عبد", "ابو", "بني", "بن", "باشا", "بك", "شرقيه", "غربيه", "بحريه", "قبليه", "اولي", "ثانيه", "ثالثه", "رابعه", "خامسه", "سادسه", "سابعه", "شماليه", "جنوبيه", "ام", "له", "الله"]);
 // common nouns that name a place only WITH the article ("الحمام", never "حمام")
 const NEEDS_AL = new Set(["حمام", "رياض", "رحاب", "فتح"]);
-// too common to name one place (kindergarten; a village name in every governorate)
-const NEVER_EVIDENCE = new Set(["روضه"]);
+// too common to name one place: "روضه" is a kindergarten and a village in every governorate; "زهور" is a
+// street, a compound and a district in Cairo and in most cities, and its one brick is a corner of Nasr City
+// (owner, 25 Dec 2026: "Fix الزهور"; customer-place-match.ts refuses the same word in a pharmacy's name)
+const NEVER_EVIDENCE = new Set(["روضه", "زهور"]);
 // brick names that are also common PERSON names: a place only right after an admin word ("مركز بدر")
 const PREFIXED_ONLY = new Set(["بدر", "شريف", "رشدي"]);
 const PREFIX_WORDS = new Set(["مركز", "م", "مدينه", "قسم", "حي", "قريه", "مديريه", "تحرير"]);
@@ -107,7 +134,26 @@ const AREA_GOV: Record<string, string[]> = {
 };
 const CAPITAL_KEYS = new Set(["منصوره", "طنطا", "كفر شيخ", "بنها", "زقازيق", "دمنهور", "منيا", "اسيوط", "سوهاج", "قنا", "فيوم", "بني سويف", "اسوان", "اقصر", "دمياط", "اسماعيليه", "بور سعيد", "سويس", "شبين كوم", "اسكندريه", "قاهره", "جيزه", "محله كبري", "مطروح", "مرسي مطروح", "عريش", "غردقه"]);
 
-type Entry = { brick: BrickRef; city: boolean; street: boolean };
+// One town, two bricks: a new pharmacy is filed on the brick on the right. الرحمانية is a Beheira town, but
+// Overseas and Ibn Sina sell it under Desouk, so its address was read inside Kafr El-Sheikh's region and found
+// the brick of that name in Kafr El-Sheikh 2. All 20 pharmacies there were the Beheira town's (owner, 25 Dec
+// 2026: "Move الرحمانية", then "File them in Behira 1"). Both bricks stay, his ruling of July 2026; the left one
+// only takes a pharmacy put on it by hand. The name still answers in no other region: Qena has villages of it.
+// فوه is one town too: it left Kafr El-Sheikh 2 for Kafr El-Sheikh 1 on 1 August 2026 (owner). Its old brick stays for
+// the months before, with no successor because مطوبس and others still sit on it. Ibn Sina sells both towns as one
+// district, "FOHA - MOTOBAS", so every file put فوه back in 2: the address named the old brick, and nothing moved
+// (owner, 28 Dec 2026: "fix the cause").
+const TOWN_FILED_ON: ReadonlyMap<string, string> = new Map([["B200-4", "B182-2"], ["B200-5", "B199-9"]]);
+// ...and Ibn Sina writes the street first ("ش الفتح فوه"), so this town also speaks when it closes a street address.
+const SPEAKS_AFTER_STREET = new Set(["B199-9"]);
+
+/** A new pharmacy of this brick's town is filed on another brick, so neither the address nor the AI answers this one. */
+export function isFiledOnAnotherBrick(brickId: string): boolean {
+  return TOWN_FILED_ON.has(brickId);
+}
+
+/** `regions`: where the name means this brick — its own region, and that of a brick it stands in for. */
+type Entry = { brick: BrickRef; city: boolean; regions: string[]; street: boolean };
 type Gazetteer = {
   byFirst: Map<string, string[][]>;
   bricksByArea: Map<string, BrickRef[]>;
@@ -123,29 +169,36 @@ function gazetteer(maps: AddressMaps): Gazetteer {
   const keyIndex = new Map<string, Entry[]>();
   const byFirst = new Map<string, string[][]>();
   const bricksByArea = new Map<string, BrickRef[]>();
-  const addKey = (tokens: string[], brick: BrickRef, city: boolean, street: boolean) => {
+  const addKey = (tokens: string[], brick: BrickRef, region: string, city: boolean, street: boolean) => {
     if (!tokens.length) return;
     const key = tokens.join(" ");
     if (key.replace(/ /g, "").length < 3) return;
     if (tokens.length === 1 && GENERIC.has(tokens[0])) return;
     if (tokens.every((t) => /^\d+$/.test(t) || GENERIC.has(t))) return;
     const entries = keyIndex.get(key) ?? [];
-    if (!entries.some((e) => e.brick.brickId === brick.brickId)) entries.push({ brick, city, street });
+    const known = entries.find((e) => e.brick.brickId === brick.brickId);
+    if (!known) entries.push({ brick, city, regions: [region], street });
+    else if (!known.regions.includes(region)) known.regions.push(region);
     keyIndex.set(key, entries);
     const firsts = byFirst.get(tokens[0]) ?? [];
     if (!firsts.some((x) => x.join(" ") === key)) firsts.push(tokens);
     byFirst.set(tokens[0], firsts);
   };
-  for (const brick of maps.brickById.values()) {
-    if (maps.movedBrickIds?.has(brick.brickId)) continue;
-    const list = bricksByArea.get(brick.areaCode) ?? [];
-    list.push(brick);
-    bricksByArea.set(brick.areaCode, list);
+  for (const own of maps.brickById.values()) {
+    if (maps.movedBrickIds?.has(own.brickId)) continue;
+    const filedOn = TOWN_FILED_ON.get(own.brickId) ?? "";
+    // never onto a brick a later move left behind as history
+    const brick = (maps.movedBrickIds?.has(filedOn) ? undefined : maps.brickById.get(filedOn)) ?? own;
+    if (brick === own) {
+      const list = bricksByArea.get(brick.areaCode) ?? [];
+      list.push(brick);
+      bricksByArea.set(brick.areaCode, list);
+    }
     const t = toks(foldAddress(baseName(brick.brickName)));
     const street = t[0] === "ش" || t.some((x) => ["شارع", "طريق", "كوبري", "ميدان", "محور", "كورنيش", "ترعه"].includes(x));
     const city = t[0] === "مدينه" || CAPITAL_KEYS.has(t.join(" ")) || (ADMIN_PREFIX.has(t[0]) && CAPITAL_KEYS.has(t.slice(1).join(" ")));
-    addKey(t, brick, city, street);
-    if (ADMIN_PREFIX.has(t[0]) && t.length > 1) addKey(t.slice(1), brick, city, street);
+    addKey(t, brick, own.regionCode, city, street);
+    if (ADMIN_PREFIX.has(t[0]) && t.length > 1) addKey(t.slice(1), brick, own.regionCode, city, street);
   }
   for (const list of byFirst.values()) list.sort((a, b) => b.length - a.length);
   const built = { byFirst, bricksByArea, keyIndex };
@@ -263,16 +316,16 @@ function namesArea(tokensAll: string[], areaCode: string, distributorCode: strin
  * The brick the customer's address names, when it should replace `baseline` (what the territory
  * label or the stored mapping would otherwise give). Null means "keep the baseline" — the address
  * agrees with it, names nothing usable, or is ambiguous. With no baseline at all, the address must
- * also state the governorate the brick sits in.
+ * also state the governorate the brick sits in, or `regions` must say where the distributor's branch
+ * delivers (branch-regions.ts).
  */
 export function addressBrick(
-  input: { addressValues: (string | null | undefined)[]; baseline: AddressBaseline; distributorCode: string },
+  input: { addressValues: (string | null | undefined)[]; baseline: AddressBaseline; distributorCode: string; regions?: ReadonlySet<string> },
   maps: AddressMaps,
 ): BrickRef | null {
   const dist = String(input.distributorCode ?? "").trim().toUpperCase();
   if (NO_ADDRESS_DISTRIBUTORS.has(dist)) return null;
-  // The matcher reads Arabic: Ibn Sina sends an English column first and the Arabic one second.
-  const address = input.addressValues.map((v) => String(v ?? "").trim()).find((v) => /[؀-ۿ]/.test(v));
+  const address = arabicAddress(input.addressValues);
   if (!address) return null;
 
   const gaz = gazetteer(maps);
@@ -281,20 +334,25 @@ export function addressBrick(
   const lastPrefix = s.truncated ? fullTokens[fullTokens.length - 1] ?? null : null;
   const baseline = input.baseline;
   const mapped = baseline?.brickId ? maps.brickById.get(baseline.brickId) : undefined;
-  if (mapped && namesPlace(fullTokens, mapped.brickName, lastPrefix, false)) return null;
+  if (mapped && !isFiledOnAnotherBrick(mapped.brickId) && namesPlace(fullTokens, mapped.brickName, lastPrefix, false)) return null;
   // Naming the current brick's BLOCK keeps the row in its area, but a brick inside it may still win.
   const blockNamed = !!mapped?.blockName && namesPlace(fullTokens, mapped.blockName, lastPrefix, false);
 
   const region = baseline?.regionCode || mapped?.regionCode || "";
+  const inScope = (e: Entry) => (region ? e.regions.includes(region)
+    : input.regions ? e.regions.some((r) => input.regions!.has(r)) : s.govs.size > 0);
   const areaCode = baseline?.areaCode || mapped?.areaCode || "";
   const tokensWithAl = s.folded.split(/[^\p{L}\p{N}]+/u);
   const evidence: Entry[][] = [];
   for (const h of s.hits) {
-    if (h.inStreet || h.compound || NEVER_EVIDENCE.has(h.key) || UNRELIABLE.has(h.key)) continue;
+    // never as the street's own name, nor after a road ("طريق فوه")
+    const closesStreet = h.inStreet && h.endsSegment && !h.namesStreet && !STREET.has(h.before ?? "")
+      && h.entries.some((e) => SPEAKS_AFTER_STREET.has(e.brick.brickId));
+    if ((h.inStreet && !closesStreet) || h.compound || NEVER_EVIDENCE.has(h.key) || UNRELIABLE.has(h.key)) continue;
     if (NEEDS_AL.has(h.key) && !tokensWithAl.some((t) => ["ال", "بال", "وال"].some((p) => t === p + h.key))) continue;
     // owner ruling: a منفلوط ADDRESS legitimately sits in Assuit 1 (the brick) OR Assuit 2
     if (h.key === "منفلوط" && (areaCode === "UE3" || areaCode === "UE4")) continue;
-    const inRegion = h.entries.filter((e) => !e.street && (region ? e.brick.regionCode === region : s.govs.size > 0));
+    const inRegion = h.entries.filter((e) => !e.street && inScope(e));
     // governorate veto: a hit outside every governorate the address states is a namesake
     const ok = inRegion.filter((e) => !s.govs.size || (AREA_GOV[e.brick.areaCode] ?? []).some((g) => s.govs.has(g)));
     if (ok.length) evidence.push(ok);
@@ -354,7 +412,7 @@ export function addressBrickFinding(
 ): AddressFinding | null {
   const dist = String(input.distributorCode ?? "").trim().toUpperCase();
   if (NO_ADDRESS_DISTRIBUTORS.has(dist)) return null;
-  const address = input.addressValues.map((v) => String(v ?? "").trim()).find((v) => /[؀-ۿ]/.test(v));
+  const address = arabicAddress(input.addressValues);
   if (!address) return null;
   const current = maps.brickById.get(String(input.currentBrickId ?? "").trim().toUpperCase());
   if (!current) return null;

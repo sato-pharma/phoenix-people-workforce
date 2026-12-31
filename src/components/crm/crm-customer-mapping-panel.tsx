@@ -16,6 +16,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 type ImportSummary = {
@@ -52,7 +53,7 @@ function TemplateToolbar({ onImported }: { onImported: (summary: ImportSummary) 
       }
       onImported(payload as ImportSummary);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed.");
+      setError(saveFailureMessage(err, "Upload failed."));
     } finally {
       setUploading(false);
     }
@@ -65,7 +66,7 @@ function TemplateToolbar({ onImported }: { onImported: (summary: ImportSummary) 
         className="inline-flex h-9 items-center gap-2 border border-phx-line bg-white px-3 text-xs font-bold text-phx-ink shadow-sm transition hover:border-phx-accent-line hover:text-phx-accent"
       >
         <Download className="h-3.5 w-3.5" />
-        Download Template
+        Download template
       </a>
       <button
         type="button"
@@ -74,7 +75,7 @@ function TemplateToolbar({ onImported }: { onImported: (summary: ImportSummary) 
         className="inline-flex h-9 items-center gap-2 border border-phx-line bg-white px-3 text-xs font-bold text-phx-ink shadow-sm transition hover:border-phx-accent-line hover:text-phx-accent disabled:opacity-50"
       >
         {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-        Upload Mapping
+        Upload mapping
       </button>
       <input ref={fileInputRef} type="file" accept=".xlsx" className="hidden" onChange={handleFileChosen} />
       <p className="text-xs text-slate-500">
@@ -157,7 +158,7 @@ function ResolutionCell({
             : `Kept "${customer.crmContactName}" pending.`;
       onResolved(customer.crmContactId, message);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save.");
+      setError(saveFailureMessage(err, "Failed to save."));
     } finally {
       setSaving(false);
     }
@@ -184,7 +185,7 @@ function ResolutionCell({
             value={brickIdInput}
             onChange={(event) => setBrickIdInput(event.target.value)}
             placeholder="e.g. B100-11"
-            className={cn(phxFieldClassName, "w-28")}
+            className={cn(phxFieldClassName, "w-32")}
           />
         )}
         <button
@@ -296,7 +297,7 @@ export function CrmCustomerMappingPanel({
             type="text"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by CRM contact name or ID…"
+            placeholder="Search by CRM contact name or ID"
             className={cn(phxFieldClassName, "pl-8")}
           />
         </div>
@@ -359,12 +360,12 @@ export function CrmCustomerMappingPanel({
             <PortalDesktopTable
               cols={
                 <colgroup>
-                  <col className="w-[9%]" />
-                  <col className="w-[20%]" />
+                  <col className="w-[12.5%]" />
+                  <col className="w-[19.5%]" />
                   <col className="w-[12%]" />
                   <col className="w-[10%]" />
                   <col className="w-[10%]" />
-                  <col className="w-[27%]" />
+                  <col className="w-[24%]" />
                   <col className="w-[12%]" />
                 </colgroup>
               }
@@ -395,7 +396,7 @@ export function CrmCustomerMappingPanel({
                     </td>
                     <td className="break-words px-3 py-2.5">
                       {isNeverVisited(customer) ? (
-                        <span className="text-xs text-slate-400">No visits to open</span>
+                        <span className="text-xs text-slate-500">No visits to open</span>
                       ) : (
                         <button
                           type="button"

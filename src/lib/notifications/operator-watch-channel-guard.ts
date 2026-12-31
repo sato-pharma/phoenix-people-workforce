@@ -20,6 +20,18 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   "marketing_pharmacy_code_sync_notice",
   // Built for him on 15 Dec 2026: the weekly careers-page index check.
   "search_console_not_indexed",
+  // Built for him on 23 Dec 2026: petrol changed.
+  "fuel_price_changed",
+  // Built for him on 24 Dec 2026: a current employee whose mailbox is gone from Turbify.
+  "employee_mailbox_missing",
+  // Built for him on 24 Dec 2026: the leavers' mailboxes that are due for deletion.
+  "mailboxes_due_for_deletion",
+  // Built for him on 25 Dec 2026: a key he saved is in use on the website and the worker. Telegram only.
+  "saved_key_in_use",
+  // Built for him on 26 Dec 2026: a new web address that looks like satopharma.com.
+  "lookalike_domain_found",
+  // 31 Dec 2026, to the Report It desk's owner: visit comments that may describe a side effect.
+  "report_it_comment_finds",
   "tablet_fleet_watch",
   "whatsapp_handset_echoes_off",
   "whatsapp_handset_open_reminder",
@@ -57,6 +69,7 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   "background_jobs_run_failed",
 
   // Recruitment alarms and nudges, each written as never email in its own file.
+  "recruitment_facebook_leads_unhealthy",
   "recruitment_inbound_intake_dead_letter",
   "recruitment_inbound_intake_spike",
   "recruitment_stale_send_nudge",
@@ -77,6 +90,11 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   // Phase 4 (6 Dec 2026): a person's request to correct their own mobile number or home address, to the
   // Super Admin alone — the bell names no value, his own chat shows both.
   "support_bot_fix",
+
+  // "Dispute this day" (owner, 25 Dec 2026): HR is told of the dispute and the employee of the answer, inside
+  // Phoenix and on Telegram, never by email.
+  "attendance_day_dispute_decided",
+  "attendance_day_disputed",
 
   // Daily lateness jobs: a failed Telegram round would otherwise become bulk email.
   "distributor_upload_overdue",

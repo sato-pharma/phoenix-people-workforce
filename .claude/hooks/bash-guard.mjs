@@ -102,6 +102,7 @@ import {
   SECRET_SCAN_TIMEOUT_MS,
   withKnownSubstitutions,
 } from './lib/secret-scan.mjs';
+import { GH_READ_TIMEOUT_MS, ghFailure, readWithRetry } from './lib/gh-retry.mjs';
 import { declaredRequiredChecks, REPO as PHOENIX_REPO } from '../../scripts/required-check-names.mjs';
 
 function deny(reason) {
@@ -917,6 +918,107 @@ function shellWords(segment) {
   }
   if (current !== null) words.push(current);
   return words;
+}
+
+/** `gh pr merge` flags whose value is the NEXT word, so that word is never the PR being merged. */
+const MERGE_VALUE_FLAGS = new Set([
+  '-R', '--repo', '-b', '--body', '-F', '--body-file', '-t', '--subject', '-A', '--author-email', '--match-head-commit',
+]);
+/** Words that stand in front of a command in one segment and still run it. */
+const MERGE_LEAD_WORDS = new Set([
+  'then', 'do', 'else', 'elif', 'if', 'while', 'until', 'time', 'exec', 'command', 'nohup', 'env', 'call', 'winpty', 'sudo', '!', '{',
+]);
+const MERGE_SHELL_WORD = /^(?:bash|sh|zsh|dash|pwsh|powershell|cmd)$/;
+const TIMEOUT_VALUE_FLAGS = new Set(['-k', '--kill-after', '-s', '--signal']);
+const IS_GH_WORD = /^gh(?:\.exe|\.cmd)?$/;
+const PR_URL = /^https?:\/\/[^/\s]+\/([\w.-]+)\/([\w.-]+)\/pull\/(\d{1,7})(?:[/?#]\S*)?$/i;
+
+/**
+ * What `gh pr merge` was told to merge, from the words that follow `merge` and nothing else: a number,
+ * a pull-request URL (its number and its repository), nothing at all (the current branch's PR), or a
+ * word this guard cannot turn into a number (a branch name, a variable) — `unresolved`, with the word.
+ */
+function mergeTargetOf(after) {
+  let target = null;
+  let help = false;
+  for (let i = 0; i < after.length; i++) {
+    const word = after[i];
+    if (word === '--help' || word === '-h') help = true;
+    else if (/^\d*>>?$/.test(word) || word === '<') i += 1; // `> file`, `2> file`: the file is not the PR
+    else if (/^\d*[<>]/.test(word)) continue; // `2>&1`, `>file`
+    else if (word.startsWith('-')) i += MERGE_VALUE_FLAGS.has(word) ? 1 : 0;
+    else target ??= word;
+  }
+  const url = target === null ? null : PR_URL.exec(target);
+  const prNumber = target !== null && /^\d{1,7}$/.test(target) ? target : url ? url[3] : null;
+  return {
+    help,
+    prNumber,
+    urlRepo: url ? `${url[1]}/${url[2].replace(/\.git$/i, '')}`.toLowerCase() : null,
+    unresolved: target !== null && prNumber === null,
+    named: target,
+  };
+}
+
+/**
+ * Every merge the command would run, read WORD BY WORD from its own segment: `gh pr merge` behind
+ * `timeout 120`, `if … then`, `VAR=1`, `xargs` or a shell's `-c "…"`, a path-qualified gh, and a merge
+ * through `gh api` (PUT `pulls/<n>/merge`, or the `mergePullRequest` mutation), which is `{ api: true }`.
+ *
+ * Until 23 Dec 2026 the merge clauses looked for `gh pr merge` standing bare at a command position and
+ * took the first number anywhere after it, so `timeout 120 gh pr merge 3805` was not seen at all and
+ * `gh pr merge --squash && sleep 20` was judged as PR 20. A quoted mention is still one WORD, never a
+ * command. `preceded` says other commands run before a merge in the same command line: a merge that
+ * names no PR is then a merge of whatever branch those commands leave the folder on.
+ */
+function mergeCalls(text, depth = 0) {
+  const calls = [];
+  let workBefore = false;
+  for (const segment of commandSegments(text)) {
+    let words = shellWords(segment);
+    let fed = false;
+    for (let pass = 0; pass < 12 && words.length > 0; pass++) {
+      const head = binName(words[0]).replace(/\.(?:exe|cmd)$/, '');
+      if (/^(?:\$env:)?[A-Za-z_][A-Za-z0-9_]*=/i.test(words[0]) || MERGE_LEAD_WORDS.has(head)) {
+        words = words.slice(1);
+      } else if (head === 'timeout') {
+        let i = 1;
+        while (i < words.length && words[i].startsWith('-')) i += TIMEOUT_VALUE_FLAGS.has(words[i]) ? 2 : 1;
+        words = words.slice(i + 1); // past the duration
+      } else if (head === 'xargs') {
+        const at = words.findIndex((word, index) => index > 0 && IS_GH_WORD.test(binName(word)));
+        fed = true; // its arguments arrive on stdin, where this guard cannot read them
+        words = at < 0 ? [] : words.slice(at);
+      } else if (MERGE_SHELL_WORD.test(head) && depth < 3) {
+        const carried = words.slice(1).filter((word) => !/^(?:-|\/[ck]$)/i.test(word));
+        const before = workBefore;
+        calls.push(...mergeCalls(carried.join(' '), depth + 1).map((call) => ({ ...call, preceded: call.preceded || before })));
+        workBefore = true;
+        words = [];
+      } else break;
+    }
+    if (words.length === 0) continue;
+    const preceded = workBefore;
+    workBefore = true;
+    if (!IS_GH_WORD.test(binName(words[0]))) continue;
+    const args = words.slice(1);
+    let at = 0;
+    const nextPlain = () => {
+      while (at < args.length && args[at].startsWith('-')) at += args[at] === '-R' || args[at] === '--repo' ? 2 : 1;
+      return String(args[at++] ?? '').toLowerCase();
+    };
+    const group = nextPlain();
+    if (group === 'pr' && nextPlain() === 'merge') {
+      calls.push({ ...mergeTargetOf(args.slice(at)), words, fed, preceded });
+    } else if (group === 'api') {
+      const put = args.some(
+        (word, index) => /^(?:-X=?|--method=)PUT$/i.test(word) || (/^(?:-X|--method)$/.test(word) && /^PUT$/i.test(args[index + 1] ?? '')),
+      );
+      const endpoint = args.some((word) => /(?:^|\/)pulls\/[^/\s]+\/merge(?:[?#]|$)/i.test(word));
+      if ((put && endpoint) || args.some((word) => /mergePullRequest/i.test(word))) calls.push({ api: true, words, preceded });
+    }
+  }
+  return calls;
 }
 
 /**
@@ -1857,143 +1959,37 @@ try {
     }
   }
 
-  // C20 — a push that touches `.claude/` must carry a FRESH cloud mirror (owner, 2026-10-23: "make
-  // it mechanical", after "refresh the cloud mirror in the next PR that touches .claude").
+  // C20 — a push NEVER carries a memory note (owner, 24 Dec 2026: "Take the notes out"). This repository is PUBLIC and
+  // the notes name employees, hospitals and sales amounts. Until that day this clause asked for the opposite: a push
+  // that touched `.claude/` was refused unless it carried a fresh copy of every note.
   //
-  // WHY A GUARD AND NOT A RULE. `.claude/cloud-context/memory-mirror/` IS the Phoenix memory a cloud
-  // session wakes up with — it never sees `~/.claude` — so it is only ever as fresh as its last
-  // MERGED refresh. The drift is measured already (`scripts/cloud-mirror-drift-refresh.mjs` writes a
-  // reading the SessionStart guard prints), but nothing acted on it, so the mirror went stale between
-  // refreshes and a cloud session was handed facts the laptop had already overtaken: on 2026-10-02
-  // the mirror still said an `analytics.sos_fact` price gap was OPEN 86 minutes after it was fixed and
-  // shipped. A `.claude` PR is the natural vehicle for the fix, which is what makes this the moment
-  // to enforce it rather than a thing to remember.
-  //
-  // 🔴 IT COMPARES LIVE MEMORY AGAINST THE MIRROR IN **HEAD**, NOT IN `origin/main`, AND THE
-  // DIFFERENCE IS WHAT MAKES THE CLAUSE FIXABLE. The question here is not "has the merged mirror
-  // drifted" (that is the SessionStart reading's question, answered off a possibly stale ref and from
-  // a 24-hour cache); it is "does the branch I am pushing carry a current mirror". Read off HEAD, the
-  // refusal clears the moment `sync-cloud-context.mjs` has run and been committed — the session fixes
-  // it and pushes again. Keyed off the cache instead, it would still refuse after the fix, because
-  // that reading is throttled to 30 minutes, and a guard nobody can satisfy is a guard switched off.
-  //
-  // Narrow on purpose, and cheap in the common case: the two modules are loaded only after a push has
-  // been seen to touch `.claude/`, so an ordinary push and every other Bash call pay one `git diff`
-  // of names and nothing else. A cloud runner has no live memory directory at all, so the reading
-  // fails and the clause allows — the same way every other reading here fails open.
-  //
-  // `PHX_MIRROR_OK=1 <cmd>` pushes anyway — for a `.claude` change that must go out before the
-  // refresh (a hook fix mid-incident), the honest reason to override it.
-  const MIRROR_STAND_DOWN =
-    /(?:^|[\s;&|(])\s*(?:\$env:)?PHX_MIRROR_OK\s*=\s*['"]?1['"]?(?![\w.])/i;
-
-  // 🔴 C12's rewrite of a commit-and-push with `.claude/` pending (`scanRewrite.mirror`) carries this
-  // same question INSIDE the command, after the commit (scripts/check-cloud-mirror.mjs), because read
-  // here, before the commit, HEAD is not what the push ships. So C20 stands down for that command only.
+  // It reads the commits still to be pushed, not the final tree (scripts/lib/private-notes.mjs says why), and it has NO
+  // stand-down: nothing in this repository needs a copy. A checkout git cannot answer for is allowed, like every other
+  // reading here. C12's rewrite of a commit-and-push asks the same question after the commit
+  // (scripts/check-cloud-mirror.mjs), because before it HEAD is not what the push ships, so C20 leaves that one to it.
   if (
     !scanRewrite?.mirror &&
     GIT_PUSH.test(pushText) &&
-    !/--dry-run|--help|(?:^|\s)-h(?:\s|$)/.test(pushText) &&
-    !MIRROR_STAND_DOWN.test(cmd) &&
-    process.env.PHX_MIRROR_OK !== '1'
+    !/--dry-run|--help|(?:^|\s)-h(?:\s|$)/.test(pushText)
   ) {
-    let pushRoot = '';
-    for (const candidate of [input?.cwd, process.env.CLAUDE_PROJECT_DIR, process.cwd()]) {
-      if (!candidate) continue;
-      try {
-        if (statSync(String(candidate)).isDirectory()) {
-          pushRoot = String(candidate);
-          break;
-        }
-      } catch {
-        /* not a directory we can see */
-      }
-    }
-
-    // `scripts/sync-cloud-context.mjs` is what identifies THIS repo — the clause names that command
-    // as the fix, so a checkout without it is not a checkout this clause has anything to say about.
-    if (pushRoot && existsSync(join(pushRoot, 'scripts', 'sync-cloud-context.mjs'))) {
-      let touchesClaude = false;
-      try {
-        const names = execFileSync('git', ['diff', '--name-only', 'origin/main...HEAD'], {
-          cwd: pushRoot,
-          encoding: 'utf8',
-          stdio: ['ignore', 'pipe', 'ignore'],
-          timeout: 20000,
-        });
-        touchesClaude = names
-          .split(/\r?\n/)
-          .some((name) => name.trim().startsWith('.claude/'));
-      } catch {
-        /* no origin/main, a detached head, a fresh clone: nothing to say, allow */
-      }
-
-      if (touchesClaude) {
-        let drift = null;
+    let refusal = '';
+    try {
+      const { notesInUnpushedCommits, privateNotesRefusal } = await import(
+        new URL('../../scripts/lib/private-notes.mjs', import.meta.url).href
+      );
+      const pushRoot = [input?.cwd, process.env.CLAUDE_PROJECT_DIR, process.cwd()].find((candidate) => {
         try {
-          // Dynamic, and inside this try, exactly as C13 loads its own module: a missing or broken
-          // one allows the push rather than taking the hook down at load, and nothing is parsed on
-          // the hot path of an ordinary Bash call.
-          const { readMirrorFromRef } = await import(
-            new URL('../../scripts/cloud-mirror-source.mjs', import.meta.url).href
-          );
-          const { cloudMirrorDrift } = await import(
-            new URL('../../scripts/cloud-mirror-drift.mjs', import.meta.url).href
-          );
-          const { resolveMemoryDir } = await import(
-            new URL('../../scripts/lib/memory-dir.mjs', import.meta.url).href
-          );
-
-          const memoryDir = resolveMemoryDir(pushRoot);
-          const live = new Map();
-          for (const name of readdirSync(memoryDir)) {
-            if (!name.toLowerCase().endsWith('.md') || name.includes('.bak')) continue;
-            live.set(name, readFileSync(join(memoryDir, name), 'utf8'));
-          }
-          // The mirror as the PUSH would ship it. `null` is "could not read", never "current", and
-          // this reader hands back the `Map` itself — `readCloudMirror`'s `{files, source}` wrapper
-          // is the one that reports which source it used, and taking `.files` off this one silently
-          // compares against `undefined`, which reads as EVERY file missing.
-          const mirror = readMirrorFromRef({ root: pushRoot, ref: 'HEAD' });
-          if (mirror !== null && mirror.size > 0 && live.size > 0) {
-            drift = cloudMirrorDrift({ live, mirror });
-          }
+          return Boolean(candidate) && statSync(String(candidate)).isDirectory();
         } catch {
-          drift = null; /* no live memory (a cloud runner), unreadable mirror: allow */
+          return false;
         }
-
-        if (drift && drift.drifted > 0) {
-          const some = (list) => list.slice(0, 4).join(', ') + (list.length > 4 ? ', …' : '');
-          const detail = [
-            drift.missing.length ? `${drift.missing.length} missing (${some(drift.missing)})` : '',
-            drift.stale.length ? `${drift.stale.length} stale (${some(drift.stale)})` : '',
-            drift.extra.length ? `${drift.extra.length} retired but still shipping (${some(drift.extra)})` : '',
-          ]
-            .filter(Boolean)
-            .join('\n  ');
-
-          deny(
-            'C20 — this push touches `.claude/`, and the cloud mirror it would ship has drifted from ' +
-              'the laptop\'s live memory, so it is refused.\n\n  ' +
-              detail +
-              `\n\nOf ${drift.compared} live memory file(s), ${drift.drifted} would reach a cloud ` +
-              'session WRONG. The mirror is the whole of the Phoenix memory a cloud session wakes up ' +
-              'with — it never sees ~/.claude — and it is only ever as fresh as its last merged ' +
-              'refresh, which is why a PR that already touches `.claude/` is the one that carries it.\n\n' +
-              'Refresh it into this branch and commit, then push again:\n  ' +
-              'node scripts/sync-cloud-context.mjs\n\n' +
-              'That also files any new note under its module and rebuilds the notes blocks, which is ' +
-              'what keeps the required `validate` job off an orphan.\n\n' +
-              'Measured against the mirror in HEAD, not origin/main: this refusal clears as soon as ' +
-              'the refresh is committed here.\n\n' +
-              'If this `.claude` change has to go out before the refresh, push again as:\n  ' +
-              (String(input?.tool_name ?? '').toLowerCase().includes('powershell')
-                ? '$env:PHX_MIRROR_OK=1; <the same command>'
-                : 'PHX_MIRROR_OK=1 <the same command>'),
-          );
-        }
-      }
+      });
+      const files = pushRoot ? notesInUnpushedCommits(String(pushRoot)) : [];
+      if (files.length) refusal = privateNotesRefusal(files);
+    } catch {
+      refusal = ''; /* a missing module never takes the guard down */
     }
+    if (refusal) deny(refusal);
   }
 
   // C11 — `synthetic-journeys` is the production smoke suite, and its cadence is a COST decision
@@ -2126,16 +2122,14 @@ try {
     /(?:^|[\s;&|(])\s*(?:\$env:)?PHX_MERGE_OK\s*=\s*['"]?1['"]?(?![\w.])/i;
   const GH_PR_MERGE =
     /(?:^|[\n|&;(])\s*(?:[A-Za-z_]\w*=\S+\s+)*gh(?:\.exe)?\s+pr\s+merge(?:\s|$)/i;
-  const MERGE_HELP = /(?:^|\s)(?:--help|-h)(?:\s|$)/;
 
   /**
    * The repository a `gh pr merge` names with `--repo`/`-R` — `owner/name`, lower-cased — or null
    * when it names none, or names one in a shape gh itself refuses (then it is judged as before).
    * `HOST/OWNER/REPO` and a URL reduce to their last two parts; the last flag wins, as in gh.
-   * `-R` is case-sensitive on purpose: `-r` is `--rebase`.
+   * `-R` is case-sensitive on purpose: `-r` is `--rebase`. Takes the merge's own words.
    */
-  const mergeRepoFlag = (segment) => {
-    const words = shellWords(segment);
+  const mergeRepoFlag = (words) => {
     let value = null;
     for (let i = 0; i < words.length; i++) {
       const word = words[i];
@@ -2154,6 +2148,37 @@ try {
   };
 
   const mergeText = withoutHeredocBodies(cmd);
+
+  // 🔴 ONE READING OF THE MERGE, FOR EVERY CLAUSE BELOW (23 Dec 2026). `mergeCalls` finds it word by
+  // word, wherever it stands in the command, and reads its target from its own words. The older test
+  // (`GH_PR_MERGE`) still counts when the word reader sees none — an unbalanced quote earlier in the
+  // command swallows the segment — so nothing it caught before is lost. `--help` is read on the merge's
+  // own words: `gh pr merge 5 && node x.mjs --help` is a merge.
+  const mergeFound = mergeCalls(mergeText);
+  if (!mergeFound.some((call) => !call.api) && GH_PR_MERGE.test(mergeText)) {
+    const after = mergeText.slice(mergeText.search(/gh(?:\.exe)?\s+pr\s+merge/i));
+    const words = shellWords(commandSegments(after)[0] ?? '');
+    mergeFound.push({ ...mergeTargetOf(words.slice(3)), words, fed: false, preceded: false });
+  }
+  const readMerge = (call) => {
+    const flagRepo = mergeRepoFlag(call.words);
+    const clash = call.urlRepo !== null && flagRepo !== null && flagRepo !== call.urlRepo;
+    return {
+      prNumber: call.prNumber,
+      namedRepo: call.urlRepo ?? flagRepo,
+      named: call.named,
+      // No PR named after other commands, or with its arguments on stdin: the PR it merges is not the
+      // one this folder's branch answers for now.
+      blind: call.prNumber === null && !call.unresolved && (call.fed || call.preceded),
+      unresolved: call.unresolved || clash || (call.prNumber === null && (call.fed || call.preceded)),
+    };
+  };
+  const apiMerge = mergeFound.some((call) => call.api);
+  const mergesRead = mergeFound.filter((call) => !call.api && !call.help).map(readMerge);
+  const merge = mergesRead[0] ?? null;
+  const severalMerges = mergesRead.some(
+    (other) => other.prNumber !== merge.prNumber || other.namedRepo !== merge.namedRepo || other.unresolved !== merge.unresolved,
+  );
 
   // 🔴 EACH GITHUB QUESTION A MERGE RAISES IS ASKED ONCE, AND THEY ARE ASKED TOGETHER (2026-11-13, the
   // owner's "make the Phoenix merge check read GitHub in parallel, one PR"). C21, C13 and C10 asked
@@ -2174,10 +2199,10 @@ try {
   // maxBuffer length exceeded", and C22 refused a merge whose migration WAS on production (23 Nov
   // 2026). Every read here holds this much; the hand script's reader names the same figure.
   const GH_READ_MAX_BYTES = 64 * 1024 * 1024;
-  const ghFresh = (args) =>
+  const ghFresh = (args, timeout = GH_READ_TIMEOUT_MS) =>
     new Promise((resolve, reject) => {
-      const options = { cwd: ghCwd, encoding: 'utf8', timeout: 20000, windowsHide: true, maxBuffer: GH_READ_MAX_BYTES };
-      const done = (err, out) => (err ? reject(err) : resolve(String(out)));
+      const options = { cwd: ghCwd, encoding: 'utf8', timeout, windowsHide: true, maxBuffer: GH_READ_MAX_BYTES };
+      const done = (err, out, stderr) => (err ? reject(new Error(ghFailure(err, stderr))) : resolve(String(out)));
       // On Windows a PATH lookup without a shell resolves .exe but NOT .cmd, and gh ships both, so it
       // goes through cmd.exe. `exec` of the joined line is what `execFile(…, { shell: true })` ran —
       // the same unescaped concatenation — without node's DEP0190 warning on the hook's stderr. Every
@@ -2186,11 +2211,18 @@ try {
         process.platform === 'win32' ? exec(['gh', ...args].join(' '), options, done) : execFile('gh', args, options, done);
       child.stdin?.end();
     });
+  // A read that FAILED is asked again, inside a window that keeps the whole hook under its own limit
+  // (lib/gh-retry.mjs). Only for C21 and C22, which refuse a merge they cannot read. C10's and C13's reads
+  // let it through, and protection has a fallback of its own: each of those is asked once.
+  const RETRY = { retry: true };
+  const ghStartedAt = Date.now();
   const ghReads = new Map();
-  const ghRead = (args) => {
+  const ghRead = (args, { retry = false } = {}) => {
     const key = JSON.stringify(args);
     if (!ghReads.has(key)) {
-      const read = ghFresh(args);
+      const read = retry
+        ? readWithRetry((timeout) => ghFresh(args, timeout), { startedAt: ghStartedAt, label: `gh ${args.join(' ')}` })
+        : ghFresh(args);
       read.catch(() => {}); // a prefetched read nobody awaits must not end the hook as an unhandled rejection
       ghReads.set(key, read);
     }
@@ -2226,31 +2258,55 @@ try {
   const RED_MERGE_STAND_DOWN =
     /(?:^|[\s;&|(])\s*(?:\$env:)?PHX_RED_MERGE_OK\s*=\s*['"]?1['"]?(?![\w.])/i;
 
+  // C22's stand-down, declared here because the prefetch reads it too (its own copy had lost its backslashes).
+  const MIGRATION_MERGE_STAND_DOWN =
+    /(?:^|[\s;&|(])\s*(?:\$env:)?PHX_MIGRATION_MERGE_OK\s*=\s*['"]?1['"]?(?![\w.])/i;
+  const redMergeStoodDown = RED_MERGE_STAND_DOWN.test(cmd) || process.env.PHX_RED_MERGE_OK === '1';
+  const migrationMergeStoodDown = MIGRATION_MERGE_STAND_DOWN.test(cmd) || process.env.PHX_MIGRATION_MERGE_OK === '1';
+
+  // 🔴 A MERGE THESE CLAUSES CANNOT PIN TO ONE PR IS REFUSED, NEVER JUDGED ON ANOTHER PR'S CHECKS
+  // (23 Dec 2026). A merge through `gh api` is read by none of them. A branch name or a variable is not
+  // a number they can ask GitHub about; until this date such a merge was judged on the current branch's
+  // own PR, so a red PR merged on a green one's checks. Two merges in one command were judged on the first.
+  if (apiMerge) {
+    deny(
+      'C21 — this command merges a PR through `gh api`, which none of the merge checks read: red or ' +
+        'running checks (C21), a migration production does not have (C22), an open roll-up (C13).\n\n' +
+        'Merge it with `gh pr merge <number> --squash`, as its own command.',
+    );
+  }
+  if (merge && (merge.unresolved || severalMerges) && !(redMergeStoodDown && migrationMergeStoodDown)) {
+    const why = severalMerges
+      ? 'it merges more than one PR'
+      : merge.blind
+        ? 'it names no PR and runs other commands first, so the branch it merges may not be the one this folder is on now'
+        : `it names its PR as \`${String(merge.named).slice(0, 80)}\`, not as a number`;
+    deny(
+      `C21 — the merge checks cannot tell which PR this command merges: ${why}. It is refused rather ` +
+        'than judged on another PR’s checks.\n\n' +
+        'Run the merge as one command that names one PR by its number: `gh pr merge <number> --squash` ' +
+        '(add `--repo <owner>/<name>` for another repository).',
+    );
+  }
+
   // The prefetch: the same conditions and the same parse each clause below applies to itself, so it
   // starts exactly the reads those clauses are about to make, and nothing for a merge they stand aside on.
-  if (GH_PR_MERGE.test(mergeText) && !MERGE_HELP.test(mergeText)) {
-    const after = mergeText.slice(mergeText.search(/gh(?:\.exe)?\s+pr\s+merge/i));
-    const prNumber = (after.match(/(?:^|\s)(\d{1,7})(?=\s|$)/) || [])[1] ?? null;
-    const namedRepo = mergeRepoFlag(commandSegments(after)[0] ?? '');
+  if (merge) {
+    const { prNumber, namedRepo } = merge;
     const phoenixNamed = namedRepo === PHOENIX_REPO.toLowerCase();
-    if (!RED_MERGE_STAND_DOWN.test(cmd) && process.env.PHX_RED_MERGE_OK !== '1') {
-      if (namedRepo === null) ghRead(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']);
+    if (!redMergeStoodDown) {
+      if (namedRepo === null) ghRead(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'], RETRY);
       else {
         const repoArg = phoenixNamed ? PHOENIX_REPO : namedRepo;
         if (SAFE_REPO.test(repoArg)) {
-          ghRead(['pr', 'view', ...(prNumber ? [prNumber] : []), '--json', 'headRefOid,baseRefName', '--repo', repoArg]);
+          ghRead(['pr', 'view', ...(prNumber ? [prNumber] : []), '--json', 'headRefOid,baseRefName', '--repo', repoArg], RETRY);
           protectionRead(repoArg);
         }
       }
     }
     // C22's file list, for a numbered Phoenix merge it is about to judge.
-    if (
-      prNumber &&
-      (namedRepo === null || phoenixNamed) &&
-      !/(?:^|[s;&|(])s*(?:$env:)?PHX_MIGRATION_MERGE_OKs*=s*['"]?1['"]?(?![w.])/i.test(cmd) &&
-      process.env.PHX_MIGRATION_MERGE_OK !== '1'
-    ) {
-      ghRead(['api', `repos/${PHOENIX_REPO}/pulls/${prNumber}/files?per_page=100`, '--paginate', '--jq', '.[]']);
+    if (prNumber && (namedRepo === null || phoenixNamed) && !migrationMergeStoodDown) {
+      ghRead(['api', `repos/${PHOENIX_REPO}/pulls/${prNumber}/files?per_page=100`, '--paginate', '--jq', '.[]'], RETRY);
     }
     const minFiles = Number(process.env.PHX_MERGE_MIN_FILES ?? 4);
     if (
@@ -2268,21 +2324,14 @@ try {
     }
   }
 
-  if (
-    GH_PR_MERGE.test(mergeText) &&
-    !MERGE_HELP.test(mergeText) &&
-    !RED_MERGE_STAND_DOWN.test(cmd) &&
-    process.env.PHX_RED_MERGE_OK !== '1'
-  ) {
-    const after = mergeText.slice(mergeText.search(/gh(?:\.exe)?\s+pr\s+merge/i));
-    const prNumber = (after.match(/(?:^|\s)(\d{1,7})(?=\s|$)/) || [])[1] ?? null;
-    const namedRepo = mergeRepoFlag(commandSegments(after)[0] ?? '');
+  if (merge && !redMergeStoodDown) {
+    const { prNumber, namedRepo } = merge;
     // No `--jq` carrying spaces or quotes: on Windows `shell: true` hands gh its arguments unescaped
     // (see C10's `readMergeState`). Every argument is fixed text or a value checked below.
     // Not `async`: the in-process contract (tests/hook-dispatch.test.ts) refuses a module-level call to
     // a local async function that is not awaited on the spot, and C21 starts its reads before it awaits
     // them. Every one of them is awaited before the verdict below.
-    const gh = (args) => ghRead(args).then((out) => out.trim());
+    const gh = (args) => ghRead(args, RETRY).then((out) => out.trim());
     const standDown = String(input?.tool_name ?? '').toLowerCase().includes('powershell')
       ? '$env:PHX_RED_MERGE_OK=1; <the same command>'
       : 'PHX_RED_MERGE_OK=1 <the same command>';
@@ -2380,18 +2429,10 @@ try {
   // a URL that is not production's ref, a network failure) is a merge it cannot vouch for. Its own
   // stand-down is a different word from C21's and C10's on purpose: `PHX_MIGRATION_MERGE_OK=1` says
   // "ship this code before its database change", which is the owner's decision alone.
-  const MIGRATION_MERGE_STAND_DOWN =
-    /(?:^|[\s;&|(])\s*(?:\$env:)?PHX_MIGRATION_MERGE_OK\s*=\s*['"]?1['"]?(?![\w.])/i;
-  if (
-    GH_PR_MERGE.test(mergeText) &&
-    !MERGE_HELP.test(mergeText) &&
-    !MIGRATION_MERGE_STAND_DOWN.test(cmd) &&
-    process.env.PHX_MIGRATION_MERGE_OK !== '1'
-  ) {
-    const after = mergeText.slice(mergeText.search(/gh(?:\.exe)?\s+pr\s+merge/i));
-    let prNumber = (after.match(/(?:^|\s)(\d{1,7})(?=\s|$)/) || [])[1] ?? null;
-    const namedRepo = mergeRepoFlag(commandSegments(after)[0] ?? '');
-    const gh = (args) => ghRead(args).then((out) => out.trim());
+  if (merge && !migrationMergeStoodDown) {
+    let prNumber = merge.prNumber;
+    const namedRepo = merge.namedRepo;
+    const gh = (args) => ghRead(args, RETRY).then((out) => out.trim());
     const standDown = String(input?.tool_name ?? '').toLowerCase().includes('powershell')
       ? '$env:PHX_MIGRATION_MERGE_OK=1; <the same command>'
       : 'PHX_MIGRATION_MERGE_OK=1 <the same command>';
@@ -2417,12 +2458,34 @@ try {
           .split('\n')
           .filter((line) => line.trim())
           .map((line) => JSON.parse(line));
+        // 🔴 A listing that ends on a FULL page may be one `--paginate` cut short (it can stop after a page
+        // and say nothing), and migrations sort near the end of the list: confirm it against the PR's own
+        // file count before "no migration" is believed. A mismatch is "cannot tell", which refuses.
+        if (gate.fileListNeedsCount(files.length)) {
+          const changed = Number(await gh(['api', `repos/${PHOENIX_REPO}/pulls/${prNumber}`, '--jq', '.changed_files']));
+          if (changed !== files.length) throw new Error(`the PR’s file list came back as ${files.length} of its ${changed} files`);
+        }
         const migrations = gate.prMigrationFiles(files);
         if (migrations.length === 0) judged = false;
         else {
-          // The ledger first; the PR head's exception list only for a file the ledger does not record
-          // (the apply-sql-file route). A ledger that cannot be read only matters for a file the head
-          // does not acknowledge either, so its failure is held, not thrown.
+          // The ledger AND the PR head's exception list, read at the same time (2026-12-18, the owner's
+          // "make the C22 merge check read the exception list alongside the ledger"). The list is only
+          // CONSULTED for a file the ledger does not record (the apply-sql-file route), but asked one
+          // after the other the two cost ~0.8 s + ~1.1 s on every merge of a hand-applied migration
+          // (PR 1236 traced at 3.6 s in this hook, the list read alone the last 1.1 s of it). So the list
+          // is asked the moment the PR is known to carry a migration, and awaited only when needed: a
+          // list read that fails while the ledger vouches for every file changes nothing, and one that
+          // fails when it IS needed refuses exactly as before. A PR with no migration asks neither.
+          // A ledger that cannot be read only matters for a file the head does not acknowledge either,
+          // so its failure is held, not thrown. Not `async`: see C21's `gh` above.
+          const exceptionsRead = gh(['pr', 'view', prNumber, '--json', 'headRefOid,baseRefName', '--repo', PHOENIX_REPO]).then(
+            (out) => {
+              const sha = String(JSON.parse(out || '{}').headRefOid ?? '');
+              if (!/^[0-9a-f]{40}$/i.test(sha)) throw new Error('no head commit came back for the PR');
+              return gh(['api', `repos/${PHOENIX_REPO}/contents/scripts/lib/migration-inventory.ts?ref=${sha}`, '--jq', '.content']);
+            },
+          );
+          exceptionsRead.catch(() => {}); // awaited below only when the ledger leaves a file unrecorded
           const { ledger, error } = await gate.readProductionLedger().then(
             (read) => ({ ledger: read, error: '' }),
             (e) => ({ ledger: null, error: String(e?.message ?? e).split('\n')[0] }),
@@ -2430,18 +2493,7 @@ try {
           const isRecorded = ledger ? await gate.loadIsRecorded() : () => false;
           let acknowledged = new Set();
           if (migrations.some((m) => !isRecorded(m, ledger))) {
-            const pr = JSON.parse(
-              (await gh(['pr', 'view', prNumber, '--json', 'headRefOid,baseRefName', '--repo', PHOENIX_REPO])) || '{}',
-            );
-            const sha = String(pr.headRefOid ?? '');
-            if (!/^[0-9a-f]{40}$/i.test(sha)) throw new Error('no head commit came back for the PR');
-            const content = await gh([
-              'api',
-              `repos/${PHOENIX_REPO}/contents/scripts/lib/migration-inventory.ts?ref=${sha}`,
-              '--jq',
-              '.content',
-            ]);
-            acknowledged = gate.acknowledgedExceptions(gate.decodeContents(content));
+            acknowledged = gate.acknowledgedExceptions(gate.decodeContents(await exceptionsRead));
             if (!acknowledged) throw new Error('the PR head’s ACKNOWLEDGED_EXCEPTIONS list could not be parsed');
           }
           verdict = gate.migrationMergeVerdict({ migrations, acknowledged, ledger, isRecorded });
@@ -2482,20 +2534,14 @@ try {
     }
   }
 
-  if (
-    GH_PR_MERGE.test(mergeText) &&
-    !MERGE_HELP.test(mergeText) &&
-    !MERGE_STAND_DOWN.test(cmd) &&
-    process.env.PHX_MERGE_OK !== '1'
-  ) {
+  if (merge && !MERGE_STAND_DOWN.test(cmd) && process.env.PHX_MERGE_OK !== '1') {
     const minFiles = Number(process.env.PHX_MERGE_MIN_FILES ?? 4);
 
     if (Number.isFinite(minFiles) && minFiles > 0) {
-      // Take the first bare integer after `merge` — `gh pr merge 4790 --squash` and
+      // The number the merge's own words name — `gh pr merge 4790 --squash` and
       // `gh pr merge --squash 4790` both land on 4790, and a merge of the CURRENT branch (no
       // number at all) is allowed rather than guessed at.
-      const after = mergeText.slice(mergeText.search(/gh(?:\.exe)?\s+pr\s+merge/i));
-      const prNumber = (after.match(/(?:^|\s)(\d{1,7})(?=\s|$)/) || [])[1];
+      const prNumber = merge.prNumber;
       // 🔴 C10 AND C13 ARE PHOENIX'S OWN CI-COST RULES, SO THEY JUDGE PHOENIX'S PRs AND NO OTHER.
       // Until 2026-10-27 both took the bare number and asked `gh pr view <N>` from the session's
       // folder — this repository — so `gh pr merge 50 --repo <owner>/phoenix-next` was judged
@@ -2506,7 +2552,7 @@ try {
       // sitting in another repository's folder. The constant, never the typed value, is what is
       // passed on: on Windows `shell: true` hands gh its arguments unescaped.
       // `--auto` is not this clause's business — settings.json's deny refuses it for every repo.
-      const namedRepo = mergeRepoFlag(commandSegments(after)[0] ?? '');
+      const namedRepo = merge.namedRepo;
       const otherRepo = namedRepo !== null && namedRepo !== PHOENIX_REPO.toLowerCase();
       const repoArgs = namedRepo === null ? [] : ['--repo', PHOENIX_REPO];
       if (prNumber && !otherRepo) {
@@ -2796,7 +2842,7 @@ try {
             scanRewrite.branch + ' after the commit exists.' +
             (scanRewrite.mirror
               ? ' Something under `.claude/` was pending, so scripts/check-cloud-mirror.mjs runs first and a ' +
-                'drifted cloud mirror stops the push the same way (C20, asked after the commit).'
+                'memory note in the commit stops the push the same way (C20, asked after the commit).'
               : ''),
           updatedInput: { ...input.tool_input, command: scanRewrite.command },
         },

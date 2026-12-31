@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   ALL,
@@ -17,7 +18,11 @@ import {
   parseCapturedAddress,
 } from "../src/lib/verified-captures/location.ts";
 import { canOpenVerifiedCaptures } from "../src/lib/verified-captures/access.ts";
-import type { PhoenixRole } from "../src/lib/auth/permissions.ts";
+import { listVerifiedDirectOrderCaptures } from "../src/lib/verified-captures/direct-orders.ts";
+import type { AccessContext, PhoenixRole } from "../src/lib/auth/permissions.ts";
+import { listDirectOrderPharmacyValidations } from "../src/lib/direct-orders/pharmacy-validation.ts";
+import { VENUE_VALIDATED_ON_CODE_NOTE } from "../src/lib/direct-orders/venue-record-validation.ts";
+import { withPostgrestStandIn, type Row, type Seen, type StandIn } from "./support/postgrest-stand-in.ts";
 
 // The Verified Captures gallery is the Super Admin AND the SFE Manager (owner, 2026-09-24, then
 // widened 2026-09-29 when the photo-vs-location readout landed on it), and the rep/DM/search
@@ -57,7 +62,162 @@ const ROWS: FilterableCapture[] = [
   },
 ];
 
-export function runVerifiedCapturesTests() {
+const ADMIN = { hrId: "B-10", loginId: "verified-captures-test", role: "Super Admin", scope: "all" } as unknown as AccessContext;
+
+/** Two areas far apart, five decided claims between them, and a sixth in an area Phoenix has no brick for. */
+const capturesWorld = (): StandIn => {
+  const claim = (index: number, area: string, latitude: number, over: Row = {}): Row => ({
+    captured_at: "2026-12-01T10:00:00+00:00", captured_latitude: latitude, captured_longitude: 30,
+    decided_at: "2026-12-02T10:00:00+00:00", decided_by_hr_id: "B-10", id: `claim-${index}`, pharmacy_id: `venue-${index}`,
+    requested_at: `2026-12-01T10:0${index}:00+00:00`, requested_by_hr_id: "REP-1", requester_area_code: area, status: "matched_existing",
+    storage_bucket: "direct-order-evidence", storage_path: `venue-${index}/photo.jpg`, validation_route: "field", ...over,
+  });
+  const customers = (area: string, firstId: number): Row[] =>
+    Array.from({ length: 4 }, (_, index) => ({ active: true, area_code: area, brick_id: `BR-${area}`, id: firstId + index }));
+  const centroid = (area: string, latitude: number): Row => ({
+    geocode_status: "success", id: `geo-${area}`, latitude, longitude: 30, source_key: `BR-${area}`, source_type: "brick_centroid",
+  });
+  return {
+    storage: (seen: Seen) => (seen.target.includes("/object/sign/") ? { body: { signedURL: "/object/sign/photo?token=t" }, status: 200 } : null),
+    tables: {
+      areas: [],
+      direct_order_pharmacies: [1, 2, 3, 4, 5, 6].map((index) => ({ id: `venue-${index}`, pharmacy_name: `Pharmacy ${index}`, venue_type: "pharmacy" })),
+      direct_order_pharmacy_distributor_codes: [],
+      direct_order_pharmacy_validations: [
+        claim(1, "NORTH", 31.1), claim(2, "SOUTH", 24.1), claim(3, "NORTH", 31.2), claim(4, "SOUTH", 24.2, { status: "rejected" }),
+        claim(5, "NORTH", 31), claim(6, "NOWHERE", 27),
+      ],
+      employees: [],
+      geo_locations: [centroid("NORTH", 31), centroid("SOUTH", 24)],
+      source_of_sales_bricks: [],
+      source_of_sales_channel_customer_rollup: [],
+      source_of_sales_customer_map: [...customers("NORTH", 1), ...customers("SOUTH", 5)],
+      source_of_sales_distributors: [],
+    },
+  };
+};
+
+/**
+ * The Direct Orders tab took minutes to answer (owner, 26 Dec 2026, "Fix the photos page"): every claim read its
+ * rep's whole area again, page by page, 536,341 customer rows for 190 claims, to work out a distance the
+ * gallery does not show.
+ */
+async function eachAreaIsReadOnce(): Promise<void> {
+  const areaReads = (seen: Seen[]) => seen.filter((entry) => entry.table === "source_of_sales_customer_map").length;
+
+  await withPostgrestStandIn(capturesWorld(), async (seen) => {
+    const rows = await listDirectOrderPharmacyValidations(ADMIN);
+    assert.deepEqual(rows.map((row) => row.id), [1, 2, 3, 4, 5, 6].map((index) => `claim-${index}`), "the desk keeps the order they were filed in");
+    assert.deepEqual(rows.map((row) => row.areaDistanceKm), [11.1, 11.1, 22.2, 22.2, 0, null], "each claim is measured from its OWN area, and an area with no brick is unknown");
+    assert.equal(areaReads(seen), 3, "three areas are three reads, however many claims they hold");
+  });
+
+  await withPostgrestStandIn(capturesWorld(), async (seen) => {
+    const rows = await listVerifiedDirectOrderCaptures(ADMIN);
+    assert.deepEqual(rows.map((row) => row.id), ["claim-1", "claim-2", "claim-3", "claim-5", "claim-6"], "the gallery shows what was decided real");
+    assert.ok(rows.every((row) => row.photoUrl), "every capture carries its photo");
+    assert.equal(areaReads(seen), 0, "the gallery shows no distance, so it reads no area's customers");
+  });
+}
+
+/**
+ * The SFE Manager may open this gallery and was shown 1 of its 189 pharmacies, because the list it reuses
+ * is the validation desk's, and that desk holds only what that seat may decide (owner, 26 Dec 2026, "Show all 189").
+ */
+async function theSfeManagerSeesEveryCapture(): Promise<void> {
+  const sfeManager = { hrId: "SFE-1", loginId: "verified-captures-test", role: "SFE Manager", scope: "all" } as unknown as AccessContext;
+  const world = capturesWorld();
+  const byInvoice = world.tables.direct_order_pharmacy_validations.find((row) => row.id === "claim-5");
+  assert.ok(byInvoice);
+  byInvoice.validation_route = "invoice";
+
+  await withPostgrestStandIn(world, async () => {
+    const all = (await listVerifiedDirectOrderCaptures(ADMIN)).map((row) => row.id);
+    assert.equal(all.length, 5);
+    assert.deepEqual((await listVerifiedDirectOrderCaptures(sfeManager)).map((row) => row.id), all, "both readers see the same captures");
+    assert.deepEqual((await listDirectOrderPharmacyValidations(sfeManager)).map((row) => row.id), ["claim-5"], "the desk still holds invoice claims only");
+    const rep = { ...sfeManager, role: "Medical Rep" } as AccessContext;
+    await assert.rejects(listVerifiedDirectOrderCaptures(rep), /cannot open the verified captures gallery/, "and nobody new comes in");
+  });
+}
+
+/**
+ * 170 of 189 captures read "—, Title not on file" as their verifier, as if a name were missing, when Phoenix
+ * itself had settled them from a validation it already held (owner, 26 Dec 2026, "Say Automatic").
+ */
+async function aCaptureNobodyDecidedSaysAutomatic(): Promise<void> {
+  const world = capturesWorld();
+  const claims = world.tables.direct_order_pharmacy_validations;
+  const settled = (id: string, over: Row) => Object.assign(claims.find((row) => row.id === id) ?? {}, over);
+  settled("claim-1", { decided_by_hr_id: null, decision_notes: "Validated automatically from the Marketing customer validation" });
+  settled("claim-2", { decided_by_hr_id: null, decision_notes: VENUE_VALIDATED_ON_CODE_NOTE });
+  settled("claim-3", { decided_by_hr_id: null, validation_route: "invoice" });
+  world.tables.employees = [{ full_name: "Test Decider", hr_id: "B-10", job_title: "Test Title", nickname: null }];
+
+  await withPostgrestStandIn(world, async () => {
+    const said = new Map((await listVerifiedDirectOrderCaptures(ADMIN)).map((row) => [row.id, [row.verifiedByName, row.verifiedByTitle]]));
+    assert.deepEqual(said.get("claim-1"), ["Automatic", "Validated in Marketing"]);
+    assert.deepEqual(said.get("claim-2"), ["Automatic", "Its code and location are on file"]);
+    assert.deepEqual(said.get("claim-3"), [null, null], "an invoice is read by a person, so it never claims to be automatic");
+    assert.deepEqual(said.get("claim-5"), ["Test Decider", "Test Title"], "a person who decided is still named");
+  });
+}
+
+/**
+ * A merge leaves the photo on the switched-off copy and the codes on the kept record, so 14 merged pharmacies'
+ * photos read "no code" although each kept record had one (owner, 26 Dec 2026, "Show their codes").
+ */
+async function aMergedPharmacysPhotoShowsTheKeptRecord(): Promise<void> {
+  const world = capturesWorld();
+  const venue = (id: string, over: Row) => Object.assign(world.tables.direct_order_pharmacies.find((row) => row.id === id) ?? {}, over);
+  venue("venue-1", { active: false, merged_into_pharmacy_id: "venue-2", phoenix_pharmacy_code: "COPY-1" });
+  // Merged into a record that was itself merged later: the last one standing is the pharmacy.
+  venue("venue-3", { active: false, merged_into_pharmacy_id: "venue-4", phoenix_pharmacy_code: "COPY-3" });
+  venue("venue-4", { active: false, merged_into_pharmacy_id: "venue-2", phoenix_pharmacy_code: "COPY-4" });
+  venue("venue-2", { active: true, merged_into_pharmacy_id: null, phoenix_pharmacy_code: "KEPT-2" });
+  venue("venue-5", { active: true, merged_into_pharmacy_id: null, phoenix_pharmacy_code: "OWN-5" });
+  world.tables.direct_order_pharmacy_distributor_codes = [
+    { customer_code: "0001000002", distributor_code: "PS", pharmacy_id: "venue-2" },
+    { customer_code: "500005", distributor_code: "IS", pharmacy_id: "venue-5" },
+  ];
+
+  await withPostgrestStandIn(world, async () => {
+    const rows = await listVerifiedDirectOrderCaptures(ADMIN);
+    const shown = new Map(rows.map((row) => [row.id, [row.pharmacyName, row.pharmacyCode, row.distributorCodes.map((code) => code.customerCode).join()]]));
+    assert.deepEqual(shown.get("claim-1"), ["Pharmacy 2", "KEPT-2", "0001000002"], "a merged copy's photo stands under the kept record, with its codes");
+    assert.deepEqual(shown.get("claim-3"), ["Pharmacy 2", "KEPT-2", "0001000002"], "and follows a kept record that was merged later");
+    assert.deepEqual(shown.get("claim-2"), ["Pharmacy 2", "KEPT-2", "0001000002"], "the kept record's own photo is unchanged");
+    assert.deepEqual(shown.get("claim-5"), ["Pharmacy 5", "OWN-5", "500005"], "a pharmacy never merged keeps its own");
+    assert.equal(rows.length, 5, "no photo is dropped or added");
+    assert.equal(rows.find((row) => row.id === "claim-1")?.location.latitude, 31.1, "the photo keeps the place it was taken");
+  });
+
+  // Two records pointing at each other must not hang the page.
+  venue("venue-2", { merged_into_pharmacy_id: "venue-1" });
+  await withPostgrestStandIn(world, async () => {
+    assert.equal((await listVerifiedDirectOrderCaptures(ADMIN)).length, 5);
+  });
+}
+
+/** Two tiles to a phone's row left a label 70px, and "PHARMACIES" needs 94: it read "PHARMA / CIES". */
+function noTileCutsItsWord(): void {
+  const source = readFileSync(new URL("../src/components/admin/verified-captures-workspace.tsx", import.meta.url), "utf8");
+  const rows = [...source.matchAll(/<div className="([^"]*)">\s*(?:<PortalMetricCard|\{\[0, 1, 2, 3\]\.map)/g)].map((match) => match[1]);
+  assert.equal(rows.length, 3, "both tabs' tiles, and the row that stands in while they load");
+  for (const row of rows) {
+    const least = Number(/\[--tile-min:([\d.]+)rem\]/.exec(row)?.[1] ?? 0) * 16;
+    assert.match(row, /(^|\s)phx-tiles-4(\s|$)/, "a row of tiles chooses from its own width");
+    assert.ok(least >= 94 + 68, "a tile holds its icon, its padding and the longest word in one piece");
+  }
+}
+
+export async function runVerifiedCapturesTests() {
+  await eachAreaIsReadOnce();
+  await theSfeManagerSeesEveryCapture();
+  await aCaptureNobodyDecidedSaysAutomatic();
+  await aMergedPharmacysPhotoShowsTheKeptRecord();
+  noTileCutsItsWord();
+
   // ── The gate is the narrowest one there is ─────────────────────────────────
   assert.equal(
     canOpenVerifiedCaptures({ role: "Super Admin", scope: "self" }),

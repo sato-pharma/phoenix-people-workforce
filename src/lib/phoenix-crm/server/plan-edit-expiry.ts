@@ -19,11 +19,12 @@
  *
  * 🔴 IN-APP AND TELEGRAM, NEVER EMAIL, AND NEVER THE PHONE — the owner's own answer, 2026-10-02,
  * asked directly whether this pass should email when it closes a request. The other four steps of a
- * plan edit DO email, by his 2026-10-01 ruling, and the difference is the whole reason: those are
- * steps a PERSON took, while this is a week running out, closed in a batch, which is exactly the
- * unprompted-bulk mail he has ruled out standing. The channels are not chosen here — the module's
- * guard owns them (`PHOENIX_CRM_EMAIL_EVENT_TYPES` no longer lists `plan_edit_expired`, and
- * `PHOENIX_CRM_PUSH_BLOCKED_EVENT_TYPES` does), so this file could not widen them if it tried.
+ * plan edit emailed then, by his 2026-10-01 ruling, and NONE DOES NOW: Phoenix CRM has sent no email at
+ * all since 2026-11-06. What still sets this pass apart is the phone: those are steps a PERSON took,
+ * while this is a week running out, closed in a batch, so it stays off the phone too. The channels are
+ * not chosen here — the module's guard owns them (`PHOENIX_CRM_EMAIL_EVENT_TYPES` is empty, and
+ * `PHOENIX_CRM_PUSH_BLOCKED_EVENT_TYPES` lists `plan_edit_expired`), so this file could not widen them
+ * if it tried.
  *
  * 🔴 NEVER FIRED FROM A LAPTOP. It is a production cron, and a hand-run would spend the idempotency
  * keys of whatever it closed — the rep and his managers would then never hear about those.

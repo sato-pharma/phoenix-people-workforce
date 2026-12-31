@@ -3,9 +3,9 @@
 // The permission matrix says whether a role may open a module at all; it has no per-row layer, so
 // WHOSE rows a viewer gets is decided here and applied in the service before anything is returned —
 // never in a component. The owner's answers of 2026-11-10:
-//   * Product Managers ONLY fill both sheets (Dr. Rasha wrote to Dr. Ahmed; she reviews, she does not
+//   * Product Managers ONLY fill both sheets (A-8 wrote to Dr. Ahmed; she reviews, she does not
 //     keep a sheet of her own here).
-//   * Dr. Rasha (Group Product Manager) reads and reviews; the Marketing Manager and the CEO read;
+//   * A-8 (Group Product Manager) reads and reviews; the Marketing Manager and the CEO read;
 //     the Super Admin sees everything.
 //   * The rep's own line National Sales Manager reads the FIELD FEEDBACK on his reps — never the
 //     monthly sheet. The rep himself never sees either.

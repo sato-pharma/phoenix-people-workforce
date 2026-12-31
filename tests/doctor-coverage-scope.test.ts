@@ -268,7 +268,7 @@ export function runDoctorCoverageScopeTests() {
   assert.deepEqual(agentsFor("Medical Rep", "REP-1"), ["REP-1"], "a Medical Rep sees only their own panel");
 
   // ── multi-line override ───────────────────────────────────────────────────────────────────────
-  // Owner 2026-08-09: Ahmed Sharaf (B-155) is recorded on Pedia but covers Anti Infective too.
+  // Owner 2026-08-09: B-155 is recorded on Pedia but covers Anti Infective too.
   // In the fixture, NSM-1 sits on line 1 and CNS-REP on line 2.
   const scopeWithOverride = (lineOverrides: Record<string, number[]>, role = "Product Manager", hrId = "NSM-1") =>
     resolveDoctorCoverageScope({ role, viewerHrId: hrId, employees: tree(), lineOverrides });

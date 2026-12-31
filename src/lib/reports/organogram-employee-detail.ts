@@ -32,7 +32,7 @@ function text(value: string | null | undefined): string | null {
 
 function date(value: string | null | undefined): string | null {
   if (!value) return null;
-  return formatDateOnly(value, "en", { day: "2-digit", month: "short", year: "numeric" });
+  return formatDateOnly(value, "en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
 function money(value: number | null | undefined): string | null {

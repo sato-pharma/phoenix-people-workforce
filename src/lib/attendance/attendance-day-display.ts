@@ -1,4 +1,5 @@
 import { isAttendanceScheduledWorkingDay } from "@/lib/attendance/work-schedule";
+import { hrIdsMatch } from "@/lib/hr-id";
 
 // How the employee's own fingerprint pages (Attendance Analytics, My Attendance) READ a day.
 // Display only: no deduction, status or payroll figure is computed here — the fingerprint report
@@ -26,6 +27,28 @@ export function countLateOrEarlyDays(
   rows: ReadonlyArray<{ earlyLeaveMinutes?: string | null; lateMinutes?: string | null }>,
 ): number {
   return rows.filter(isLateOrEarlyDay).length;
+}
+
+/**
+ * What My Attendance offers beside a day: to dispute its deduction, the word that HR has the dispute, or nothing.
+ * Each day answers for itself (owner, 25 Dec 2026: "Allow several disputes"). One dispute waiting for HR used to
+ * take the button off every other day, so somebody with two wrong days could dispute only one.
+ */
+export function dayDisputeState(
+  day: { deductionConfirmed: boolean; disputePending: boolean; hasException: boolean },
+  sentJustNow: boolean,
+): "can_dispute" | "none" | "waiting" {
+  if (day.disputePending || sentJustNow) return "waiting";
+  return day.deductionConfirmed && !day.hasException ? "can_dispute" : "none";
+}
+
+/**
+ * HR's note on a dispute it did not accept, for the employee who raised it (owner, 25 Dec 2026: "Show my note").
+ * Null for an accepted day, for one HR added itself (that note is HR's own), and once the day is disputed again.
+ */
+export function refusedDisputeNote(exception: { employeeHrId: string; notes: string | null; requestedBy: string; status: string }): string | null {
+  if (exception.status !== "rejected" || !hrIdsMatch(exception.requestedBy, exception.employeeHrId)) return null;
+  return exception.notes?.trim() || null;
 }
 
 /** "08:14" → "8h14m", the way the attendance policy card already writes a duration. Anything else is returned as given. */

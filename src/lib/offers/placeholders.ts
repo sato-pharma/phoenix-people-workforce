@@ -57,7 +57,7 @@ export const OFFER_PLACEHOLDERS: OfferPlaceholder[] = [
     group: "Candidate",
     key: "salutationName",
     label: "Name in the greeting",
-    note: "How the letter addresses them — \"Dr Samaa Shalaby\". Not always the legal name.",
+    note: "How the letter addresses them — \"Dr First Last\". Not always the legal name.",
   },
   {
     group: "Candidate",

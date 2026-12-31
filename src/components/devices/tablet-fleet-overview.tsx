@@ -21,7 +21,7 @@ export function TabletFleetOverview({ rows, registerError }: { rows: RepHeadwind
   const iconClass = "h-4 w-4";
   return (
     <section className="space-y-2">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-7">
+      <div className="phx-tiles-7 [--tile-gap:0.75rem] gap-3">
         <AdminStatCard
           description="Managed by the company server"
           icon={<Tablet className={iconClass} aria-hidden />}

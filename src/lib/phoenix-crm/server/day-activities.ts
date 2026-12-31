@@ -1,6 +1,7 @@
 import { isIsoDay } from "@/lib/phoenix-crm/calendar";
-import { dayActivityLabel, parseDayActivityDraft, type PhoenixCrmDayActivity } from "@/lib/phoenix-crm/day-activities";
+import { dayActivityLabel, dayActivityOf, parseDayActivityDraft, type PhoenixCrmDayActivity } from "@/lib/phoenix-crm/day-activities";
 import { isActivityEnteredForRep } from "@/lib/phoenix-crm/missed-records";
+import { seatOccupants, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { readTestFlag, territoryForDayWrite, territoryForRead, territoryForView, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { callPhoenixCrm, chunk, textOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { dropDayInterviews, interviewsForDaySave, snapshotBookedInterviews } from "@/lib/phoenix-crm/server/interview-cvs";
@@ -37,7 +38,12 @@ export type DayActivityRow = {
    * rep writes his own day, so anyone else who did is the Super Admin (`isActivityEnteredForRep`).
    */
   enteredByAdmin: boolean;
+  /** Whose day it is. A seat two people hold keeps one record for each of them. */
+  repHrId: string | null;
 };
+
+/** A day's record with the person's name, for a screen that shows more than one person's. */
+export type NamedDayActivityRow = DayActivityRow & { repName: string | null };
 
 /** Who wrote the day and for whom ride along, so the row can say it was entered for him. */
 const DAY_ACTIVITY_COLUMNS = "id, activity_date, activity_type, half_day, note, entered_by_hr_id, rep_hr_id";
@@ -58,29 +64,42 @@ export function mapDayActivityRow(row: Row): DayActivityRow | null {
     halfDay: row.half_day === true,
     note: textOrNull(row.note),
     enteredByAdmin: isActivityEnteredForRep({ enteredBy: row.entered_by_hr_id, rep: row.rep_hr_id }),
+    repHrId: textOrNull(row.rep_hr_id),
   };
 }
 
 /**
- * One day's activity on one territory, or null.
+ * One day's activities on one territory: one for each person who has one, oldest first.
  *
  * Takes a seat id rather than a viewer: the visits day view has already resolved and gated the
  * territory, and a second `territoryForRead` there would be a second answer to a settled question.
  */
-export async function loadDayActivityOn(seatId: string, isTest: boolean, date: string): Promise<DayActivityRow | null> {
+export async function loadDayActivitiesOn(seatId: string, isTest: boolean, date: string): Promise<DayActivityRow[]> {
   const { data, error } = await getSupabaseAdmin()
     .from("phoenix_crm_day_activities")
     .select(DAY_ACTIVITY_COLUMNS)
     .eq("seat_id", seatId)
     .eq("is_test", isTest)
     .eq("activity_date", date)
-    .maybeSingle();
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
   throwIfError(error);
-  return data ? mapDayActivityRow(data as Row) : null;
+  return ((data ?? []) as Row[]).flatMap((row) => mapDayActivityRow(row) ?? []);
+}
+
+/** One person's activity on one day, or null (`dayActivityOf` says which row that is). */
+export async function loadDayActivityOn(seat: OrgSeat, isTest: boolean, date: string, hrId: string | null): Promise<DayActivityRow | null> {
+  return dayActivityOf(await loadDayActivitiesOn(seat.seatId, isTest, date), hrId, seatOccupants(seat).length < 2);
+}
+
+/** The one record a day screen is ABOUT: the reader's own on a territory they hold, else its rep's. */
+export function dayActivityShownTo(viewer: Pick<PhoenixCrmViewer, "hrId" | "ownTerritories">, seat: OrgSeat, rows: readonly DayActivityRow[]): DayActivityRow | null {
+  const holds = viewer.ownTerritories.some((entry) => entry.seatId === seat.seatId);
+  return dayActivityOf(rows, holds ? viewer.hrId : seat.occupantHrId, seatOccupants(seat).length < 2);
 }
 
 /**
- * Every territory's day activities between two days, keyed `seatId|date` — for plan against actual,
+ * Every territory's day activities between two days, keyed `seatId|date`, one for each person — for plan against actual,
  * which SHOWS the day's activity beside its misses (owner, 2026-10-01: "show it beside the miss").
  *
  * 🔴 SHOWN, NEVER COUNTED — the 2026-09-26 ruling at the top of this file stands: a day activity
@@ -92,8 +111,8 @@ export async function loadSeatDayActivities(
   seatIds: readonly string[],
   isTest: boolean,
   range: { from: string; to: string },
-): Promise<Map<string, DayActivityRow>> {
-  const out = new Map<string, DayActivityRow>();
+): Promise<Map<string, DayActivityRow[]>> {
+  const out = new Map<string, DayActivityRow[]>();
   if (seatIds.length === 0) return out;
   for (const part of chunk([...seatIds], 150)) {
     const rows = await fetchAllRowsKeyset<Row>(
@@ -110,7 +129,9 @@ export async function loadSeatDayActivities(
     for (const row of rows) {
       const activity = mapDayActivityRow(row);
       const seatId = textOrNull(row.seat_id);
-      if (activity && seatId) out.set(`${seatId}|${activity.activityDate.slice(0, 10)}`, activity);
+      if (!activity || !seatId) continue;
+      const key = `${seatId}|${activity.activityDate.slice(0, 10)}`;
+      out.set(key, [...(out.get(key) ?? []), activity]);
     }
   }
   return out;
@@ -144,8 +165,8 @@ export async function loadDayActivities(
  * The territory's own rep on his territory, exactly like his list and his plan — `territoryForRepWrite`
  * — or a DISTRICT manager on HIS OWN seat (`territoryForDayWrite`, owner 2026-10-20: "let her record
  * the day"). A manager enters a VISIT on a rep's territory (he was there, with him) but never a day
- * activity ON THAT TERRITORY, which is a statement about how the rep spent his own day: one row per
- * seat per day, so a manager's meeting written there would replace the rep's. The row lands on the
+ * activity ON THAT TERRITORY, which is a statement about how the rep spent his own day: not
+ * something a manager writes on the rep's territory. The row lands on the
  * manager's own seat instead, with his own hr id as the person whose day it is.
  *
  * The date is the viewer's VISIT day and is not taken from the body: back-dating a day activity is
@@ -164,10 +185,12 @@ export async function saveDayActivity(
         actor_hr_id: viewer.hrId,
         activity_date: viewer.visitDay,
         is_test: isTest,
+        // Their own record, never the other person's on a seat two people hold.
+        rep_hr_id: seat.occupantHrId,
         seat_id: seat.seatId,
       },
     });
-    await dropDayInterviews(seat.seatId, isTest, viewer.visitDay);
+    await dropDayInterviews(seat, isTest, viewer.visitDay);
     if (!isTest) await withdrawConferenceCompanions(seat.occupantHrId ?? viewer.hrId, viewer.visitDay);
     return { cleared: true, activity: null };
   }
@@ -194,7 +217,7 @@ export async function saveDayActivity(
   })) as Row;
 
   if (booked) await snapshotBookedInterviews(seat, isTest, viewer.visitDay, booked, viewer.hrId);
-  else await dropDayInterviews(seat.seatId, isTest, viewer.visitDay);
+  else await dropDayInterviews(seat, isTest, viewer.visitDay);
 
   // A whole-day Conference names who from the line was there (owner, 2026-11-28: "ask the rep"). Each name
   // is a PENDING Private Calendar day record the Super Admin confirms or declines — it covers nothing on its

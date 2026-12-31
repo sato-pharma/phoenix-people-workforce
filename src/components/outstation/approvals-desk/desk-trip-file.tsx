@@ -18,6 +18,7 @@ import { DeskAmounts, type OnEdited, amountsOpen } from "./desk-amounts";
 import { DeskDays } from "./desk-days";
 import { type DecisionMode, DecisionButtons, DecisionPanel, type OnPress } from "./desk-decision";
 import { StandingPill, TripLine, WaitFigure, egp } from "./desk-parts";
+import { utcWeekdayDay } from "@/lib/format/weekday-day";
 
 /** What `GET /api/admin/outstation/approvals/:requestId` answers (src/lib/outstation/approvals/trip-file.ts). */
 type TripFile = {
@@ -220,7 +221,7 @@ export function DeskTripFile({
                   {formatNumberValue(claim.verdict.idleDates.length)} {claim.verdict.idleDates.length === 1 ? "day" : "days"} with no visit and no recorded meeting
                 </span>
                 {" · "}
-                {claim.verdict.idleDates.map((date) => formatDateValue(date, null, { weekday: "short", year: undefined })).join(", ")}
+                {claim.verdict.idleDates.map((date) => utcWeekdayDay(date, "short")).join(", ")}
               </p>
             ) : null}
             {cut ? (
@@ -263,7 +264,7 @@ export function DeskTripFile({
             <>
               <Sheet name="days" title="The trip, day by day">
                 {file.crm && !file.crm.reading ? <p className="mb-2 text-sm text-slate-600">Phoenix CRM holds no employee or no dates to read this trip against, so only the photos and stops are drawn.</p> : null}
-                <DeskDays attachments={file.attachments} reading={file.crm?.reading ?? null} tripEnd={claim.tripEnd} tripStart={claim.tripStart} />
+                <DeskDays attachments={file.attachments} reading={file.crm?.reading ?? null} requestId={requestId} tripEnd={claim.tripEnd} tripStart={claim.tripStart} />
               </Sheet>
               {oldRecord ? (
                 <Sheet name="old-record" title="Before Phoenix CRM: the old system's record">

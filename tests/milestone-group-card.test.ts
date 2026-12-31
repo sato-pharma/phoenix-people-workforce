@@ -76,7 +76,7 @@ function sampleInput(count: number): MilestoneGroupCardInput {
       "On the thirtieth of September 2026, five colleagues each complete five years with Sato Pharma — five years of work, of trust, and of belonging.",
     footerRight: "30 . 09 . 2026",
     members: Array.from({ length: count }, (_, index) => ({
-      displayName: `Mohamed Abd El Rahman Number ${index + 1}`,
+      displayName: `Merna Abd El Rahman Number ${index + 1}`,
       subLine: "Senior Regulatory Affairs Specialist",
       // Half carry a (tiny, valid) picture and half the monogram plate, so both branches are drawn.
       photoDataUri:
@@ -92,8 +92,8 @@ export async function runMilestoneGroupCardTests() {
   // ── 1 ── THE OCCASION RULE ──────────────────────────────────────────────────────────────────────
 
   const fiveYears = resolveMilestoneGroupOccasion([
-    row("5y", "2026-09-30", "Yasmeen Khaled Elsafory"),
-    row("5y", "2026-09-30", "Adel El Sayed"),
+    row("5y", "2026-09-30", "Yasmeen Kareem Elkawas"),
+    row("5y", "2026-09-30", "Abdelazim El Sadiq"),
   ]);
   assert.deepEqual(
     fiveYears,
@@ -102,7 +102,7 @@ export async function runMilestoneGroupCardTests() {
   );
 
   const sameBirthday = resolveMilestoneGroupOccasion([
-    row("b4", "2026-09-30", "Adel El Sayed"),
+    row("b4", "2026-09-30", "Abdelazim El Sadiq"),
     row("b4", "2026-10-02", "Nour Hassan"),
   ]);
   assert.deepEqual(
@@ -115,9 +115,9 @@ export async function runMilestoneGroupCardTests() {
   // born on one day have several different tenures, so their Sato-birthday ordinals differ. The DAY
   // is then the occasion, and the seal carries it.
   const oneDay = resolveMilestoneGroupOccasion([
-    row("b2", "2026-09-30", "Adel El Sayed"),
+    row("b2", "2026-09-30", "Abdelazim El Sadiq"),
     row("b5", "2026-09-30", "Nour Hassan"),
-    row("b9", "2026-09-30", "Omar Gawish"),
+    row("b9", "2026-09-30", "Omayma Gaweesh"),
   ]);
   assert.deepEqual(
     oneDay,

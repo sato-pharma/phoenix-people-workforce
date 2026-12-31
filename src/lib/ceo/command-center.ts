@@ -1,5 +1,5 @@
 import { getSalaryFlags } from "@/lib/admin/service";
-import { getPlanAwaitingBadge, getVacationAwaitingBadge } from "@/lib/approvals-hub/service";
+import { getPlanAwaitingBadge, getVacationAwaitingBadge, type OverdueLeaveRequest } from "@/lib/approvals-hub/service";
 import { assertPermission, hrIdsMatch, type AccessContext } from "@/lib/auth/permissions";
 import { getAttendanceAnalytics } from "@/lib/attendance/analytics";
 import { loadPublishedClosingSales, type PublishedClosingSales } from "@/lib/ceo/published-closing-sales";
@@ -40,6 +40,7 @@ import {
 } from "@/lib/sales-marketing-intelligence/service";
 import type { SalesMarketingRoiTrendPoint } from "@/lib/sales-marketing-intelligence/types";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 /**
  * Bespoke executive data layer for the CEO Command Center, split for streaming.
@@ -288,9 +289,9 @@ export function buildCeoHealth(
   };
 }
 
-/** "2026-07 to 2026-10", or the one month when the window is a single month. */
+/** "July 2026 to October 2026", or the one month when the window is a single month. */
 export function ceoPeriodWindowLabel(fromPeriod: string, toPeriod: string): string {
-  return fromPeriod === toPeriod ? toPeriod : `${fromPeriod} to ${toPeriod}`;
+  return fromPeriod === toPeriod ? periodProseLabel(toPeriod) : `${periodProseLabel(fromPeriod)} to ${periodProseLabel(toPeriod)}`;
 }
 
 /**
@@ -602,6 +603,19 @@ async function getCeoAdminSignals(
 
   const pendingResignations =
     resignationsR.status === "fulfilled" ? resignationsR.value.summary.pending : 0;
+  // The same two statuses summary.pending counts (src/lib/resignations/service.ts), so the list and the number agree.
+  const pendingResignationRows: CeoPendingResignation[] =
+    resignationsR.status === "fulfilled"
+      ? resignationsR.value.records
+          .filter((record) => record.status === "submitted" || record.status === "under_review")
+          .map((record) => ({
+            effectiveDate: record.effectiveDate,
+            employeeHrId: record.employeeHrId,
+            employeeName: record.employeeName,
+            jobTitle: record.jobTitle,
+            lineName: record.lineName,
+          }))
+      : [];
   const departuresLast30d =
     resignationsR.status === "fulfilled" ? ceoDeparturesLast30d(resignationsR.value.records) : 0;
   // OVERDUE requests on the viewer's own turn only. The old `overdueBySla.total ||
@@ -668,6 +682,8 @@ async function getCeoAdminSignals(
     departuresLast30d,
     health,
     leavePendingTotal,
+    overdueLeaveRequests: leaveBadge?.overdueRequests ?? [],
+    pendingResignations: pendingResignationRows,
     publishedSales: published,
     trends,
     payroll: {
@@ -835,6 +851,14 @@ export function ceoRoiSignalFromTrend(
   };
 }
 
+export type CeoPendingResignation = {
+  effectiveDate: string;
+  employeeHrId: string;
+  employeeName: string;
+  jobTitle: string | null;
+  lineName: string | null;
+};
+
 export type CeoAdminSignals = {
   attention: CeoAttentionItem[];
   dataUnavailable: string[];
@@ -842,6 +866,10 @@ export type CeoAdminSignals = {
   departuresLast30d: number;
   /** Leave requests on THIS VIEWER's own turn (the sidebar badge's count); null if that read failed. */
   leavePendingTotal: number | null;
+  /** The leave requests behind the "overdue" count, longest wait first; empty when there are none or the read failed. */
+  overdueLeaveRequests: OverdueLeaveRequest[];
+  /** The resignations behind the "pending" count, who each one is and the last day. */
+  pendingResignations: CeoPendingResignation[];
   /** The published Monthly Closing, read once and shared with the sales card. */
   publishedSales: PublishedClosingSales | null;
   /** `null` on any rate means it was never measured — see `CeoCommandCenterData["health"]`. */
@@ -988,7 +1016,7 @@ export async function getCeoLandingDeferred(
   ]);
 
   const dv = dvR.status === "fulfilled" ? dvR.value : null;
-  if (!dv) dataUnavailable.push("Double-Visit Intelligence");
+  if (!dv) dataUnavailable.push("Double-Visit Analytics");
   const expense = expenseR.status === "fulfilled" ? expenseR.value : null;
   // Only a real failure is "unavailable" — a deliberately skipped fetch must not raise the
   // amber banner on a page that never shows the partition.

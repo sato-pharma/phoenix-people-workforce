@@ -255,7 +255,7 @@ function theBoardFitsAndSaysNoNumbersToTheRep(): void {
   assert.match(board, /The manager's email approval: who approved it and when/);
   assert.doesNotMatch(board, /overflow-x-auto|overflow-auto|truncate|line-clamp/);
 
-  // The rep's world: the visit save refuses no third visit while a name photo waits for the Super Admin.
+  // The rep's world: the visit save refuses no next visit while a name photo waits for the Super Admin.
   const visits = read("src/lib/phoenix-crm/server/visits.ts");
   assert.match(visits, /\.from\("phoenix_crm_camera_items"\)[\s\S]{0,300}\.eq\("outcome", "waiting"\)\s*\.neq\("photo_kind", "place"\)/);
   assert.match(visits, /customer &&\s*!awaitsNameReview &&\s*unvalidatedVisitRefused\(\{/);
@@ -279,16 +279,16 @@ function theMigrationIsClosed(): void {
 
 /** Owner, 23 Nov 2026: "if a record is done by test account, show that this is the test Ibrahim". */
 function aTestItemIsNamedAfterItsTestLogin(): void {
-  assert.equal(cameraSenderName("Aya Ibrahim", true), "Test · Aya Ibrahim", "a test item names the test login");
-  assert.equal(cameraSenderName("Test · Aya Ibrahim", true), "Test · Aya Ibrahim", "never doubled");
-  assert.equal(cameraSenderName("Mohamed Salah", false), "Mohamed Salah", "a real rep's item keeps his own name");
+  assert.equal(cameraSenderName("Amir Ismaiel", true), "Test · Amir Ismaiel", "a test item names the test login");
+  assert.equal(cameraSenderName("Test · Amir Ismaiel", true), "Test · Amir Ismaiel", "never doubled");
+  assert.equal(cameraSenderName("Merna Shaaban", false), "Merna Shaaban", "a real rep's item keeps his own name");
   const loader = read("src/lib/phoenix-crm/server/camera-items.ts");
   assert.match(loader, /repName: cameraSenderName\(nameOf\(names, repHrId, repHrId\), row\.is_test === true\)/, "the page's rows carry it");
 }
 
 /**
  * A camera visit the rep already saved in the app that day is a second copy (owner, 23 Nov 2026: "Remove + warn next
- * time" — Mohamed Salah saved Dr Sabah Lotfy Areiba's visit at 18:27 and his camera photo of 18:18 then waited, and
+ * time" — CN-0011 saved Dr Samah Lotfy Areeda's visit at 18:27 and his camera photo of 18:18 then waited, and
  * Record answered "already saved" only after the click). The page says so where Record would be, on the same key
  * the visit insert refuses on, and Record refuses before the seal validates anything.
  */

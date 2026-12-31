@@ -19,8 +19,15 @@ import {
   type VenueTypeChoice,
 } from "@/lib/venues/venue-type";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
+import { WrappingInput } from "@/components/ui/wrapping-input";
 import { cn } from "@/lib/utils";
 import { adminControlDepthClassName, adminPanelHeaderClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
+
+// The edit form sits under the list, so it is brought to the reader the moment it opens.
+const bringIntoView = (node: HTMLElement | null) => node?.scrollIntoView({ block: "start" });
 
 type AreaOption = { areaCode: string; areaName: string; regionCode: string; regionName: string };
 type BrickOption = {
@@ -179,7 +186,7 @@ export function PharmacyRegistryManager({
       setOk(message);
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed.");
+      setError(saveFailureMessage(e, "Failed."));
     } finally {
       setBusy(false);
     }
@@ -212,6 +219,7 @@ export function PharmacyRegistryManager({
       )
     : rows;
   const shown = gap ? visible.filter((r) => venueHasGap(r, gap)) : visible;
+  const [paged, markTop] = usePagedList(shown, 50, `${search}|${gap ?? ""}`);
 
   function openEdit(row: DirectOrderRegistryPharmacy) {
     setEditingId(row.id);
@@ -335,7 +343,7 @@ export function PharmacyRegistryManager({
       <div className="flex flex-wrap items-center gap-3">
         <input
           className={cn(phxFieldClassName, "w-72")}
-          placeholder="Search by venue, doctor, distributor or customer code…"
+          placeholder="Venue, doctor or code"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -480,6 +488,7 @@ export function PharmacyRegistryManager({
       {/* Desktop: the full table. Mobile gets the cards below. Fixed layout with merged columns
           (geography into Venue, order count into Status) so it fits at every width and wraps
           instead of scrolling sideways. */}
+      <div className="scroll-mt-28" ref={markTop} />
       <div className="hidden border border-slate-200 md:block">
         <table className="w-full table-fixed border-collapse text-sm">
           {/* `table-fixed` + a colgroup is the shape the golden rule asks for: the table is exactly
@@ -515,7 +524,7 @@ export function PharmacyRegistryManager({
                 </td>
               </tr>
             ) : null}
-            {shown.map((row) => (
+            {paged.rows.map((row) => (
               <tr key={row.id} className="border-b border-slate-100 align-top">
                 {/* Cells wrap (`break-words` covers an unbroken customer code) — under a fixed table
                     layout a cell that cannot wrap would be silently cut. */}
@@ -604,7 +613,7 @@ export function PharmacyRegistryManager({
 
       {/* Mobile cards — the admin shell never shows a table on a phone. */}
       <div className="space-y-2 md:hidden">
-        {shown.map((row) => (
+        {paged.rows.map((row) => (
           <div key={row.id} className={`border border-slate-200 bg-white p-3 ${adminSoftDepthClassName}`}>
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -643,8 +652,10 @@ export function PharmacyRegistryManager({
         ))}
       </div>
 
+      <PaginationControls {...paged.controls} />
+
       {editingId && canManage ? (
-        <section className={`border border-slate-300 bg-white p-4 ${adminSoftDepthClassName}`}>
+        <section key={editingId} ref={bringIntoView} className={`scroll-mt-28 border border-slate-300 bg-white p-4 ${adminSoftDepthClassName}`}>
           <h3 className="mb-3 text-phx-xs font-black uppercase tracking-wider text-slate-600">
             Editing {rows.find((r) => r.id === editingId)?.pharmacyName ?? ""}
           </h3>
@@ -661,7 +672,7 @@ export function PharmacyRegistryManager({
                   </p>
                 ) : null}
                 <div className="grid gap-2 md:grid-cols-2">
-                  <input className={inputClass} value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Venue name *" />
+                  <WrappingInput className={inputClass} value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Venue name *" />
                   <input className={inputClass} value={editDoctor} onChange={(e) => setEditDoctor(e.target.value)} placeholder="Doctor name" />
                   <select
                     className={inputClass}
@@ -686,7 +697,7 @@ export function PharmacyRegistryManager({
                       </option>
                     ))}
                   </select>
-                  <input
+                  <WrappingInput
                     className={`${inputClass} md:col-span-2`}
                     value={editAddress}
                     onChange={(e) => setEditAddress(e.target.value)}
@@ -727,7 +738,7 @@ export function PharmacyRegistryManager({
                 {row.crmContactId !== null && !row.crmContact && !editContactTouched ? (
                   <p className="mt-3 border border-amber-200 bg-amber-50 px-3 py-2 text-phx-sm font-semibold text-amber-900">
                     This venue is linked to a CRM contact that is not on any list you can see — it may
-                    have been removed from the CRM mirror. Leaving this alone keeps the link exactly as
+                    have been removed from the CRM. Leaving this alone keeps the link exactly as
                     it is; picking a contact below replaces it.
                   </p>
                 ) : null}

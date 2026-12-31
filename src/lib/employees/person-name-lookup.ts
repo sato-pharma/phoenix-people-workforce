@@ -5,7 +5,7 @@ import { namesByHrId, type EmployeeNameLookupClient } from "@/lib/employees/name
  * HR id → the name a manager's board prints, for EVERY person on it — including people who have left.
  *
  * WHY. The sales services return the name the Source of Sales file spelled, in capitals
- * ("YEHYA MOHAMED KAMAL ELDEEN SAAD MOHAMED"). The boards used to swap it for the directory's
+ * ("B-23"). The boards used to swap it for the directory's
  * nickname-aware name, but the directory holds ACTIVE staff only, so a manager who had resigned kept
  * the raw capitals: the National Sales Manager's Top Reps board printed a departed district manager
  * that way beside every active one in proper case (audit, 2026-10-26).

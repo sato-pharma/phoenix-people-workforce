@@ -7,6 +7,7 @@ import {
   markSessionInvalidated,
   phoenixSessionTimeoutReason,
 } from "@/lib/auth/client-session";
+import { showRememberedNavBadges } from "@/lib/nav-badge-store";
 import { hardNavigate } from "@/lib/navigation/browser-navigation";
 import { logoutOneSignal } from "@/lib/notifications/onesignal-client";
 import { notePulseActivity, subscribePulseSessionEnded } from "@/lib/session-pulse-store";
@@ -24,8 +25,13 @@ import { notePulseActivity, subscribePulseSessionEnded } from "@/lib/session-pul
 // open tab sends for the sidebar badges, the notification bell and this keep-alive together. This
 // component only reports activity to it and acts on a 401 — the 60 s floor between heartbeats, the
 // in-flight guard and the tab-visibility rules all live in the store.
-export function SessionSecurityGuard() {
+//
+// `badgeViewer` is the server's fingerprint of who this page is drawn for (badgeCountsBrowserKey): with it,
+// the menu shows this person's last numbers at once while the first pulse is on its way.
+export function SessionSecurityGuard({ badgeViewer = null }: { badgeViewer?: string | null }) {
   const loggingOutRef = useRef(false);
+
+  useEffect(() => showRememberedNavBadges(badgeViewer), [badgeViewer]);
 
   useEffect(() => {
     const unsubscribe = subscribePulseSessionEnded(() => {

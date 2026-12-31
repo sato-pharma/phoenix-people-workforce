@@ -27,7 +27,7 @@ export function OrganogramAllLinesAudience({ rows }: { rows: OrganogramRow[] }) 
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <button
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap border border-phx-accent bg-phx-accent px-3 text-xs font-bold text-white shadow-sm transition hover:bg-phx-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-phx-accent/40"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap border border-orange-600 bg-orange-600 px-3 text-xs font-bold text-white shadow-sm transition hover:bg-orange-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-phx-accent/40"
           onClick={() => setOpen(true)}
           type="button"
         >

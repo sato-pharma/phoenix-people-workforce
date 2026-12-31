@@ -11,7 +11,7 @@
 import { ImapFlow, type ListResponse } from "imapflow";
 import { simpleParser } from "mailparser";
 
-import { describeImapError } from "@/lib/mailbox-monitor/imap-error";
+import { describeImapError, isPasswordRefusal } from "@/lib/mailbox-monitor/imap-error";
 import { logError } from "@/lib/observability/log";
 import type {
   MailboxAttachmentMeta,
@@ -130,7 +130,7 @@ export async function testMailboxConnection(conn: MailboxConnection): Promise<Ma
     });
     return { inboxExists, ok: true };
   } catch (error) {
-    return { error: describeImapError(error), ok: false };
+    return { error: describeImapError(error), ok: false, passwordRefused: isPasswordRefusal(error) };
   }
 }
 

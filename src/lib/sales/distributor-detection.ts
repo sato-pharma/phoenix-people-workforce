@@ -1,7 +1,10 @@
 import { detectDistributor, normalizeHeader, type DetectionProfile, type DetectionResult } from "@/lib/sales/normalizer/detect-distributor";
-import { listEditableProfiles } from "@/lib/sales/normalizer/distributor-profile-store";
+import { listEditableProfiles, resolveDistributorProfile } from "@/lib/sales/normalizer/distributor-profile-store";
+import { pickBestSheet, profileForWorkbook } from "@/lib/sales/normalizer/engine";
+import { EPDA_BULK_CODE, EPDA_PHARMACIES_CODE, splitEpdaCombinedSheet } from "@/lib/sales/normalizer/epda-combined";
 import { HEADER_SCAN_ROWS } from "@/lib/sales/normalizer/header-normalize";
 import { SECOND_LAYOUT_PROFILES } from "@/lib/sales/normalizer/profiles";
+import type { EpdaBooks } from "@/lib/sales/upload-together";
 import { excelCellText, loadExcelWorkbook } from "@/lib/uploads/exceljs-rows";
 
 // Shared distributor auto-detection — the single place that turns an uploaded workbook's header row
@@ -51,7 +54,12 @@ export function collectKnownHeaderAliases(profiles: DetectionProfile[]): Set<str
 // supplied, the row matching the most known column names wins (robust against a header row with blank
 // columns the data rows fill, and against a merged title/banner row above the real headers).
 export async function extractHeaders(buffer: ArrayBuffer, knownHeaders?: ReadonlySet<string>): Promise<string[]> {
-  const workbook = await loadExcelWorkbook(buffer);
+  return headersOfWorkbook(await loadExcelWorkbook(buffer), knownHeaders);
+}
+
+type LoadedWorkbook = Awaited<ReturnType<typeof loadExcelWorkbook>>;
+
+function headersOfWorkbook(workbook: LoadedWorkbook, knownHeaders?: ReadonlySet<string>): string[] {
   const rows: string[][] = [];
   for (const sheet of workbook.worksheets) {
     if (!sheet || sheet.rowCount === 0 || sheet.columnCount === 0) continue;
@@ -106,9 +114,39 @@ export function secondLayoutDetectionProfiles(): DetectionProfile[] {
 const EMPTY_DETECTION: DetectionResult = { ambiguous: false, best: null, confidence: "none", matches: [] };
 
 export async function detectDistributorFromBuffer(buffer: ArrayBuffer): Promise<DetectionResult> {
+  return detectInWorkbook(await loadExcelWorkbook(buffer));
+}
+
+async function detectInWorkbook(workbook: LoadedWorkbook): Promise<DetectionResult> {
   const detectionProfiles = [...buildDetectionProfiles(await listEditableProfiles()), ...secondLayoutDetectionProfiles()];
   const knownHeaders = collectKnownHeaderAliases(detectionProfiles);
-  const headers = await extractHeaders(buffer, knownHeaders);
+  const headers = headersOfWorkbook(workbook, knownHeaders);
   if (headers.length === 0) return EMPTY_DETECTION;
   return detectDistributor(headers, detectionProfiles);
+}
+
+export type UploadDetection = DetectionResult & { epdaBooks: EpdaBooks | null };
+
+/**
+ * What the upload screens ask of a dropped file: whose columns it wears, and, for an EPDA sheet, how many
+ * rows of each of EPDA's two books it holds. One sheet with both belongs to neither distributor, and only
+ * the Source Normalizer splits it; counting is all that happens here.
+ */
+export async function detectUploadFromBuffer(buffer: ArrayBuffer): Promise<UploadDetection> {
+  const workbook = await loadExcelWorkbook(buffer);
+  const detection = await detectInWorkbook(workbook);
+  return { ...detection, epdaBooks: await countEpdaBooks(workbook, detection) };
+}
+
+async function countEpdaBooks(workbook: LoadedWorkbook, detection: DetectionResult): Promise<EpdaBooks | null> {
+  if (!detection.matches.some((m) => m.distributorCode === EPDA_BULK_CODE || m.distributorCode === EPDA_PHARMACIES_CODE)) return null;
+  const epda = await resolveDistributorProfile(EPDA_PHARMACIES_CODE);
+  if (!epda) return null;
+  // The same reading recognize.ts gives the one-sheet book, so the two can never count differently.
+  const profile = profileForWorkbook(workbook, epda);
+  const sheet = pickBestSheet(workbook, profile);
+  if (!sheet) return null;
+  const split = splitEpdaCombinedSheet(sheet, profile);
+  // Not a sheet EPDA's rule can read (the October layout carries neither column): one book, as ever.
+  return split.ok ? { bulk: split.rows[EPDA_BULK_CODE], pharmacies: split.rows[EPDA_PHARMACIES_CODE] } : null;
 }

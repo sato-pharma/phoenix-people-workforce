@@ -24,7 +24,7 @@
  *    (`ireports360_crm_customer_brick_resolutions`), kept for a doctor Phoenix CRM knows nothing more
  *    about, exactly as Phoenix CRM's own List (`groupOf`) keeps it; and last the contact's region.
  *    Before 2026-10-31 only the last two existed, so every doctor a rep added in Phoenix CRM — no
- *    iReports360 contact, no region — sat under "No CRM region recorded" (Shahd's whole list).
+ *    iReports360 contact, no region — sat under "No CRM region recorded" (PD-0026's whole list).
  *
  * 3. AN UNMAPPED CONTACT IS SHOWN, NAMED BY ITS CRM REGION — NEVER DROPPED, NEVER POOLED.
  *    Measured against production 2026-08-31: only 5,608 of 9,518 contacts (58.9%) resolve to a brick
@@ -1082,7 +1082,7 @@ export async function getRepsListForAgent(
   // the "confirmed by more than one rep" term can never fire on precisely the contacts where a
   // second observer actually exists — the shared ones. The board then said both things at once: a
   // violet row naming the other rep, and a popup underneath it reading "only one rep has ever
-  // checked in here". Measured 2026-09-01: doctor حمادة الشهالي is rows 95283 (14 visits) and 100196
+  // checked in here". Measured 2026-09-01: doctor حمادة الشمالي is rows 95283 (14 visits) and 100196
   // (12 visits) under two different reps, and 374 shared contacts are in that shape.
   //
   // Fetched only for the rows that actually MATCHED, not for every identity candidate — that is a

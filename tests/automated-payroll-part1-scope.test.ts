@@ -336,7 +336,7 @@ export function runAutomatedPayrollPart1ScopeTests() {
   );
 
   // ---- notice-period employees must not vanish from earlier months (owner-confirmed
-  // real bug, 2026-07-25 — B-157 Sameh Ahmed Ezzat Mohamed Hussien: employment_status
+  // real bug, 2026-07-25 — B-157: employment_status
   // already "resigned" but last_working_date=2026-08-31, a full month after the July
   // run being processed). isAfterPeriod is the one predicate that tells "already
   // departed before this period" apart from "departing later, still owed this
@@ -344,7 +344,7 @@ export function runAutomatedPayrollPart1ScopeTests() {
   // isPayrollIneligibleEmployee so a terminal status alone can never wrongly exclude
   // someone still actively working through a future exit. -----------------------
   const july = { month: 7, year: 2026 };
-  // Sameh's real shape: still active through August, for the July run.
+  // B-157's real shape: still active through August, for the July run.
   assert.equal(isAfterPeriod("2026-08-31", july), true);
   // An employee who already left in an EARLIER month must stay excluded.
   assert.equal(isAfterPeriod("2026-06-30", july), false);
@@ -373,7 +373,7 @@ export function runAutomatedPayrollPart1ScopeTests() {
   assert.equal(
     isAfterPeriod("2026-08-02", july),
     true,
-    "Mahmoud Eldaly and Adel Srour (both hired 2026-08-02) must be excluded from the July run — they were paid a full month they never worked",
+    "Mosheer Elsayed and Abdelazim Saiid (both hired 2026-08-02) must be excluded from the July run — they were paid a full month they never worked",
   );
   // The boundary that must NOT be excluded: hired on the last day of the period
   // is a real joiner and is owed that day's prorated pay.

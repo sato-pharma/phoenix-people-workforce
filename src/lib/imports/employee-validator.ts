@@ -1494,8 +1494,7 @@ export function validateEmployeeImportRows(
     }
   }
 
-  // AN IMPORT NEVER CHANGES THE TITLE AN EMPLOYEE ALREADY HOLDS (owner, 2026-11-10, after Dr. Sahar
-  // Khalil's title moved from "R&D Manager" to "Toll Manufacturing Manager (TMM)": "fix the risk").
+  // AN IMPORT NEVER CHANGES THE TITLE AN EMPLOYEE ALREADY HOLDS (owner, 2026-11-10, after AB's title moved from "R&D Manager" to "Toll Manufacturing Manager (TMM)": "fix the risk").
   // A master sheet saved before a title change still carries the old title, and re-importing it
   // would quietly put the old title back and, through the Position fallback, move her seat onto the
   // old one. So a differing title is KEPT, the row still imports everything else, and the row warns

@@ -45,7 +45,7 @@ const historicalTrip = exportRow({
   other: 50,
   reportId: "report-historical",
   sourceFileName: "june-historical.xlsx",
-  specialist: "Ahmed Sharaf",
+  specialist: "Akram Shokry",
   travelCost: 200,
   tripEndDate: "2026-06-12",
   tripId: "T-1001",
@@ -64,7 +64,7 @@ const templateColumns: ExportColumn[] = [
 const templateRow = {
   "AM Workload": 3,
   Allowance: 150,
-  Employee: "Ahmed Sharaf",
+  Employee: "Akram Shokry",
   "End Date": "2026-06-12",
   "Expense Type": "traveling",
   "HR ID": "B-155",

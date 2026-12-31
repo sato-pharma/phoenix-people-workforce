@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 
+import { ChristmasCardDoor } from "@/components/christmas-card/christmas-card-door";
 import { CalculatorWidget } from "@/components/layout/calculator-widget";
 import { CalendarWidget } from "@/components/layout/calendar-widget";
 import { COMMAND_PALETTE_EVENT } from "@/components/layout/command-palette";
@@ -23,6 +24,9 @@ import type { ViewerIdentity } from "@/lib/auth/server";
 import { usesAdminChrome } from "@/lib/navigation/active-path";
 import { useDismissOnOutsideInteraction } from "@/hooks/use-dismiss-on-outside-interaction";
 import { personalWorkspaceEntryHref } from "@/lib/workspace/personal-workspace-nav";
+
+const christmasDoorClassName =
+  "hidden h-9 w-9 shrink-0 items-center justify-center rounded text-[#D4DDE8] hover:bg-[#1a1a1a] hover:text-[#F8B56B] sm:inline-flex";
 
 export function Topbar({
   navigationMode = "admin",
@@ -108,8 +112,16 @@ export function Topbar({
           ranks only against the chrome's own children and the whole topbar still presents as 30 to
           everything outside. The two surfaces that must keep covering it both still do: the mobile
           drawer (`fixed inset-0 z-50`, rendered just above and higher inside this same context) and
-          the sidebar (`z-40`, OUTSIDE it, so it beats the chrome's 30 whatever this says). */}
-      <header className={`relative z-40 px-3 py-2 backdrop-blur-xl sm:px-6 ${
+          the sidebar (`z-40`, OUTSIDE it, so it beats the chrome's 30 whatever this says).
+
+          `@container/strip`: what the strip shows is chosen by ITS OWN width, never the window's. The
+          side menu takes 272px of the window, so `md:` drew the search box in a strip with no room
+          for it: at a 1,032px window it needed 789px and had 701, and the viewer's own name ran off the
+          right edge (26 Dec 2026, "Fix the cut name"). As the strip narrows the search box becomes its
+          icon and the buttons close up (54rem), then the notes and the employee card go (40rem). The
+          name is the last thing to give way, and it wraps between words, never cut. The widths are
+          added up in tests/shell-chrome-overflows.test.ts. */}
+      <header className={`@container/strip relative z-40 px-3 py-2 backdrop-blur-xl sm:px-6 ${
         isAdminMode
           ? "border-b border-[#1a1a1a] bg-[#000000]"
           : "border-b border-phx-line/80 bg-white/82"
@@ -130,29 +142,31 @@ export function Topbar({
 
         <button
           aria-label="Open command palette"
-          className={`relative hidden h-10 flex-1 items-center gap-2 rounded border pl-9 pr-2 text-left text-sm md:flex md:max-w-[280px] xl:max-w-xl ${
+          className={`relative hidden h-10 max-w-[280px] flex-1 items-center gap-2 rounded border pl-9 pr-2 text-left text-sm @min-[54rem]/strip:flex xl:max-w-xl ${
             isAdminMode
-              ? "border-[#333333] bg-[#0B0B0B] text-phx-ink-soft shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] hover:border-phx-accent"
+              ? "border-[#333333] bg-[#0B0B0B] text-[color:var(--phx-pale-on-dark)] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] hover:border-phx-accent"
               : "border-phx-line bg-[#FCFDFE] text-phx-ink-soft shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] hover:border-phx-accent-line"
           }`}
           onClick={() => window.dispatchEvent(new Event(COMMAND_PALETTE_EVENT))}
           type="button"
         >
           <Search className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${isAdminMode ? "text-[#F8B56B]" : "text-phx-ink-soft"}`} />
-          {/* Never `truncate`: from md to xl this box is narrower than the placeholder, which then
-              ended in an ellipsis. It wraps instead, and `leading-tight` keeps two lines inside h-10. */}
-          <span className="leading-tight">{systemUiText.globalSearchPlaceholder}</span>
+          {/* Never `truncate`: below xl this box is narrower than the placeholder, which wrapped to
+              three lines and left the box at 780px. One word there, the whole sentence from xl. */}
+          <span aria-hidden className="leading-tight xl:hidden">Search</span>
+          <span className="hidden leading-tight xl:block">{systemUiText.globalSearchPlaceholder}</span>
           <kbd className={`ml-auto hidden shrink-0 items-center gap-0.5 border px-1.5 py-0.5 text-phx-2xs font-semibold sm:flex ${
-            isAdminMode ? "border-[#333333] bg-[#111111] text-phx-ink-faint" : "border-phx-line bg-white text-phx-ink-soft"
+            isAdminMode ? "border-[#333333] bg-[#111111] text-[color:var(--phx-pale-on-dark)]" : "border-phx-line bg-white text-phx-ink-soft"
           }`}>
             ⌘K
           </kbd>
         </button>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
+        {/* Every button keeps its size; only the last child, the name, may give way. */}
+        <div className="ml-auto flex min-w-0 items-center gap-1.5 @min-[54rem]/strip:gap-3 [&>*:not(:last-child)]:shrink-0">
           <button
             aria-label="Open command palette"
-            className={`inline-flex h-9 w-9 items-center justify-center rounded md:hidden ${
+            className={`inline-flex h-9 w-9 items-center justify-center rounded @min-[54rem]/strip:hidden ${
               isAdminMode ? "text-[#D4DDE8] hover:bg-[#1a1a1a] hover:text-[#F8B56B]" : "text-phx-ink-soft hover:bg-phx-paper hover:text-phx-ink"
             }`}
             onClick={() => window.dispatchEvent(new Event(COMMAND_PALETTE_EVENT))}
@@ -160,6 +174,8 @@ export function Topbar({
           >
             <Search className="h-5 w-5" />
           </button>
+          {/* Until 10 January: the person's own Christmas card. A phone has it in the account menu below. */}
+          {isAdminMode ? <ChristmasCardDoor className={christmasDoorClassName} iconOnly /> : null}
           {/* Admin chrome only, which is where the owner asked for it. The panel it opens is a
               portal, not a dropdown — see calculator-widget.tsx for why that matters here. */}
           {isAdminMode ? <CalculatorWidget isAdminMode={isAdminMode} /> : null}
@@ -167,17 +183,17 @@ export function Topbar({
               open, which is kept in desk-tool.tsx. */}
           {isAdminMode ? <CalendarWidget isAdminMode={isAdminMode} /> : null}
           {/* The notes pad and the employee quick card open and pin the same way (desk-tool.tsx).
-              Both buttons hide themselves below 640px: a phone's admin topbar has no room left. */}
+              Both buttons hide themselves in a strip under 40rem: a phone's has no room left. */}
           {isAdminMode ? <DeskNotesWidget isAdminMode={isAdminMode} /> : null}
           {isAdminMode ? <EmployeeQuickCardWidget isAdminMode={isAdminMode} /> : null}
           <DisplayScaleControl isAdminMode={isAdminMode} />
           <InAppNotificationsBell isAdminMode={isAdminMode} />
           <InternalMessagesMenu isAdminMode={isAdminMode} mailboxConnected={mailboxConnected} />
-          <div className="relative" ref={userMenuRef}>
+          <div className="relative min-w-0" ref={userMenuRef}>
             <button
               aria-expanded={userMenuOpen}
               aria-haspopup="menu"
-              className={`flex max-w-[calc(100vw-7rem)] items-center gap-2 rounded border py-1 pl-1 pr-2 sm:max-w-none sm:gap-3 sm:pr-3 ${
+              className={`flex max-w-[calc(100vw-7rem)] items-center gap-2 rounded border py-1 pl-1 pr-2 sm:max-w-none @min-[54rem]/strip:gap-3 @min-[54rem]/strip:pr-3 ${
                 isAdminMode
                   ? "border-[#333333] bg-[#0B0B0B] shadow-[0_10px_30px_rgba(0,0,0,0.24)] hover:bg-[#111111]"
                   : "border-phx-line bg-white/95 shadow-[0_10px_30px_rgba(15,23,42,0.06)] hover:bg-[#FCFDFE]"
@@ -187,16 +203,16 @@ export function Topbar({
             >
               <Image
                 alt="Phoenix"
-                className="h-9 w-9 shrink-0 rounded object-cover"
+                className="h-9 w-9 shrink-0 object-contain sm:w-[52px]"
                 height={36}
-                src={systemAssets.adminRailMark}
-                width={36}
+                src={systemAssets.topbarMark}
+                width={52}
               />
-              <div className="hidden text-left sm:block">
+              <div className="hidden min-w-0 text-left sm:block">
                 <p className={`text-sm font-semibold ${isAdminMode ? "text-white" : "text-phx-ink"}`}>{viewer.displayName}</p>
-                <p className={`text-xs ${isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft"}`}>{viewer.roleLabel}</p>
+                <p className={`text-xs ${isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft"}`}>{viewer.roleLabel}</p>
               </div>
-              <ChevronDown className={`hidden h-4 w-4 sm:block ${isAdminMode ? "text-[#F8B56B]" : "text-phx-ink-soft"}`} />
+              <ChevronDown className={`hidden h-4 w-4 shrink-0 sm:block ${isAdminMode ? "text-[#F8B56B]" : "text-phx-ink-soft"}`} />
             </button>
 
             {userMenuOpen && (
@@ -227,6 +243,13 @@ export function Topbar({
                   <UserCog className="h-4 w-4" />
                   My Profile
                 </Link>
+                <ChristmasCardDoor
+                  className={`flex w-full items-center gap-2 px-4 py-2 text-sm ${
+                    isAdminMode ? "text-[#D4DDE8] hover:bg-[#1a1a1a] hover:text-[#F8B56B]" : "text-phx-ink hover:bg-phx-paper"
+                  }`}
+                  onOpen={() => setUserMenuOpen(false)}
+                  role="menuitem"
+                />
                 {/* The way back to an emptied nav row. An empty row now renders nothing (owner,
                     2026-09-03), and the row’s own "+" panel is what used to offer the way back, so
                     it disappeared along with the row.
@@ -266,7 +289,7 @@ export function Topbar({
                     desktop removes the repetition without costing anything on mobile.
 
                     Admin chrome only: the portal shell keeps exactly what it has today. */}
-                <div className={`px-4 py-2 text-xs ${isAdminMode ? "text-phx-ink-faint sm:hidden" : "text-phx-ink-soft"}`}>
+                <div className={`px-4 py-2 text-xs ${isAdminMode ? "text-[color:var(--phx-pale-on-dark)] sm:hidden" : "text-phx-ink-soft"}`}>
                   <p className="font-semibold">{viewer.roleLabel}</p>
                   <p className="mt-0.5 whitespace-nowrap">{viewer.displayName}</p>
                 </div>

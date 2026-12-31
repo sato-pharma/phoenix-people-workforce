@@ -36,7 +36,7 @@ import { isCertainWholesalerVenue } from "../src/lib/venues/wholesaler-venue-gua
 function candidate(over: Partial<IdentityCandidate> & Pick<IdentityCandidate, "source" | "sourceId">): IdentityCandidate {
   return {
     kind: "PM",
-    name: "أحمد الهضيمي",
+    name: "أحمد الحليمي",
     ...over,
   } as IdentityCandidate;
 }
@@ -45,13 +45,13 @@ export function runCustomerIdentitySuggestionTests(): void {
   // ── The folded key ───────────────────────────────────────────────────────────────────────────
   // Two foldings in sequence, not one: the contact folding understands a person's name (titles,
   // diacritics, أ/ة/ى), the place folding understands how Egyptian spelling actually varies (ض↔د).
-  assert.equal(identityNameKey("د/ أحمد الهضيمي"), identityNameKey("احمد الهضيمى"), "titles and أ/ى fold away");
+  assert.equal(identityNameKey("د/ أحمد الحليمي"), identityNameKey("احمد الحليمى"), "titles and أ/ى fold away");
   assert.ok(identityNameKey("محمد الرضا").length > 0, "a real name produces a key");
   assert.equal(identityNameKey("  "), "", "an empty name has no key");
 
   // ── A one-word name is not evidence ──────────────────────────────────────────────────────────
   assert.equal(isLinkableName("أحمد"), false, "one of the commonest first names in Egypt is not a match");
-  assert.equal(isLinkableName("أحمد الهضيمي"), true, "a first name and one more thing is the floor");
+  assert.equal(isLinkableName("أحمد الحليمي"), true, "a first name and one more thing is the floor");
   assert.equal(
     judgePair(candidate({ source: "phoenix_crm", sourceId: "1", name: "أحمد" }), candidate({ source: "marketing", sourceId: "2", name: "أحمد" })),
     null,
@@ -102,7 +102,7 @@ export function runCustomerIdentitySuggestionTests(): void {
   assert.equal(judgePair(shopA, sameDistributor)?.band, "fact");
   assert.match(
     String(judgePair(shopA, sameDistributor)?.reason),
-    /421993 at IS-S/,
+    /421993 at Ibn Sina\./,
     "the reason names the code AND whose numbering it is, because a bare code cannot be checked",
   );
 
@@ -217,7 +217,7 @@ export function runCustomerIdentitySuggestionTests(): void {
       distributorPairs: [{ code: "0001509893", distributorId: "PS" }],
     });
     assert.equal(judgePair(mixed, psOnly)?.band, "fact", "a PS code on the same row still proves it");
-    assert.match(String(judgePair(mixed, psOnly)?.reason), /0001509893 at PS/, "and the reason names the code that did prove it");
+    assert.match(String(judgePair(mixed, psOnly)?.reason), /0001509893 at Pharma Overseas/, "and the reason names the code that did prove it");
 
     // 🔴 Spelling of the id must not be what lets it through, and the case that matters is BOTH sides
     //    spelling it the same unexpected way: two ids that differ never match as a shared code at
@@ -348,7 +348,7 @@ export function runCustomerIdentitySuggestionTests(): void {
   //
   // The old suite passed straight through it, because both its fixtures happened to share a name.
   // These assertions are the ones that would have caught it.
-  const arabicName = candidate({ source: "ireports360", sourceId: "60", contactCrmId: 4321, name: "احمد الهضيمي" });
+  const arabicName = candidate({ source: "ireports360", sourceId: "60", contactCrmId: 4321, name: "احمد الحليمي" });
   const latinName = candidate({ source: "direct_order", sourceId: "61", contactCrmId: 4321, name: "Ahmed El Hodeimy Clinic" });
   assert.equal(judgePair(arabicName, latinName)?.band, "fact", "the RULE sees a shared contact id across two spellings");
   const crossName = suggestIdentityPairs([arabicName, latinName]);

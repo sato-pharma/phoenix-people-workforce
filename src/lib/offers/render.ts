@@ -55,7 +55,7 @@ function escapeHtml(value: string): string {
 }
 
 /**
- * "SAMAA SHALABY" → "SS", for the initials disc in the executive design.
+ * "SANAA SHOKEIR" → "SS", for the initials disc in the executive design.
  *
  * First and last word only. A three-part Arabic name rendered as three letters overflows the disc,
  * and a one-word name still has to produce something rather than an empty circle.

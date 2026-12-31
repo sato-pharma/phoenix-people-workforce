@@ -36,8 +36,8 @@ const approved: OfferTerms & OfferApprovalTrail = {
 };
 
 const candidate = {
-  fullName: "Omar Tamer",
-  email: "omar.tamer@example.com",
+  fullName: "Omayma Talaat",
+  email: "omayma.talaat@example.com",
   preferredAreaName: "Tanta",
   preferredRegionName: "Delta",
 };
@@ -117,15 +117,15 @@ export function runRecruitmentOfferLetterBridgeTests() {
   }
 
   // ── 3. WHAT IT CARRIES, AND WHAT IT ADMITS IT CANNOT ──────────────────────────────────────
-  assert.equal(ok.draft.candidateName, "Omar Tamer");
+  assert.equal(ok.draft.candidateName, "Omayma Talaat");
   assert.equal(ok.draft.title, "Medical Representative");
   assert.equal(ok.draft.startDate, "2026-10-01");
-  assert.equal(ok.draft.candidateEmail, "omar.tamer@example.com");
+  assert.equal(ok.draft.candidateEmail, "omayma.talaat@example.com");
   assert.equal(ok.draft.territory, "Tanta", "the stated area preference is better than blank");
 
   assert.equal(
     ok.draft.salutationName,
-    "Omar Tamer",
+    "Omayma Talaat",
     "no honorific may be invented - guessing Dr, Mr or Ms means guessing a qualification and a "
       + "gender on a document the person keeps",
   );
@@ -340,12 +340,12 @@ export function runRecruitmentOfferLetterBridgeTests() {
       "offer.candidateEmail must be rendered on BOTH the desktop row and the mobile card - it was "
         + `on the table only, and a name alone cannot tell two offers apart. Found ${shown.length}`,
     );
-    // No ellipsis, and a break that actually works on an address: an email has no space to break
-    // at, so `break-words` alone leaves it overflowing its card at 375px.
+    // No ellipsis, and it wraps after the "@" or a dot. `break-all` cut the address inside a name on a
+    // phone, so two addresses could not be told apart at a glance (25 Dec 2026).
     assert.match(
       composer,
-      /className="mt-0\.5 break-all text-xs text-slate-500">\{offer\.candidateEmail\}/,
-      "the card's address must be break-all and never truncated - a half-shown address defeats the "
+      /className="mt-0\.5 break-words text-xs text-slate-500"><BreakableCode value=\{offer\.candidateEmail\} \/>/,
+      "the card's address must wrap at its joints and never be truncated - a half-shown address defeats the "
         + "whole point of showing it, which is telling two addresses apart",
     );
   }

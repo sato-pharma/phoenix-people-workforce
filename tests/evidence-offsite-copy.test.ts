@@ -8,6 +8,7 @@ import {
   filesToCopy,
   judgeEvidenceCopy,
   offsiteKey,
+  offsiteTargetKey,
   type SourceFile,
 } from "../src/lib/offsite-copy/evidence-offsite-copy.ts";
 import { encodeKeyPath, readR2Config, signR2Request } from "../src/lib/offsite-copy/r2.ts";
@@ -99,6 +100,19 @@ function planCopiesOnlyWhatR2Lacks() {
     "missing and resized files are copied oldest first; a held file is not; an unknown size is never compared",
   );
 
+  // A KEY R2 HOLDS IS NEVER WRITTEN AGAIN: the replaced file goes beside the first copy, never over it.
+  const [, held, changed] = source;
+  assert.equal(offsiteTargetKey(source[0], offsite), "phoenix-crm-photos/new.jpg", "a file R2 lacks goes to its own key");
+  assert.equal(offsiteTargetKey(held, offsite), null, "a held file is not copied");
+  assert.equal(
+    offsiteTargetKey(changed, offsite),
+    "phoenix-crm-photos/changed.jpg.replaced-300",
+    "HEADLINE: a file replaced in Supabase is copied BESIDE the first copy — the original off-site is never overwritten",
+  );
+  const afterTheCopy = new Map([...offsite, ["phoenix-crm-photos/changed.jpg.replaced-300", 300]]);
+  assert.equal(offsiteTargetKey(changed, afterTheCopy), null, "and once that copy is there it is not copied every hour");
+  assert.ok(!filesToCopy(source, afterTheCopy).includes(changed), "so the plan no longer lists it");
+
   for (const bucket of ["phoenix-crm-photos", "outstation-evidence", "marketing-evidence", "direct-order-evidence", "pharmacy-licenses"]) {
     assert.ok((EVIDENCE_BUCKETS as readonly string[]).includes(bucket), `${bucket} is evidence and is copied`);
   }
@@ -126,7 +140,7 @@ function verdictSaysWhatIsWrong() {
 
   const broke = judgeEvidenceCopy({ ...base, failed: [{ key: "phoenix-crm-photos/a.jpg", reason: "R2 put answered 403: AccessDenied" }] }, now);
   assert.equal(broke.outcome, "fail");
-  assert.match(broke.detail, /1 file\(s\) could not be copied — first phoenix-crm-photos\/a\.jpg: R2 put answered 403/);
+  assert.match(broke.detail, /1 file could not be copied — first phoenix-crm-photos\/a\.jpg: R2 put answered 403/);
 
   const old = new Date(now - (FALLING_BEHIND_HOURS + 5) * 3_600_000).toISOString();
   assert.equal(judgeEvidenceCopy({ ...base, left: 9000, oldestLeftCreatedAt: old }, now).outcome, "success", "the first fill is catching up while it copies");

@@ -59,6 +59,7 @@ import {
   type VisitClaimStatus,
 } from "./unlogged-visit-rules.ts";
 import { loadVisitClaimsByDispute, mapVisitClaimRow, VISIT_CLAIM_COLUMNS, type PreparedVisitClaim } from "./visit-claims-store.ts";
+import { plural } from "@/lib/format/plural";
 
 type Row = Record<string, unknown>;
 
@@ -98,7 +99,7 @@ async function readOwnListOn(viewer: PhoenixCrmViewer, hrId: string, date: strin
     const [{ customers }, plan, visitedRead] = await Promise.all([
       loadTerritoryCustomers(seat.seatId, false, { onListOnly: true }),
       plannedCustomersOn(seat.seatId, false, date),
-      getSupabaseAdmin().from("phoenix_crm_visits").select("customer_id").eq("seat_id", seat.seatId).eq("is_test", false).eq("visit_date", date),
+      getSupabaseAdmin().from("phoenix_crm_visits").select("customer_id").eq("seat_id", seat.seatId).eq("is_test", false).eq("visit_date", date).eq("far_refused", false),
     ]);
     if (visitedRead.error) throw visitedRead.error;
     // A draft or a returned week is the rep's own to edit and is no authority on who was planned — the line his
@@ -563,7 +564,7 @@ export async function decideVisitClaims(
         note: note || null,
         stoppedBy: stopped ? messageOf(stopped.by) : null,
       },
-      summary: `${outcome.decided.length} unlogged visit(s) ${approving ? "approved" : "not approved"} by Super Admin`,
+      summary: `${outcome.decided.length} unlogged ${plural(outcome.decided.length, "visit")} ${approving ? "approved" : "not approved"} by Super Admin`,
     });
     if (outcome.failed.length > 0) {
       logError("Visit claims: an approved visit could not be entered", {

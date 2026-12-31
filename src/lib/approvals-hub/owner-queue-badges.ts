@@ -1,4 +1,4 @@
-// Phoenix Workforce — the numbers on the owner's six queue shortcuts (owner, 27 Nov 2026: shortcuts in
+// Phoenix Workforce — the numbers on the owner's own queues: his six queue shortcuts (owner, 27 Nov 2026: shortcuts in
 // his sidebar "that show how many items are waiting in each, so he can work his queues from the sidebar").
 //
 //   Add to List          → "Add a customer to the list"                       countListAddRequestsWaiting
@@ -7,6 +7,9 @@
 //   Probation Due        → "Probation"                                        countProbationDecisionsDue
 //   Open Renewals        → "Contract renewal"                                 countOpenContractRenewals
 //   Held Emails          → "Held emails (a check stopped the send)"           countHeldNotificationReviews
+//
+// and, since 26 Dec 2026, On Hold in the Approvals Hub band: the marketing requests and direct orders held for a
+// fake location on their customer (countRequestHolds).
 //
 // Every count is the domain's own function — none is re-counted here — and each is asked under the SAME
 // server-side gate as the page its row opens (assertPermission first, then the page's own check), so a
@@ -23,6 +26,7 @@
 
 import type { AccessContext } from "@/lib/auth/permissions";
 import { assertPermission } from "@/lib/auth/permissions";
+import { countRequestHolds } from "@/lib/approvals/fake-location-holds";
 import { isForbiddenError } from "@/lib/auth/server";
 import { countOpenContractRenewals } from "@/lib/contracts/service";
 import { countHeldNotificationReviews } from "@/lib/notifications/confidence-gate";
@@ -44,6 +48,7 @@ export const OWNER_QUEUE_KEYS = [
   "ownerProbation",
   "ownerContractRenewals",
   "ownerHeldEmails",
+  "ownerRequestHolds",
 ] as const;
 
 export type OwnerQueueKey = (typeof OWNER_QUEUE_KEYS)[number];
@@ -61,6 +66,7 @@ export const OWNER_QUEUE_SLOT_BY_NAME: Readonly<Record<string, OwnerQueueKey>> =
   probation: "ownerProbation",
   "contract-renewals": "ownerContractRenewals",
   "held-emails": "ownerHeldEmails",
+  "request-holds": "ownerRequestHolds",
 };
 
 /** Every slot read as unavailable — what a failure of the whole read answers with. */
@@ -112,10 +118,12 @@ const READERS: CountReaders = {
   },
   // /admin/notification-confidence — Super Admin only (asserted inside the count).
   ownerHeldEmails: (access) => countHeldNotificationReviews(access),
+  // /admin/approvals/on-hold — the Super Admin's page alone, which loadOwnerQueueBadges has already asked.
+  ownerRequestHolds: () => countRequestHolds(),
 };
 
 /**
- * The seven shortcut numbers for one viewer. Never throws: each slot settles on its own (see the header).
+ * The owner's own queue numbers for one viewer. Never throws: each slot settles on its own (see the header).
  * `readers` is for tests only.
  */
 export async function loadOwnerQueueBadges(access: AccessContext, readers: CountReaders = READERS): Promise<OwnerQueueBadges> {

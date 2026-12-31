@@ -17,6 +17,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { supportAttachmentViews } from "@/lib/support-requests/attachment-rules";
 import { resolveSupportAttachmentUploads } from "@/lib/support-requests/attachments";
 import {
+  SUPPORT_ADMIN_REVIEW_URL,
   SUPPORT_REQUEST_STATUSES,
   type CreateSupportRequestInput,
   type CreateSupportRequestResult,
@@ -43,8 +44,6 @@ export type {
   SupportRequestRow,
   SupportRequestStatus,
 };
-
-const SUPPORT_ADMIN_REVIEW_URL = "/admin/notifications";
 
 type HrRecipient = { email: string | null; hrId: string | null; userId: string | null };
 
@@ -104,7 +103,7 @@ async function resolveHrSupportRecipients(): Promise<HrRecipient[]> {
 /**
  * Tighter, more-reliable fallback used when the primary HR lookup throws or
  * resolves to zero deliverable recipients. Targets only active Super Admin
- * accounts so HR-Manager B-10 (Omar Anwar Gawish, per the hr-approval-authority
+ * accounts so HR-Manager B-10 (the owner, per the hr-approval-authority
  * memory) is always reached. Re-throws so the caller can record the failure.
  */
 async function resolveSuperAdminFallbackRecipients(): Promise<HrRecipient[]> {

@@ -21,6 +21,7 @@ import { AlertTriangle, Download, Loader2, Printer } from "lucide-react";
 import * as React from "react";
 
 import { Action } from "@/components/recruitment/workstation/workstation-look";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import {
   fetchCandidateApplication,
   fetchWhatsAppApplication,
@@ -42,8 +43,7 @@ type Phase =
   | { kind: "ready"; application: FetchedApplication; pages: number };
 
 function problemText(error: unknown): string {
-  if (error instanceof Error && error.message.trim() !== "") return error.message;
-  return "The application could not be produced right now. Try again in a minute.";
+  return readFailureMessage(error, "The application could not be produced right now. Try again in a minute.");
 }
 
 /**

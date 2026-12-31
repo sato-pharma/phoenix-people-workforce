@@ -3,7 +3,7 @@
 // The owner, 2026-09-23: a District Manager (and above) or HR asks for an interview by choosing a DAY
 // (no time), choosing the interviewer (their line's NSM, or the HR head) and attaching CVs — each an
 // existing Recruitment candidate, or an outside person with a CV. HR + the system admin get the
-// request ("Mina Masoud sent 2 CVs for Tuesday"), phone the candidates, and give each CV a real time,
+// request ("Mina Mounir sent 2 CVs for Tuesday"), phone the candidates, and give each CV a real time,
 // which turns it into booked slots that show on BOTH the requester's and the interviewer's calendar.
 //
 // This sits BESIDE the direct booking in interview-calendar.ts — nothing there changes. Scheduling a
@@ -438,7 +438,7 @@ export async function createInterviewRequest(
   if (itemError) throw itemError;
 
   const hydrated = await reloadRequest(request.id);
-  // Tell HR + the system admin — "Mina Masoud sent 2 CVs for Tuesday". Best-effort: never throws, and it goes
+  // Tell HR + the system admin — "Mina Mounir sent 2 CVs for Tuesday". Best-effort: never throws, and it goes
   // out AFTER the reply (afterResponse) — the request is saved, and the fan-out was awaited before the answer.
   await afterResponse("interview_request_notice:created", () => notifyInterviewRequestCreated(hydrated));
   return hydrated;

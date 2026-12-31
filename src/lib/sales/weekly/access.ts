@@ -11,7 +11,6 @@ import {
   canonicalizeRegionName,
   isHeadOfficeLine,
   isRestrictedProductCode,
-  normalizeLineKey,
   resolveSalesAccessScope,
 } from "@/lib/sales/access-scope";
 import { loadSalesReferenceData } from "@/lib/sales/monthly-distributor-import";
@@ -151,7 +150,7 @@ export async function resolveWeeklyProductBound(
   return codes.size > 0 ? codes : null;
 }
 
-/** All product-scope assignments, grouped by canonical HR_ID (for the admin manager). */
+/** All product-scope assignments, grouped by canonical HR ID (for the admin manager). */
 export async function listWeeklyProductScopeAssignments(): Promise<Map<string, Set<string>>> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase.from("weekly_sales_product_scope").select("hr_id, product_code");
@@ -180,7 +179,7 @@ export async function replaceWeeklyProductScope(
   supabase: Pick<ReturnType<typeof getSupabaseAdmin>, "from"> = getSupabaseAdmin(),
 ): Promise<void> {
   const hrKey = canonicalHrIdKey(hrId);
-  if (!hrKey) throw new Error("A valid HR_ID is required.");
+  if (!hrKey) throw new Error("A valid HR ID is required.");
   const codes = [...new Set(productCodes.map((code) => code.trim().toUpperCase()).filter(Boolean))];
 
   const del = await supabase.from("weekly_sales_product_scope").delete().eq("hr_id", hrKey);
@@ -232,14 +231,16 @@ async function resolveWeeklyAccessTier(ctx: AccessContext): Promise<WeeklyAccess
     const scope = await resolveSalesAccessScope(ctx);
     if (scope.canViewAllSales) return { tier: "full", canViewRestricted: scope.canViewRestrictedProducts };
     let allowedRegionCodes = await resolveRegionCodesForNames(scope.allowedRegionNames);
-    // A Regional Manager's real coverage is every region his seat's areas live in — for the Pedia RSM
-    // that resolves to exactly AB + D1 + D2, which is what the previously hardcoded set spelled out.
-    // Deriving it from the seat map means a reorganisation no longer needs a code change.
+    // A Regional Manager's real coverage is every region his seat's areas live in. Deriving it from the
+    // seat map means a reorganisation needs no code change.
+    //
+    // 🔴 WHEN THE SEAT MAP CANNOT ANSWER THERE IS NO SECOND LIST. A Pedia Regional Manager used to be
+    // handed a fixed AB + D1 + D2 here: it had gone stale (no SH, the Sharkia region of October 2026) and
+    // it showed three regions to someone whose seat did not resolve. He keeps what every other field role
+    // keeps in that case — the region on his own employee record, or nothing (a manager with no areas gets
+    // nothing, never his line: .claude/rules/sales-attribution.md).
     if (ctx.role === "Regional Manager" && scope.allowedAreaFactRegionCodes) {
       allowedRegionCodes = new Set(scope.allowedAreaFactRegionCodes);
-    } else if (ctx.role === "Regional Manager" && hasPediaLine(scope.allowedLineNames)) {
-      // Seat map couldn't answer — keep the legacy explicit set rather than under-scoping him.
-      allowedRegionCodes = new Set(["AB", "D1", "D2"]);
     }
     return {
       tier: "territory",
@@ -256,15 +257,6 @@ async function resolveWeeklyAccessTier(ctx: AccessContext): Promise<WeeklyAccess
   }
 
   return { tier: "none" };
-}
-
-/** True when the viewer's allowed lines include Pedia (any case/whitespace variant). */
-function hasPediaLine(lineNames: Set<string> | null): boolean {
-  if (!lineNames) return false;
-  for (const name of lineNames) {
-    if (normalizeLineKey(name) === "pedia") return true;
-  }
-  return false;
 }
 
 /** Map canonical employee region NAMES onto Source-of-Sales region CODES via the master. */

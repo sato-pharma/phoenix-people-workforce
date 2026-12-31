@@ -724,7 +724,7 @@ export async function runWhatsAppQuestionPromptsTests() {
   );
   // The salary question is plain text, so it cannot ride sendStep and resolves its own wording.
   assert.ok(
-    /async function salaryPromptWithOverride\(\)/.test(session) && /await salaryPromptWithOverride\(\)/.test(session),
+    /async function salaryPromptWithOverride\(/.test(session) && /await salaryPromptWithOverride\(answered\)/.test(session),
     "the salary question is sent as text, so it must resolve its own override rather than being left on the default forever",
   );
 

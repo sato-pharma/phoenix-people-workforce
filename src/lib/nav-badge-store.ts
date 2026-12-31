@@ -17,10 +17,13 @@
  * (BADGES_GAP_MS, 31 Oct 2026). Any other `src` keeps the original per-src fetch path.
  */
 
+import { systemAssets } from "@/config/system-settings";
+import { recallBadges, rememberBadges } from "@/lib/nav-badge-memory";
 import {
   PULSE_RETURN_GAP_MS,
   pulseBadgesSnapshot,
   requestPulseBadges,
+  setFreshBadgesHandler,
   subscribePulseBadges,
   _resetSessionPulse,
   type PulseBadges,
@@ -72,7 +75,8 @@ type BatchKey =
   | "ownerVisitAsks"
   | "ownerProbation"
   | "ownerContractRenewals"
-  | "ownerHeldEmails";
+  | "ownerHeldEmails"
+  | "ownerRequestHolds";
 
 /** Maps each legacy per-src badge URL to its key in the batched response. */
 const BATCH_KEY_BY_SRC: Record<string, BatchKey> = {
@@ -118,6 +122,7 @@ const BATCH_KEY_BY_SRC: Record<string, BatchKey> = {
   "/api/approvals/owner-queues/pending-count?queue=probation": "ownerProbation",
   "/api/approvals/owner-queues/pending-count?queue=contract-renewals": "ownerContractRenewals",
   "/api/approvals/owner-queues/pending-count?queue=held-emails": "ownerHeldEmails",
+  "/api/approvals/owner-queues/pending-count?queue=request-holds": "ownerRequestHolds",
 };
 
 /**
@@ -141,6 +146,41 @@ function hasBatchedChannels(): boolean {
   return false;
 }
 
+/** The page behind each count: the row of this person's own menu that carries it. */
+const pageBySrc = new Map<string, string>();
+
+/**
+ * Called by each menu with the rows this person really has, already filtered by role, so a notification
+ * can only ever open a page that is on his own menu. Two rows can share a count; the first in the menu's
+ * own order wins ("Other Approvals", not the People Management hub that repeats its number).
+ */
+export function rememberNavBadgePages(rows: Iterable<{ href: string; src: string | null }>): void {
+  pageBySrc.clear();
+  for (const { href, src } of rows) {
+    if (src && !pageBySrc.has(src)) pageBySrc.set(src, href);
+  }
+}
+
+/** Tell the desktop that a queue grew. Pressing the notice opens that queue (owner, 26 Dec 2026). */
+function announceNewItems(src: string): void {
+  try {
+    const notification = new Notification("Action Center", {
+      body: "New items are awaiting your approval.",
+      icon: systemAssets.notificationIcon,
+    });
+    notification.onclick = () => {
+      notification.close();
+      window.focus();
+      const page = pageBySrc.get(src);
+      // A full page load on purpose: a page holding unsaved work still asks before it is left.
+      if (page) window.location.assign(page);
+    };
+  } catch {
+    // Chrome on Android refuses a page's own notification and throws (it shows only the push). Unheld,
+    // the throw stopped the new count from reaching the menu, silently.
+  }
+}
+
 /**
  * Apply a freshly fetched count to one channel: notification-on-increase, cache
  * update, and listener broadcast. Identical semantics to the original inline
@@ -159,10 +199,7 @@ function applyCount(src: string, newCount: number, overdue: boolean, unavailable
     if (Notification.permission === "default") {
       void Notification.requestPermission();
     } else if (Notification.permission === "granted") {
-      new Notification("Action Center", {
-        body: "New items are awaiting your approval.",
-        icon: "/brand/phoenix-notification-icon.png",
-      });
+      announceNewItems(src);
     }
   }
   // An unreadable count is not a number to compare the next one against: a dead read followed by a
@@ -192,6 +229,39 @@ function applyBatch(d: PulseBadges | null | undefined, onlySrc?: string): void {
     if (!slot || typeof slot.count !== "number") continue;
     applyCount(src, slot.count, slot.overdue === true, slot.unavailable === true);
   }
+}
+
+// ── The last numbers, shown while the first answer is on its way ─────────────
+
+/** What this browser kept for the viewer of this page (nav-badge-memory.ts); null once a real answer has come. */
+let rememberedBadges: PulseBadges | null = null;
+
+setFreshBadgesHandler((viewer, badges) => {
+  rememberedBadges = null;
+  rememberBadges(viewer, badges);
+});
+
+/**
+ * Draw one kept number on a channel that has none yet. It is never a baseline: `prevCount` stays null,
+ * so the first real answer after it announces nothing, exactly as on a page that opened with no numbers.
+ */
+function applyRemembered(src: string): void {
+  const channel = channels.get(src);
+  const slot = rememberedBadges?.[BATCH_KEY_BY_SRC[src] ?? ""];
+  if (!channel || channel.count !== null || !slot || typeof slot.count !== "number") return;
+  channel.count = slot.count;
+  channel.overdue = slot.overdue === true;
+  channel.listeners.forEach((l) => l(slot.count as number, slot.overdue === true, false));
+}
+
+/**
+ * Called once a page knows who it is drawn for. `viewer` is the server's own fingerprint of this page's
+ * viewer; numbers kept for anybody else are never shown. Does nothing once a real answer has arrived.
+ */
+export function showRememberedNavBadges(viewer: string | null | undefined): void {
+  if (!viewer || pulseBadgesSnapshot()) return;
+  rememberedBadges = recallBadges(viewer);
+  if (rememberedBadges) for (const src of Object.keys(BATCH_KEY_BY_SRC)) applyRemembered(src);
 }
 
 function teardownBatchIfIdle(): void {
@@ -273,6 +343,7 @@ export function subscribeNavBadge(src: string, listener: Listener): () => void {
         if (cached) applyBatch(cached, src);
         else requestPulseBadges();
       }
+      applyRemembered(src);
     }
   } else if (ch.listeners.size === 1) {
     // Only the first subscriber starts the polling infrastructure.
@@ -317,6 +388,8 @@ export function _resetNavBadgeChannels(): void {
     }
   });
   channels.clear();
+  pageBySrc.clear();
+  rememberedBadges = null;
   batch.unsubscribe = null;
   _resetSessionPulse();
 }

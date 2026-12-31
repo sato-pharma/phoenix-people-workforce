@@ -23,10 +23,11 @@
 import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
 import { buildManagersAboveByHrId } from "@/lib/org/manager-filter";
 import { canonicalHrIdKey } from "@/lib/hr-id";
-import { collapseDuplicateVisitSubmissions, scanVisitsForRangeCreditingPartners } from "@/lib/crm/reads";
+import { collapseDuplicateVisitSubmissions, scanVisitsForRangeCreditingPartners, type VisitScanPeople } from "@/lib/crm/reads";
 import { isCrmVisitsSchemaReady } from "@/lib/crm/schema";
 import {
   loadPhoenixWorkEvidenceDays,
+  NAMED_PEOPLE_READ_LIMIT,
   phoenixWorkedDayKeySet,
 } from "@/lib/crm/phoenix-work-evidence";
 import { crmVisitTypeMeaningLenient } from "@/lib/crm/visit-type-meaning";
@@ -57,6 +58,8 @@ import { loadFieldLeaveDaysFromHr } from "@/lib/crm/hr-leave-days";
 import { loadManagerOwnVisitDays } from "@/lib/phoenix-crm/server/manager-plan-readers";
 import { classifyEmployeeNode } from "@/lib/workforce-classification";
 import { loadActiveDeviceMappedHrIds } from "@/lib/attendance/device-user-mapping";
+import { plural } from "@/lib/format/plural";
+import { yieldToEventLoop } from "@/lib/platform/yield-to-event-loop";
 
 type DirectoryRow = Awaited<ReturnType<typeof getEmployeeDirectoryRows>>[number];
 
@@ -210,19 +213,13 @@ const LATE_START_THRESHOLD_MINUTES = 11 * 60 + 30; // 11:30 AM, owner-confirmed.
 /** Cairo wall-clock minute-of-day for a vendor CRM save timestamp. iReports360 returns saveDate
  * as a ZONE-LESS Cairo wall-clock ("2026-07-16T18:13:18"); the sync stores that string verbatim in
  * a timestamptz column, so Postgres tags it +00 and it returns as an ...Z instant whose clock
- * reading is ALREADY Cairo-local. Read it as-is (timeZone "UTC"); converting through Africa/Cairo
- * would add the Egypt offset a SECOND time and report every logged time 2–3h late (false "late log"). */
+ * reading is ALREADY Cairo-local. Read it as-is (its UTC digits); converting through Africa/Cairo
+ * would add the Egypt offset a SECOND time and report every logged time 2–3h late (false "late log").
+ * 🔴 The digits are read off the date itself, never through a date formatter: one was built for every visit of
+ * the month, and December's compliance held the page server for 7.2 s in one go (31 Dec 2026). */
 function cairoMinutesOfDay(date: Date): number | null {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    hour: "2-digit",
-    hourCycle: "h23",
-    minute: "2-digit",
-    timeZone: "UTC",
-  }).formatToParts(date);
-  const value = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? NaN);
-  const hour = value("hour");
-  const minute = value("minute");
-  return Number.isInteger(hour) && Number.isInteger(minute) ? hour * 60 + minute : null;
+  const minutes = date.getUTCHours() * 60 + date.getUTCMinutes();
+  return Number.isInteger(minutes) ? minutes : null;
 }
 
 function minutesToClockString(minutes: number): string {
@@ -395,6 +392,9 @@ export function buildIReports360FieldWorkforceMatrix(input: {
    * defaults empty, so the archive's own -4 alone answers before that day. */
   hrLeaveKeys?: ReadonlySet<string>;
   month: number;
+  /** Rows for these people alone (canonicalHrIdKey keys); unset = everyone eligible. `employees` stays the whole
+   * directory either way: it is also the map from a CRM id to its person. */
+  onlyHrKeys?: ReadonlySet<string> | null;
   /** `${canonicalHrIdKey}|${YYYY-MM-DD}` pairs Phoenix CRM proves worked. A day with no mirror
    * visit but in this set is "CP" (worked, non-numeric), never "N". Optional, defaults empty. */
   phoenixWorkedKeys?: ReadonlySet<string>;
@@ -496,7 +496,7 @@ export function buildIReports360FieldWorkforceMatrix(input: {
     if (bucket && agentKey) addToSplit(ownSplitByHrKeyAndDate, `${agentKey}|${dayIso}`, bucket);
     // Slot 1 reaches its partner by HR ID too, not only by CRM id (re-audit, 2026-10-22): a Phoenix
     // double visit's manager may have no CRM account — every hire since the vendor stopped issuing them,
-    // and Nahed Tarek's five October double visits — and the old `doubleID != null` gate left that
+    // and A-10's five October double visits — and the old `doubleID != null` gate left that
     // manager's ride-along day uncredited. A CRM id equal to the agent's is still the agent himself.
     let doubleKey: string | null = null;
     if (visit.doubleID == null || visit.doubleID !== visit.agentID) {
@@ -529,7 +529,9 @@ export function buildIReports360FieldWorkforceMatrix(input: {
   const campaignOverlayKeys = new Set<string>();
   const visitPeriodByHrKeyAndDate = new Map<string, "AM" | "PM" | "MIXED">();
 
+  const onlyHrKeys = input.onlyHrKeys ?? null;
   const eligible = employees
+    .filter((employee) => !onlyHrKeys || onlyHrKeys.has(canonicalHrIdKey(employee.hrId) ?? ""))
     // Eligible by field-visit title (Medical Rep, DSM, RSM, NSM, PM, GPM, Marketing/Training/SFE
     // Manager) OR by being actively enrolled on a fingerprint device — Head Office staff who
     // don't have a field-eligible title (HR Manager, Admin Assistant, ...) still get a row so
@@ -836,7 +838,7 @@ export function visitFromMirrorRow(row: VisitsMirrorRow): FieldWorkforceMatrixVi
  * verification. `crm_save_date`, by contrast, does carry real time variety and is what the
  * logging-timing signal (computeLoggingTiming) is built on — see the comment above
  * FieldWorkforceMatrixVisit. */
-async function loadMirrorVisitsForRange(startDate: string, endDate: string): Promise<VisitsMirrorRow[]> {
+async function loadMirrorVisitsForRange(startDate: string, endDate: string, people?: VisitScanPeople): Promise<VisitsMirrorRow[]> {
   // Reads through the CRM single-door range scanner, which offset-paginates past the db-max-rows
   // cap WITHOUT an ORDER BY so the covering index ireports360_visits_visit_date_covering_idx can
   // serve each page as an index-only scan — keeping a full month (~90k rows) well within the 8s
@@ -850,6 +852,7 @@ async function loadMirrorVisitsForRange(startDate: string, endDate: string): Pro
   const rows = await scanVisitsForRangeCreditingPartners<VisitsMirrorRow>({
     dateFrom: startDate,
     dateTo: endDate,
+    people,
     columns:
       "agent_crm_id, agent_hr_id, agent_name, ampm, comment, contact_crm_id, contact_name, crm_save_date, " +
       "double_crm_id, double_hr_id, double_name, double2_hr_id, double2_name, visit_date, visit_type",
@@ -860,6 +863,24 @@ async function loadMirrorVisitsForRange(startDate: string, endDate: string): Pro
   // visit type is one real stop — so it applies to single-agent rows too, and rows naming
   // different contacts are always kept as the separate real visits they are.
   return collapseDuplicateVisitSubmissions(rows);
+}
+
+/** The asked people who can have a row, with every id a visit may name them by. */
+function askedPeople(directory: readonly DirectoryRow[], hrIds: readonly string[]): VisitScanPeople & { hrIds: string[]; keys: Set<string> } {
+  const wanted = new Set(hrIds.map((hrId) => canonicalHrIdKey(hrId)));
+  // The matrix draws nobody who has left, so nothing of theirs is read either.
+  const rows = directory.filter((employee) => wanted.has(canonicalHrIdKey(employee.hrId)) && classifyEmployeeNode(employee).eligible_for_headcount);
+  return {
+    crmIds: rows.map((employee) => Number(String(employee.crmId ?? "").trim())).filter((id) => Number.isInteger(id) && id > 0),
+    hrIds: rows.map((employee) => employee.hrId),
+    keys: new Set(rows.flatMap((employee) => canonicalHrIdKey(employee.hrId) ?? [])),
+  };
+}
+
+/** Two short lists are still cheaper than the company's walk, which the reader falls back to above its limit. */
+function evidenceReadParts(hrIds: readonly string[] | undefined): Array<readonly string[] | undefined> {
+  if (!hrIds || hrIds.length <= NAMED_PEOPLE_READ_LIMIT || hrIds.length > NAMED_PEOPLE_READ_LIMIT * 2) return [hrIds];
+  return [hrIds.slice(0, NAMED_PEOPLE_READ_LIMIT), hrIds.slice(NAMED_PEOPLE_READ_LIMIT)];
 }
 
 function validateMonthYear(month: number, year: number): void {
@@ -886,8 +907,14 @@ function validateMonthYear(month: number, year: number): void {
  * classifier to produce the same FieldWorkforcePreviewResult. Any historical month back
  * to the mirror's earliest synced data works the same way — there is no separate
  * "import" step; the view always reflects whatever visits-report has synced so far.
+ *
+ * `hrIds` builds the month for THOSE PEOPLE ALONE (25 Dec 2026, "Fix the calendar"): a National Sales Manager's
+ * calendar read the whole company, one source after another, to keep his line's 35. Every row it returns is the
+ * company-wide build's own row. Their sources are small, so they are asked together. Unset, as the deductions and the
+ * admin screens leave it, everything is read as before, in turn.
  */
 export async function buildFieldWorkforceCompliancePreviewFromVisitsReport(input: {
+  hrIds?: readonly string[] | null;
   month: number;
   todayIso?: string | null;
   year: number;
@@ -906,10 +933,29 @@ export async function buildFieldWorkforceCompliancePreviewFromVisitsReport(input
   const startDate = `${year}-${pad2(month)}-01`;
   const endDate = `${year}-${pad2(month)}-${pad2(daysInMonth(year, month))}`;
 
-  const [mirrorRows, directory] = await Promise.all([
-    loadMirrorVisitsForRange(startDate, endDate),
-    getEmployeeDirectoryRows({ includeInactive: true }),
-  ]);
+  const directoryRead = getEmployeeDirectoryRows({ includeInactive: true });
+  const asked = input.hrIds ? askedPeople(await directoryRead, input.hrIds) : null;
+  // Asked people's sources start here, together; the company's start where they are awaited. A failure is held until then.
+  const source = <T>(read: () => Promise<T>): (() => Promise<T>) => {
+    const running = asked ? read() : null;
+    running?.catch(() => undefined);
+    return () => running ?? read();
+  };
+  const readPhoenixEvidence = source(async () =>
+    (await Promise.all(evidenceReadParts(asked?.hrIds).map((hrIds) => loadPhoenixWorkEvidenceDays({ end: endDate, hrIds, start: startDate })))).flat(),
+  );
+  const readManagerOwnVisits = source(() => loadManagerOwnVisitDays({ end: endDate, managerHrIds: asked?.hrIds, start: startDate }));
+  const readHrLeave = source(async () =>
+    loadFieldLeaveDaysFromHr({
+      employeeHrIds: asked?.hrIds ?? (await directoryRead).map((employee) => employee.hrId).filter((hrId): hrId is string => Boolean(hrId)),
+      end: endDate,
+      start: startDate,
+    }),
+  );
+  const readDeviceMapped = source(() => loadActiveDeviceMappedHrIds());
+  const readHolidays = source(() => loadHolidays(month, year));
+
+  const [mirrorRows, directory] = await Promise.all([loadMirrorVisitsForRange(startDate, endDate, asked ?? undefined), directoryRead]);
   const visits = mirrorRows.map(visitFromMirrorRow);
 
   // Best-effort here, unlike the deduction connectors: this matrix is a review surface and the
@@ -919,7 +965,7 @@ export async function buildFieldWorkforceCompliancePreviewFromVisitsReport(input
   let phoenixEvidenceWarning: { code: string; message: string; severity: "warning" } | null = null;
   try {
     phoenixWorkedKeys = phoenixWorkedDayKeySet(
-      await loadPhoenixWorkEvidenceDays({ end: endDate, start: startDate }),
+      await readPhoenixEvidence(),
       (hrId) => canonicalHrIdKey(hrId),
     );
   } catch (error) {
@@ -935,7 +981,7 @@ export async function buildFieldWorkforceCompliancePreviewFromVisitsReport(input
   // Phoenix read above: a failure says so and never empties the Phoenix days already read.
   let managerOwnVisitWarning: { code: string; message: string; severity: "warning" } | null = null;
   try {
-    for (const day of await loadManagerOwnVisitDays({ end: endDate, start: startDate })) {
+    for (const day of await readManagerOwnVisits()) {
       const hrKey = day.visits > 0 ? canonicalHrIdKey(day.hrId) : null;
       if (hrKey) phoenixWorkedKeys.add(`${hrKey}|${day.date}`);
     }
@@ -952,11 +998,7 @@ export async function buildFieldWorkforceCompliancePreviewFromVisitsReport(input
   let hrLeaveKeys = new Set<string>();
   let hrLeaveWarning: { code: string; message: string; severity: "warning" } | null = null;
   try {
-    const { days } = await loadFieldLeaveDaysFromHr({
-      employeeHrIds: directory.map((employee) => employee.hrId).filter((hrId): hrId is string => Boolean(hrId)),
-      end: endDate,
-      start: startDate,
-    });
+    const { days } = await readHrLeave();
     hrLeaveKeys = new Set(
       [...days].flatMap(([hrId, dates]) => {
         const hrKey = canonicalHrIdKey(hrId);
@@ -980,7 +1022,7 @@ export async function buildFieldWorkforceCompliancePreviewFromVisitsReport(input
   let deviceMappedHrKeys = new Set<string>();
   let deviceMappedWarning: { code: string; message: string; severity: "warning" } | null = null;
   try {
-    const rawDeviceMapped = await loadActiveDeviceMappedHrIds();
+    const rawDeviceMapped = await readDeviceMapped();
     deviceMappedHrKeys = new Set(
       [...rawDeviceMapped].map((id) => canonicalHrIdKey(id)).filter((key): key is string => Boolean(key)),
     );
@@ -992,24 +1034,29 @@ export async function buildFieldWorkforceCompliancePreviewFromVisitsReport(input
     };
   }
 
+  // Each step below reads the whole company's month in one go, so the rest of the site is let in between them.
+  await yieldToEventLoop();
   const { avExcuseLabeledKeys, campaignOverlayKeys, customerAuthenticityByHrKey, identityByHrKey, loggingTimingByHrKeyAndDate, matrix, ownRegularCountByHrKeyAndDate, ownSplitByHrKeyAndDate, rideAlongSplitByHrKeyAndDate, visitPeriodByHrKeyAndDate } = buildIReports360FieldWorkforceMatrix({
     deviceMappedHrKeys,
     employees: directory,
     hrLeaveKeys,
     month,
+    onlyHrKeys: asked?.keys,
     phoenixWorkedKeys,
     todayIso: input.todayIso ?? null,
     visits,
     year,
   });
 
+  await yieldToEventLoop();
   const parsed = parseFieldWorkforceComplianceMatrix({
     fileName: `iReports360 Visits Mirror ${MONTH_LABELS[month - 1]} ${year}`,
     matrix,
     sheetName: "iReports360 Visits (mirror)",
   });
 
-  const holidays = await loadHolidays(month, year);
+  const holidays = await readHolidays();
+  await yieldToEventLoop();
 
   const preview = buildFieldWorkforceCompliancePreview({
     // The whole reporting chain, so the Manager filter reaches a National Sales Manager (owner, 2026-10-20).
@@ -1082,7 +1129,7 @@ export async function buildFieldWorkforceCompliancePreviewFromVisitsReport(input
     warnings.push({
       code: "crm_identity_unresolved",
       message:
-        `${unresolvedHrIds.length} eligible employee(s) have no iReports360 CRM identity mapping ` +
+        `${unresolvedHrIds.length} eligible ${plural(unresolvedHrIds.length, "employee")} ${unresolvedHrIds.length === 1 ? "has" : "have"} no iReports360 CRM identity mapping ` +
         `(no crm_id / username): ${sample}${unresolvedHrIds.length > 8 ? ", …" : ""}. Their days ` +
         `cannot be verified against the visits mirror, so they are shown for review only and excluded ` +
         `from deduction candidates. Fix their CRM mapping in Visits Report to include them.`,

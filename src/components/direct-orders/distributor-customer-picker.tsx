@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { DirectOrderCustomerOption } from "@/lib/direct-orders/service";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { distributorCompanyCode, distributorCompanyOptions, distributorFileLabel } from "@/lib/sales/distributor-company";
+
+/** A customer the distributor lists without a name — found by code, so never drawn as a blank row. */
+const NO_NAME_ON_FILE = "(no name on file)";
 
 export type DistributorOption = { distributorCode: string; distributorName: string };
 export type PickerAreaOption = { areaCode: string; areaName: string; regionCode: string; regionName: string };
@@ -15,7 +20,7 @@ export type DistributorCustomerRow = {
 };
 
 /**
- * Pick a pharmacy from the DISTRIBUTOR'S OWN customer list, by name.
+ * Pick a pharmacy from the DISTRIBUTOR'S OWN customer list, by name or by code.
  *
  * The problem this replaces: the submitter had to type the distributor's customer code from
  * memory. Nobody knows those codes, and a wrong one is not a harmless typo — retail sales are
@@ -23,7 +28,7 @@ export type DistributorCustomerRow = {
  * pharmacy's sales to this one on the screen where money is approved.
  *
  * Cascade: distributor → area (defaulted from the submitter's own territory, narrowing only)
- * → searchable customer by NAME. The list is bounded server-side to the caller's areas, so this
+ * → searchable customer by NAME or CODE. The list is bounded server-side to the caller's areas, so this
  * cannot be used to browse another region.
  *
  * "Not listed" is deliberately always available. A genuinely new pharmacy must never be blocked
@@ -88,7 +93,7 @@ export function DistributorCustomerPicker({
         .catch((error: unknown) => {
           if (seq !== requestSeq.current) return;
           setResults([]);
-          setSearchError(error instanceof Error ? error.message : "Search failed.");
+          setSearchError(readFailureMessage(error, "Search failed."));
         })
         .finally(() => {
           if (seq === requestSeq.current) setSearching(false);
@@ -96,6 +101,15 @@ export function DistributorCustomerPicker({
     }, 250);
     return () => clearTimeout(timer);
   }, [query, areaCode, row.distributorCode, searchable]);
+
+  const companies = useMemo(
+    () =>
+      distributorCompanyOptions(distributors.map((d) => ({ code: d.distributorCode, name: d.distributorName }))).map((company) => ({
+        ...company,
+        files: distributors.filter((d) => distributorCompanyCode(d.distributorCode) === company.code),
+      })),
+    [distributors],
+  );
 
   const picked = Boolean(row.customerCode && row.customerName);
   // A distributor chosen with no customer behind it. The server refuses this now rather than
@@ -121,11 +135,22 @@ export function DistributorCustomerPicker({
           }}
         >
           <option value="">Distributor…</option>
-          {distributors.map((distributor) => (
-            <option key={distributor.distributorCode} value={distributor.distributorCode}>
-              {distributor.distributorName}
-            </option>
-          ))}
+          {companies.map((company) =>
+            company.files.length === 1 ? (
+              <option key={company.code} value={company.files[0]!.distributorCode}>
+                {company.name}
+              </option>
+            ) : (
+              // One company, and under it the file the customer code comes from: the code is unique only in its file.
+              <optgroup key={company.code} label={company.name}>
+                {company.files.map((file) => (
+                  <option key={file.distributorCode} value={file.distributorCode}>
+                    {distributorFileLabel(file.distributorCode, file.distributorName)}
+                  </option>
+                ))}
+              </optgroup>
+            ),
+          )}
         </select>
         {onRemove ? (
           <button type="button" className="px-2 text-slate-400 hover:text-rose-600" onClick={onRemove}>
@@ -179,7 +204,7 @@ export function DistributorCustomerPicker({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onFocus={() => setOpen(true)}
-                placeholder="Search the pharmacy by name…"
+                placeholder="Search by name or code"
               />
               {searching ? <p className="mt-0.5 text-phx-xs text-slate-400">Searching…</p> : null}
               {searchError ? <p className="mt-0.5 text-phx-xs font-semibold text-rose-600">{searchError}</p> : null}
@@ -196,11 +221,17 @@ export function DistributorCustomerPicker({
                         type="button"
                         className="block w-full px-2 py-1.5 text-left text-phx-sm hover:bg-orange-50"
                         onClick={() => {
-                          onChange({ customerCode: option.customerCode, customerName: option.customerName });
+                          // The list he is in goes with his code: a sale is matched on that pair, and Ibn
+                          // Sina's lists are searched together whichever one was chosen.
+                          onChange({
+                            distributorCode: option.distributorCode,
+                            customerCode: option.customerCode,
+                            customerName: option.customerName || NO_NAME_ON_FILE,
+                          });
                           setOpen(false);
                         }}
                       >
-                        <span className="font-bold text-slate-900">{option.customerName}</span>
+                        <span className="font-bold text-slate-900">{option.customerName || NO_NAME_ON_FILE}</span>
                         {/* Names, never bare codes — but the code is shown so the submitter can
                             confirm against an invoice before committing. */}
                         <span className="ml-1 text-slate-500">({option.customerCode})</span>
@@ -233,7 +264,7 @@ export function DistributorCustomerPicker({
       {halfFilled ? (
         <p className="text-phx-xs font-bold text-amber-700">
           You picked a distributor but no customer yet. Pick one from the search, enter the code
-          manually, or remove this row with ✕ — a half-filled row cannot be saved.
+          manually, or remove this row — a half-filled row cannot be saved.
         </p>
       ) : null}
 
@@ -243,7 +274,7 @@ export function DistributorCustomerPicker({
             className={inputClassName}
             value={row.customerCode}
             onChange={(event) => onChange({ customerCode: event.target.value, customerName: "" })}
-            placeholder="ONE customer code — no spaces or slashes"
+            placeholder="One code, no spaces or slashes"
           />
           {/* Mirrors assertSingleCustomerCode on the server. Caught here so the submitter sees it
               while typing rather than as a rejection after filling the whole form; the server
@@ -267,7 +298,7 @@ export function DistributorCustomerPicker({
               onChange({ customerCode: "", customerName: "" });
             }}
           >
-            ← Back to searching by name
+            ← Back to searching
           </button>
         </>
       ) : null}

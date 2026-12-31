@@ -286,6 +286,7 @@ function describe(
   lineNames: Map<string, string>,
   regionNames: Map<string, string>,
   areaNames: Map<string, string>,
+  seatHolderFor?: BuildOptions["seatHolderFor"],
 ): Pick<SpotlightRow, "title" | "titleAr" | "roleLabel" | "territory" | "lineName" | "hrId" | "isVacant"> {
   const oneLine = bucket.lineCodes.size === 1 ? [...bucket.lineCodes][0]! : null;
   const lineName = oneLine ? lineNames.get(oneLine) ?? oneLine : null;
@@ -316,13 +317,25 @@ function describe(
   }
 
   const seat = bucket.seat;
-  const person = seat?.occupantHrId ? org.people.get(hrKey(seat.occupantHrId)) ?? null : null;
+  // THE NAME IS WHOEVER HELD THE SEAT IN THE WINDOW, NEVER TODAY'S HOLDER (code review, 23 Dec 2026;
+  // the leaderboards' rule of 2026-10-26, seat-tenure-credit.ts). The org tree names who sits there
+  // NOW, so a past quarter printed a successor over his predecessor's sales. One person on the last
+  // day of every month in the bucket is named; two people, or a month nobody held beside a month
+  // somebody did, prints the territory and says so. No `seatHolderFor` keeps today's occupant.
+  let holderHrId = seat?.occupantHrId ?? null;
+  let changedHands = false;
+  if (seat && seatHolderFor) {
+    const holders = new Set([...bucket.months.keys()].map((period) => hrKey(seatHolderFor(seat.seatId, period))));
+    changedHands = holders.size > 1;
+    holderHrId = holders.size === 1 ? [...holders][0] || null : null;
+  }
+  const person = holderHrId ? org.people.get(hrKey(holderHrId)) ?? null : null;
   // A VACANT SEAT IS NEVER GIVEN A NAME. 43 of 111 rep seats are empty and they still sell, so the
   // territory stands in for the person rather than the row being dropped or, far worse, labelled
   // with whoever used to sit there.
   const territory = seat?.areaName ?? seat?.regionName ?? "Egypt";
   return {
-    title: person?.displayName ?? person?.fullName ?? `${territory} — vacant seat`,
+    title: person?.displayName ?? person?.fullName ?? `${territory} — ${changedHands ? "more than one holder in the period" : "vacant seat"}`,
     titleAr: person?.nameAr ?? null,
     roleLabel: TIER_ROLE_LABEL[seat?.tier ?? ""] ?? "Sales",
     territory,
@@ -339,6 +352,8 @@ export type BuildOptions = {
   lineNames: Map<string, string>;
   regionNames: Map<string, string>;
   areaNames: Map<string, string>;
+  /** Who held a seat on the last day of a month, or null. Absent: today's occupant is named, as before. */
+  seatHolderFor?: (seatId: string, period: PeriodKey) => string | null;
 };
 
 /** Every subject that survives the filters, unranked and uncut. */
@@ -358,7 +373,7 @@ export function rowsFromBuckets(buckets: Map<string, Bucket>, options: BuildOpti
 
   const out: SpotlightRow[] = [];
   for (const bucket of buckets.values()) {
-    const described = describe(bucket, kind, org, lineNames, regionNames, areaNames);
+    const described = describe(bucket, kind, org, lineNames, regionNames, areaNames, options.seatHolderFor);
     if (seatIds && !seatIds.has(bucket.key.toLowerCase())) continue;
     if (hrIds && !(described.hrId && hrIds.has(hrKey(described.hrId)))) continue;
     // Checked HERE, not on the row: a row does not know whether the seat it climbs to is occupied

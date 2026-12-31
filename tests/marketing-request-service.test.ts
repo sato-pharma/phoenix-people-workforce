@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { countNotReadLabel, countOrDash } from "@/components/employee-portal/read-count";
 import { createAccessContext } from "@/lib/auth/permissions";
 import type { EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
 import {
@@ -1376,7 +1377,7 @@ export async function runMarketingRequestServiceTests() {
    * A CEO approval written straight into the database never runs the notify path, so the request
    * lands on Finance Execution and its approver is never told. `MKT-REQ-20260818-8C628BF4` sat
    * there with zero deliveries on any channel while its sibling, decided through the UI 22 minutes
-   * earlier, reached Ahmed El Maraghy on email, in-app and push.
+   * earlier, reached B-185 on email, in-app and push.
    */
   assert.match(
     serviceSource,
@@ -1643,6 +1644,43 @@ export async function runMarketingRequestServiceTests() {
     allRequestsSource,
     /Not submitted yet/,
     "a request with no approval chain must say so rather than render an empty tracking cell",
+  );
+
+  // A zero nobody read says "there are none". Three marketing lists drew 0 in every box while they
+  // loaded, and again after a failed read, over an "empty list" sentence (found 24 Dec 2026).
+  assert.equal(countOrDash(false, 0), "—", "a count that was not read is a dash, never a zero");
+  assert.equal(countOrDash(true, 0), 0, "a zero that WAS read is a real zero and stays one");
+  assert.equal(countNotReadLabel(true), "Loading…");
+  assert.equal(countNotReadLabel(false), "Could not be counted", "a failed read never looks like it is still loading");
+  for (const [name, path] of [
+    ["All Marketing Requests", "src/components/employee-portal/marketing-all-requests.tsx"],
+    ["Marketing Customer Database", "src/components/employee-portal/marketing-customer-database.tsx"],
+    ["Validated Customers", "src/components/marketing-requests/validated-customer-register.tsx"],
+  ]) {
+    const page = source(path);
+    assert.doesNotMatch(page, /value=\{(?:workspace\.summary\.|duplicateCount)/, `${name}: a number box shows a count only through countOrDash`);
+    assert.doesNotMatch(page, /\(\{workspace\.summary\./, `${name}: a tab's count goes through countOrDash too`);
+    assert.equal(page.match(/setLoaded\(null\)/g)?.length, 2, `${name}: both ways a read can fail leave the list unread, not empty`);
+    assert.match(page, /title="Could not be loaded"/, `${name}: a failed read never says the list is empty`);
+    assert.doesNotMatch(page, /<Badge variant="neutral">\{[\w.]+\.length\}/, `${name}: the count beside a title is read too, never a bare length`);
+  }
+
+  // The same three on a desktop, seen on the live tables on 25 Dec 2026: "Check data" printed one letter
+  // to a line in a 7% column, eleven columns broke "PENDI-NG", and a label that could not wrap was cut.
+  for (const [name, path] of [
+    ["All Marketing Requests", "src/components/employee-portal/marketing-all-requests.tsx"],
+    ["Marketing Customer Database", "src/components/employee-portal/marketing-customer-database.tsx"],
+    ["Validated Customers", "src/components/marketing-requests/validated-customer-register.tsx"],
+  ]) {
+    const widths = [...source(path).matchAll(/<col className="w-\[(\d+)%\]" \/>/g)].map((match) => Number(match[1]));
+    assert.equal(widths.length, 6, `${name}: the table keeps six columns; a new fact joins a cell, never a seventh column`);
+    assert.ok(Math.min(...widths) >= 13, `${name}: no column is narrower than a word needs`);
+    assert.equal(widths.reduce((sum, width) => sum + width, 0), 100, `${name}: the columns fill the table`);
+  }
+  assert.doesNotMatch(
+    source("src/components/marketing-requests/not-field-validated-badge.tsx"),
+    /whitespace-nowrap/,
+    "the desk-entry label wraps inside its column instead of being cut at the panel's edge",
   );
 
   /* ---------------------------------------------------------------------- */

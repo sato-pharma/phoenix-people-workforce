@@ -309,11 +309,19 @@ export function runMarketingPharmacyLicenseVerdictTests() {
 
     // ── 8d. Both layouts. The owner's standing rule is desktop tables, mobile cards — a column
     //        added to only one half is invisible to whichever audience uses the other.
-    const registerHasDesktopColumn = /<th className="px-3 py-3">Licence vs Sign<\/th>/.test(registerSource)
-      && /<td className="min-w-0 break-words px-3 py-3"><LicenseVerdictCell value=\{row\.licenseNameMatchesSign\} \/><\/td>/.test(registerSource);
+    //        Since 25 Dec 2026 the desktop verdict sits in the Venue cell under its own label: an
+    //        eight-column table broke "LICEN-CE" in a laptop's width.
+    const registerShowsVerdictOnDesktop = /<th className="px-3 py-3">Venue · Licence vs Sign<\/th>/.test(registerSource)
+      && /Licence vs sign<\/span>\s*<span className="block"><LicenseVerdictCell value=\{row\.licenseNameMatchesSign\} \/><\/span>/.test(registerSource);
     assert.ok(
-      registerHasDesktopColumn,
-      "the desktop table must carry a licence column with a matching cell — a header without a cell shifts every column after it",
+      registerShowsVerdictOnDesktop,
+      "the desktop table must name the licence in a header and show the labelled verdict in that column's cell",
+    );
+    const desktopTable = registerSource.slice(registerSource.lastIndexOf("<thead"), registerSource.lastIndexOf("</tbody>"));
+    assert.equal(
+      desktopTable.match(/<th /g)?.length,
+      desktopTable.match(/<td /g)?.length,
+      "as many headers as cells — a header without a cell shifts every column after it",
     );
     assert.match(
       registerSource,

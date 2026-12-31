@@ -13,9 +13,9 @@ import {
   buildStatutorySummaryRows,
   buildStatutorySummaryWorkbook,
   NO_INSURANCE_WAGE_CELL,
-  STATUTORY_SUMMARY_HEADERS,
+  statutorySummaryHeaders,
 } from "../src/lib/payroll/exports/statutory-summary.ts";
-import { DEFAULT_STATUTORY_CONFIG } from "../src/lib/payroll/statutory/config.ts";
+import { STATUTORY_CONFIG_2026 } from "../src/lib/payroll/statutory/defaults.ts";
 import type { SalaryRecord } from "../src/lib/payroll/types.ts";
 
 /**
@@ -102,7 +102,7 @@ export async function runAutomatedPayrollInsuranceWageTests() {
     sources: sources([withWage, overCeiling, noWage], CARRIED),
     draftRows: [],
     period: JUNE,
-    statutory: { config: DEFAULT_STATUTORY_CONFIG, insuranceWages },
+    statutory: { config: STATUTORY_CONFIG_2026, insuranceWages },
   });
   const byHr = new Map(rows.map((row) => [row.row.hrId, row]));
 
@@ -235,16 +235,17 @@ export async function runAutomatedPayrollInsuranceWageTests() {
       salaryRecord({ hrId: "B-1", fullName: "Filed", socialInsurance: 847, employmentIncomeTax: 100 }),
       salaryRecord({ hrId: "B-3", fullName: "No Wage", socialInsurance: 500, employmentIncomeTax: 0 }),
     ],
-    DEFAULT_STATUTORY_CONFIG,
+    STATUTORY_CONFIG_2026,
     insuranceWages,
   );
-  const sheet = buildStatutorySummaryWorkbook(summary).getWorksheet("Statutory Summary");
+  const sheet = buildStatutorySummaryWorkbook({ ...summary, rates: STATUTORY_CONFIG_2026 }).getWorksheet("Statutory Summary");
   assert.ok(sheet, "the workbook must carry a Statutory Summary sheet");
 
   const headerRow = sheet.getRow(1);
+  const headers = statutorySummaryHeaders(STATUTORY_CONFIG_2026);
   assert.deepEqual(
-    STATUTORY_SUMMARY_HEADERS.map((_, index) => headerRow.getCell(index + 1).value),
-    [...STATUTORY_SUMMARY_HEADERS],
+    headers.map((_, index) => headerRow.getCell(index + 1).value),
+    headers,
     "every declared column must actually be written",
   );
 

@@ -2,9 +2,10 @@
 
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { CircleDashed } from "lucide-react";
 
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Card } from "@/components/ui/card";
+import { EmptyPicture } from "@/components/ui/empty-picture";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
@@ -105,7 +106,7 @@ export function PortalMetricCard({
     emerald: "border-l-emerald-500 text-emerald-600 bg-emerald-50",
     orange: "border-l-orange-500 text-orange-600 bg-orange-50",
     rose: "border-l-rose-500 text-rose-600 bg-rose-50",
-    sky: "border-l-sky-500 text-sky-600 bg-sky-50",
+    sky: "border-l-sky-500 text-sky-700 bg-sky-50",
     slate: "border-l-slate-500 text-slate-600 bg-slate-50",
   }[accent];
 
@@ -165,11 +166,9 @@ export function PortalEmptyState({
 }) {
   return (
     <div className="px-4 py-10 text-center sm:px-6">
-      <div className="mx-auto flex h-11 w-11 items-center justify-center rounded border border-orange-100 bg-orange-50 text-orange-600">
-        <CircleDashed className="h-5 w-5" />
-      </div>
-      <p className="mt-4 text-base font-black text-slate-950">{title}</p>
-      <div className="mx-auto mt-2 max-w-md text-sm font-medium leading-6 text-slate-500">
+      <EmptyPicture message={message} title={title} />
+      <p className="mt-4 text-balance text-base font-black text-slate-950">{title}</p>
+      <div className="mx-auto mt-2 max-w-md text-balance text-sm font-medium leading-6 text-slate-500">
         {message}
       </div>
       {action ? <div className="mt-4 flex justify-center">{action}</div> : null}
@@ -229,17 +228,19 @@ export function PortalRecordCard({
 export function PortalRecordFields({
   fields,
 }: {
-  fields: Array<{ label: ReactNode; value: ReactNode }>;
+  /** `wide` gives a field the whole row, for a word half a phone card cannot hold ("Pharmacovigilance"). */
+  fields: Array<{ label: ReactNode; value: ReactNode; wide?: boolean }>;
 }) {
   return (
     <dl className="grid grid-cols-2 gap-2">
       {fields.map((field, index) => (
-        <div className="rounded border border-slate-100 bg-slate-50 px-2.5 py-2" key={index}>
-          <dt className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">
+        <div className={cn("rounded border border-slate-100 bg-slate-50 px-2.5 py-2", field.wide && "col-span-2")} key={index}>
+          <dt className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">
             {field.label}
           </dt>
           <dd className="mt-0.5 min-w-0 break-words text-xs font-bold text-slate-800">
-            {field.value}
+            {/* An email address wraps after its "@" or a dot, never inside a name. */}
+            {typeof field.value === "string" && field.value.includes("@") ? <BreakableCode value={field.value} /> : field.value}
           </dd>
         </div>
       ))}

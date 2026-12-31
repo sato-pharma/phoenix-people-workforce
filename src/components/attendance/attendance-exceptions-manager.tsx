@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { CalendarCheck, Check, Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
 
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import {
   AdminCallout,
   AdminInsightChip,
@@ -19,8 +20,10 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AttendanceException, AttendanceExceptionStatus } from "@/lib/attendance/exceptions";
+import { hrIdsMatch } from "@/lib/hr-id";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 
@@ -40,7 +43,6 @@ type ExceptionForm = {
   exceptionDate: string;
   notes: string;
   reason: string;
-  status: AttendanceExceptionStatus;
 };
 
 function blankForm(): ExceptionForm {
@@ -49,7 +51,6 @@ function blankForm(): ExceptionForm {
     exceptionDate: new Date().toISOString().slice(0, 10),
     notes: "",
     reason: "",
-    status: "approved",
   };
 }
 
@@ -85,7 +86,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
         setExceptions(await res.json());
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to refresh.");
+        setError(readFailureMessage(err, "Failed to refresh."));
       }
     });
   }
@@ -110,7 +111,6 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
             exceptionDate: form.exceptionDate,
             notes: form.notes || null,
             reason: form.reason,
-            status: form.status,
           }),
         });
         if (!res.ok) {
@@ -129,8 +129,10 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
         });
         setShowForm(false);
         setForm(blankForm());
+        // Where the new one waits for its Approve button, whichever list was open.
+        setStatusFilter("pending");
       } catch (err) {
-        setFormError(err instanceof Error ? err.message : "Failed to save.");
+        setFormError(saveFailureMessage(err, "Failed to save."));
       }
     });
   }
@@ -155,7 +157,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
         setExceptions((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
         setError(null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Review failed.");
+        setError(saveFailureMessage(err, "Review failed."));
       }
     });
   }
@@ -172,10 +174,11 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
       <AdminPageHero
         title="Attendance Exceptions"
         eyebrow="Attendance"
-        description="Approve employee-disputed records or proactively mark approved absences so they are excluded from deduction calculations."
+        description="Decide the days employees dispute, or add one and approve it. An approved day is left out of deductions."
         icon={<ShieldCheck className="h-3.5 w-3.5" />}
       />
 
+      <ApprovalTabs chart="attendance_exceptions" className="space-y-6" label="Exceptions">
       <div className="flex flex-wrap items-center gap-3">
         <AdminInsightChip tone="orange">{pendingCount} pending</AdminInsightChip>
         <AdminInsightChip>{exceptions.length} total</AdminInsightChip>
@@ -187,7 +190,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
           {canReview && (
             <Button size="sm" onClick={() => setShowForm((v) => !v)} disabled={isPending}>
               <Plus className="mr-1.5 h-3.5 w-3.5" />
-              Add Exception
+              Add exception
             </Button>
           )}
         </div>
@@ -227,13 +230,13 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
               <label className="text-xs font-medium text-muted-foreground">Reason</label>
               <input
                 type="text"
-                placeholder="e.g. Official field visit, approved by manager"
+                placeholder="e.g. Official field visit"
                 className={phxFieldClassName}
                 value={form.reason}
                 onChange={(e) => handleFormChange("reason", e.target.value)}
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1 sm:col-span-2">
               <label className="text-xs font-medium text-muted-foreground">Notes (optional)</label>
               <input
                 type="text"
@@ -242,18 +245,11 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
                 onChange={(e) => handleFormChange("notes", e.target.value)}
               />
             </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Status</label>
-              <SearchableSelect
-                className="w-full px-3 py-2"
-                value={form.status}
-                onChange={(e) => handleFormChange("status", e.target.value)}
-              >
-                <option value="approved">Approved (suppress deduction immediately)</option>
-                <option value="pending">Pending (requires HR review)</option>
-              </SearchableSelect>
-            </div>
           </div>
+          {/* The server saves every new exception as pending, so the form never offers another status. */}
+          <p className="text-xs text-muted-foreground">
+            It is saved as Pending, and the deduction stays until you press Approve in the list below.
+          </p>
           {formError && <p className="text-xs text-red-600">{formError}</p>}
           <div className="flex gap-2">
             <Button size="sm" onClick={submitForm} disabled={isPending}>Save</Button>
@@ -328,7 +324,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
                     <div>{exc.reason}</div>
                     {exc.notes && <div className="text-xs text-muted-foreground">{exc.notes}</div>}
                   </PortalStackingCell>
-                  <PortalStackingCell className="break-words text-xs text-muted-foreground" label="Requested By">{exc.requestedBy}</PortalStackingCell>
+                  <PortalStackingCell className="break-words text-xs text-muted-foreground" label="Requested By">{exc.requestedByName ?? "Name not on file"}</PortalStackingCell>
                   <PortalStackingCell label="Status">{statusBadge(exc.status)}</PortalStackingCell>
                   {canReview && (
                     <PortalStackingCell className="min-w-0" label="Actions">
@@ -341,6 +337,9 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
                             value={reviewNotes[exc.id] ?? ""}
                             onChange={(e) => setReviewNotes((prev) => ({ ...prev, [exc.id]: e.target.value }))}
                           />
+                          {hrIdsMatch(exc.requestedBy, exc.employeeHrId) ? (
+                            <p className="w-full text-xs text-muted-foreground">If you reject, the employee reads this note.</p>
+                          ) : null}
                           <Button
                             size="sm"
                             variant="outline"
@@ -362,7 +361,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
                         </div>
                       ) : (
                         <span className="text-xs text-muted-foreground">
-                          {exc.reviewedBy ? `Reviewed by ${exc.reviewedBy}` : "—"}
+                          {exc.reviewedBy ? `Reviewed by ${exc.reviewedByName ?? "someone not on file"}` : "—"}
                         </span>
                       )}
                     </PortalStackingCell>
@@ -373,6 +372,7 @@ export function AttendanceExceptionsManager({ canReview, employees, initialData,
           </table>
         </AdminTableShell>
       )}
+      </ApprovalTabs>
     </div>
   );
 }

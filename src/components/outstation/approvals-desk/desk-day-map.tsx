@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { FieldWorkforceRouteMap, type TripRouteLine } from "@/components/field-workforce-compliance/field-workforce-route-map";
 import { formatDateTimeValue, formatNumberValue } from "@/lib/i18n/format";
 import type { DeskDayMap } from "@/lib/outstation/approvals/day-map";
+import type { TripDayRoad } from "@/lib/outstation/approvals/day-roads";
 
 const MAP_COPY = { description: "", empty: "Nothing with a position this day", title: "The day on a map" };
 
@@ -54,7 +55,7 @@ function useSeenOnce<T extends HTMLElement>(margin = 320) {
  * `@/lib/outstation/approvals/day-map` — this only draws it. A six-day trip is six maps; each is
  * created when its day comes into view, so opening a trip costs one map, not six.
  */
-export function DeskDayMapBox({ map, routeLine }: { map: DeskDayMap; routeLine: TripRouteLine | null }) {
+export function DeskDayMapBox({ credit, map, road, routeLine }: { credit: string | null; map: DeskDayMap; road: TripDayRoad | null; routeLine: TripRouteLine | null }) {
   const { ref, seen } = useSeenOnce<HTMLDivElement>();
   // `map` is built once per trip read (desk-days.tsx memoizes it), so the pins keep their identity
   // between renders — the map re-creates itself when they change it.
@@ -68,7 +69,7 @@ export function DeskDayMapBox({ map, routeLine }: { map: DeskDayMap; routeLine: 
       {map.hasPoints ? (
         <div className="min-w-0">
           {seen ? (
-            <FieldWorkforceRouteMap checkins={checkins} copy={MAP_COPY} frame="bare" markers={markers} route={null} tripRoute={tripRoute} />
+            <FieldWorkforceRouteMap checkins={checkins} copy={MAP_COPY} dayRoad={road?.encodedPolyline ?? null} frame="bare" markers={markers} route={null} tripRoute={tripRoute} />
           ) : (
             <div aria-hidden className="h-64 w-full border border-slate-200 bg-slate-50" />
           )}
@@ -105,6 +106,12 @@ export function DeskDayMapBox({ map, routeLine }: { map: DeskDayMap; routeLine: 
             ) : null}
           </li>
         ))}
+        {road ? (
+          <li className="break-words" data-day-road>
+            The dark line is the road through the day&apos;s points, in order: {formatNumberValue(road.distanceKm)} km. It is only a drawing: another road may have
+            been taken, and no amount uses it.{credit ? ` Roads: ${credit}.` : ""}
+          </li>
+        ) : null}
         {map.tripRoute && routeLine ? <li className="break-words">The orange line is the road route the claim was priced on, from home.</li> : null}
         {map.unplaced > 0 ? (
           <li className="break-words text-amber-700">

@@ -5,12 +5,12 @@ import { liveDoubleVisitRowsFromMirror, type MirrorVisitRow } from "../src/lib/d
 import type { EmployeeDirectoryRow } from "../src/lib/employees/employee-directory.ts";
 
 // A DISTRICT MANAGER'S COVERAGE CARD LISTED A REP AS NEVER DOUBLE-VISITED WHILE THE PROBATION
-// WATCHLIST BESIDE IT READ "DV DONE" (2026-10-26, the owner's screenshot of Weaam Mahmoud's portal).
-// Both read the same three double visits with Mariam Younan (14, 17 and 20 Oct). The watchlist reads
+// WATCHLIST BESIDE IT READ "DV DONE" (2026-10-26, the owner's screenshot of AI-0013's portal).
+// Both read the same three double visits with AI-0023 (14, 17 and 20 Oct). The watchlist reads
 // her probation case; the card reads Double Visit Analytics, which applied the saved identity mapping
-// of her CRM account — 1437, "( Sohag 2 / A )", mapped on 28 Aug to Mostafa Khaled, who left on
+// of her CRM account — 1437, "( Sohag 2 / A )", mapped on 28 Aug to B-150, who left on
 // 30 Apr — as a bare crm_id → hr_id lookup, so every visit with her was credited to him. Account 1303
-// (Norhan Gamal, mapped to Belal Gamal) had the same shape. The mapping must answer through the
+// (AI-0025, mapped to B-67) had the same shape. The mapping must answer through the
 // shared waterfall: scoped to the label it was saved against and to the mapped person's employment.
 
 function employee(input: Partial<EmployeeDirectoryRow> & { hrId: string }): EmployeeDirectoryRow {
@@ -37,14 +37,14 @@ function employee(input: Partial<EmployeeDirectoryRow> & { hrId: string }): Empl
 const EMPLOYEES: EmployeeDirectoryRow[] = [
   employee({
     hrId: "AI-0023",
-    displayName: "Mariam Younan",
+    displayName: "Mossad Yasmina",
     crmId: "1437",
-    crmUsername: "Mariam.Younan ( Sohag 2 / A )",
+    crmUsername: "Mossad.Yasmina ( Sohag 2 / A )",
     hireDate: "2026-10-01",
   }),
   employee({
     hrId: "B-150",
-    displayName: "Mostafa Khaled",
+    displayName: "Mutawali Kareem",
     employmentStatus: "resigned",
     hireDate: "2026-01-24",
     lastWorkingDate: "2026-04-30",
@@ -53,7 +53,7 @@ const EMPLOYEES: EmployeeDirectoryRow[] = [
   employee({ hrId: "B-311", displayName: "Left Rep", employmentStatus: "resigned", lastWorkingDate: "2026-05-31" }),
   employee({
     hrId: "AI-0013",
-    displayName: "Weaam Mahmoud",
+    displayName: "Wael Mosheer",
     jobTitle: "District Sales Manager",
     positionTitle: "District Sales Manager",
   }),
@@ -72,7 +72,7 @@ function visit(input: { agentCrm: number; agentHrId: string | null; agentName: s
     customer_name: null,
     double_crm_id: 1554,
     double_hr_id: "AI-0013",
-    double_name: "Weaam Mahmoud",
+    double_name: "Wael Mosheer",
     id: `00000000-0000-0000-0000-${sequence.toString(16).padStart(12, "0")}`,
     visit_date: input.date,
     visit_type: 0,
@@ -86,9 +86,9 @@ function creditedTo(rows: MirrorVisitRow[], resolutions: CrmResolutionRow[]): Ar
 
 export async function runDoubleVisitReseatedAccountOverrideTests(): Promise<void> {
   const october = [
-    visit({ agentCrm: 1437, agentHrId: "AI-0023", agentName: "Mariam Younan Gaber Kends", date: "2026-10-14" }),
-    visit({ agentCrm: 1437, agentHrId: "AI-0023", agentName: "Mariam Younan Gaber Kends", date: "2026-10-17" }),
-    visit({ agentCrm: 1437, agentHrId: "AI-0023", agentName: "Mariam Younan Gaber Kends ( Sohag 2 / A )", date: "2026-10-20" }),
+    visit({ agentCrm: 1437, agentHrId: "AI-0023", agentName: "Mossad Yasmina Gannatallah Karen", date: "2026-10-14" }),
+    visit({ agentCrm: 1437, agentHrId: "AI-0023", agentName: "Mossad Yasmina Gannatallah Karen", date: "2026-10-17" }),
+    visit({ agentCrm: 1437, agentHrId: "AI-0023", agentName: "Mossad Yasmina Gannatallah Karen ( Sohag 2 / A )", date: "2026-10-20" }),
   ];
 
   // The production mapping, as stored: label-scoped to the leaver's own label.
@@ -120,6 +120,6 @@ export async function runDoubleVisitReseatedAccountOverrideTests(): Promise<void
   assert.deepEqual(creditedTo(handedOver, toReplacement), ["B-310"], "a mapping to the current holder still re-credits a stale stamp");
 
   // An account nobody mapped keeps the hr id the sync stamped.
-  const unmapped = [visit({ agentCrm: 4242, agentHrId: "AI-0023", agentName: "Mariam Younan Gaber Kends", date: "2026-10-14" })];
+  const unmapped = [visit({ agentCrm: 4242, agentHrId: "AI-0023", agentName: "Mossad Yasmina Gannatallah Karen", date: "2026-10-14" })];
   assert.deepEqual(creditedTo(unmapped, labelled), ["AI-0023"], "an unmapped account is credited as stamped");
 }

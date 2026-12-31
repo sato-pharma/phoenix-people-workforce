@@ -1,12 +1,12 @@
 // Phoenix Support — the assistant's guide mode: any question a medical rep asks about Phoenix. Pure: no I/O.
 //
 // THE OWNER'S WORDS (9 Dec 2026): train yourself on every module a medical rep has, "so the rep asks you anything:
-// either you answer him, or you help him, or you guide him, and the last thing, you make him talk to Omar Gawish".
+// either you answer him, or you help him, or you guide him, and the last thing, you make him talk to the owner".
 //
 // WHAT CLAUDE IS HANDED. Only the guide pages the owner has APPROVED (guides.ts, `liveSupportGuides`), with his
 // own edits laid over them (`renderSupportGuide`), for the pages a medical rep has in his menu
 // (`SUPPORT_REP_GUIDE_KEYS`). A page that waits for his approval is never handed over, so the assistant can say
-// nothing about a screen that he has not read first. What the pages cannot answer goes to Omar Gawish.
+// nothing about a screen that he has not read first. What the pages cannot answer goes to the owner.
 
 import type { SupportGuideFact } from "@/lib/support-bot/assistant";
 import { liveSupportGuides, renderSupportGuide, type SupportGuideApprovals } from "@/lib/support-bot/guides";
@@ -15,7 +15,7 @@ import { liveSupportGuides, renderSupportGuide, type SupportGuideApprovals } fro
  * The guide pages about a medical rep's own screens, in the order of his menu. A manager's page (approving, a
  * team's figures, recruitment) and a Head Office page (excuses, the fingerprint report) are left out on purpose:
  * a rep sent one would look for a screen he does not have. The ROI Tracker has no page: its own name and its
- * address carry a word the bot never says, so a rep asking about it is handed to Omar Gawish.
+ * address carry a word the bot never says, so a rep asking about it is handed to the owner.
  */
 export const SUPPORT_REP_GUIDE_KEYS: readonly string[] = [
   // Signing in, a new joiner's first days

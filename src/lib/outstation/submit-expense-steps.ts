@@ -6,7 +6,7 @@ import { NON_TRAVEL_AMOUNT_REQUIRED_MESSAGE, nonTravelAmountRefusal } from "@/li
  * what should he do in this step and the next").
  *
  * THE HOLE IT CLOSES. The old screen was one long page with a decorative three-pill stepper, and it
- * never said what came after the press. Osama Mohamed El-said took his arrival photo on a train trip
+ * never said what came after the press. PD-0014-said took his arrival photo on a train trip
  * to Assiut, submitted, and the form reset in silence: nothing told him a departure photo was owed
  * before he left, so the claim sat held. Every step now names what to do in it and what comes next,
  * and the screen after Submit lists what is still owed, in order.
@@ -159,7 +159,7 @@ export type AfterSubmitItem = {
  * What is still owed once the claim is in, in order — the screen after Submit. The first item not
  * done is "now"; everything after it is "next".
  *
- * The departure photo leads whenever the trip owes one: that is the step Osama did not know about.
+ * The departure photo leads whenever the trip owes one: that is the step PD-0014 did not know about.
  * A trip that moves on to another governorate captures each new place BEFORE that last photo, so the
  * line sits above it, marked "if needed" — most trips have none, and it never takes "now" (owner,
  * 2026-10-22: "what about the stops we added in expenses"; what each person owes is

@@ -1,7 +1,7 @@
 // Marketing Functions & Field Visit Feedback — every word and colour the two sheets carry.
 //
 // 🔒 HER WORDING AND HER COLOURS ARE FINAL (owner, 2026-11-10: "use her exact wording", "same colors
-// same wording"). Dr. Rasha Sabry, Group Product Manager, sent Dr. Ahmed Sharaf two sheets: the
+// same wording"). A-8, Group Product Manager, sent a Product Manager two sheets: the
 // "Monthly Maketing Functions Sheet.xlsx" and the "Marketing Feedback.doc" form. Every label below is
 // copied from those files and from her covering email, and every fill is the cell fill of her
 // workbook (theme tints resolved against its own theme). The only change is the typo
@@ -164,7 +164,7 @@ export type CallRemarkKey =
 
 /**
  * Her eleven call remarks, in her order and her words. `owner` is who acts on a gap in it, read from
- * her email's own list: selling skills are worked on "together with Dr. Salma", the pharmacy and
+ * her email's own list: selling skills are worked on "together with the Training Manager", the pharmacy and
  * feedback habits are the Sales Manager's, and the product and medical message is Marketing's (the
  * owner's 2026-11-04 rule: product and medical knowledge belong to the Product Manager).
  */

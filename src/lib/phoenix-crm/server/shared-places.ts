@@ -29,12 +29,13 @@
  *     administrator's review is the human one behind them.
  */
 
+import { invalidateMyMapSnapshotCache } from "@/lib/dashboard/invalidation";
 import { forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { afterResponse } from "@/lib/http/after-response";
 import { formatPhoenixDateTime } from "@/lib/i18n/format";
 import { noTimetableControl, type NoTimetableControl } from "@/lib/phoenix-crm/failing-timetable-rules";
 import { logError } from "@/lib/observability/log";
-import { deviceClockSkewMinutes, type ValidatedPlaceReading } from "@/lib/phoenix-crm/entry-rules";
+import { cleanText, deviceClockSkewMinutes, type ValidatedPlaceReading } from "@/lib/phoenix-crm/entry-rules";
 import { adviseOnBuilding, type PlaceCheckAdvice } from "@/lib/phoenix-crm/place-check-advice";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import { territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
@@ -52,8 +53,9 @@ import {
 } from "@/lib/phoenix-crm/server/access";
 import { callPhoenixCrm, numberOrNull, seatScoped, selectByIds, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { resolvePlaceLocation, territoryOfSeat } from "@/lib/phoenix-crm/server/place-location";
+import { photoReadingOf, refuseFakeLocation } from "@/lib/phoenix-crm/server/fake-location";
 import { refuseReadingsApart } from "@/lib/phoenix-crm/server/far-visit-safeguards";
-import { shareAcrossLinesQuietly, withdrawValidateAgainNoticeQuietly } from "@/lib/phoenix-crm/server/line-twins";
+import { followLineTwinCopiesQuietly, shareAcrossLinesQuietly, withdrawValidateAgainNoticeQuietly } from "@/lib/phoenix-crm/server/line-twins";
 import { readEveryPage } from "@/lib/phoenix-crm/server/paged-read";
 import { keepBuildingAdviceQuietly } from "@/lib/phoenix-crm/server/stored-advice";
 import { notifyPhoenixCrm } from "@/lib/phoenix-crm/server/notifications";
@@ -64,8 +66,9 @@ import { addedPagesRefusal } from "@/lib/phoenix-crm/timetable-pages-rules";
 import { tellDecisionComment } from "@/lib/phoenix-crm/server/place-notes";
 import { countTimetableRefusalsByVenue, recordRefusedReading } from "@/lib/phoenix-crm/server/refused-readings";
 import { readPlaceSignboard } from "@/lib/phoenix-crm/server/signboard-check";
+import { buildingSignNamesCustomer } from "@/lib/phoenix-crm/own-building-rules";
 import { restampVisitLocationsQuietly } from "@/lib/phoenix-crm/server/visit-locations";
-import { buildingSignboardNow, signboardDoorHolds, signboardHoldRecord, type PhoenixCrmSignboardCheck } from "@/lib/phoenix-crm/signboard-rules";
+import { buildingSignboardNow, jsonbSafe, signboardDoorHolds, signboardHoldRecord, type PhoenixCrmSignboardCheck } from "@/lib/phoenix-crm/signboard-rules";
 import {
   parseSeatedPlaceDraft,
   parseSharedPlaceDraft,
@@ -76,11 +79,13 @@ import {
   type SeatedPlaceDraft,
   type SharedPlaceKind,
   type SharedPlaceNamed,
+  APPROVED_BUILDING_BASIS,
 } from "@/lib/phoenix-crm/shared-place-rules";
 import { placePoint } from "@/lib/phoenix-crm/entry-rules";
 import { approvalLockFor } from "@/lib/phoenix-crm/server/super-admin-approval";
 import { buildingRefusalReason, VALIDATION_REASON_REQUIRED } from "@/lib/phoenix-crm/validation-feedback";
 import { entryChecksWaived } from "@/lib/phoenix-crm/test-persona-rules";
+import type { PhoenixCrmListType } from "@/lib/phoenix-crm/types";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
@@ -219,9 +224,9 @@ const SHARED_PLACE_COLUMNS =
   "schedule_photo_path, schedule_photo_captured_at, schedule_photo_by_hr_id, " +
   "created_by_hr_id, is_test";
 
-/** The building's two door readings, asked only when a rep is seating a customer in it. */
+/** The building's two door readings and what its sign was read as, asked only when a rep is seating a customer in it. */
 const SHARED_PLACE_READING_COLUMNS =
-  "photo_lat, photo_lon, photo_accuracy_meters, pin_lat, pin_lon, pin_accuracy_meters, point_source";
+  "photo_lat, photo_lon, photo_accuracy_meters, pin_lat, pin_lon, pin_accuracy_meters, point_source, signboard_check";
 
 /**
  * What the plan's refusal needs to NAME a venue: `sharedPlaceId → name and kind`.
@@ -433,6 +438,24 @@ export async function createSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
     throw validationError(draft.error);
   }
 
+  // 🔴 A FAKE LOCATION IS NEVER A BUILDING'S EITHER (owner, 25 Dec 2026, fake-location-rules.ts): every customer seated
+  // in it is measured against this one point.
+  if (!checksWaived) {
+    await refuseFakeLocation({
+      subjectKind: "place",
+      raw: record(body.sharedPlace),
+      fix: draft.value,
+      photoReading: photoReadingOf(draft.value),
+      isTest,
+      org: viewer.org,
+      seat,
+      senderHrId: viewer.hrId,
+      customerId: null,
+      customerName: draft.value.name,
+      photoPath: draft.value.photoPath,
+      deviceCapturedAt: draft.value.deviceCapturedAt,
+    });
+  }
   // 🔴 A BUILDING IS FIXED FOR EVERY CUSTOMER SEATED IN IT, so its two readings are asked the same question
   // a place's are (owner, 2026-11-11, `refuseReadingsApart`): apart, and it is nobody's door.
   if (!checksWaived) await refuseReadingsApart({ place: draft.value, seatId: seat.seatId, repHrId: viewer.hrId, customerId: null, isTest });
@@ -512,6 +535,9 @@ export type SeatingVenue = {
   scheduleExtraPhotoPaths: string[];
   /** Its readings at the door, to ask whether a rep seating here is in it. Never copied onto the seated row. */
   readings: ValidatedPlaceReading;
+  /** The photo of its sign, and what was read on it: the customer who IS this building is validated from them. */
+  doorPhotoPath: string;
+  signboardCheck: unknown;
 };
 
 /**
@@ -554,6 +580,8 @@ export async function sharedPlaceForSeating(input: {
     accuracyMeters: numberOrNull(row.accuracy_meters),
     schedulePhotoPath: text(row.schedule_photo_path),
     scheduleExtraPhotoPaths: await timetableExtraPathsOf(text(row.schedule_photo_path), input.isTest),
+    doorPhotoPath: String(row.photo_path ?? ""),
+    signboardCheck: row.signboard_check ?? null,
     readings: {
       id: String(row.id),
       lat: numberOrNull(row.lat) ?? 0,
@@ -650,6 +678,65 @@ export async function seatedPlacePayload(venue: SeatingVenue, seated: SeatedPlac
   };
 }
 
+// ── The customer who IS the building ────────────────────────────────────────────────────────────
+
+/**
+ * 🔴 THE BUILDING'S SIGN NAMES THIS CUSTOMER, SO NO TIMETABLE IS ASKED (owner, 25 Dec 2026: a hospital needs only a
+ * photo of its sign). Answers the check his own place keeps, or null when he is somebody else, a PM customer, or the
+ * sign was never read — and then the timetable is asked exactly as before.
+ *
+ * One door photo is one customer's own place (`phoenix_crm_places_photo_uidx`), so a second customer the same sign
+ * names is asked for the timetable instead of meeting a refusal about a photo he did not take. The customer already
+ * standing here is let through: the database answers that he is already in this building.
+ */
+export async function ownBuildingCheck(
+  venue: SeatingVenue,
+  subject: { name: string; listType: PhoenixCrmListType; customerId: string | null } | null,
+): Promise<PhoenixCrmSignboardCheck | null> {
+  if (!subject || !venue.doorPhotoPath) return null;
+  const check = buildingSignNamesCustomer({
+    customerName: subject.name,
+    listType: subject.listType,
+    photoBrick: text(venue.location.brick_name),
+    stored: venue.signboardCheck,
+  });
+  if (!check) return null;
+  const { data, error } = await getSupabaseAdmin()
+    .from("phoenix_crm_places")
+    .select("customer_id, status")
+    .eq("photo_path", venue.doorPhotoPath)
+    .is("shared_place_id", null)
+    .limit(1);
+  throwIfError(error);
+  const taken = ((data ?? []) as Row[])[0];
+  if (taken && !(taken.status === "active" && text(taken.customer_id) === subject.customerId)) return null;
+  return check;
+}
+
+/**
+ * The place of the customer who is the building, as `phoenix_crm_insert_place` reads it: which building, the hours
+ * and the room. Every reading, the photo and the brick are copied from the building's row by the database.
+ */
+export function ownBuildingPlacePayload(venue: SeatingVenue, seated: SeatedPlaceDraft, check: PhoenixCrmSignboardCheck): Row {
+  return {
+    own_building_id: venue.sharedPlaceId,
+    label: seated.label,
+    timings: seated.timings,
+    signboard_check: jsonbSafe(check),
+  };
+}
+
+/** Asked when a building is chosen, so the rep's screen never opens the timetable camera for a hospital. */
+export async function customerIsTheBuilding(viewer: PhoenixCrmViewer, raw: unknown): Promise<boolean> {
+  const body = record(raw);
+  const { seat, isTest } = territoryForValidation(viewer, body.seatId, readTestFlag(body.test));
+  const name = text(body.customerName);
+  if (!name || body.listType !== "AM") return false;
+  const venue = await sharedPlaceForSeating({ seatId: seat.seatId, isTest, sharedPlaceId: String(body.sharedPlaceId ?? "") });
+  const customerId = isUuid(body.customerId) ? String(body.customerId).toLowerCase() : null;
+  return (await ownBuildingCheck(venue, { name, listType: "AM", customerId })) !== null;
+}
+
 /** The draft, parsed, or null when this body is not a seating at all. */
 export function seatedDraftOf(body: Row): SeatedPlaceDraft | null {
   if (body.seated === undefined || body.seated === null) return null;
@@ -688,6 +775,8 @@ export type SharedPlaceBoardRow = SharedPlaceRow & {
   pin: SharedPlaceReading | null;
   signboard: { verdict: string; reason: string | null; signText: string | null; note: string | null } | null;
   decidedAtText: string | null;
+  /** The instant behind `decidedAtText`: what the Period filter reads a decided building by. */
+  decidedAt?: string | null;
   /** 🔴 Null for a viewer who decides nothing, with `decisionNote`: a field a browser receives counts as shown. */
   decidedByName: string | null;
   decisionNote: string | null;
@@ -851,6 +940,7 @@ export async function loadSharedPlaceBoard(viewer: PhoenixCrmViewer): Promise<{ 
         pin: readingOf(row.pin_lat, row.pin_lon, row.pin_accuracy_meters),
         signboard: signboardOf(row.signboard_check, String(row.name ?? ""), text(row.brick_name)),
         decidedAtText: text(row.decided_at) ? formatPhoenixDateTime(String(row.decided_at)) : null,
+        decidedAt: text(row.decided_at),
         decidedByName: decides && text(row.decided_by_hr_id) ? nameOf(names, text(row.decided_by_hr_id), "The administrator") : null,
         decisionNote: decides ? text(row.decision_note) : null,
         timetableExempt: text(row.timetable_exempt_at)
@@ -921,6 +1011,9 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
   // own CHECK does not hold.
   const refusalReason = decision === "reject" ? buildingRefusalReason(body.refusalReason) : null;
   if (decision === "reject" && !refusalReason) throw validationError(VALIDATION_REASON_REQUIRED);
+  // The comment as every other decision on this page takes it: trimmed, 500 characters at most, and a
+  // blank one is no comment (`cleanText`, as `decideValidationReview`).
+  const note = cleanText(body.note, 500);
 
   // 🔴 THE SUPER ADMIN IS NEVER BLOCKED (owner, 24 Nov 2026: "never block admin from appproving rejecting re
   // approving or rejecdting never ever ever never"). His Approve on a RETIRED building is its take-back.
@@ -929,7 +1022,7 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
     const { data: building, error: buildingError } = await getSupabaseAdmin().from("phoenix_crm_shared_places").select("status").eq("id", sharedPlaceId).maybeSingle();
     throwIfError(buildingError);
     if (text((building as Row | null)?.status) === "retired") {
-      const restored = await restoreSharedPlace(viewer, { sharedPlaceId, note: body.note });
+      const restored = await restoreSharedPlace(viewer, { sharedPlaceId, note });
       return { sharedPlaceId: restored.sharedPlaceId, name: restored.name, status: "active", placesRetired: 0, reopened: [] };
     }
   }
@@ -941,7 +1034,7 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
       shared_place_id: String(body.sharedPlaceId).toLowerCase(),
       actor_hr_id: viewer.hrId,
       decision,
-      note: typeof body.note === "string" ? body.note : null,
+      note,
       refusal_reason: refusalReason,
     },
   });
@@ -954,7 +1047,7 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
   // One notice per customer actually back under To validate, which is what the RPC returns.
   await tellSeatedRepsValidateAgain(viewer, result, reopened);
   // The comment written with it, on either answer (owner, 2026-11-01).
-  await tellDecisionComment(viewer, "shared_place", String(result.shared_place_id), body.note);
+  await tellDecisionComment(viewer, "shared_place", String(result.shared_place_id), note);
   // Each customer an approval validated is validated on the other two lines of his area too (owner,
   // 2026-11-12; line-twins.ts), after the reply.
   const validatedNow = Array.isArray(result.validated) ? (result.validated as Row[]).map((row) => text(row.customer_id)) : [];
@@ -963,6 +1056,7 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
   for (const customerId of validatedNow) await withdrawValidateAgainNoticeQuietly(customerId);
   if (validatedNow.length > 0) {
     await afterResponse("phoenix-crm: share venue validations across the lines", async () => {
+      if (decision === "approve") await measureBuildingsOwnHospitalQuietly(viewer, result);
       for (const customerId of validatedNow) await shareAcrossLinesQuietly(customerId);
     });
   }
@@ -971,6 +1065,21 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
   // again every visit to the customers seated in it, as a refused single place then did, and a customer
   // with a clinic of his own had every visit in the building turned "far" from that clinic. Taking the
   // rejection back (`restoreSharedPlace`) is what measures them again.
+  // 🔴 A REJECTED BUILDING'S SEATS TAKE THEIR COPIES ON THE OTHER LINES WITH THEM (23 Dec 2026, the code
+  // review). The database trigger removes each copy, exactly as for a rejected single place, but nothing
+  // here followed them, so a doctor on another line whose copy came from a seat in this building was left
+  // without a place while a twin of his was still validated. The same follow-up the two other rejections
+  // run, after the reply, and their visits keep their distances too.
+  if (decision === "reject") {
+    const rejectedBuilding = String(result.shared_place_id);
+    await afterResponse("phoenix-crm: follow a rejected building's line copies", async () => {
+      const seats = await placesOfBuilding(rejectedBuilding, "retired");
+      await followLineTwinCopiesQuietly(seats.map((seat) => String(seat.id)), viewer.config.settings, { retired: true, keepDistances: true });
+    });
+  }
+  // A rejected building takes every seat's pin off My map and an approved one puts its customers on; the
+  // landing cards read again rather than waiting out their minute, as after a single place's decision.
+  invalidateMyMapSnapshotCache("phoenix-crm-decide-shared-place");
   return {
     sharedPlaceId: String(result.shared_place_id),
     name: String(result.name),
@@ -982,6 +1091,38 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
       repHrId: text(row.rep_hr_id),
     })),
   };
+}
+
+/** A building's seats, and the hospital the building is: that place is its own, so it is found by its basis. */
+async function placesOfBuilding(sharedPlaceId: string, status: "active" | "retired"): Promise<Row[]> {
+  const columns = "id, customer_id, seat_id, is_test";
+  const [seats, own] = await Promise.all([
+    selectByIds<Row>("phoenix_crm_places", columns, "shared_place_id", [sharedPlaceId], (query) => query.eq("status", status)),
+    selectByIds<Row>("phoenix_crm_places", columns, "trusted_basis->>shared_place_id", [sharedPlaceId], (query) =>
+      query.eq("status", status).eq("trusted_basis->>kind", APPROVED_BUILDING_BASIS),
+    ),
+  ]);
+  return [...seats, ...own];
+}
+
+/**
+ * The hospital the building IS (owner, 23 Dec 2026: "Make it automatic") was validated with it and had no place
+ * until now, so its visits never measured are measured, as after any validation. 🔴 On an APPROVAL only: a rejected
+ * building measures no visit again (owner, 19 Nov 2026). A seated customer is not here: his were at his seating.
+ */
+async function measureBuildingsOwnHospitalQuietly(viewer: PhoenixCrmViewer, approved: Row): Promise<void> {
+  const validated = Array.isArray(approved.validated) ? (approved.validated as Row[]) : [];
+  for (const row of validated) {
+    if (row.own_building !== true) continue;
+    await restampVisitLocationsQuietly({
+      seatId: String(approved.seat_id),
+      isTest: approved.is_test === true,
+      customerId: String(row.customer_id),
+      actorHrId: viewer.hrId,
+      settings: viewer.config.settings,
+      scope: "unplaced",
+    });
+  }
 }
 
 /**
@@ -996,9 +1137,7 @@ export async function decideSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
  */
 async function restampSeatedCustomersQuietly(viewer: PhoenixCrmViewer, sharedPlaceId: string, seated: "active" | "retired"): Promise<void> {
   try {
-    const places = await selectByIds<Row>("phoenix_crm_places", "id, customer_id, seat_id, is_test", "shared_place_id", [sharedPlaceId], (query) =>
-      query.eq("status", seated),
-    );
+    const places = await placesOfBuilding(sharedPlaceId, seated);
     const measured = new Set<string>();
     for (const place of places) {
       const customerId = text(place.customer_id);
@@ -1091,6 +1230,12 @@ export type SharedPlaceRefusalForCustomer = {
   decidedAt: string | null;
 };
 
+/** Whether a seat was retired by its building's own rejection: both carry the one instant that rejection stamped. */
+function retiredTogether(seatRetiredAt: unknown, buildingRetiredAt: unknown): boolean {
+  const seat = Date.parse(String(seatRetiredAt ?? ""));
+  return Number.isFinite(seat) && seat === Date.parse(String(buildingRetiredAt ?? ""));
+}
+
 /**
  * For each of these customers, the refused VENUE behind his reopen — `customerId → the refusal`.
  *
@@ -1104,13 +1249,15 @@ export async function loadSharedPlaceRefusalsForCustomers(
   customerIds: ReadonlyArray<string | null | undefined>,
 ): Promise<Map<string, SharedPlaceRefusalForCustomer>> {
   const byCustomer = new Map<string, SharedPlaceRefusalForCustomer>();
-  const places = await selectByIds<Row>(
-    "phoenix_crm_places",
-    "id, customer_id, shared_place_id, created_by_hr_id, retired_at",
-    "customer_id",
-    customerIds,
-    (query) => query.eq("status", "retired").not("shared_place_id", "is", null),
-  );
+  const places = (
+    await selectByIds<Row>(
+      "phoenix_crm_places",
+      "id, customer_id, shared_place_id, trusted_basis, created_by_hr_id, retired_at",
+      "customer_id",
+      customerIds,
+      (query) => query.eq("status", "retired").or("shared_place_id.not.is.null,trusted_basis->>kind.eq.approved_building"),
+    )
+  ).map((place): Row => ({ ...place, shared_place_id: text(place.shared_place_id) ?? text(record(place.trusted_basis).shared_place_id) }));
   if (places.length === 0) return byCustomer;
   // The LATEST retired seating is the one he is waiting on, exactly as the latest refusal is.
   const latest = new Map<string, Row>();
@@ -1122,7 +1269,7 @@ export async function loadSharedPlaceRefusalsForCustomers(
   }
   const venues = await selectByIds<Row>(
     "phoenix_crm_shared_places",
-    "id, name, status, refusal_reason, decided_by_hr_id, decided_at",
+    "id, name, status, refusal_reason, decided_by_hr_id, decided_at, retired_at",
     "id",
     [...latest.values()].map((place) => text(place.shared_place_id)),
   );
@@ -1132,6 +1279,12 @@ export async function loadSharedPlaceRefusalsForCustomers(
     // A venue still active did not reopen anybody — its places are retired one by one, by a move or a
     // refusal of that seating, and those carry a review row of their own.
     if (!venue || venue.status !== "retired") continue;
+    // 🔴 ONLY A SEAT THE BUILDING'S OWN REJECTION RETIRED (23 Dec 2026, the code review). A seat rejected on
+    // its own row days before its building was rejected read the building's reason, decider and time here,
+    // and the later of the two decisions is the one the row shows. The rejection stamps one instant on the
+    // building and on every seat it retires, which is the test `phoenix_crm_restore_shared_place` makes
+    // (`retired_at`); a seat retired at any other moment has a refusal of its own.
+    if (!retiredTogether(place.retired_at, venue.retired_at)) continue;
     byCustomer.set(customerId, {
       repHrId: text(place.created_by_hr_id),
       sharedPlaceId: String(venue.id),
@@ -1181,13 +1334,15 @@ export async function restoreSharedPlace(viewer: PhoenixCrmViewer, raw: unknown)
   if (!canRestoreValidation(viewer)) throw forbiddenError("Only the Super Admin approves a validation after it was rejected.");
   const body = record(raw);
   if (!isUuid(body.sharedPlaceId)) throw validationError("Choose the polyclinic or centre to bring back.");
+  // Optional everywhere on this page since 2026-10-15 ("admin comment is optional"); trimmed and held to
+  // 500 characters like every other decision's comment (`cleanText`).
+  const note = cleanText(body.note, 500);
 
   const result = await callPhoenixCrm<Row>("phoenix_crm_restore_shared_place", {
     p: {
       shared_place_id: String(body.sharedPlaceId).toLowerCase(),
       actor_hr_id: viewer.hrId,
-      // Optional everywhere on this page since 2026-10-15 ("admin comment is optional").
-      note: typeof body.note === "string" ? body.note : null,
+      note,
     },
   });
 
@@ -1197,7 +1352,7 @@ export async function restoreSharedPlace(viewer: PhoenixCrmViewer, raw: unknown)
       customerName: String(row.customer_name ?? "This customer"),
     }));
 
-  await tellDecisionComment(viewer, "shared_place", String(result.shared_place_id), body.note);
+  await tellDecisionComment(viewer, "shared_place", String(result.shared_place_id), note);
 
   // Phoenix CRM validation audit, 14 Nov 2026: bringing a building back did none of the three things
   // taking back ONE rejected place does (`restoreValidation`), so a restored building left its
@@ -1214,6 +1369,8 @@ export async function restoreSharedPlace(viewer: PhoenixCrmViewer, raw: unknown)
     await restampSeatedCustomersQuietly(viewer, String(result.shared_place_id), "active");
     for (const person of validated) await shareAcrossLinesQuietly(person.customerId);
   });
+  // The seats that came back are on My map again; its landing cards read again.
+  invalidateMyMapSnapshotCache("phoenix-crm-restore-shared-place");
 
   return {
     sharedPlaceId: String(result.shared_place_id),
@@ -1222,4 +1379,31 @@ export async function restoreSharedPlace(viewer: PhoenixCrmViewer, raw: unknown)
     validated,
     stillWaiting: people(result.still_waiting),
   };
+}
+
+/**
+ * The follow-ups of a building's return when ANOTHER function brought it back: "Approve it after all" on
+ * one seated customer, whose database function returns the building in the transaction that approves his
+ * place (`restoreValidation`, 23 Dec 2026). The same three `restoreSharedPlace` runs above: the bell that
+ * asked for a new photo goes for each customer back in use, every visit to a customer whose seat came back
+ * is measured again, and each customer in use is validated on the other lines of his area.
+ *
+ * Who is back in use is read from the building's own seats, because that function's answer names only the
+ * customer he pressed. A customer seated there who was in use all along is asked again too: withdrawing a
+ * bell he does not have and sharing a validation already shared change nothing. Never throws: the
+ * decision it follows is already committed.
+ */
+export async function followRestoredSharedPlaceQuietly(viewer: PhoenixCrmViewer, sharedPlaceId: string): Promise<void> {
+  try {
+    const seats = await placesOfBuilding(sharedPlaceId, "active");
+    const seated = await selectByIds<Row>("phoenix_crm_customers", "id, status", "id", [...new Set(seats.map((seat) => text(seat.customer_id)))]);
+    const inUse = seated.filter((customer) => customer.status === "active").map((customer) => String(customer.id));
+    for (const customerId of inUse) await withdrawValidateAgainNoticeQuietly(customerId);
+    await afterResponse("phoenix-crm: follow a restored venue's customers", async () => {
+      await restampSeatedCustomersQuietly(viewer, sharedPlaceId, "active");
+      for (const customerId of inUse) await shareAcrossLinesQuietly(customerId);
+    });
+  } catch (error) {
+    logError("Phoenix CRM restored venue not followed", { error, labels: { event: "phoenix_crm_shared_place_restore_follow_failed" } });
+  }
 }

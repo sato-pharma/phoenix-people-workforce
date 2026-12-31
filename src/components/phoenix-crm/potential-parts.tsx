@@ -55,7 +55,7 @@ export function ProductFigures({ className, none, potential }: { className?: str
   if (products.length === 0) return <span className={cn("font-semibold text-slate-500", className)}>{none}</span>;
   return (
     <span className={cn("@container block min-w-0", className)}>
-      <span className="grid grid-cols-1 gap-x-5 gap-y-0.5 @[15rem]:grid-cols-2">
+      <span className="grid grid-cols-1 gap-x-5 gap-y-0.5 @[18rem]:grid-cols-2">
         {products.map(([family, rx]) => (
           <span className="flex min-w-0 items-baseline justify-between gap-2 font-semibold text-slate-600" key={family}>
             <span className="min-w-0 break-words">{family}</span>
@@ -273,7 +273,7 @@ export function RowName({ name, notes, onOpen, open }: { name: string; notes: Re
     <>
       <button className="group flex w-full min-w-0 items-start gap-1 text-left font-black text-slate-950 hover:text-orange-700" onClick={onOpen} title={open} type="button">
         <span className="min-w-0 break-words">{name}</span>
-        <ChevronRight aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-slate-400 group-hover:text-orange-600" />
+        <ChevronRight aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-slate-400 max-lg:hidden group-hover:text-orange-600" />
       </button>
       {notes.map((note) => (
         <span className="mt-0.5 block text-xs font-semibold text-slate-500" key={note}>

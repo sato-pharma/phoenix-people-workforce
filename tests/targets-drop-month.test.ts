@@ -26,10 +26,12 @@ export function runTargetsDropMonthTests() {
   );
 
   // ── A published or locked closing is never touched ──
-  assert.match(lib, /isClosingPublished\(/);
-  assert.match(lib, /isClosingLocked\(/);
+  // The strict read, never isClosingPublished / isClosingLocked: those answer "no" when they cannot read
+  // (tests/monthly-closing-review-fixes.test.ts runs the drop with each table unreadable).
+  assert.match(lib, /loadClosedTargetMonths\(\)/);
+  assert.doesNotMatch(lib, /isClosingPublished|isClosingLocked/);
   assert.ok(
-    lib.indexOf("isClosingPublished(") < lib.indexOf('rpc("phx_drop_monthly_targets"'),
+    lib.indexOf("loadClosedTargetMonths()") < lib.indexOf('rpc("phx_drop_monthly_targets"'),
     "the closing guard must run BEFORE the RPC",
   );
 
@@ -37,7 +39,7 @@ export function runTargetsDropMonthTests() {
   assert.match(page, /canDrop=\{canEdit && access\.role === "Super Admin"\}/);
   assert.match(ui, /props\.canDrop === true/, "canDrop must be opt-in, never defaulted on");
   assert.match(ui, /canDrop \? \(/, "the button must sit behind canDrop");
-  assert.match(ui, /window\.confirm\(\s*`Drop ALL \$\{lineLabel\} targets for/, "the drop must ask first, naming line and month");
+  assert.match(ui, /await askConfirm\(\s*`Drop ALL \$\{lineLabel\} targets for/, "the drop must ask first, naming line and month");
   assert.match(ui, /"\/api\/sales\/targets\/drop"/);
 
   // ── The SQL archives before deleting, and is service-role only ──

@@ -106,6 +106,7 @@ import {
   weekStartFor,
   weekdayName,
 } from "@/lib/recruitment/interview-calendar-week";
+import { interviewsShowingFeedback } from "@/lib/recruitment/interview-feedback";
 import { cn } from "@/lib/utils";
 
 import { calendarApi, reasonText, type CalendarApi } from "./calendar-api";
@@ -120,10 +121,12 @@ import { InterviewRequestPanels } from "./requests-inbox";
 import { ScheduleInterviewDialog } from "./schedule-interview-dialog";
 import { SessionDialog } from "./session-dialog";
 import { InvitationPanel } from "./invitation-panel";
+import { FeedbackButton, FeedbackDialog } from "./feedback-dialog";
 import { InterviewExtrasPanel } from "./interview-extras-panel";
 import { ScorecardPanel } from "./scorecard-panel";
 import { ZoomAutoOpen } from "./zoom-auto-open";
 import { ZoomMeetingPanels, type MeetingTarget } from "./zoom-panels";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { phxButtonAccentClassName, phxButtonDangerDenseClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 
 type CalendarFile = { id: string; kind: string; fileName: string; mimeType: string | null; createdAt: string };
@@ -281,6 +284,10 @@ export function InterviewCalendarView({
   const days = useMemo(() => weekDays(weekStart), [weekStart]);
   const thisWeek = weekStartFor(todayKey);
   const loading = loadedWeek !== weekStart;
+  // The feedback window opened from a candidate's own button on the calendar, without opening the CV.
+  const [feedbackId, setFeedbackId] = useState<string | null>(null);
+  const feedbackOn = useMemo(() => interviewsShowingFeedback(bookings), [bookings]);
+  const feedbackBooking = feedbackId ? (bookings.find((booking) => booking.id === feedbackId) ?? null) : null;
   const openBooking = openId
     ? (bookings.find((booking) => booking.id === openId) ?? (fetchedOpen && fetchedOpen.id === openId ? fetchedOpen : null))
     : null;
@@ -803,7 +810,12 @@ export function InterviewCalendarView({
                             />
                           ))}
                           {here.bookings.map((booking) => (
-                            <BookingChip booking={booking} key={booking.id} onOpen={() => openInterview(booking.id)} />
+                            <div className="flex flex-col" key={booking.id}>
+                              <BookingChip booking={booking} onOpen={() => openInterview(booking.id)} />
+                              {feedbackOn.has(booking.id) ? (
+                                <FeedbackButton booking={booking} className="pointer-events-auto w-full" onOpen={() => setFeedbackId(booking.id)} />
+                              ) : null}
+                            </div>
                           ))}
                           {here.continuing.map((booking) => (
                             <button
@@ -943,6 +955,11 @@ export function InterviewCalendarView({
                             </span>
                           </span>
                         </button>
+                        {feedbackOn.has(item.booking.id) ? (
+                          <div className="px-3 pb-2.5 pl-[6.25rem]">
+                            <FeedbackButton booking={item.booking} className="min-h-[44px] items-center px-3 text-[12px]" onOpen={() => setFeedbackId(item.booking.id)} />
+                          </div>
+                        ) : null}
                       </li>
                     ),
                   )}
@@ -987,6 +1004,16 @@ export function InterviewCalendarView({
           onRemoved={removeBooking}
           role={role}
           zoomConnected={zoomConnected}
+        />
+      ) : null}
+
+      {feedbackBooking ? (
+        <FeedbackDialog
+          api={api}
+          booking={feedbackBooking}
+          key={`feedback-${feedbackBooking.id}`}
+          onChanged={replaceBooking}
+          onClose={() => setFeedbackId(null)}
         />
       ) : null}
 
@@ -1359,6 +1386,7 @@ function InterviewPanel({
   const [editing, setEditing] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [busy, setBusy] = useState<"cancel" | "zoom" | "note" | "outcome" | null>(null);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [outcomeNote, setOutcomeNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -1473,8 +1501,8 @@ function InterviewPanel({
         <dd>
           <span className="font-semibold">{PLATFORM_LABEL[booking.platform]}</span>
           {booking.zoomJoinUrl ? (
-            <a className="mt-0.5 block break-all text-[12px] font-semibold text-sky-700 underline" href={booking.zoomJoinUrl} rel="noreferrer" target="_blank">
-              {booking.zoomJoinUrl}
+            <a className="mt-0.5 block [overflow-wrap:anywhere] text-[12px] font-semibold text-sky-700 underline" href={booking.zoomJoinUrl} rel="noreferrer" target="_blank">
+              <BreakableCode value={booking.zoomJoinUrl} />
             </a>
           ) : null}
           {zoomLine && booking.zoomStatus !== "created" ? <span className="mt-0.5 block text-[12px] text-amber-800">{zoomLine}</span> : null}
@@ -1535,7 +1563,7 @@ function InterviewPanel({
             <dt className="pt-0.5 text-slate-400">
               <Mail aria-label="E-mail" className="h-4 w-4" />
             </dt>
-            <dd className="break-all">{booking.externalEmail}</dd>
+            <dd className="min-w-0 break-words"><BreakableCode value={booking.externalEmail} /></dd>
           </>
         ) : null}
       </dl>
@@ -1604,7 +1632,7 @@ function InterviewPanel({
               <p className="mt-1.5 text-[11px] text-slate-500">
                 {booking.external
                   ? "Marks this interview only."
-                  : "Shortlisted, Back-up, Rejected and Prioritized also move the candidate in Recruitment. Nothing is sent to them."}
+                  : "Selected is the one to send the offer to and hire. Every choice after Attended also moves the candidate in Recruitment, where Not Selected reads Rejected. Nothing is sent to them."}
                 {" "}Press a chosen one again to step back.
               </p>
             </>
@@ -1613,6 +1641,7 @@ function InterviewPanel({
           ) : null}
           {booking.outcome && booking.outcomeSetByName ? <p className="mt-1 text-[11px] text-slate-500">Recorded by {booking.outcomeSetByName}</p> : null}
           {outcomeNote ? <p className="mt-1 text-[12px] text-slate-700">{outcomeNote}</p> : null}
+          <FeedbackButton booking={booking} className="mt-2 min-h-[44px] items-center px-3 text-[12px] lg:min-h-0 lg:py-1.5" onOpen={() => setFeedbackOpen(true)} />
         </section>
       ) : null}
 
@@ -1736,6 +1765,8 @@ function InterviewPanel({
           onSaved={onChanged}
         />
       ) : null}
+
+      {feedbackOpen ? <FeedbackDialog api={api} booking={booking} onChanged={onChanged} onClose={() => setFeedbackOpen(false)} /> : null}
 
       {moving ? (
         <ScheduleInterviewDialog

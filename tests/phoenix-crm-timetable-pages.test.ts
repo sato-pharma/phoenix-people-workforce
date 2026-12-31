@@ -97,6 +97,14 @@ export async function runPhoenixCrmTimetablePagesTests(): Promise<void> {
     "match",
     "a live photo naming him validates beside a screen photo; the screen photo never validates by itself",
   );
+  // A handwritten page naming him waits for the administrator, unless a printed photo names him too (owner, 27 Dec 2026).
+  const byHand = judged(doctor, board(["أحمد محمود السيد"], { handwritten: true }));
+  assert.equal(byHand.reason, "schedule_handwritten");
+  assert.equal(bestTimetablePageCheck([byHand, judged(doctor, page2)])?.verdict, "match", "a printed photo that names him validates him");
+  for (const beside of [onlyFirst, lost, unreadable, screen]) {
+    const held = scheduleDoorAction(bestTimetablePageCheck([beside, byHand]) as PhoenixCrmScheduleCheck, 0);
+    assert.ok(held.kind === "hold" && held.heldBecause === "timetable_handwritten", `🔴 beside ${beside.reason} the handwritten page still waits, never saved as validated`);
+  }
   assert.equal(scheduleDoorAction(bestTimetablePageCheck([wall, wall]) as PhoenixCrmScheduleCheck, 0).kind, "retake", "no timetable on any photo is still refused");
 
   // 4 ─ The extra photos the phone sends.
@@ -187,4 +195,23 @@ export async function runPhoenixCrmTimetablePagesTests(): Promise<void> {
   assert.ok(migration.includes("raise exception 'phoenix_crm:timetable_changed'"), "photos are added only to the board on file at that moment");
   assert.ok(migration.includes("coalesce(max(tp.page_number), 1)"), "numbered after the pages already there");
   assert.ok(migration.includes("revoke execute on function public.phoenix_crm_append_timetable_pages(jsonb) from public, anon, authenticated;"), "never callable from the browser");
+
+  // 8 ─ 🔴 A PHOTO ADDED TO THE BOARD ON FILE IS A TRY (26 Dec 2026). A building with no timetable had one doctor's
+  // paper on file; the next doctor's paper, added to it, was refused seven times in six minutes, each refusal
+  // unfiled, so the owner's "3 tries then held to confirmation by admin" never came.
+  const paper = bestTimetablePageCheck([wall, wall]) as PhoenixCrmScheduleCheck;
+  assert.deepEqual([0, 1, 2].map((tries) => scheduleDoorAction(paper, tries).kind), ["retake", "retake", "hold"], "counted, his third photo of the paper is saved and held");
+  const scanner = list.slice(list.indexOf("async function scanSeatedTimetable("), list.indexOf("export type ValidateResult"));
+  assert.ok(scanner.includes("const addsPhotos = append && newPaths.length > 0;"));
+  assert.ok(scanner.includes("const tookPhoto = !seatedPhoto.reused || addsPhotos;"), "🔴 an added photo is his own photograph");
+  assert.ok(
+    scanner.includes('if (!addsPhotos || wholeTimetable.verdict === "match") throw validationError(extraPageRefusal('),
+    "🔴 an added photo that shows no timetable is not refused here unfiled; only beside a fresh board, or where another photo names him",
+  );
+  assert.equal(scanner.split("throw validationError(extraPageRefusal(").length - 1, 1, "and by no second unfiled refusal");
+  assert.ok(scanner.includes("judgeTimetableBoards([boards[refusedPhoto]], subject.name)"), "the refused photo answers for itself, never the clear board on file beside it");
+  assert.ok(
+    scanner.includes("photoPath: addsPhotos ? newPaths[refusedPhoto === null ? 0 : refusedPhoto - firstNew] : seatedPhoto.path,"),
+    "🔴 the added photo is what is filed: the board on file's path would count every try as one and the same photo",
+  );
 }

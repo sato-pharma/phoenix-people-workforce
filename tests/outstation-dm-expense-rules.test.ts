@@ -412,7 +412,7 @@ function capByDirection() {
 }
 
 function roughConfirmation() {
-  // Sahar Al-Jallad's phone, 8 Dec 2026: the same point at 12:09, 12:12 and 19:11, accuracy 2000 m exactly.
+  // PD-0028's phone, 8 Dec 2026: the same point at 12:09, 12:12 and 19:11, accuracy 2000 m exactly.
   const [gridLat, gridLon] = [31.207207207207208, 31.346707943179386];
   // A precise reading from the same town, the same day.
   const [realLat, realLon] = [31.2175323, 31.3532657];
@@ -478,6 +478,20 @@ function roughConfirmation() {
   const server = fs.readFileSync("src/lib/outstation/dm-work-allowance-server.ts", "utf8");
   assert.match(server, /const reason = roughConfirmReason\(lat, lon\);\s+throw new DmVisitConfirmationError\(roughConfirmMessage\(reason, accuracy\), reason\);/);
   assert.ok(!server.includes("Step outside or wait a moment"), "the sentence nobody could act on is gone");
+
+  // The notice to confirm a double visit reads the manager's title first. A failed read used to drop
+  // its error, read as "not a District Manager" and return in silence: no notice, no log line, and
+  // an unconfirmed first or last double visit pays that day no allowance.
+  const noticeStart = server.indexOf("export async function notifyDmDoubleVisitToConfirm");
+  assert.ok(noticeStart > -1, "notifyDmDoubleVisitToConfirm not found — has it been renamed?");
+  const notice = server.slice(noticeStart, server.indexOf("\n}\n", noticeStart));
+  assert.match(
+    notice,
+    /const \{ data, error \} = await getSupabaseAdmin\(\)\s*\.from\("employees"\)[\s\S]{0,400}?if \(error\) throw new Error\(/,
+    "a failed title read is thrown to the catch that logs it, never read as a role answer",
+  );
+  assert.match(notice, /await getResidenceLocationForEmployee\(manager\);/, "a failed home read is thrown too, never read as 'he is at home'");
+  assert.match(notice, /event: "outstation_dm_double_visit_notice_failed"/, "and that catch logs it under its own event");
   assert.match(fs.readFileSync("app/api/outstation/dm-visit-confirmations/route.ts", "utf8"), /message: error\.message, reason: error\.reason/);
   const card = fs.readFileSync("src/components/outstation/dm-visit-confirm-card.tsx", "utf8");
   assert.match(card, /isRoughConfirmReason\(payload\?\.reason\)/);

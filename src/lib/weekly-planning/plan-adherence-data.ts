@@ -87,7 +87,7 @@ function toPlanItem(row: PlanItemRow): PlanItemForAdherence {
 /**
  * The employee roster's own spelling of a name, for the people the CRM mentions.
  *
- * The CRM's `agent_name` is a login handle dressed up — "Adel.Srour ( Down-town / C )" — and the
+ * The CRM's `agent_name` is a login handle dressed up — "CN-0006 ( Down-town / C )" — and the
  * owner's standing rule is that a screen shows a person's real name, never a code or a handle. So
  * the roster is asked first and the CRM name is only the fallback for somebody the roster does not
  * have. This is the same correction the Doctor Coverage board needed (#2480).

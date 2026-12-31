@@ -10,6 +10,7 @@ import {
   type SalesTruthReport,
   describeSurfaceResult,
 } from "@/lib/sales/sales-truth-reconciliation";
+import { periodProseLabel, periodShortLabel } from "@/lib/sales/periods";
 
 // ONE AREA, ONE NUMBER. The owner's verdict screen for "no report may ever disagree with another".
 //
@@ -148,10 +149,10 @@ export function SalesTruthCheckReport({
             <AdminInsightChip tone={report.ok ? "emerald" : "orange"}>
               {report.period
                 ? report.ok
-                  ? `${report.period}: every report agrees with Monthly Closing`
+                  ? `${periodProseLabel(report.period)}: every report agrees with Monthly Closing`
                   : failing.length === 1
-                    ? `${report.period}: 1 report disagrees with Monthly Closing`
-                    : `${report.period}: ${failing.length} reports disagree with Monthly Closing`
+                    ? `${periodProseLabel(report.period)}: 1 report disagrees with Monthly Closing`
+                    : `${periodProseLabel(report.period)}: ${failing.length} reports disagree with Monthly Closing`
                 : "No published closing to check"}
             </AdminInsightChip>
           </>
@@ -175,7 +176,7 @@ export function SalesTruthCheckReport({
               href={`/sales/truth-check?period=${period}`}
               key={period}
             >
-              {period}
+              {periodShortLabel(period)}
             </Link>
           ))}
           <span className="w-full text-xs text-slate-500">

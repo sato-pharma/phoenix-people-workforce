@@ -50,7 +50,7 @@ function row(overrides: Partial<TerritoryException> = {}): TerritoryException {
 }
 
 function manager(seatIds: string[], hrId = "B-200"): DigestRecipient {
-  return { hrId, name: "Amgad Ibrahim", seatIds };
+  return { hrId, name: "Asmaa Ismaiel", seatIds };
 }
 
 export function runPhoenixCrmDailyDigestTests(): void {

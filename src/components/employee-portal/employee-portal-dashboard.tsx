@@ -46,6 +46,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { EmptyPicture } from "@/components/ui/empty-picture";
 import { PremiumTooltip } from "@/components/ui/premium-tooltip";
 import { CountUpNumber } from "@/components/ui/count-up";
 import { cardHoverClass } from "@/components/ui/motion";
@@ -54,6 +55,7 @@ import {
 } from "@/components/employee-portal/dashboard/payroll-payslips-section";
 import { PortalEmptyState } from "@/components/employee-portal/portal-primitives";
 import { SalesPerformanceSection } from "@/components/employee-portal/dashboard/sales-performance-section";
+import { FinishedSemesterHeading, OwnMonthsNote, RunningSemesterCard } from "@/components/employee-portal/incentive-semesters";
 import { PediaIncentivePolicyExamplesCard } from "@/components/employee-portal/pedia-incentive-policy-examples";
 import { formatDateOnly } from "@/lib/date-only";
 import { PEDIA_SATO_HALF_MIN_TOTAL_PERCENT, calculatePediaSplitIncentive } from "@/lib/incentives/pedia-split";
@@ -69,6 +71,7 @@ import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { chartLegendLabel } from "@/components/ui/chart-legend-label";
 
 
 export { PayrollPayslipsSection } from "@/components/employee-portal/dashboard/payroll-payslips-section";
@@ -494,7 +497,7 @@ class ChartErrorBoundary extends Component<
         <div className="flex h-full min-h-[160px] flex-col items-center justify-center rounded border border-dashed border-slate-200 bg-slate-50/60 px-4 text-center">
           <Activity className="mb-2 h-6 w-6 text-slate-300" />
           <p className="text-sm font-medium text-slate-500">Chart unavailable</p>
-          <p className="mt-1 text-xs text-slate-400">Unable to render this visualization</p>
+          <p className="mt-1 text-xs text-slate-500">Unable to render this visualization</p>
         </div>
       );
     }
@@ -511,8 +514,9 @@ export function EmptyStateCard({
 }) {
   return (
     <Card className="rounded border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/50 p-10 text-center shadow-[0_12px_34px_rgba(15,23,42,0.05)]">
-      <p className="mt-4 text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">{title}</p>
-      <p className="mt-2 text-sm text-slate-600">{message}</p>
+      <EmptyPicture message={message} title={title} />
+      <p className="mt-4 text-balance text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">{title}</p>
+      <p className="mt-2 text-balance text-sm text-slate-600">{message}</p>
     </Card>
   );
 }
@@ -705,17 +709,17 @@ export function PersonalOverviewHero({ data }: { data: MedicalRepPortalData }) {
           {employee.fullName} <span className="text-slate-500">/</span> {employee.roleLabel}
         </p>
         <p className="mt-1 text-sm text-slate-600">
-          {employee.line ?? "Unassigned Line"} Line <span className="text-slate-400">/</span>{" "}
-          {employee.territory ?? "Unassigned Territory"} Territory <span className="text-slate-400">/</span>{" "}
+          {employee.line ?? "Unassigned Line"} Line <span className="text-slate-500">/</span>{" "}
+          {employee.territory ?? "Unassigned Territory"} Territory <span className="text-slate-500">/</span>{" "}
           Reports to {employee.manager ?? "Unassigned Manager"}
         </p>
         <p className="mt-1 text-sm text-slate-600">
-          HR ID: {displayHrId} <span className="text-slate-400">/</span>{" "}
+          HR ID: {displayHrId} <span className="text-slate-500">/</span>{" "}
           <span className="inline-flex items-center gap-1">
             {employee.status}
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
           </span>{" "}
-          <span className="text-slate-400">/</span> Hired {hiredLabel}
+          <span className="text-slate-500">/</span> Hired {hiredLabel}
         </p>
       </div>
       <div className="grid gap-6 xl:grid-cols-[0.82fr_1.38fr_0.85fr]">
@@ -1035,7 +1039,7 @@ function IncentiveSimulatorCard({
   const salaryReference = calculateIncentive2026({
     achievementPercent: 100,
     basicSalary: data.payroll.basicSalary,
-    baseSalary: data.payroll.baseSalary,
+    baseSalary: data.payroll.incentiveBaseSalary ?? data.payroll.baseSalary,
     extraCostOfLiving: data.payroll.extraCostOfLiving,
     fuelAllowance: data.payroll.fuelAllowance,
     grossSalary: data.payroll.grossSalary,
@@ -1049,7 +1053,7 @@ function IncentiveSimulatorCard({
 
   const calc = calculateIncentive2026({
     basicSalary: calculatedBasicSalary,
-    baseSalary: data.payroll.baseSalary,
+    baseSalary: data.payroll.incentiveBaseSalary ?? data.payroll.baseSalary,
     extraCostOfLiving: data.payroll.extraCostOfLiving,
     fuelAllowance: data.payroll.fuelAllowance,
     netSalary: simNetSalary,
@@ -1078,7 +1082,7 @@ function IncentiveSimulatorCard({
         {/* Slider */}
         <div>
           <div className="flex items-center justify-between">
-            <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-400">Achievement %</p>
+            <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-500">Achievement %</p>
             <span className="rounded border border-orange-200 bg-orange-50 px-2 py-0.5 text-phx-xs font-black text-orange-700">{simAchievement.toFixed(0)}%</span>
           </div>
           <input
@@ -1189,7 +1193,7 @@ function IncentivePayoutCurveChart({
           <span className="h-1.5 w-1.5 rounded-sm bg-orange-500" />
           <h3 className="text-phx-lg font-bold tracking-tight text-slate-900">Performance Payout Curve</h3>
         </div>
-        <span className="text-phx-sm font-medium text-slate-400">{subtitle ?? "Achievement vs Payout %"}</span>
+        <span className="text-phx-sm font-medium text-slate-500">{subtitle ?? "Achievement vs Payout %"}</span>
       </div>
       <div className="p-5">
         <ChartErrorBoundary>
@@ -1209,19 +1213,19 @@ function IncentivePayoutCurveChart({
                   domain={[0, 150]}
                   ticks={[0, 30, 60, 90, 120, 150]}
                   allowDecimals={false}
-                  tick={{ fontSize: 10, fontWeight: 600, fill: "#94a3b8" }}
+                  tick={{ fontSize: 10, fontWeight: 600, fill: "#64748B" }}
                   tickLine={false}
                   axisLine={{ stroke: "#e2e8f0" }}
                   tickFormatter={(v: number) => `${v}%`}
                 />
                 <YAxis
-                  tick={{ fontSize: 10, fontWeight: 600, fill: "#94a3b8" }}
+                  tick={{ fontSize: 10, fontWeight: 600, fill: "#64748B" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(v: number) => `${v}%`}
                   width={48}
                 />
-                <ReferenceLine x={90} stroke="#dc2626" strokeDasharray="6 3" strokeOpacity={0.4} label={{ value: "90%", position: "top", fill: "#dc2626", fontSize: 9, fontWeight: 700 }} />
+                <ReferenceLine x={90} stroke="#dc2626" strokeDasharray="6 3" strokeOpacity={0.4} label={{ value: "90%", position: "top", fill: "#dc2626", fontSize: 10, fontWeight: 700 }} />
                 {resolvedMarkers.map((marker) => (
                   <ReferenceLine
                     key={marker.label}
@@ -1230,7 +1234,7 @@ function IncentivePayoutCurveChart({
                     strokeWidth={2}
                     strokeDasharray="4 2"
                     strokeOpacity={0.7}
-                    label={{ value: marker.label, position: marker.labelPosition, fill: marker.color, fontSize: 9, fontWeight: 700 }}
+                    label={{ value: marker.label, position: marker.labelPosition, fill: marker.color, fontSize: 10, fontWeight: 700 }}
                   />
                 ))}
                 <Tooltip
@@ -1331,26 +1335,26 @@ function IncentiveSchemeDescriptionCard() {
 
       {/* Key formula */}
       <div className="mb-4 rounded border border-slate-100 bg-slate-50/60 px-3 py-2.5">
-        <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-400">Semester Target</p>
+        <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-500">Semester Target</p>
         <p className="mt-1 text-sm font-bold text-slate-800">Basic Salary x 2 months</p>
-        <p className="mt-0.5 text-phx-xs text-slate-500">2 payouts per year - paid each semester</p>
+        <p className="mt-0.5 text-phx-xs text-slate-500">2 payouts a year, one each semester</p>
       </div>
 
       {/* Tiered bands */}
       <div className="space-y-1">
         {/* Header */}
-        <div className="grid grid-cols-[1fr_80px_1fr] gap-2 px-3 pb-1">
-          <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Achievement</p>
-          <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Payout</p>
-          <p className="text-right text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Rate</p>
+        <div className="grid grid-cols-[1fr_80px_1fr] sm:grid-cols-[1fr_104px_1fr] gap-2 px-3 pb-1">
+          <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Achievement</p>
+          <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Payout</p>
+          <p className="text-right text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Rate</p>
         </div>
         {tiers.map((tier) => (
           <div
             key={tier.range}
-            className={`grid grid-cols-[1fr_80px_1fr] items-center gap-2 rounded border border-slate-100 border-l-[3px] px-3 py-2 ${tier.accent}`}
+            className={`grid grid-cols-[1fr_80px_1fr] sm:grid-cols-[1fr_104px_1fr] items-center gap-2 rounded border border-slate-100 border-l-[3px] px-3 py-2 ${tier.accent}`}
           >
             <p className="text-phx-sm font-bold text-slate-700">{tier.range}</p>
-            <span className={`inline-flex w-fit rounded border px-2 py-0.5 text-phx-sm font-bold ${tier.badge}`}>
+            <span className={`inline-flex w-fit rounded border px-2 py-0.5 text-phx-sm font-bold sm:whitespace-nowrap ${tier.badge}`}>
               {tier.payout}
             </span>
             <p className="text-right text-phx-xs font-medium text-slate-500">{tier.rate}</p>
@@ -1358,7 +1362,7 @@ function IncentiveSchemeDescriptionCard() {
         ))}
       </div>
 
-      <p className="mt-3 text-phx-sm font-medium text-slate-400">
+      <p className="mt-3 text-phx-sm font-medium text-slate-500">
         Achievement capped at 150%. Maximum payout: 220%.
       </p>
     </Card>
@@ -1426,7 +1430,7 @@ function PediaSplitIncentiveCard({
       </div>
 
       <div className="mb-4 rounded border border-slate-100 bg-slate-50/60 px-3 py-2.5">
-        <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-400">How it is paid</p>
+        <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-500">How it is paid</p>
         <p className="mt-1 text-sm font-bold text-slate-800">Two halves, scored separately</p>
         <p className="mt-0.5 text-phx-xs leading-relaxed text-slate-500">
           One month of basic salary is paid on your Sato achievement and one month on your total
@@ -1437,11 +1441,11 @@ function PediaSplitIncentiveCard({
 
       <div className="space-y-1">
         <div className="grid grid-cols-[1fr_auto] gap-2 px-3 pb-1 sm:grid-cols-[1fr_96px_auto]">
-          <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Half</p>
-          <p className="hidden text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400 sm:block">
+          <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Half</p>
+          <p className="hidden text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500 sm:block">
             Achievement
           </p>
-          <p className="text-right text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Payout</p>
+          <p className="text-right text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Payout</p>
         </div>
         {halves.map((half) => (
           <div
@@ -1471,7 +1475,7 @@ function PediaSplitIncentiveCard({
         <p className="font-mono text-phx-lg font-black tabular-nums text-slate-900">{money(split.payoutAmount)}</p>
       </div>
 
-      <p className="mt-3 text-phx-sm font-medium leading-relaxed text-slate-400">
+      <p className="mt-3 text-phx-sm font-medium leading-relaxed text-slate-500">
         Lacto Advanced 1 and Lacto Advanced 2 are not scored on their own — they count toward your
         total achievement.
       </p>
@@ -1505,7 +1509,7 @@ function PediaSplitIncentiveCard({
 function incentiveSalaryBasis(data: MedicalRepPortalData) {
   return {
     basicSalary: data.payroll.basicSalary,
-    baseSalary: data.payroll.baseSalary,
+    baseSalary: data.payroll.incentiveBaseSalary ?? data.payroll.baseSalary,
     extraCostOfLiving: data.payroll.extraCostOfLiving,
     fuelAllowance: data.payroll.fuelAllowance,
     grossSalary: data.payroll.grossSalary,
@@ -1680,7 +1684,7 @@ function PediaIncentiveSimulatorCard({
         <div className="grid grid-cols-2 gap-3">
           {halves.map((half) => (
             <div className={`min-w-0 rounded border p-3 ${half.panel}`} key={half.key}>
-              <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">{half.title}</p>
+              <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">{half.title}</p>
               <p className={`mt-1 text-phx-lg font-black tabular-nums ${half.accentText}`}>
                 {half.rate.toFixed(1)}%
               </p>
@@ -1743,7 +1747,7 @@ function PediaIncentivePolicyCard() {
       </div>
 
       <div className="mb-4 rounded border border-slate-100 bg-slate-50/60 px-3 py-2.5">
-        <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-400">Semester Target</p>
+        <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-500">Semester Target</p>
         <p className="mt-1 text-sm font-bold text-slate-800">Basic Salary x 2 months</p>
         <p className="mt-0.5 text-phx-xs leading-relaxed text-slate-500">
           Paid as two halves of one month each - one scored on Sato, one on your total. The bands
@@ -1753,18 +1757,18 @@ function PediaIncentivePolicyCard() {
       </div>
 
       <div className="space-y-1">
-        <div className="grid grid-cols-[1fr_80px_1fr] gap-2 px-3 pb-1">
-          <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Achievement</p>
-          <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Payout</p>
-          <p className="text-right text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Rate</p>
+        <div className="grid grid-cols-[1fr_80px_1fr] sm:grid-cols-[1fr_104px_1fr] gap-2 px-3 pb-1">
+          <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Achievement</p>
+          <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Payout</p>
+          <p className="text-right text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Rate</p>
         </div>
         {tiers.map((tier) => (
           <div
-            className={`grid grid-cols-[1fr_80px_1fr] items-center gap-2 rounded border border-slate-100 border-l-[3px] px-3 py-2 ${tier.accent}`}
+            className={`grid grid-cols-[1fr_80px_1fr] sm:grid-cols-[1fr_104px_1fr] items-center gap-2 rounded border border-slate-100 border-l-[3px] px-3 py-2 ${tier.accent}`}
             key={tier.range}
           >
             <p className="text-phx-sm font-bold text-slate-700">{tier.range}</p>
-            <span className={`inline-flex w-fit rounded border px-2 py-0.5 text-phx-sm font-bold ${tier.badge}`}>
+            <span className={`inline-flex w-fit rounded border px-2 py-0.5 text-phx-sm font-bold sm:whitespace-nowrap ${tier.badge}`}>
               {tier.payout}
             </span>
             <p className="text-right text-phx-xs font-medium text-slate-500">{tier.rate}</p>
@@ -1772,7 +1776,7 @@ function PediaIncentivePolicyCard() {
         ))}
       </div>
 
-      <p className="mt-3 text-phx-sm font-medium leading-relaxed text-slate-400">
+      <p className="mt-3 text-phx-sm font-medium leading-relaxed text-slate-500">
         Each half is capped at 150% achievement and 220% payout of its own month. Lacto Advanced 1
         and Lacto Advanced 2 are never scored on their own - they count toward your total.
       </p>
@@ -1890,6 +1894,8 @@ function PediaIncentiveTab({ data }: { data: MedicalRepPortalData }) {
 
   return (
     <div className="space-y-5">
+      <FinishedSemesterHeading data={data} />
+      <OwnMonthsNote data={data} />
       {data.sales.incentiveWindowNotice ? (
         <div className="rounded border border-amber-300 bg-amber-50 px-4 py-3 text-phx-md font-semibold text-amber-900">
           {data.sales.incentiveWindowNotice}
@@ -1899,6 +1905,8 @@ function PediaIncentiveTab({ data }: { data: MedicalRepPortalData }) {
       <PediaIncentiveKpiCards data={data} isSalaryVisible={isSalaryVisible} />
 
       <PediaSplitIncentiveCard data={data} isSalaryVisible={isSalaryVisible} />
+
+      <RunningSemesterCard data={data} />
 
       <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
         <PediaIncentivePolicyCard />
@@ -1931,7 +1939,7 @@ function IncentiveKpiCards({ data, isSalaryVisible }: { data: MedicalRepPortalDa
   const salaryRef = calculateIncentive2026({
     achievementPercent: 100,
     basicSalary: data.payroll.basicSalary,
-    baseSalary: data.payroll.baseSalary,
+    baseSalary: data.payroll.incentiveBaseSalary ?? data.payroll.baseSalary,
     extraCostOfLiving: data.payroll.extraCostOfLiving,
     fuelAllowance: data.payroll.fuelAllowance,
     grossSalary: data.payroll.grossSalary,
@@ -1951,7 +1959,7 @@ function IncentiveKpiCards({ data, isSalaryVisible }: { data: MedicalRepPortalDa
     },
     {
       label: "Base Salary",
-      value: isSalaryVisible ? egp(data.payroll.baseSalary) : maskedMoneyValue,
+      value: isSalaryVisible ? egp(data.payroll.incentiveBaseSalary ?? data.payroll.baseSalary) : maskedMoneyValue,
       note: "Fixed compensation",
       accent: "blue",
     },
@@ -2005,6 +2013,8 @@ export function EmployeePortalIncentivePage({ data }: { data: MedicalRepPortalDa
 
   return (
     <div className="space-y-5">
+      <FinishedSemesterHeading data={data} />
+      <OwnMonthsNote data={data} />
       {/* An incentive is a SEMESTER figure. When the semester is not fully loaded the number below
           is arithmetically real but not settled — a rep whose June sheet has not arrived is being
           scored on five months while a colleague is scored on six. Saying so, with the month named,
@@ -2017,6 +2027,8 @@ export function EmployeePortalIncentivePage({ data }: { data: MedicalRepPortalDa
 
       {/* KPI strip - Achievement + Base Salary + Basic Salary */}
       <IncentiveKpiCards data={data} isSalaryVisible={isIncentiveSalaryVisible} />
+
+      <RunningSemesterCard data={data} />
 
       {/* The Pedia split card is NOT rendered here: a Pedia seat returns above, into a tab built
           around its two achievements. Reaching this point means one achievement decides this
@@ -2122,7 +2134,7 @@ function TeamRankComparisonWidget({ data }: { data: MedicalRepPortalData }) {
                   <p className="font-mono text-sm font-black tabular-nums text-slate-700">
                     {hasTarget ? `${pct.toFixed(1)}%` : "No target"}
                   </p>
-                  <p className="break-words font-mono text-phx-xs text-slate-400 tabular-nums">{egp(row.sales)}</p>
+                  <p className="break-words font-mono text-phx-xs text-slate-500 tabular-nums">{egp(row.sales)}</p>
                 </div>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-sm bg-slate-100">
@@ -2265,12 +2277,7 @@ function OverviewTopProducts({ data }: { data: MedicalRepPortalData }) {
   return (
     <OverviewPagePanel
       title="Top Products"
-      action={
-        <div className="flex items-center gap-2">
-          <ContributionMetricToggle metric={metric} onChange={setMetric} />
-          <Button className="h-8 px-3 text-xs" variant="secondary">View All</Button>
-        </div>
-      }
+      action={<ContributionMetricToggle metric={metric} onChange={setMetric} />}
     >
       <div className="space-y-3.5">
         {rows.length === 0 ? (
@@ -2286,7 +2293,7 @@ function OverviewTopProducts({ data }: { data: MedicalRepPortalData }) {
               <div className="mb-1 flex items-center justify-between text-sm">
                 <div className="flex flex-col">
                   <span className="font-bold text-slate-800">{row.name}</span>
-                  <span className="text-phx-sm font-semibold uppercase tracking-[0.12em] text-slate-400">{contributionPercent.toFixed(1)}% of top 4</span>
+                  <span className="text-phx-sm font-semibold uppercase tracking-[0.12em] text-slate-500">{contributionPercent.toFixed(1)}% of top 4</span>
                 </div>
                 <span className="font-mono text-xs font-black text-slate-900 tabular-nums">{formatContributionValue(metric, value)}</span>
               </div>
@@ -2323,11 +2330,11 @@ function PerformanceChartTooltip({ active, payload, label }: { active?: boolean;
         </div>
         <div className="border-t border-slate-100 pt-1.5">
           <div className="flex items-center justify-between gap-6">
-            <span className="text-phx-sm font-semibold uppercase tracking-wide text-slate-400">Achievement</span>
+            <span className="text-phx-sm font-semibold uppercase tracking-wide text-slate-500">Achievement</span>
             <span className="text-xs font-black text-orange-600">{achievement}%</span>
           </div>
           <div className="mt-0.5 flex items-center justify-between gap-6">
-            <span className="text-phx-sm font-semibold uppercase tracking-wide text-slate-400">Gap</span>
+            <span className="text-phx-sm font-semibold uppercase tracking-wide text-slate-500">Gap</span>
             <span className="text-xs font-black text-slate-700">{gap >= 0 ? "+" : ""}{egp(gap)}</span>
           </div>
         </div>
@@ -2379,15 +2386,15 @@ function OverviewPerformanceChart({ data }: { data: MedicalRepPortalData }) {
             {/* Summary metrics strip */}
             <div className="grid grid-cols-3 gap-2">
               <div className="rounded border border-slate-100 bg-slate-50/60 px-3 py-2.5">
-                <p className="text-phx-xs font-bold uppercase tracking-[0.16em] text-slate-400">Total Sales</p>
+                <p className="text-phx-xs font-bold uppercase tracking-[0.16em] text-slate-500">Total Sales</p>
                 <p className="mt-1 text-sm font-black text-orange-600">{egp(totalSales)}</p>
               </div>
               <div className="rounded border border-slate-100 bg-slate-50/60 px-3 py-2.5">
-                <p className="text-phx-xs font-bold uppercase tracking-[0.16em] text-slate-400">Total Target</p>
+                <p className="text-phx-xs font-bold uppercase tracking-[0.16em] text-slate-500">Total Target</p>
                 <p className="mt-1 text-sm font-black text-slate-700">{egp(totalTarget)}</p>
               </div>
               <div className="rounded border border-slate-100 bg-slate-50/60 px-3 py-2.5">
-                <p className="text-phx-xs font-bold uppercase tracking-[0.16em] text-slate-400">Gap</p>
+                <p className="text-phx-xs font-bold uppercase tracking-[0.16em] text-slate-500">Gap</p>
                 <p className="mt-1 text-sm font-black text-slate-700">
                   {totalSales >= totalTarget ? "+" : ""}{egp(totalSales - totalTarget)}
                 </p>
@@ -2417,7 +2424,7 @@ function OverviewPerformanceChart({ data }: { data: MedicalRepPortalData }) {
                     axisLine={{ stroke: "#e2e8f0" }}
                   />
                   <YAxis
-                    tick={{ fontSize: 10, fontWeight: 600, fill: "#94a3b8" }}
+                    tick={{ fontSize: 10, fontWeight: 600, fill: "#64748B" }}
                     tickLine={false}
                     axisLine={false}
                     tickFormatter={(value: number) => `${Math.round(value / 1000)}k`}
@@ -2429,11 +2436,12 @@ function OverviewPerformanceChart({ data }: { data: MedicalRepPortalData }) {
                       stroke="#f97316"
                       strokeDasharray="8 4"
                       strokeOpacity={0.25}
-                      label={{ value: "Avg Target", position: "insideTopRight", fill: "#f97316", fontSize: 9, fontWeight: 700 }}
+                      label={{ value: "Avg Target", position: "insideTopRight", fill: "#f97316", fontSize: 10, fontWeight: 700 }}
                     />
                   ) : null}
                   <Tooltip content={<PerformanceChartTooltip />} cursor={{ stroke: "#f97316", strokeDasharray: "4 4", strokeOpacity: 0.4 }} />
                   <Legend
+                    formatter={chartLegendLabel}
                     verticalAlign="top"
                     align="right"
                     iconType="rect"
@@ -2522,7 +2530,7 @@ function MyActionsPanel({ data, surface }: { data: MedicalRepPortalData; surface
         <div className="flex h-full min-h-[200px] flex-col items-center justify-center rounded border border-dashed border-slate-200 bg-slate-50/60 px-6 text-center">
           <ShieldCheck className="mb-2 h-8 w-8 text-slate-300" />
           <p className="text-sm font-medium text-slate-500">No pending actions right now.</p>
-          <p className="mt-1 text-xs text-slate-400">You&apos;re all caught up.</p>
+          <p className="mt-1 text-xs text-slate-500">You&apos;re all caught up.</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -2592,7 +2600,7 @@ function QuickActionsPanel({ data, surface }: { data: MedicalRepPortalData; surf
             <span className="flex min-h-[40px] items-center text-phx-base font-medium leading-5 text-slate-800">
               {item.label}
             </span>
-            <span className="inline-flex items-center gap-1 text-phx-sm font-medium text-slate-400 transition-colors duration-200 group-hover:text-slate-500">
+            <span className="inline-flex items-center gap-1 text-phx-sm font-medium text-slate-500 transition-colors duration-200 group-hover:text-slate-500">
               Open
               <ArrowUpRight className="h-3 w-3" />
             </span>
@@ -2685,7 +2693,7 @@ function EmployeesOnLeaveTodayPanel({ data }: { data: MedicalRepPortalData }) {
         <div className="flex h-full min-h-[200px] flex-col items-center justify-center rounded border border-dashed border-slate-200 bg-slate-50/60 px-6 text-center">
           <CalendarDays className="mb-2 h-8 w-8 text-slate-300" />
           <p className="text-sm font-medium text-slate-500">No employees are on leave today.</p>
-          <p className="mt-1 text-xs text-slate-400">Full team is available.</p>
+          <p className="mt-1 text-xs text-slate-500">Full team is available.</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -2747,17 +2755,17 @@ function TeamStructurePanel({ data }: { data: MedicalRepPortalData }) {
   return (
     <OverviewPagePanel title="Team Structure">
       {/* Summary metrics */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="phx-tiles-3 [--tile-min:6.5rem] gap-2">
         <div className="rounded border border-slate-200 bg-white/80 p-3 shadow-sm">
-          <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Structure</p>
+          <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Structure</p>
           <p className="mt-1.5 text-xl font-black text-slate-900">{formatUnits(totalStructure)}</p>
         </div>
         <div className="rounded border border-slate-200 bg-white/80 p-3 shadow-sm">
-          <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Filled</p>
+          <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Filled</p>
           <p className="mt-1.5 text-xl font-black text-emerald-600">{formatUnits(actualNow)}</p>
         </div>
         <div className="rounded border border-slate-200 bg-white/80 p-3 shadow-sm">
-          <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Vacant</p>
+          <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Vacant</p>
           <p className="mt-1.5 text-xl font-black text-orange-600">{formatUnits(vacancies)}</p>
         </div>
       </div>
@@ -2765,7 +2773,7 @@ function TeamStructurePanel({ data }: { data: MedicalRepPortalData }) {
       {/* Fill rate bar */}
       <div className={`mt-3 rounded border border-slate-200 bg-white/80 p-3 ${adminSoftDepthClassName}`}>
         <div className="flex items-center justify-between">
-          <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-400">Fill Rate</p>
+          <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-500">Fill Rate</p>
           <span className="text-xs font-black text-slate-700">{fillRate}%</span>
         </div>
         <div className="relative mt-2 h-2.5 w-full overflow-hidden rounded-sm bg-slate-100">
@@ -2842,7 +2850,7 @@ export function WorkloadExpenseDashboard({ data }: { data: MedicalRepPortalData 
 
   const kpiCards = [
     { label: "Total Trips", value: totalTrips.toString(), delta: "0%", icon: Car, subLabel: "This period" },
-    { label: "Total Distance", value: `${totalDistance.toLocaleString()} km`, delta: "0%", icon: MapPin, subLabel: "Kilometers" },
+    { label: "Total Distance", value: `${totalDistance.toLocaleString("en-US")} km`, delta: "0%", icon: MapPin, subLabel: "Kilometers" },
     { label: "Total Expenses", value: egp(totalExpenses), delta: "0%", icon: ReceiptText, subLabel: "EGP" },
     { label: "Active Employees", value: activeEmployees.toString(), delta: "0", icon: Users, subLabel: "AMs & PMs" },
     { label: "Avg Cost per Trip", value: egp(avgCostPerTrip), delta: "0%", icon: Calculator, subLabel: "Per trip" },
@@ -2964,7 +2972,7 @@ export function WorkloadExpenseDashboard({ data }: { data: MedicalRepPortalData 
         </div>
       </Card>
 
-      <div className="grid grid-cols-2 gap-3 xs:grid-cols-3 md:grid-cols-5">
+      <div className="phx-tiles-5 [--tile-gap:0.75rem] gap-3">
         {kpiCards.map((card) => (
           <WorkloadKPICard
             key={card.label}
@@ -3009,7 +3017,7 @@ export function WorkloadExpenseDashboard({ data }: { data: MedicalRepPortalData 
                 <Tooltip contentStyle={chartTooltipStyle()} cursor={chartCursor} />
                 <Area activeDot={{ r: 5, stroke: "#ffffff", strokeWidth: 3 }} dataKey="trips" dot={false} fill="url(#tripsGradient)" name="Trips" stroke="#f97316" strokeWidth={3} type="monotone" />
                 <Area dataKey="distance" dot={false} fill="none" name="Distance (km)" stroke="#64748b" strokeDasharray="5 5" strokeWidth={2.25} type="monotone" />
-                <Legend iconType="circle" wrapperStyle={chartLegendStyle()} />
+                <Legend formatter={chartLegendLabel} iconType="circle" wrapperStyle={chartLegendStyle()} />
               </AreaChart>
           </StableChartFrame>
         </Card>
@@ -3075,7 +3083,7 @@ export function WorkloadExpenseDashboard({ data }: { data: MedicalRepPortalData 
               <div className="grid grid-cols-7 gap-1">
                 {["M", "T", "W", "T", "F", "S", "S"].map((day, i) => (
                   <div key={`${metric.label}-${i}`} className="text-center">
-                    <p className="mb-1 text-phx-xs font-bold text-slate-400">{day}</p>
+                    <p className="mb-1 text-phx-xs font-bold text-slate-500">{day}</p>
                     <div
                       className="flex h-8 items-center justify-center text-xs font-semibold text-white"
                       style={{ backgroundColor: `rgba(249, 115, 22, ${0.2 + (metric.data[i] / metric.max) * 0.8})` }}
@@ -3173,15 +3181,15 @@ export function WorkloadExpenseDashboard({ data }: { data: MedicalRepPortalData 
               </div>
               <div className="mt-2.5 grid grid-cols-3 gap-2">
                 <div>
-                  <p className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">Trips</p>
+                  <p className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">Trips</p>
                   <p className="mt-0.5 text-sm font-semibold text-slate-900">{emp.trips}</p>
                 </div>
                 <div>
-                  <p className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">Distance</p>
+                  <p className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">Distance</p>
                   <p className="mt-0.5 text-sm text-slate-600">{emp.distance} km</p>
                 </div>
                 <div>
-                  <p className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">Active Days</p>
+                  <p className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">Active Days</p>
                   <p className="mt-0.5 text-sm text-slate-600">{emp.activeDays}</p>
                 </div>
               </div>
@@ -3234,7 +3242,7 @@ export function WorkloadExpenseDashboard({ data }: { data: MedicalRepPortalData 
               <div key={item.label} className="rounded border border-slate-100 bg-slate-50/50 p-4">
                 <p className="text-xs font-medium text-slate-500">{item.label}</p>
                 <p className="mt-1 text-xl font-semibold text-slate-900">{item.value}</p>
-                {item.delta ? <p className="mt-1 text-xs text-slate-400">{item.delta}</p> : null}
+                {item.delta ? <p className="mt-1 text-xs text-slate-500">{item.delta}</p> : null}
               </div>
             ))}
           </div>
@@ -3276,15 +3284,15 @@ export function WorkloadExpenseDashboard({ data }: { data: MedicalRepPortalData 
                 <p className="text-sm font-bold text-slate-900">{territory.territory}</p>
                 <div className="mt-2 grid grid-cols-3 gap-2">
                   <div>
-                    <p className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">Trips</p>
+                    <p className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">Trips</p>
                     <p className="mt-0.5 text-sm text-slate-600">{territory.trips}</p>
                   </div>
                   <div>
-                    <p className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">Distance</p>
+                    <p className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">Distance</p>
                     <p className="mt-0.5 text-sm text-slate-600">{territory.distance} km</p>
                   </div>
                   <div>
-                    <p className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">Expenses</p>
+                    <p className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">Expenses</p>
                     <p className="mt-0.5 text-sm font-semibold text-slate-900">{egp(territory.expenses)}</p>
                   </div>
                 </div>
@@ -3348,11 +3356,11 @@ export function WorkloadExpenseDashboard({ data }: { data: MedicalRepPortalData 
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <span className="font-bold uppercase tracking-[0.12em] text-slate-400">From</span>
+                  <span className="font-bold uppercase tracking-[0.12em] text-slate-500">From</span>
                   <p className="mt-0.5 text-slate-600">{trip.from}</p>
                 </div>
                 <div>
-                  <span className="font-bold uppercase tracking-[0.12em] text-slate-400">To</span>
+                  <span className="font-bold uppercase tracking-[0.12em] text-slate-500">To</span>
                   <p className="mt-0.5 text-slate-600">{trip.to}</p>
                 </div>
               </div>
@@ -3429,7 +3437,7 @@ function WorkloadKPICard({
         <div className="min-w-0 flex-1">
           <p className="text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
           <p className="mt-1 text-xs font-medium text-slate-500">{label}</p>
-          <p className="mt-0.5 text-phx-sm text-slate-400">{subLabel}</p>
+          <p className="mt-0.5 text-phx-sm text-slate-500">{subLabel}</p>
           <p className={`mt-1 text-xs font-medium ${isPositive ? "text-emerald-600" : "text-red-600"}`}>{delta}</p>
         </div>
         <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded bg-orange-50 text-orange-600">
@@ -3489,11 +3497,11 @@ function TerritoryComparisonChart({ data }: { data: MedicalRepPortalData }) {
         {/* Totals */}
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded border border-slate-100 bg-slate-50/60 px-3 py-2">
-            <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Total Sales</p>
+            <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Total Sales</p>
             <p className="mt-1 text-sm font-black text-orange-600">{egp(totalSales)}</p>
           </div>
           <div className="rounded border border-slate-100 bg-slate-50/60 px-3 py-2">
-            <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Total Target</p>
+            <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Total Target</p>
             <p className="mt-1 text-sm font-black text-slate-700">{egp(totalTarget)}</p>
           </div>
         </div>
@@ -3568,11 +3576,11 @@ function ProductFamilyBreakdown({ data }: { data: MedicalRepPortalData }) {
         {/* Totals */}
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded border border-slate-100 bg-slate-50/60 px-3 py-2">
-            <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Total Sales</p>
+            <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Total Sales</p>
             <p className="mt-1 text-sm font-black text-orange-600">{egp(totalSales)}</p>
           </div>
           <div className="rounded border border-slate-100 bg-slate-50/60 px-3 py-2">
-            <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Total Units</p>
+            <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Total Units</p>
             <p className="mt-1 text-sm font-black text-slate-700">{formatUnits(totalUnits)}</p>
           </div>
         </div>
@@ -3646,11 +3654,11 @@ function LinePerformanceBreakdown({ data }: { data: MedicalRepPortalData }) {
       <ChartErrorBoundary>
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded border border-slate-100 bg-slate-50/60 px-3 py-2">
-            <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Total Sales</p>
+            <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Total Sales</p>
             <p className="mt-1 text-sm font-black text-orange-600">{egp(totalSales)}</p>
           </div>
           <div className="rounded border border-slate-100 bg-slate-50/60 px-3 py-2">
-            <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-400">Total Target</p>
+            <p className="text-phx-xs font-bold uppercase tracking-[0.14em] text-slate-500">Total Target</p>
             <p className="mt-1 text-sm font-black text-slate-700">{egp(totalTarget)}</p>
           </div>
         </div>

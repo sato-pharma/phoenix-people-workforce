@@ -93,7 +93,7 @@ export async function runCandidateFolderFilerNameTests() {
 
   // ── 3 · person-labels.ts — the wording every recruitment screen now shares ──
   {
-    assert.equal(personLabel("  Omar Gawish  ", "fallback"), "Omar Gawish", "a real name is trimmed and used as-is");
+    assert.equal(personLabel("  Omayma Gaweesh  ", "fallback"), "Omayma Gaweesh", "a real name is trimmed and used as-is");
     assert.equal(personLabel("", "fallback"), "fallback", "an empty name falls back to the given wording");
     assert.equal(personLabel("   ", "fallback"), "fallback", "a whitespace-only name counts as unresolved, not as a name");
     assert.equal(personLabel(null, "fallback"), "fallback", "null falls back");

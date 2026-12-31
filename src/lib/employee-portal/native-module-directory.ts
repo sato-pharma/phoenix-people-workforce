@@ -87,11 +87,15 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/double-visit-requests": { icon: "people-outline", section: "Phoenix CRM" },
   // My map rides the same band, with its own flag (owner, 2026-10-27).
   "/employee-portals/my-map": { icon: "map-outline", section: "Phoenix CRM" },
+  "/employee-portals/prospection": { icon: "search-outline", section: "Phoenix CRM" },
   "/employee-portals/far-visit-week": { icon: "calendar-outline", section: "Phoenix CRM" },
+  // The Potential summary rides the same band, with its own flag (the CEO, 27 Dec 2026).
+  "/employee-portals/potential-summary": { icon: "grid-outline", section: "Phoenix CRM" },
   // Customer potential rides the same band, with its own flag (owner, 13 Dec 2026).
   "/employee-portals/customer-potential": { icon: "medkit-outline", section: "Phoenix CRM" },
   // Potential vs sales rides the same band, with its own flag (owner, 17 Dec 2026).
   "/employee-portals/potential-sales": { icon: "trending-up-outline", section: "Phoenix CRM" },
+  "/employee-portals/suspicious": { icon: "alert-circle-outline", section: "Phoenix CRM" },
   // ── My Workspace ──────────────────────────────────────────────────────────────────────────────
   "/employee-portals/interview-calendar": { icon: "videocam-outline", section: "My Workspace" },
   "/employee-portals/organogram": { icon: "business-outline", section: "My Workspace" },
@@ -103,6 +107,7 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/plans": { icon: "calendar-outline", section: "My Workspace" },
   "/employee-portals/plans/calendar": { icon: "calendar-number-outline", section: "My Workspace" },
   "/employee-portals/production-planning": { icon: "flask-outline", section: "My Workspace" },
+  "/employee-portals/my-training": { icon: "school-outline", section: "My Workspace" },
   "/employee-portals/pv-training-evidence": { icon: "document-text-outline", section: "My Workspace" },
   // ── Approvals Hub ─────────────────────────────────────────────────────────────────────────────
   "/employee-portals/approvals/vacation": { icon: "sunny-outline", section: "Approvals Hub" },
@@ -120,6 +125,7 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/direct-orders-in-my-area": { icon: "search-outline", section: "Sales Data" },
   "/employee-portals/satoslim": { icon: "bag-handle-outline", section: "Sales Data" },
   "/employee-portals/satoslim/chats": { icon: "chatbubbles-outline", section: "Sales Data" },
+  "/employee-portals/satoslim/comments": { icon: "chatbox-ellipses-outline", section: "Sales Data" },
   // ── Performance ───────────────────────────────────────────────────────────────────────────────
   "/employee-portals/sales-vs-target": { icon: "speedometer-outline", section: "Performance" },
   "/employee-portals/monthly-closing": { icon: "checkmark-done-outline", section: "Performance" },
@@ -132,6 +138,7 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/probation": { icon: "checkbox-outline", section: "Performance" },
   "/employee-portals/coaching-skills-survey": { icon: "list-outline", section: "Performance" },
   "/employee-portals/rep-development": { icon: "clipboard-outline", section: "Performance" },
+  "/employee-portals/my-coaching-reports": { icon: "clipboard-outline", section: "Performance" },
   // ── Forecast & Target ─────────────────────────────────────────────────────────────────────────
   "/employee-portals/make-it-happen": { icon: "sparkles-outline", section: "Forecast & Target" },
   "/employee-portals/field-crm/forecast": { icon: "today-outline", section: "Forecast & Target" },
@@ -171,6 +178,8 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/market-awareness": { icon: "megaphone-outline", section: "Marketing & ROI" },
   "/employee-portals/marketing-functions": { icon: "calendar-outline", section: "Marketing & ROI" },
   "/employee-portals/marketing-feedback": { icon: "chatbox-ellipses-outline", section: "Marketing & ROI" },
+  "/employee-portals/clinical-trials": { icon: "flask-outline", section: "Marketing & ROI" },
+  "/employee-portals/market-watch": { icon: "newspaper-outline", section: "Marketing & ROI" },
   "/employee-portals/marketing-requests/validation": { icon: "shield-checkmark-outline", section: "Marketing & ROI" },
   "/employee-portals/marketing-requests": { icon: "send-outline", section: "Marketing & ROI" },
   "/employee-portals/marketing-requests/control": { icon: "options-outline", section: "Marketing & ROI" },

@@ -245,9 +245,9 @@ function checkEverySfeUndo(): void {
   guardsBefore(PLACE, "retirePlace", "await assertPlaceIsNotSuperAdmins(", '"phoenix_crm_update_place"', "a place he placed, moved or approved");
 
   const LIST = "src/lib/phoenix-crm/server/list.ts";
-  guardsBefore(LIST, "sfeDropFromList", "await assertListStandingIsNotSuperAdmins(viewer, customerId, isTest);", '"phoenix_crm_create_request"', "a customer he kept, validated or moved");
+  guardsBefore(LIST, "sfeDropFromList", "await assertListStandingIsNotSuperAdmins(viewer, customerId, isTest);", '"phoenix_crm_file_and_decide_request"', "a customer he kept, validated or moved");
   guardsBefore(LIST, "moveCustomerToSeat", "await assertListStandingIsNotSuperAdmins(", '"phoenix_crm_move_customer"', "a customer he kept, validated or moved");
-  guardsBefore(LIST, "sfeBringBack", "await assertListStandingIsNotSuperAdmins(viewer, customerId, isTest);", '"phoenix_crm_create_request"', "a customer he dropped");
+  guardsBefore(LIST, "sfeBringBack", "await assertListStandingIsNotSuperAdmins(viewer, customerId, isTest);", '"phoenix_crm_file_and_decide_request"', "a customer he dropped");
   guardsBefore(
     LIST,
     "decideListRequest",

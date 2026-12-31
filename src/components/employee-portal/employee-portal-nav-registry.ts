@@ -32,6 +32,7 @@ import {
   MapPinCheck,
   MapPinned,
   MessageCircle,
+  MessageSquareReply,
   Package,
   PackageCheck,
   PackageSearch,
@@ -50,12 +51,16 @@ import {
   Target,
   Trophy,
   User,
+  ShieldAlert,
+  TableProperties,
   TrendingUp,
+  UserSearch,
   Users,
   UsersRound,
   WalletCards,
   Waypoints,
   Globe2,
+  GraduationCap,
 } from "lucide-react";
 
 import type { NavigationPermission, NavigationSectionItem } from "@/config/system-navigation";
@@ -142,11 +147,14 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // `showProductionPlanningTab` carrying `isNamedProductionPlanningPerson` in, and the page itself
   // re-asks the database. A matrix permission here would answer "yes" for the whole company.
   { label: "Production", fullLabel: "Production Planner", href: "/employee-portals/production-planning", icon: FlaskConical, flags: ["showProductionPlanningTab"] },
+  // My Training — the training video and assessment of the first month (owner, 27 Dec 2026). No `permission`: the door is the
+  // day the person joined (takesCourse), carried in by the flag.
+  { label: "Training", fullLabel: "My Training", href: "/employee-portals/my-training", icon: GraduationCap, flags: ["showMyTrainingTab"] },
   // PV Training Evidence — the signed PV training sheets (owner, 2026-11-09: "only in Dr. Sama account").
   // No `permission`: the door is the QPPV's HR id (canOpenPvTrainingEvidence), carried in by the flag.
   { label: "PV training", fullLabel: "PV Training Evidence", href: "/employee-portals/pv-training-evidence", icon: FileText, flags: ["showPvTrainingEvidenceTab"] },
   { label: "Analytics", fullLabel: "Attendance Analytics", href: "/employee-portals/fingerprint-analytics", icon: Fingerprint, flags: ["showFingerprintReportTab"], permission: { resource: "attendance", action: "read" } },
-  // Sales Intelligence (Product / Group Product Managers)
+  // Sales pages (Product / Group Product Managers)
   // Sales vs Target leads the sales group: it is the field force's daily dashboard and the only
   // sales destination a Medical Rep can open, so it must be reachable from the phone bottom bar
   // rather than the desktop sidebar alone.
@@ -155,7 +163,7 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // Daily Forecast — the CNS reps' boxes for today, a Phoenix CRM tab (owner, 2026-10-01). No
   // `permission`: the gate is the module's own answer (`forecastIsOffered`), carried in by the flag.
   { label: "Daily Forecast", fullLabel: "Daily Forecast", href: "/employee-portals/field-crm/forecast", icon: PackageCheck, flags: ["showDailyForecastTab"] },
-  { label: "ROI", fullLabel: "ROI Intelligence", href: "/employee-portals/roi", icon: Target, flags: ["showRoiIntelligenceTab"] },
+  { label: "ROI", fullLabel: "ROI Dashboard", href: "/employee-portals/roi", icon: Target, flags: ["showRoiIntelligenceTab"] },
   { label: "SoS", fullLabel: "Source of Sales", href: "/employee-portals/source-of-sales", icon: ChartColumnBig, flags: ["showSourceOfSalesTab"], permission: { resource: "sales", action: "read" } },
   // The three sales destinations below plus My Visits/Team Calendar further down were in the
   // sidebar but never in this registry, so the mobile bottom bar and the profile quick-nav grid
@@ -219,11 +227,14 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // not a single assertPermission — same as the requester Direct Order entry above.
   { label: "Area Orders", fullLabel: "Area Direct Orders", href: "/employee-portals/direct-orders-in-my-area", icon: PackageSearch, flags: ["showAreaDirectOrdersTab"] },
   // Satoslim Online Sales — confidential (owner, 6 and 7 Dec 2026). No `permission`: the door is
-  // canViewSatoslimDashboard (four seats by role, Ahmed Amin by HR id), carried in by the flag.
+  // canViewSatoslimDashboard (four seats by role, OF-0001 by HR id), carried in by the flag.
   { label: "Satoslim", fullLabel: "Satoslim Online Sales", href: "/employee-portals/satoslim", icon: ShoppingBag, flags: ["showSatoslimTab"] },
-  // Satoslim WhatsApp chats — Ahmed Amin by HR id (owner, 8 Dec 2026). No `permission`: the door is
+  // Satoslim WhatsApp chats — OF-0001 by HR id (owner, 8 Dec 2026). No `permission`: the door is
   // canViewSatoslimChats, carried in by the flag.
   { label: "Satoslim chats", fullLabel: "Satoslim WhatsApp Chats", href: "/employee-portals/satoslim/chats", icon: MessageCircle, flags: ["showSatoslimChatsTab"] },
+  // Satoslim comments — A-9 by HR id (owner, 23 Dec 2026). No `permission`: the door is
+  // canAnswerSatoslimComments, carried in by the flag.
+  { label: "Comments", fullLabel: "Satoslim Comments", href: "/employee-portals/satoslim/comments", icon: MessageSquareReply, flags: ["showSatoslimCommentsTab"] },
   { label: "Visits", fullLabel: "My Visits", href: "/employee-portals/visits", icon: MapPinned, flags: ["showMyVisitsTab"], permission: { resource: "crm_visits", action: "read" } },
   // Phoenix CRM — the rep's own customer list, weekly plan, visits and reports. Beside My Visits
   // because the button inside that page was its only door until 2026-09-23. No `permission`: the
@@ -237,16 +248,21 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   { label: "Visit report", fullLabel: "Visit report", href: "/employee-portals/visit-report", icon: ClipboardList, flags: ["showTeamPlaceChecksTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "DV requests", fullLabel: "Double visit requests", href: "/employee-portals/double-visit-requests", icon: UsersRound, flags: ["showDoubleVisitRequestsTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "My map", fullLabel: "My map", href: "/employee-portals/my-map", icon: MapIcon, flags: ["showMyMapTab"], permission: { resource: "phoenix_crm", action: "read" } },
+  // Prospection opens for My map's readers and the marketers, so it has its own flag (owner, 25 and 27 Dec 2026).
+  { label: "Prospection", fullLabel: "Prospection", href: "/employee-portals/prospection", icon: UserSearch, flags: ["showProspectionTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "Far visits", fullLabel: "Far-visit week", href: "/employee-portals/far-visit-week", icon: CalendarRange, flags: ["showFarVisitWeekTab"], permission: { resource: "phoenix_crm", action: "read" } },
+  { label: "Ranges", fullLabel: "Potential summary", href: "/employee-portals/potential-summary", icon: TableProperties, flags: ["showPotentialSummaryTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "Potential", fullLabel: "Customer potential", href: "/employee-portals/customer-potential", icon: Pill, flags: ["showCustomerPotentialTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "Vs sales", fullLabel: "Potential vs sales", href: "/employee-portals/potential-sales", icon: TrendingUp, flags: ["showPotentialSalesTab"], permission: { resource: "phoenix_crm", action: "read" } },
+  { label: "Suspicious", fullLabel: "Suspicious", href: "/employee-portals/suspicious", icon: ShieldAlert, flags: ["showSuspiciousTab"], permission: { resource: "phoenix_crm", action: "read" } },
   { label: "Calendar", fullLabel: "Team Calendar", href: "/employee-portals/team-calendar", icon: CalendarRange, flags: ["showTeamCalendarTab"] },
   { label: "Absence", fullLabel: "Field Absence Calendar", href: "/employee-portals/field-absence", icon: CalendarX2, flags: ["showFieldAbsenceTab"], permission: { resource: "field_absence", action: "read" } },
   { label: "DV Planner", fullLabel: "DV Planner", href: "/employee-portals/dv-planner", icon: CalendarCheck2, flags: ["showDoubleVisitReportTab"], permission: { resource: "double_visit_analytics", action: "read" } },
   { label: "DV Report", fullLabel: "Double Visit Report", href: "/employee-portals/double-visit-report", icon: FileSpreadsheet, flags: ["showDoubleVisitReportTab"], permission: { resource: "double_visit_analytics", action: "read" } },
   { label: "Field Day", fullLabel: "Field Activity", href: "/employee-portals/field-activity", icon: MapPinned, flags: ["showFieldActivityTab"], permission: { resource: "double_visit_analytics", action: "read" } },
-  { label: "Report", fullLabel: "Visits Report", href: "/employee-portals/visits-list", icon: ListChecks, flags: ["showFieldActivityTab"], permission: { resource: "double_visit_analytics", action: "read" } },
-  { label: "Younis", fullLabel: "Younis", href: "/employee-portals/younis", icon: CalendarCheck2, flags: ["showYounisTab"], permission: { resource: "double_visit_analytics", action: "read" } },
+  // No `permission` on these two: a manager reads them on double_visit_analytics and a rep his own on crm_visits (younisGrant).
+  { label: "Report", fullLabel: "Visits Report", href: "/employee-portals/visits-list", icon: ListChecks, flags: ["showVisitsReportTab"] },
+  { label: "Younis", fullLabel: "Younis", href: "/employee-portals/younis", icon: CalendarCheck2, flags: ["showYounisTab"] },
   // Training Manager
   { label: "Overview", fullLabel: "TM Overview", href: "/employee-portals/training-manager", icon: Home, flags: ["showTrainingManagerDashboardTab"] },
   { label: "TM coach", fullLabel: "Coaching Dashboard", href: "/employee-portals/training-manager/coaching", icon: ChartColumnBig, flags: ["showTrainingManagerDashboardTab"], permission: { resource: "coaching", action: "read" } },
@@ -259,6 +275,8 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // Monthly Marketing Functions and Marketing Field Visit Feedback (2026-11-10)
   { label: "Functions", fullLabel: "Marketing Functions", href: "/employee-portals/marketing-functions", icon: ClipboardList, flags: ["showMarketingFunctionsTab"], permission: { resource: "marketing_functions", action: "read" } },
   { label: "Feedback", fullLabel: "Field Visit Feedback", href: "/employee-portals/marketing-feedback", icon: ClipboardCheck, flags: ["showMarketingFeedbackTab"], permission: { resource: "marketing_field_feedback", action: "read" } },
+  { label: "Trials", fullLabel: "Clinical Trials", href: "/employee-portals/clinical-trials", icon: FlaskConical, flags: ["showMarketingFunctionsTab"], permission: { resource: "marketing_functions", action: "read" } },
+  { label: "Market", fullLabel: "Market Watch", href: "/employee-portals/market-watch", icon: Radar, flags: ["showMarketingFunctionsTab"], permission: { resource: "marketing_functions", action: "read" } },
   // Marketing Requests
   { label: "Validation", fullLabel: "Customer Validation", href: "/employee-portals/marketing-requests/validation", icon: ShieldCheck, flags: ["showMarketingValidationTab"] },
   { label: "Marketing", fullLabel: "Marketing Requests", href: "/employee-portals/marketing-requests", icon: Send, flags: ["showMarketingRequestsTab"] },
@@ -290,6 +308,8 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // Rep Development (owner, 9 Dec 2026) — the three forms; a Medical Rep opens his own from this row
   // once it is opened to the reps (rollout.ts holds the one switch).
   { label: "Develop", fullLabel: "Rep Development", href: "/employee-portals/rep-development", icon: ClipboardList, flags: ["showRepDevelopmentTab"], permission: { resource: "rep_development", action: "read" } },
+  // The Field Coaching Reports he wrote and who has acknowledged each (owner, 28 Dec 2026).
+  { label: "My reports", fullLabel: "My Coaching Reports", href: "/employee-portals/my-coaching-reports", icon: ClipboardCheck, flags: ["showWrittenCoachingReportsTab"], permission: { resource: "rep_development", action: "read" } },
   { label: "Org", fullLabel: "Organogram", href: "/employee-portals/organogram", icon: Building2, flags: ["showOrganogramTab"], permission: { resource: "organogram", action: "read" } },
   // Expenses
   { label: "My exp", fullLabel: "My Outstation Expenses", href: "/employee-portals/expenses", icon: ReceiptText, flags: ["showMedicalRepExpensesTab"], permission: { resource: "expenses", action: "read" } },

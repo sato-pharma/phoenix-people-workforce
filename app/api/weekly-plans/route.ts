@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { assertPermission } from "@/lib/auth/permissions";
 import { assertSignedIn } from "@/lib/auth/require-signed-in";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { cairoTodayIso } from "@/lib/crm/dates";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import {
   createEmployeePlan,
@@ -68,7 +69,8 @@ export async function POST(request: Request) {
       submit?: boolean;
     };
     const planKind = body.planKind === "monthly" ? "monthly" : "weekly";
-    const anchorDate = typeof body.anchorDate === "string" ? body.anchorDate : new Date().toISOString().slice(0, 10);
+    // With no day sent, the plan is anchored on Cairo's day, never the server's own.
+    const anchorDate = typeof body.anchorDate === "string" ? body.anchorDate : cairoTodayIso();
     const plan = await createEmployeePlan(access, {
       anchorDate,
       items: Array.isArray(body.items) ? body.items : [],

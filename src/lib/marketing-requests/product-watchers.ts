@@ -4,11 +4,11 @@ import { hrIdsMatch } from "@/lib/hr-id";
  * Marketing PRODUCT WATCHERS — named people who follow every marketing request for named products
  * without holding a step on its approval chain.
  *
- * Owner, 2026-11-19: "make Ahmed Sharaf have access and notification for Guamusin and Ivyronc
+ * Owner, 2026-11-19: "make B-155 have access and notification for Guamusin and Ivyronc
  * marketing requests — he can not approve or reject but he can comment — also show the historical
  * requests for these products."
  *
- * Why a named list and not his product scope: Ahmed SharafEldeen (Product Manager) owns four codes in
+ * Why a named list and not his product scope: B-155 (Product Manager) owns four codes in
  * `product_scope_override` (Guamusin, Ivyronc, Tigogrow, Osteosat), but the owner named TWO. And the
  * Pedia requests that promote them are reviewed by the line's Group Product Manager, so he sat on
  * none of the 21 requests' rungs (measured on production, 19 Nov 2026) — nothing told him about any
@@ -28,7 +28,7 @@ import { hrIdsMatch } from "@/lib/hr-id";
  * Pure: no database, no server-only import, so the portal sidebar can read it too.
  */
 export const MARKETING_PRODUCT_WATCHERS: ReadonlyArray<{ hrId: string; productCodes: readonly string[] }> = [
-  // Ahmed SharafEldeen — Product Manager. Guamusin (GU001) and Ivyronc (IV001).
+  // B-155 — Product Manager. Guamusin (GU001) and Ivyronc (IV001).
   { hrId: "B-155", productCodes: ["GU001", "IV001"] },
 ];
 

@@ -7,6 +7,8 @@ import { AdminCallout } from "@/components/admin/admin-design-system";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SortableTh, TableNoResults, TableSearchInput } from "@/components/ui/sortable-table";
 import { useSortableTable } from "@/components/ui/use-sortable-table";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import { CHANNELS_BY_REP_WHOLE_HISTORY, periodProseLabel } from "@/lib/sales/periods";
 import { cn } from "@/lib/utils";
@@ -78,10 +80,10 @@ export function ChannelsByRepTab() {
           setResult(payload.data);
           setAvailablePeriods(payload.data.availablePeriods);
           setShownPeriod(payload.data.period);
-        } else setError(payload.error ?? "Failed to load Channels by Rep.");
+        } else setError(replyMessage(payload, "Failed to load Channels by Rep."));
       } catch (caught) {
         if (!alive) return;
-        setError(caught instanceof Error ? caught.message : "Failed to load Channels by Rep.");
+        setError(readFailureMessage(caught, "Failed to load Channels by Rep."));
       } finally {
         if (alive) setIsLoading(false);
       }
@@ -203,7 +205,7 @@ export function ChannelsByRepTab() {
               <p className="mt-2 whitespace-nowrap text-2xl font-black tabular-nums text-phx-ink">
                 {formatCurrency(value)}
               </p>
-              <p className="mt-0.5 whitespace-nowrap text-xs text-slate-400">
+              <p className="mt-0.5 whitespace-nowrap text-xs text-slate-500">
                 {share(value, totals.totalValue)} of sales shown
               </p>
             </div>
@@ -231,11 +233,11 @@ export function ChannelsByRepTab() {
         <span className="whitespace-nowrap text-xs font-bold uppercase tracking-[0.12em] text-slate-500">
           {formatNumber(table.total)} rows
         </span>
-        <div className="w-56">
+        <div className="min-w-0">
           <TableSearchInput
             onChange={table.setQuery}
             onClear={table.clearQuery}
-            placeholder="Quick-filter loaded rows…"
+            placeholder="Quick-filter loaded rows"
             size="md"
             value={table.query}
           />
@@ -249,12 +251,12 @@ export function ChannelsByRepTab() {
               container has, so no data length can push the table sideways. */}
           <table className="w-full table-fixed text-sm">
             <colgroup>
-              <col className="w-[22%]" />
+              <col className="w-[19.5%]" />
               <col className="w-[10%]" />
               <col className="w-[16%]" />
+              <col className="w-[13.5%]" />
               <col className="w-[13%]" />
-              <col className="w-[13%]" />
-              <col className="w-[13%]" />
+              <col className="w-[15%]" />
               <col className="w-[13%]" />
             </colgroup>
             <thead className="bg-[#0B0B0B] text-slate-100">
@@ -339,24 +341,24 @@ export function ChannelsByRepTab() {
                   <AlertTriangle className="h-4 w-4 shrink-0 text-[#9A3412]" />
                 ) : null}
               </div>
-              <p className="mt-0.5 whitespace-nowrap text-xs text-slate-500">
+              <p className="mt-0.5 break-words text-xs text-slate-500">
                 {(row.lineName ?? "—") + " · " + (row.areaName ?? row.areaCode ?? "—")}
               </p>
               <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <dt className="whitespace-nowrap text-phx-sm font-bold uppercase text-slate-400">Hospitals</dt>
+                  <dt className="whitespace-nowrap text-phx-sm font-bold uppercase text-slate-500">Hospitals</dt>
                   <dd className="whitespace-nowrap font-bold tabular-nums text-slate-800">{formatCurrency(row.hospitalValue)}</dd>
                 </div>
                 <div>
-                  <dt className="whitespace-nowrap text-phx-sm font-bold uppercase text-slate-400">Stores</dt>
+                  <dt className="whitespace-nowrap text-phx-sm font-bold uppercase text-slate-500">Stores</dt>
                   <dd className="whitespace-nowrap font-bold tabular-nums text-slate-800">{formatCurrency(row.storeValue)}</dd>
                 </div>
                 <div>
-                  <dt className="whitespace-nowrap text-phx-sm font-bold uppercase text-slate-400">Pharmacies</dt>
+                  <dt className="whitespace-nowrap text-phx-sm font-bold uppercase text-slate-500">Pharmacies</dt>
                   <dd className="whitespace-nowrap font-bold tabular-nums text-slate-800">{formatCurrency(row.pharmacyValue)}</dd>
                 </div>
                 <div>
-                  <dt className="whitespace-nowrap text-phx-sm font-bold uppercase text-slate-400">Total</dt>
+                  <dt className="whitespace-nowrap text-phx-sm font-bold uppercase text-slate-500">Total</dt>
                   <dd className="whitespace-nowrap font-black tabular-nums text-slate-900">{formatCurrency(row.totalValue)}</dd>
                 </div>
               </dl>

@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { DISPUTE_ATTACHMENT_MAX_FILES } from "@/lib/dispute-center/attachment-rules.ts";
 import type { DisputeAttachment, DisputeCase, DisputeMessage } from "@/lib/dispute-center/types.ts";
+import { saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 // ONE conversation for all three dispute modules. Both sides read the same component, so the two can
 // never drift into two different answers to "who said what, and when" — the failure the three
@@ -58,9 +60,12 @@ function Line({ employeeName, message }: { employeeName: string; message: Disput
 }
 
 export function DisputeConversation({
+  closedNote = "This case is decided. Ask for it to be looked at again to reopen the conversation.",
   dispute,
   onSent,
 }: {
+  /** What stands in the reply box's place when this reader cannot write. */
+  closedNote?: string;
   dispute: DisputeCase;
   onSent: () => void | Promise<void>;
 }) {
@@ -95,7 +100,7 @@ export function DisputeConversation({
       if (fileInput.current) fileInput.current.value = "";
       await onSent();
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "The reply was not sent.");
+      setError(saveFailureMessage(sendError, "The reply was not sent."));
     } finally {
       setBusy(false);
     }
@@ -127,7 +132,7 @@ export function DisputeConversation({
             <ul className="mt-2 flex flex-wrap gap-2">
               {files.map((file, index) => (
                 <li className="flex items-center gap-1.5 border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700" key={`${file.name}-${index}`}>
-                  <span className="break-all">{file.name}</span>
+                  <span className="[overflow-wrap:anywhere]"><BreakableCode value={file.name} /></span>
                   <button
                     aria-label={`Remove ${file.name}`}
                     className="text-slate-400 transition hover:text-rose-600"
@@ -162,12 +167,12 @@ export function DisputeConversation({
                 type="file"
               />
             </label>
-            <span className="text-xs text-slate-400">Up to {DISPUTE_ATTACHMENT_MAX_FILES} pictures, 5 MB each.</span>
+            <span className="text-xs text-slate-500">Up to {DISPUTE_ATTACHMENT_MAX_FILES} pictures, 5 MB each.</span>
           </div>
         </div>
       ) : (
         <p className="border-t border-slate-200 px-4 py-3 text-xs text-slate-500">
-          This case is decided. Ask for it to be looked at again to reopen the conversation.
+          {closedNote}
         </p>
       )}
     </section>

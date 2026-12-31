@@ -16,6 +16,7 @@ import {
   Wrench,
 } from "lucide-react";
 
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
 import { DirectOrderStatusPill } from "@/components/direct-orders/direct-order-status-pill";
 import { DirectOrdersTabStrip } from "@/components/direct-orders/workspace/direct-orders-tab-strip";
 import { describeDirectOrderBasketUnits } from "@/lib/direct-orders/basket-label";
@@ -298,8 +299,8 @@ function NeedsActionInbox({
                     className="flex min-h-[56px] items-center gap-3 px-4 py-3 transition-colors hover:bg-orange-50/40"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-slate-900">{item.title}</p>
-                      <p className="truncate text-phx-xs text-slate-500">{item.subtitle}</p>
+                      <p className="min-w-0 break-words text-sm font-bold text-slate-900">{item.title}</p>
+                      <p className="min-w-0 break-words text-phx-xs text-slate-500">{item.subtitle}</p>
                     </div>
                     {item.flagged ? (
                       <span className="shrink-0 rounded-full bg-phx-danger-bg px-1.5 py-0.5 text-phx-3xs font-black uppercase tracking-wide text-phx-danger">
@@ -894,6 +895,8 @@ export function DirectOrdersWorkspace(props: DirectOrdersWorkspaceProps) {
           </section>
         </div>
       ) : null}
+
+      {tab === "approvals" ? <ApprovalRoutes chart="direct_orders" /> : null}
 
       {tab === "needs-action" ? (
         <NeedsActionInbox

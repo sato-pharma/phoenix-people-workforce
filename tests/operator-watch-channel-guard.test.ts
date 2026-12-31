@@ -20,7 +20,12 @@ const ALARMS: Alarm[] = [
   { event: "notification_drain_stranded", file: "src/lib/notifications/drain-health-alert.ts" },
   { event: "database_restarted", file: "src/lib/observability/database-restart-alert.ts" },
   { event: "new_app_error", file: "src/lib/error-monitor/new-error-alert.ts" },
+  { event: "saved_key_in_use", file: "src/lib/observability/saved-key-notice.ts" },
   { event: "search_console_not_indexed", file: "src/lib/observability/search-console-index-watch-alert.ts" },
+  { event: "fuel_price_changed", file: "src/lib/outstation/fuel-price-watch.ts" },
+  { event: "lookalike_domain_found", file: "src/lib/security/lookalike-watch.ts" },
+  { event: "employee_mailbox_missing", file: "src/lib/turbify/missing-mailboxes.ts" },
+  { event: "mailboxes_due_for_deletion", file: "src/lib/turbify/mailboxes-due-for-deletion.ts" },
   { event: "database_host_low_memory", file: "src/lib/observability/db-host-alert.ts", spelledAs: "`database_host_${kind}`" },
   { event: "database_host_low_root_disk", file: "src/lib/observability/db-host-alert.ts", spelledAs: "`database_host_${kind}`" },
   { event: "cv_lifecycle_link_expiring", file: "src/lib/recruitment/cv-lifecycle-link-expiry-alert.ts" },
@@ -37,6 +42,7 @@ const ALARMS: Alarm[] = [
   { event: "attendance_punch_feed_stalled", file: "src/lib/attendance/punch-feed-stalled-telegram.ts" },
   { event: "background_jobs_run_failed", file: "src/lib/notifications/background-jobs-digest.ts", spelledAs: "`background_jobs_run_${input.status}`" },
   { event: "recruitment_whatsapp_intake_unhealthy", file: "src/lib/recruitment/inbound/recruitment-notify.ts" },
+  { event: "recruitment_facebook_leads_unhealthy", file: "src/lib/recruitment/inbound/recruitment-notify.ts" },
   { event: "recruitment_inbound_intake_dead_letter", file: "src/lib/recruitment/inbound/recruitment-notify.ts" },
   { event: "recruitment_inbound_intake_spike", file: "src/lib/recruitment/inbound/recruitment-notify.ts" },
   { event: "recruitment_stale_send_nudge", file: "src/lib/recruitment/stale-send-check.ts" },
@@ -53,6 +59,8 @@ const ALARMS: Alarm[] = [
   { event: "support_bot_follow_up", file: "src/lib/support-bot/handover.ts" },
   { event: "support_bot_digest", file: "src/lib/support-bot/digest.ts" },
   { event: "support_bot_report", file: "src/lib/support-bot/report.ts" },
+  { event: "attendance_day_disputed", file: "src/lib/attendance/exception-notify.ts" },
+  { event: "attendance_day_dispute_decided", file: "src/lib/attendance/exception-notify.ts" },
 ];
 
 // Senders on the system module that ask for Telegram without email and are NOT guarded, each with its reason.

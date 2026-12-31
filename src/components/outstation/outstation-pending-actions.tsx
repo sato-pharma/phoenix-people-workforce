@@ -15,7 +15,7 @@ import { MissingTicketCard, type MissingTicketRequest } from "@/components/outst
  * and the Expense Dashboard (owner, 2026-10-22: "in every step, show him what should he do in this
  * step and the next").
  *
- * WHY IT LEADS THE PAGE. Osama Mohamed El-said took his arrival photo in Assiut on Submit Expense,
+ * WHY IT LEADS THE PAGE. PD-0014-said took his arrival photo in Assiut on Submit Expense,
  * and when the trip ended he came back to the same screen for the departure photo and found nothing
  * there: its card lived only on the Expense Dashboard and inside a collapsed row of Expense
  * Submissions. Whatever is owed now sits on top of the screen people actually return to.
@@ -29,16 +29,24 @@ export function OutstationPendingActions({
   employeeHrId,
   missingTicket,
 }: {
-  departurePhotoDue: DeparturePhotoPendingRequest[];
+  /** null = the read failed: the section says so, never draws nothing. */
+  departurePhotoDue: DeparturePhotoPendingRequest[] | null;
   /** A District Manager on a trip today: the double visits reps logged with him, to confirm (owner, 28 Nov 2026). */
   doubleVisitsToConfirm?: DmVisitToConfirmRow[];
   employeeHrId: string;
-  missingTicket: MissingTicketRequest[];
+  missingTicket: MissingTicketRequest[] | null;
 }) {
   const router = useRouter();
   const toConfirm = doubleVisitsToConfirm.filter((v) => !v.confirmedAt).length;
-  const count = departurePhotoDue.length + missingTicket.length + (toConfirm > 0 ? 1 : 0);
-  if (count === 0) return null;
+  const photos = departurePhotoDue ?? [];
+  const tickets = missingTicket ?? [];
+  const count = photos.length + tickets.length + (toConfirm > 0 ? 1 : 0);
+  const unread = departurePhotoDue === null || missingTicket === null ? (
+    <p className="border border-amber-200 bg-amber-50 px-3 py-2 text-phx-md leading-relaxed text-amber-800">
+      A departure photo or a ticket you still owe could not be checked just now. Reload the page to try again.
+    </p>
+  ) : null;
+  if (count === 0) return unread;
 
   return (
     <section aria-label="Needs you now" className="grid gap-3">
@@ -53,13 +61,14 @@ export function OutstationPendingActions({
           </p>
         </div>
       </div>
+      {unread}
       <DmVisitConfirmCard visits={doubleVisitsToConfirm} />
       <DeparturePhotoCard
         employeeHrId={employeeHrId}
         onCaptured={() => router.refresh()}
-        requests={departurePhotoDue}
+        requests={photos}
       />
-      <MissingTicketCard requests={missingTicket} />
+      <MissingTicketCard requests={tickets} />
     </section>
   );
 }

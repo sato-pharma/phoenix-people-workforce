@@ -3,14 +3,13 @@ import { NextResponse } from "next/server";
 import { assertPermission } from "@/lib/auth/permissions";
 import { assertSignedIn } from "@/lib/auth/require-signed-in";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
-import { ApiError } from "@/lib/http/api-errors";
+import { ApiError, clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import {
   decideVacationRequest,
   isVacationSchemaMissing,
   parseVacationDecision,
-  vacationErrorMessage,
 } from "@/lib/vacation/service";
 import { assertVacationRouteRateLimit } from "@/lib/vacation/route-guards";
 
@@ -54,7 +53,7 @@ export async function POST(
 
     return NextResponse.json({ request: result, success: true });
   } catch (error) {
-    const message = vacationErrorMessage(error) || "Unable to decide vacation request.";
+    const message = clientSafeErrorMessage(error, "Unable to decide vacation request.");
     if (isForbiddenError(error) || message.toLowerCase().startsWith("forbidden:")) {
       return NextResponse.json({ error: "forbidden", message, success: false }, { status: 403 });
     }
@@ -75,6 +74,9 @@ export async function POST(
         { headers: { "Retry-After": String(error.retryAfterSeconds) }, status: 429 },
       );
     }
-    return NextResponse.json({ error: "vacation_decision_failed", message, success: false }, { status: 400 });
+    return NextResponse.json(
+      { error: "vacation_decision_failed", message, success: false },
+      { status: 400 },
+    );
   }
 }

@@ -30,7 +30,7 @@ export default async function EmployeePortalPhoenixSupportPage() {
 
   return (
     <EmployeePortalPageShell
-      badge="Other"
+      badge="Help"
       description="Ask Phoenix Support on Telegram, in Arabic or English, at any time."
       errorBoundaryTitle="Phoenix Support unavailable"
       title="Phoenix Support"

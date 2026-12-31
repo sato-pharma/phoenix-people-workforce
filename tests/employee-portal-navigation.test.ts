@@ -60,10 +60,10 @@ export function runEmployeePortalNavigationTests() {
     /@phoenix\.local|wa\.me\/20100000000/,
     "Request Support must not offer placeholder HR contacts; requests go through the tracked form.",
   );
-  assert.match(supportPageSource, /Loading\.\.\./);
+  assert.match(supportPageSource, /Loading…/);
   assert.match(layoutSource, /searchMatches/);
   assert.match(layoutSource, /navigateToSearchResult/);
-  assert.match(layoutSource, /Search portal pages\.\.\./);
+  assert.match(layoutSource, /Search pages/);
   assert.match(layoutSource, /timeZone: "Africa\/Cairo"/);
   assert.doesNotMatch(
     layoutSource,
@@ -89,7 +89,7 @@ export function runEmployeePortalNavigationTests() {
     "The merged ROI Tracker sidebar link must be present and gated on either the ROI or the Coverage flag",
   );
   assert.doesNotMatch(marketingDraftsSource, /\u00E2\u20AC\u00A6/, "Marketing request drafts should not render mojibake ellipsis text.");
-  assert.match(marketingDraftsSource, /Math\.max\(0, maxLen - 3\)\)\}\.\.\./);
+  assert.doesNotMatch(marketingDraftsSource, /maxLen|shortProductName/, "a product's name is shown whole in the products list, never cut to a length");
   assert.match(adminPageSource, /canReadAdmin/);
   assert.match(adminPageSource, /canReadOverview/);
   assert.match(adminPageSource, /canAccess\(access, "employee_profile", "read"\)/);
@@ -126,7 +126,7 @@ export function runEmployeePortalNavigationTests() {
   assert.match(
     roiPageSource,
     /ROI_PORTAL_ROLES = new Set\(\[[^\]]*"National Sales Manager"[^\]]*\]\)/,
-    "ROI Intelligence page-level role gate must include National Sales Manager to match the sidebar tab",
+    "ROI Dashboard page-level role gate must include National Sales Manager to match the sidebar tab",
   );
   assert.match(launchSmokeSource, /employeePortalStaticRoutes/);
   assert.match(launchSmokeSource, /employeePortalReachableRoutes/);
@@ -259,7 +259,7 @@ export function runEmployeePortalNavigationTests() {
   // assertPermission — isDistrictManager would have handed it one.
   assert.equal(districtManager.showOrganogramTab, true, "DSM should see the Organogram (line-scoped, same grain as RM)");
   // Updated 2026-09-02: the rung DOES now hold organogram:read, granted for ONE account on it
-  // (A-3, Samaa Mosaad — owner instruction). The assertion is unchanged because the reason moved
+  // (A-3, A-3 — owner instruction). The assertion is unchanged because the reason moved
   // rather than disappeared: the enforcing gates are pinned to the HR_ID, so a Manager identified
   // by role alone still reaches nothing and must still be offered nothing. The A-3 half is pinned
   // in tests/a3-account-sees-the-full-organogram.test.ts.
@@ -535,17 +535,17 @@ export function runEmployeePortalNavigationTests() {
   assert.equal(
     nationalSalesManager.showRoiIntelligenceTab,
     true,
-    "NSM should see the ROI/Sales Marketing Intelligence dashboard (scoped to their own line server-side)",
+    "NSM should see the ROI Dashboard (scoped to their own line server-side)",
   );
   assert.equal(
     nationalSalesManager.showCoachingAnalyticsTab,
     false,
-    "NSM gaining ROI Intelligence must not also grant Coaching Analytics (that stays PM/GPM/MM only)",
+    "NSM gaining ROI Dashboard must not also grant Coaching Analytics (that stays PM/GPM/MM only)",
   );
   assert.equal(
     nationalSalesManager.showDoubleVisitAnalyticsTab,
     false,
-    "NSM gaining ROI Intelligence must not also grant Double-Visit Analytics (that stays PM/GPM/MM only)",
+    "NSM gaining ROI Dashboard must not also grant Double-Visit Analytics (that stays PM/GPM/MM only)",
   );
 
   const nsmAlias = resolveEmployeePortalNavVisibility("NSM");
@@ -719,6 +719,7 @@ export function runEmployeePortalNavigationTests() {
       showFingerprintReportTab: groupProductManagerDefault.showFingerprintReportTab,
       showDoubleVisitReportTab: groupProductManagerDefault.showDoubleVisitReportTab,
       showFieldActivityTab: groupProductManagerDefault.showFieldActivityTab,
+      showVisitsReportTab: groupProductManagerDefault.showVisitsReportTab,
       showDirectOrdersTab: groupProductManagerDefault.showDirectOrdersTab,
       showMarketingAllRequestsTab: groupProductManagerDefault.showMarketingAllRequestsTab,
       showMarketingCeoApprovalsTab: groupProductManagerDefault.showMarketingCeoApprovalsTab,
@@ -726,7 +727,7 @@ export function runEmployeePortalNavigationTests() {
       showSatoslimTab: groupProductManagerDefault.showSatoslimTab,
     },
     groupProductManagerDefault,
-    "Marketing Manager sidebar visibility must mimic Group Product Manager (apart from the hidden Incentive tab, the Attendance Analytics tab, the Double Visit Report and Field Activity tabs, Direct Orders submit/report, the company-wide All Marketing Requests register, the line-scoped Phoenix CRM grid, and the confidential Satoslim Online Sales)",
+    "Marketing Manager sidebar visibility must mimic Group Product Manager (apart from the hidden Incentive tab, the Attendance Analytics tab, the Double Visit Report, Field Activity and Visits Report tabs, Direct Orders submit/report, the company-wide All Marketing Requests register, the line-scoped Phoenix CRM grid, and the confidential Satoslim Online Sales)",
   );
   // Satoslim Online Sales (owner, 6 and 7 Dec 2026): a confidential product — the Marketing Manager is one of its
   // seats, a Group Product Manager is not (src/lib/satoslim-orders/access.ts).

@@ -23,6 +23,15 @@ export const APPROVALS_SLA_THRESHOLDS = { leave: 3, excuse: 2, plan: 2, directOr
 
 export type ApprovalsSlaModule = keyof typeof APPROVALS_SLA_THRESHOLDS;
 
+/**
+ * The red tag's words. The number is how long the request has WAITED, never how late it is: it read
+ * "Overdue 5d" on a leave request two days past its three, and was taken for five days late. Leave
+ * is counted in working days and everything else in calendar days, so it says which.
+ */
+export function overdueWaitLabel(ageDays: number, workingDays = false): string {
+  return `Overdue, waiting ${ageDays} ${workingDays ? "working " : ""}${ageDays === 1 ? "day" : "days"}`;
+}
+
 export type SlaTone = "overdue" | "due" | "none";
 
 export function slaTone(ageDays: number, threshold: number): SlaTone {

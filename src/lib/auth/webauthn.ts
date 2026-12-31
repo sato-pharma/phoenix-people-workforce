@@ -25,10 +25,12 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 // A challenge is short-lived on purpose: it is the anti-replay window. Two minutes is long enough
 // for a person to find the fingerprint reader and short enough that a captured challenge is dead
 // before it is useful.
-const webauthnChallengeTtlSeconds = 120;
+export const webauthnChallengeTtlSeconds = 120;
 
 const registrationPurpose = "registration";
 const authenticationPurpose = "authentication";
+/** What a challenge was issued for, in the table's own CHECK. The last two are Phoenix CRM's lock (webauthn-crm-lock.ts). */
+export type WebauthnPurpose = typeof registrationPurpose | typeof authenticationPurpose | "crm_lock_setup" | "crm_lock_open";
 
 export type BiometricCredentialRow = {
   backed_up: boolean;
@@ -168,10 +170,10 @@ export function toCredentialSummary(row: BiometricCredentialRow): BiometricCrede
 // Challenge store. Single-use: issued once, deleted the moment it is consumed.
 // ---------------------------------------------------------------------------
 
-async function storeChallenge(input: {
+export async function storeChallenge(input: {
   challenge: string;
   loginId: string | null;
-  purpose: typeof registrationPurpose | typeof authenticationPurpose;
+  purpose: WebauthnPurpose;
 }) {
   const supabase = getSupabaseAdmin();
   const nowIso = new Date().toISOString();
@@ -200,9 +202,9 @@ async function storeChallenge(input: {
  * The delete is what makes it single-use, and it runs whether or not the row was still valid, so a
  * replayed challenge finds nothing on the second attempt.
  */
-async function consumeChallenge(input: {
+export async function consumeChallenge(input: {
   challenge: string;
-  purpose: typeof registrationPurpose | typeof authenticationPurpose;
+  purpose: WebauthnPurpose;
 }): Promise<{ loginId: string | null } | null> {
   const supabase = getSupabaseAdmin();
 

@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { disputeSalaryFallbackText } from "@/lib/attendance/digest-rules.ts";
 import type { PendingDispute } from "@/lib/attendance/digest-service.ts";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 // Square edges (owner rule 2026-09-04) and no horizontal scroll at any width: each
 // dispute is a stacked block rather than a table, so nothing needs a min-width and
@@ -76,7 +78,7 @@ export function DisputeReviewInbox({ initialDisputes, initialError }: Props) {
       if (notices.length) setNotice(notices.join(" "));
       setDisputes((current) => current.filter((item) => item.lineId !== lineId));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not record that decision.");
+      setError(saveFailureMessage(caught, "Could not record that decision."));
     } finally {
       setBusyLineId(null);
     }
@@ -92,6 +94,7 @@ export function DisputeReviewInbox({ initialDisputes, initialError }: Props) {
         </p>
       </header>
 
+      <ApprovalTabs chart="attendance_disputes" className="flex flex-col gap-4" label="Disputes">
       {error ? (
         <p className="border-l-2 border-red-600 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{error}</p>
       ) : null}
@@ -189,6 +192,7 @@ export function DisputeReviewInbox({ initialDisputes, initialError }: Props) {
           </section>
         );
       })}
+      </ApprovalTabs>
     </div>
   );
 }

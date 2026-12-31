@@ -216,6 +216,26 @@ export async function isTelegramConnected(access: Pick<AccessContext, "hrId" | "
   }
 }
 
+/**
+ * Which of these people Telegram reaches today, upper-case HR ids: a row that DELIVERS
+ * (isLiveTelegramConnection), so somebody who pressed Connect and never pressed START is not in it.
+ * An unreadable table THROWS — "nobody is connected" would be a false answer (a manager's own reps on
+ * Phoenix CRM's first page, owner 24 Dec 2026).
+ */
+export async function telegramReachedHrIds(hrIds: readonly string[]): Promise<Set<string>> {
+  const keys = [...new Set(hrIds.flatMap((hrId) => hrIdLookupKeys(hrId)))];
+  const reached = new Set<string>();
+  for (let start = 0; start < keys.length; start += 200) {
+    const { data, error } = await getSupabaseAdmin()
+      .from("telegram_connections")
+      .select("hr_id, status, telegram_chat_id")
+      .in("hr_id", keys.slice(start, start + 200));
+    if (error) throw error;
+    for (const row of data ?? []) if (isLiveTelegramConnection(row)) reached.add(String(row.hr_id).trim().toUpperCase());
+  }
+  return reached;
+}
+
 export async function saveNotificationPreferences(
   access: Pick<AccessContext, "hrId" | "loginId">,
   input: Partial<Pick<NotificationPreferences, "emailEnabled" | "inAppEnabled" | "preferredChannel" | "pushEnabled" | "quietHoursEnd" | "quietHoursStart" | "telegramEnabled">>,
@@ -434,7 +454,24 @@ export async function linkTelegramConnection(input: {
     throw new Error("Telegram connection token expired.");
   }
 
-  const { error: updateError } = await supabase
+  // The switch is turned on BEFORE the link is consumed, and its failure stops the link: a connection
+  // saved without it reads "connected" while every later Telegram notice is skipped as disabled by
+  // preference (a missing row counts as off). Refused here, Telegram re-sends START and the link, still
+  // unused, is tried again.
+  const { error: preferenceError } = await supabase
+    .from("notification_preferences")
+    .upsert({
+      hr_id: row.hr_id ?? null,
+      telegram_enabled: true,
+      updated_at: now.toISOString(),
+      user_id: row.user_id,
+    }, { onConflict: "user_id" });
+  if (preferenceError) throw preferenceError;
+
+  // The link is consumed in the write itself: two START messages carrying the same link both passed the
+  // in-memory check above, and the last write owned the person's notices and approval buttons. Only the
+  // write that still finds the hash unused connects; the other is told the link was already used.
+  const { data: consumed, error: updateError } = await supabase
     .from("telegram_connections")
     .update({
       // Consume the token: null the hash + expiry so the credential is single-use and
@@ -449,17 +486,12 @@ export async function linkTelegramConnection(input: {
       telegram_username: input.telegramUsername ?? null,
       updated_at: now.toISOString(),
     })
-    .eq("id", row.id);
+    .eq("id", row.id)
+    .eq("connect_token_hash", tokenHash)
+    .is("connect_token_used_at", null)
+    .select("id");
   if (updateError) throw updateError;
-
-  await supabase
-    .from("notification_preferences")
-    .upsert({
-      hr_id: row.hr_id ?? null,
-      telegram_enabled: true,
-      updated_at: now.toISOString(),
-      user_id: row.user_id,
-    }, { onConflict: "user_id" });
+  if ((consumed ?? []).length === 0) throw new Error("Telegram connection token was already used.");
 
   await writeAuditLog({
     actorLoginId: String(row.user_id ?? "telegram"),
@@ -524,7 +556,7 @@ export async function disconnectTelegram(access: Pick<AccessContext, "hrId" | "l
     .eq("user_id", userId);
   if (error) throw error;
 
-  await supabase
+  const { error: preferenceError } = await supabase
     .from("notification_preferences")
     .upsert({
       hr_id: access.hrId ?? null,
@@ -532,6 +564,7 @@ export async function disconnectTelegram(access: Pick<AccessContext, "hrId" | "l
       updated_at: now,
       user_id: userId,
     }, { onConflict: "user_id" });
+  if (preferenceError) throw preferenceError;
 
   await writeAuditLog({
     actorLoginId: access.loginId ?? userId,
@@ -571,7 +604,7 @@ export async function disableTelegramForIdentity(input: {
     const { error } = await query;
     if (error) throw error;
 
-    await supabase
+    const { error: preferenceError } = await supabase
       .from("notification_preferences")
       .upsert({
         hr_id: hrId,
@@ -579,6 +612,14 @@ export async function disableTelegramForIdentity(input: {
         updated_at: now,
         user_id: userId ?? hrId,
       }, { onConflict: "user_id" });
+    // Logged, never thrown: the connection above is already off, so nothing is sent either way, and
+    // this runs in the middle of a deactivation or a resignation that must not stop on it.
+    if (preferenceError) {
+      logError("Telegram was disabled but its preference switch could not be saved", {
+        error: preferenceError,
+        labels: { event: "telegram_disable_preference_write_failed" },
+      });
+    }
 
     await writeAuditLog({
       actorLoginId: input.actorLoginId ?? "system",

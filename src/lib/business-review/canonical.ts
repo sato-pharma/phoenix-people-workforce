@@ -55,7 +55,7 @@
 import { countOf } from "@/lib/i18n/format";
 import { isDegraded, markDegraded } from "@/lib/cache/serve-uncached";
 import { formatPharmacyFigure } from "@/lib/crm/visit-count-buckets";
-import { applyAchievementAreaMerges, getMergedAreaName } from "@/lib/sales/closing-area-merges";
+import { applyAchievementAreaMerges, getMergedAreaNameAcross } from "@/lib/sales/closing-area-merges";
 import {
   loadAllCanonicalAreaNames,
   loadProductNameMap,
@@ -120,6 +120,7 @@ import type {
   ReviewDataset,
   Slice,
 } from "./types";
+import { plural } from "@/lib/format/plural";
 
 export type ReviewLine = "pedia" | "cns" | "anti";
 
@@ -1183,7 +1184,9 @@ export async function loadReviewBundle(window: ReviewWindow, adjustment: string 
   const activityByLine = buildLineActivity(visits, attribution, figurePeriods);
 
   const names: Names = {
-    area: (lineCode, code) => getMergedAreaName(lineCode, code) ?? areaNames.get(code) ?? "Unassigned area",
+    // By the months the figures cover, never today's rule: an August review keeps August's areas.
+    area: (lineCode, code) =>
+      getMergedAreaNameAcross(lineCode, code, figurePeriodList) ?? areaNames.get(code) ?? "Unassigned area",
     product: (code) => productNames.get(code) ?? code,
     employee: (hrId) => directory.get(hrKey(hrId))?.name ?? "Unnamed employee",
   };
@@ -1433,7 +1436,7 @@ export function buildCoverage(input: {
       unattributedRows: input.unplaced.outstationRows,
       unattributedNote:
         input.unplaced.outstationRows > 0
-          ? `${input.unplaced.outstationRows} claim(s) could not be placed on a district. They are in the company total and in no district's.`
+          ? `${input.unplaced.outstationRows} ${plural(input.unplaced.outstationRows, "claim")} could not be placed on a district. They are in the company total and in no district's.`
           : null,
     }),
     buildSourceCoverage({
@@ -1447,7 +1450,7 @@ export function buildCoverage(input: {
       unattributedRows: input.visits.unattributableRows,
       unattributedNote:
         input.visits.unattributableRows > 0
-          ? `${input.visits.unattributableRows} visit row(s) carry no HR id at all, so they reach no rep, area or district. They are counted here and in no territory total.`
+          ? `${input.visits.unattributableRows} visit ${plural(input.visits.unattributableRows, "row")} ${input.visits.unattributableRows === 1 ? "carries" : "carry"} no HR id at all, so they reach no rep, area or district. They are counted here and in no territory total.`
           : null,
     }),
     buildSourceCoverage({

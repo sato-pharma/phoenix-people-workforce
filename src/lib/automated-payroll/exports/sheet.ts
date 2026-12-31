@@ -21,7 +21,7 @@ import {
 } from "@/lib/sales/sales-workbook-kit";
 
 import { HELD_RELEASE_ONLY_COMMENT } from "@/lib/payroll/held-release";
-import { HELD_ROW_NOTE } from "@/lib/payroll/payroll-sheet-style";
+import { heldOwedSentence, heldRowNote } from "@/lib/payroll/payroll-sheet-style";
 
 import type { AssembledRow } from "../assemble.ts";
 import { HELD_NO_REASON_COMMENT, normalizeHoldReason } from "../hold-reason.ts";
@@ -30,6 +30,7 @@ import { addHeldSheet } from "./held-sheet.ts";
 import { monthLabel } from "../notify.ts";
 import type { MonthlySalaryRun, NonEmployeePayrollRow } from "../types.ts";
 import { sortForExport, unlistedExportHrIds } from "./export-order.ts";
+import { plural } from "@/lib/format/plural";
 
 const HELD_FILL = "FFFEE2E2";
 const HELD_TEXT = "FF991B1B";
@@ -176,8 +177,7 @@ function sumNonEmployeeTotal(nonEmployees: NonEmployeePayrollRow[]): number {
  *   - a Part 2 non-employee was indistinguishable from a Part 1 one, so the
  *     same person appearing in both installments read as a duplicate row; and
  *   - the TOTALS row stopped footing — measured on the live July run, Month
- *     Salary exceeded First + Second by the whole
- *     non-employee payroll, with no column showing which installment pays it.
+ *     Salary exceeded First + Second by the whole non-employee payroll, with no column showing which installment pays it.
  *
  * The Part 1 sheet is unaffected: it only ever receives `part: "first"` entries
  * and has no "Second Part" column, so this resolves to "First Part" either way.
@@ -359,7 +359,7 @@ export async function writePayrollWorksheet(
     // words, costs the sheet nothing visually, and is what the cover repeats.
     if (entry.onHold) {
       const noteColumn = headers.indexOf("HR_ID") >= 0 ? headers.indexOf("HR_ID") + 1 : 1;
-      excelRow.getCell(noteColumn).note = HELD_ROW_NOTE;
+      excelRow.getCell(noteColumn).note = heldRowNote(entry.part1Withheld);
     }
 
     extraColumns.forEach((column, ei) => {
@@ -515,7 +515,7 @@ function coverRows(run: MonthlySalaryRun, rows: AssembledRow[], scopeLabel: stri
   for (const entry of rows.filter((candidate) => candidate.onHold)) {
     cover.push([
       `Held · ${entry.row.hrId}`,
-      `${entry.row.fullName} — NOT paid by this run. The SECOND part is what is owed; part one was already paid. ` +
+      `${entry.row.fullName} — NOT paid by this run. ${heldOwedSentence(entry.part1Withheld)} ` +
         `Reason: ${normalizeHoldReason(entry.row.payrollComment) ?? HELD_NO_REASON_COMMENT}`,
     ]);
   }
@@ -524,7 +524,7 @@ function coverRows(run: MonthlySalaryRun, rows: AssembledRow[], scopeLabel: stri
   if (unlisted.length > 0) {
     cover.push([
       "Not in fixed export order",
-      `${unlisted.length} employee(s) appended at the end — update FIXED_EXPORT_HR_ID_ORDER`,
+      `${unlisted.length} ${plural(unlisted.length, "employee")} appended at the end — update FIXED_EXPORT_HR_ID_ORDER`,
     ]);
   }
   return cover;

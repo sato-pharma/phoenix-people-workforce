@@ -710,16 +710,23 @@ export async function loadPlanReport(viewer: PhoenixCrmViewer, raw: ReportFilter
     leave.days,
   );
   const activitiesBySeat = new Map<string, Record<string, string>>();
-  for (const [key, activity] of dayActivities) {
-    const seatId = key.slice(0, key.lastIndexOf("|"));
+  // Two people on one territory each keep their own record of a day, so those days say whose each one is.
+  const sharedDays = [...dayActivities.values()].filter((records) => records.length > 1).flat();
+  const recordNames = sharedDays.length > 0 ? await loadPeopleNames(sharedDays.map((activity) => activity.repHrId)) : null;
+  for (const [key, records] of dayActivities) {
+    const split = key.lastIndexOf("|");
+    const seatId = key.slice(0, split);
     const held = activitiesBySeat.get(seatId) ?? {};
     // A day the rep missed recording, entered for him by the Super Admin, says so here as everywhere.
-    held[activity.activityDate.slice(0, 10)] = `${dailyPlanActivityText({
+    const textOf = (activity: (typeof records)[number]) => `${dailyPlanActivityText({
       activityType: activity.activityType,
       label: activity.activityLabel,
       halfDay: activity.halfDay,
       note: activity.note,
     })}${activity.enteredByAdmin ? ` · ${MISSED_RECORD_MARK}` : ""}`;
+    held[key.slice(split + 1)] = records
+      .map((activity) => (recordNames && records.length > 1 && activity.repHrId ? `${nameOf(recordNames, activity.repHrId)}: ${textOf(activity)}` : textOf(activity)))
+      .join("; ");
     activitiesBySeat.set(seatId, held);
   }
   const rows = groups
@@ -907,8 +914,8 @@ export type ManagerReportView = {
 };
 
 /**
- * 🔴 THE VISITS A PRODUCT MANAGER RODE, AND HIS ALONE (owner, 2026-10-07 — the visits Nada Abdullah
- * filed with Ahmed SharafEldeen "are not appearing in his data").
+ * 🔴 THE VISITS A PRODUCT MANAGER RODE, AND HIS ALONE (owner, 2026-10-07 — the visits B-91
+ * filed with B-155 "are not appearing in his data").
  *
  * He holds no seat in the sales organogram, so `managersInScope` can never name him and
  * `chooseTerritories` gives him nothing: the manager branch above would return an empty report
@@ -1261,6 +1268,7 @@ export async function countValidatedVisitsBySeat(
           .in("seat_id", batch)
           .eq("is_test", reportIncludesTest(viewer, undefined))
           .eq("customer_validated", true)
+          .eq("left_out_of_kpis", false)
           .gte("visit_date", month.monthStart)
           .lte("visit_date", month.monthEnd),
       { cursorColumn: "id", cursorOf: (row) => String(row.id) },
@@ -1401,6 +1409,8 @@ export async function visitDaysByCustomer(
         .select("id, customer_id, visit_date, customer_validated" + (options.details ? `, ${VISIT_DETAIL_COLUMNS}` : ""))
         .eq("seat_id", seatId)
         .eq("is_test", includeTest)
+        // A visit the owner ruled out of the KPIs (phoenix_crm_visits_left_out, 26 Dec 2026).
+        .eq("left_out_of_kpis", false)
         // NOT filtered here any more: a visit to a customer nobody has validated still counts in
         // nothing, but the row is read so the report can say how many are waiting rather than
         // showing a frequency of 0 with no reason for it (owner's pick, 2026-10-02).

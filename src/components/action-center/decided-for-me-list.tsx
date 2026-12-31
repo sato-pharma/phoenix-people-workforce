@@ -113,7 +113,7 @@ export function DecidedForMeList({ items, windowDays, failed }: Props) {
                 <span className="border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-phx-2xs font-semibold uppercase tracking-wide text-slate-500">
                   {HISTORY_MODULE_LABELS[item.module]}
                 </span>
-                <span className="border border-slate-200 bg-white px-1.5 py-0.5 text-phx-2xs font-semibold uppercase tracking-wide text-slate-400">
+                <span className="border border-slate-200 bg-white px-1.5 py-0.5 text-phx-2xs font-semibold uppercase tracking-wide text-slate-500">
                   {BASIS_LABEL[item.basis]}
                 </span>
               </div>
@@ -132,7 +132,7 @@ export function DecidedForMeList({ items, windowDays, failed }: Props) {
               ) : null}
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-3">
-              <span className="text-xs text-slate-400">{formatDecidedAt(item.decidedAt)}</span>
+              <span className="text-xs text-slate-500">{formatDecidedAt(item.decidedAt)}</span>
               {item.href ? (
                 <a
                   href={item.href}

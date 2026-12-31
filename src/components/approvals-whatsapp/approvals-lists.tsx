@@ -11,8 +11,10 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Action } from "@/components/recruitment/workstation/workstation-look";
 import { deleteRequest, getJson, postJson, putJson } from "@/components/recruitment/recruitment-fetch";
-import { phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
+import { phxLabelClassName } from "@/components/ui/form-tokens";
+import { WrappingInput } from "@/components/ui/wrapping-input";
 import { formatListTime } from "@/components/whatsapp-inbox/inbox-format";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 import { APPROVALS_API, Notice, Panel, RecipientPicker, type ApprovalsEmployeeOption, type RecipientChoice } from "./approvals-shared";
 
@@ -50,7 +52,7 @@ export function ApprovalsLists({
         name: list.name,
       });
     } catch (caught) {
-      setMessage({ text: caught instanceof Error ? caught.message : "The list could not be opened.", tone: "warn" });
+      setMessage({ text: readFailureMessage(caught, "The list could not be opened."), tone: "warn" });
     } finally {
       setBusy(false);
     }
@@ -69,7 +71,7 @@ export function ApprovalsLists({
       setEditing(null);
       await onChanged();
     } catch (caught) {
-      setMessage({ text: caught instanceof Error ? caught.message : "The list was not saved.", tone: "warn" });
+      setMessage({ text: saveFailureMessage(caught, "The list was not saved."), tone: "warn" });
     } finally {
       setBusy(false);
     }
@@ -84,7 +86,7 @@ export function ApprovalsLists({
       setMessage({ text: `Deleted ${list.name}. Sends made from it keep their reports.`, tone: "good" });
       await onChanged();
     } catch (caught) {
-      setMessage({ text: caught instanceof Error ? caught.message : "The list was not deleted.", tone: "warn" });
+      setMessage({ text: saveFailureMessage(caught, "The list was not deleted."), tone: "warn" });
     } finally {
       setBusy(false);
     }
@@ -97,11 +99,11 @@ export function ApprovalsLists({
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <label className="flex flex-col">
               <span className={phxLabelClassName}>Name</span>
-              <input className={phxFieldClassName} dir="auto" maxLength={120} onChange={(event) => setEditing({ ...editing, name: event.target.value })} value={editing.name} />
+              <WrappingInput dir="auto" maxLength={120} onChange={(event) => setEditing({ ...editing, name: event.target.value })} value={editing.name} />
             </label>
             <label className="flex flex-col">
               <span className={phxLabelClassName}>What it is for (optional)</span>
-              <input className={phxFieldClassName} dir="auto" maxLength={300} onChange={(event) => setEditing({ ...editing, description: event.target.value })} value={editing.description} />
+              <WrappingInput dir="auto" maxLength={300} onChange={(event) => setEditing({ ...editing, description: event.target.value })} value={editing.description} />
             </label>
           </div>
           <RecipientPicker choice={editing.choice} employees={employees} onChange={(choice) => setEditing({ ...editing, choice })} />

@@ -4,6 +4,7 @@
 //
 // SERVER ONLY — it reaches the database through the recruitment service-role client.
 
+import { hrIdForStorage } from "@/lib/hr-id";
 import { boolOrNull, recruitmentDb, textOrNull } from "@/lib/recruitment/db";
 import {
   coerceHeadline,
@@ -81,7 +82,8 @@ export async function createJobPostTitle(draft: JobPostTitleDraft, actorHrId: st
   assertValid(draft);
   const { data, error } = await recruitmentDb()
     .from(TABLE)
-    .insert({ ...toRow(draft), created_by_hr_id: actorHrId, updated_by_hr_id: actorHrId })
+    // The session's id is the lowercase comparison key; an actor column holds the stored spelling.
+    .insert({ ...toRow(draft), created_by_hr_id: hrIdForStorage(actorHrId), updated_by_hr_id: hrIdForStorage(actorHrId) })
     .select(COLUMNS)
     .single();
   if (error) throw friendly(error);
@@ -95,7 +97,7 @@ export async function updateJobPostTitle(id: string, draft: JobPostTitleDraft, a
   if (!existing) throw new Error("That job title was not found.");
   const { data, error } = await recruitmentDb()
     .from(TABLE)
-    .update({ ...toRow(draft), updated_at: new Date().toISOString(), updated_by_hr_id: actorHrId })
+    .update({ ...toRow(draft), updated_at: new Date().toISOString(), updated_by_hr_id: hrIdForStorage(actorHrId) })
     .eq("id", id)
     .select(COLUMNS)
     .single();
@@ -107,7 +109,7 @@ export async function updateJobPostTitle(id: string, draft: JobPostTitleDraft, a
 export async function saveJobPostTitleArabic(id: string, arabic: { descriptionAr: string; titleAr: string }, actorHrId: string | null): Promise<void> {
   const { error } = await recruitmentDb()
     .from(TABLE)
-    .update({ description_ar: arabic.descriptionAr, title_ar: arabic.titleAr, updated_at: new Date().toISOString(), updated_by_hr_id: actorHrId })
+    .update({ description_ar: textOrNull(arabic.descriptionAr), title_ar: textOrNull(arabic.titleAr), updated_at: new Date().toISOString(), updated_by_hr_id: hrIdForStorage(actorHrId) })
     .eq("id", id);
   if (error) throw friendly(error);
 }

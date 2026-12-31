@@ -12,6 +12,7 @@ import {
 } from "@/lib/auth/login-throttle-policy";
 import { logError } from "@/lib/observability/log";
 import { fetchAllRows } from "@/lib/supabase/paginated";
+import { ilikeExactPattern } from "@/lib/supabase/search-filter";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { clientAddress } from "@/lib/security/client-address";
 
@@ -51,13 +52,6 @@ export async function recordLoginAttempt(input: {
   });
 }
 
-type AppAuthSecurityRow = {
-  failed_login_attempts?: number | null;
-  last_failed_login_at?: string | null;
-  locked_until?: string | null;
-  login_id: string;
-};
-
 export async function registerFailedLoginAttempt(input: {
   ip: string | null;
   loginId: string;
@@ -75,38 +69,18 @@ export async function registerFailedLoginAttempt(input: {
     logError("recordLoginAttempt failed to record a failed login", { labels: { event: "record_login_attempt_failed", component: "auth", context: "recordLoginAttempt.failed" }, error });
   });
 
-  const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase
-    .from("app_auth_users")
-    .select("login_id, failed_login_attempts, last_failed_login_at, locked_until")
-    .ilike("login_id", loginId)
-    .maybeSingle();
-
-  if (error || !data) {
-    return;
+  // COUNTED IN ONE STEP, IN THE DATABASE. The count used to be read here, raised by one and written
+  // back, so wrong passwords sent at the same moment all read the same number, counted as one, and
+  // the lock was never set. The function adds to the row as it finds it and matches the login exactly.
+  const { error } = await getSupabaseAdmin().rpc("phx_register_failed_login", {
+    p_lock_minutes: loginLockoutMinutes,
+    p_login_id: loginId,
+    p_max_failures: loginThrottleMaxFailures,
+    p_window_minutes: loginThrottleWindowMinutes,
+  });
+  if (error) {
+    logError("A failed login could not be counted on the account", { labels: { event: "register_failed_login_failed", component: "auth" }, error });
   }
-
-  const row = data as AppAuthSecurityRow;
-  const now = new Date();
-  const threshold = new Date(now.getTime() - loginThrottleWindowMinutes * 60 * 1000);
-  const lastFailedAt = row.last_failed_login_at ? new Date(row.last_failed_login_at) : null;
-  const currentFailures =
-    lastFailedAt && lastFailedAt >= threshold
-      ? Number(row.failed_login_attempts ?? 0)
-      : 0;
-  const nextFailures = currentFailures + 1;
-
-  await supabase
-    .from("app_auth_users")
-    .update({
-      failed_login_attempts: nextFailures,
-      last_failed_login_at: now.toISOString(),
-      locked_until:
-        nextFailures >= loginThrottleMaxFailures
-          ? new Date(now.getTime() + loginLockoutMinutes * 60 * 1000).toISOString()
-          : row.locked_until ?? null,
-    })
-    .ilike("login_id", loginId);
 }
 
 export async function clearFailedLoginState(input: {
@@ -126,6 +100,9 @@ export async function clearFailedLoginState(input: {
     logError("recordLoginAttempt failed to record a successful login", { labels: { event: "record_login_attempt_failed", component: "auth", context: "recordLoginAttempt.success" }, error });
   });
 
+  const loginPattern = ilikeExactPattern(loginId);
+  if (!loginPattern) return;
+
   const supabase = getSupabaseAdmin();
   await supabase
     .from("app_auth_users")
@@ -134,7 +111,7 @@ export async function clearFailedLoginState(input: {
       last_failed_login_at: null,
       locked_until: null,
     })
-    .ilike("login_id", loginId);
+    .ilike("login_id", loginPattern);
 }
 
 export async function isLoginRateLimited(loginId: string, ip: string | null) {
@@ -144,16 +121,20 @@ export async function isLoginRateLimited(loginId: string, ip: string | null) {
   const rateLimitKey = canonicalLoginId ?? attemptedIdentifier;
 
   const supabase = getSupabaseAdmin();
+  // A name holding a wildcard has no account, so it has no lock to read (ilikeExactPattern).
+  const lockPattern = ilikeExactPattern(rateLimitKey);
   const threshold = new Date(Date.now() - loginThrottleWindowMinutes * 60 * 1000).toISOString();
   // The account gate counts only the failures AFTER this account's last successful sign-in
   // (failuresSinceLastSuccess). Reading the latest `loginThrottleMaxFailures` failures is enough:
   // the limit is reached only when every one of them is newer than that success.
   const [lockResult, loginFailuresResult, lastSuccessResult, ipAttemptsResult] = await Promise.all([
-    supabase
-      .from("app_auth_users")
-      .select("locked_until")
-      .ilike("login_id", rateLimitKey)
-      .maybeSingle(),
+    lockPattern
+      ? supabase
+          .from("app_auth_users")
+          .select("locked_until")
+          .ilike("login_id", lockPattern)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
     supabase
       .from("auth_login_attempts")
       .select("attempted_at")

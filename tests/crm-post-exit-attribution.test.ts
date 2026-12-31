@@ -32,13 +32,13 @@ function employee(overrides: Partial<EmployeeDirectoryRow> & { hrId: string }): 
  * date, the two largest (163 + 27) being the known misattributions.
  */
 export function runCrmPostExitAttributionTests() {
-  const leaver = employee({ hrId: "PD-0003", crmId: "1536", crmUsername: "Mayar.Tarek ( Dokki / P )", lastWorkingDate: "2026-06-30" });
-  const replacement = employee({ hrId: "B-164", crmId: "1477", crmUsername: "Essam.Youssef ( Nasr City / P )" });
+  const leaver = employee({ hrId: "PD-0003", crmId: "1536", crmUsername: "Menna.Tawfik ( Dokki / P )", lastWorkingDate: "2026-06-30" });
+  const replacement = employee({ hrId: "B-164", crmId: "1477", crmUsername: "Elhassanin.Youssef ( Nasr City / P )" });
   const maps = buildCrmIdentityMaps([leaver, replacement]);
 
   // ── (A) Work up to and including the last working day still belongs to the leaver ────────
   assert.equal(
-    resolveEmployeeHrId(1536, "Essam.Youssef ( Dokki / P )", maps, "2026-06-15"),
+    resolveEmployeeHrId(1536, "Elhassanin.Youssef ( Dokki / P )", maps, "2026-06-15"),
     "PD-0003",
     "a visit during employment must stay attributed to that employee",
   );
@@ -72,17 +72,17 @@ export function runCrmPostExitAttributionTests() {
   // LABEL can: if the record still names the same person, the work is theirs. Every one of these is
   // a real production case from 2026-08-01 (see isAttributableOn's doc comment).
   const trailing = buildCrmIdentityMaps([
-    employee({ hrId: "B-162", crmId: "1481", crmUsername: "Veronica.Ashraf ( Alex Center / A )", lastWorkingDate: "2026-06-30" }),
-    employee({ hrId: "B-111", crmId: "1413", crmUsername: "Amany.Wasiem ( Assuit 1 / F )", lastWorkingDate: "2026-07-09" }),
-    employee({ hrId: "B-176", crmId: "1499", crmUsername: "Eman.Essam ( Behera 1 / A )", lastWorkingDate: "2026-07-12" }),
+    employee({ hrId: "B-162", crmId: "1481", crmUsername: "Veronica.Abdelaziz ( Alex Center / A )", lastWorkingDate: "2026-06-30" }),
+    employee({ hrId: "B-111", crmId: "1413", crmUsername: "Abdelhamid.Wagdy ( Assuit 1 / F )", lastWorkingDate: "2026-07-09" }),
+    employee({ hrId: "B-176", crmId: "1499", crmUsername: "Ehab.Elhassanin ( Behera 1 / A )", lastWorkingDate: "2026-07-12" }),
   ]);
   assert.equal(
-    resolveEmployeeHrId(1481, "Veronica.Ashraf ( Alex Center / A )", trailing, "2026-07-01"),
+    resolveEmployeeHrId(1481, "Veronica.Abdelaziz ( Alex Center / A )", trailing, "2026-07-01"),
     "B-162",
     "work one day past the exit date, still carrying the person's OWN label, stays theirs",
   );
   assert.equal(
-    resolveEmployeeHrId(1499, "Eman.Essam ( Behera 1 / A )", trailing, "2026-07-13"),
+    resolveEmployeeHrId(1499, "Ehab.Elhassanin ( Behera 1 / A )", trailing, "2026-07-13"),
     "B-176",
     "same rule for a single trailing visit",
   );
@@ -90,46 +90,46 @@ export function runCrmPostExitAttributionTests() {
   // equality reports a false mismatch and would unmap correctly-attributed work; normalizeCrmName
   // is what makes the comparison hold.
   assert.equal(
-    resolveEmployeeHrId(1413, "Amany.Wasiem ( Assuit 1 / F  )", trailing, "2026-07-12"),
+    resolveEmployeeHrId(1413, "Abdelhamid.Wagdy ( Assuit 1 / F  )", trailing, "2026-07-12"),
     "B-111",
     "label matching must normalise the vendor's inconsistent internal spacing",
   );
   assert.equal(
-    resolveEmployeeAttribution(1481, "Veronica.Ashraf ( Alex Center / A )", trailing, "2026-07-01").blockedHrId,
+    resolveEmployeeAttribution(1481, "Veronica.Abdelaziz ( Alex Center / A )", trailing, "2026-07-01").blockedHrId,
     null,
     "own trailing work is not a blocked attribution — it must not raise the sync alert",
   );
 
   // ── (D) A HANDED-OVER slot is still blocked — the label names someone else ────────────────
   assert.equal(
-    resolveEmployeeHrId(1536, "Essam.Youssef ( Dokki / P )", maps, "2026-07-15"),
+    resolveEmployeeHrId(1536, "Elhassanin.Youssef ( Dokki / P )", maps, "2026-07-15"),
     null,
     "a record labelled with a DIFFERENT person must never be filed under the leaver",
   );
   // The real slot-1536 case began ONE day after the exit — which is why a grace window cannot work.
   assert.equal(
-    resolveEmployeeHrId(1536, "Essam.Youssef ( Dokki / P )", maps, "2026-07-01"),
+    resolveEmployeeHrId(1536, "Elhassanin.Youssef ( Dokki / P )", maps, "2026-07-01"),
     null,
     "a handed-over slot is blocked from day one, however small the gap",
   );
 
   // ── (E) The name tier resolves a departed person's own late-logged work ───────────────────
   const nameOnlyMaps = buildCrmIdentityMaps([
-    employee({ hrId: "B-85", crmUsername: "Tayseer.Khaled ( Cairo East 1 / A )", lastWorkingDate: "2026-06-02" }),
+    employee({ hrId: "B-85", crmUsername: "Taha.Kareem ( Cairo East 1 / A )", lastWorkingDate: "2026-06-02" }),
   ]);
   assert.equal(
-    resolveEmployeeHrId(null, "Tayseer.Khaled ( Cairo East 1 / A )", nameOnlyMaps, "2026-05-20"),
+    resolveEmployeeHrId(null, "Taha.Kareem ( Cairo East 1 / A )", nameOnlyMaps, "2026-05-20"),
     "B-85",
     "the username tier still resolves during employment",
   );
   assert.equal(
-    resolveEmployeeHrId(null, "Tayseer.Khaled ( Cairo East 1 / A )", nameOnlyMaps, "2026-07-20"),
+    resolveEmployeeHrId(null, "Taha.Kareem ( Cairo East 1 / A )", nameOnlyMaps, "2026-07-20"),
     "B-85",
     "a record carrying the departed person's OWN label is their trailing work, not a reused slot",
   );
   // A label naming somebody else never resolves to the leaver in the first place.
   assert.equal(
-    resolveEmployeeHrId(null, "Soad.Atef ( Cairo East 1 / A )", nameOnlyMaps, "2026-07-20"),
+    resolveEmployeeHrId(null, "Salaheldeen.Abdelfattah ( Cairo East 1 / A )", nameOnlyMaps, "2026-07-20"),
     null,
     "a different person's label does not resolve to the departed employee at all",
   );

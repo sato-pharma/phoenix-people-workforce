@@ -46,6 +46,7 @@
 
 import { SCHEDULE_MAX_TRIES, type ScheduleHeldBecause, type ScheduleLegibility, type ScheduleProblem } from "@/lib/phoenix-crm/schedule-rules";
 import { approve, BUILDING_PREFIX, GOOGLE_PREFIX, look, NO_ANSWER, type PlaceCheckAdvice, PROBLEM_CLAUSE, reject, type SignEvidence, type TimetableEvidence } from "@/lib/phoenix-crm/place-check-advice-kinds";
+import type { OtherTimetablePhoto } from "@/lib/phoenix-crm/timetable-other-photos";
 
 // The kinds, their labels and the evidence each adviser reads live in `place-check-advice-kinds.ts` since
 // the split of 23 Nov 2026 (no file of Place checks over 400 lines); every caller still imports them here.
@@ -118,6 +119,10 @@ function signAdvice(sign: SignEvidence, subject: "customer" | "building"): Place
       // a customer's own place only, and 65 buildings had said "read again tonight" for up to a month.
       if (subject === "building") return look("sign_unreadable", "The sign on this building could not be read. Look at the photo yourself.", sign.signText);
       return look("sign_read_again", "The sign could not be read on the first try, and it is read again tonight. Look at the photo yourself.", sign.signText);
+    // 🔴 A NOTE WRITTEN BY HAND NAMES HIM AND WAITS FOR YOU (owner, 27 Dec 2026): a rep can write any name on a
+    // slip and hold it at any door, and a few clinics do put up a note of their own. Only the photo tells them apart.
+    case "sign_handwritten":
+      return look("sign_handwritten", `The name of ${who} is in this photo only on a note written by hand. Look at the photo: the clinic's own note, or one written for the photo?`, sign.signText);
     case "not_comparable":
       return look("sign_other_script", `The sign is written in another script from ${who}'s name, so the system cannot compare them. Compare it with the photo yourself.`, sign.signText);
     case "unconfirmed":
@@ -138,9 +143,21 @@ function signAdvice(sign: SignEvidence, subject: "customer" | "building"): Place
  * timetable a fault and recommending a rejection the rep would be told is about his photo.
  */
 export function adviseOnTimetable(timetable: TimetableEvidence, buildingHasNone = false): PlaceCheckAdvice {
-  const advice = timetableAdvice(timetable, buildingHasNone);
+  const advice = withOtherPhoto(timetableAdvice(timetable, buildingHasNone), buildingHasNone ? null : timetable?.otherPhoto);
   // Said whatever the reading was: the stamp on an upload looks exactly like a capture's (owner, 2026-11-02).
   return timetable?.uploaded ? { ...advice, reason: `${advice.reason} This photo was uploaded from the phone, after two live photos could not be read.` } : advice;
+}
+
+/**
+ * 🔴 ANOTHER PHOTO OF THE BUILDING NAMES HIM (owner, 24 Dec 2026: "Check all photos"). A board replaced by a
+ * new one leaves its reading behind, and the customer was judged on the new one alone. It is said beside what
+ * his own photo showed, and it is always "Check it yourself": never an Approve, because the older timetable may
+ * have changed, and never a Reject with a reason filled in, because a photo of that building does name him.
+ */
+function withOtherPhoto(advice: PlaceCheckAdvice, other: OtherTimetablePhoto | null | undefined): PlaceCheckAdvice {
+  if (!other || advice.kind === "approve") return advice;
+  const taken = other.takenOn ? `, taken on ${other.takenOn},` : "";
+  return look("timetable_other_photo", `${advice.reason} Another photo of this building's timetable${taken} names this customer. Open it too: a timetable can change.`, advice.quote);
 }
 
 function timetableAdvice(timetable: TimetableEvidence, buildingHasNone: boolean): PlaceCheckAdvice {
@@ -172,6 +189,15 @@ function timetableAdvice(timetable: TimetableEvidence, buildingHasNone: boolean)
       "timetable_on_screen",
       "The timetable was photographed on a phone or computer screen, not on the building's wall. Some polyclinics post their timetable only online: check the customer's name on the screen and decide.",
       read,
+    );
+  }
+  // 🔴 A HANDWRITTEN PAGE NAMES HIM AND WAITS FOR YOU (owner, 27 Dec 2026): a rep can write any name on a
+  // page, and some clinics really do write their timetable by hand. Only a look at the photo tells them apart.
+  if (timetable.reason === "schedule_handwritten" || timetable.heldBecause === "timetable_handwritten") {
+    return look(
+      "timetable_handwritten",
+      "The customer's name is on this timetable, and the timetable is written by hand. Look at the photo: a clinic's own page, or one written for the photo?",
+      timetable.hoursRead ?? read,
     );
   }
   if (timetable.verdict === "no_schedule") {
@@ -239,6 +265,7 @@ export type HeldRowEvidence = {
     problem: ScheduleProblem | null;
     signboard: SignEvidence;
     uploaded?: boolean;
+    otherPhoto?: OtherTimetablePhoto | null;
   };
 };
 
@@ -258,6 +285,7 @@ export function adviseOnHeldRow(row: HeldRowEvidence, buildingHasNoTimetable = f
         problem: row.evidence.problem,
         heldBecause: row.evidence.heldBecause,
         uploaded: row.evidence.uploaded,
+        otherPhoto: row.evidence.otherPhoto,
       },
       buildingHasNoTimetable,
     );

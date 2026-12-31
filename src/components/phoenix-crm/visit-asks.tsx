@@ -4,7 +4,7 @@
  * Phoenix CRM — a rep's ask for a visit with somebody (owner, 2026-10-02), on the two screens it lives on.
  *
  *   CustomerVisitAsks  the customer's page: the rep's own asks for this customer, each in plain words —
- *                      "Waiting for Dina Hamdy", "Accepted, Tue 6 Oct", "Declined" — and his one action,
+ *                      "Waiting for B-12", "Accepted, Tue 6 Oct", "Declined" — and his one action,
  *                      "Ask for a visit with…": My manager, A product manager, or Chain visit. One tap and
  *                      a confirm; the wished day is optional and nothing is typed (Golden Rule #1: easy).
  *   VisitAskInbox      the people asked: the district manager's "Asked by your reps" in the Team tab's
@@ -66,7 +66,7 @@ const STATUS_TONE: Record<VisitAskStatus, PillTone> = {
 /** Settled asks on the inbox, a page at a time. */
 const PAGE = 10;
 
-/** "Waiting for Dina Hamdy", "Accepted, Tue 6 Oct", "Declined", "Cancelled". */
+/** "Waiting for B-12", "Accepted, Tue 6 Oct", "Declined", "Cancelled". */
 function statusText(ask: VisitAskView): string {
   return visitAskStatusText({ status: ask.status, askedName: ask.askedName, visitOnText: ask.visitOn ? dayLabel(ask.visitOn) : null });
 }
@@ -207,7 +207,8 @@ export function CustomerVisitAsks({
       ) : (
         <div className="grid min-w-0 gap-2">
           {view.asks.map((ask) => {
-            const canCancel = view.canAsk && ask.status === "waiting";
+            // On a seat two people hold, the other holder's waiting ask is not his to cancel: no button for it.
+            const canCancel = view.canAsk && ask.status === "waiting" && ask.canTakeBack;
             return (
               <article className="min-w-0 border border-slate-200 bg-white px-3.5 py-3" key={ask.askId}>
                 <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">

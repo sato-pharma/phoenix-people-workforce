@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/card";
 import type { TerritoryPreviewLink } from "@/lib/territory-management/preview-links";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Props = { productionUrl: string };
 
@@ -120,7 +121,7 @@ export function TerritoryPreviewLinksPanel({ productionUrl }: Props) {
       setLabel("");
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Something went wrong.");
+      setError(saveFailureMessage(cause, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -138,7 +139,7 @@ export function TerritoryPreviewLinksPanel({ productionUrl }: Props) {
       if (!response.ok || !body.success) throw new Error(body.message || "Could not switch the link off.");
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Something went wrong.");
+      setError(saveFailureMessage(cause, "Something went wrong."));
     }
   }
 
@@ -219,7 +220,7 @@ export function TerritoryPreviewLinksPanel({ productionUrl }: Props) {
           <p className="text-xs text-green-900">
             Copy this now — it is shown once and cannot be retrieved afterwards.
           </p>
-          <code className="block min-w-0 break-all rounded-md border border-green-200 bg-white px-2 py-1.5 text-xs">
+          <code className="block min-w-0 [overflow-wrap:anywhere] rounded-md border border-green-200 bg-white px-2 py-1.5 text-xs">
             {previewUrl(created.token)}
           </code>
           <button

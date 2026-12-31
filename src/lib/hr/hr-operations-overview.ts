@@ -90,10 +90,19 @@ export async function getHrOperationsOverview(
   const needed = new Set(sourcesFor(seat));
   const failures: SourceKey[] = [];
   const loaded: HrCommandSources = {};
-  const personalPromise = loadPersonalRecord(access);
 
-  const [joinersData] = await Promise.all([
-    getHiringJoiners().catch(() => null),
+  // Everything starts together. Her calendar takes one thing from the rest of the page, the joining days, and it waits
+  // for those alone, at the end: it used to start only when every other read had finished (25 Dec 2026).
+  const joinersPromise = getHiringJoiners().catch(() => null);
+  const [joinersData, personal, { calendar, failedMonthWeeks, today }] = await Promise.all([
+    joinersPromise,
+    loadPersonalRecord(access),
+    loadCalendar(access, {
+      joiners: joinersPromise.then((data) => (data ? joinerMarks(data.joiners) : [])),
+      month: options.month ?? null,
+      now,
+      week: options.week ?? null,
+    }),
     needed.has("directory")
       ? safe("directory", () => getEmployeeDirectory(), failures).then((value) => {
           loaded.directory = value;
@@ -122,15 +131,6 @@ export async function getHrOperationsOverview(
   ]);
 
   const marks = joinersData ? joinerMarks(joinersData.joiners) : null;
-  const [personal, { calendar, failedMonthWeeks, today }] = await Promise.all([
-    personalPromise,
-    loadCalendar(access, undefined, {
-      joiners: marks ?? [],
-      month: options.month ?? null,
-      now,
-      week: options.week ?? null,
-    }),
-  ]);
 
   const pageUnavailable: string[] = [];
   if (!joinersData) pageUnavailable.push("Joiners");

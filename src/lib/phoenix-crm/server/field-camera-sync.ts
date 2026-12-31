@@ -108,8 +108,15 @@ function assertApp(client: CaptureClient): void {
   if (client !== "app") throw notFoundError("Not found.");
 }
 
-export async function loadFieldCameraPack(viewer: PhoenixCrmViewer, raw: { seatId: unknown }, client: CaptureClient): Promise<FieldCameraPack> {
+/**
+ * The person at the camera is never asked for the fingerprint that opens Phoenix CRM (owner, 26 Dec 2026; lock-rules.ts): the
+ * app has no browser to give one in, nothing it sends is ever refused, and every item waits for the Super Admin anyway.
+ */
+const atTheCamera = (viewer: PhoenixCrmViewer): PhoenixCrmViewer => ({ ...viewer, crmLock: undefined });
+
+export async function loadFieldCameraPack(caller: PhoenixCrmViewer, raw: { seatId: unknown }, client: CaptureClient): Promise<FieldCameraPack> {
   assertApp(client);
+  const viewer = atTheCamera(caller);
   const own = viewer.ownTerritories[0]?.seatId ?? null;
   const { seat } = territoryForRepWrite(viewer, raw.seatId ?? own, false);
   const form = await loadVisitForm(viewer, { seatId: seat.seatId, test: null });
@@ -158,8 +165,9 @@ function decodeSealedFile(value: unknown): Uint8Array {
   return new Uint8Array(bytes);
 }
 
-export async function syncFieldCameraVisit(viewer: PhoenixCrmViewer, raw: unknown, client: CaptureClient): Promise<FieldCameraSyncResult> {
+export async function syncFieldCameraVisit(caller: PhoenixCrmViewer, raw: unknown, client: CaptureClient): Promise<FieldCameraSyncResult> {
   assertApp(client);
+  const viewer = atTheCamera(caller);
   const body = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const own = viewer.ownTerritories[0]?.seatId ?? null;
   const { seat, isTest } = territoryForRepWrite(viewer, body.seatId ?? own, readTestFlag(body.test));

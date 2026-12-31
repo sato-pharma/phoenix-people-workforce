@@ -27,10 +27,12 @@ import { afterResponse } from "@/lib/http/after-response";
 import { addDaysIso } from "@/lib/crm/dates";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
 import { PLACE_MAX_ACCURACY_METERS, refusedReadingOf, type PlaceDraft, type VisitDraft } from "@/lib/phoenix-crm/entry-rules";
+import { type FakeLocationSign } from "@/lib/phoenix-crm/fake-location-rules";
 import { type FarTry } from "@/lib/phoenix-crm/far-visit-safeguards";
 import { type GeoPoint } from "@/lib/phoenix-crm/geo";
 import { NEW_CUSTOMER_REFUSAL_LOOKBACK_DAYS, NEW_CUSTOMER_REFUSAL_RADIUS_METERS, refusalsAtSamePlace } from "@/lib/phoenix-crm/google-place-rules";
-import { type BlockedPermission } from "@/lib/phoenix-crm/refused-readings-rules";
+import { type ReadingMarks } from "@/lib/phoenix-crm/reading-marks";
+import { type BlockedPermission, type RefusedSubject } from "@/lib/phoenix-crm/refused-readings-rules";
 import { type ScheduleRetakeReason } from "@/lib/phoenix-crm/schedule-rules";
 import { type SeatingReading } from "@/lib/phoenix-crm/shared-place-rules";
 import { type SignboardRetakeReason } from "@/lib/phoenix-crm/signboard-rules";
@@ -225,6 +227,82 @@ export async function recordFarVisitRefusal(input: FarVisitRefusalInput): Promis
     }
   } catch (error) {
     console.error("[phoenix-crm] far-visit refusal record failed", { seatId: input.seatId, error });
+  }
+}
+
+export type FakeLocationRefusalInput = {
+  subjectKind: RefusedSubject;
+  signs: readonly FakeLocationSign[];
+  seatId: string;
+  /** Whose phone sent it. */
+  senderHrId: string;
+  customerId: string | null;
+  lat: number;
+  lon: number;
+  /** The phone's own figure, not rounded. */
+  accuracyMeters: number | null;
+  photoPath: string | null;
+  deviceCapturedAt: string | null;
+  deviceMocked: boolean | null;
+  /** What the phone said beside the position (reading-marks.ts). */
+  readingMarks: ReadingMarks | null;
+  userAgent: string | null;
+  /** The internet address the try came from, read by the server (capture-provenance.ts). */
+  networkAddress: string | null;
+  /** Which try of theirs this is (fake-location-attempts.ts); null when it could not be counted. */
+  attempt: number | null;
+  /** The managers told about it. The Suspicious report shows each manager only the rows that name them. */
+  toldHrIds: readonly string[];
+  now: Date;
+};
+
+/**
+ * File a capture refused because no phone can measure the position it sent (owner, 25 Dec 2026 —
+ * fake-location-rules.ts). Its own entry point, as every reason here has: the reading is precise, so nothing is
+ * wrong with its quality, and what refused it are the signs in `fake_signs`.
+ *
+ * 🔴 THE NEXT CAPTURE READS THESE ROWS: a refused try leaves no visit, so without them the habit would be
+ * forgotten two weeks after the first refusal. 🔴 ONLY THE SUPER ADMIN READS THE REASON
+ * (refused-readings-board.ts). The same three rules as above: nothing more reaches the rep, it never throws, it
+ * is awaited. A test account is never refused, so no row here is a test one.
+ */
+/** Files it and answers its id, so the details gathered after the reply can join it. Null when it was not filed. */
+export async function recordFakeLocationRefusal(input: FakeLocationRefusalInput): Promise<string | null> {
+  try {
+    const { data, error } = await getSupabaseAdmin()
+      .from("phoenix_crm_refused_readings")
+      .insert({
+        subject_kind: input.subjectKind,
+        reason: "fake_location",
+        fake_signs: [...input.signs],
+        reading_marks: input.readingMarks,
+        user_agent: input.userAgent,
+        network_address: input.networkAddress,
+        seat_id: input.seatId,
+        rep_hr_id: input.senderHrId.toUpperCase(),
+        customer_id: input.customerId,
+        refused_at: input.now.toISOString(),
+        visit_date: cairoBusinessDay(input.now),
+        lat: input.lat,
+        lon: input.lon,
+        accuracy_meters: input.accuracyMeters,
+        photo_path: input.photoPath,
+        device_captured_at: input.deviceCapturedAt,
+        device_mocked: input.deviceMocked,
+        fake_attempt: input.attempt,
+        fake_told_hr_ids: [...input.toldHrIds],
+        is_test: false,
+      })
+      .select("id")
+      .maybeSingle();
+    if (error) {
+      console.error("[phoenix-crm] fake-location refusal not recorded", { seatId: input.seatId, message: error.message });
+      return null;
+    }
+    return data ? String((data as { id: unknown }).id) : null;
+  } catch (error) {
+    console.error("[phoenix-crm] fake-location refusal record failed", { seatId: input.seatId, error });
+    return null;
   }
 }
 
@@ -736,7 +814,7 @@ export type BlockedPermissionInput = {
  * 🔴 IT IS THE ONE ROW THE SERVER DOES NOT DECIDE, AND WITHOUT IT THE BOARD HAS A HOLE THE SHAPE OF
  * EVERY BLOCKED REP. The three recorded reasons all begin with a reading that arrived. A blocked
  * permission produces no reading, reaches no door, and until this function existed reached no row:
- * Norhan Gamal's iPhone answered PERMISSION_DENIED five times across 10 and 12 October 2026 and
+ * AI-0025's iPhone answered PERMISSION_DENIED five times across 10 and 12 October 2026 and
  * `phoenix_crm_refused_readings` held nothing at all for her seat, so answering "why was she blocked"
  * meant reading 72 touch-trail messages by hand.
  *

@@ -29,6 +29,7 @@ export default async function EmployeeDisputesPage({
 
   return (
     <EmployeePortalPageShell
+      badge="Pay & Expenses"
       description="Everything you have disputed — a day on your calendar, a deduction, or a flagged day in your weekly attendance — and anything your team asked you to confirm. Reply, add pictures, and read the decision with the reason for it."
       title="My Disputes"
     >

@@ -13,6 +13,7 @@ import {
   type LookalikeCustomer,
   type LookalikeInput,
 } from "../src/lib/phoenix-crm/line-lookalikes.ts";
+import { lookalikeVisitNotes, type LookalikeVisit } from "../src/lib/phoenix-crm/line-lookalike-visits.ts";
 import type { TwinPlace } from "../src/lib/phoenix-crm/line-twins.ts";
 import { placeCheckBoardSource } from "./support/place-check-board-source.ts";
 
@@ -48,7 +49,7 @@ function customer(overrides: Partial<LookalikeCustomer>): LookalikeCustomer {
     areaCode: "CA1",
     isTest: false,
     listType: "PM",
-    name: "احمد صبري مشعل",
+    name: "احمد صبري مسفر",
     speciality: null,
     status: "pending",
     validatedAt: null,
@@ -90,9 +91,9 @@ function listFor(waiting: LookalikeCustomer, source: LookalikeCustomer, extra: P
 
 function runNameTests(): void {
   const none = new Set<string>();
-  assert.equal(compareLookalikeNames(["احمد", "صبري", "مشعل"], ["احمد", "صبري", "معشل"], none), "typo", "two letters swapped is one slip");
-  assert.equal(compareLookalikeNames(["احمد", "صبري", "مشعل"], ["صبري", "احمد", "مشعل"], none), "reordered");
-  assert.equal(compareLookalikeNames(["احمد", "مشعل"], ["احمد", "صبري", "مشعل"], none), "middle_dropped");
+  assert.equal(compareLookalikeNames(["احمد", "صبري", "مسفر"], ["احمد", "صبري", "مفسر"], none), "typo", "two letters swapped is one slip");
+  assert.equal(compareLookalikeNames(["احمد", "صبري", "مسفر"], ["صبري", "احمد", "مسفر"], none), "reordered");
+  assert.equal(compareLookalikeNames(["احمد", "مسفر"], ["احمد", "صبري", "مسفر"], none), "middle_dropped");
   assert.equal(compareLookalikeNames(["محمود", "علي", "حسن"], ["محمد", "علي", "حسن"], none), null, "محمد and محمود are two men");
   assert.equal(nearWord("سعيد", "سعد"), false, "a long vowel is never a slip");
   assert.equal(compareLookalikeNames(["محمد", "علي", "حسن"], ["احمد", "علي", "حسن"], none), null, "a short given name one letter apart is never a slip");
@@ -107,7 +108,7 @@ function runNameTests(): void {
 function runListTests(): void {
   {
     const waiting = customer({});
-    const source = validated({ name: "احمد صبري معشل" });
+    const source = validated({ name: "احمد صبري مفسر" });
     const list = listFor(waiting, source);
     assert.equal(list.length, 1, "one word mistyped on another line");
     assert.equal(list[0].confidence, "very_likely");
@@ -134,14 +135,14 @@ function runListTests(): void {
     assert.equal(list[0].confidence, "certain", "the rule itself would have paired them");
     assert.equal(list[0].nameKind, "same");
   }
-  assert.deepEqual(listFor(customer({ name: "احمد" }), validated({ name: "احمد صبري مشعل" })), [], "a clinic doctor with one name cannot be validated");
+  assert.deepEqual(listFor(customer({ name: "احمد" }), validated({ name: "احمد صبري مسفر" })), [], "a clinic doctor with one name cannot be validated");
   assert.deepEqual(
-    listFor(customer({ speciality: "Pediatrics" }), validated({ name: "احمد صبري معشل", speciality: "Chest" })),
+    listFor(customer({ speciality: "Pediatrics" }), validated({ name: "احمد صبري مفسر", speciality: "Chest" })),
     [],
     "a known speciality against it drops it below Very likely",
   );
-  assert.deepEqual(listFor(customer({ seatId: "pedia-ca2", lineCode: "pedia" }), validated({ name: "احمد صبري معشل" })), [], "the same line is never compared");
-  assert.deepEqual(listFor(customer({ areaCode: "CA2" }), validated({ name: "احمد صبري معشل" })), [], "another area is somebody else");
+  assert.deepEqual(listFor(customer({ seatId: "pedia-ca2", lineCode: "pedia" }), validated({ name: "احمد صبري مفسر" })), [], "the same line is never compared");
+  assert.deepEqual(listFor(customer({ areaCode: "CA2" }), validated({ name: "احمد صبري مفسر" })), [], "another area is somebody else");
   assert.deepEqual(
     listFor(customer({ listType: "Pharmacy", name: "صيدلية الشفاء" }), validated({ listType: "Pharmacy", name: "صيدليه الشفا" })),
     [],
@@ -149,7 +150,7 @@ function runListTests(): void {
   );
   {
     const waiting = customer({});
-    const source = validated({ name: "احمد صبري معشل" });
+    const source = validated({ name: "احمد صبري مفسر" });
     assert.deepEqual(listFor(waiting, source, { notSame: new Set([pairKey(waiting.id, source.id)]) }), [], "an answered pair is never asked again");
     assert.deepEqual(
       listFor(waiting, source, { notSame: new Set([pairKey(source.id, waiting.id)]) }),
@@ -159,7 +160,7 @@ function runListTests(): void {
   }
   {
     const waiting = customer({});
-    const source = validated({ name: "احمد صبري معشل" });
+    const source = validated({ name: "احمد صبري مفسر" });
     assert.deepEqual(
       planLineLookalikes({ customers: [waiting, source], places: [place(source, { pointSource: "line_twin" })], notSame: new Set() }),
       [],
@@ -179,8 +180,8 @@ function runListTests(): void {
   {
     // One rep holds the customer twice: both rows are listed, each flagged.
     const first = customer({});
-    const second = customer({ name: "احمد صبرى مشعل" });
-    const source = validated({ name: "احمد صبري معشل" });
+    const second = customer({ name: "احمد صبرى مسفر" });
+    const source = validated({ name: "احمد صبري مفسر" });
     const list = planLineLookalikes({ customers: [first, second, source], places: [place(source)], notSame: new Set() });
     assert.equal(list.length, 2);
     assert.ok(list.every((pair) => pair.twiceOnWaitingList), "the waiting rep's list holds him twice");
@@ -191,7 +192,7 @@ function runListTests(): void {
 
 function runConfirmTests(): void {
   const waiting = customer({});
-  const source = validated({ name: "احمد صبري معشل", validatedByHrId: "R-9" });
+  const source = validated({ name: "احمد صبري مفسر", validatedByHrId: "R-9" });
   const own = place(source);
   const input: LookalikeInput = { customers: [waiting, source], places: [own], notSame: new Set() };
   const plan = planLookalikeConfirm(input, waiting.id, source.id);
@@ -300,8 +301,8 @@ function north(meters: number): { lat: number; lon: number } {
 }
 
 function runJoinTests(): void {
-  const cns = validated({ seatId: "cns-ca1", lineCode: "cns", name: "احمد صبري مشعل" });
-  const pedia = validated({ name: "احمد صبري معشل" });
+  const cns = validated({ seatId: "cns-ca1", lineCode: "cns", name: "احمد صبري مسفر" });
+  const pedia = validated({ name: "احمد صبري مفسر" });
   const cnsPlace = place(cns, { accuracyMeters: 5 });
   const pediaPlace = place(pedia, { ...north(40), accuracyMeters: 12 });
   const input: LookalikeInput = { customers: [cns, pedia], places: [cnsPlace, pediaPlace], notSame: new Set() };
@@ -362,10 +363,58 @@ function runJoinTests(): void {
   assert.ok(screen.includes("mode: row.mode") && screen.includes("Same customer — join them") && screen.includes("row.joiningPlaces.map"), "the card sends its mode, says what it does and draws both photographs");
 }
 
+// ── 6. The rep's own visits on the card (owner, 2026-12-24: "Add the visits") ────────────────────────
+
+function runVisitNoteTests(): void {
+  const names: Record<string, string> = { "R-1": "Rep One", "R-2": "Rep Two", "R-3": "Rep Three" };
+  const nameOf = (hrId: string | null) => (hrId && names[hrId]) || "Name not recorded";
+  const visit = (overrides: Partial<LookalikeVisit>): LookalikeVisit => ({ personHrId: "R-1", visitDate: "2026-12-16", ...north(4), fromOldCrm: false, ...overrides });
+  const notes = (visits: LookalikeVisit[], holders = ["R-1"], places = [CAIRO]) => lookalikeVisitNotes({ visits, holders, places, nameOf });
+
+  assert.deepEqual(notes([visit({})]), [{ whose: "own", text: "Rep One: 1 visit, on Wednesday, 16 December 2026, 4 m from the validated place." }]);
+  assert.deepEqual(notes([]), [{ whose: "own", text: "Rep One: no visit yet." }], "a rep with none says so, never a blank");
+  assert.deepEqual(notes([], []), [{ whose: "nobody", text: "Nobody has visited this customer yet." }], "a vacant list names no rep");
+
+  assert.equal(
+    notes([visit({ ...north(1500), visitDate: "2026-12-20" }), visit({ ...north(65), visitDate: "2026-12-10" }), visit({ lat: null, lon: null })])[0].text,
+    "Rep One: 3 visits. The closest, on Thursday, 10 December 2026, was 65 m from the validated place, the farthest 1.5 km; 1 with no usable location.",
+    "🔴 the farthest and the unlocated are said beside the closest, so one near visit never hides the others",
+  );
+  assert.ok(notes([visit(north(900))], ["R-1"], [CAIRO, north(890)])[0].text.includes(", 10 m from"), "measured to the nearest of the places");
+
+  // 🔴 24 Dec 2026: seven were confirmed on a reason that put one rep's visits under another's name.
+  assert.deepEqual(
+    notes([visit({ personHrId: "R-2" })]).map((note) => [note.whose, note.text.split(":")[0]]),
+    [["own", "Rep One"], ["other", "Rep Two"]],
+    "🔴 another rep's visit is never put under the name of the one who holds the list",
+  );
+  assert.equal(notes([visit({ personHrId: "R-2" })])[0].text, "Rep One: no visit yet.");
+  assert.deepEqual(notes([visit({ personHrId: "R-3" })], ["R-1", "R-3"]).map((note) => note.whose), ["own", "own"], "both people on a shared seat are the list's own reps");
+  assert.deepEqual(notes([visit({ personHrId: null })], []), [{ whose: "other", text: "Name not recorded: 1 visit, on Wednesday, 16 December 2026, 4 m from the validated place." }]);
+
+  const rounded = { lat: 30.05, lon: 31.23 };
+  assert.equal(notes([visit({ ...rounded, fromOldCrm: true })])[0].text, "Rep One: 1 visit, with no usable location.", "🔴 an old-CRM point rounded to about 1 km is no distance");
+  assert.ok(notes([visit(rounded)])[0].text.includes(", 0 m from"), "a Phoenix reading on the grid is a real one");
+  assert.ok(notes([visit({ fromOldCrm: true })])[0].text.includes("16 December 2026 (old CRM), 4 m"), "an old-CRM visit says it is one");
+  assert.equal(notes([visit({ lat: 0, lon: 0 })])[0].text, "Rep One: 1 visit, with no usable location.");
+
+  const server = read("src/lib/phoenix-crm/server/line-lookalikes.ts");
+  assert.ok(server.includes('selectByIds<Row>("phoenix_crm_visits", VISIT_COLUMNS, "customer_id"'), "🔴 paged, and by the customer's own id");
+  assert.ok(server.includes('query.eq("is_test", false).is("archived_at", null)'), "never a test or an archived visit");
+  assert.ok(
+    server.includes("[...pairs.map((pair) => pair.waitingCustomerId), ...joins.map((join) => join.joiningCustomerId)]") && server.includes("loadOwnVisits(firstRowIds)"),
+    "🔴 the first row's visits only: the other line's would prove the other line's customer",
+  );
+  assert.ok(server.includes("visitNotes: visitNotesOf(waiting, pair.sourcePlaceIds)") && server.includes("visitNotes: visitNotesOf(joining, join.anchorPlaceIds)"), "on both kinds of card");
+  assert.ok(server.includes("seatOccupants(seat)"), "everyone on a shared seat, never only the last of them");
+  assert.ok(read("src/components/phoenix-crm/line-lookalike-board.tsx").includes("<VisitNotes notes={row.visitNotes} />"), "drawn on the first row's side");
+}
+
 export function runPhoenixCrmLineLookalikesTests(): void {
   runNameTests();
   runListTests();
   runConfirmTests();
   runSourceTests();
   runJoinTests();
+  runVisitNoteTests();
 }

@@ -55,7 +55,7 @@ That is the whole justification for phases 0–1, and it now runs as a query ins
 
 > **The module is live under us.** Three new claims arrived while this was being written (IDs 71–73,
 > 10:17 / 11:08 / 13:16 Cairo today), taking the request table from 36 to 39. One of them —
-> ID 72, B-12 Dina Fadel — carries **`claimed_total_amount = 0`**. Every count in the audit is a
+> ID 72, B-12 — carries **`claimed_total_amount = 0`**. Every count in the audit is a
 > point-in-time snapshot. **This architecture depends on no count.**
 
 ---

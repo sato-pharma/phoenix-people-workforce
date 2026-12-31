@@ -231,7 +231,8 @@ function everyCompanionIsCreditedOnce(): void {
     "and every visit he joined as a companion",
   );
   assert.ok(
-    code("src/lib/phoenix-crm/server/manager-visit-details.ts").includes("const wentWith = stored.length > 0 ? stored : planned.map((person) => person.hrId);"),
+    code("src/lib/phoenix-crm/manager-visit-detail.ts").includes("wentWith: known ? input.stored : input.planned") &&
+      code("src/lib/phoenix-crm/server/manager-visit-details.ts").includes("const { madeAlone, wentWith } = ownVisitCompany({"),
     "RED who he ticked under Who went with you is who went; the half-day's plan is only the fallback",
   );
 
@@ -256,7 +257,15 @@ function everyCompanionIsCreditedOnce(): void {
     .sort()
     .filter((file) => raw(`supabase/migrations/${file}`).includes("function public.phoenix_crm_report_manager_visits("))
     .pop();
-  assert.equal(latest, path.basename(REPORT_MIGRATION), "no later migration redefines the report without the companions");
+  // 26 Dec 2026: the live body plus one condition, a visit the owner ruled out counts for nobody.
+  assert.equal(latest, "20261226043000_ruled_out_visits_count_for_nobody.sql", "no later migration redefines the report without the companions");
+  const now = raw(`supabase/migrations/${latest}`);
+  const body = (sql: string) => {
+    const from = sql.indexOf("function public.phoenix_crm_report_manager_visits(");
+    return sql.slice(sql.indexOf("as $$", from) < 0 ? sql.indexOf("AS $$", from) + 5 : Math.min(...["as $$", "AS $$"].map((mark) => sql.indexOf(mark, from)).filter((at) => at > 0)) + 5, sql.indexOf("\n$$;", from));
+  };
+  assert.equal(body(now).split("\n      and not v.left_out_of_kpis").join(""), body(report), "🔴 and it is that body word for word but for that condition");
+  assert.equal(body(now).split("and not v.left_out_of_kpis").length - 1, 4, "asked of the manager, the senior, the product manager and every companion");
 }
 
 function anInterviewOnlyDayIsChargedItsOtherHalf(): void {

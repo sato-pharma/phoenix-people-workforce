@@ -6,7 +6,9 @@ import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens"
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { todayInCairo } from "@/lib/date-only";
 import type { DirectOrderCollectionHistoryEntry } from "@/lib/direct-orders/collection-rules";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 /**
  * Finance's collection control — what has actually been PAID against the order.
@@ -16,7 +18,7 @@ import { cn } from "@/lib/utils";
  * cash is a different event that must never move that month. Two controls make that visible to the
  * person using them, not just true in the service.
  *
- * Only Finance (Ahmed El Maraghy) and Super Admin get the form; everyone else — the CEO, the
+ * Only Finance (B-185) and Super Admin get the form; everyone else — the CEO, the
  * requesting rep, the SFE Manager — sees the figures read-only, which is why a rep can see whether
  * their own order has been settled without being able to claim it has.
  *
@@ -118,7 +120,7 @@ export function DirectOrderCollectionControl({
       setPayment("");
       router.refresh();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Something went wrong.");
+      setError(saveFailureMessage(saveError, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -144,7 +146,7 @@ export function DirectOrderCollectionControl({
           >
             {(remainingAmount ?? 0) > 0 ? `${money(remainingAmount)} outstanding` : "Paid in full"}
           </span>
-          {paymentDate ? <span className="text-phx-xs text-slate-500">last payment {paymentDate}</span> : null}
+          {paymentDate ? <span className="text-phx-xs text-slate-500">last payment {cairoDate(paymentDate)}</span> : null}
         </div>
       ) : (
         <p className="mt-0.5 text-sm font-semibold text-slate-900">
@@ -167,7 +169,7 @@ export function DirectOrderCollectionControl({
                     : entry.kind === "payment"
                       ? `Payment ${money(entry.amount)}`
                       : `Total corrected${entry.amount ? ` by ${money(entry.amount)}` : ""}`}
-                  {entry.paymentDate ? <span className="font-normal text-slate-500"> · received {entry.paymentDate}</span> : null}
+                  {entry.paymentDate ? <span className="font-normal text-slate-500"> · received {cairoDate(entry.paymentDate)}</span> : null}
                 </span>
                 <span className="text-slate-500">
                   {entry.total != null ? `${money(entry.total)} in total` : null}
@@ -223,7 +225,7 @@ export function DirectOrderCollectionControl({
                     inputMode="decimal"
                     aria-label="This payment, in EGP — added to the total already recorded"
                     placeholder="This payment (EGP)"
-                    className={cn(phxFieldClassName, "w-40 tabular-nums")}
+                    className={cn(phxFieldClassName, "w-52 tabular-nums")}
                     value={payment}
                     onChange={(event) => setPayment(event.target.value)}
                     disabled={busy}
@@ -231,7 +233,7 @@ export function DirectOrderCollectionControl({
                   <input
                     type="date"
                     aria-label="Date this payment was received"
-                    className={phxFieldClassName}
+                    className={cn(phxFieldClassName, "sm:w-44")}
                     value={paymentOn}
                     onChange={(event) => setPaymentOn(event.target.value)}
                     disabled={busy}
@@ -275,7 +277,7 @@ export function DirectOrderCollectionControl({
                     inputMode="decimal"
                     aria-label="Total collected to date, in EGP — replaces any amount already recorded"
                     placeholder="Total collected (EGP)"
-                    className={cn(phxFieldClassName, "w-40 tabular-nums")}
+                    className={cn(phxFieldClassName, "w-52 tabular-nums")}
                     value={amount}
                     onChange={(event) => setAmount(event.target.value)}
                     disabled={busy}
@@ -283,7 +285,7 @@ export function DirectOrderCollectionControl({
                   <input
                     type="date"
                     aria-label="Date the money was collected"
-                    className={phxFieldClassName}
+                    className={cn(phxFieldClassName, "sm:w-44")}
                     value={date}
                     onChange={(event) => setDate(event.target.value)}
                     disabled={busy}

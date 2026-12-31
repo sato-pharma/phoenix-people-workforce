@@ -149,7 +149,7 @@ they scanned and what they excluded as noise, per class. A source that cannot be
 | `sync_runs` | Failed iReports360 sync runs, and runs stuck "running" for over 2 hours. A failure verifies itself once a later successful run covers its dates |
 | `job_failures` | Failed background jobs (tied to the person who asked) and missed scheduled-job heartbeats. Heartbeats keep only the LAST outcome, and the coverage note says so |
 | `data_linkage` | A login with no access profile, a missing attendance device map, a vacancy whose holder disagrees — one finding per person (moved here from the retired Data Health page) |
-| `visit_lifecycle` | A saved Phoenix CRM visit that did not reach every module that should count it: saved → countable → served by the visits door → after the duplicate and departed-agent rules → Private Calendar → KPIs. The first failing stage is the root row; later modules add linked rows on one correlation id, so one lost visit counts once. Every business-rule exclusion (team not started or stopped, off-plan pending or refused, recording not approved, unvalidated customer, departed agent, repeat save, partnered visit, test rows, today) produces NO row and is counted. Four more checks, each its own row: the KPIs call rate counting MORE than the rules allow (`VISIT-S5-EXTRA`; a visit still in motion, or one an earlier stage already reported, is tolerated, never counted against it); a seat that moved teams, where the view judges by today's team (`au.seats.parent_seat_id`) and the team in the dated seat history (`au_v_seat_occupancy_all`) on the visit day decides the other way (`VISIT-S2-TEAMMOVED`, PROBABLE — a move both teams agree on is counted); a manager's own visit reaching `crm_visits_unified` — a legacy no-rep row credited to someone other than the manager (`VISIT-MGR-LEGACY`; credited to the manager it stays, as ruled), or a single visit from `phoenix_crm_manager_visits` served at all (`VISIT-MGR-PLAN`), read over the last 7 days on a cron run; and the view itself is probed once a run (`probeCrmVisitsUnifiedView`), because the read door answers `[]` for a missing view — when it does not answer, every door read is UNKNOWN, never "nobody visited". The prediction mirrors the countable view word for word: an archived visit (`archived_visit`) and an iReports360 copy the KPIs do not count (`ireports360_copy_not_counted`) produce no row and are counted. A counted copy is never expected under its own id: the door serves the old-CRM row it was converted from instead, marked `counts_in_kpi` (`ireports360_copy_served_as_old_row`), and an old-CRM row the door marks `counts_in_kpi = false` is left out of the call-rate expectation as the KPIs board leaves it (`kpi_vendor_row_not_counted`) — both found 19 Nov 2026, when Nahla Youssef read 74 counted against 117 expected for November with every visit counted correctly. A rep-day judged while a source could not be read waits in the cursor's re-judge queue (at most 400, overflow counted as `rejudge_queue_overflow`) and is judged again first the next night, leaving the queue only once every source answered |
+| `visit_lifecycle` | A saved Phoenix CRM visit that did not reach every module that should count it: saved → countable → served by the visits door → after the duplicate and departed-agent rules → Private Calendar → KPIs. The first failing stage is the root row; later modules add linked rows on one correlation id, so one lost visit counts once. Every business-rule exclusion (team not started or stopped, off-plan pending or refused, recording not approved, unvalidated customer, departed agent, repeat save, partnered visit, test rows, today) produces NO row and is counted. Four more checks, each its own row: the KPIs call rate counting MORE than the rules allow (`VISIT-S5-EXTRA`; a visit still in motion, or one an earlier stage already reported, is tolerated, never counted against it); a seat that moved teams, where the view judges by today's team (`au.seats.parent_seat_id`) and the team in the dated seat history (`au_v_seat_occupancy_all`) on the visit day decides the other way (`VISIT-S2-TEAMMOVED`, PROBABLE — a move both teams agree on is counted); a manager's own visit reaching `crm_visits_unified` — a legacy no-rep row credited to someone other than the manager (`VISIT-MGR-LEGACY`; credited to the manager it stays, as ruled), or a single visit from `phoenix_crm_manager_visits` served at all (`VISIT-MGR-PLAN`), read over the last 7 days on a cron run; and the view itself is probed once a run (`probeCrmVisitsUnifiedView`), because the read door answers `[]` for a missing view — when it does not answer, every door read is UNKNOWN, never "nobody visited". The prediction mirrors the countable view word for word: an archived visit (`archived_visit`) and an iReports360 copy the KPIs do not count (`ireports360_copy_not_counted`) produce no row and are counted. A counted copy is never expected under its own id: the door serves the old-CRM row it was converted from instead, marked `counts_in_kpi` (`ireports360_copy_served_as_old_row`), and an old-CRM row the door marks `counts_in_kpi = false` is left out of the call-rate expectation as the KPIs board leaves it (`kpi_vendor_row_not_counted`) — both found 19 Nov 2026, when B-108 read 74 counted against 117 expected for November with every visit counted correctly. A rep-day judged while a source could not be read waits in the cursor's re-judge queue (at most 400, overflow counted as `rejudge_queue_overflow`) and is judged again first the next night, leaving the queue only once every source answered |
 | `user_screens` | The screenshots of every error or block a person met (below), folded into one row per operation, family `user_screen` |
 | `verifier` | Sets FIXED — VERIFIED and reopens as NOT FIXED, by the rules above |
 
@@ -173,7 +173,11 @@ the refusal, the visible viewport at its scroll position is drawn with `html-to-
 (signed-in people only, since 23 Oct 2026), and the incident drawer shows it under "What the employee saw". This door covers what
 that one cannot see — a person refused or failed without a crash. Both pictures take ONE capture lock
 (`screen-capture.ts`), so a phone never draws two full-page copies at once, and a draw that stalls on
-an image or font download gives up after 5 seconds and releases it. The wrapper returns the caller's own promise untouched, never
+an image or font download gives up after 30 seconds and releases it (5 until 26 Dec 2026, which dropped most
+phones' pictures: of 750 visits refused for distance in 30 days, 77 left one). Both copy only the styles that
+can change a still picture (`isPictureStyle`: not the app's own `--names`, 454 of the 934 a browser lists), which
+draws the same pixels about three times faster, and leave out whatever carries `data-not-in-pictures`, the
+Christmas snow. The wrapper returns the caller's own promise untouched, never
 retries, never delays it and never throws.
 
 **Never captured.** A hidden tab; any request sent while either picture is being drawn (`html-to-image`
@@ -221,7 +225,7 @@ logged.
 
 **Shown.** The nightly `user_screens` detector folds the rows into the ledger: the signature is the kind,
 the API route with record ids masked (the page, for an error screen), the status and the message's
-template — digits, quoted segments («…», “…”, ‘…’) and runs of non-Latin letters (an Arabic place or
+template — digits, quoted segments (…, “…”, ‘…’) and runs of non-Latin letters (an Arabic place or
 customer name) masked, so one refusal is ONE issue whatever place it names (owner, 17 Nov 2026: "group
 only"; the 71 keys split by a name before then stay on the board as they are; a message with no such
 text keeps its key); one person's screens of one signature within 10 minutes are one operation. Column 6 is the
@@ -236,6 +240,10 @@ and when it was taken. The crash picture's signed URL writes the same row when i
 caller or a picture past its 90 days writes nothing. Pinned by `tests/system-audit-screenshot-views.test.ts`.
 **An error screen and the `app_error_fold` row for the same crash may both appear** — one is the
 picture, the other the error the browser reported; that is expected.
+
+**A picture of a blocked fake location is kept** (owner, 26 Dec 2026). It is filed with its refusal
+(`user_error_screens.refused_reading_id`), taken at every try, shown on the Suspicious report for HR, and left out of the
+removal below; its file is under `refusals/`, where the 91-day backstop does not look.
 
 **Kept 90 days.** The nightly sweep — not a cron of its own — removes at most 1,000 pictures a night older
 than 90 days, never one past the detector's watermark (so each is in the ledger before it goes): the
@@ -344,7 +352,7 @@ came back.
 
 **Fixed** — each pinned by a test that fires when the fix is removed:
 
-- **A third visit before validation, refused only after it was written** — 21 refusals from 7 reps in one
+- **A third visit before validation (the second since 28 Dec 2026), refused only after it was written** — 21 refusals from 7 reps in one
   day. Add visit now counts the same visits the save counts, lists the customer with "Validate first" and
   the save's own sentence, and does not offer the visit; a link to him lands on the same sentence. The
   save still refuses. How: `loadVisitForm` reads `loadUnvalidatedVisitCounts` (the rep's form only, one read
@@ -394,7 +402,7 @@ server refusing what it should.
   route's gate did not move. `tests/marketing-request-case-file-page.test.ts`.
 - **A phone losing signal mid-upload read as a server fault** — Node's own `Error: aborted` at
   `abortIncoming`, 68 rows in 30 days. Server rows with that stack now leave as `benign_disconnect`; any
-  other abort, and "Connection closed.", stay findings. Amr Mohamed Naguib's expense is the proof nothing
+  other abort, and "Connection closed.", stay findings. B-122's expense is the proof nothing
   was lost: the attempt aborted at 21:58:11 and the claim saved at 21:58:15. `tests/system-audit-noise.test.ts`.
 - **Firefox on iPhone's reader script** (`window.__firefox__.reader`), 2 rows in 30 days — excluded as
   `browser_injected_script`, with the own-code scan extended to it. `tests/system-audit-noise.test.ts`.

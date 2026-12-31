@@ -3,11 +3,13 @@ import { redirect } from "next/navigation";
 import { Building2, ChevronDown, MapPinCheck } from "lucide-react";
 
 import { AdminStatCard } from "@/components/admin/admin-design-system";
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
 import { PlaceChecksWithDeck } from "@/components/place-review-deck/place-checks-with-deck";
 import { FullNameChecks } from "@/components/phoenix-crm/full-name-checks";
 import { PlaceCheckNameEditProvider } from "@/components/phoenix-crm/place-check-name-edit";
 import { PlaceCheckRestoreProvider } from "@/components/phoenix-crm/place-check-restore";
 import { PlaceChecksInUseFigures } from "@/components/phoenix-crm/place-checks/in-use-figures";
+import { APPROVAL_CHART_TAB } from "@/lib/approval-charts/tabs";
 import { canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { GOOGLE_MATCH_METERS, GOOGLE_STALE_PIN_METERS } from "@/lib/phoenix-crm/google-place-rules";
@@ -44,7 +46,7 @@ export const dynamic = "force-dynamic";
  * (a moved hospital) — which the owner ruled "held for review and only system admin can approve or
  * reject".
  *
- * 🔴 THE SUPER ADMIN DECIDES, THE SFE MANAGER READS AND RECOMMENDS (owner, 2026-11-19: "make Khaled Bedair
+ * 🔴 THE SUPER ADMIN DECIDES, THE SFE MANAGER READS AND RECOMMENDS (owner, 2026-11-19: "make A-2
  * only able to recommend validation or not recommend, never able to take a decision, and the recommended by
  * him goes separately in a separate page for admin decision"). `readsCompanyPlaceChecks` gates the page;
  * `canDecideValidationReviews` (the Super Admin alone) gates every decision route and every decision
@@ -211,6 +213,12 @@ export default async function PhoenixCrmValidationReviewsPage({ searchParams }: 
           </div>
         </>
       ),
+    },
+    {
+      key: "approvals",
+      label: APPROVAL_CHART_TAB.place_checks,
+      count: null,
+      content: <ApprovalRoutes chart="place_checks" />,
     },
   ];
 

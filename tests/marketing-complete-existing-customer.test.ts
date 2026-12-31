@@ -160,7 +160,7 @@ export function runMarketingCompleteExistingCustomerTests() {
 
   // Two entries pointing at the SAME existing customer. The duplicate-name check cannot catch this
   // — the two entries may be spelled differently, which is precisely how production ended up with
-  // "تامر حسنى طاحون" and "تامر حسني طاحون" — and the second update would overwrite the first
+  // "تامر حسنى طاجون" and "تامر حسني طاجون" — and the second update would overwrite the first
   // capture's evidence with no trace that two were ever sent.
   assert.throws(
     () =>
@@ -472,7 +472,7 @@ export function runMarketingCompleteExistingCustomerTests() {
   const venueOnlyNoCapture = {
     capture: emptyCapture,
     customerComplete: true,
-    name: "د. احمد محارب",
+    name: "د. احمد مجاور",
     pharmacies: [{
       capture: emptyCapture,
       existingPharmacyId: "ph-1",

@@ -6,6 +6,7 @@ import {
   SALES_UPLOAD_PATH_REFUSAL,
   type SalesImportUploadCaller,
 } from "@/lib/sales/sales-import-upload-path";
+import { cycleMonthOf } from "@/lib/sales/weekly/cycle-month";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { salesSpreadsheetValidation, spreadsheetTooLargeMessage, spreadsheetUploadLimitBytes, validateSpreadsheetFile } from "@/lib/uploads/spreadsheets";
 
@@ -192,9 +193,10 @@ function parseWeekNumber(value: unknown): number | null {
   const n = Number(String(value ?? "").trim());
   return n === 1 || n === 2 || n === 3 || n === 4 ? n : null;
 }
+// A real date only, and always the first of its month: the weekly de-cumulation groups by this exact
+// value, so "2026-11-15" would file the sheet in a month-group of its own (cycle-month.ts).
 function parseCycleMonth(value: unknown): string | null {
-  const v = String(value ?? "").trim();
-  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+  return cycleMonthOf(String(value ?? ""));
 }
 // "Notify the line managers about this upload" — on unless the wizard explicitly turns it off, so a
 // caller that says nothing (an older client, a script) keeps the owner's asked-for behaviour. Only

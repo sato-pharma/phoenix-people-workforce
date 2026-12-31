@@ -381,7 +381,7 @@ export type PlanningTilePerson<T> = { items: T[]; key: string; slots: string | n
 
 /**
  * The people a month tile draws under one region: each PERSON once (NSM audit, 2026-10-26: the tile
- * printed "Taha Mohamed" twice in one region — his AM and his PM were two different half-days, so
+ * printed one manager twice in one region — his AM and his PM were two different half-days, so
  * `mergeFullDayPlanItems` rightly kept them apart). A person with more than one item reads
  * "AM · PM" beside the name; one item reads as before. Order is the first item's.
  */

@@ -60,9 +60,18 @@ import {
   getPayslipPortalData,
   getDsmTeamPerformance,
 } from "@/lib/employee-portal/service";
+import { incentiveSalaryMonthOptions } from "@/lib/incentives/salary-month";
+import { getIncentiveSalaryMonths } from "@/lib/incentives/salary-month-store";
+import {
+  isSemesterFinished,
+  periodMonthLabel,
+  resolveIncentiveSemesterKey,
+  semesterLabel,
+} from "@/lib/incentives/semester";
 import { recordShownIncentive } from "@/lib/incentives/shown-figures-store";
 import { compactDeductionsHrId } from "@/lib/deductions/candidate-key";
 import { getPortalDeductionLedger } from "@/lib/deductions/portal.ts";
+import { isOnHoldError } from "@/lib/approvals/fake-location-holds";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { hrBundleForRole } from "@/lib/hr/command-center";
 import { currentCairoDateOnlyIso, currentCairoDateParts } from "@/lib/i18n/format";
@@ -116,6 +125,7 @@ import {
   workspaceExpenseDashboardRoles,
   workspaceMarketingRoles,
 } from "@/lib/workspace/admin-shell-employee";
+import { IncentiveSalaryMonthCard } from "@/components/workspace/incentive-salary-month-card";
 import {
   PersonalWorkspaceOverview,
   type PersonalWorkspaceOverviewData,
@@ -230,22 +240,22 @@ function employeeDataUnavailable(title = "Workspace Unavailable") {
 }
 
 function reportPageError(error: unknown) {
-  if (isSupabaseTimeout(error)) return "Supabase request timed out. Check your connection and try again.";
-  if (isSupabaseEnvMissing(error)) return "Supabase environment variables are missing.";
-  if (isDatabaseSchemaMissing(error)) return "Supabase schema is not ready.";
+  if (isSupabaseTimeout(error)) return "This took too long to load. Refresh the page; if it stays like this, try again in a few minutes.";
+  if (isSupabaseEnvMissing(error)) return "Phoenix could not reach its data. Try again in a few minutes; if it stays like this, tell the system administrator.";
+  if (isDatabaseSchemaMissing(error)) return "This page is not set up yet. Tell the system administrator.";
   return errorMessage(error);
 }
 
 function probationPageError(error: unknown) {
-  if (isEmployeeDirectoryTimeout(error)) return "Supabase request timed out. Check your connection and try again.";
-  if (isEmployeeDirectoryEnvMissing(error)) return "Supabase environment variables are missing.";
-  if (isEmployeeDirectorySchemaMissing(error)) return "Supabase schema is not ready.";
-  if (isProbationSchemaMissing(error)) return "Probation review schema is not ready.";
+  if (isEmployeeDirectoryTimeout(error)) return "This took too long to load. Refresh the page; if it stays like this, try again in a few minutes.";
+  if (isEmployeeDirectoryEnvMissing(error)) return "Phoenix could not reach its data. Try again in a few minutes; if it stays like this, tell the system administrator.";
+  if (isEmployeeDirectorySchemaMissing(error)) return "This page is not set up yet. Tell the system administrator.";
+  if (isProbationSchemaMissing(error)) return "This page is not set up yet. Tell the system administrator.";
   return probationErrorMessage(error) || employeeDirectoryErrorMessage(error);
 }
 
 function vacationPageError(error: unknown) {
-  if (isVacationSchemaMissing(error)) return "Vacation schema is not ready. Apply the vacation migration before using this module.";
+  if (isVacationSchemaMissing(error)) return "This page is not set up yet. Tell the system administrator.";
   return vacationErrorMessage(error) || "Unable to load vacation data.";
 }
 
@@ -387,6 +397,28 @@ export async function WorkspaceDashboardPage() {
   );
 }
 
+/** The Super Admin's salary-month choice for the semester the Incentive tab is on. */
+async function incentiveSalaryMonthCard() {
+  const { month, year } = currentCairoDateParts();
+  const todayPeriod = `${year}-${String(month).padStart(2, "0")}`;
+  const semester = resolveIncentiveSemesterKey(todayPeriod);
+  if (!semester) return null;
+  const months = await getIncentiveSalaryMonths().catch((error) => {
+    logPortalFailure({ route: "/workspace/incentive", module: "incentive-salary-month" }, error);
+    return null;
+  });
+  return (
+    <IncentiveSalaryMonthCard
+      current={months?.[semester] ?? null}
+      finished={isSemesterFinished(semester, todayPeriod)}
+      options={incentiveSalaryMonthOptions(semester).map((period) => ({ label: periodMonthLabel(period), value: period }))}
+      semester={semester}
+      semesterLabel={semesterLabel(semester)}
+      unread={months === null}
+    />
+  );
+}
+
 export async function WorkspaceIncentivePage() {
   const access = await requireAdminShellEmployeeWorkspaceAccess({ resource: "incentive" });
   const data = await getEmployeePortalIncentiveData(access).catch((error) => {
@@ -403,6 +435,7 @@ export async function WorkspaceIncentivePage() {
       icon={<Sparkles className="h-3.5 w-3.5" />}
       title="Incentive"
     >
+      {access.role === "Super Admin" ? await incentiveSalaryMonthCard() : null}
       <EmployeePortalIncentivePage data={data} />
     </WorkspaceFrame>
   );
@@ -633,7 +666,9 @@ export async function WorkspaceMarketingDecisionPage({
     return <WorkspaceUnavailable message="This marketing request decision link is invalid." title="Invalid Decision Link" />;
   }
 
-  const summary = await getMarketingRequestDecisionSummary(requestId, decision, access).catch(async () => {
+  const summary = await getMarketingRequestDecisionSummary(requestId, decision, access).catch(async (error: unknown) => {
+    // On hold with the administrator: the request's own page says so, and this one has nothing to ask him.
+    if (isOnHoldError(error)) redirect(`/marketing-requests/${encodeURIComponent(requestId)}`);
     await auditMarketingDecisionPage({
       access,
       decision,
@@ -869,7 +904,7 @@ export async function WorkspaceSubmitExpensePage() {
   const pendingActions =
     pendingActionsResult.status === "fulfilled"
       ? pendingActionsResult.value
-      : { departurePhotoDue: [], doubleVisitsToConfirm: [], missingTicket: [] };
+      : { departurePhotoDue: null, doubleVisitsToConfirm: [], missingTicket: null };
   const employeeHrId = access.hrId ?? portalData.employee.hrId;
   const submissions = submissionsResult.status === "fulfilled" ? submissionsResult.value : null;
   return (
@@ -929,7 +964,7 @@ export async function WorkspaceExcusesPage() {
   } catch (error) {
     logPortalFailure({ route: "/workspace/excuses", module: "excuses", role: access.role, hrId: access.hrId }, error);
     if (isExcusesSchemaMissing(error)) {
-      errorMessage = "Excuse database tables are not deployed yet. Run the latest Supabase migration.";
+      errorMessage = "This page is not set up yet. Tell the system administrator.";
     } else if (excuseErrorMessage(error).toLowerCase().startsWith("forbidden:")) {
       errorMessage = "Excuses are available for Head Office employees and selected management roles.";
     } else {

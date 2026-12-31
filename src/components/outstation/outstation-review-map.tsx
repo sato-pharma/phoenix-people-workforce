@@ -9,10 +9,12 @@ import {
   type GoogleMarkerHandle,
   type GooglePolylineHandle,
 } from "@/lib/google-maps/browser";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { loadOpenMap } from "@/lib/maps/open-map";
 import { isUnresolvedResidenceCoordinate } from "@/lib/outstation/distance-failure";
 import { buildReviewMapOptions } from "@/lib/outstation/review-map-options";
 import type { OutstationExpenseRequest, OutstationRouteAlternative } from "@/lib/outstation/types";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 type GoogleMapsNamespace = GoogleMapsApi;
 
@@ -80,12 +82,12 @@ function coordinatesReady(request: OutstationExpenseRequest | null) {
 }
 
 function formatMinutes(value: number | null | undefined) {
-  if (value == null || !Number.isFinite(value)) return "N/A";
+  if (value == null || !Number.isFinite(value)) return "Not recorded";
   return `${Math.round(value)} mins`;
 }
 
 function formatDistance(value: number | null | undefined) {
-  if (value == null || !Number.isFinite(value)) return "N/A";
+  if (value == null || !Number.isFinite(value)) return "Not recorded";
   return `${value.toFixed(2)} KM`;
 }
 
@@ -296,7 +298,7 @@ export function OutstationReviewMap({
         });
         setError(null);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The map could not draw this route.");
+        setError(readFailureMessage(cause, "The map could not draw this route."));
       }
     };
 
@@ -349,7 +351,7 @@ export function OutstationReviewMap({
                   Routes found
                 </p>
                 <p className="mt-1 text-phx-md font-semibold text-slate-800">
-                  {routeCount.toLocaleString()}
+                  {routeCount.toLocaleString("en-US")}
                 </p>
               </div>
             </div>
@@ -359,7 +361,7 @@ export function OutstationReviewMap({
             ref={mapRef}
           />
           {!ready ? (
-            <p className="text-phx-md text-slate-500">Loading the map...</p>
+            <LoadingLine className="text-phx-md text-slate-500">Loading the map…</LoadingLine>
           ) : null}
           {error ? <p className="text-phx-md text-amber-700">{error}</p> : null}
         </div>

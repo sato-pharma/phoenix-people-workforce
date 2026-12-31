@@ -115,6 +115,8 @@ const TWIN_RULES: readonly TwinRule[] = [
   { from: "/admin/marketing-functions", to: "/employee-portals/marketing-functions", carryQuery: ["month", "author"] },
   { from: "/admin/marketing-feedback", to: "/employee-portals/marketing-feedback", carryQuery: ["tab"] },
   { from: "/admin/marketing-feedback/:id", to: "/employee-portals/marketing-feedback/:id" },
+  { from: "/admin/clinical-trials", to: "/employee-portals/clinical-trials", carryQuery: ["product", "kind", "status", "sponsor", "egypt", "recent", "q", "page"] },
+  { from: "/admin/market-watch", to: "/employee-portals/market-watch", carryQuery: ["view", "product", "topic", "days", "week", "year", "about", "kind", "q", "page"] },
   // The Doctor-List Check's card is shared, and the Marketing Manager reads it in the portal.
   { from: "/admin/marketing-requests/list-check", to: "/employee-portals/marketing-requests/list-check" },
   // CEO Approvals is the Marketing Manager's report (owner, 2026-11-08), and she reads it in the portal.
@@ -282,6 +284,9 @@ const TWIN_RULES: readonly TwinRule[] = [
   // DM Assessment (owner, 2026-11-28) — the same: a portal viewer lands on their own Sales vs Target,
   // the destination `app/(admin)/sales/dm-assessment/page.tsx` already names.
   { from: "/sales/dm-assessment", to: "/employee-portals/sales-vs-target" },
+  // Incentives (owner, 24 Dec 2026) — the Super Admin's board of every rep. A portal viewer who asks for it
+  // belongs on their own Incentive tab.
+  { from: "/sales/incentives", to: "/employee-portals/incentive" },
   { from: "/sales/targets", to: SOS },
   { from: "/sales/truth-check", to: SOS },
   { from: "/sales/upload", to: SOS },

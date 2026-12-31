@@ -259,6 +259,12 @@ const ROUTE_GATES: RouteGate[] = [
   // `canReviewLineLookalikes` refuses everyone but the Super Admin before a row is read.
   get("validation-reviews/line-lookalikes"),
   post("validation-reviews/line-lookalikes", "approve"),
+  // The waiting customers their own building's timetable names (owner, 2026-12-27, "Build it"): `read` to open
+  // the list, `approve` to ask for a name's hours and to answer; `canDecideSharedPlaces` refuses everyone but
+  // the Super Admin before a row is read.
+  get("validation-reviews/timetable-suggestions"),
+  post("validation-reviews/timetable-suggestions", "approve"),
+  post("validation-reviews/timetable-suggestions/hours", "approve"),
   // The part of Place checks that waits for the click (owner, 2026-11-14, "Load lists on demand"): every
   // place in use and every decision older than 14 days. `approve` at the route — it is the deciders' own
   // board — and `canDecideValidationReviews` refuses everyone else before a row is read.
@@ -388,7 +394,7 @@ const ROUTE_GATES: RouteGate[] = [
   // A manager writes up a single visit he already logged (owner, 2026-10-23).
   patch("manager-plans/visits", "read"),
   get("manager-plans/report"),
-  // Managers' plans (owner, 2026-12-13, Hossam Reda's "Plan alignment"): `read` at the door; the service lets the
+  // Managers' plans (owner, 2026-12-13, A-9's "Plan alignment"): `read` at the door; the service lets the
   // circle read (sharedPlansAccess), a planner of it send a Conflict Request, and only its sender or recipient answer it.
   get("manager-plans/shared"),
   post("manager-plans/conflicts", "read"),
@@ -429,13 +435,15 @@ const ROUTE_GATES: RouteGate[] = [
   get("manager-day/best-order"),
   get("day-activities"),
   // Who from his line a rep can name on a whole-day Conference (owner, 2026-11-28): the day's own writer gate.
-  get("day-activities/companions", "create"),
-  post("day-activities", "create"),
+  // Recording a day asks `read` (24 Dec 2026): a regional manager records his own day and holds no `create`. The writer
+  // rule refuses everyone else without it (`territoryForDayWrite`, tests/phoenix-crm-dm-records-his-day.test.ts).
+  get("day-activities/companions"),
+  post("day-activities", "read"),
   // The interviews on an Interviews day (owner, 2026-10-29): the read, an add (multipart, with the CV)
   // and a remove are the day's own; opening an added CV hands back a candidate's file, so it audits.
   get("day-interviews"),
-  post("day-interviews", "create"),
-  post("day-interviews/remove", "create"),
+  post("day-interviews", "read"),
+  post("day-interviews/remove", "read"),
   exportGet("day-interviews/cv"),
   // "Show your manager you started working" (owner, 2026-10-03): the read is any reader of the
   // territory — a manager looking at whether his rep started, and on which day — while the press is
@@ -462,6 +470,8 @@ const ROUTE_GATES: RouteGate[] = [
   exportGet("far-visit-week-report/export"),
   // The Customer potential board as a workbook (owner, 13 Dec 2026): the board's own reader gate inside the loader.
   exportGet("customer-potential/export"),
+  // The Potential summary as a workbook (owner, 27 Dec 2026): the summary's own reader gate inside each loader.
+  exportGet("potential-summary/export"),
   // The Visit report's saved views (owner, 2026-10-16): each reader's own named choices of fields. The
   // report's own `read` gate and 404 (`canReadVisitReport`); the service keys every call on the viewer's
   // HR id and takes no owner argument. A save and a delete write to the database, so both are audited as
@@ -507,6 +517,8 @@ const ROUTE_GATES: RouteGate[] = [
   post("photos/upload", "create"),
   // A read sent as a POST (a batch of photo paths does not belong in a URL), audited as a read.
   { route: "photos/sign", method: "POST", action: "read", audit: "access-read", auditRequired: true },
+  // Where the sign stands in one Place checks photo (owner, 26 Dec 2026): the same shape, null for a rep.
+  { route: "photos/sign-spot", method: "POST", action: "read", audit: "access-read", auditRequired: true },
   // The other photos of each timetable (owner, 25 Nov 2026: "every photo appear"): a read sent as a POST for the
   // same reason as photos/sign, audited as a read; a timetable outside the viewer's reach answers no pages.
   { route: "photos/timetable-pages", method: "POST", action: "read", audit: "access-read", auditRequired: true },
@@ -552,6 +564,9 @@ const ROUTE_GATES: RouteGate[] = [
   // notices too — and a mutation that is not REQUIRED in the audit, since it is one flag on rows that
   // are already his and fires on every module visit.
   { route: "notices/seen", method: "POST", action: "read", audit: "mutation", auditRequired: false },
+  // The rep opens Phoenix CRM with the phone's own fingerprint or face (owner, 26 Dec 2026). `read`: it opens only what he
+  // may read already, and the service answers a 404 to anybody who is not asked for one.
+  post("lock", "read"),
   get("settings", "update"),
   post("settings", "update"),
 ];
@@ -721,7 +736,7 @@ const NOT_THIS_MODULE: ReadonlyArray<readonly [RegExp, string]> = [
   // a blind reader in tests/phoenix-crm-blind-half.test.ts. They are named one at a time on purpose —
   // anything else under the retired path still fails, so a real pilot link cannot ride in behind them.
   [
-    /["'`]\/(?:admin|employee-portals)\/phoenix-crm(?!\/(?:integrity|duplicates|refused-readings|far-visit-holds|far-visit-week|customer-potential|potential-sales|list-template|visits-archive)\b)\b/,
+    /["'`]\/(?:admin|employee-portals)\/phoenix-crm(?!\/(?:integrity|duplicates|refused-readings|far-visit-holds|far-visit-week|customer-potential|potential-summary|potential-sales|list-template|visits-archive|suspicious)\b)\b/,
     "the pilot's pages",
   ],
 ];
@@ -1288,6 +1303,66 @@ const LATER_MIGRATIONS = [
   // The Team tab's first wave in one call (owner, 19 Dec 2026: "Fold the reads"): one NEW read-only function,
   // phoenix_crm_team_board_rows. It replaces nothing; the separate reads are its fallback.
   "supabase/migrations/20261219045039_phoenix_crm_team_board_rows.sql",
+  // An approved building validates the hospital it is (owner, 23 Dec 2026: "Make it automatic"): one NEW function,
+  // phoenix_crm_validate_building_own_customer, called only inside phoenix_crm_decide_shared_place; that function and
+  // phoenix_crm_restore_shared_place are REPLACED, each from the body production held that day, and this is the last
+  // replacer of both. It replaces nothing save_visit depends on.
+  "supabase/migrations/20261223214024_phoenix_crm_approved_building_validates_its_hospital.sql",
+  // The captures waiting to be judged again (owner, 23 Dec 2026): one NEW table, phoenix_crm_integrity_rejudge,
+  // locked to the service role. It adds no function and replaces nothing.
+  "supabase/migrations/20261223210829_phoenix_crm_integrity_rejudge_queue.sql",
+  // The SFE's own drop or bring-back, filed and decided together (code review, 23 Dec 2026): one NEW function,
+  // phoenix_crm_file_and_decide_request, which calls the two that already do each half. It replaces nothing.
+  "supabase/migrations/20261223220325_phoenix_crm_file_and_decide_request.sql",
+  // A second clinic reaches the other lines (owner, 24 Dec 2026: "Fix it"): one NEW function,
+  // phoenix_crm_copy_line_clinics. It writes copies of places and their events, and replaces nothing.
+  "supabase/migrations/20261224002343_phoenix_crm_copy_line_clinics.sql",
+  // The Customer potential summary in one read (owner, 25 Dec 2026: "Fix Customer Potential"): one NEW read-only
+  // function, phoenix_crm_potential_summary_rows. It replaces nothing; the three separate reads are its fallback.
+  "supabase/migrations/20261225025834_phoenix_crm_potential_summary_rows.sql",
+  // A customer who is the building needs no timetable (owner, 25 Dec 2026: "Do both"): phoenix_crm_insert_place,
+  // phoenix_crm_validate_customer, phoenix_crm_validate_building_own_customer and phoenix_crm_restore_shared_place are
+  // REPLACED, each from the body production held that day, and this is the last replacer of all four. It adds no table
+  // and no function, and replaces nothing save_visit depends on.
+  "supabase/migrations/20261225122810_phoenix_crm_account_in_its_own_building.sql",
+  // 25 Dec 2026 ("Fix Potential vs sales"): the company's potentials, pharmacy links and their codes in one answer.
+  "supabase/migrations/20261225162348_phoenix_crm_potential_sales_rows.sql",
+  // The days on a clinic's own sign are fixed (owner, 25 Dec 2026): one new column on phoenix_crm_places, one NEW
+  // function, phoenix_crm_set_sign_timings, and one trigger on that table. It replaces nothing.
+  "supabase/migrations/20261225185401_phoenix_crm_sign_days_are_fixed.sql",
+  // What several saves of one person say together (owner, 26 Dec 2026: "enhance detecting"): one NEW table,
+  // phoenix_crm_location_patterns, one nullable column on three tables, and one NEW read-only function,
+  // phoenix_crm_find_location_patterns. The second file is that function's last replacer and adds one more read-only
+  // one, phoenix_crm_is_home_line. Neither writes a row or replaces anything save_visit depends on.
+  "supabase/migrations/20261226143145_phoenix_crm_location_patterns.sql",
+  "supabase/migrations/20261226144639_phoenix_crm_location_patterns_held_saves.sql",
+  // The length of a phone's own number (owner, 26 Dec 2026): three NEW read-only functions, three more names in that table's
+  // CHECK, and the last replacer of phoenix_crm_find_location_patterns. It writes no row and touches nothing save_visit reads.
+  "supabase/migrations/20261226184317_phoenix_crm_long_points.sql",
+  // Whose phone a visit came from (owner, 26 Dec 2026): two NEW tables, phoenix_crm_account_phones and
+  // phoenix_crm_other_phone_visits, three nullable columns and two NEW read-only functions. It writes no row and replaces
+  // nothing save_visit depends on.
+  "supabase/migrations/20261226194815_phoenix_crm_visit_phones.sql",
+  // Phoenix CRM opens with a fingerprint or a face (owner, 26 Dec 2026): one NEW table, phoenix_crm_lock_keys, four columns
+  // on the settings and the phones' list, and two CHECKs that take more words. It writes no row, and with the lock off,
+  // which is the default, nothing reads it. (20261226210101 adds one column to that table.)
+  "supabase/migrations/20261226203035_phoenix_crm_lock.sql",
+  // The customers behind one figure of the Potential summary (the CEO, 27 Dec 2026): one NEW read-only function,
+  // phoenix_crm_potential_customer_rows. It writes no row and replaces nothing.
+  "supabase/migrations/20261227190221_phoenix_crm_potential_customer_rows.sql",
+  // The Potential summary's own counts (owner, 27 Dec 2026: "make the page faster its too slow"): one NEW read-only
+  // function, phoenix_crm_potential_range_rows. It writes no row and replaces nothing.
+  "supabase/migrations/20261227204637_phoenix_crm_potential_range_rows.sql",
+  // Who nobody visited in 30 days, of the customers above 15 (owner, 27 Dec 2026: "build 1 and 2"): one NEW read-only
+  // function, phoenix_crm_potential_not_visited. It writes no row and replaces nothing.
+  "supabase/migrations/20261227211845_phoenix_crm_potential_not_visited.sql",
+  // One rep's own, closer line at one customer (owner, 31 Dec 2026): one NEW table, phoenix_crm_rep_customer_far_lines,
+  // locked to the service role. It writes no row and replaces nothing.
+  "supabase/migrations/20261231022510_phoenix_crm_visit_line_for_one_rep.sql",
+  // The height of the phone (owner, 31 Dec 2026: "Add height check"): two NEW read-only functions, two more names in the
+  // patterns table's CHECK, and the last replacer of phoenix_crm_find_location_patterns. It writes no row and touches
+  // nothing save_visit reads.
+  "supabase/migrations/20261231033059_phoenix_crm_height_check.sql",
 ];
 
 /**
@@ -1403,6 +1478,12 @@ function assertMigrationHygiene(sql: string, path: string) {
     if (what === "not") continue;
     if (what === "constraint") {
       const named = (match[2] ?? "").trim().replace(/^if\s+exists\s+/i, "");
+      // One constraint of the sign-in's (26 Dec 2026): the questions the phone's sensor answers are kept in one table, and
+      // the lock asks two kinds of its own. It may only be put back WIDER, with both of the sign-in's words still in it.
+      if (named === "app_auth_webauthn_challenges_purpose_check") {
+        assert.match(sql, /add constraint app_auth_webauthn_challenges_purpose_check\s+check \(purpose in \('registration', 'authentication', [^)]+\)\);/, `${path}: the sign-in keeps its own two questions`);
+        continue;
+      }
       assert.match(named, /^phoenix_crm_[a-z_0-9]+$/, `${path} drops the constraint ${named} — it only ever replaces its own`);
       continue;
     }
@@ -1526,6 +1607,18 @@ function runMigrationTests() {
     }
   }
 
+  // The visits the owner ruled out of the KPIs (26 Dec 2026): the list was created with the KPI doors, in a migration that
+  // is not this module's, so it is held here to the same lock. The Suspicious page's history reads it, for him alone.
+  const leftOut = readFileSync("supabase/migrations/20261226034244_visits_left_out_of_the_kpis.sql", "utf8");
+  for (const statement of [
+    "create table if not exists public.phoenix_crm_visits_left_out (",
+    "alter table public.phoenix_crm_visits_left_out enable row level security;",
+    "revoke all on table public.phoenix_crm_visits_left_out from public, anon, authenticated;",
+  ]) {
+    assert.ok(leftOut.includes(statement), `the list of ruled-out visits is locked to the service role — missing: ${statement}`);
+  }
+  allTables.push("phoenix_crm_visits_left_out");
+
   // The photo bucket: private, JPEG only, 2 MB; a re-run makes it private again.
   assert.match(
     sql,
@@ -1569,7 +1662,11 @@ function runMigrationTests() {
     // own, and one file that opens it.
     // The Phoenix Camera's items and its releases (2026-11-20) are a fifth: what the camera sent before anybody
     // decided it, in a private bucket of their own, and one file that opens it.
-    const bucketFor = file.endsWith("/camera-items.ts")
+    // The light copies the lists draw (26 Dec 2026) are no evidence at all, so they never stand beside the photos:
+    // a bucket of their own, and one file that opens it and reads a photo only through photos.ts.
+    const bucketFor = file.endsWith("/small-photos.ts")
+      ? "PHOENIX_CRM_SMALL_PHOTO_BUCKET"
+      : file.endsWith("/camera-items.ts")
       ? "CAMERA_BUCKET"
       : file.endsWith("/voice-notes.ts")
         ? "PHOENIX_CRM_VOICE_BUCKET"

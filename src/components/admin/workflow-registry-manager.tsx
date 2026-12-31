@@ -35,7 +35,11 @@ import type {
 } from "@/lib/workflow-registry/service";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { askConfirm } from "@/components/ui/ask";
+import { WrappingInput } from "@/components/ui/wrapping-input";
+import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
 
 
 type WorkflowRegistryManagerProps = {
@@ -164,12 +168,7 @@ function textToList(value: string) {
 }
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en-US", {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "short",
-  }).format(new Date(value));
+  return cairoDayMonthTime12h(value);
 }
 
 function displayStatusLabel(statuses: WorkflowRegistryStatus[], key: string) {
@@ -419,7 +418,7 @@ export function WorkflowRegistryManager({
       const next = payload.modules.find((module) => module.moduleKey === selectedKey) ?? payload.modules[0] ?? null;
       if (next) startEdit(next);
     } catch (refreshError) {
-      setError(refreshError instanceof Error ? refreshError.message : "Workflow Control failed to load.");
+      setError(readFailureMessage(refreshError, "Workflow Control failed to load."));
     } finally {
       setIsLoading(false);
     }
@@ -457,7 +456,7 @@ export function WorkflowRegistryManager({
       setEditingKey(form.moduleKey);
       setMessage(editingKey ? "Workflow updated." : "Workflow created.");
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Workflow could not be saved.");
+      setError(saveFailureMessage(saveError, "Workflow could not be saved."));
     } finally {
       setIsSaving(false);
     }
@@ -465,7 +464,7 @@ export function WorkflowRegistryManager({
 
   async function deleteModule() {
     if (!editingKey || !canManage) return;
-    const confirmed = window.confirm(`Delete workflow "${editingKey}" from Workflow Control?`);
+    const confirmed = await askConfirm(`Delete workflow "${editingKey}" from Workflow Control?`, { title: "Delete workflow", confirmLabel: "Delete", tone: "danger" });
     if (!confirmed) return;
 
     setIsDeleting(true);
@@ -482,7 +481,7 @@ export function WorkflowRegistryManager({
       else startNew();
       setMessage("Workflow deleted.");
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "Workflow could not be deleted.");
+      setError(saveFailureMessage(deleteError, "Workflow could not be deleted."));
     } finally {
       setIsDeleting(false);
     }
@@ -615,7 +614,7 @@ export function WorkflowRegistryManager({
             </label>
             <label className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">
               Workflow name
-              <Input
+              <WrappingInput
                 className="mt-2"
                 disabled={!canManage}
                 onChange={(event) => updateForm("moduleName", event.target.value)}
@@ -665,7 +664,7 @@ export function WorkflowRegistryManager({
                   <div className="grid flex-1 gap-3">
                     <label className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">
                       Box name
-                      <Input
+                      <WrappingInput
                         className="mt-2"
                         disabled={!canManage}
                         onChange={(event) => updateStatus(index, { label: event.target.value })}
@@ -683,6 +682,8 @@ export function WorkflowRegistryManager({
                     </label>
                   </div>
                   <Button
+                    aria-label="Remove this status"
+                    title="Remove this status"
                     className="h-9 w-9 rounded-md p-0"
                     disabled={!canManage || form.statuses.length <= 1}
                     onClick={() => removeStatus(index)}
@@ -725,7 +726,7 @@ export function WorkflowRegistryManager({
                     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px_220px]">
                       <label className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">
                         What happens
-                        <Input
+                        <WrappingInput
                           className="mt-2"
                           disabled={!canManage}
                           onChange={(event) => updateAction(index, { label: event.target.value })}
@@ -850,6 +851,8 @@ export function WorkflowRegistryManager({
                   </div>
 
                   <Button
+                    aria-label="Remove this action"
+                    title="Remove this action"
                     className="h-9 w-9 rounded-md p-0"
                     disabled={!canManage}
                     onClick={() => removeAction(index)}

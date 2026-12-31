@@ -7,7 +7,7 @@ The rules are in `.claude/rules/marketing.md` ("The module's surfaces"). The pin
 ## The period follows the dates; a switch adds earlier unpaid approvals (owner, 2026-11-15)
 
 On 8 Nov 2026 the owner asked for every period to also list each earlier CEO approval Finance had
-not paid yet. He said "never narrow it back to the approval date". Dr Hossam's "Approved requests
+not paid yet. He said "never narrow it back to the approval date". A-9's "Approved requests
 8th Nov to 15th Nov" then held 12 rows, though only 3 were approved in those dates.
 
 On 15 Nov 2026 the owner said: "the filter is not following the periods I chose". Asked to choose,
@@ -25,8 +25,8 @@ he picked "Dates only, switch for rest". This replaces the 8 Nov rule:
 
 ## The email goes from the sender's own mailbox (owner, 2026-11-15)
 
-The owner asked that, when the email is sent from Dr Hossam's account, it goes from
-hossam.reda@satopharma.com. Asked how the password should be set up, he picked "His own My email":
+The owner asked that, when the email is sent from A-9's account, it goes from
+<A-9's address>. Asked how the password should be set up, he picked "His own My email":
 the sender connects their own mailbox once, under the envelope at the top of Phoenix → My email,
 and pastes their own Turbify app password there. Nobody else types it for them.
 

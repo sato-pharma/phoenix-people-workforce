@@ -151,24 +151,35 @@ export function buildStatutorySummaryRows(
   return { rows, totals };
 }
 
+/** The contribution rates of the batch's own month, which the headers and the notes name. */
+export type StatutorySummaryRates = Pick<StatutoryConfig, "siEmployeeRate" | "siEmployerRate">;
+
 /**
- * The columns, in order.
+ * The columns, in order. The two rates are the batch month's own, so December 2026 prints 11% and
+ * January 2027 prints 11.5% whatever day the file is made.
  *
  * Exported so a test can build the real workbook and read the cells back. The three defects that
  * shipped in one night here all passed a review of the SOURCE and would have failed a read of the
  * emitted file, which is why the sheet is built in this module rather than inside the route.
  */
-export const STATUTORY_SUMMARY_HEADERS = [
-  "HR_ID",
-  "Full Name",
-  "Subject Wage",
-  "Employee SI (11%)",
-  "Employer SI (18.75%)",
-  "Total SI",
-  "Deducted on payslip",
-  "Variance",
-  "Income Tax",
-] as const;
+export function statutorySummaryHeaders(rates: StatutorySummaryRates): string[] {
+  return [
+    "HR_ID",
+    "Full Name",
+    "Subject Wage",
+    `Employee SI (${percent(rates.siEmployeeRate)})`,
+    `Employer SI (${percent(rates.siEmployerRate)})`,
+    "Total SI",
+    "Deducted on payslip",
+    "Variance",
+    "Income Tax",
+  ];
+}
+
+/** 0.1925 → "19.25%". Rounded first, because 0.115 × 100 is 11.500000000000002 in floating point. */
+function percent(rate: number): string {
+  return `${Number((rate * 100).toFixed(3))}%`;
+}
 
 /** What a cell says when nobody has entered an insurance wage — never a zero, never a blank. */
 export const NO_INSURANCE_WAGE_CELL = "No insurance wage on file";
@@ -183,6 +194,7 @@ export const NO_INSURANCE_WAGE_CELL = "No insurance wage on file";
 export function buildStatutorySummaryWorkbook(input: {
   rows: StatutorySummaryRow[];
   totals: StatutorySummaryTotals;
+  rates: StatutorySummaryRates;
   /**
    * Printed under the TOTAL after the notes above: who the rows cannot show, in words. Used for the
    * people publish held back (audit finding 43), who have no salary record and so no row here.
@@ -192,7 +204,8 @@ export function buildStatutorySummaryWorkbook(input: {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Statutory Summary");
 
-  sheet.columns = STATUTORY_SUMMARY_HEADERS.map((header) => ({ header, key: header }));
+  const headers = statutorySummaryHeaders(input.rates);
+  sheet.columns = headers.map((header) => ({ header, key: header }));
   styleHeaderRow(sheet.getRow(1), PHOENIX_ORANGE);
   sheet.views = [{ state: "frozen", ySplit: 1 }];
 
@@ -210,7 +223,7 @@ export function buildStatutorySummaryWorkbook(input: {
     ];
     const dataRow = sheet.addRow(values);
     styleDataRow(dataRow);
-    for (let column = 3; column <= STATUTORY_SUMMARY_HEADERS.length; column += 1) {
+    for (let column = 3; column <= headers.length; column += 1) {
       const cell = dataRow.getCell(column);
       if (typeof cell.value === "number") cell.numFmt = MONEY_FMT;
     }
@@ -230,7 +243,7 @@ export function buildStatutorySummaryWorkbook(input: {
     input.totals.incomeTax,
   ]);
   styleDataRow(totalRow, true);
-  for (let column = 3; column <= STATUTORY_SUMMARY_HEADERS.length; column += 1) {
+  for (let column = 3; column <= headers.length; column += 1) {
     totalRow.getCell(column).numFmt = MONEY_FMT;
   }
 
@@ -245,7 +258,7 @@ export function buildStatutorySummaryWorkbook(input: {
   }
   if (input.totals.withVariance > 0) {
     notes.push(
-      `${input.totals.withVariance} people were deducted an amount that is not 11% of their own ` +
+      `${input.totals.withVariance} people were deducted an amount that is not ${percent(input.rates.siEmployeeRate)} of their own ` +
         "insurance wage. The Variance column shows the gap per person. This is what a month built " +
         "before the payroll engine read the wage column looks like.",
     );
@@ -256,7 +269,7 @@ export function buildStatutorySummaryWorkbook(input: {
     sheet.addRow([]);
     for (const note of notes) {
       const noteRow = sheet.addRow([note]);
-      sheet.mergeCells(noteRow.number, 1, noteRow.number, STATUTORY_SUMMARY_HEADERS.length);
+      sheet.mergeCells(noteRow.number, 1, noteRow.number, headers.length);
       noteRow.getCell(1).alignment = { horizontal: "left", vertical: "top", wrapText: true };
       noteRow.height = 28;
     }

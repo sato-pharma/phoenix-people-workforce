@@ -639,7 +639,7 @@ export function WeeklySalesDepotDetail({
               />
             ) : null}
             {rowCount === 0 ? (
-              <div className="p-8 text-center text-sm font-semibold text-slate-400">No sales rows for this selection.</div>
+              <div className="p-8 text-center text-sm font-semibold text-slate-500">No sales rows for this selection.</div>
             ) : activeTab === "cells" ? (
               <CellsTable rows={view.cells.slice(0, limit)} isRep={isRep} />
             ) : activeTab === "products" ? (
@@ -805,7 +805,7 @@ function BasisNote({ basis }: { basis: WeeklySalesDetailBasis }) {
 function CardStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 border border-slate-100 bg-slate-50 px-2 py-1.5">
-      <p className="break-words text-phx-sm font-black uppercase tracking-wide text-slate-400">{label}</p>
+      <p className="break-words text-phx-sm font-black uppercase tracking-wide text-slate-500">{label}</p>
       <p className="text-xs font-black tabular-nums text-slate-900">{value}</p>
     </div>
   );
@@ -819,13 +819,12 @@ const TH = "px-3 py-2.5 font-black";
 const TH_NUM = "px-3 py-2.5 text-right font-black";
 const TD_NUM = "px-3 py-2.5 text-right tabular-nums text-slate-700";
 
-const cellKey = (cell: WeeklySalesDetailCell) => `${cell.branchKey}|${cell.productCode}|${cell.areaCode ?? ""}`;
+const cellKey = (cell: WeeklySalesDetailCell) => `${cell.distributorCode}|${cell.branchKey}|${cell.productCode}|${cell.areaCode ?? ""}`;
 
 function cellPlace(cell: WeeklySalesDetailCell, isRep: boolean): string {
   const area = cell.areaName ? weeklyAreaLabel(cell.areaName) : "";
   const region = cell.regionName ? weeklyRegionLabel(cell.regionName) : "";
-  const distributor = weeklyDistributorLabel(cell.distributorName, cell.distributorCode);
-  return (isRep ? [area, distributor] : [area, region, distributor])
+  return (isRep ? [area, cell.distributorName] : [area, region, cell.distributorName])
     .filter(Boolean)
     .join(" · ");
 }
@@ -921,12 +920,12 @@ function ProductsTable({ rows, onDrill }: { rows: WeeklySalesDetailProductRow[];
       <div className="hidden md:block">
         <table className="w-full table-fixed text-left text-sm">
           <colgroup>
-            <col className="w-[26%]" />
+            <col className="w-[24.5%]" />
             <col className="w-[16%]" />
             <col className="w-[18%]" />
             <col className="w-[16%]" />
             <col className="w-[12%]" />
-            <col className="w-[12%]" />
+            <col className="w-[13.5%]" />
           </colgroup>
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-phx-sm uppercase tracking-[0.12em] text-slate-500">
@@ -1048,7 +1047,7 @@ function GroupTable({
               <th className={TH_NUM}>Avg weekly sales</th>
               <th className={TH_NUM}>
                 <span className="block">Units</span>
-                <span className="block break-words font-bold normal-case tracking-normal text-slate-400">{units.productName}</span>
+                <span className="block break-words font-bold normal-case tracking-normal text-slate-300">{units.productName}</span>
               </th>
               <th className={TH}>Products</th>
             </tr>

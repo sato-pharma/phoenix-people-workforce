@@ -13,7 +13,7 @@ person's own Phoenix screens show.
 | What it may see | Everything his role can see, including bank details, ID numbers and medical information |
 | Who may connect it | Him and the CEO only (`Super Admin`, `CEO`) |
 | Who builds sheets and PDFs | Phoenix builds them, in the house identity |
-| The raw database tables | Every table, every row and every character, for him and the CEO: "read every single table in the system, every single letter … answer me or Dr. Anwar". Only credentials stay out |
+| The raw database tables | Every table, every row and every character, for him and the CEO: "read every single table in the system, every single letter … answer me or the CEO". Only credentials stay out |
 | The customer lists as a file | With names, not codes (17 Nov 2026: "export every doctor with names instead of codes via ChatGPT") — `phoenix_export_customer_list` |
 
 He has also switched off model training in ChatGPT, so OpenAI does not use these conversations to train its models.

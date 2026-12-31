@@ -55,10 +55,9 @@ export function pharmacyActionSheetRows(input: {
   periods: readonly string[];
   peopleByArea: ReadonlyMap<string, AreaPeople>;
   /**
-   * The distributor's display name for a code — never the code. One pharmacy is one distributor's
-   * customer code, so a pharmacy that moved distributor or was renumbered (EPDA in October 2026,
-   * Ibn Sina's Lacto channel) shows as stopped under one and new under the other; the name lets the
-   * reader see that.
+   * The distributor's display name for a code — never the code. A linked pharmacy is one row and names
+   * every distributor it was read from. A pharmacy Phoenix has not linked still shows as stopped under one
+   * distributor and new under the other; the name lets the reader see that.
    */
   distributorNameOf?: (code: string) => string;
 }): ExportRow[] {
@@ -74,7 +73,9 @@ export function pharmacyActionSheetRows(input: {
       pharmacy: item.name,
       address: item.address,
       channel: item.isDirect ? "Direct order" : "Distributor",
-      distributor: input.distributorNameOf ? input.distributorNameOf(item.key.split("|")[0] ?? "") : "",
+      distributor: input.distributorNameOf
+        ? [...new Set((item.distributorCodes ?? [item.key.split("|")[0] ?? ""]).map(input.distributorNameOf))].filter(Boolean).join(", ")
+        : "",
     };
     const products = item.productHistory ?? [];
     if (products.length === 0) {
@@ -188,7 +189,7 @@ export async function buildPharmacyActionsWorkbook(input: {
       key: "stopped",
       sheet: "Stopped buying",
       title: "Stopped buying",
-      rule: `Bought in ${earlier === 1 ? "" : "at least one of "}${earlierWords}, and nothing in ${periodLabel(actions.latestPeriod)}`,
+      rule: `Bought in ${earlier === 1 ? "" : "at least one of "}${earlierWords}, and nothing in ${periodLabel(actions.latestPeriod)} from any distributor it is linked to`,
     },
     {
       key: "dropping",

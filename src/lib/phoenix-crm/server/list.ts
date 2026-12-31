@@ -53,6 +53,7 @@ import {
   DEVICE_CLOCK_TOLERANCE_MINUTES,
   deviceClockSkewMinutes,
   dropReasonLabel,
+  isSavedCustomerPhone,
   parseCustomerPhone,
   parseDropDraft,
   parseGrade,
@@ -131,6 +132,7 @@ import {
   recordPlaceSignboard,
 } from "@/lib/phoenix-crm/server/signboard-check";
 import { approveHeldSignboardBySystem, settleHeldSignboard } from "@/lib/phoenix-crm/server/signboard-holds";
+import { fixDaysFromSign } from "@/lib/phoenix-crm/server/sign-timings";
 import { signWinsAfterGoogleHold } from "@/lib/phoenix-crm/server/sign-wins";
 import {
   SIGNBOARD_DOOR_MAX_TRIES,
@@ -180,6 +182,8 @@ import {
 import {
   canDecideSharedPlaces,
   effectiveSeatedPhoto,
+  ownBuildingCheck,
+  ownBuildingPlacePayload,
   kindOf,
   seatedDraftOf,
   seatedPlacePayload,
@@ -200,6 +204,7 @@ import { describeTerritory, territoryPeople, type TerritorySummary } from "@/lib
 import { shareAcrossLinesQuietly } from "@/lib/phoenix-crm/server/line-twins";
 import { restampVisitLocationsQuietly } from "@/lib/phoenix-crm/server/visit-locations";
 import {
+  APPROVED_BUILDING_BASIS,
   SEATING_AWAY_CODE,
   SEATING_AWAY_FROM_BUILDING,
   type SeatedPlaceDraft,
@@ -218,6 +223,7 @@ import {
   type ListedPharmacy,
 } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { customerKindMissing, customerKindProblem, normalizeSpeciality, splitCustomerKind } from "@/lib/phoenix-crm/speciality-list";
+import { fixedDaysOf, type FixedDays } from "@/lib/phoenix-crm/sign-timings-rules";
 import { parseTimings, sortTimings } from "@/lib/phoenix-crm/timings";
 import { isCertainWholesalerVenue } from "@/lib/venues/wholesaler-venue-guard";
 import type {
@@ -231,6 +237,7 @@ import type {
 } from "@/lib/phoenix-crm/types";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
+import { photoReadingOf, refuseFakeLocation } from "@/lib/phoenix-crm/server/fake-location";
 import { guardPlaceReadings, refuseReadingsApart } from "@/lib/phoenix-crm/server/far-visit-safeguards";
 import { entryChecksWaived } from "@/lib/phoenix-crm/test-persona-rules";
 import { getSupabaseAdmin, rpcAll, toQueryError } from "@/lib/supabase/server";
@@ -306,6 +313,12 @@ export type ListPlace = {
   accuracyMeters?: number | null;
   timings: PhoenixCrmTiming[];
   /**
+   * The days (and the hours, when it gives them) came from the clinic's own sign, so nobody's form changes
+   * them (owner, 25 Dec 2026; sign-timings-rules.ts). Null or absent: they are the rep's own. Not a
+   * measurement, so the rep keeps it — it is why his form shows them and does not let him edit them.
+   */
+  fixedDays?: FixedDays | null;
+  /**
    * The signboard photo's storage path. 🔴 NULL ON A TRUSTED POINT (`pointSource: "trusted"`, owner,
    * 2026-11-10): the Super Admin validated the customer on the point the reps' own readings agree on,
    * so no photograph exists. Never stringify it — `String(null)` is the path "null", which the photo
@@ -348,6 +361,12 @@ export type ListPlace = {
    * can say which of the two things the customer is waiting for. Undefined on a place that stands alone.
    */
   venueHeld?: boolean;
+  /**
+   * The building this customer IS (a hospital, `own-building-rules.ts`) has not been confirmed yet, so the customer
+   * waits for the building and for nothing the rep could do. A place of its own, never a seat, so it carries no
+   * `sharedPlaceId`. Not a measurement, so the rep keeps it. Undefined everywhere else.
+   */
+  ownBuildingHeld?: boolean;
   /** The two raw readings, kept beside the fixed point for good. Null where one was not measured. */
   pinReading?: PlaceReading | null;
   photoReading?: PlaceReading | null;
@@ -808,6 +827,7 @@ export function mapPlaceRow(row: Row): ListPlace {
     lon: Number(row.lon),
     accuracyMeters: numberOrNull(row.accuracy_meters),
     timings: mapTimings(row.timings),
+    fixedDays: fixedDaysOf(row.sign_timings),
     photoPath: text(row.photo_path),
     capturedAt: String(row.captured_at),
     clockOff: skew !== null && Math.abs(skew) > DEVICE_CLOCK_TOLERANCE_MINUTES,
@@ -822,7 +842,14 @@ export function mapPlaceRow(row: Row): ListPlace {
     photoReading: readingOf(row.photo_lat, row.photo_lon, row.photo_accuracy_meters),
     moved: text(row.moved_at) ? { at: String(row.moved_at), reason: text(row.move_reason) } : null,
     signboardRetake: signboardRetakeWaiting({ retake: row.signboard_retake })?.advice ?? null,
+    ...(ownBuildingNotApproved(row.trusted_basis) ? { ownBuildingHeld: true } : {}),
   };
+}
+
+/** Its own building's place, written before anybody approved that building: the approval fills `approved_at`. */
+function ownBuildingNotApproved(basis: unknown): boolean {
+  const stored = basis !== null && typeof basis === "object" ? (basis as Row) : null;
+  return stored?.kind === APPROVED_BUILDING_BASIS && !text(stored.approved_at);
 }
 
 function readingOf(lat: unknown, lon: unknown, accuracy: unknown): PlaceReading | null {
@@ -876,7 +903,7 @@ function mapPharmacyPin(row: Row, names: PeopleNames): PharmacyPin | null {
 // check carries every sign's transcription, and the List needs only the one sentence the rep reads.
 const PLACE_COLUMNS =
   "id, customer_id, label, address, brick_id, brick_name, brick_distance_km, brick_lookup, area_code, area_name, region_code, region_name, zone, lat, lon, accuracy_meters, timings, photo_path, captured_at, device_skew_minutes, " +
-  "pin_lat, pin_lon, pin_accuracy_meters, photo_lat, photo_lon, photo_accuracy_meters, point_source, moved_at, move_reason, shared_place_id, session, signboard_retake:signboard_check->retake";
+  "pin_lat, pin_lon, pin_accuracy_meters, photo_lat, photo_lon, photo_accuracy_meters, point_source, moved_at, move_reason, shared_place_id, session, trusted_basis, sign_timings, signboard_retake:signboard_check->retake";
 const CUSTOMER_COLUMNS =
   "id, list_type, name, customer_type, speciality, grade, potential_grade, origin, reference_contact_crm_id, own_contact_crm_id, status, validated_at, validated_by_hr_id, dropped_reason, dropped_note, status_changed_at, reopened_at, primary_pharmacy_name, phone, intake_where, intake_note, intake_timings, full_name_held, " +
   // A pinned pharmacy's own location (2026-10-09). Every one is nullable and null on every doctor.
@@ -2342,15 +2369,29 @@ async function scanSeatedTimetable(input: {
   const firstNew = append ? 1 + seatedPhoto.extraPaths.length : 1;
   const pages = newPaths.map((path, index) => ({ path, board: boards?.[firstNew + index] ?? null }));
   if (!boards || !subject) return { check: null, hold: null, heldBecause: null, pages, append };
+  const wholeTimetable = judgeTimetableBoards(boards, subject.name);
+  // 🔴 A PHOTO HE ADDS TO THE BOARD ON FILE IS HIS OWN PHOTOGRAPH, SO IT SPENDS A TRY (26 Dec 2026). It was
+  // refused without one, so the third try never came: a rep at a clinic with no timetable photographed the
+  // same paper seven times in six minutes and was refused seven times, with nothing recorded anywhere.
+  const addsPhotos = append && newPaths.length > 0;
+  const tookPhoto = !seatedPhoto.reused || addsPhotos;
   // A photo the rep just took, beside the first, that the reader is SURE shows no timetable is refused,
-  // naming which photo, before anything is written and with no try spent — the "Photograph the
-  // timetable" door's own rule. A reused board's own pages were judged when they were taken.
-  for (let index = firstNew; index < boards.length; index += 1) {
+  // naming which photo, before anything is written. Beside a FRESH first photo, or where another photo
+  // already names the customer, no try is spent: he leaves that photo out and saves. A reused board's own
+  // pages were judged when they were taken.
+  let refusedPhoto: number | null = null;
+  for (let index = firstNew; index < boards.length && refusedPhoto === null; index += 1) {
     const board = boards[index];
     const refusal = board.kind === "read" ? venueTimetableRefusal(board) : null;
-    if (refusal) throw validationError(extraPageRefusal(index + 1, refusal), SCHEDULE_RETAKE_CODE);
+    if (!refusal) continue;
+    if (!addsPhotos || wholeTimetable.verdict === "match") throw validationError(extraPageRefusal(index + 1, refusal), SCHEDULE_RETAKE_CODE);
+    refusedPhoto = index;
   }
-  const reading = judgeTimetableBoards(boards, subject.name);
+  // The refused photo is judged on its own: a clear board on file beside it must not answer for it.
+  const reading =
+    refusedPhoto === null
+      ? wholeTimetable
+      : { ...judgeTimetableBoards([boards[refusedPhoto]], subject.name), page: refusedPhoto + 1, pages: boards.length };
   const check = uploaded ? { ...reading, uploaded: true } : reading;
   // Counted only when the reading could ask for a retake — a match or a lost call never pays a read.
   const asksForAPhoto = check.verdict === "no_schedule" || (check.verdict === "unjudged" && check.reason === "unreadable");
@@ -2358,22 +2399,23 @@ async function scanSeatedTimetable(input: {
     ? await countTimetableRefusals({ sharedPlaceId: venue.sharedPlaceId, repHrId: input.repHrId, isTest: input.isTest })
     : 0;
   // The building's board on file is never one of his tries, and never his third (`boardOnFileDoorAction`).
-  const action = seatedPhoto.reused ? boardOnFileDoorAction(check, earlierTries) : scheduleDoorAction(check, earlierTries);
+  const action = tookPhoto ? scheduleDoorAction(check, earlierTries) : boardOnFileDoorAction(check, earlierTries);
   if (action.kind === "retake") {
     // Phoenix CRM validation audit, 14 Nov 2026: a board reused from file is still refused with the
     // retake code and words, so the camera opens — but it is not filed and spends no try. The rep did
     // not take that photograph; counting it cost him one of his three before he had taken any.
-    if (seatedPhoto.reused) throw validationError(action.message, SCHEDULE_RETAKE_CODE);
+    if (!tookPhoto) throw validationError(action.message, SCHEDULE_RETAKE_CODE);
     await recordTimetableRefusal({
       reason: action.reason,
       sharedPlaceId: venue.sharedPlaceId,
-      photoPath: seatedPhoto.path,
+      // The photograph he took, never the board on file: one photo filed twice is one try.
+      photoPath: addsPhotos ? newPaths[refusedPhoto === null ? 0 : refusedPhoto - firstNew] : seatedPhoto.path,
       seatId: input.seatId,
       repHrId: input.repHrId,
       customerId: subject?.customerId ?? null,
       isTest: input.isTest,
     });
-    throw validationError(action.message, SCHEDULE_RETAKE_CODE);
+    throw validationError(refusedPhoto === null ? action.message : extraPageRefusal(refusedPhoto + 1, action.message), SCHEDULE_RETAKE_CODE);
   }
   if (action.kind === "hold") {
     const held = { ...check, tries: action.tries };
@@ -2733,7 +2775,7 @@ export async function validateCustomer(viewer: PhoenixCrmViewer, raw: unknown): 
       throw validationError(parsed.error);
     }
     // 🔴 A READING THE REP COULD NOT HAVE REACHED IS NEVER A CUSTOMER'S PLACE (owner, 2026-11-10,
-    // far-visit-safeguards.ts — Momen Fathy's Dr. Doria Darraz was saved 8.3 km off from an indoor Wi-Fi
+    // far-visit-safeguards.ts — PD-0005's Dr. Dalia Shaker was saved 8.3 km off from an indoor Wi-Fi
     // guess, five minutes after his own visit in El Raml). The rep's own validation only; a manager
     // validating beside him keeps today's door, as his seating does above.
     const captured = {
@@ -2745,6 +2787,24 @@ export async function validateCustomer(viewer: PhoenixCrmViewer, raw: unknown): 
     };
     // 🔴 TWO READINGS THAT CANNOT BOTH BE THE DOOR ARE NOBODY'S PLACE (owner, 2026-11-11): a manager's
     // capture is asked that too — it is about the phone. Only the travel check stays the rep's alone.
+    // 🔴 A FAKE LOCATION IS NEVER A CUSTOMER'S PLACE EITHER (owner, 25 Dec 2026, fake-location-rules.ts): every
+    // later visit is measured against this point, so one fake here would make a year of visits read as right.
+    if (!checksWaived) {
+      await refuseFakeLocation({
+        subjectKind: "place",
+        raw: record(body.place),
+        fix: parsed.value,
+        photoReading: photoReadingOf(parsed.value),
+        isTest,
+        org: viewer.org,
+        seat,
+        senderHrId: viewer.hrId,
+        customerId: captured.customerId,
+        customerName: typeof body.name === "string" ? body.name : null,
+        photoPath: parsed.value.photoPath,
+        deviceCapturedAt: parsed.value.deviceCapturedAt,
+      });
+    }
     if (checksWaived) place = parsed.value;
     else if (validatedAs === "rep") place = await guardPlaceReadings(captured);
     else {
@@ -2856,7 +2916,13 @@ export async function validateCustomer(viewer: PhoenixCrmViewer, raw: unknown): 
   let timetablePages: { append: boolean; firstPhotoPath: string; sharedPlaceId: string; pages: SeatedSchedule["pages"] } | null = null;
   // Held by the signboard ALONE — then the system re-reads it before the Super Admin is asked.
   let heldBySignboard = false;
-  if (seated && venue) {
+  // 🔴 A CUSTOMER WHO IS THE BUILDING IS NOT SEATED IN IT (owner, 25 Dec 2026): a hospital is named by the sign over
+  // its door, never on a timetable of the people inside it. He takes a place of his own from the building's photo,
+  // and no board is asked, read or held against him.
+  const ownBuilding = seated && venue ? await ownBuildingCheck(venue, subject) : null;
+  if (seated && venue && ownBuilding) {
+    payload.place = ownBuildingPlacePayload(venue, seated, ownBuilding);
+  } else if (seated && venue) {
     // Which photograph this seating is saved against: the one he just took, or the BUILDING's own
     // board, already on file (owner, 2026-10-10 — "ask him for only one timetable, not for every
     // doctor"). It is read from the VENUE, never from the body, and it is the same value
@@ -3007,6 +3073,7 @@ export async function validateCustomer(viewer: PhoenixCrmViewer, raw: unknown): 
           repHrId: viewer.hrId,
           reviewId: heldReviewId,
           seatId: seat.seatId,
+          storedCheck: keptSignboard?.check,
         },
         { seat },
       );
@@ -3097,8 +3164,9 @@ export async function renameCustomer(
   // The visit form's "Speciality missing" step sends the type and speciality alone (owner, 2026-11-19: the
   // rep is asked for it before his next visit): the name, the phone and the board check are not touched.
   if (body.kindOnly === true) return saveKindOnly(seat.seatId, isTest, customerId, body);
-  const phone = Object.prototype.hasOwnProperty.call(body, "phone") ? parseCustomerPhone(body.phone) : null;
-  if (phone && !phone.ok) throw validationError(phone.error);
+  const phone = Object.prototype.hasOwnProperty.call(body, "phone")
+    ? await phoneOnFileOrTyped(seat.seatId, isTest, customerId, body.phone)
+    : null;
   // The type and the speciality, kept apart (owner, 2026-11-19). A form that offers the Type sends its key;
   // a page loaded before it existed leaves the type as it was and moves only the speciality, as before.
   const kind = Object.prototype.hasOwnProperty.call(body, "customerType") ? await renameKindOf(customerId, body) : null;
@@ -3114,7 +3182,7 @@ export async function renameCustomer(
       // Picked from the one list, or an "Other" text — folded into the list name it spells.
       speciality: kind ? kind.speciality : normalizeSpeciality(body.speciality),
       allow_same_name: body.allowSameName === true,
-      ...(phone?.ok ? { phone: phone.value } : {}),
+      ...(phone ? { phone: phone.value } : {}),
     },
   });
   if (kind) await saveCustomerKind(customerId, kind);
@@ -3158,6 +3226,32 @@ async function renameKindOf(customerId: string, body: Record<string, unknown>): 
  * Only the type and speciality, on a customer of this seat: the visit form asks for them first when a
  * customer still owes one. Unlike the correction screen this save IS the whole request, so a failure throws.
  */
+/**
+ * The phone a "change the details" screen sends. A number the rule refuses is still accepted when it is
+ * the one already on file: the box opens with it, so a rep correcting the speciality of a customer whose
+ * old number is wrong is not held up by a phone he never touched. The read happens only then.
+ */
+async function phoneOnFileOrTyped(
+  seatId: string,
+  isTest: boolean,
+  customerId: string,
+  typed: unknown,
+): Promise<{ value: string | null }> {
+  const phone = parseCustomerPhone(typed);
+  if (phone.ok) return { value: phone.value };
+  const { data, error } = await getSupabaseAdmin()
+    .from("phoenix_crm_customers")
+    .select("phone")
+    .eq("id", customerId)
+    .eq("seat_id", seatId)
+    .eq("is_test", isTest)
+    .maybeSingle();
+  if (error) throw toQueryError(error);
+  const saved = text((data as Row | null)?.phone);
+  if (isSavedCustomerPhone(typed, saved)) return { value: saved };
+  throw validationError(phone.error);
+}
+
 async function saveKindOnly(
   seatId: string,
   isTest: boolean,
@@ -3392,8 +3486,7 @@ export async function setPharmacyDetails(
   const setsPhone = "phone" in body;
   const setsPin = "pin" in body;
   if (!setsPhone && !setsPin) throw validationError("Capture the pharmacy's location, or write the phone, then save.");
-  const phone = parseCustomerPhone(body.phone);
-  if (!phone.ok) throw validationError(phone.error);
+  const phone = await phoneOnFileOrTyped(seat.seatId, isTest, String(body.customerId).toLowerCase(), body.phone);
   const pin = parsePharmacyPin(body.pin);
   if (!pin.ok) throw validationError(pin.error);
   const result = await callPhoenixCrm<Row>("phoenix_crm_set_pharmacy_details", {
@@ -3452,6 +3545,21 @@ export async function addPlace(
       throw validationError(parsed.error);
     }
     // A second clinic is judged exactly as the first one is (`guardPlaceReadings`, owner, 2026-11-10).
+    if (!checksWaived) {
+      await refuseFakeLocation({
+        subjectKind: "place",
+        raw: record(body.place),
+        fix: parsed.value,
+        photoReading: photoReadingOf(parsed.value),
+        isTest,
+        org: viewer.org,
+        seat,
+        senderHrId: viewer.hrId,
+        customerId,
+        photoPath: parsed.value.photoPath,
+        deviceCapturedAt: parsed.value.deviceCapturedAt,
+      });
+    }
     place = checksWaived ? parsed.value : await guardPlaceReadings({ place: parsed.value, seatId: seat.seatId, repHrId: viewer.hrId, customerId, isTest });
   }
   // The place row is built while the checks run, as `validateCustomer` builds it — see the note there.
@@ -3465,7 +3573,9 @@ export async function addPlace(
   let matched: Row | null = null;
   let holdRecord: Row | null = null;
   let heldBySignboard = false;
-  if (seated && venue) {
+  // The customer who is the building takes a place of his own here too, with no timetable (`validateCustomer`).
+  const ownBuilding = seated && venue ? await ownBuildingCheck(venue, subject) : null;
+  if (seated && venue && !ownBuilding) {
     // Neither Google nor the signboard, for the reason `validateCustomer`'s seated branch records in
     // full: both are judged on the customer's name at HIS door, and this door is the building's.
     //
@@ -3496,7 +3606,12 @@ export async function addPlace(
       actor_hr_id: viewer.hrId,
       is_test: isTest,
       customer_id: customerId,
-      place: seated && venue ? await seatedPlacePayload(venue, seated) : await (placeRowRead ?? placePayload(place as PlaceDraft, seat)),
+      place:
+        seated && venue
+          ? ownBuilding
+            ? ownBuildingPlacePayload(venue, seated, ownBuilding)
+            : await seatedPlacePayload(venue, seated)
+          : await (placeRowRead ?? placePayload(place as PlaceDraft, seat)),
       ...(matched ? { google: matched } : {}),
       ...(holdRecord ? { hold_review: holdRecord } : {}),
     },
@@ -3547,6 +3662,7 @@ export async function addPlace(
           repHrId: viewer.hrId,
           reviewId: heldReviewId,
           seatId: seat.seatId,
+          storedCheck: keptSignboard?.check,
         },
         { seat },
       );
@@ -3557,6 +3673,8 @@ export async function addPlace(
         await notifyValidationReviewWaiting({ customerName: added.customerName, seat, repHrId: viewer.hrId, reviewId: heldReviewId });
       }
     }
+    // The clinic is his on the other two lines as well (owner, 2026-12-24). A held one follows when it is approved.
+    if (!added.held) await shareAcrossLinesQuietly(added.customerId);
   });
   return added;
 }
@@ -3645,6 +3763,8 @@ export async function retakePlaceSignboard(
 
   const confirmed = check.verdict === "match";
   await afterResponse("phoenix-crm signboard retake: settle", async () => {
+    // This door keeps its reading itself, so the days on the new sign are set here (`recordPlaceSignboard`).
+    await fixDaysFromSign(placeId, kept);
     const { data: reviews } = await getSupabaseAdmin()
       .from("phoenix_crm_validation_reviews")
       .select("id")
@@ -3846,7 +3966,9 @@ export async function sfeBringBack(viewer: PhoenixCrmViewer, raw: unknown): Prom
   await refuseAMergedDuplicate(customerId);
   // Where the Super Admin left this customer, only the Super Admin changes (owner, 2026-11-20).
   await assertListStandingIsNotSuperAdmins(viewer, customerId, isTest);
-  const created = await callPhoenixCrm<Row>("phoenix_crm_create_request", {
+  // 🔴 FILED AND DECIDED IN ONE DATABASE CALL, here and in `sfeDropFromList`: both happen or neither does. As two
+  // calls, a failure in between left a request waiting at the SFE step that nobody had filed for review.
+  const created = await callPhoenixCrm<Row>("phoenix_crm_file_and_decide_request", {
     p: {
       seat_id: seat.seatId,
       line_code: lineCodeOf(seat),
@@ -3856,14 +3978,12 @@ export async function sfeBringBack(viewer: PhoenixCrmViewer, raw: unknown): Prom
       customer_id: customerId,
       first_stage: "sfe",
       note,
+      decision: "approve",
+      stage: "sfe",
     },
   });
-  const requestId = String(created.request_id);
-  await callPhoenixCrm<Row>("phoenix_crm_decide_request", {
-    p: { request_id: requestId, actor_hr_id: viewer.hrId, is_test: isTest, decision: "approve", note, stage: "sfe" },
-  });
   await afterResponse("phoenix-crm: share a customer brought back across the lines", () => shareAcrossLinesQuietly(customerId));
-  return { requestId, customerId };
+  return { requestId: String(created.request_id), customerId };
 }
 
 /**
@@ -3872,8 +3992,9 @@ export async function sfeBringBack(viewer: PhoenixCrmViewer, raw: unknown): Prom
  *
  * Filed as a `drop` request at the SFE step and decided in the same breath — exactly as `sfeBringBack`
  * does, and for the same reason: the Archive then reads the same whoever took the customer off the
- * list, with a reason, a decider and a time, rather than a customer who silently disappeared. So this
- * needed no database function of its own, and no new way for a customer to leave a list.
+ * list, with a reason, a decider and a time, rather than a customer who silently disappeared. Both halves
+ * are ONE call, `phoenix_crm_file_and_decide_request`: as two calls, a second that failed left the request waiting at
+ * the SFE step, and his next press was refused as already pending.
  *
  * 🔴 IT DOES NOT SHORTEN THE REP'S OWN PATH. A rep asking to drop a customer still goes to his
  * district manager and then to SFE (`createListRequest`): that ask is about the rep's own work, and the
@@ -3898,7 +4019,7 @@ export async function sfeDropFromList(
   const drop = parseDropDraft(body);
   if (!drop.ok) throw validationError(drop.error);
 
-  const created = await callPhoenixCrm<Row>("phoenix_crm_create_request", {
+  const created = await callPhoenixCrm<Row>("phoenix_crm_file_and_decide_request", {
     p: {
       seat_id: seat.seatId,
       line_code: lineCodeOf(seat),
@@ -3909,20 +4030,11 @@ export async function sfeDropFromList(
       first_stage: "sfe",
       drop_reason: drop.value.reason,
       note: drop.value.note,
-    },
-  });
-  const requestId = String(created.request_id);
-  await callPhoenixCrm<Row>("phoenix_crm_decide_request", {
-    p: {
-      request_id: requestId,
-      actor_hr_id: viewer.hrId,
-      is_test: isTest,
       decision: "approve",
-      note: drop.value.note,
       stage: "sfe",
     },
   });
-  return { requestId, customerId, customerName: String(created.customer_name) };
+  return { requestId: String(created.request_id), customerId, customerName: String(created.customer_name) };
 }
 
 /**
@@ -4134,7 +4246,7 @@ export async function decideListRequest(
   const requestId = String(body.requestId).toLowerCase();
   const { data, error } = await getSupabaseAdmin()
     .from("phoenix_crm_list_requests")
-    .select("id, seat_id, is_test, kind, status, stage, manager_decided_at, customer_id, returned_from_stage, decided_by_hr_id, manager_decided_by_hr_id, admin_decided_by_hr_id")
+    .select("id, seat_id, is_test, kind, status, stage, manager_decided_at, manager_note, customer_id, returned_from_stage, approved_grade, potential_grade, decided_by_hr_id, manager_decided_by_hr_id, admin_decided_by_hr_id")
     .eq("id", requestId)
     .maybeSingle();
   throwIfError(error);
@@ -4154,6 +4266,27 @@ export async function decideListRequest(
       return { requestId, status: decision === "approve" ? "approved" : "refused", stage: null, final: true };
     }
     throw conflictError("This request was already decided. Reload the page.");
+  }
+  // 🔴 THE FIRST STEP, ANSWERED AGAIN BY WHOEVER TOOK IT. His approval moved the request on to SFE, so it is
+  // still pending and the settled check above never sees it: a second press, or a Try again whose first answer
+  // was lost, read "waiting for SFE" about a step that had saved. The phone still names his step and the row
+  // holds his name, so he gets the answer he already has. SFE's own press names the SFE step and is not this.
+  // A tap in Telegram names no step, and is his first step again unless he holds the SFE step or may take it.
+  const tookFirstStep = personKey(text(request.manager_decided_by_hr_id));
+  const pressesFirstStep = body.stage === "manager" || (body.stage === undefined && !viewer.isSfeManager && !viewer.isSuperAdmin);
+  if (decision === "approve" && pressesFirstStep && request.stage === "sfe" && tookFirstStep !== null && tookFirstStep === personKey(viewer.hrId)) {
+    // 🔴 THE SAME ANSWER ONLY FOR THE SAME GRADES. An add he graded again after a lost answer is not saved: SFE
+    // admits the customer with the first grades, so he is told which those are, never "approved" about the new ones.
+    const grades = requestKindOf(request.kind) === "add" ? [parseGrade(body.approvedGrade), parsePotentialGrade(body.potentialGrade)] : [];
+    const saved = [text(request.approved_grade), text(request.potential_grade)];
+    if (grades.some((grade, index) => grade !== null && grade !== saved[index])) {
+      throw conflictError(`Your approval was already saved with grade ${saved[0] ?? "none"} and potential ${saved[1] ?? "none"}, and the request is waiting for SFE. Reload the page.`);
+    }
+    // And only for the same note: SFE reads the first one. A press with no note, a Telegram tap, changes nothing.
+    if (note !== null && note !== text(request.manager_note)) {
+      throw conflictError("Your approval was already saved with your first note, and the request is waiting for SFE. The new note was not saved. Reload the page.");
+    }
+    return { requestId, status: "pending", stage: "sfe", final: false };
   }
   const seat = viewer.org.seats.get(String(request.seat_id));
   if (!seat) throw notFoundError("This territory is no longer in the organogram. Reload the page.");
@@ -4196,7 +4329,7 @@ export async function decideListRequest(
   // the SFE Manager since 2026-10-19. The check itself is long FINISHED by now — it runs at the
   // save — so the refusal says what it is waiting on and, to someone who can decide it, where: the
   // old "still being checked … once the check is finished" read as a lookup still running and sent
-  // Khaled Bedair back to wait on a decision that was his own (production, 2026-10-24).
+  // A-2 back to wait on a decision that was his own (production, 2026-10-24).
   const customerId = text(request.customer_id);
   // One rule with the card's `withPlaceCheckHolds`, so a card never offers the Approve this refuses. The
   // Administrator, who decides Place checks himself, approves through the hold (owner, 2026-11-27).

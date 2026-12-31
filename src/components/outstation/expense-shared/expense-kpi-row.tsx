@@ -86,7 +86,7 @@ export function ExpenseKpiRow({
           sentiment="down"
         />
       ),
-      description: `${kpis.totalRows.toLocaleString()} trip${kpis.totalRows === 1 ? "" : "s"}`,
+      description: `${kpis.totalRows.toLocaleString("en-US")} trip${kpis.totalRows === 1 ? "" : "s"}`,
       tone: "orange",
       icon: <Wallet className="h-4 w-4" />,
     },
@@ -101,7 +101,7 @@ export function ExpenseKpiRow({
           sentiment="up"
         />
       ),
-      description: `${kpis.approvedRows.toLocaleString()} approved`,
+      description: `${kpis.approvedRows.toLocaleString("en-US")} approved`,
       tone: "emerald",
       icon: <Banknote className="h-4 w-4" />,
     },
@@ -116,7 +116,7 @@ export function ExpenseKpiRow({
           sentiment="down"
         />
       ),
-      description: `${kpis.pendingRows.toLocaleString()} awaiting`,
+      description: `${kpis.pendingRows.toLocaleString("en-US")} awaiting`,
       tone: "blue",
       icon: <Target className="h-4 w-4" />,
     },
@@ -127,7 +127,7 @@ export function ExpenseKpiRow({
       {
         key: "distance",
         label: "Distance",
-        value: kpis.totalDistance > 0 ? `${Math.round(kpis.totalDistance).toLocaleString()} km` : "—",
+        value: kpis.totalDistance > 0 ? `${Math.round(kpis.totalDistance).toLocaleString("en-US")} km` : "—",
         description: "total travelled",
         tone: "violet",
         icon: <Route className="h-4 w-4" />,
@@ -139,7 +139,7 @@ export function ExpenseKpiRow({
           <KpiValue
             deltaPct={kpiDeltas?.employeeCountPct}
             previousLabel={previousLabel}
-            primary={kpis.employeeCount > 0 ? kpis.employeeCount.toLocaleString() : "—"}
+            primary={kpis.employeeCount > 0 ? kpis.employeeCount.toLocaleString("en-US") : "—"}
             sentiment="up"
           />
         ),
@@ -153,7 +153,7 @@ export function ExpenseKpiRow({
       {
         key: "distance",
         label: "Distance",
-        value: kpis.totalDistance > 0 ? `${Math.round(kpis.totalDistance).toLocaleString()} km` : "—",
+        value: kpis.totalDistance > 0 ? `${Math.round(kpis.totalDistance).toLocaleString("en-US")} km` : "—",
         description: "total travelled",
         tone: "violet",
         icon: <Route className="h-4 w-4" />,

@@ -12,10 +12,12 @@
  */
 
 import type { ReactNode, SelectHTMLAttributes } from "react";
-import { ArrowLeft, ChevronDown, CircleDashed, Search } from "lucide-react";
+import { ArrowLeft, ChevronDown, Search } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { CrmButton } from "@/components/phoenix-crm/crm-button";
+import { BreakableCode } from "@/components/ui/breakable-code";
+import { EmptyPicture } from "@/components/ui/empty-picture";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { countText, type Tone } from "@/components/phoenix-crm/format";
 import { useInsideCrmStepForm, useUntitledCrmBlocks } from "@/components/phoenix-crm/step-form";
@@ -31,6 +33,9 @@ export const crmInputClassName =
   `${phxFieldClassName} min-w-0`;
 
 const crmSelectClassName = crmInputClassName;
+
+/** Words drawn in place of a field's own value: 16px on a phone, as app/globals.css makes every real field there. */
+const crmWrappedValueClassName = "max-md:text-base max-md:leading-snug";
 
 export const crmTextareaClassName =
   cn(phxTextareaClassName, "min-h-24 min-w-0 leading-6");
@@ -57,7 +62,9 @@ export function CrmPanel({
     <section className={cn(framed ? undefined : crmPanelClassName, "min-w-0", className)}>
       {hasHeader ? (
         <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-5">
-          <div className="min-w-0">
+          {/* The words ask for two fifths and take what is left, so the buttons keep their own width: a long
+              description used to press "Open my List" onto two lines. */}
+          <div className="min-w-0 sm:grow sm:basis-2/5">
             {eyebrow ? <p className="text-phx-sm font-black uppercase tracking-[0.18em] text-orange-600">{eyebrow}</p> : null}
             {title ? <h2 className="mt-1 break-words text-lg font-black tracking-tight text-slate-950 sm:text-xl">{title}</h2> : null}
             {description ? <div className="mt-1 max-w-3xl text-sm font-medium leading-6 text-slate-500">{description}</div> : null}
@@ -121,7 +128,12 @@ export function CrmNote({
   return (
     <div className={cn("rounded-none border px-3.5 py-3 text-sm leading-6", NOTE_TONES[tone], className)} role={tone === "bad" ? "alert" : undefined}>
       {title ? <p className="font-black">{title}</p> : null}
-      {children ? <div className={cn("break-words font-medium", title ? "mt-0.5" : undefined)}>{children}</div> : null}
+      {/* A sentence the server wrote may hold an English line above an Arabic one: each line takes its own direction. */}
+      {children ? (
+        <div className={cn("break-words font-medium", title ? "mt-0.5" : undefined, typeof children === "string" ? "whitespace-pre-line [unicode-bidi:plaintext]" : undefined)}>
+          {children}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -193,11 +205,9 @@ export function CrmPill({ children, className, tone = "neutral" }: { children: R
 export function CrmEmpty({ action, message, title }: { action?: ReactNode; message?: ReactNode; title: ReactNode }) {
   return (
     <div className="px-4 py-10 text-center sm:px-6">
-      <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-none border border-orange-100 bg-orange-50 text-orange-600">
-        <CircleDashed aria-hidden className="h-5 w-5" />
-      </div>
-      <p className="mt-4 text-base font-black text-slate-950">{title}</p>
-      {message ? <div className="mx-auto mt-2 max-w-md text-sm font-medium leading-6 text-slate-500">{message}</div> : null}
+      <EmptyPicture message={message} title={title} />
+      <p className="mt-4 text-balance text-base font-black text-slate-950">{title}</p>
+      {message ? <div className="mx-auto mt-2 max-w-md text-balance text-sm font-medium leading-6 text-slate-500">{message}</div> : null}
       {action ? <div className="mt-4 flex flex-wrap justify-center gap-2">{action}</div> : null}
     </div>
   );
@@ -292,12 +302,15 @@ export function CrmStat({ label, note, tone = "neutral", value }: { label: React
   );
 }
 
+const STAT_ROWS = { 3: "phx-tiles-3up", 4: "phx-tiles-4", 5: "phx-tiles-5" } as const;
+
 /**
- * Two a row on a phone, four from `md`. A tablet (768–1023px, no sidebar) is wider than a 1024px
- * desktop with the sidebar open, so it gets the desktop's four rather than the phone's two.
+ * Two a row on a phone and up to `across` where they fit. The row's OWN width decides, never the window
+ * (src/styles/whole-words.css): on a tablet held sideways with the menu open, four from `md` broke
+ * "FREQUENCY" in two.
  */
-export function CrmStatGrid({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("grid grid-cols-2 gap-2 md:grid-cols-4", className)}>{children}</div>;
+export function CrmStatGrid({ across = 4, children, className }: { across?: keyof typeof STAT_ROWS; children: ReactNode; className?: string }) {
+  return <div className={cn(STAT_ROWS[across], "gap-2", className)}>{children}</div>;
 }
 
 /**
@@ -347,13 +360,13 @@ export function CrmChoice<T extends string>({
 }) {
   // 7 is the module's OWN seven-way formula, plus the one thing it does not need and this does:
   // SEVEN IS PRIME, so every column count except 7 leaves a hole in the last row. The last option
-  // spans the gap at 2 and 4 columns and goes back to one at lg, where all seven share a row. That
+  // spans the gap at 2 and 4 columns and goes back to one at xl, where all seven share a row. That
   // ragged last row is exactly what the owner called unfinished on the List (2026-09-30).
   //, lifted from phoenix-crm-app's TAB_COLUMNS: a 4-column
   // grid holding seven options leaves a hole in its last row, which is the unfinished look the owner
-  // called out on the List (2026-09-30). Three on a phone, four from sm, all seven in one row at lg.
+  // called out on the List (2026-09-30). Three on a phone, four from sm, all seven in one row at xl.
   // 8 (the List with its "Today plan" part, 2026-12-05) divides evenly by 2, 4 and 8, so no row is ragged.
-  const grid = { 2: "grid-cols-2", 3: "grid-cols-2 sm:grid-cols-3", 4: "grid-cols-2 sm:grid-cols-4", 7: "grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1", 8: "grid-cols-2 sm:grid-cols-4 lg:grid-cols-8" }[columns];
+  const grid = { 2: "grid-cols-2", 3: "grid-cols-2 sm:grid-cols-3", 4: "grid-cols-2 sm:grid-cols-4", 7: "grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 [&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1", 8: "grid-cols-2 sm:grid-cols-4 xl:grid-cols-8" }[columns];
   return (
     <div aria-label={label} className={cn("grid gap-1.5", grid, className)} role="radiogroup">
       {options.map((option) => {
@@ -406,13 +419,46 @@ export function CrmChoice<T extends string>({
  * caller carrying meaning in a group heading (the territory picker's line name) folds that word into
  * the option's own label on this surface, which is what makes it typeable anyway.
  */
-export function CrmSelect({ children, className, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+export function CrmSelect({
+  children,
+  className,
+  wrapped,
+  ...rest
+}: SelectHTMLAttributes<HTMLSelectElement> & {
+  /**
+   * The words of the chosen option, for a field whose value is longer than a phone is wide: they are drawn on as many
+   * lines as they need, where a dropdown draws one and cuts it. Left out, the field keeps its one line.
+   */
+  wrapped?: string;
+}) {
   if (useCrmComboBoxes()) {
     return (
       <div className="relative min-w-0">
-        <SearchableSelect {...rest} className={cn(crmSelectClassName, "pr-9", className)}>
+        <SearchableSelect {...rest} className={cn(crmSelectClassName, "pr-9", wrapped !== undefined && crmWrappedValueClassName, className)}>
           {children}
         </SearchableSelect>
+      </div>
+    );
+  }
+  if (wrapped !== undefined) {
+    // The real dropdown lies over the words, unseen: it still takes the tap, the keyboard and the screen reader.
+    return (
+      <div className="relative min-w-0">
+        <select {...rest} className="peer absolute inset-0 z-[1] h-full w-full cursor-pointer appearance-none opacity-0">
+          {children}
+        </select>
+        <div
+          aria-hidden
+          className={cn(
+            crmSelectClassName,
+            crmWrappedValueClassName,
+            "flex h-auto min-h-10 items-center break-words py-2 pr-9 peer-focus:border-orange-500 peer-focus:ring-2 peer-focus:ring-orange-500/20 peer-disabled:opacity-50",
+            className,
+          )}
+        >
+          <span className="min-w-0 break-words">{wrapped}</span>
+        </div>
+        <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-slate-400" />
       </div>
     );
   }
@@ -577,14 +623,20 @@ export function CrmCard({
   );
 }
 
-/** Label/value pairs inside a card. */
-export function CrmFacts({ facts }: { facts: ReadonlyArray<{ label: ReactNode; value: ReactNode }> }) {
+/**
+ * Label/value pairs inside a card. `wide` gives one the whole row: a file's name, a long title. The
+ * labels are tracked only from `sm`, because "FINGERPRINT" spread out is wider than half a phone card.
+ */
+export function CrmFacts({ facts }: { facts: ReadonlyArray<{ label: ReactNode; value: ReactNode; wide?: boolean }> }) {
   return (
     <dl className="grid grid-cols-2 gap-2">
       {facts.map((fact, index) => (
-        <div className="min-w-0 rounded-none border border-slate-100 bg-slate-50 px-2.5 py-2" key={index}>
-          <dt className="break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">{fact.label}</dt>
-          <dd className="mt-0.5 min-w-0 break-words text-xs font-bold text-slate-800">{fact.value}</dd>
+        <div className={cn("min-w-0 rounded-none border border-slate-100 bg-slate-50 px-2 py-2 sm:px-2.5", fact.wide && "col-span-2")} key={index}>
+          <dt className="break-words text-phx-sm font-black uppercase text-slate-500 sm:tracking-[0.12em]">{fact.label}</dt>
+          <dd className="mt-0.5 min-w-0 break-words text-xs font-bold text-slate-800">
+            {/* An address, a code or a file's name wraps at its joints, never inside a word. */}
+            {typeof fact.value === "string" && /[@_]/.test(fact.value) ? <BreakableCode value={fact.value} /> : fact.value}
+          </dd>
         </div>
       ))}
     </dl>
@@ -592,23 +644,37 @@ export function CrmFacts({ facts }: { facts: ReadonlyArray<{ label: ReactNode; v
 }
 
 /**
+ * When a table takes over from its cards. `md` asks the WINDOW, which is enough for a few columns. `920`
+ * asks the box the table stands in (its parent carries `@container`): seven equal columns hold
+ * "Ophthalmologist" from there up, and a tablet held upright, or a laptop with the menu open, is
+ * narrower than that while its window is already past `md`.
+ */
+type CrmTableFrom = "md" | "920";
+
+const TABLE_FROM: Record<CrmTableFrom, string> = { md: "hidden md:block", "920": "hidden @min-[920px]:block" };
+const CARDS_UNTIL: Record<CrmTableFrom, string> = { md: "md:hidden", "920": "@min-[920px]:hidden" };
+
+/**
  * A desktop table: fixed layout with named column widths, so it fits the panel and never scrolls
- * sideways. Hidden below `md`, where the same rows are cards.
+ * sideways. Hidden below `from`, where the same rows are cards.
  */
 export function CrmTable({
   children,
   className,
   columns,
   desktopOnly = true,
+  from = "md",
 }: {
   children: ReactNode;
   className?: string;
   /** One width per column (e.g. "28%"); a column without one shares what is left. */
   columns: ReadonlyArray<string | null>;
   desktopOnly?: boolean;
+  /** The same value as the `CrmCardsOnPhone` beside it. */
+  from?: CrmTableFrom;
 }) {
   return (
-    <div className={cn(desktopOnly ? "hidden md:block" : "block", "min-w-0")}>
+    <div className={cn(desktopOnly ? TABLE_FROM[from] : "block", "min-w-0")}>
       <table className={cn("w-full table-fixed border-collapse text-left text-sm", className)}>
         <colgroup>
           {columns.map((width, index) => (
@@ -626,7 +692,7 @@ export const crmThClassName =
 
 export const crmTdClassName = "border-b border-slate-100 px-3 py-2.5 align-top break-words text-sm font-semibold text-slate-700";
 
-/** Cards below `md`, the table from `md` up — the rows are drawn once per layout. */
-export function CrmCardsOnPhone({ children }: { children: ReactNode }) {
-  return <div className="divide-y divide-slate-100 md:hidden">{children}</div>;
+/** Cards below `until`, the table from there up — the rows are drawn once per layout. */
+export function CrmCardsOnPhone({ children, until = "md" }: { children: ReactNode; until?: CrmTableFrom }) {
+  return <div className={cn("divide-y divide-slate-100", CARDS_UNTIL[until])}>{children}</div>;
 }

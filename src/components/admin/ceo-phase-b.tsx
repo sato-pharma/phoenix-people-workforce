@@ -35,6 +35,8 @@ import { formatStartMinutes, type SfeCrmFieldAnalytics } from "@/lib/crm/sfe-fie
 import { formatPharmacyFigure } from "@/lib/crm/visit-count-buckets";
 import type { UncomputedRate } from "@/lib/platform/metrics";
 import type { SfeImsContribution, SfeImsRow, SfeTargetPerformance } from "@/lib/sales/sfe-performance";
+import { plural } from "@/lib/format/plural";
+import { periodShortLabel } from "@/lib/sales/periods";
 
 function egp(v: number) {
   if (!Number.isFinite(v) || v === 0) return "EGP 0";
@@ -74,7 +76,7 @@ function Section({
 
 function UnavailableChip({ label }: { label: string }) {
   return (
-    <div className="m-4 border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-400">
+    <div className="m-4 border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
       {label} — data unavailable right now.
     </div>
   );
@@ -294,8 +296,8 @@ function RiskSignals({
             <p className="mt-0.5 text-lg font-black text-slate-900">{egp(payroll.gross)}</p>
           </div>
           <div className={`border px-3 py-2.5 ${payroll.unresolvedSalaryFlags > 0 ? "border-rose-200 bg-rose-50" : "border-slate-200"}`}>
-            <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">Salary flags</p>
-            <p className={`mt-0.5 text-lg font-black ${payroll.unresolvedSalaryFlags > 0 ? "text-rose-700" : "text-slate-400"}`}>
+            <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Salary flags</p>
+            <p className={`mt-0.5 text-lg font-black ${payroll.unresolvedSalaryFlags > 0 ? "text-rose-700" : "text-slate-500"}`}>
               {n(payroll.unresolvedSalaryFlags)}
             </p>
           </div>
@@ -394,7 +396,7 @@ function RoiBrief({
   return (
     <div className="p-5 space-y-4">
       {data.lastPeriod && (
-        <p className="text-phx-sm text-slate-400">Latest period: {data.lastPeriod} · {data.requestCount} total requests</p>
+        <p className="text-phx-sm text-slate-400">Latest month: {periodShortLabel(data.lastPeriod)} · {data.requestCount} total requests</p>
       )}
       <div className="grid grid-cols-3 gap-2">
         {buckets.map((b) => (
@@ -585,7 +587,7 @@ function ImsWidget({ data }: { data: SfeImsContribution }) {
       {data.matchedSharePct < 100 ? (
         <div className="border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
           {data.matchedSharePct.toFixed(1)}% of in-scope sales sit in an area carrying an IMS ratio
-          {data.areasWithoutRatio > 0 ? ` — ${data.areasWithoutRatio} area(s) with sales have no ratio and are excluded` : ""}.
+          {data.areasWithoutRatio > 0 ? ` — ${data.areasWithoutRatio} ${plural(data.areasWithoutRatio, "area")} with sales have no ratio and are excluded` : ""}.
           The comparison below covers only the matched share.
         </div>
       ) : null}
@@ -647,7 +649,7 @@ function CrmFieldWidget({ data }: { data: SfeCrmFieldAnalytics }) {
   const share = (value: number) => (classified > 0 ? (value / classified) * 100 : 0);
   return (
     <div className="space-y-5 p-5">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="phx-tiles-6 gap-2">
         {[
           { label: "Visits", value: n(data.totalVisits), sub: "after duplicate collapse" },
           { label: "Active reps", value: n(data.activeReps), sub: "logged ≥1 visit" },
@@ -752,8 +754,8 @@ function AttendanceWidget({
           <p className={`mt-0.5 text-2xl font-black ${data.chronicLate.length > 3 ? "text-amber-700" : "text-slate-900"}`}>{data.chronicLate.length}</p>
         </div>
         <div className={`border px-3 py-2.5 ${(managersOnLeave?.length ?? 0) > 0 ? "border-amber-200 bg-amber-50" : "border-slate-200"}`}>
-          <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">Managers on leave</p>
-          <p className={`mt-0.5 text-2xl font-black ${(managersOnLeave?.length ?? 0) > 0 ? "text-amber-700" : "text-slate-400"}`}>{managersOnLeave?.length ?? 0}</p>
+          <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Managers on leave</p>
+          <p className={`mt-0.5 text-2xl font-black ${(managersOnLeave?.length ?? 0) > 0 ? "text-amber-700" : "text-slate-500"}`}>{managersOnLeave?.length ?? 0}</p>
         </div>
       </div>
       <CeoAttendanceTables
@@ -792,7 +794,7 @@ const NAV_ITEMS = [
   // 2026-09-07, and the SFE Manager's card below goes to the same page.
   { href: "/sales/monthly-closing",                  icon: BarChart3,    label: "Source of Sales",    sub: "Monthly distributor data" },
   { href: "/sales/weekly/dashboard",                 icon: Activity,     label: "Weekly Sales",       sub: "Weekly trends & targets" },
-  { href: "/admin/double-visit-analytics",           icon: UserCheck,    label: "Double Visit",       sub: "Manager coverage intelligence" },
+  { href: "/admin/double-visit-analytics",           icon: UserCheck,    label: "Double Visit",       sub: "Manager coverage" },
   { href: "/admin/outstation/expense-command",       icon: DollarSign,   label: "Expense Command",    sub: "Company-wide outstation spend" },
   { href: "/coaching/analytics",                     icon: ShieldCheck,  label: "Coaching",           sub: "Rep performance & KPIs" },
   { href: "/admin/approvals-hub",                    icon: CheckCircle2, label: "Approvals Hub",      sub: "Pending approvals" },
@@ -815,7 +817,7 @@ const SFE_NAV_ITEMS = [
   // SFE Manager's shortcut into that hub; the CEO's equivalent card in ceo-command-center.tsx went in
   // the same change. The module itself was retired on 2026-09-17, and the "Source of Sales" row at
   // the top of this list moved with it, from Monthly Closing Analytics to the Monthly Closing page.
-  { href: "/admin/double-visit-analytics",           icon: UserCheck,    label: "Double Visit",       sub: "Manager coverage intelligence" },
+  { href: "/admin/double-visit-analytics",           icon: UserCheck,    label: "Double Visit",       sub: "Manager coverage" },
   { href: "/coaching/analytics",                     icon: ShieldCheck,  label: "Coaching",           sub: "Rep performance & KPIs" },
   { href: "/employee-360",                           icon: Users,        label: "Employee 360",       sub: "Field-force performance profile" },
   { href: "/sales/territory-management",             icon: Waypoints,    label: "Territory",          sub: "Bricks, areas & coverage" },
@@ -836,7 +838,7 @@ function SmartNavGrid({ access, variant }: { access: AccessContext; variant: "ad
 
   // Five across, so ten links are two full rows. Four left two blank cells at the end.
   return (
-    <div className="grid grid-cols-2 gap-2 p-5 sm:grid-cols-3 lg:grid-cols-5">
+    <div className="phx-tiles-5 [--tile-min:9rem] gap-2 p-5">
       {items.map(({ href, icon: Icon, label, sub }) => (
         <Link
           key={href}
@@ -848,7 +850,7 @@ function SmartNavGrid({ access, variant }: { access: AccessContext; variant: "ad
           </div>
           <div className="min-w-0">
             <p className="text-xs font-black text-slate-900 group-hover:text-orange-800">{label}</p>
-            <p className="mt-0.5 text-phx-sm text-slate-400 leading-tight">{sub}</p>
+            <p className="mt-0.5 text-phx-sm text-slate-500 leading-tight">{sub}</p>
           </div>
           <ArrowRight className="ml-auto h-3 w-3 shrink-0 self-center text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-orange-400" />
         </Link>
@@ -861,7 +863,7 @@ function SmartNavGrid({ access, variant }: { access: AccessContext; variant: "ad
 
 // Titles must track the sections actually rendered below, per variant — a skeleton row for a
 // partition that never arrives reads as a stuck load.
-const CEO_PHASE_B_SKELETON_TITLES = ["Risk signals & payroll", "Company health", "Trends", "Double-Visit Intelligence", "Monthly Sales Intelligence", "Expense Snapshot", "ROI Signal", "Attendance & Leave"] as const;
+const CEO_PHASE_B_SKELETON_TITLES = ["Risk signals & payroll", "Company health", "Trends", "Double-Visit Analytics", "Monthly Sales", "Expense Snapshot", "ROI Signal", "Attendance & Leave"] as const;
 
 const PHASE_B_SKELETON_TITLES = {
   // The admin variant renders the CEO sections, so it must show the CEO skeleton. Spelled out
@@ -869,7 +871,7 @@ const PHASE_B_SKELETON_TITLES = {
   // time, and an exhaustive Record is not something this build checks.
   admin: CEO_PHASE_B_SKELETON_TITLES,
   ceo: CEO_PHASE_B_SKELETON_TITLES,
-  sfe: ["Company health", "Targets", "IMS contribution", "Weekly sales trend", "Trends", "Double-Visit Intelligence", "Monthly Sales Intelligence", "ROI Signal", "CRM field activity"],
+  sfe: ["Company health", "Targets", "IMS contribution", "Weekly sales trend", "Trends", "Double-Visit Analytics", "Monthly Sales", "ROI Signal", "CRM field activity"],
 } as const;
 
 export function CeoPhaseBSkeleton({ variant = "ceo" }: { variant?: "admin" | "ceo" | "sfe" }) {
@@ -1051,9 +1053,9 @@ export async function CeoPhaseBWidgets({
         )}
       </Section> : null}
 
-      {/* ── Double-Visit Intelligence ──────────────────────────────────────── */}
+      {/* ── Double-Visit Analytics ──────────────────────────────────────── */}
       <Section
-        title="Double-Visit Intelligence"
+        title="Double-Visit Analytics"
         description="Repeated vs. neglected medical reps per manager — company-wide."
         action={
           <Link
@@ -1075,13 +1077,13 @@ export async function CeoPhaseBWidgets({
             <UnavailableChip label="Double-visit data not yet imported for the current period" />
           )
         ) : (
-          <UnavailableChip label="Double-Visit Intelligence" />
+          <UnavailableChip label="Double-Visit Analytics" />
         )}
       </Section>
 
       {/* ── Monthly Source of Sales (prefetched from fast path) ───────────── */}
       <Section
-        title="Monthly Sales Intelligence"
+        title="Monthly Sales"
         description="Regions from the published Monthly Closing; products from the same month's Source of Sales — sortable."
         action={
           <Link

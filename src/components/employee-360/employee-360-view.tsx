@@ -58,6 +58,8 @@ import {
   type SkillsSurveyHistoryData,
 } from "@/components/coaching/skills-survey/skills-survey-history";
 import { skillsSurveyTitle } from "@/lib/coaching/skills-survey/vocabulary";
+import { plural as pluralWord } from "@/lib/format/plural";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 const CHART_COLORS = { regular: "#0ea5e9", campaign: "#f97316", sales: "#10b981", target: "#94a3b8", coverage: "#6366f1" };
 
@@ -502,7 +504,7 @@ function DayOfWeekBars({ counts, title }: { counts: number[]; title: string }) {
                 title={i === OFF_DAY ? `${c} (Fri — off)` : i === HALF_DAY ? `${c} (Thu — AM only)` : `${c}`}
               />
             </div>
-            <span className={cn("text-phx-2xs font-semibold", i === OFF_DAY ? "text-slate-300" : "text-slate-400")}>{DOW_LABELS[i]}</span>
+            <span className={cn("text-phx-2xs font-semibold", i === OFF_DAY ? "text-slate-400" : "text-slate-500")}>{DOW_LABELS[i]}</span>
           </div>
         ))}
       </div>
@@ -681,7 +683,7 @@ function IdentityHero({
         <span className="text-phx-2xs font-black uppercase tracking-[0.2em] text-slate-500">Employee 360 · Personnel record</span>
         <span className="min-w-0 break-words text-phx-xs font-bold text-slate-700">
           {windowLabel}
-          <span className="font-medium text-slate-400"> · {benchmarkLabel}</span>
+          <span className="font-medium text-slate-500"> · {benchmarkLabel}</span>
         </span>
       </div>
 
@@ -734,7 +736,7 @@ function IdentityHero({
       </div>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200 bg-slate-50 px-5 py-3 sm:px-6">
-        <span className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-400">Data sources</span>
+        <span className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">Data sources</span>
         {sources}
       </div>
 
@@ -776,7 +778,7 @@ function AtAGlance({ figures }: { figures: readonly GlanceFigure[] }) {
     <Card className={PREMIUM_CARD}>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <span className="text-phx-2xs font-black uppercase tracking-[0.2em] text-slate-500">At a glance</span>
-        <span className="text-phx-xs text-slate-400">Each figure is explained in its chapter below</span>
+        <span className="text-phx-xs text-slate-500">Each figure is explained in its chapter below</span>
       </div>
       <div className="@container">
         <div className={cn("grid border-l border-t border-slate-200", GLANCE_COLUMNS[figures.length] ?? GLANCE_COLUMNS[5])}>
@@ -944,7 +946,7 @@ function DevicesRecordSection({ devices }: { devices: PersonnelDevices }) {
               <tr key={device.assignmentId} className="border-t border-slate-100 align-top">
                 <td className="break-words py-1.5 pr-2">
                   <span className="block font-semibold text-slate-800">{humanizeCode(device.category)}</span>
-                  {device.identifier ? <span className="block break-all text-phx-xs text-slate-500">{device.identifier}</span> : null}
+                  {device.identifier ? <span className="block [overflow-wrap:anywhere] text-phx-xs text-slate-500"><BreakableCode value={device.identifier} /></span> : null}
                 </td>
                 <td className="break-words px-2 py-1.5 text-slate-600">{device.assetTag}</td>
                 <td className="break-words px-2 py-1.5 text-slate-600">{dayLabel(device.issuedOn)}</td>
@@ -959,7 +961,7 @@ function DevicesRecordSection({ devices }: { devices: PersonnelDevices }) {
               <span className="block break-words font-semibold text-slate-800">
                 {humanizeCode(device.category)} · {device.assetTag}
               </span>
-              {device.identifier ? <span className="block break-all text-phx-xs text-slate-500">{device.identifier}</span> : null}
+              {device.identifier ? <span className="block [overflow-wrap:anywhere] text-phx-xs text-slate-500"><BreakableCode value={device.identifier} /></span> : null}
               <span className="block break-words text-slate-600">
                 Issued {dayLabel(device.issuedOn)}
                 {devices.showValues ? ` · ${value(device.agreedValueEgp)}` : ""}
@@ -1225,12 +1227,12 @@ export function Employee360View({
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
           <div>
             <DayOfWeekBars counts={summary.visitDayOfWeek} title="Visits by day of week — Sat–Wed full · Thu AM · Fri off" />
-            <div className="mt-3 text-xs text-slate-400">
+            <div className="mt-3 text-xs text-slate-500">
               Single visits {intFmt.format(summary.singleVisits)}
               {plan.showDoublesReceived ? ` · Double visits ${intFmt.format(summary.doublesReceived)}${summary.doublesReceived > 0 ? ` on ${daysWord(summary.doublesReceivedDays)}` : ""}` : ""}
             </div>
             {/* The visit's own half, so it is read whether or not the rep ever sent a GPS signal. */}
-            <div className="mt-1 text-xs text-slate-400">
+            <div className="mt-1 text-xs text-slate-500">
               Visit split (self-reported): <span className="font-bold text-slate-700">{intFmt.format(summary.amVisits)} AM · {intFmt.format(summary.pmVisits)} PM · {formatPharmacyFigure(visitSplitOf(summary), { formatNumber: (value) => intFmt.format(value), numberFirst: true })}</span>
             </div>
           </div>
@@ -1280,7 +1282,7 @@ export function Employee360View({
                   <div className={cn(BAR_LABEL, "font-semibold")}>{monthLabel(m.month)}</div>
                   <div className={BAR_FIGURE}>
                     {intFmt.format(total)} · {pct(m.campaignShare)} unplanned
-                    {m.companyCampaignShare != null ? <span className="text-slate-400"> (co {Math.round(m.companyCampaignShare * 100)}%)</span> : null}
+                    {m.companyCampaignShare != null ? <span className="text-slate-500"> (co {Math.round(m.companyCampaignShare * 100)}%)</span> : null}
                   </div>
                   <div className={cn(BAR_TRACK, "flex")}>
                     <div className="h-full bg-sky-500" style={{ width: `${(m.regular / monthlyMax) * 100}%` }} title={`${m.regular} regular`} />
@@ -1332,7 +1334,7 @@ export function Employee360View({
               <div className="mt-1 flex justify-between text-phx-2xs font-semibold text-slate-400"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
             </div>
 
-            <div className="mt-5 grid grid-cols-2 border-l border-t border-slate-200 sm:grid-cols-4">
+            <div className="mt-5 phx-tiles-4 [--tile-min:10.25rem] border-l border-t border-slate-200">
               <KpiTile label="Field window" value={`${fmtHourView(summary.avgFirstHour)}–${fmtHourView(summary.avgLastHour)}`} hint={summary.avgSpanHours != null ? `~${summary.avgSpanHours.toFixed(1)}h/day` : undefined} />
               <KpiTile label="Check-ins / active day" value={ratio1(summary.checkinsPerActiveDay)} hint="per day with GPS" />
               <KpiTile label="Uncorroborated days" value={intFmt.format(summary.uncorroboratedDays)} hint="visit days with no GPS" />
@@ -1757,7 +1759,7 @@ function SalesSection({ sales, field }: { sales: Employee360Profile["sales"]; fi
                     <div key={m.month} className={BAR_ROW}>
                       <div className={cn(BAR_LABEL, "font-semibold")}>{monthLabel(m.month)}</div>
                       <div className={cn(BAR_FIGURE, "text-slate-600")}>
-                        {compactFmt.format(m.sales)} <span className="text-slate-400">sales</span>
+                        {compactFmt.format(m.sales)} <span className="text-slate-500">sales</span>
                       </div>
                       <div className="col-span-2 flex min-h-4 items-center border border-dashed border-slate-300 bg-white px-2 text-phx-2xs font-semibold text-slate-500 @md:col-span-1 @md:col-start-2 @md:row-start-1">
                         No target set · sales only
@@ -1790,7 +1792,7 @@ function SalesSection({ sales, field }: { sales: Employee360Profile["sales"]; fi
                 {sales.topProducts.map((p) => (
                   <div key={p.product} className={LIST_ROW}>
                     <span className={LIST_NAME}>{p.product}</span>
-                    <span className="min-w-0 max-w-[55%] break-words text-right tabular-nums text-slate-400">{compactFmt.format(p.sales)}{p.achievementPct != null ? ` · ${pctPoints(p.achievementPct)} of target` : ""}</span>
+                    <span className="min-w-0 max-w-[55%] break-words text-right tabular-nums text-slate-500">{compactFmt.format(p.sales)}{p.achievementPct != null ? ` · ${pctPoints(p.achievementPct)} of target` : ""}</span>
                   </div>
                 ))}
               </div>
@@ -2002,15 +2004,15 @@ function BrickCoverageSection({ panel }: { panel: Employee360BrickPanel }) {
                   <td className="break-words py-1.5 pr-2">
                     <span className="block font-semibold text-slate-800">{brick.brickName}</span>
                     {coverage.areaNames.length > 1 && brick.areaName ? (
-                      <span className="block text-phx-xs text-slate-400">{brick.areaName}</span>
+                      <span className="block text-phx-xs text-slate-500">{brick.areaName}</span>
                     ) : null}
                   </td>
-                  <td className={cn("px-2 py-1.5 text-right tabular-nums", brick.salesValue > 0 ? "font-bold text-slate-800" : "text-slate-300")}>
+                  <td className={cn("px-2 py-1.5 text-right tabular-nums", brick.salesValue > 0 ? "font-bold text-slate-800" : "text-slate-400")}>
                     {brick.salesValue > 0 ? compactFmt.format(brick.salesValue) : "—"}
                   </td>
                   <td className="px-2 py-1.5 text-right tabular-nums">
-                    <span className={cn("block", brick.doctors > 0 ? "font-bold text-slate-800" : "text-slate-300")}>{intFmt.format(brick.doctors)}</span>
-                    <span className="block text-phx-xs text-slate-400">{intFmt.format(brick.pharmacies)}</span>
+                    <span className={cn("block", brick.doctors > 0 ? "font-bold text-slate-800" : "text-slate-400")}>{intFmt.format(brick.doctors)}</span>
+                    <span className="block text-phx-xs text-slate-500">{intFmt.format(brick.pharmacies)}</span>
                   </td>
                   <td className="py-1.5 pl-2">
                     <BrickStatusChip status={brick.status} />
@@ -2024,7 +2026,7 @@ function BrickCoverageSection({ panel }: { panel: Employee360BrickPanel }) {
               <div key={brick.brickId} className="border-b border-slate-100 px-3 py-2.5 last:border-b-0">
                 <div className="break-words text-sm font-semibold text-slate-800">{brick.brickName}</div>
                 {coverage.areaNames.length > 1 && brick.areaName ? (
-                  <div className="text-phx-xs text-slate-400">{brick.areaName}</div>
+                  <div className="text-phx-xs text-slate-500">{brick.areaName}</div>
                 ) : null}
                 <div className="mt-1 text-xs tabular-nums text-slate-500">
                   Sales {brick.salesValue > 0 ? compactFmt.format(brick.salesValue) : "—"} · {plural(brick.doctors, "doctor", "doctors")} ·{" "}
@@ -2051,9 +2053,9 @@ function BrickCoverageSection({ panel }: { panel: Employee360BrickPanel }) {
               <div key={brick.brickId} className="flex items-start justify-between gap-3 border-b border-slate-100 px-3 py-2 text-sm last:border-b-0 hover:bg-slate-50/70">
                 <div className="min-w-0 break-words">
                   <span className="block text-slate-800">{brick.brickName}</span>
-                  <span className="block text-phx-xs text-slate-400">{brick.areaName ?? "Area not named"}</span>
+                  <span className="block text-phx-xs text-slate-500">{brick.areaName ?? "Area not named"}</span>
                 </div>
-                <span className="shrink-0 text-right text-xs tabular-nums text-slate-400">
+                <span className="shrink-0 text-right text-xs tabular-nums text-slate-500">
                   {plural(brick.doctors, "doctor", "doctors")}
                   <span className="block">{plural(brick.pharmacies, "pharmacy", "pharmacies")}</span>
                 </span>
@@ -2064,7 +2066,7 @@ function BrickCoverageSection({ panel }: { panel: Employee360BrickPanel }) {
       ) : null}
 
       {coverage.unmapped.doctors + coverage.unmapped.pharmacies > 0 || coverage.salesWithoutBrick !== 0 ? (
-        <div className="mt-4 space-y-1 text-xs text-slate-400">
+        <div className="mt-4 space-y-1 text-xs text-slate-500">
           {coverage.unmapped.doctors + coverage.unmapped.pharmacies > 0 ? (
             <p>
               {plural(coverage.unmapped.doctors, "doctor", "doctors")} and {plural(coverage.unmapped.pharmacies, "pharmacy", "pharmacies")} on the
@@ -2089,7 +2091,7 @@ function CoachingSection({ coaching, field }: { coaching: Employee360Profile["co
       {!coaching.hasData ? (
         <EmptyState>
           No coaching reports on record for this employee.
-          {coaching.futureDatedExcluded > 0 ? ` (${coaching.futureDatedExcluded} future-dated row(s) excluded.)` : ""}
+          {coaching.futureDatedExcluded > 0 ? ` (${coaching.futureDatedExcluded} future-dated ${pluralWord(coaching.futureDatedExcluded, "row")} excluded.)` : ""}
           {field && field.fieldReps > 0 && field.repsEverCoached != null
             ? ` Field-wide, ${intFmt.format(field.repsEverCoached)} of ${intFmt.format(field.fieldReps)} reps have ever been coached (as of ${field.asOfLabel}).`
             : ""}
@@ -2121,7 +2123,7 @@ function CoachingSection({ coaching, field }: { coaching: Employee360Profile["co
                   return (
                     <div key={`${r.date}-${i}`} className="border border-slate-200 px-3 py-2 text-center">
                       <div className={cn("text-lg font-black tabular-nums", z.tone)}>{pctPoints(r.finalScorePercent)}</div>
-                      <div className="text-phx-2xs text-slate-400">{dayLabel(r.date)}</div>
+                      <div className="text-phx-2xs text-slate-500">{dayLabel(r.date)}</div>
                       <div className={cn("text-phx-2xs font-bold", z.tone)}>{z.label}</div>
                     </div>
                   );
@@ -2141,7 +2143,7 @@ function CoachingSection({ coaching, field }: { coaching: Employee360Profile["co
                       {/* The category rode only in a hover title before; it is printed now. */}
                       <div className={BAR_LABEL}>
                         {c.label}
-                        {c.category ? <span className="block text-phx-2xs text-slate-400">{c.category}</span> : null}
+                        {c.category ? <span className="block text-phx-2xs text-slate-500">{c.category}</span> : null}
                       </div>
                       <div className={BAR_FIGURE}>{Math.round(c.avgPercent)}% · {c.avgScore.toFixed(1)}/5</div>
                       <div className={BAR_TRACK}>
@@ -2326,7 +2328,7 @@ function DoubleVisitSection({ dv }: { dv: Employee360Profile["doubleVisits"] }) 
                         the reader may see was decided on the server; a `distance` reader simply has no
                         accuracy to print. */}
                     {phoenixDoubleVisitLine(e) ? (
-                      <span className="block text-phx-2xs font-semibold leading-4 text-slate-400">{phoenixDoubleVisitLine(e)}</span>
+                      <span className="block text-phx-2xs font-semibold leading-4 text-slate-500">{phoenixDoubleVisitLine(e)}</span>
                     ) : null}
                   </span>
                 </div>
@@ -2363,7 +2365,7 @@ function TrainingManagerSection({ a }: { a: TrainingManagerAnalytics }) {
       ) : (
         <>
           <div className={cn("mb-4 border p-4", v.bg)}>
-            <div className="text-phx-xs font-black uppercase tracking-wide text-slate-400">Efficiency verdict</div>
+            <div className="text-phx-xs font-black uppercase tracking-wide text-slate-500">Efficiency verdict</div>
             <div className={cn("text-xl font-black", v.tone)}>
               {v.label} · {a.efficiencyScore}/100
             </div>
@@ -2406,14 +2408,14 @@ function TrainingManagerSection({ a }: { a: TrainingManagerAnalytics }) {
                     <div key={r.hrId} className="flex items-center justify-between gap-3 text-sm">
                       <span className="min-w-0 break-words text-slate-600">
                         {r.name}
-                        {r.line ? <span className="text-slate-400"> · {r.line}</span> : null}
+                        {r.line ? <span className="text-slate-500"> · {r.line}</span> : null}
                       </span>
-                      <span className="shrink-0 text-xs tabular-nums text-slate-400">{r.count}×</span>
+                      <span className="shrink-0 text-xs tabular-nums text-slate-500">{r.count}×</span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="text-xs text-slate-400">No coaching delivered in this period.</div>
+                <div className="text-xs text-slate-500">No coaching delivered in this period.</div>
               )}
             </div>
             <div>
@@ -2426,7 +2428,7 @@ function TrainingManagerSection({ a }: { a: TrainingManagerAnalytics }) {
                     </span>
                   ))}
                   {a.neglectedByTm > a.neglectedReps.length ? (
-                    <span className="self-center text-xs text-slate-400">+{a.neglectedByTm - a.neglectedReps.length} more</span>
+                    <span className="self-center text-xs text-slate-500">+{a.neglectedByTm - a.neglectedReps.length} more</span>
                   ) : null}
                 </div>
               ) : (
@@ -2466,11 +2468,11 @@ function MarketingRoiSection({ m }: { m: PmMarketingSummary }) {
             />
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-            <span className="font-bold text-slate-400">Tracking:</span>
+            <span className="font-bold text-slate-500">Tracking:</span>
             <span className="font-semibold text-emerald-600">● {intFmt.format(m.onTrack)} on track</span>
             <span className="font-semibold text-amber-600">● {intFmt.format(m.behind)} behind</span>
-            <span className="text-slate-400">● {intFmt.format(m.awaiting)} awaiting data</span>
-            <span className="text-slate-400">● {intFmt.format(m.noData)} no data</span>
+            <span className="text-slate-500">● {intFmt.format(m.awaiting)} awaiting data</span>
+            <span className="text-slate-500">● {intFmt.format(m.noData)} no data</span>
           </div>
           {m.topRequests.length > 0 ? (
             <div className="mt-4">
@@ -2480,9 +2482,9 @@ function MarketingRoiSection({ m }: { m: PmMarketingSummary }) {
                   <div key={r.code} className="flex items-center justify-between gap-3 text-sm">
                     <span className="min-w-0 break-words text-slate-600">
                       {r.typeName ? `${r.typeName} · ` : ""}{r.customerName}
-                      <span className="text-slate-400"> · {r.code}{r.line ? ` · ${r.line}` : ""}</span>
+                      <span className="text-slate-500"> · {r.code}{r.line ? ` · ${r.line}` : ""}</span>
                     </span>
-                    <span className="shrink-0 text-xs tabular-nums text-slate-400">
+                    <span className="shrink-0 text-xs tabular-nums text-slate-500">
                       {compactFmt.format(r.estimatedCost)} spend · {compactFmt.format(r.actual)} realized
                     </span>
                   </div>
@@ -2552,7 +2554,7 @@ function TeamHealthSection({ teamHealth }: { teamHealth: TeamHealthSummary }) {
                 {teamHealth.coached.map((r) => (
                   <div key={r.hrId} className="flex items-center justify-between gap-3 text-sm">
                     <span className="min-w-0 break-words text-slate-600">{r.name}</span>
-                    <span className="shrink-0 text-xs tabular-nums text-slate-400">
+                    <span className="shrink-0 text-xs tabular-nums text-slate-500">
                       {r.coachingCount}× · {r.averageScore == null ? "—" : `${Math.round(r.averageScore)}%`}
                       {r.latestCoachingDate ? ` · ${dayLabel(r.latestCoachingDate)}` : ""}
                     </span>
@@ -2689,7 +2691,7 @@ function MonthCompareTable({ months }: { months: { month: string; cost: number; 
                 <td
                   className={cn(
                     "py-1.5 pl-2 text-right font-bold tabular-nums",
-                    delta == null ? "text-slate-300" : up ? "text-rose-600" : "text-emerald-600",
+                    delta == null ? "text-slate-400" : up ? "text-rose-600" : "text-emerald-600",
                   )}
                 >
                   {delta == null ? "—" : `${up ? "▲ +" : "▼ "}${Math.abs(Math.round(delta * 100))}%`}
@@ -2770,10 +2772,10 @@ function ExpensesSection({
               ) : null}
 
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                <span className="font-bold text-slate-400">Approval:</span>
+                <span className="font-bold text-slate-500">Approval:</span>
                 <span className="font-semibold text-emerald-600">✓ {intFmt.format(payroll.approvedCount)} approved</span>
                 <span className="font-semibold text-amber-600">✗ {intFmt.format(payroll.rejectedCount)} rejected</span>
-                <span className="text-slate-400">◷ {intFmt.format(payroll.pendingCount)} pending</span>
+                <span className="text-slate-500">◷ {intFmt.format(payroll.pendingCount)} pending</span>
               </div>
 
               {payroll.monthly.length > 1 ? (
@@ -2872,14 +2874,14 @@ function ExpensesSection({
                   Campaign visit mix (from the visits system, this period). */}
               <div className="mt-5">
                 <div className="mb-1.5 text-xs font-bold text-slate-500">Field activity (visits this period)</div>
-                <div className="grid grid-cols-2 border-l border-t border-slate-200 sm:grid-cols-3 lg:grid-cols-5">
+                <div className="phx-tiles-5 [--tile-min:9rem] border-l border-t border-slate-200">
                   <KpiTile label="AM visits" value={intFmt.format(activity.amVisits)} />
                   <KpiTile label="PM visits" value={intFmt.format(activity.pmVisits)} />
                   <KpiTile label="Pharmacy visits" value={pharmacyTile.value} hint={pharmacyTile.note ?? undefined} />
                   <KpiTile label="Regular visits" value={intFmt.format(activity.regularVisits)} />
                   <KpiTile label="Unplanned visits" value={intFmt.format(activity.campaignVisits)} />
                 </div>
-                <div className="mt-2 text-xs text-slate-400">
+                <div className="mt-2 text-xs text-slate-500">
                   {/* AM · PM · Pharmacies, three figures apart. A trip stamped before the split carries its
                       pharmacy visits inside AM/PM, so it is named rather than silently read as 0. */}
                   Workload logged on trips: AM {intFmt.format(payroll.amWorkload)} · PM {intFmt.format(payroll.pmWorkload)} · Pharmacies{" "}

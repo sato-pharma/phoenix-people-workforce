@@ -11,7 +11,7 @@ import { COMPANY_ROLE_WORKBOOKS } from "../src/lib/hr/job-workbook.ts";
 import { positionRules } from "../src/lib/imports/org-rules.ts";
 
 /**
- * "Senior Product Manager" — the grade the owner gave Nourhan Abdelmoniem (AI-0037) on 2026-11-20.
+ * "Senior Product Manager" — the grade the owner gave AI-0037 on 2026-11-20.
  * It is a seniority label on the same job: same line, same seat, same app role. The title is read by
  * exact-key maps and exact-equality checks that answer a DEFAULT, not an error, when they miss, so
  * this pins that the grade lands wherever "Product Manager" lands. It is the product-manager twin of

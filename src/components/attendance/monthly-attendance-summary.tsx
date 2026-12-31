@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import type { MonthlyAttendanceSummaryData } from "@/lib/attendance/monthly-summary";
 import { attendanceMonthlyCycleNote } from "@/lib/attendance/monthly-summary-note";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type Props = {
   initialData: MonthlyAttendanceSummaryData | null;
@@ -60,7 +61,7 @@ export function MonthlyAttendanceSummary({ initialData, initialError, month }: P
         badges={(
           <>
             <AdminInsightChip>{totals.employees} employees</AdminInsightChip>
-            <AdminInsightChip tone="slate">{initialData?.dateFrom ?? ""} → {initialData?.dateTo ?? ""}</AdminInsightChip>
+            <AdminInsightChip tone="slate">{cairoDate(initialData?.dateFrom)} to {cairoDate(initialData?.dateTo)}</AdminInsightChip>
             <AdminInsightChip tone="orange">{totals.absenceRate}% absence rate</AdminInsightChip>
           </>
         )}
@@ -159,7 +160,7 @@ export function MonthlyAttendanceSummary({ initialData, initialError, month }: P
         description="Counts only cover expected working days — weekly offs, holidays, approved leave, and future days are excluded."
         title={`Employee Summary — ${month}`}
       >
-        {/* Cards below md, the ten-column table from md up — the owner's standing rule, and a
+        {/* Cards below md, the nine-column table from md up — the owner's standing rule, and a
             hard acceptance criterion for the two HR seats: "desktop shows full tables/dashboards,
             mobile never does". This page reached an HR rail on 2026-09-05, when the Attendance hub
             row was replaced by its cards and Monthly Summary became a row of its own. Before that
@@ -202,16 +203,15 @@ export function MonthlyAttendanceSummary({ initialData, initialError, month }: P
             <PortalDesktopTable
               cols={
                 <colgroup>
-                  <col className="w-[24%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[8%]" />
+                  <col className="w-[14.5%]" />
                   <col className="w-[12%]" />
+                  <col className="w-[10.5%]" />
+                  <col className="w-[9.5%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[14.5%]" />
                 </colgroup>
               }
             >
@@ -222,8 +222,7 @@ export function MonthlyAttendanceSummary({ initialData, initialError, month }: P
                     <th className="border-b border-slate-200 px-3 py-3">Present</th>
                     <th className="border-b border-slate-200 px-3 py-3">Absent</th>
                     <th className="border-b border-slate-200 px-3 py-3">On Leave</th>
-                    <th className="border-b border-slate-200 px-3 py-3">Late</th>
-                    <th className="border-b border-slate-200 px-3 py-3">Early Leave</th>
+                    <th className="border-b border-slate-200 px-3 py-3">Late / Early</th>
                     <th className="border-b border-slate-200 px-3 py-3">Single Punch</th>
                     <th className="border-b border-slate-200 px-3 py-3">Exceptions</th>
                     <th className="border-b border-slate-200 px-3 py-3">Deduction</th>
@@ -241,8 +240,10 @@ export function MonthlyAttendanceSummary({ initialData, initialError, month }: P
                     <td className="border-b border-slate-100 px-3 py-3 tabular-nums text-slate-700">{row.presentDays}</td>
                     <td className={`border-b border-slate-100 px-3 py-3 font-bold tabular-nums ${absentTone(row.absentDays)}`}>{row.absentDays}</td>
                     <td className="border-b border-slate-100 px-3 py-3 tabular-nums text-slate-700">{row.leaveDays}</td>
-                    <td className="border-b border-slate-100 px-3 py-3 tabular-nums text-slate-700">{row.lateCount}</td>
-                    <td className="border-b border-slate-100 px-3 py-3 tabular-nums text-slate-700">{row.earlyLeaveCount}</td>
+                    <td className="border-b border-slate-100 px-3 py-3 tabular-nums text-slate-700">
+                      <div>Late {row.lateCount}</div>
+                      <div>Early {row.earlyLeaveCount}</div>
+                    </td>
                     <td className="border-b border-slate-100 px-3 py-3 tabular-nums text-slate-700">{row.singlePunchCount}</td>
                     <td className="border-b border-slate-100 px-3 py-3 tabular-nums text-slate-700">{row.exceptionDays}</td>
                     <td className="break-words border-b border-slate-100 px-3 py-3 tabular-nums text-slate-700">

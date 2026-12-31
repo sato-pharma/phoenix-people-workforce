@@ -8,6 +8,8 @@ import { personLabel, UNNAMED_AUTHOR_LABEL } from "@/lib/recruitment/person-labe
 import { CANDIDATE_COMMENT_MAX_LENGTH, type CandidateComment } from "@/lib/recruitment/types";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * What the managers above a CV have said about it.
@@ -87,7 +89,7 @@ export function CandidateCommentThread({
       setComments((prev) => [data.comment as CandidateComment, ...(prev ?? [])]);
       setDraft("");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to save your comment.");
+      setError(saveFailureMessage(caught, "Failed to save your comment."));
     } finally {
       setBusy(false);
     }
@@ -104,7 +106,7 @@ export function CandidateCommentThread({
       }
       setComments((prev) => (prev ?? []).filter((row) => row.id !== comment.id));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to delete that comment.");
+      setError(saveFailureMessage(caught, "Failed to delete that comment."));
     } finally {
       setBusy(false);
     }
@@ -121,7 +123,7 @@ export function CandidateCommentThread({
       </p>
 
       {comments === null ? (
-        <p className="text-xs text-slate-400">Loading…</p>
+        <LoadingLine className="text-xs text-slate-400">Loading…</LoadingLine>
       ) : comments.length === 0 ? (
         <p className="text-xs text-slate-400">No comments yet.</p>
       ) : (
@@ -141,7 +143,7 @@ export function CandidateCommentThread({
                   {personLabel(comment.authorName, UNNAMED_AUTHOR_LABEL)}
                   {comment.authorJobTitle ? ` · ${comment.authorJobTitle}` : ""}
                 </span>
-                <span className="whitespace-nowrap text-phx-xs text-slate-400">{cairoDateTime(comment.createdAt)}</span>
+                <span className="whitespace-nowrap text-phx-xs text-slate-500">{cairoDateTime(comment.createdAt)}</span>
               </div>
               {/* dir="auto" per line: this is single-language free text, which is the case where
                   block-level auto is correct and is already house style here. */}

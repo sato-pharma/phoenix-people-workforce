@@ -61,7 +61,7 @@ export function shownIncentiveFigure(data: MedicalRepPortalData): ShownIncentive
     hrId,
     semesterLabel: sales.incentiveSemesterLabel,
     periods: [...(sales.incentiveSemesterPeriods ?? [])].sort(),
-    line: data.employee.line ?? null,
+    line: sales.incentiveLine ?? data.employee.line ?? null,
     salesScope: sales.viewerSalesScope ?? null,
     achievementPercent: round(sales.overviewAchievementPercent, 2),
     semesterSales: round(sales.incentiveSemesterSales, 2),

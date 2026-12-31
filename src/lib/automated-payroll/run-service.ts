@@ -86,7 +86,7 @@ import {
   detectPayrollDayCollisions,
   type PayrollDayCollision,
 } from "./day-collisions.ts";
-import { loadConfirmedDeductions } from "./deductions-source.ts";
+import { loadConfirmedDeductionsOrThrow } from "./deductions-source.ts";
 import { notifyPayslipAvailable } from "@/lib/payroll/notify-payslip-available";
 import {
   assertMatchesPart2Confirm,
@@ -238,6 +238,7 @@ import type {
   StepState,
 } from "./types.ts";
 import { PART1_STEP_KEYS, PART2_STEP_KEYS, stepPhase } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 export type { StepEditInput } from "./types.ts";
 
@@ -1080,7 +1081,7 @@ function manualRowCandidates(
   if (!stepDefinition(stepKey).allowsManualRows) return [];
   const listed = new Set(rows.map((row) => compactHrKey(row.hrId)).filter(Boolean));
   // Held Salary Release pays people who have LEFT (owner, 2026-11-09: "every employee even if resigned …
-  // I want Ahmed Helal"), so its picker is every employee record, not this month's population.
+  // I want [CN-0013]"), so its picker is every employee record, not this month's population.
   if (stepKey === "p1_held_release" || stepKey === "p2_held_release") {
     const seen = new Set<string>();
     const everyone: ManualRowCandidate[] = [];
@@ -1292,7 +1293,8 @@ async function moduleMovedOnStep(
   if (!snapshot) return false;
   const period: PayrollPeriod = { month: run.month, year: run.year };
   const { members, sources, draftRows } = await loadRunContext(period, run.id);
-  const rows = await recommendStep({ access, period, stepKey, members, sources, draftRows });
+  // A failed read must refuse, never look like "the module moved": that would open a step Part 1 locked.
+  const rows = await recommendStep({ access, period, stepKey, members, sources, draftRows, failOnUnreadDeductions: true });
   const report = detectModuleDrift({
     stepKey,
     rows,
@@ -1718,7 +1720,9 @@ export async function getModuleDrift(access: AccessContext, runId: string): Prom
     if (!state) continue;
     const snapshot = snapshotFromSummary(state.summary);
     if (!snapshot) continue;
-    const rows = await recommendStep({ access, period, stepKey, members, sources, draftRows });
+    // A failed read must not read as "the module proposes nothing": it would hide a stale charge, or call a
+    // right one stale and send HR to re-confirm it at zero.
+    const rows = await recommendStep({ access, period, stepKey, members, sources, draftRows, failOnUnreadDeductions: true });
     reports.push(
       detectModuleDrift({ stepKey, rows, snapshot, chargedByCompact, part1Confirmed: run.part1ConfirmedAt != null }),
     );
@@ -1780,7 +1784,8 @@ export async function getPayrollDayCollisions(
   const period: PayrollPeriod = { month: run.month, year: run.year };
   const [{ members }, deductions] = await Promise.all([
     loadRunContext(period, runId),
-    loadConfirmedDeductions(period),
+    // The throwing loader: a failed read is "could not be checked" on the banner, never a clean month.
+    loadConfirmedDeductionsOrThrow(period),
   ]);
   return detectPayrollDayCollisions({ members, deductions });
 }
@@ -1890,7 +1895,7 @@ export async function confirmPart1(
   if (!part1Preflight.ok) {
     const sample = part1Preflight.issues.slice(0, 6).map((issue) => `${issue.hrId ?? "?"}: ${issue.message}`);
     throw new Error(
-      `Validation: fix ${part1Preflight.errorCount} issue(s) before confirming Part 1. ${sample.join("; ")} ` +
+      `Validation: fix ${part1Preflight.errorCount} ${plural(part1Preflight.errorCount, "issue")} before confirming Part 1. ${sample.join("; ")} ` +
         "(These cannot be acknowledged past: Part 2 refuses them outright, so confirming Part 1 now would " +
         "freeze money for people the month can never be completed with.)",
     );
@@ -2376,7 +2381,7 @@ export async function confirmPart2(
   const preflight = preflightValidate(rows);
   if (!preflight.ok) {
     const sample = preflight.issues.slice(0, 6).map((issue) => `${issue.hrId ?? "?"}: ${issue.message}`);
-    throw new Error(`Validation: fix ${preflight.errorCount} issue(s) before confirming Part 2. ${sample.join("; ")}`);
+    throw new Error(`Validation: fix ${preflight.errorCount} ${plural(preflight.errorCount, "issue")} before confirming Part 2. ${sample.join("; ")}`);
   }
   await assertHeldReleasesPayable(runId, assembledDraftRows, rows);
 
@@ -2391,9 +2396,11 @@ export async function confirmPart2(
   // day, and the module already treats it as something a human must clear rather than accept.
   // Which of the two claims is wrong is a judgement about what the person was doing that day, so
   // payroll cannot decide it — see day-collisions.ts.
+  // Read through the THROWING loader: the forgiving one answers a failed read with nobody, and this
+  // gate would then pass with two charges on one day.
   const dayCollisions = detectPayrollDayCollisions({
     members: assembledMembers,
-    deductions: await loadConfirmedDeductions({ month: run.month, year: run.year }),
+    deductions: await loadConfirmedDeductionsOrThrow({ month: run.month, year: run.year }),
   });
   if (dayCollisions.length > 0) {
     throw new Error(`Conflict: ${describePayrollDayCollisions(dayCollisions)}`);
@@ -2447,7 +2454,7 @@ export async function confirmPart2(
       .slice(0, 5)
       .map((row) => `${row.hrId}: ${row.firstPart} + ${row.secondPart} != ${row.monthSalary}`);
     throw new Error(
-      `Conflict: ${totals.splitMismatches.length} row(s) have First Part + Second Part != Month Salary. ` +
+      `Conflict: ${totals.splitMismatches.length} ${plural(totals.splitMismatches.length, "row")} ${totals.splitMismatches.length === 1 ? "has" : "have"} First Part + Second Part != Month Salary. ` +
         `This indicates a calculation bug, not a data-entry problem — do not confirm; report it. ${sample.join("; ")}`,
     );
   }
@@ -2464,7 +2471,7 @@ export async function confirmPart2(
       marker: OVERPAID_ACK_REQUIRED,
       actorHrId: actorId(access),
       warning:
-        `${totals.overpaid.length} employee(s) were overpaid in Part 1 by a ` +
+        `${totals.overpaid.length} ${plural(totals.overpaid.length, "employee")} ${totals.overpaid.length === 1 ? "was" : "were"} overpaid in Part 1 by a ` +
         `total of ${totalResidual} (Part 2 deductions exceeded their already-paid first installment). ` +
         `Acknowledge to confirm and carry these balances forward to next month. ${sample.join("; ")}`,
       token: options.acknowledgeOverpaidToken,
@@ -2652,8 +2659,9 @@ async function assembleForRun(run: MonthlySalaryRun): Promise<{
       //
       // `carryForwardForRunAssembly`, not `outstandingCarryForwardFor`: a published run has to
       // assemble against the balances it ITSELF applied, or a sheet re-downloaded after publish
-      // quietly loses a deduction that the real payslip carries.
-      carryForwardForRunAssembly(run.id),
+      // quietly loses a deduction that the real payslip carries. A published run that applied none
+      // reads none: a debt a later month recorded must never reach this month's re-built sheets.
+      carryForwardForRunAssembly(run.id, { published: run.phase === "published" }),
       // The rates and caps as they stood in the month being run, not as they stand today — the
       // ceiling is revised most years and a re-assembled old month must file at its own.
       getStatutoryConfigForPeriod(period),
@@ -3153,7 +3161,7 @@ export async function publishToPayslips(access: AccessContext, runId: string): P
         .slice(0, 6)
         .map((issue) => `${issue.hrId ?? "?"}: ${issue.message}`);
       throw new Error(
-        `Validation: ${publishPreflight.errorCount} issue(s) in the rows about to be published. ` +
+        `Validation: ${publishPreflight.errorCount} ${plural(publishPreflight.errorCount, "issue")} in the rows about to be published. ` +
           `${sample.join("; ")} (These passed at Part 2 confirm, so something has changed since.)`,
       );
     }
@@ -3165,7 +3173,7 @@ export async function publishToPayslips(access: AccessContext, runId: string): P
         .slice(0, 5)
         .map((one) => `${one.hrId}: ${one.firstPart} + ${one.secondPart} != ${one.monthSalary}`);
       throw new Error(
-        `Conflict: the split does not reconcile for ${publishTotals.splitMismatches.length} row(s) ` +
+        `Conflict: the split does not reconcile for ${publishTotals.splitMismatches.length} ${plural(publishTotals.splitMismatches.length, "row")} ` +
           `about to be published. ${sample.join("; ")}`,
       );
     }

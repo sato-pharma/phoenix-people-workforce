@@ -7,12 +7,16 @@ import { AlertCircle, CheckCircle2, Eye, Save, Send, ToggleLeft, ToggleRight } f
 import type { TelegramTemplateView } from "@/lib/notifications/telegram-templates";
 import { insertTelegramPlaceholder } from "@/lib/notifications/telegram-template-placeholders";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { useDetailUnderList } from "@/components/ui/use-detail-under-list";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
 import {
   phxFieldClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { BreakableCode } from "@/components/ui/breakable-code";
+import { WrappingInput } from "@/components/ui/wrapping-input";
 
 
 type Props = {
@@ -99,7 +103,10 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
   const titleRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
+  const [editorRef, showEditor] = useDetailUnderList<HTMLElement>();
+
   function selectTemplate(template: TelegramTemplateView) {
+    showEditor();
     setSelectedKey(template.templateKey);
     setDraft(createDraft(template));
     setPreview({
@@ -269,7 +276,7 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
       }
       setNotice(successMessage);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Telegram template action failed.");
+      setError(saveFailureMessage(requestError, "Telegram template action failed."));
     } finally {
       setBusy(null);
     }
@@ -330,7 +337,7 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
           </div>
         </section>
 
-        <section className="rounded border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="scroll-mt-24 rounded border border-slate-200 bg-white p-5 shadow-sm" ref={editorRef}>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Edit Template</p>
@@ -466,8 +473,8 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
                       <div className="mt-3 grid gap-3 md:grid-cols-2">
                         <label className="block">
                           <span className="text-xs font-bold text-slate-700">Button label</span>
-                          <input
-                            className={`${phxFieldClassName} mt-1`}
+                          <WrappingInput
+                            className="mt-1"
                             disabled={!canUpdate || !button.enabled}
                             onChange={(event) => updateButton(index, { label: event.target.value })}
                             placeholder="Open Phoenix"
@@ -514,7 +521,7 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
                     onClick={() => addButton("open_phoenix")}
                     type="button"
                   >
-                    Add Open Phoenix
+                    Add “Open Phoenix”
                   </button>
                   <button
                     className="rounded border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-xs font-bold text-orange-800 disabled:opacity-50"
@@ -522,7 +529,7 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
                     onClick={() => addButton("view_details")}
                     type="button"
                   >
-                    Add View Details
+                    Add “View details”
                   </button>
                   <button
                     className="rounded border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-50"
@@ -530,7 +537,7 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
                     onClick={() => addButton("custom")}
                     type="button"
                   >
-                    Add Custom URL
+                    Add custom link
                   </button>
                 </div>
 
@@ -587,7 +594,7 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
                   type="button"
                 >
                   <Send className="h-4 w-4" />
-                  Send Admin-Only Preview
+                  Send a preview to me only
                 </button>
                 <button
                   className="inline-flex items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 disabled:opacity-50"
@@ -595,7 +602,7 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
                   onClick={resetToDefault}
                   type="button"
                 >
-                  Reset to Default
+                  Reset to default
                 </button>
               </div>
             </div>
@@ -621,7 +628,7 @@ export function TelegramTemplateManager({ canUpdate, initialTemplates }: Props) 
                     {preview.buttons.map((button, index) => (
                       <div className="rounded border border-orange-200 bg-orange-50 px-3 py-2 text-center text-sm font-black text-orange-800" key={`${button.label}-${index}`}>
                         {button.label}
-                        <p className="mt-1 break-all text-xs font-semibold text-orange-700">{button.url}</p>
+                        <p className="mt-1 [overflow-wrap:anywhere] text-xs font-semibold text-orange-700"><BreakableCode value={button.url} /></p>
                       </div>
                     ))}
                   </div>

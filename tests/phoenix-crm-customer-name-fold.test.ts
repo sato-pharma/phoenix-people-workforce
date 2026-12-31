@@ -197,11 +197,11 @@ function checkTheRealProductionPairs(): void {
   // The eight pairs that existed on production because the raw key could not see them. Each one is
   // the same customer; the fold must put them on one key.
   const pairs: Array<[string, string]> = [
-    ["أحمد محمد الصباغ", "احمد محمد الصباغ"],
+    ["أحمد محمد الطباخ", "احمد محمد الطباخ"],
     ["مستشفي مصطفى محمود", "مستشفي مصطفي محمود"],
-    ["محمد الشكلى", "محمد الشكلي"],
-    ["أيسر بسالى", "ايسر بسالي"],
-    ["احمد شلبى", "احمد شلبي"],
+    ["محمد الشملى", "محمد الشملي"],
+    ["أكمل بهادى", "اكمل بهادي"],
+    ["احمد زغبى", "احمد زغبي"],
     ["أسلام نعيم", "اسلام نعيم"],
     ["صيدلية الحرية الجديدة", "صيدلية الحرية الجديده"],
     ["بيشوى نبيل", "بيشوي نبيل"],
@@ -224,7 +224,7 @@ export function runPhoenixCrmCustomerNameFoldTests(): void {
   checkTheSqlCarriesEveryFoldStep(sql);
   checkBothGuardsFold(sql);
   // The loader production runs is the later replacement: it folds the same way.
-  checkBothGuardsFold(readFileSync("supabase/migrations/20261222211439_phoenix_crm_sheet_hours_for_a_sent_back_customer.sql", "utf8"));
+  checkBothGuardsFold(readFileSync("supabase/migrations/20261223225134_phoenix_crm_sheet_hours_by_customer_id.sql", "utf8"));
   checkTheDoorAndTheRenameFold();
   checkTheValidatePathChecksTheCap();
   checkTheRealProductionPairs();

@@ -112,8 +112,8 @@ export function runRecruitmentInterviewClashTests() {
   // ── the message is readable and in Cairo ─────────────────────────────────────────────────────
   {
     const clash = findInterviewClash({ interviewerHrId: "B-10", scheduledAt: at(10, 30) }, existing)!;
-    const message = interviewClashMessage(clash, "Omar Anwar Ibrahim Ahmed Gawish");
-    assert.match(message, /Omar Anwar/, "the owner's rule is human names, never raw ids");
+    const message = interviewClashMessage(clash, "Omayma Atta Ismaiel Abdelnaser Gaweesh");
+    assert.match(message, /Omayma Atta/, "the owner's rule is human names, never raw ids");
     assert.match(message, /Cairo/, "and every time in this system is reported in Cairo");
     assert.match(
       message,

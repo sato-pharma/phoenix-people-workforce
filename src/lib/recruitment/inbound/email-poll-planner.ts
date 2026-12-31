@@ -2,12 +2,13 @@
 // runtime dependency — safe to unit-test with plain fixture objects, same split as
 // email-message-parser.ts).
 //
-// Three decisions live here because each one has already caused, or would cause, a silent loss of
+// Four decisions live here because each one has already caused, or would cause, a silent loss of
 // real candidates:
 //   - WHICH FOLDERS to read. An INBOX-only poll loses every CV the provider files as spam, and
 //     applicant mail (unknown sender + attachment) is exactly what spam filters act on.
 //   - WHICH MESSAGES to read. A first-ever poll of a folder must not walk its whole history, and
 //     a capped run must leave the remainder for the next run instead of skipping past it.
+//   - WHICH MESSAGES ARE NEVER AN APPLICANT. LinkedIn's own automatic mail, and nothing else.
 //   - WHAT COUNTS AS FAILURE. A mailbox that cannot be reached is an outage, not a quiet 200.
 
 export type FolderPollSummary = {
@@ -17,8 +18,9 @@ export type FolderPollSummary = {
   /** True when the per-run cap left messages behind — they are picked up by the next run. */
   backlogRemaining: boolean;
   // The poll only ENQUEUES now (the durable worker does the fetch + AI + candidate creation), so a
-  // result is "enqueued" (a new queue row) or "duplicate" (already queued — an idempotent re-poll).
-  results: Array<{ uid: number; outcome: "enqueued" | "duplicate" }>;
+  // result is "enqueued" (a new queue row), "duplicate" (already queued — an idempotent re-poll) or
+  // "skipped_linkedin" (LinkedIn's own automatic mail, never queued).
+  results: Array<{ uid: number; outcome: "enqueued" | "duplicate" | "skipped_linkedin" }>;
   error?: string;
 };
 
@@ -83,6 +85,49 @@ export function planFolderPoll(input: {
   const baselineUid = uids.length > 0 ? Math.min(...uids) - 1 : emptyBaseline;
 
   return { backlogRemaining: ordered.length > uids.length, baselineUid, uids };
+}
+
+// LinkedIn's automatic senders, each one seen in hr@ or careers@ since September 2026: 591 emails, not
+// one CV. An exact list on purpose. "messaging-digest-noreply@" is left out because that email carries a
+// person's own words, which can hold a link to a CV, and an address not listed here is read as before.
+const LINKEDIN_AUTOMATIC_SENDERS: ReadonlySet<string> = new Set([
+  "billing-noreply@linkedin.com",
+  "invitations@linkedin.com",
+  "jobalerts-noreply@linkedin.com",
+  "jobs-listings@linkedin.com",
+  "jobs-noreply@linkedin.com",
+  "linkedin@em.linkedin.com",
+  "messages-noreply@linkedin.com",
+  "newsletters-noreply@linkedin.com",
+  "notifications-noreply@linkedin.com",
+  "security-noreply@linkedin.com",
+  "updates-noreply@linkedin.com",
+]);
+
+type MessagePart = { type?: string; disposition?: string; childNodes?: readonly MessagePart[] };
+
+/** True only when every part is known to be plain message text. An unreadable structure is not. */
+function isTextOnly(part: MessagePart | undefined): boolean {
+  const type = part?.type?.toLowerCase() ?? "";
+  if (type.startsWith("multipart/")) {
+    const children = part?.childNodes ?? [];
+    return children.length > 0 && children.every(isTextOnly);
+  }
+  return (type === "text/plain" || type === "text/html") && part?.disposition?.toLowerCase() !== "attachment";
+}
+
+/**
+ * Whether a message is one of LinkedIn's own automatic emails with no file on it, which the poll leaves
+ * out of the CV queue. A file, an unknown sender or a header that could not be read all answer false:
+ * the message is queued and read like any other, because a skipped applicant is lost without a trace.
+ */
+export function isAutomaticLinkedInEmail(message: {
+  bodyStructure?: MessagePart;
+  envelope?: { from?: ReadonlyArray<{ address?: string }> };
+}): boolean {
+  const from = message.envelope?.from ?? [];
+  const address = from.length === 1 ? from[0]?.address?.trim().toLowerCase() : undefined;
+  return address !== undefined && LINKEDIN_AUTOMATIC_SENDERS.has(address) && isTextOnly(message.bodyStructure);
 }
 
 /**

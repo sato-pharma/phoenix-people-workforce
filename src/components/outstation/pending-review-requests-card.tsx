@@ -2,6 +2,7 @@ import { Clock } from "lucide-react";
 
 import type { PendingOutstationReviewRequest } from "@/lib/outstation/service";
 import { normalizeTransportation } from "@/lib/outstation/expense-taxonomy";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 function formatEgp(value: number) {
   return new Intl.NumberFormat("en-US", {
@@ -15,9 +16,7 @@ function formatTripDate(value: string) {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(
-    date,
-  );
+  return cairoDate(value);
 }
 
 /**
@@ -28,8 +27,19 @@ function formatTripDate(value: string) {
 export function PendingReviewRequestsCard({
   requests,
 }: {
-  requests: PendingOutstationReviewRequest[];
+  /** null = the read failed: the card says so, never draws nothing. */
+  requests: PendingOutstationReviewRequest[] | null;
 }) {
+  if (requests === null) {
+    return (
+      <section className="border border-amber-200 bg-amber-50/60 p-4 sm:p-5">
+        <p className="max-w-3xl text-phx-md leading-relaxed text-amber-800">
+          Your requests held for Super Admin review could not be loaded just now. Nothing has been lost. Reload the page to
+          try again.
+        </p>
+      </section>
+    );
+  }
   if (requests.length === 0) return null;
 
   return (

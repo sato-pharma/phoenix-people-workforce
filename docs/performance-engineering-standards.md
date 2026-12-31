@@ -122,7 +122,9 @@ shape, not just its two specific symptoms.
     `viewer`, `load`, or `cached`/`joined`/`ran` for badges), and the same stages are recorded as
     `route_<label>_<stage>` in the per-minute `process_health` line. `PageTimingBeacon` sends, once
     per hard load when the tab hides, the first byte, first content, largest content (Safari reports
-    none), interactive and the first `/api/` answer; `RouteTransitionProvider` measures every tap
+    none), interactive and the first `/api/` answer. On a page that streams its cards, `interactive` is
+    the browser's `domInteractive`, the moment the LAST card arrived, never the moment the page could be
+    used; read `fcp` for when it showed. `RouteTransitionProvider` measures every tap
     inside the app from the tap to the new route rendering and queues it, ten taps to a beacon or
     when the tab hides. `/api/telemetry/page-timing` records each number under `page_<metric> <path>`
     in the `process_health` line and into the hour's in-process store; the `process_health` tick
@@ -327,6 +329,89 @@ requests are left for the `home.card.<name>` timers in `process_health` to rank 
 upgrade is the owner's, on the Supabase dashboard; the database host's memory did not improve with fewer requests
 (lowest free 229 MB of 1,932, swap 871 MB). `domInteractive` tracks a streamed page arriving, not tapping, so the
 beacon's "ready to tap" reads later than a person could really tap (reasoned from the code, not tested).
+
+### The frame before the cards (25 Dec 2026, "fix the portal home page")
+
+**What production read**, `page_timings`, 18 to 24 Dec: from the request to the first byte the home waited 2.4 s at the
+median (1,354 loads) and the other portal pages 1.4 s (3,790), nearly the same on 3G and 4G and at every hour.
+
+**Why it was slow.** Nothing reaches the phone until the layout (sidebar and topbar) has its data, and Next.js renders
+the page beside the layout, so the cards' reads started at the same instant and the layout's reads waited among them.
+One rep, production data, from the spare laptop, alternating: the frame alone took 1.1 to 1.8 s, with the cards beside
+it 2.0 to 3.5 s. Answering the largest read, 2.3 MB of leave requests, from memory did not help: it was all of them together.
+
+**What changed.** Each streamed card starts once the layout has its data (`src/lib/employee-portal/frame-first.ts`), or
+after 2 s at most. The page body's own light reads still start at once, and a tap from another portal page, which draws
+no layout, waits for nothing.
+
+| From the spare laptop, production data, middle of alternating opens | Before | After |
+| --- | --- | --- |
+| A rep: the frame has its data (6 each) | 2.8 s | 1.1 s |
+| A rep: the last card | 3.0 s | 3.5 s |
+| A District Manager: the frame has its data (9 each, two runs) | 2.9 and 3.5 s | 1.0 and 0.9 s |
+| A District Manager: the last card | 3.6 and 3.9 s | 4.6 and 4.0 s |
+| The figures, both people | | identical, but for the "last read" clock stamp, which changes on every open |
+
+**The price, on purpose:** the last card lands up to a second later, so that the page shows over a second sooner. The live
+gain is read from `page_timings`, metric `wait`, path `/employee-portals`.
+
+### The frame's questions, asked together (26 Dec 2026, "speed up portal home")
+
+**What production read**, `page_timings`, path `/employee-portals`, the two days after "the frame before the cards": the
+server's wait fell from 2.4 s to 1.3 s at the median (106 loads). One database read from Railway takes about 130 ms.
+
+**What was left.** The frame's reads were small but stood in a queue: the sign-in check, the permission matrix (kept
+30 s), the module locks (kept 10 s), then the frame's own reads, two of which had a queue of their own:
+
+- `resolvePortalCurrentUser` asked `app_auth_users` for the person twice, by a login and an HR id folded to small
+  letters. All 281 accounts are stored in capitals, so neither could ever match, on any portal page, since May.
+- The sidebar's interview calendar row asked for the shares, then the bookings, then the person (kept 2 minutes).
+
+**What changed.** The matrix and the locks start beside the sign-in check, for a browser that holds a session
+(`warmAccessChecks`), and `canAccess` joins them. The two account reads are gone; the person comes from the session and
+the directory, as he always did. The calendar's three reads start together. No answer, refusal or lock is different.
+
+| The frame, from this laptop, production's data, read only | Before | After |
+| --- | --- | --- |
+| Five people 10.5 s apart, so the locks are read again each time: waits in a row | 6 | 2 |
+| The same five: middle time | 1,606 ms | 913 ms |
+| 25 people one after another, everything warm: waits in a row | 4 | 2 |
+| The same 25: middle time | 616 ms | 418 ms |
+| What the frame was given, 26 people, every role in use | | identical |
+
+**Not changed.** A directory older than 90 s is still loaded whole before the frame can go (about 1.3 s). On a working
+morning it is always in memory: it was read 719 times in 4 h 42 min.
+
+### The managers' three slow cards (26 Dec 2026, "speed up manager cards")
+
+**What production read**, the `home.card.*` timers of 40 managers' opens, 26 Dec 09:50 to 14:50 Cairo:
+
+| Card | Middle | Worst |
+| --- | --- | --- |
+| Double visits | 3,553 ms | 18.6 s |
+| Early Birds | 2,706 ms | 9.5 s |
+| CV folders | 1,682 ms | 7.3 s |
+
+**Why they were slow.** Each asked its questions one after another, although most needed nobody's answer. The folders
+asked for the seats, his sends, every CV in them and his opens; the Early Birds for the fortnights, the winners, their
+employee rows and the areas; the double visits for the roster, its people's days and the visits.
+
+**What changed.**
+
+- **CV folders:** the seats, his sends and his opens leave together (`listManagerFolderCounts`). The card prints counts, so
+  the CVs are not read at all.
+- **Early Birds:** one read brings the winners of the two newest closed fortnights with their employee row on a join.
+- **Double visits:** the days are picked out of the shared copy. Its own account: `docs/crm-double-visit-focus-read.md`,
+  "The days are picked, not searched for".
+
+| From the laptop, production data, read only, old and new alternating | Waits in a row | Middle time, 23 managers | Middle time, 22 others |
+| --- | --- | --- | --- |
+| Double visits | 3 to 1 | 1,480 to 811 ms | 1,463 to 839 ms |
+| CV folders | 4 to 1 | 354 to 216 ms | 319 to 250 ms |
+| Early Birds (the same card for everybody, one read each) | 4 to 1 | 1,129 to 307 ms | 1,261 to 707 ms |
+| The answers, 45 managers, every manager role | | identical | identical |
+
+The live gain is read from the same timers. `tests/manager-cards-waits.test.ts` counts the waits and fails when one comes back.
 
 ### The rep's KPI tile, again (30 Nov 2026, "speed up the field KPIs card on the portal home")
 

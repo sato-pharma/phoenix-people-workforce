@@ -6,6 +6,7 @@ import { logError, logInfo } from "@/lib/observability/log";
 import { sendCvIntakeDigest6h } from "@/lib/recruitment/inbound/cv-intake-digest-6h";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { plural } from "@/lib/format/plural";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,8 +44,8 @@ export async function GET(request: Request) {
       JOB_SLUG,
       "success",
       result.deferred > 0
-        ? `${result.total} CV(s) in the window; ${result.recipientCount} sent, ${result.deferred} deferred to the next tick`
-        : `${result.total} CV(s) in the window`,
+        ? `${result.total} ${plural(result.total, "CV")} in the window; ${result.recipientCount} sent, ${result.deferred} deferred to the next tick`
+        : `${result.total} ${plural(result.total, "CV")} in the window`,
     );
     return NextResponse.json({ success: true, ...result });
   } catch (error) {

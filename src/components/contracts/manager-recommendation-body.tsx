@@ -62,7 +62,7 @@ export function TeamRenewalsList({ renewals }: { renewals: TeamRenewal[] }) {
               {[renewal.jobTitle, renewal.line, renewal.area].filter(Boolean).join(" · ")}
             </p>
             <p className="text-xs text-slate-600">
-              Renews {formatDateOnly(renewal.renewalDate, "en", { day: "2-digit", month: "short", year: "numeric" })}
+              Renews {formatDateOnly(renewal.renewalDate, "en-GB", { day: "2-digit", month: "short", year: "numeric" })}
               {renewal.daysUntil === 0 ? " (today)" : ` (in ${renewal.daysUntil} days)`}
             </p>
           </div>

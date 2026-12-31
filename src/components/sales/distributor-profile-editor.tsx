@@ -7,12 +7,15 @@ import { AdminCallout, AdminPageHero } from "@/components/admin/admin-design-sys
 import { MappingAuditHistory } from "@/components/sales/mapping-audit-history";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import type { EditableProfile, ProfileFieldKey } from "@/lib/sales/normalizer/distributor-profile-store";
 import { FREE_GOODS_FLAG_HINT, FREE_GOODS_FLAG_LABEL } from "@/lib/sales/normalizer/free-goods-flag";
 import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // Field labels mirror PROFILE_FIELDS in the (server-only) store — duplicated here so this client
 // component never imports the server module. Order matches the editor form + the DB columns.
@@ -104,11 +107,11 @@ export function DistributorProfileEditor({ initialProfiles }: { initialProfiles:
       fd.set("file", previewFile);
       const res = await fetch("/api/sales/database-mapping/profile/preview", { method: "POST", body: fd });
       const payload = (await res.json()) as { success?: boolean; error?: string; fields?: { key: ProfileFieldKey; foundAlias: string | null; status: "found" | "missing" | "empty" }[] };
-      if (!payload.success) { setPreviewError(payload.error ?? "Preview failed."); return; }
+      if (!payload.success) { setPreviewError(replyMessage(payload, "Preview failed.")); return; }
       const map: Partial<Record<ProfileFieldKey, { foundAlias: string | null; status: "found" | "missing" | "empty" }>> = {};
       for (const f of payload.fields ?? []) map[f.key] = { foundAlias: f.foundAlias, status: f.status };
       setPreview(map);
-    } catch (e) { setPreviewError(e instanceof Error ? e.message : "Preview failed."); }
+    } catch (e) { setPreviewError(readFailureMessage(e, "Preview failed.")); }
     finally { setPreviewing(false); }
   }
 
@@ -136,11 +139,11 @@ export function DistributorProfileEditor({ initialProfiles }: { initialProfiles:
       };
       const res = await fetch("/api/sales/database-mapping/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "save", profile }) });
       const payload = (await res.json()) as { success?: boolean; message?: string; error?: string };
-      if (!payload.success) { setError(payload.error ?? "Save failed."); return; }
+      if (!payload.success) { setError(replyMessage(payload, "Save failed.")); return; }
       setMsg(payload.message ?? "Saved.");
       await refetch();
       setSelected(profile.distributorCode);
-    } catch (e) { setError(e instanceof Error ? e.message : "Save failed."); }
+    } catch (e) { setError(saveFailureMessage(e, "Save failed.")); }
     finally { setBusy(null); }
   }
 
@@ -150,17 +153,17 @@ export function DistributorProfileEditor({ initialProfiles }: { initialProfiles:
     try {
       const res = await fetch("/api/sales/database-mapping/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reset", distributorCode: draft.distributorCode }) });
       const payload = (await res.json()) as { success?: boolean; message?: string; error?: string };
-      if (!payload.success) { setError(payload.error ?? "Reset failed."); return; }
+      if (!payload.success) { setError(replyMessage(payload, "Reset failed.")); return; }
       setMsg(payload.message ?? "Reset to built-in.");
       await refetch();
-    } catch (e) { setError(e instanceof Error ? e.message : "Reset failed."); }
+    } catch (e) { setError(saveFailureMessage(e, "Reset failed.")); }
     finally { setBusy(null); }
   }
 
   return (
     <div className="space-y-5">
       <AdminPageHero
-        description="Edit how the system reads each distributor's monthly (Source of Sales) file, or onboard a new distributor — without a code deploy. A saved mapping fully overrides the built-in one for that distributor; reset returns it to built-in."
+        description="Edit how the system reads each distributor's monthly (Source of Sales) file, or add a new distributor. A saved mapping replaces the built-in one for that distributor; reset brings the built-in one back."
         eyebrow="Sales Operations · Column mapping"
         icon={<Save className="h-4 w-4" />}
         title="Distributor Column Mapping"
@@ -172,9 +175,9 @@ export function DistributorProfileEditor({ initialProfiles }: { initialProfiles:
             <span className="text-phx-sm font-black uppercase tracking-[0.12em] text-phx-ink-faint">Distributor</span>
             <select className={`${phxSelectClassName} min-w-64`} onChange={(e) => pick(e.target.value)} value={selected}>
               {profiles.map((p) => (
-                <option key={p.distributorCode} value={p.distributorCode}>{p.distributorName} ({p.distributorCode}){p.isCustom ? " · edited" : ""}</option>
+                <option key={p.distributorCode} value={p.distributorCode}>{distributorFileLabel(p.distributorCode, p.distributorName)} ({p.distributorCode}){p.isCustom ? " · edited" : ""}</option>
               ))}
-              <option value={NEW}>➕ New distributor…</option>
+              <option value={NEW}>New distributor</option>
             </select>
           </label>
           {current?.isCustom ? <span className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-phx-warn-line bg-phx-warn-bg px-2.5 py-0.5 text-phx-xs font-bold text-phx-warn">Overridden in-app</span> : !isNew ? <span className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-phx-line bg-[#FCFDFE] px-2.5 py-0.5 text-phx-xs font-bold text-phx-ink-soft">Built-in</span> : null}
@@ -243,7 +246,7 @@ export function DistributorProfileEditor({ initialProfiles }: { initialProfiles:
         {msg ? <AdminCallout tone="success"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /><span>{msg}</span></AdminCallout> : null}
 
         <div className="flex flex-wrap items-center gap-3">
-          <button className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-phx-accent px-5 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:bg-phx-line-strong" disabled={busy !== null} onClick={() => void save()} type="button">
+          <button className="inline-flex h-10 items-center gap-2 rounded-[6px] bg-orange-600 px-5 text-sm font-black text-white transition hover:bg-orange-700 disabled:bg-phx-line-strong" disabled={busy !== null} onClick={() => void save()} type="button">
             {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : isNew ? <Plus className="h-4 w-4" /> : <Save className="h-4 w-4" />}
             {isNew ? "Create distributor mapping" : "Save mapping"}
           </button>

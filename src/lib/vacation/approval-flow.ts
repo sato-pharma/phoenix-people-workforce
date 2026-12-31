@@ -542,3 +542,42 @@ export function sickLeaveTurnForViewer(input: {
   if (input.isHrActor && input.pendingSteps.some((step) => step.stepKey === "hr")) return "hr";
   return null;
 }
+
+/**
+ * Whether HR is told that a returned request was resubmitted: when it goes back to HR's own turn, and
+ * on SICK leave whenever HR's step is still to be decided, since HR decides beside the managers there
+ * and the status never reads `pending_hr` (26 Dec 2026, VAC-1046: HR returned a sick leave, it came
+ * back unchanged, and only the managers were on the notice). Changed dates reopen every step.
+ */
+export function resubmittedLeaveTellsHr(input: {
+  datesChanged: boolean;
+  nextStatus: VacationRequestStatus;
+  steps: Array<{ status: string; stepKey: VacationWorkflowStepKey }>;
+  vacationType: VacationType;
+}): boolean {
+  if (input.nextStatus === "pending_hr") return true;
+  if (isSequentialWorkflowType(input.vacationType)) return false;
+  return input.steps.some((step) => step.stepKey === "hr" && (input.datesChanged || step.status === "pending"));
+}
+
+/**
+ * The third manager (the National Sales Manager above a Regional Manager) told that a returned request
+ * came back, or null when it is not his to decide yet. The request row names the first two managers only,
+ * so until 26 Dec 2026 a request that came back to HIS step was announced to the two below him and not to
+ * him. Sick leave: whenever his step is open, since its approvers decide side by side. Every other type:
+ * only once the managers below him have approved — changed dates start again at the first of them.
+ */
+export function resubmittedLeaveThirdManager(input: {
+  datesChanged: boolean;
+  steps: Array<{ approverHrId: string; status: string; stepKey: VacationWorkflowStepKey }>;
+  vacationType: VacationType;
+}): string | null {
+  const third = input.steps.find((step) => step.stepKey === "manager_level_3");
+  if (!third) return null;
+  if (!isSequentialWorkflowType(input.vacationType)) {
+    return input.datesChanged || third.status === "pending" ? third.approverHrId : null;
+  }
+  if (input.datesChanged || third.status !== "pending") return null;
+  const waitsBelow = input.steps.some((step) => isManagementStep(step.stepKey) && step !== third && step.status === "pending");
+  return waitsBelow ? null : third.approverHrId;
+}

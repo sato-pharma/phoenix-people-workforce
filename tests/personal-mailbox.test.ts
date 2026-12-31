@@ -113,6 +113,11 @@ export async function runPersonalMailboxTests() {
   assert.equal(rules.isAuthenticationFailure({ code: "EAUTH" }), true, "nodemailer auth refusal");
   assert.equal(rules.isAuthenticationFailure({ responseCode: 535 }), true);
   assert.equal(rules.isAuthenticationFailure({ code: "ETIMEDOUT" }), false, "a timeout is not a wrong password");
+  // Yahoo's own trouble, 24 Dec 2026. imapflow marks every login the server turns down as failed.
+  const yahooDown = { authenticationFailed: true, responseText: "AUTHENTICATE Server error - Please try again later" };
+  assert.equal(rules.isAuthenticationFailure(yahooDown), false, "a server error never disconnects a working mailbox");
+  assert.equal(rules.isAuthenticationFailure({ authenticationFailed: true, serverResponseCode: "UNAVAILABLE" }), false);
+  assert.equal(rules.isAuthenticationFailure({ ...yahooDown, serverResponseCode: "AUTHENTICATIONFAILED" }), true, "the refusal code always wins");
   assert.equal(rules.isAuthenticationFailure(null), false);
 
   // 5b. A failed send's description is ALSO the error-monitor row, so it carries the reply code and

@@ -6,7 +6,7 @@ import {
   isLocalDevelopmentRequest,
   phoenixDevPreviewCookieName,
 } from "@/lib/auth/dev-preview";
-import { devRelativeRedirect } from "@/lib/auth/dev-redirect";
+import { devRelativeRedirect, normalizeNextPath } from "@/lib/auth/dev-redirect";
 import { findDevPreviewRoleMismatch } from "@/lib/auth/dev-preview-picker";
 import { parseRoleStrict } from "@/lib/auth/permissions";
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
@@ -15,15 +15,6 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function normalizeNextPath(value: string | null, fallback: string) {
-  const next = value?.trim();
-  if (!next || !next.startsWith("/") || next.startsWith("//")) {
-    return fallback;
-  }
-
-  return next;
-}
 
 export async function GET(request: Request) {
   if (!isLocalDevelopmentRequest(request)) {

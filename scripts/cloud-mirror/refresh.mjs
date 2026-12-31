@@ -5,7 +5,9 @@
 //   node scripts/cloud-mirror/refresh.mjs --dry-run  do everything up to the push, print the drift, open nothing
 //
 // Run it from a checkout nobody else is using — `run-refresh.mjs`, the scheduled launcher, makes a
-// throwaway worktree for exactly that. It switches that checkout to a branch.
+// throwaway worktree for exactly that. It detaches that checkout's HEAD and commits there; the commit
+// goes out as `HEAD:refs/heads/<branch>`, so no LOCAL branch is ever made (until 23 Dec 2026 each run
+// left one in the shared repository — 33 of them — and a second run on one day died on the first's).
 //
 // 🔴 WHY THIS EXISTS (owner, 2026-10-23: "widen 6337 with an automatic nightly mirror refresh"). A CLOUD
 // session is an isolated clone: it never sees `~/.claude`, so `.claude/cloud-context/` IS its memory and
@@ -139,11 +141,11 @@ function main() {
     git("fetch", "-q", "origin", "main", branch);
     byHand = foreignCommits((args) => git(...args), branch, [TITLE]);
     say(`a refresh PR is already open (#${waiting.number}, ${waiting.url}) — ${byHand.length ? `it carries work done by hand ("${byHand[0]}"), so this run adds to it` : "this run rebuilds it on today's main"} rather than opening a second`);
-    git("switch", "-q", "-c", `${branch}-run-${cairoClock()}`, byHand.length ? `origin/${branch}` : "origin/main");
+    git("switch", "-q", "--detach", byHand.length ? `origin/${branch}` : "origin/main");
   } else {
     branch = `${BRANCH_PREFIX}-${cairoDay()}`;
     if (git("ls-remote", "--heads", "origin", branch)) branch = `${branch}-${cairoClock()}`;
-    git("switch", "-q", "-c", branch);
+    git("switch", "-q", "--detach"); // where the checkout already stands, so the commit lands on no local branch
   }
 
   // The refresh itself. It always writes into the checkout it lives in, so this worktree's mirror is
@@ -201,13 +203,13 @@ function main() {
     const body = [
       "The nightly cloud-mirror refresh (`scripts/cloud-mirror/refresh.mjs`, scheduled on the laptop by `scripts/cloud-mirror/install-task.ps1`).",
       "",
-      "A cloud session is an isolated clone and never sees `~/.claude`, so `.claude/cloud-context/` is the only memory and the only copy of the standing rules it has — and it is only as fresh as its last merged refresh.",
+      "A cloud session is an isolated clone and never sees `~/.claude`, so `.claude/cloud-context/` is the only copy of the standing rules it has — and it is only as fresh as its last merged refresh. No memory note is carried: this repository is public.",
       "",
       "| Moved | |",
       "| --- | --- |",
       `| mirror files | ${files.length} |`,
       "",
-      "`scripts/module-memory/assignments.json` and the rebuilt module notes blocks are in the same commit on purpose: a mirror note no module claims is an orphan and `build.mjs --check` fails the required `validate` job.",
+      "`scripts/module-memory/assignments.json` and the rebuilt module notes blocks are in the same commit: they file each new note's name under its module.",
       "",
       "`node scripts/module-memory/build.mjs --check` printed `module memory: healthy` before the push, and the staged text was scanned for key material.",
       "",

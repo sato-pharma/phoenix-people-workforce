@@ -168,7 +168,7 @@ export default async function CompanyMedRepsPerformancePage({
               </p>
             </div>
             <div className="w-full border border-slate-100 bg-slate-50 px-4 py-3 text-left sm:w-auto sm:text-right">
-              <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">
+              <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">
                 Company achievement
               </p>
               <p className={`mt-1 text-2xl font-bold ${achievementColor(data.companyAchievementPercent)}`}>
@@ -208,13 +208,13 @@ export default async function CompanyMedRepsPerformancePage({
             </div>
           )}
 
-          <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 lg:grid-cols-5">
+          <div className="phx-tiles-5 [--tile-min:9rem] divide-x divide-y divide-slate-100">
             {stats.map((stat) => (
               <div
                 className={`min-w-0 border-l-2 ${statBorders[stat.label] ?? "border-l-slate-300"} bg-white px-3 py-3 sm:px-4 sm:py-4`}
                 key={stat.label}
               >
-                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">{stat.label}</p>
+                <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">{stat.label}</p>
                 <p className="mt-1.5 break-words text-lg font-bold text-slate-900 sm:text-xl">{stat.value}</p>
               </div>
             ))}

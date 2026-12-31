@@ -11,6 +11,7 @@ import {
   portalInputClassName,
 } from "@/components/employee-portal/portal-primitives";
 import { LoadingSpinner } from "@/components/ui/loading-state";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type {
   AreaConsolidationCandidate,
   AreaConsolidationPreview,
@@ -26,8 +27,8 @@ import type {
 // So this screen is built around CHECKING, not around acting. The action is one button at the end
 // of a list of names. Three things follow from that and must not be "tidied away" later:
 //
-//   1. Rows are NAMED, not counted. "3 employees" cannot be checked by a human; "Nosiba Salah,
-//      Aisha Ehab, Hanan Safwat" can.
+//   1. Rows are NAMED, not counted. "3 employees" cannot be checked by a human; "B-1,
+//      B-79, AI-0012" can.
 //   2. The confirmation restates the move in full, including the two numbers that matter — how many
 //      rows move, and how many are deliberately left alone.
 //   3. Revert is offered on the same screen, not buried in an admin log.
@@ -59,7 +60,7 @@ function TableBreakdown({ entry }: { entry: AreaConsolidationTablePreview }) {
           {entry.rows.map((row) => (
             // These names are the entire point of the screen — he reads them, THEN presses. So the
             // one place a name must never be hidden is here. Measured at 375px, the longest employee
-            // on any legacy area ("Mahmoud El Husseinin Elemam Moslam El Husseinin", 47 chars)
+            // on any legacy area ("Mahmoud El Hassanein Elsayed Mostafa El Husseinin", 47 chars)
             // needed 287px in a 243px row and was ellipsis-truncated.
             //
             // It wrapped on a phone and kept an ellipsis from md: up until 2026-09-03, which was the
@@ -107,7 +108,7 @@ export function AreaConsolidationWorkspace() {
       if (!response.ok) throw new Error(payload.message ?? "Could not load areas.");
       setCandidates(payload.candidates ?? []);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Could not load areas.");
+      setError(readFailureMessage(loadError, "Could not load areas."));
     } finally {
       setLoading(false);
     }
@@ -143,7 +144,7 @@ export function AreaConsolidationWorkspace() {
       if (!response.ok) throw new Error(payload.message ?? "Could not build the preview.");
       setPreview(payload.preview ?? null);
     } catch (previewError) {
-      setError(previewError instanceof Error ? previewError.message : "Could not build the preview.");
+      setError(readFailureMessage(previewError, "Could not build the preview."));
     } finally {
       setBusy(false);
     }
@@ -172,7 +173,7 @@ export function AreaConsolidationWorkspace() {
       await loadCandidates();
       await openPreview(preview.source.id);
     } catch (applyError) {
-      setError(applyError instanceof Error ? applyError.message : "Could not consolidate that area.");
+      setError(saveFailureMessage(applyError, "Could not consolidate that area."));
     } finally {
       setBusy(false);
     }
@@ -199,7 +200,7 @@ export function AreaConsolidationWorkspace() {
       await loadCandidates();
       await openPreview(preview.source.id);
     } catch (revertError) {
-      setError(revertError instanceof Error ? revertError.message : "Could not revert that consolidation.");
+      setError(saveFailureMessage(revertError, "Could not revert that consolidation."));
     } finally {
       setBusy(false);
     }
@@ -358,7 +359,7 @@ export function AreaConsolidationWorkspace() {
                 <input
                   className={`${portalInputClassName} mt-3`}
                   onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Note (optional) — why you are doing this"
+                  placeholder="Why you are doing this"
                   value={notes}
                 />
                 <div className="mt-3 flex flex-wrap gap-2">

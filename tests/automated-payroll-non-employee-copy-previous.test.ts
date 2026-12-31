@@ -85,13 +85,13 @@ function standing(overrides: Partial<RecurringNonEmployeeRow> = {}): RecurringNo
 export function runAutomatedPayrollNonEmployeeCopyPreviousTests() {
   // ---- HEADLINE: November 2026 — October's seven, an empty standing list, an empty run ---------
   const october = [
-    paid({ fullNameEn: "Adel Mohamed Ali Elsayed", totalSalary: 60000, bankAccount: "A1" }),
-    paid({ fullNameEn: "Anwar Ibrahim Ahmed Ibrahim Gaweesh", totalSalary: 100000, bankAccount: "A2" }),
-    paid({ fullNameEn: "Anwar Ibrahim Ahmed Ibrahim Gaweesh", totalSalary: 80000, bankAccount: "A2", part: "second" }),
-    paid({ fullNameEn: "Medhat Makram", bankName: "QNB", bankAccount: "A3" }),
-    paid({ fullNameEn: "Nabil Adly", bankName: "QNB", bankAccount: "A4" }),
-    paid({ fullNameEn: "Sahar Khalil Kamel Mohamed Kamel", totalSalary: 50000, bankAccount: "A5" }),
-    paid({ fullNameEn: "Walaa Abdelwahab", totalSalary: 5000, bankName: "Instapay", bankAccount: "A6" }),
+    paid({ fullNameEn: "Abdelazim Merna Abdelhady Elsayed", totalSalary: 60000, bankAccount: "A1" }),
+    paid({ fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", totalSalary: 100000, bankAccount: "A2" }),
+    paid({ fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", totalSalary: 80000, bankAccount: "A2", part: "second" }),
+    paid({ fullNameEn: "Magdy Makram", bankName: "QNB", bankAccount: "A3" }),
+    paid({ fullNameEn: "Nabih Adly", bankName: "QNB", bankAccount: "A4" }),
+    paid({ fullNameEn: "Shawky Khalifa Kamel Merna Kamel", totalSalary: 50000, bankAccount: "A5" }),
+    paid({ fullNameEn: "Wafaa Abdelwahab", totalSalary: 5000, bankName: "Instapay", bankAccount: "A6" }),
   ];
   const november = planPreviousRunCopy({ previous: october, roster: [], current: [], phase: "part1" });
   assert.equal(november.length, 7, "every person October paid is offered");
@@ -108,18 +108,18 @@ export function runAutomatedPayrollNonEmployeeCopyPreviousTests() {
   // ---- Never twice: someone already on this month's list, under any shared key, per part ------
   const typedByHand = planPreviousRunCopy({
     previous: [
-      paid({ fullNameEn: "Medhat Makram", bankAccount: "QNB-77" }),
-      paid({ fullNameEn: "Nabil Adly", bankAccount: "QNB-88" }),
-      paid({ fullNameEn: "Sahar Kamel", bankAccount: "CIB-99", part: "second" }),
+      paid({ fullNameEn: "Magdy Makram", bankAccount: "QNB-77" }),
+      paid({ fullNameEn: "Nabih Adly", bankAccount: "QNB-88" }),
+      paid({ fullNameEn: "Shawky Kamel", bankAccount: "CIB-99", part: "second" }),
     ],
     roster: [],
     current: [
       // Same account, name spelt differently.
-      { part: "first", fullNameEn: "Medhat Makram Wahba", bankAccount: "QNB 77" },
+      { part: "first", fullNameEn: "Magdy Makram Wahba", bankAccount: "QNB 77" },
       // Same name, no account typed.
-      { part: "first", fullNameEn: "  nabil   ADLY ", bankAccount: null },
+      { part: "first", fullNameEn: "  nabih   ADLY ", bankAccount: null },
       // Same person, but on the OTHER part — a split salary is two payments.
-      { part: "first", fullNameEn: "Sahar Kamel", bankAccount: "CIB-99" },
+      { part: "first", fullNameEn: "Shawky Kamel", bankAccount: "CIB-99" },
     ],
     phase: "part1",
   });
@@ -152,36 +152,35 @@ export function runAutomatedPayrollNonEmployeeCopyPreviousTests() {
 
   // ---- A standing entry the person still has is reused, switched off or not ------------------
   const reused = planPreviousRunCopy({
-    previous: [paid({ fullNameEn: "Walaa Abdelwahab", bankAccount: "IP-1" }), paid({ fullNameEn: "Walaa Abdelwahab", bankAccount: "IP-1", part: "second" })],
-    roster: [standing({ id: "walaa-p1", fullNameEn: "walaa abdelwahab", active: false })],
+    previous: [paid({ fullNameEn: "Wafaa Abdelwahab", bankAccount: "IP-1" }), paid({ fullNameEn: "Wafaa Abdelwahab", bankAccount: "IP-1", part: "second" })],
+    roster: [standing({ id: "wafaa-p1", fullNameEn: "wafaa abdelwahab", active: false })],
     current: [],
     phase: "part1",
   });
-  assert.equal(reused[0].standingEntryId, "walaa-p1", "matched by name on the same part");
+  assert.equal(reused[0].standingEntryId, "wafaa-p1", "matched by name on the same part");
   assert.equal(reused[1].standingEntryId, null, "a Part 1 entry is not the Part 2 entry");
 
   // ---- A standing-transfer line is part of an employee's salary, never the payee's own entry ----
-  // December 2026: November paid Anwar Gaweesh his own salary AND the 1,500 transfer line from Omar
-  // Gawish's First Part, both to one account. The transfer seeds December's line by itself, so copying
+  // December 2026: November paid the CEO his own salary AND the 1,500 transfer line from the owner's First Part, both to one account. The transfer seeds December's line by itself, so copying
   // it would pay 1,500 twice and make it a permanent standing entry; and the transfer line already on
   // December's run must not make his own salary read as "already on this run".
-  const anwarOwn = paid({ fullNameEn: "Anwar Ibrahim Ahmed Ibrahim Gaweesh", totalSalary: 100000, bankAccount: "100000000042" });
-  const anwarTransfer = paid({
-    fullNameEn: "Anwar Ibrahim Ahmed Ibrahim Gaweesh",
+  const attaOwn = paid({ fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", totalSalary: 100000, bankAccount: "100000000042" });
+  const attaTransfer = paid({
+    fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh",
     totalSalary: 1500,
     bankAccount: "100000000042",
     standingTransferId: "transfer-part1",
   });
-  const decemberTransfer: NonEmployeePayrollRow = { ...anwarTransfer, id: "dec-transfer", runId: "run-december" };
+  const decemberTransfer: NonEmployeePayrollRow = { ...attaTransfer, id: "dec-transfer", runId: "run-december" };
   const december = planPreviousRunCopy({
-    previous: [anwarOwn, anwarTransfer],
+    previous: [attaOwn, attaTransfer],
     roster: [],
     current: [decemberTransfer],
     phase: "part1",
   });
   assert.deepEqual(
     december.map((row) => row.id),
-    [anwarOwn.id],
+    [attaOwn.id],
     "the transfer line is never offered for copying — the transfer seeds it every month it is due",
   );
   assert.equal(

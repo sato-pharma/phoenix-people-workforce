@@ -212,7 +212,7 @@ function MonthTile({
         <StatusChip status={month.status} />
       </span>
       <span className={cn(LABEL_CLASS, "mt-2.5 block")}>Target</span>
-      <span className="block whitespace-nowrap text-base font-black tabular-nums text-sky-600">
+      <span className="block whitespace-nowrap text-base font-black tabular-nums text-sky-700">
         {month.hasTarget ? formatEgp(month.targetValue) : "—"}
       </span>
       {month.status === "published" ? (
@@ -512,7 +512,7 @@ function ProductsSection({
                 </div>
                 <div className={CARD_FACT_CLASS}>
                   <dt className="text-slate-500">Target value</dt>
-                  <dd className="whitespace-nowrap font-black tabular-nums text-sky-600">
+                  <dd className="whitespace-nowrap font-black tabular-nums text-sky-700">
                     {product.targetValue == null ? "—" : formatEgp(product.targetValue)}
                   </dd>
                 </div>
@@ -574,7 +574,7 @@ function ProductsSection({
                 <tr className={TABLE_ROW_CLASS} key={product.key}>
                   <ProductNameCell product={product} />
                   <td className="px-3 py-3 text-right align-top tabular-nums">
-                    <p className="font-bold text-sky-600">{product.targetValue == null ? "—" : formatEgpFull(product.targetValue)}</p>
+                    <p className="font-bold text-sky-700">{product.targetValue == null ? "—" : formatEgpFull(product.targetValue)}</p>
                     {product.targetUnits != null ? (
                       <p className="text-phx-xs text-slate-500">{unitsLabel(product.targetUnits)}</p>
                     ) : null}
@@ -597,7 +597,7 @@ function ProductsSection({
             <tfoot>
               <tr className="border-t-2 border-slate-200 bg-slate-50/70">
                 <AllProductsCell />
-                <td className="px-3 py-3 text-right align-top font-black tabular-nums text-sky-600">
+                <td className="px-3 py-3 text-right align-top font-black tabular-nums text-sky-700">
                   {formatEgpFull(totals.targetValue)}
                 </td>
                 <td className="px-3 py-3 text-right align-top font-black tabular-nums text-slate-900">
@@ -641,7 +641,7 @@ function ProductsSection({
                   <td className="px-3 py-3 text-right align-top tabular-nums text-slate-700">
                     {product.targetUnits == null ? "—" : formatNumber(product.targetUnits)}
                   </td>
-                  <td className="px-4 py-3 text-right align-top font-bold tabular-nums text-sky-600">
+                  <td className="px-4 py-3 text-right align-top font-bold tabular-nums text-sky-700">
                     {product.targetValue == null ? "—" : formatEgpFull(product.targetValue)}
                   </td>
                 </tr>
@@ -651,7 +651,7 @@ function ProductsSection({
               <tr className="border-t-2 border-slate-200 bg-slate-50/70">
                 <AllProductsCell />
                 <td className="px-3 py-3" />
-                <td className="px-4 py-3 text-right align-top font-black tabular-nums text-sky-600">
+                <td className="px-4 py-3 text-right align-top font-black tabular-nums text-sky-700">
                   {formatEgpFull(totals.targetValue)}
                 </td>
               </tr>

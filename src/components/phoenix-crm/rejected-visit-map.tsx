@@ -62,7 +62,7 @@ export function RejectedVisitMap({ rejection }: { rejection: Rejection }) {
                 {pair.text}
               </p>
             ))}
-            <p className="break-words text-xs uppercase tracking-wide text-slate-400">{map.attribution}</p>
+            <p className="break-words text-xs uppercase tracking-wide text-slate-500">{map.attribution}</p>
           </div>
         </div>
       ) : null}

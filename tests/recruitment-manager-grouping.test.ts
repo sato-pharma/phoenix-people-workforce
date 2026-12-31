@@ -208,12 +208,8 @@ export async function runRecruitmentManagerGroupingTests() {
   // When the position columns arrived the write grew a THIRD tier and that boolean became an index,
   // so a pin on the old variable name turned `validate` red on a change that preserved every
   // behaviour it was protecting. What must stay true is that a missing column NARROWS the write
-  // instead of failing it — never how that narrowing is spelled.
-  assert.match(
-    notifySource,
-    /const tiers = \[/,
-    "a missing column must fall back to recording the send with fewer columns, not fail the send",
-  );
+  // instead of failing it — never how that narrowing is spelled. Since 31 Dec 2026 that is DRIVEN, against a
+  // database without the columns, in tests/recruitment-send-names-its-seat.test.ts.
   assert.match(
     notifySource,
     /if \(!isMissingSeatColumn\(attempt\.error\)\) break;/,

@@ -18,6 +18,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 type LoadState =
   | { kind: "loading" }
@@ -71,7 +72,7 @@ export function InboxTemplateForm({
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        setState({ kind: "error", message: error instanceof Error ? error.message : "Could not read the templates." });
+        setState({ kind: "error", message: readFailureMessage(error, "Could not read the templates.") });
       });
     return () => {
       cancelled = true;

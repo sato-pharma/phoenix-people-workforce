@@ -80,6 +80,13 @@ export const OUTBOX_DRAIN_INTERVAL_MS = 30_000;
 /** One unwritable row must never soak up every drain, so the back-off is capped here. */
 export const OUTBOX_MAX_BACKOFF_MS = 60 * 60 * 1000;
 
+/**
+ * How long a drain holds a row it has claimed. Longer than the probe and the write together
+ * (`OUTBOX_RETRY_TIMEOUT_MS` each), so no second process picks the row up mid-write; short enough
+ * that a process which dies holding it leaves the row due again within minutes.
+ */
+export const OUTBOX_CLAIM_MS = 2 * 60 * 1000;
+
 export type OutboxQueue<TPayload> = {
   /** The queue table: payload jsonb, attempts, last_error, next_attempt_at, created_at. */
   table: string;
@@ -225,7 +232,7 @@ export async function drainOutbox<TPayload>(
   only?: (payload: TPayload) => boolean,
 ): Promise<{ drained: number; deferred: number }> {
   const supabase = getSupabaseAdmin({ requestTimeoutMs: OUTBOX_RETRY_TIMEOUT_MS });
-  let select = supabase.from(queue.table).select("id, payload, attempts");
+  let select = supabase.from(queue.table).select("id, payload, attempts, next_attempt_at");
   if (!only) select = select.lte("next_attempt_at", new Date().toISOString());
   const { data, error } = await select.order("created_at", { ascending: true }).limit(limit);
 
@@ -234,7 +241,7 @@ export async function drainOutbox<TPayload>(
   let drained = 0;
   let deferred = 0;
 
-  for (const row of data as { id: string; payload: unknown; attempts: number }[]) {
+  for (const row of data as { id: string; payload: unknown; attempts: number; next_attempt_at: string }[]) {
     const payload = queue.read(row.payload);
     if (payload && only && !only(payload)) continue;
     if (!payload) {
@@ -246,6 +253,19 @@ export async function drainOutbox<TPayload>(
       });
       continue;
     }
+
+    // THE ROW IS CLAIMED BEFORE IT IS WRITTEN. The web and the worker process drain the same table,
+    // and both used to read a due row, both probe "not landed" and both write it. Only the process
+    // whose update still finds the row as it was read goes on; a row somebody else claimed, or a
+    // claim that could not be made, is left for the next drain. The claim only pushes the row out
+    // (OUTBOX_CLAIM_MS): the write that lands deletes it, the one that fails sets its real back-off.
+    const { data: claimed, error: claimError } = await supabase
+      .from(queue.table)
+      .update({ next_attempt_at: new Date(Date.now() + OUTBOX_CLAIM_MS).toISOString() })
+      .eq("id", row.id)
+      .eq("next_attempt_at", row.next_attempt_at)
+      .select("id");
+    if (claimError || !Array.isArray(claimed) || claimed.length === 0) continue;
 
     let landed = false;
     let failure: unknown = null;

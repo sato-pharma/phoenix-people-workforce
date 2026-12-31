@@ -31,6 +31,12 @@ import { scanNotificationSendSites, scanUnkeyedSendFiles, type NotificationSendS
  */
 const ACKNOWLEDGED: ReadonlyArray<{ file: string; text: string } & ({ forwards: true } | { values: readonly string[] })> = [
   { file: "src/lib/automated-payroll/notify.ts", text: "input.eventType", forwards: true },
+  // Clinical Trials: one loop sends both kinds of notice trialNoticesFor writes.
+  { file: "src/lib/clinical-trials/notify.ts", text: "notice.eventType", values: ["trial_news", "confirm_names"] },
+  // Market Watch: one loop sends the five kinds of notice marketNoticesFor writes.
+  { file: "src/lib/market-watch/notify.ts", text: "notice.eventType", values: ["our_product", "competitor_product", "price_change", "new_competitor", "weekly_news"] },
+  // Training courses: one sender for the four notices of the first month's training (TrainingEventType).
+  { file: "src/lib/training-courses/notices.ts", text: "notice.eventType", values: ["video_completed", "quiz_result", "reminder", "month_over"] },
   // Rep Development: one sender for the save events (repDevelopmentEventTypes), the weekly list and the
   // morning reminder of the owed Field Coaching Reports.
   {
@@ -55,6 +61,8 @@ const ACKNOWLEDGED: ReadonlyArray<{ file: string; text: string } & ({ forwards: 
   { file: "src/lib/marketing-requests/service.ts", text: "params.eventType", forwards: true },
   // The daily SLA pass: mostUrgentMarketingSla picks one of the two reminders.
   { file: "src/lib/marketing-requests/service.ts", text: "eventType", values: ["due_date_reminder", "overdue_reminder"] },
+  // A blocked fake location: HR's copy and a manager's copy leave through one closure.
+  { file: "src/lib/phoenix-crm/server/fake-location.ts", text: "eventType", values: ["fake_location_refused", "suspicious_visit"] },
   { file: "src/lib/phoenix-crm/server/notifications.ts", text: "delivery.eventType", forwards: true },
   { file: "src/lib/vacation/service.ts", text: "input.type", forwards: true },
   { file: "src/lib/weekly-planning/service.ts", text: "input.eventType", forwards: true },

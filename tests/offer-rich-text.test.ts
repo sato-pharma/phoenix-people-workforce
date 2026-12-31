@@ -37,15 +37,15 @@ export function runOfferRichTextTests() {
   ]);
 
   const SAMPLE: OfferFields = {
-    candidateEmail: "samaa.shalaby@example.com",
-    candidateName: "SAMAA SHALABY",
+    candidateEmail: "sanaa.shokeir@example.com",
+    candidateName: "SANAA SHOKEIR",
     contractTerm: "One year, renewable",
     costOfLiving: 3500,
     dateOfIssue: "27 August 2026",
     reference: "SP-HR-DSM-2026-019",
     reportsTo: "National Sales Manager",
     roleSummary: "",
-    salutationName: "Dr SAMAA SHALABY",
+    salutationName: "Dr SANAA SHOKEIR",
     startDate: "1 September 2026",
     territory: "Delta (3)",
     title: "District Sales Manager",
@@ -72,7 +72,7 @@ export function runOfferRichTextTests() {
 
   {
     // `class` is load-bearing, and it is the first thing a generic HTML sanitiser removes.
-    const stored = offerEditorToStoredHtml('<p class="lead">Dear Samaa,</p>');
+    const stored = offerEditorToStoredHtml('<p class="lead">Dear Sanaa,</p>');
     assert.ok(stored.includes('class="lead"'), "the greeting's own class must survive the round trip");
   }
 
@@ -175,7 +175,7 @@ export function runOfferRichTextTests() {
   {
     assert.equal(offerProseIsEmpty("<p><br></p>"), true, "what a browser leaves after Select-All + Delete is empty");
     assert.equal(offerProseIsEmpty("<p>&nbsp;</p>"), true, "a non-breaking space alone is empty");
-    assert.equal(offerProseIsEmpty("<p>Dear Samaa,</p>"), false, "real writing is not empty");
+    assert.equal(offerProseIsEmpty("<p>Dear Sanaa,</p>"), false, "real writing is not empty");
   }
 
   // ── THE AGREEMENT: everything the canvas can store must survive BOTH renderers ───────────────
@@ -193,7 +193,7 @@ export function runOfferRichTextTests() {
     const email = renderOfferEmail({ blocks: [block] }, SAMPLE);
 
     // Every word reaches both, and the greeting is filled in rather than printed as a token.
-    for (const words of ["Dr SAMAA SHALABY", "First benefit", "Second benefit", "Step one", "Step two", "Second line"]) {
+    for (const words of ["Dr SANAA SHOKEIR", "First benefit", "Second benefit", "Step one", "Step two", "Second line"]) {
       assert.ok(pdf.includes(words), `the PDF lost "${words}"`);
       assert.ok(email.html.includes(words), `the email lost "${words}"`);
       assert.ok(email.text.includes(words), `the plain-text alternative lost "${words}"`);
@@ -270,11 +270,11 @@ export function runOfferRichTextTests() {
     // Everything above still renders in both places.
     const block: OfferBlock = { id: "real", props: { html: bold }, type: "text" };
     assert.ok(
-      renderOfferBlock(block, buildOfferTokens(SAMPLE), {}).includes("Dr SAMAA SHALABY"),
+      renderOfferBlock(block, buildOfferTokens(SAMPLE), {}).includes("Dr SANAA SHOKEIR"),
       "the PDF must fill the greeting from the real browser's markup",
     );
     assert.ok(
-      renderOfferEmail({ blocks: [block] }, SAMPLE).html.includes("Dr SAMAA SHALABY"),
+      renderOfferEmail({ blocks: [block] }, SAMPLE).html.includes("Dr SANAA SHOKEIR"),
       "the email must fill the greeting from the real browser's markup",
     );
   }

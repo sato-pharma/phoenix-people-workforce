@@ -19,7 +19,7 @@ import type { MonthlySalaryRun } from "../src/lib/automated-payroll/types.ts";
  * Verified in production 2026-08-03 (project ozucdzovmcqvepbozvqf, run
  * 2f1660e5-a6d8-4ccb-9492-0d589f252b43): the p2_expenses step was confirmed 2026-08-01 15:18 UTC;
  * HR then partially approved and rejected trips on 2026-08-02 20:59 UTC. Seven of fifteen
- * employees were left carrying the 1 Aug figure — Ahmed Nashaat at 2,719 against an approved
+ * employees were left carrying the 1 Aug figure — B-175 at 2,719 against an approved
  * 1,849, which is above even his own 2,174 claim because two trips he rejected were still being
  * counted. The figures below are those real rows.
  *
@@ -64,9 +64,9 @@ function run(overrides: Partial<MonthlySalaryRun> = {}): MonthlySalaryRun {
 
 export function runAutomatedPayrollExpenseResyncTests() {
   // ---- the real 2 Aug review that payroll never saw -------------------------
-  // Yehya Kamal (B-23): four trips partially approved, 3,521 claimed -> 2,667 approved.
-  // Ahmed Nashaat (B-175): one partial approval AND two rejections.
-  // Salim Gomaa (B-76): submitted in the same save, decided on earlier, untouched.
+  // B-23: four trips partially approved, 3,521 claimed -> 2,667 approved.
+  // B-175: one partial approval AND two rejections.
+  // B-76: submitted in the same save, decided on earlier, untouched.
   const before: ExpenseDecisionSnapshot[] = [
     snapshot({ tripId: "TRP-00284", hrId: "B-23", total: 505 }),
     snapshot({ tripId: "TRP-00349", hrId: "B-23", total: 790 }),
@@ -89,11 +89,11 @@ export function runAutomatedPayrollExpenseResyncTests() {
   assert.deepEqual(
     [...changed.hrIds].sort(),
     ["B-175", "B-23"],
-    "a partial approval and a rejection must both mark their employee for resync: without this the confirmed Expenses step keeps paying the figure it was confirmed with (Yehya Kamal 3,521 instead of 2,667)",
+    "a partial approval and a rejection must both mark their employee for resync: without this the confirmed Expenses step keeps paying the figure it was confirmed with (Youns Khalil 3,521 instead of 2,667)",
   );
   assert.ok(
     !changed.hrIds.includes("B-76"),
-    "an untouched trip submitted in the same save must NOT trigger a resync — the approvals screen posts the whole report every time, and clearing Salim Gomaa's frozen figure would silently discard a hand-typed wizard amount",
+    "an untouched trip submitted in the same save must NOT trigger a resync — the approvals screen posts the whole report every time, and clearing Sadek Gamal's frozen figure would silently discard a hand-typed wizard amount",
   );
   assert.deepEqual(
     changed.periods,
@@ -109,7 +109,7 @@ export function runAutomatedPayrollExpenseResyncTests() {
   assert.deepEqual(
     rejectionOnly.hrIds,
     ["B-175"],
-    "a rejection leaves total and approved_amount untouched — comparing amounts alone would miss it, which is exactly how 545 EGP of rejected trips stayed in Ahmed Nashaat's frozen 2,719",
+    "a rejection leaves total and approved_amount untouched — comparing amounts alone would miss it, which is exactly how 545 EGP of rejected trips stayed in Abdelnaser Nesma's frozen 2,719",
   );
 
   // ---- a deleted row must resync: rejecting a request drops its expense row --
@@ -131,7 +131,7 @@ export function runAutomatedPayrollExpenseResyncTests() {
   assert.deepEqual(
     added.hrIds,
     ["B-74"],
-    "a trip approved after the step was confirmed must reach payroll too — Ahmed Abdallah was 505 SHORT, so this bug underpaid as well as overpaid",
+    "a trip approved after the step was confirmed must reach payroll too — Abdelnaser Abdallah was 505 SHORT, so this bug underpaid as well as overpaid",
   );
 
   // ---- a genuinely unchanged save must do nothing ---------------------------

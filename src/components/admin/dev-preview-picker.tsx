@@ -257,7 +257,7 @@ export function DevPreviewPicker({
               </option>
             ))}
           </SearchableSelect>
-          {isLoading ? <p className="mt-1 text-xs text-slate-400">Loading {role} candidates…</p> : null}
+          {isLoading ? <p className="mt-1 text-xs text-slate-500">Loading {role} candidates…</p> : null}
         </div>
 
         <form

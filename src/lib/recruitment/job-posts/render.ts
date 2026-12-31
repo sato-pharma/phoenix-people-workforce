@@ -22,8 +22,9 @@ import { withChromiumPage, type ChromiumPage } from "@/lib/pdf/chromium";
 import {
   JOB_POST_HEIGHT,
   JOB_POST_WIDTH,
+  JOB_POST_ASSET_FILES,
+  jobPostBundleContents,
   jobPostFileStem,
-  jobPostForArea,
   renderJobPostHtml,
   type JobPostAssets,
   type JobPostContent,
@@ -40,16 +41,11 @@ function publicDataUri(relativePath: string, mime: string): string {
   return uri;
 }
 
-/** The two Montserrat faces, the mark in both variants and the Arabic wordmark, the same files the builder previews with. */
+/** Every typeface, mark and drawing the designs use — the same files the builder previews with. */
 export function jobPostServerAssets(): JobPostAssets {
-  return {
-    fontBold: publicDataUri("fonts/montserrat-bold.ttf", "font/ttf"),
-    fontRegular: publicDataUri("fonts/montserrat-regular.ttf", "font/ttf"),
-    logo: publicDataUri("brand/sato-pharma-logo-on-light.png", "image/png"),
-    logoOnDark: publicDataUri("brand/sato-pharma-logo-on-navy-reverse.svg", "image/svg+xml"),
-    logoOnBlue: publicDataUri("brand/sato-pharma-logo-on-blue.svg", "image/svg+xml"),
-    arabic: publicDataUri("brand/sato-pharma-arabic-on-light.png", "image/png"),
-  };
+  return Object.fromEntries(
+    Object.entries(JOB_POST_ASSET_FILES).map(([key, file]) => [key, publicDataUri(file.path, file.mime)]),
+  ) as JobPostAssets;
 }
 
 /**
@@ -68,7 +64,10 @@ export class JobPostTooLongError extends Error {
 
 async function load(page: ChromiumPage, html: string, where?: string): Promise<void> {
   await page.setViewport({ width: JOB_POST_WIDTH, height: JOB_POST_HEIGHT, deviceScaleFactor: 2 });
-  await page.setContent(html, { waitUntil: "networkidle0" });
+  // 🔴 "load", never "networkidle0": everything is inlined, so there is no network to go quiet, and on the
+  // SECOND picture of one page Chromium never reports idle — Download all with several areas timed out
+  // (22 Dec 2026). Images are in by "load"; the typefaces are awaited by the layout pass below.
+  await page.setContent(html, { waitUntil: "load" });
   const report = (await page.evaluate("window.__jobPostFit")) as { titles?: unknown; limited?: unknown } | null;
   if (!report || typeof report.titles !== "number" || report.titles < 1) {
     throw new Error("The job post's layout pass did not run, so its title was never fitted.");
@@ -117,12 +116,15 @@ export async function renderJobPostPdf(content: JobPostContent, template: JobPos
 export async function renderJobPostBundle(content: JobPostContent, template: JobPostTemplateKey): Promise<Uint8Array> {
   const assets = jobPostServerAssets();
   const stem = jobPostFileStem(content);
-  const variants: Array<{ name: string; where: string | undefined; content: JobPostContent }> = [
-    { name: content.areas.length > 1 ? `${stem}-all-areas` : stem, where: content.areas.length > 1 ? "the all-areas post" : undefined, content },
-    ...(content.areas.length > 1
-      ? content.areas.map((area) => ({ name: jobPostFileStem(content, area), where: `the ${area} post`, content: jobPostForArea(content, area) }))
-      : []),
-  ];
+  const many = content.areas.length > 1;
+  const variants = jobPostBundleContents(content).map((one, index) => {
+    const area = index ? content.areas[index - 1]! : null;
+    return {
+      content: one,
+      name: area ? jobPostFileStem(content, area) : many ? `${stem}-all-areas` : stem,
+      where: area ? `the ${area} post` : many ? "the all-areas post" : undefined,
+    };
+  });
 
   const rendered = await withChromiumPage(async (page) => {
     const out: Array<{ name: string; png: Uint8Array; pdf: Uint8Array }> = [];

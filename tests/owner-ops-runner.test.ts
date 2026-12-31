@@ -40,11 +40,12 @@ function dryRunIsTheDefault() {
   const crm = ["load-crm-list", "--seat", "SEAT-PED-REP-D12", "--body", "body.json"];
   const customers = ["merge-customers", "--survivor", PHARMACY, "--retired", OTHER, "--reason", "same doctor saved twice"];
   const unlink = ["remove-customer-pharmacy", "--customer", OTHER, "--pharmacy", PHARMACY, "--reason", "second copy of the same pharmacy"];
+  const rename = ["rename-marketing-customer", "--customer", OTHER, "--name", "الهيئة العامة"];
   const seat = ["seat-in-building", "--seat", "SEAT-PED-REP-D12", "--building", PHARMACY, "--customers", `${OTHER},${PHARMACY}`, "--reason", "his timetable names them"];
   const bind = ["bind-tablet-agent", "--install", OTHER, "--tablet", "PHX-TAB-0008"];
   const revoke = ["revoke-tablet-agent", "--install", OTHER, "--reason", "the tablet was factory reset"];
 
-  for (const argv of [link, merge, pin, crm, seat, customers, unlink, bind, revoke]) {
+  for (const argv of [link, merge, pin, crm, seat, customers, unlink, rename, bind, revoke]) {
     assert.equal(plan(argv).apply, false, `${argv[0]} with no --apply is a DRY RUN`);
     assert.equal(plan([...argv, "--apply"]).apply, true, `${argv[0]} --apply writes`);
     assert.equal(plan([argv[0]!, "--apply", ...argv.slice(1)]).apply, true, "--apply counts wherever it stands");
@@ -90,6 +91,11 @@ function dryRunIsTheDefault() {
   refused(["remove-customer-pharmacy", "--pharmacy", PHARMACY, "--reason", "second copy of the same pharmacy"], "a removal that names no customer");
   refused(["remove-customer-pharmacy", "--customer", "not-a-uuid", "--pharmacy", PHARMACY, "--reason", "second copy of the same pharmacy"], "a customer id that is not a uuid");
   refused(["remove-customer-pharmacy", "--customers", OTHER, "--pharmacy", PHARMACY, "--reason", "second copy of the same pharmacy"], "--customers belongs to the seating, never to a removal");
+  const renamePlan = plan(rename);
+  assert.deepEqual(renamePlan.job === "rename-marketing-customer" && [renamePlan.customerId, renamePlan.name], [OTHER, "الهيئة العامة"], "one customer and its whole new name");
+  refused(["rename-marketing-customer", "--customer", OTHER], "a rename with no name");
+  refused(["rename-marketing-customer", "--customer", OTHER, "--name", "ab"], "a name under 3 characters");
+  refused(["rename-marketing-customer", "--customer", "not-a-uuid", "--name", "الهيئة العامة"], "a customer id that is not a uuid");
   const seatPlan = plan(seat);
   assert.deepEqual(seatPlan.job === "seat-in-building" && seatPlan.customerIds, [OTHER, PHARMACY], "the customers are read from one comma-separated list, in order");
   refused(["seat-in-building", "--seat", "SEAT-PED-REP-D12", "--building", PHARMACY, "--customers", `${OTHER},${OTHER}`, "--reason", "his timetable names them"], "a customer named twice");
@@ -148,10 +154,10 @@ function dryRunIsTheDefault() {
   refused(["sync-insurance-master", "--employee", "B-10"], "and it is never aimed at one person");
   assert.deepEqual(plan(["end-insurance-cover", "--employee", "PD-0042, OF-0005,PD-0042"]), { apply: false, hrIds: ["PD-0042", "OF-0005"], job: "end-insurance-cover" }, "ending cover names the people, each once, and is a dry run until --apply");
   refused(["end-insurance-cover"], "ending cover is never aimed at everyone");
-  refused(["end-insurance-cover", "--employee", "Aya Tarek"], "an HR id, never a name");
+  refused(["end-insurance-cover", "--employee", "Amir Tawfik"], "an HR id, never a name");
   assert.deepEqual(plan(["reinstate-insurance-cover", "--employee", "B-76,OF-0005, B-76"]), { apply: false, hrIds: ["B-76", "OF-0005"], job: "reinstate-insurance-cover" }, "putting cover back names the people, each once, and is a dry run until --apply");
   refused(["reinstate-insurance-cover"], "putting cover back is never aimed at everyone");
-  refused(["reinstate-insurance-cover", "--employee", "Salim Gomaa"], "an HR id, never a name");
+  refused(["reinstate-insurance-cover", "--employee", "Sadek Gamal"], "an HR id, never a name");
   const why = "Rejected: the same train ticket was uploaded three times.";
   assert.deepEqual(plan(["reject-expense", "--claim", "399", "--reason", why]), { apply: false, job: "reject-expense", reason: why, requestId: 399 }, "rejecting a claim names one claim and the reason she reads, and is a dry run until --apply");
   assert.equal((plan(["reject-expense", "--claim", "399", "--reason", why, "--apply"]) as { apply: boolean }).apply, true);
@@ -311,6 +317,13 @@ function theRunnerFencesBeforeItLoadsTheApp() {
   assert.ok(unlinkJob.length > 0, "the remove-customer-pharmacy job is found");
   assert.match(unlinkJob, /removePharmacyFromMarketingCustomer\(owner, plan\.customerId, \{/, "handed to the page's own function, as the owner");
   assert.doesNotMatch(unlinkJob, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  // rename-marketing-customer goes through the same page's name edit, which writes the speciality and the phone in
+  // the same press: the two on file are sent back, or a rename would empty them.
+  const renameJob = source.slice(source.indexOf("async function runRenameMarketingCustomer("), source.indexOf("async function readVenueCodes("));
+  assert.ok(renameJob.length > 0, "the rename-marketing-customer job is found");
+  assert.match(renameJob, /updateMarketingCustomerDetails\(owner, plan\.customerId, \{/, "handed to the page's own function, as the owner");
+  assert.match(renameJob, /mobileNumber: before\.contact\?\.mobile_number/, "the phone on file is kept");
+  assert.match(renameJob, /speciality: before\.contact\?\.specialty/, "the speciality on file is kept");
 }
 
 // The joiner's papers (owner, 30 Nov 2026): one employee, a body file, a dry run until --apply; and the
@@ -320,7 +333,7 @@ function theHiringJobsAreNarrow() {
     assert.deepEqual(plan([job, "--employee", "pd-0043", "--body", "b.json"]), { apply: false, bodyPath: "b.json", hrId: "PD-0043", job }, `${job} names one employee and is a dry run until --apply`);
     refused([job, "--body", "b.json"], "never aimed at nobody");
     refused([job, "--employee", "PD-0043,PD-0042", "--body", "b.json"], "one employee per run");
-    refused([job, "--employee", "Yara Youssef", "--body", "b.json"], "an HR id, never a name");
+    refused([job, "--employee", "Yasmeen Yacob", "--body", "b.json"], "an HR id, never a name");
     refused([job, "--employee", "PD-0043"], "the body says what is filed or saved");
   }
   const ok = parseHiringFactsBody({ facts: { socialInsuranceNumber: " 90000001 " }, master: { kaabElamaalIssueDate: "2026-06-29" }, profile: { nationality: "مصرية", addressBuilding: "" } });
@@ -376,6 +389,17 @@ function theDeskDecisionJobsArePlaceChecksOwnPresses() {
   assert.match(review, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the route's own gate");
   assert.match(review, /decideValidationReview\(viewer, \{ reviewId: plan\.reviewId, decision: "approve" \}\)/, "Place checks' own Approve, with no note");
   assert.match(review, /before\.review\.status !== "pending"/, "a rejected review is the take-back's, never this job's");
+  // "Send back the 7" (owner, 24 Dec 2026): Place checks' own Reject, with one of its fixed reasons.
+  assert.deepEqual(plan(["reject-crm-validation", "--review", PHARMACY.toUpperCase(), "--reason", "schedule_other_name"]), { apply: false, job: "reject-crm-validation", reason: "schedule_other_name", reviewId: PHARMACY }, "one review and its reason, a dry run until --apply");
+  refused(["reject-crm-validation", "--review", PHARMACY], "a send-back always says what is wrong with the photo");
+  refused(["reject-crm-validation", "--reason", "schedule_other_name"], "the review is named");
+  refused(["reject-crm-validation", "--review", PHARMACY, "--reason", "not on the board"], "the reason is a key, never free words the rep would not get");
+  const sendBack = jobOf("runRejectCrmValidation");
+  assert.match(sendBack, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the route's own gate");
+  assert.match(sendBack, /decideValidationReview\(viewer, \{ reviewId: plan\.reviewId, decision: "reject", refusalReason: reason \}\)/, "Place checks' own Reject, with no note");
+  assert.ok(sendBack.indexOf('before.review.status !== "pending"') > 0 && sendBack.indexOf('before.review.status !== "pending"') < sendBack.indexOf("await decideValidationReview("), "🔴 asked first: the service would also reject a review he had approved");
+  assert.doesNotMatch(sendBack, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.ok(source.includes('plan.job === "reject-crm-validation") outcome = await'), "it is dispatched");
   const building = jobOf("runApproveCrmBuilding");
   assert.match(building, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the route's own gate");
   assert.match(building, /decideSharedPlace\(viewer, \{ sharedPlaceId: plan\.buildingId, decision: "approve" \}\)/, "the building's own Approve");
@@ -408,7 +432,7 @@ function theDeskDecisionJobsArePlaceChecksOwnPresses() {
   }
   for (const name of ["add-camera-boards", "confirm-seated", "close-camera-items"]) assert.ok(source.includes(`plan.job === "${name}") outcome = await`), `${name} is dispatched`);
 
-  // An off-plan visit approved as the Administrator (owner, 21 Dec 2026: "approve the 4 Mohamed Hamed visits"):
+  // An off-plan visit approved as the Administrator (owner, 21 Dec 2026: "approve the 4 Mohamed Hamdy visits"):
   // the Team tab's own Approve, one step per run, with the version the visit holds now.
   assert.deepEqual(plan(["approve-offplan-visit", "--visit", PHARMACY.toUpperCase()]), { apply: false, job: "approve-offplan-visit", visitId: PHARMACY }, "one visit, a dry run until --apply");
   refused(["approve-offplan-visit"], "the visit is named");
@@ -422,7 +446,7 @@ function theDeskDecisionJobsArePlaceChecksOwnPresses() {
   assert.ok(source.includes('plan.job === "approve-offplan-visit") outcome = await'), "approve-offplan-visit is dispatched");
 }
 
-// A validated place moved to a map point (owner, 17 Dec 2026: Ahmed Farag's Dr Ismail El-Wakil, pinned in Basyoun
+// A validated place moved to a map point (owner, 17 Dec 2026: AI-0020's Dr Ismail El-Galil, pinned in Basyoun
 // while his clinic is in El-Delgamoun): the place-move screen's own movePlace, on --apply alone.
 function theMovePlaceJobIsTheScreensOwnMove() {
   const base = ["move-crm-place", "--customer", PHARMACY, "--lat", "30.8087711", "--lng", "30.8313789", "--reason", "the rep sent the clinic's real pin"];
@@ -442,7 +466,7 @@ function theMovePlaceJobIsTheScreensOwnMove() {
   assert.ok(source.includes('plan.job === "move-crm-place") outcome = await'), "it is dispatched");
 }
 
-// A pharmacy linked to a PM doctor taken off (owner, 17 Dec 2026: Rania Alaa's five Desouk pharmacies, typed by hand as
+// A pharmacy linked to a PM doctor taken off (owner, 17 Dec 2026: CN-0016's five Desouk pharmacies, typed by hand as
 // "direct order" the day before the picker offered the distributors' shops): the potential section's own Super Admin
 // remove, on --apply alone, and the proof is the doctor's picker opened as the rep who linked it.
 function theRemoveCrmPharmacyJobIsTheSectionsOwnRemove() {
@@ -511,7 +535,7 @@ function theFilmJobsUseTheConnectorsOwnTools() {
   for (const [name, run] of [["make-film", "runMakeFilm"], ["film-file", "runFilmFile"]]) assert.ok(source.includes(`plan.job === "${name}") outcome = await ${run}(plan, owner.access)`), `${name} is dispatched`);
 }
 
-// "Same customer" on the other-line card (owner, 5 Dec 2026: "Approve the 3", Ibrahim Hawas's Pedia doctors in
+// "Same customer" on the other-line card (owner, 5 Dec 2026: "Approve the 3", PD-0038's Pedia doctors in
 // Port Said - Domiat): the card's own answerLineLookalike, one pair a run — the runner writes no row itself.
 function theSameCustomerJobIsTheCardsOwnAnswer() {
   const other = "11111111-2222-4333-8444-555555555555";
@@ -530,7 +554,7 @@ function theSameCustomerJobIsTheCardsOwnAnswer() {
   assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
 }
 
-// "Approve" on a held full name (owner, 8 Dec 2026: "approve the full name" on Nada Abdullah's list): the
+// "Approve" on a held full name (owner, 8 Dec 2026: "approve the full name" on B-91's list): the
 // screen's own decideHeldFullName, the name exactly as held — the runner never sends a spelling of its own, never
 // refuses a name and writes no row itself.
 function theFullNameJobApprovesTheHeldNameAsItStands() {
@@ -573,10 +597,10 @@ function theFullNameRefusalKeepsTheDoctorsNameAsItStands() {
 // own editCustomerName, the name read through the edit's own rule first, the same-name guard left on, and never on
 // a customer whose full name is still held — the runner writes no row itself.
 function theRenameJobIsTheSuperAdminsOwnNameEdit() {
-  assert.deepEqual(plan(["rename-crm-customer", "--customer", PHARMACY.toUpperCase(), "--name", " برتا إدوارد "]), { apply: false, customerId: PHARMACY, job: "rename-crm-customer", name: "برتا إدوارد" }, "one customer and his whole new name, a dry run until --apply");
-  refused(["rename-crm-customer", "--name", "برتا إدوارد"], "the customer is named");
+  assert.deepEqual(plan(["rename-crm-customer", "--customer", PHARMACY.toUpperCase(), "--name", " ريتا إدوارد "]), { apply: false, customerId: PHARMACY, job: "rename-crm-customer", name: "ريتا إدوارد" }, "one customer and his whole new name, a dry run until --apply");
+  refused(["rename-crm-customer", "--name", "ريتا إدوارد"], "the customer is named");
   refused(["rename-crm-customer", "--customer", PHARMACY], "the new name is given");
-  refused(["rename-crm-customer", "--customer", "682b71cc", "--name", "برتا إدوارد"], "a customer id is a whole uuid");
+  refused(["rename-crm-customer", "--customer", "682b71cc", "--name", "ريتا إدوارد"], "a customer id is a whole uuid");
   refused(["rename-crm-customer", "--customer", PHARMACY, "--name", "ab"], "a name is a whole name");
   const source = stripComments(readFileSync(RUNNER, "utf8"));
   const jobAt = source.indexOf("async function runRenameCrmCustomer(");
@@ -591,16 +615,16 @@ function theRenameJobIsTheSuperAdminsOwnNameEdit() {
   assert.match(job, /if \(plan\.apply\) \{\s+const renamed = await editCustomerName/, "and a dry run never sends the edit");
 }
 
-// A rep's paper sheet (owner, 30 Nov 2026: Ghoneim Mohamed's visits of 14, 15 and 17 Nov): one territory,
+// A rep's paper sheet (owner, 30 Nov 2026: PD-0035's visits of 14, 15 and 17 Nov): one territory,
 // a body file, a dry run until --apply. 🔴 "planned" is the owner's answer and is never defaulted; the job
 // goes through the Super Admin's own "Enter a missed record" door and never writes a visit by hand.
 function theMissedVisitsJobIsTheOwnersPanel() {
   assert.deepEqual(plan(["enter-missed-visits", "--seat", "SEAT-PED-REP-AB1", "--body", "v.json"]), { apply: false, bodyPath: "v.json", job: "enter-missed-visits", seatId: "SEAT-PED-REP-AB1" }, "one territory, a dry run until --apply");
   refused(["enter-missed-visits", "--seat", "PD-0035", "--body", "v.json"], "an HR id is not a territory seat id");
   refused(["enter-missed-visits", "--seat", "SEAT-PED-REP-AB1"], "the body names the visits");
-  const ok = parseMissedVisitsBody({ visits: [{ date: "2026-11-14", customerId: PHARMACY.toUpperCase(), planned: true, sheetName: " علي غازي " }] });
+  const ok = parseMissedVisitsBody({ visits: [{ date: "2026-11-14", customerId: PHARMACY.toUpperCase(), planned: true, sheetName: " علي راضي " }] });
   assert.equal(ok.ok, true);
-  assert.deepEqual((ok as Extract<typeof ok, { ok: true }>).visits, [{ comment: null, customerId: PHARMACY, date: "2026-11-14", planned: true, reason: null, sheetName: "علي غازي", time: null }], "the id is read in lower case and the sheet's name is kept beside it");
+  assert.deepEqual((ok as Extract<typeof ok, { ok: true }>).visits, [{ comment: null, customerId: PHARMACY, date: "2026-11-14", planned: true, reason: null, sheetName: "علي راضي", time: null }], "the id is read in lower case and the sheet's name is kept beside it");
   assert.equal(parseMissedVisitsBody({ visits: [{ date: "2026-11-14", customerId: PHARMACY }] }).ok, false, "planned is never guessed");
   assert.equal(parseMissedVisitsBody({ visits: [{ date: "2026-11-14", customerId: PHARMACY, planned: false, reason: "late" }] }).ok, false, "an unplanned visit carries a real reason");
   assert.equal(parseMissedVisitsBody({ visits: [{ date: "2026-11-14", customerId: PHARMACY, planned: false, reason: "the sheet says he went off plan" }] }).ok, true);
@@ -644,7 +668,7 @@ function theRequestVisitsJobListsAndEntersOnlyTheTicked() {
   refused(["enter-request-visits", "--request", PHARMACY, "--customers", `x:${DOCTOR}`], "only c: and m: prefixes");
   refused(["enter-request-visits", "--request", PHARMACY, "--customers", `${DOCTOR},${DOCTOR.toUpperCase()}`], "a customer once");
   refused(["enter-request-visits", "--request", "6c600f43"], "a request id is a whole uuid");
-  refused(["enter-request-visits", "--employee", "Yara Yusuf"], "an HR id, never a name");
+  refused(["enter-request-visits", "--employee", "Yasmeen Yusuf"], "an HR id, never a name");
   refused(["enter-request-visits", "--seat", "SEAT-PED-REP-AB1"], "the request names the person, never a seat");
 
   const source = stripComments(readFileSync(RUNNER, "utf8"));
@@ -663,7 +687,7 @@ function theRequestVisitsJobListsAndEntersOnlyTheTicked() {
   assert.match(source, /plan\.job === "enter-request-visits"\) outcome = await runEnterRequestVisits\(plan, owner\.access\)/, "dispatched");
 }
 
-// A Direct Orders venue's codes (owner, 6 Dec 2026: "exchange the EGD code with 1559824" on Dina Fadel's
+// A Direct Orders venue's codes (owner, 6 Dec 2026: "exchange the EGD code with 1559824" on B-12's
 // حمزة السيد اللبودي): the registry's own replaceDirectOrderPharmacyCodes, the WHOLE set, codes kept as
 // written. 🔴 The app deletes before it inserts, and one venue may hold a code — so a code another venue
 // holds is refused BEFORE the app is called, and "none" frees a code only on a switched-off copy.
@@ -705,7 +729,7 @@ function theRemovePushedDayJobIsTheAppsOwnRetire() {
   );
   assert.equal((plan(["remove-pushed-day", "--employee", "B-189", "--date", "2026-11-07", "--apply"]) as { apply: boolean }).apply, true);
   refused(["remove-pushed-day", "--date", "2026-11-07"], "a removal is never aimed at everyone");
-  refused(["remove-pushed-day", "--employee", "Ghada Mohamed", "--date", "2026-11-07"], "an HR id, never a name");
+  refused(["remove-pushed-day", "--employee", "Ghoneim Merna", "--date", "2026-11-07"], "an HR id, never a name");
   refused(["remove-pushed-day", "--employee", "B-189"], "the day is named");
   refused(["remove-pushed-day", "--employee", "B-189", "--date", "7 Nov 2026"], "the day as YYYY-MM-DD");
   refused(["remove-pushed-day", "--employee", "B-189", "--date", "2026-13-07"], "a month that does not exist");
@@ -743,7 +767,7 @@ function thePayrollDeductionJobIsTheGridsOwnSave() {
   const swapped = (flag: string, value: string) => flags.map((token, index) => (flags[index - 1] === flag ? value : token));
   refused(swapped("--month", "11-2026"), "the month as YYYY-MM");
   refused(swapped("--month", "2026-13"), "a month that does not exist");
-  refused(swapped("--employee", "Ghada Mohamed"), "an HR id, never a name");
+  refused(swapped("--employee", "Ghoneim Merna"), "an HR id, never a name");
   refused(swapped("--employee", "PD-0043,PD-0044"), "one person a run");
   refused(swapped("--amount", "1,750"), "a thousands comma would be read as 1");
   refused(swapped("--amount", "0"), "zero is no deduction");
@@ -777,7 +801,7 @@ function thePayrollDeductionJobIsTheGridsOwnSave() {
   assert.match(source, /plan\.job === "payroll-deduction"\) outcome = await runPayrollDeduction\(plan, owner\.access\)/, "dispatched");
 }
 
-// "Validate with my photo" from the runner (owner, 12 Dec 2026: "validate him for shahd mohamed" — a doctor whose
+// "Validate with my photo" from the runner (owner, 12 Dec 2026: "validate him for [PD-0026]" — a doctor whose
 // clinic has no readable sign): the screen's own armAdminPhotoValidation on a photo the territory's OWN rep took in
 // the app, then its own applyAdminPhotoValidation once her live reading is in. The watch validates nobody by
 // itself, the photo is never one the Super Admin took, and the runner writes no row itself.
@@ -908,7 +932,7 @@ async function thePartTimeJobWritesTheTwoContractColumns() {
   refused(["part-time", "--half", "pm"], "never aimed at nobody");
   refused(half("afternoon"), "only pm, am or full");
   refused(half("pm,am"), "one half");
-  refused(["part-time", "--hr-id", "Mohamed Gamal", "--half", "pm"], "an HR id, never a name");
+  refused(["part-time", "--hr-id", "Merna Goda", "--half", "pm"], "an HR id, never a name");
   refused(["part-time", "--hr-id", "CN-0017,AI-0020", "--half", "pm"], "one employee a run");
   refused([...flags, "--manager", "AA"], "a flag of another job is refused");
   refused(["change-manager", "--hr-id", "A-3", "--manager", "AA", "--half", "pm"], "and --half is no flag of another job");

@@ -13,6 +13,7 @@ import { Action } from "@/components/recruitment/workstation/workstation-look";
 import { getJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { phxFieldClassName, phxHintClassName, phxLabelClassName, phxSelectClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 import { codeOrWords, humanizeCode } from "@/lib/format/code-label";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 import { APPROVALS_API, Notice, Panel } from "./approvals-shared";
@@ -57,7 +58,7 @@ export function ApprovalsWordings() {
       setListings(Array.isArray(data.templates) ? (data.templates as Listing[]) : []);
       setLoadError(null);
     } catch (caught) {
-      setLoadError(caught instanceof Error ? caught.message : "WhatsApp did not return the wordings.");
+      setLoadError(readFailureMessage(caught, "WhatsApp did not return the wordings."));
     }
   }, []);
 
@@ -85,7 +86,7 @@ export function ApprovalsWordings() {
       setExamples({});
       await load();
     } catch (caught) {
-      setResult({ text: caught instanceof Error ? caught.message : "Meta did not take the wording.", tone: "warn" });
+      setResult({ text: saveFailureMessage(caught, "Meta did not take the wording."), tone: "warn" });
     } finally {
       setBusy(false);
     }

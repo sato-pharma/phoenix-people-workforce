@@ -20,6 +20,9 @@ import { countReadableCharacters, MIN_PDF_TEXT_LAYER_CHARS } from "@/lib/recruit
 import { hasPhoneLike, maskPhoneLike } from "@/lib/recruitment/cv-phone-redaction";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP, clampZoom, cvFitZoom } from "@/components/recruitment/cv-fit-zoom";
+import { LoadingLine } from "@/components/ui/loading-line";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /**
  * May the reader take a COPY of this document away?
@@ -845,7 +848,7 @@ export function CvDocumentView({
         });
         if (report) reportClientError(report);
         if (active) {
-          setError(caught instanceof Error ? caught.message : "This document couldn't be previewed.");
+          setError(readFailureMessage(caught, "This document couldn't be previewed."));
         }
       } finally {
         if (active) setLoading(false);
@@ -910,7 +913,7 @@ export function CvDocumentView({
       <span className="text-phx-xs font-bold uppercase tracking-wide text-slate-500">Read from this scanned CV</span>
       {scanLinkList.map((link) => (
         <a
-          className="inline-flex min-h-8 items-center gap-1.5 break-all text-sm font-semibold text-sky-700 underline-offset-2 hover:underline"
+          className="inline-flex min-h-8 items-center gap-1.5 [overflow-wrap:anywhere] text-sm font-semibold text-sky-700 underline-offset-2 hover:underline"
           href={link.href}
           key={link.href}
           rel="noopener noreferrer nofollow"
@@ -925,7 +928,7 @@ export function CvDocumentView({
 
   const documentBody = kind === "pdf" ? (
       <div className="min-h-full bg-slate-100 p-4">
-        {loading ? <p className="p-1 text-sm text-slate-500">Loading preview…</p> : null}
+        {loading ? <LoadingLine className="p-1 text-sm text-slate-500">Loading preview…</LoadingLine> : null}
         {failureNotice}
         {/* One <canvas> per page, painted by pdfjs-dist, each in a box with its selectable text
             layer over it — see the useEffect above for why this isn't an <iframe> on the browser's
@@ -935,7 +938,7 @@ export function CvDocumentView({
     ) : kind === "image" ? (
       // In "fit page" the box is the pane's own height, so the whole photograph shows at once.
       <div className={`${fit === "page" ? "h-full" : "min-h-full"} bg-slate-100 p-4`}>
-        {loading ? <p className="p-1 text-sm text-slate-500">Loading preview…</p> : null}
+        {loading ? <LoadingLine className="p-1 text-sm text-slate-500">Loading preview…</LoadingLine> : null}
         {failureNotice}
         {imageUrl ? (
           // Photographed CVs arrive over WhatsApp at phone-camera resolution and are unreadable
@@ -945,7 +948,7 @@ export function CvDocumentView({
       </div>
     ) : kind === "docx" ? (
       <div className="min-h-full bg-slate-100 p-4">
-        {loading ? <p className="p-1 text-sm text-slate-500">Loading preview…</p> : null}
+        {loading ? <LoadingLine className="p-1 text-sm text-slate-500">Loading preview…</LoadingLine> : null}
         {failureNotice}
         {docLines ? (
           // ── A WORD 97-2003 DOCUMENT, AS THE ONE THING THAT FORMAT CAN GIVE ──────────────────
@@ -970,7 +973,7 @@ export function CvDocumentView({
             }`}
             dir="auto"
           >
-            <p className="mb-6 border-b border-slate-200 pb-2 text-phx-xs font-bold uppercase tracking-wide text-slate-400">
+            <p className="mb-6 border-b border-slate-200 pb-2 text-phx-xs font-bold uppercase tracking-wide text-slate-500">
               Word 97–2003 document — shown as text, without its original layout
             </p>
             {docLines.map((line, index) =>
@@ -1148,7 +1151,7 @@ export function CvPreviewModal({
             </span>
             <div className="min-w-0">
               <p className="text-[10px] font-black uppercase tracking-[0.16em] text-orange-300">CV preview</p>
-              <p className="break-all text-sm font-semibold text-white">{fileName}</p>
+              <p className="[overflow-wrap:anywhere] text-sm font-semibold text-white"><BreakableCode value={fileName} /></p>
             </div>
           </div>
           <button

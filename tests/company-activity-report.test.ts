@@ -297,6 +297,30 @@ export function runCompanyActivityReportTests() {
   }));
   assert.equal(noConflictPresenceAlone.conflict, false, "presence with no leave signal at all is not a conflict");
 
+  // A half-day leave with the other half worked is the normal day, never a disagreement.
+  for (const dayPart of ["am_only", "pm_only"]) {
+    const halfDayLeaveWorked = reconcileCompanyActivityDay(dayInputs({
+      leave: leave({ dayPart }),
+      punches: { firstPunchMinutes: 480, lastPunchMinutes: 720, visiblePunchCount: 2 },
+    }));
+    assert.equal(halfDayLeaveWorked.conflict, false, `HEADLINE: an ${dayPart} leave beside a punch on the other half is not a conflict`);
+  }
+  const halfDayCrmLeaveStillConflicts = reconcileCompanyActivityDay(dayInputs({
+    crmDay: { isFieldVisitDay: false, isLeaveDay: true, visits: [] },
+    leave: leave({ dayPart: "am_only" }),
+    punches: { firstPunchMinutes: 480, lastPunchMinutes: 720, visiblePunchCount: 2 },
+  }));
+  assert.equal(halfDayCrmLeaveStillConflicts.conflict, true, "a CRM leave day beside a punch is still a conflict, whatever the request's day part");
+
+  // A day before the person's own hire date is its own day type — the mirror of after_exit — and
+  // never a working day with nothing recorded.
+  const beforeHire = reconcileCompanyActivityDay(dayInputs({ isBeforeHire: true }));
+  assert.equal(beforeHire.dayType, "before_hire", "HEADLINE: a day before the hire date is not a working day of theirs");
+  assert.equal(beforeHire.outcome, "before_hire");
+  assert.equal(beforeHire.conflict, false);
+  const hiredAlready = reconcileCompanyActivityDay(dayInputs({ isBeforeHire: false }));
+  assert.equal(hiredAlready.dayType, "working", "control: from the hire date on, the day is judged as a working day");
+
   // ── (6) Visit counting — total vs campaign-only, straight off the visits array ──
   const twoVisitsOneCampaign = reconcileCompanyActivityDay(dayInputs({
     crmDay: {
@@ -376,6 +400,14 @@ export function runCompanyActivityReportTests() {
   const byQuery = filterCompanyActivityEmployees(roster, { ...NO_COMPANY_ACTIVITY_REPORT_FILTERS, query: "cherine" });
   assert.deepEqual(byQuery.map((row) => row.hrId), ["A-3"], "search is case-insensitive against the display name");
 
+  // Someone hired after the range ends gets no row; hired on its last day, or with no hire date, stays.
+  const joiners = ["2026-10-31", "2026-11-01", null].map((hireDate, index) => ({ ...employee, hireDate, hrId: `J-${index}` }) as EmployeeDirectoryRow);
+  assert.deepEqual(
+    filterCompanyActivityEmployees(joiners, NO_COMPANY_ACTIVITY_REPORT_FILTERS, "2026-10-01", "2026-10-31").map((row) => row.hrId),
+    ["J-0", "J-2"],
+    "a report for October leaves out whoever joined in November",
+  );
+
   // ── (9) Filter chips / active-count / URL round-trip ──
   assert.equal(countActiveCompanyActivityFilters(NO_COMPANY_ACTIVITY_REPORT_FILTERS), 0);
   const busyFilters: CompanyActivityFilters = {
@@ -409,6 +441,11 @@ export function runCompanyActivityReportTests() {
 
   const malformed = resolveCompanyActivityReportRange({ endDate: "not-a-date", startDate: "2026-08-01" }, "2026-08-15");
   assert.equal(malformed.endDate, "2026-08-15", "an unparseable end date falls back to today rather than throwing");
+
+  const mistypedEndYear = resolveCompanyActivityReportRange({ endDate: "2206-08-15", startDate: "2026-08-01" }, "2026-08-15");
+  assert.deepEqual(mistypedEndYear, { endDate: "2026-08-15", startDate: "2026-08-01" }, "HEADLINE: an end after today is clamped to today, never scanned day by day to the year 2206");
+  const wholeRangeAhead = resolveCompanyActivityReportRange({ endDate: "2027-02-01", startDate: "2027-01-01" }, "2026-08-15");
+  assert.deepEqual(wholeRangeAhead, { endDate: "2026-08-15", startDate: "2026-08-15" }, "a range wholly in the future collapses to today");
 
   assert.equal(isIsoDateOnly("2026-02-31"), false, "shape-valid but calendar-invalid (Feb 31) must still be rejected");
   assert.equal(isIsoDateOnly("2026-13-01"), false, "month 13 must be rejected despite matching the YYYY-MM-DD shape");

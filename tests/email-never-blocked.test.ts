@@ -26,10 +26,10 @@ const ENV_NAMES = ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "BRE
 const WEBHOOK_SECRET = "test-only-brevo-webhook-secret";
 const ADDRESS = "someone@example.test";
 
-type Seen = { deliveryRows: number; blockWrites: number; otherHosts: string[] };
+type Seen = { deliveryRows: number; blockWrites: number; failDeliveryWrites: boolean; otherHosts: string[] };
 
 async function withStubs(run: (seen: Seen) => Promise<void>) {
-  const seen: Seen = { blockWrites: 0, deliveryRows: 0, otherHosts: [] };
+  const seen: Seen = { blockWrites: 0, deliveryRows: 0, failDeliveryWrites: false, otherHosts: [] };
   const env = process.env as Record<string, string | undefined>;
   const saved = Object.fromEntries(ENV_NAMES.map((name) => [name, env[name]]));
   const savedFetch = globalThis.fetch;
@@ -41,8 +41,13 @@ async function withStubs(run: (seen: Seen) => Promise<void>) {
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
     if (url.origin === SUPABASE_URL) {
-      if (url.pathname.endsWith("/email_delivery_events")) seen.deliveryRows += 1;
-      else if (url.pathname.endsWith("/email_suppressions")) seen.blockWrites += 1;
+      if (url.pathname.endsWith("/email_delivery_events")) {
+        // A write the database refuses, for case 3b: a plain 400, which is never read as a duplicate.
+        if (seen.failDeliveryWrites) {
+          return new Response(JSON.stringify({ code: "22P02", message: "the write was refused" }), { headers: { "content-type": "application/json" }, status: 400 });
+        }
+        seen.deliveryRows += 1;
+      } else if (url.pathname.endsWith("/email_suppressions")) seen.blockWrites += 1;
       else throw new Error(`unexpected table ${url.pathname}`);
       return new Response(null, { status: 201 });
     }
@@ -100,6 +105,32 @@ export async function runEmailNeverBlockedTests(): Promise<void> {
     assert.equal(response.status, 200, "Brevo is answered 200, so it does not retry or give up on the webhook");
     assert.deepEqual(await response.json(), { duplicates: 0, ok: true, recorded: 1 });
     assert.equal(seen.blockWrites, 0, "🔴 a spam report through the route blocks nobody");
+  });
+
+  // ── 3b. An event the database refuses: logged, and Brevo is STILL answered 200 ───────────────
+  // Brevo drops a webhook on any 5xx (.claude/rules/notifications.md), so one event that could not be
+  // written must never cost every later one. Until 23 Dec 2026 this answered 503.
+  await withStubs(async (seen) => {
+    seen.failDeliveryWrites = true;
+    const savedLog = console.log;
+    const savedError = console.error;
+    console.log = () => {};
+    console.error = () => {};
+    try {
+      const response = await brevoWebhookPost(
+        new Request("https://phoenix-hr.satopharma.com/api/webhooks/brevo", {
+          body: JSON.stringify({ email: ADDRESS, event: "delivered", "message-id": "<m-3@smtp-relay.mailin.fr>", ts_event: 1_800_000_000 }),
+          headers: { authorization: `Bearer ${WEBHOOK_SECRET}`, "content-type": "application/json" },
+          method: "POST",
+        }),
+      );
+      assert.equal(response.status, 200, "🔴 an event that could not be written is never answered 5xx");
+      assert.deepEqual(await response.json(), { duplicates: 0, ok: false, recorded: 0 }, "and the answer says it was not recorded");
+      assert.equal(seen.deliveryRows, 0);
+    } finally {
+      console.log = savedLog;
+      console.error = savedError;
+    }
   });
 
   // ── 4. The unsubscribe link of an older email: honest page, no block ─────────────────────────

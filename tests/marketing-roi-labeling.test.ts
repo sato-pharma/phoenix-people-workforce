@@ -13,6 +13,8 @@ import {
   forecastRoiStatusLabel,
   resolveRoiDataCoverage,
 } from "../src/lib/marketing-requests/roi-labels.ts";
+import { roiDashboardScopeLabel } from "../src/lib/sales-marketing-intelligence/scope-label.ts";
+import type { SalesMarketingDashboardFilters } from "../src/lib/sales-marketing-intelligence/types.ts";
 
 // Tri-state data coverage: window end/start vs the latest validated SoS period.
 function testDataCoverage() {
@@ -144,7 +146,50 @@ function testSurfaceSourceGuards() {
   assert.match(types, /dataCoverage: MarketingRoiDataCoverage/, "report row must carry dataCoverage");
 }
 
+/** The label under the ROI Dashboard title says what the figures cover, never "all" over a filtered page. */
+function testDashboardScopeLabel() {
+  const none: SalesMarketingDashboardFilters = {
+    attributionQualities: [],
+    customerSearch: "",
+    distributors: [],
+    fromMonth: "",
+    limit: 100,
+    lines: [],
+    products: [],
+    regions: [],
+    roiStatuses: [],
+    toMonth: "",
+  };
+  const label = (chosen: Partial<SalesMarketingDashboardFilters>) => roiDashboardScopeLabel({ ...none, ...chosen });
+
+  assert.equal(label({}), "All paid approved history");
+  assert.equal(label({ limit: 25 }), "All paid approved history", "the row limit changes no figure");
+  assert.equal(label({ fromMonth: "2026-11" }), "Paid approved since Nov 2026");
+  assert.equal(label({ toMonth: "2026-11" }), "Paid approved up to Nov 2026");
+  assert.equal(label({ fromMonth: "2026-09", toMonth: "2026-11" }), "Paid approved, Sept 2026 to Nov 2026");
+  assert.equal(label({ fromMonth: "2026-11", toMonth: "2026-11" }), "Paid approved, Nov 2026");
+  assert.equal(label({ fromMonth: "2026-11", lines: ["Pedia"] }), "Paid approved since Nov 2026, filtered");
+  const choices: Partial<SalesMarketingDashboardFilters>[] = [
+    { attributionQualities: ["x"] },
+    { customerSearch: "Dr" },
+    { distributors: ["x"] },
+    { lines: ["x"] },
+    { products: ["x"] },
+    { regions: ["x"] },
+    { roiStatuses: ["x"] },
+  ];
+  for (const chosen of choices) {
+    assert.equal(label(chosen), "Paid approved, filtered", `${Object.keys(chosen)[0]} narrows the figures`);
+  }
+
+  // "Raw rows returned" repeated the Paid Requests card on production and read 0 on the older function.
+  const page = readFileSync("src/components/sales-marketing-intelligence/sales-marketing-intelligence-dashboard-impl.tsx", "utf8");
+  assert.match(page, /<AdminInsightChip>\{roiDashboardScopeLabel\(filters\)\}<\/AdminInsightChip>/, "the label follows the filters");
+  assert.doesNotMatch(page, /raw rows/i, "a count of database rows is not a figure for this page");
+}
+
 export function runMarketingRoiLabelingTests() {
+  testDashboardScopeLabel();
   testDataCoverage();
   testForecastLabels();
   testActualLabels();

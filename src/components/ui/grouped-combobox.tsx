@@ -404,7 +404,7 @@ export function GroupedComboBox({
           leadingIcon
         )}
         {/* The picked names while the field is closed, as text that WRAPS. An input is one line, so at
-            375px "Hager Abdelmaged and Mohamed Eleiwa" was cut off mid-name with no way to read the
+            375px "B-135 and PD-0012" was cut off mid-name with no way to read the
             rest; the field grows a line instead (min-h-8, not h-8). The input stays mounted, see-
             through and still holding the names for a screen reader, so a press anywhere opens it.
             16px under md, 12px above, because globals.css floors every admin-shell input at 16px on
@@ -445,12 +445,12 @@ export function GroupedComboBox({
           value={open ? query : selected.length > 0 ? joinNames(selected.map((item) => item.name)) : ""}
         />
         {/* The extra fact beside the name while the field is closed and holds exactly one thing.
-            Picking the right Giza District Manager and then being shown only "Sameh El Hoseiny" puts
+            Picking the right Giza District Manager and then being shown only "B-117" puts
             the ambiguity the grouping just removed straight back. Hidden while typing, where the
             query owns the field, and dropped on a narrow field rather than allowed to squeeze the
             name. */}
         {!open && onlySuffix ? (
-          <span className="hidden shrink-0 whitespace-nowrap text-phx-2xs font-semibold text-slate-400 sm:inline">
+          <span className="hidden shrink-0 whitespace-nowrap text-phx-2xs font-semibold text-slate-500 sm:inline">
             {onlySuffix}
           </span>
         ) : null}
@@ -482,7 +482,7 @@ export function GroupedComboBox({
                 <span className="whitespace-nowrap text-phx-2xs font-semibold uppercase tracking-wide text-slate-500">
                   {query.trim() ? `${matchCount} of ${items.length}` : `${items.length} ${summaryNoun}`}
                 </span>
-                {hint ? <span className="ml-auto whitespace-nowrap text-phx-2xs text-slate-400">{hint}</span> : null}
+                {hint ? <span className="ml-auto whitespace-nowrap text-phx-2xs text-slate-500">{hint}</span> : null}
               </div>
 
               {/* ── Chosen, in full, and removable ───────────────────────────────────────────────
@@ -556,7 +556,7 @@ export function GroupedComboBox({
                           <span className="whitespace-nowrap text-phx-2xs font-bold uppercase tracking-wide text-orange-600/90">
                             {row.label}
                           </span>
-                          <span className="text-phx-2xs tabular-nums text-slate-400">{row.count}</span>
+                          <span className="text-phx-2xs tabular-nums text-slate-500">{row.count}</span>
                           <span className="ml-1 h-px flex-1 bg-slate-100" />
                         </div>
                       );

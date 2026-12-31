@@ -50,6 +50,7 @@ import { recruitmentDb } from "@/lib/recruitment/db";
 import { notifyInboundWhatsAppUnreadableCv } from "@/lib/recruitment/inbound/recruitment-notify";
 import { resolveAutoReply, type AutoReplyOverrides } from "@/lib/recruitment/inbound/whatsapp-auto-replies";
 import { loadAutoReplyOverrides } from "@/lib/recruitment/inbound/whatsapp-auto-replies-store";
+import { alertIfBuyerSentPhoto } from "@/lib/recruitment/inbound/whatsapp-buyer-alert";
 import { sendWhatsAppText } from "@/lib/recruitment/inbound/whatsapp-interactive";
 import { isWhatsAppImportSender } from "@/lib/recruitment/inbound/whatsapp-payload-parser";
 import { textOnlySenderLabel, TEXT_ONLY_WINDOW_MS } from "@/lib/recruitment/inbound/whatsapp-text-only-applicant";
@@ -247,6 +248,8 @@ export async function handleUnreadableWhatsAppCv(input: {
   wamid: string;
   contactName: string | null;
   filename: string | null;
+  /** What they wrote on the photo itself. */
+  caption?: string | null;
   cause: UnreadableCvCause;
   historical: boolean;
   importSenders: readonly string[];
@@ -263,6 +266,23 @@ export async function handleUnreadableWhatsAppCv(input: {
   // The intake event names a username sender by BSUID (buildWhatsAppIntakeInput), so the loop guard
   // counts that sender's rows by the same identifier.
   const senderIdentifier = phone ?? input.userId ?? `whatsapp:${input.wamid}`;
+
+  // A customer's photo of a product is not a CV either (owner, 23 Dec 2026). Before the loop guard below, which stays
+  // silent on a sender's second photo. What they are sent is unchanged; only the notice says what it is. Never throws.
+  const toldOfBuyer = await alertIfBuyerSentPhoto({
+    caption: input.caption ?? null,
+    importSenders: input.importSenders,
+    now,
+    sender: {
+      contactName: input.contactName,
+      deliveredToPhoneNumberId: input.deliveredToPhoneNumberId,
+      from: input.waId,
+      historical: input.historical,
+      userId: input.userId ?? null,
+      username: input.username ?? null,
+      wamid: input.wamid,
+    },
+  });
 
   try {
     const action = decideUnreadableCvAction({
@@ -285,7 +305,7 @@ export async function handleUnreadableWhatsAppCv(input: {
           })
         : false;
 
-    if (action.notify) {
+    if (action.notify && !toldOfBuyer) {
       // Best-effort: a notification failure must not cost the reply that already succeeded.
       await notifyInboundWhatsAppUnreadableCv({
         asked,

@@ -39,7 +39,7 @@ Since 17 Nov 2026 the app's own error log is the only place an error is recorded
 - **Where it lives:** `src/lib/error-monitor/new-error-alert.ts` sends it; its pure rules are in `src/lib/error-monitor/new-error-alert-rules.ts`. It fires after the error row is written and is never awaited, so it never slows a request.
 - **Production only, by the deployment name, not the build mode:** `APP_ENV` must be `production`. Staging, the previews and a laptop build as `NODE_ENV=production` too, so `isProductionRuntime()` is NOT the gate.
 - **What "new" means:** two rows are the same error when their source and message agree once ids, numbers, uuids and HR ids are folded out. A Supabase outage page is one error whatever its status code. The first row of an error sends; every repeat is on the System Audit page and sends nothing.
-- **What never sends (the error table still records all of it):** the browser's own network-failure wording (`isBrowserNoiseMessage`, `src/lib/error-monitor/browser-noise.ts`: "Load failed", "Failed to fetch", "Error in input stream", "network error", Firefox's NetworkError text, the cross-origin placeholder, and Safari's "Connection to Indexed Database server lost. Refresh the page to try again", which iOS raises when it shuts down the browser's storage process under the OneSignal push SDK and which is kept out of the network-failure burst rule; matched exactly, and "Connection closed." is not on the list because it was once a real Supabase failure), the browser's redacted copy of a server render error, whose server row already sent it, and a tab asking for a chunk the last deploy replaced (`isStaleDeployChunkError`, `src/lib/utils/stale-deploy-recovery.ts`: "Failed to load chunk <url> from module <id>", ChunkLoadError and its kin). That last one reloads itself once and is `stale_deploy_chunk` noise on the System Audit, and its chunk url is new on every deploy, so until 24 Nov 2026 every deploy sent a "New error" for it (a National Sales Manager's iPhone on /employee-portals, 16:43 Cairo, mid-swap between two releases).
+- **What never sends (the error table still records all of it):** the browser's own network-failure wording (`isBrowserNoiseMessage`, `src/lib/error-monitor/browser-noise.ts`: "Load failed", "Failed to fetch" with or without the host Chrome names after it, "Error in input stream", "network error", Firefox's NetworkError text, the cross-origin placeholder, and Safari's "Connection to Indexed Database server lost. Refresh the page to try again", which iOS raises when it shuts down the browser's storage process under the OneSignal push SDK and which is kept out of the network-failure burst rule; matched exactly, and "Connection closed." is not on the list because it was once a real Supabase failure), the browser's redacted copy of a server render error, whose server row already sent it, and a tab asking for a chunk the last deploy replaced (`isStaleDeployChunkError`, `src/lib/utils/stale-deploy-recovery.ts`: "Failed to load chunk <url> from module <id>", ChunkLoadError and its kin). That last one reloads itself once and is `stale_deploy_chunk` noise on the System Audit, and its chunk url is new on every deploy, so until 24 Nov 2026 every deploy sent a "New error" for it (a National Sales Manager's iPhone on /employee-portals, 16:43 Cairo, mid-swap between two releases).
 - **Nothing identifying leaves:** the message is scrubbed of HR ids, e-mail addresses, Telegram bot tokens and ids in paths by `src/lib/observability/scrub.ts`, and cut to 300 characters.
 - **Bounded:** at most 10 messages per process per 10 minutes, so a broken deploy cannot flood the chat; past that a `new_error_alert_capped` warning says to read the System Audit.
 - **Who gets it, and how:** Telegram only, never e-mail, on the technical-health audience (`weekly_system_health_digest`), retargeted on `/admin/notification-recipients`. Once per error and recipient, by its idempotency key `new-app-error:<signature>:<hrId>`, so a redeploy or a second process cannot send the same error twice.
@@ -47,6 +47,37 @@ Since 17 Nov 2026 the app's own error log is the only place an error is recorded
 - **A frozen page server:** a page server frozen past one second raises one alert per culprit, sent through the same Telegram (`alertFirstStall` in `src/lib/observability/process-health.ts`, the process-health reporter). Railway's `event_loop_stall` WARN lines still carry the true rate.
 - **After a deploy**, `node scripts/post-deploy-errors.mjs <pr> --wait` (the ship skill's phase 7b) reads only `app_error_events` for the errors the merge brought. Pinned by `tests/post-deploy-errors.test.ts`.
 - **Pinned by** `tests/new-error-alert.test.ts`.
+
+## The shorter freezes (31 December 2026)
+
+The page server answers every page and every button on one thread. While one page's sums run, everybody else waits.
+From 28 to 30 December the process-health line reported 171 freezes of 1 to 7.3 s. Memory clean-up explained none.
+
+Each suspect was profiled on production's own rows, read-only, on the owner's laptop. "Longest stop" is the longest time
+the thread was held in one go. Every answer was compared byte for byte with the code it replaces, on the same data.
+
+| Page | Longest stop before | After | Why |
+| --- | ---: | ---: | --- |
+| Customer 360, rebuilt behind the page | 23.9 s | 1.2 s | A brick's shops folded again for every name typed in it; an area's shops read row by row for every name |
+| Expense Approvals | 10 to 11 s (6.6 s on a quiet laptop) | 0.2 to 0.5 s | A date formatter built for every trip against every other |
+| Field Workforce Compliance and the managers' team calendar, December | 7.2 s | 0.3 s | A date formatter built for every visit of the month |
+| Phoenix Ranks, nightly at 04:17 | 5.4 s (6.9 s) | 0.5 s | A date formatter built twice for every customer |
+| Potential vs sales | 1.2 to 3.1 s | 0.3 s | The company's shops grouped as text, four times an open, and every customer worked out in one go |
+| Weekly Sales, when a new week is read | 1.2 s | 0.7 s | Four passes over 89,000 rows with no rest between two of them |
+
+**One root behind three of them:** `new Intl.DateTimeFormat(…)` costs 322 microseconds and using a kept one costs 9.
+314 places on the server built one per call. `src/lib/platform/shared-intl.ts` keeps one per format for the whole process, and one
+collator per sorting rule (`localeCompare` with options costs 20 microseconds a pair without it, 1 with it).
+
+**What is still not named.** About 100 of the 171 could not be traced: the log said how long, never what. Opening the
+menu's pages is not the cause (10 to 100 ms each; they were caught in a freeze). The manager's home, the sidebar badges
+and the CRM page hold the thread for under 0.3 s. From this release a freeze names itself: `server_freeze_reading`
+(`src/lib/observability/freeze-recorder.ts`). Production's function names are one letter, so the line carries a few words
+of the code; search the repository for them. It reads the held thread's own list of open calls (half a millisecond each,
+40 a second, for a second at most). V8's profiler was tried first and dropped: starting it held the thread for up to 1.4 s
+more, and it missed a loop V8 had already compiled in place.
+
+Pinned by `tests/page-server-short-stops.test.ts`, `tests/shared-intl.test.ts` and `tests/freeze-recorder.test.ts`.
 
 ## A page file lost on the way ("Failed to load chunk")
 
@@ -405,7 +436,7 @@ log line are the record. Any other #441 is still a crash and still reported.
 
 ## 18 October 2026 — a slow database, the Talent Acquisition seat, and what changed
 
-**What was reported.** The Talent Acquisition seat (Yomna Gamal, role `HR Resourcing`) could not load
+**What was reported.** The Talent Acquisition seat (HR-011, role `HR Resourcing`) could not load
 recruitment data.
 
 **What was found** (Africa/Cairo):
@@ -621,6 +652,45 @@ can see were the same set (83 for the company readers, 0 for the rest).
 `employee_resignations` reads with `select=employee_hr_id,status,exit_status` (the new count, one per badge
 read of a seat that can see others' requests) and its `payroll_resignation_candidates` reads (now only the
 resignations page itself); compare the day's total with Wednesday 28 Oct's 689,708.
+
+### The menu numbers in fewer steps, and shown at once (26 Dec 2026)
+
+The owner: "Speed up menu numbers". On production that morning (one release, 06:24 to 11:16 Cairo) 139 reads
+took 1.37 s in the middle and 11.4 s at worst. The database answers every one of these questions in under
+1 ms (`pg_stat_statements`), and one round trip from the server took 100 to 300 ms, so the time was the number
+of round trips that waited for the one before.
+
+What waited, and what changed:
+
+- **Leave** took the whole leave history from the cache (989 requests, 2.3 MB) after loading the staff list,
+  then asked for the steps in up to four more requests, one after another. It now reads the open requests with
+  their steps in one request (six that day), live. Outside HR the staff list is read only when an open request
+  holds a pending step in the viewer's name, because nothing else is ever counted for them.
+- **Marketing** asked for the opening dates, the live requests, the holds and the time limits in a row. They go
+  together once the viewer's own steps are known.
+- **Deduction disputes** asked for the payslip lines and then the decisions; both need only the candidates.
+- **Probation** read its two tables after the staff list; all go together.
+- **Plans** loaded the staff list for names a number never shows, and **Other Approvals** loaded it for a
+  company reader, whom it never narrows.
+
+Measured read-only against production from the owner's laptop, saved copies held as the server holds them, the
+answers identical before and after for all four viewers:
+
+| Viewer | Open page, before → after | After a quiet spell (staff list not in memory) |
+| --- | --- | --- |
+| Medical Rep | 0.2 s → 0.2 s | 1.2 to 2.1 s → 0.2 s |
+| District Manager | 0.4 s → 0.4 s | 1.1 to 2.7 s → 1.2 to 1.3 s |
+| National Sales Manager | 0.9 to 1.5 s, six steps → 0.6 s, three steps | 2.0 to 2.4 s → 1.3 to 1.7 s |
+| Super Admin | 1.0 to 1.2 s, three steps → 0.9 to 1.0 s, two steps | not faster |
+
+The Super Admin's number asks about thirty questions at once and leaves when the slowest is in, so fewer steps
+gain him little. What he and everybody gain is the second change: **the browser keeps the last numbers and shows
+them the moment a page opens** (`src/lib/nav-badge-memory.ts`), at most ten minutes old, until the real ones
+arrive. They are shown only to the viewer the server named on the answer; the rule is in
+`.claude/rules/approvals.md`.
+
+**How to see that it worked after the deploy.** The `badge_counts` timing on the per-minute `process_health`
+line, over a morning, against 1.37 s in the middle.
 
 ### Session pulse and Field CRM during the 29 Nov 2026 slowdown
 
@@ -856,6 +926,7 @@ policy):
    | `phoenix-recruitment-whatsapp-reask` | `1,31 * * * *` | 1h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-approval-whatsapp-reminders` | `9,11,17,29,47 10 * * *` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-marketing-pharmacy-code-sync` | `47 2 * * *` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
+   | `phoenix-pharmacy-register` | `17 3 * * *` | 2h | cron-job.org on the WORKER, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-code-backup-verify` | `57 10 * * *` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-db-backup-verify` | `57 10 * * *` | 2h | no scheduler job of its own: the code backup check's 10:57 call reports it · **in-house only** |
    | `phoenix-whatsapp-handset-reminder` | `37 10 * * *` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
@@ -874,7 +945,12 @@ policy):
    | `private-calendar-gap-notice` | `9 8 * * 6` | 2h | cron-job.org job `8602203` · **in-house only** |
    | `rep-development-weekly-list` | `37 9 * * 6` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-search-console-index-watch` | `41 9 * * 0` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
+   | `phoenix-clinical-trials-refresh` | `53 8 * * 0` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
+   | `phoenix-market-watch` | `10 8,16 * * *` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
+   | `phoenix-fuel-price-watch` | `13 9 * * *` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
+   | `phoenix-lookalike-domains` | `29 9 * * 0` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-rep-ranks` | `17 4 * * *` | 3h | cron-job.org job `(set on first --apply)` · **in-house only** |
+   | `phoenix-deductions-found-days` | `33 8 * * *` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-retention-risk-sweep` | `40 7 * * *` | 1h | cron-job.org job `8397172` · **in-house only** |
    | `phoenix-retention-risk-pre-payroll` | `45 7 25 * *` | 2h | cron-job.org job `8397174` · **in-house only** |
    | `phoenix-mailbox-offboarding-sweep` | `15 8 * * *` | 1h | cron-job.org job `8350624` |
@@ -890,7 +966,11 @@ policy):
    | `phoenix-brevo-keepalive` | `9 4 1 * *` | 12h | cron-job.org job `8313297` · **in-house only** |
    | `phoenix-satoslim-orders-sync` | `*/2 * * * *` | 30m | cron-job.org (armed by the auto-arm workflow on merge) · **in-house only** |
    | `phoenix-satoslim-daily-report` | `30 8 * * *` | 2h | cron-job.org (armed by the auto-arm workflow on merge) · **in-house only** |
+   | `phoenix-satoslim-returns-reminder` | `0 11 * * *` | 2h | cron-job.org (armed by the auto-arm workflow on merge) · **in-house only** |
+   | `phoenix-training-reminders` | `6 10,14,18 * * *` | 2h | cron-job.org (armed by the auto-arm workflow on merge) · **in-house only** |
    | `phoenix-satoslim-meta-health` | `57 0-8,10-23 * * *` | 3h | cron-job.org (armed by the auto-arm workflow on merge) · **in-house only** |
+   | `phoenix-satoslim-ad-spend` | `25 * * * *` | 3h | cron-job.org (armed by the auto-arm workflow on merge) · **in-house only** |
+   | `phoenix-satoslim-comment-replies` | `3,8,13,18,23,28,33,38,43,48,53,58 * * * *` | 1h | cron-job.org (armed by the auto-arm workflow on merge) · **in-house only** |
    | `phoenix-direct-orders-expire-held` | `17 2 * * *` | 2h | cron-job.org job `8313165` |
    | `phoenix-direct-orders-probation` | `27 2 * * *` | 2h | cron-job.org job `8313177` |
    | `phoenix-db-health-snapshot` | `17 */6 * * *` | 2h | cron-job.org job `8242721` |
@@ -1005,6 +1085,7 @@ policy):
    | `phoenix-recruitment-archive-rejections` | `recruitment in-house-only silent-when-clean` | Moves every rejection older than 30 days out of the Recruitment workspace's tabs into its archive — never deleted, still searchable. It tells nobody, so a red means old rejections are piling back into the tabs Talent Acquisition works from. |
    | `phoenix-recruitment-whatsapp-reask` | `recruitment in-house-only silent-when-clean` | The in-window WhatsApp re-ask: while the switch on the Screening Questions screen is on, an applicant who went quiet mid-way through the questions is asked the question they stopped at, once, before WhatsApp's 24-hour window closes. It starts OFF and sends nothing while off, so a quiet run is correct; a red means quiet applicants stopped being asked again and their answers stay missing. |
    | `phoenix-marketing-pharmacy-code-sync` | `marketing in-house-only silent-when-clean` | The nightly Sales to Marketing pharmacy-code sync. Additive; a new vendor starts hidden and is named; it refuses to run if it would retire over 500 codes. A healthy night tells nobody, so this check and its detail are the only record. A red means Customer Validation is reading stale codes, or the Sales map lost rows. |
+   | `phoenix-pharmacy-register` | `sales in-house-only silent-when-clean` | The nightly pharmacy register: a pharmacy new to a second distributor gets its Sato code, a new code joins its pharmacy, and doubtful pairs wait on the Pharmacy Master's To confirm list. It tells nobody and refuses to write when under 60,000 pharmacies were read. A red means new distributor codes stopped joining their pharmacy, so Potential vs sales misses what they bought. |
    | `phoenix-code-backup-verify` | `platform in-house-only silent-when-clean` | The nightly code backup checked from production: fails when the newest file on Drive is over 36 hours old, under 100 MB, under half the one before it, or Drive cannot be read. The job itself is `infra/code-backup/`. |
    | `phoenix-db-backup-verify` | `platform in-house-only silent-when-clean` | The nightly database backup, checked from production in the code backup's own call. Fails when the newest file in `phoenix-db-backup/daily` on Drive is over 36 hours old, under 165.6 MB, under half the one before it, or Drive cannot be read. A red means the company's own copy of the database is stale: the provider's seven daily backups are then all there is. Job: `infra/code-backup/db-backup.sh`. |
    | `phoenix-whatsapp-handset-reminder` | `recruitment in-house-only silent-when-clean` | The reminder to open WhatsApp Business on the HR handset before the 14-day limit, to the Super Admin only, in-app, Telegram and push. Under seven days with no send from the phone it says nothing, so a quiet run is correct; a red means the clock could not be read and nobody will be warned before the link drops. |
@@ -1019,17 +1100,22 @@ policy):
    | `phoenix-crm-daily-digest` | `crm in-house-only silent-when-clean` | Phoenix CRM's 06:55 digest to each district manager about the previous field day, in-app and Telegram. A clean manager is told nothing, so this check is the only proof it ran. |
    | `phoenix-crm-integrity-sweep` | `crm in-house-only` | Phoenix CRM's 03:35 photo-duplicate and integrity sweep. It notifies nobody by design and only writes evidence for the board, so a red here is the only way anyone learns it stopped. |
    | `phoenix-crm-plan-reminder` | `crm in-house-only silent-when-clean` | Phoenix CRM's 12:57 and 17:57 reminder that a rep's coming week is not sent, to him and to his district manager. It is silent outside the window the week is due in. |
-   | `phoenix-crm-approval-nudge` | `crm in-house-only silent-when-clean` | Phoenix CRM's 09:57 nudge to whoever has a list request, an off-plan visit or a week edit waiting at his step for more than a day. A morning with nothing overdue sends nothing. |
+   | `phoenix-crm-approval-nudge` | `crm in-house-only silent-when-clean` | Phoenix CRM's 09:57 nudge to whoever has a list request, an off-plan visit, a week edit, a rep's sent week or a manager's own sent week waiting at his step for more than a day. A morning with nothing overdue sends nothing. |
    | `phoenix-crm-visit-rollup` | `crm in-house-only` | Phoenix CRM's hourly rollup of the routine planned visits submitted in the previous completed clock hour, one batched message per in-scope manager. A red means an hour of field work was never reported upward. |
    | `phoenix-crm-fraud-scan` | `crm in-house-only` | Phoenix CRM's Thursday 07:00 visit-fraud summary for the completed Saturday-to-Wednesday week, to the Super Admin and the SFE Managers. It judges nothing itself — it summarises flags the detectors already wrote. |
    | `private-calendar-gap-notice` | `hr in-house-only silent-when-clean` | The employee's own Saturday 08:09 notice that a day in their Private Calendar has nothing recorded on it, in-app and push. A red means a week of unexplained days went unasked. |
    | `rep-development-weekly-list` | `hr in-house-only silent-when-clean` | Rep Development's Saturday 09:37 list of the steps waiting on each District Manager and of the appraisals waiting for the HR / L&D signature, on the channels its Settings tab switches on. A week with nothing waiting sends nothing. A red means the list was not sent. |
    | `phoenix-search-console-index-watch` | `recruitment in-house-only silent-when-clean` | Asks Google Search Console every Sunday whether each open job on the satopharma.com careers page, in English and Arabic, is on Google, and tells the Super Admin which are not, never by email. With no Google key it does nothing and still reports. A red means it could not see: Search Console refused the service account, the careers list or Google did not answer, or the notice failed. |
+   | `phoenix-clinical-trials-refresh` | `marketing in-house-only` | Reads ClinicalTrials.gov every Sunday 08:53 for each product on the Clinical Trials list and stores what is running, new or changed. Rings the bell for news about our own ingredients: the Marketing Manager for all, each Product and Group Product Manager for their own, never by email. A red means a product could not be read, or nothing at all was found, so the screen shows last week's trials. |
+   | `phoenix-market-watch` | `marketing in-house-only` | At 08:10 and 16:10 reads the Drug Authority's notices, GDELT's news files with their articles and egyptdwa.com's prices, and once a day the U.S., UK and European regulators, for Market Watch. Rings the marketers of a product that a notice, a price change or a new competitor touches, and weekly with what was found. A red names the source that could not be read; the next run goes on from there. |
+   | `phoenix-fuel-price-watch` | `hr in-house-only silent-when-clean` | Reads Egypt's petrol prices every morning from two public pages, for the per-km rate on Outstation Policy, and tells the Super Admin once when they change, never by email. It never changes the rate. A red means no price both pages agree on for three days, or a new price nobody could be told of. |
+   | `phoenix-lookalike-domains` | `platform in-house-only silent-when-clean` | Asks two public name services every Sunday which web addresses spelled almost like satopharma.com are registered, and tells the Super Admin once about a new one, or about a known one that became able to receive email, never by email. A red means the name services did not answer, so the week was not looked at, or a new address nobody could be told of. |
    | `phoenix-rep-ranks` | `crm in-house-only` | Phoenix Ranks' nightly 04:17 scoring run over Phoenix CRM's own territories, visits, lists and plans. A red means the ranks every manager reads are a day or more stale. |
+   | `phoenix-deductions-found-days` | `hr in-house-only` | At 08:33 runs the Daily Deductions module's checks and keeps the days they list, for Fino to name the ones HR has not decided on. It charges nothing. A red means a check failed, so Fino speaks from an older day and says which. |
    | `phoenix-retention-risk-sweep` | `hr in-house-only silent-when-clean` | The daily 07:40 sweep for five or more consecutive working days of recorded leave, and for a Medical Rep with five or more and no CRM entry at all. A red means HR was not warned before the money moves. |
    | `phoenix-retention-risk-pre-payroll` | `hr in-house-only` | The "take care, HR" notice on the 25th, listing every employee currently flagged, several working days before Part 1 pays. It fires once a month, so a red is a whole month with nobody warned. |
    | `phoenix-mailbox-offboarding-sweep` | `hr` | The daily 08:15 mailbox-offboarding sweep: it opens a revocation task for any leaver still holding a mailbox the exit workflow missed, and alerts on overdue, lapsed forwarding and the rest. A red means a leaver can still read company mail. |
-   | `phoenix-mailbox-robots` | `hr in-house-only` | The two Turbify mailbox robots (the leaver revocation robot and the joiner provisioning robot) at 08:20 on the robot service, five minutes after the sweep above. A red means neither robot ran that morning: revocation tasks and new-hire mailboxes wait for a person. |
+   | `phoenix-mailbox-robots` | `hr in-house-only` | The two Turbify mailbox robots (leavers and new hires) at 08:20 on the robot service, and between them the check that every current employee still has a mailbox. A red names what failed: a robot, whose tasks wait for a person, or the mailbox list, so nobody was compared that morning. |
    | `phoenix-process-notifications` | `platform` | Drains and retries the email and notification outbox every five minutes. A red means queued mail and notifications are sitting undelivered. |
    | `phoenix-background-jobs` | `platform in-house-only` | Drains the durable background-job outbox — imports, exports and other async work — and recaps to the Super Admin. A red means queued imports and exports are not running. |
    | `phoenix-inbound-intake` | `recruitment` | Drains the inbound-CV intake queue every two minutes: WhatsApp media, re-fetched emails, AI extraction and candidate creation. A red means CVs are arriving and not becoming candidates. |
@@ -1040,8 +1126,12 @@ policy):
    | `phoenix-cv-lifecycle-rotate-sheet-token` | `recruitment in-house-only` | Rotates the CV-lifecycle live-sheet share token every Friday 04:03. It also refuses rather than rotates when a second feed link is live, and that token sat unrotated for 3 days 22 hours in October 2026. |
    | `phoenix-brevo-keepalive` | `platform in-house-only` | Resets Brevo's 90-day inactivity expiry on the email failover key, on the 1st of each month, and doubles as a liveness check on that failover. A red means the backup sender may be dying quietly. |
    | `phoenix-satoslim-orders-sync` | `sales in-house-only` | Copies the Satoslim online orders from the agency's Easy Orders store every two minutes (at most 30 reads a run: new orders, then the history backwards) and starts the buyer's WhatsApp confirmation when that bot is switched on. A red means new orders are not reaching the Satoslim dashboard or the daily email. |
-   | `phoenix-satoslim-daily-report` | `sales in-house-only` | Sends the 08:30 email of yesterday's Satoslim online orders and returns to the CEO, copied to the Finance and Admin Manager, the Marketing Manager, Ahmed Amin and the HR Manager. A red means the read failed and no email went (a failed read is never mailed as "no orders"). |
+   | `phoenix-satoslim-daily-report` | `sales in-house-only` | Sends the 08:30 email of yesterday's Satoslim online orders and returns to the CEO, copied to the Finance and Admin Manager, the Marketing Manager, OF-0001 and the HR Manager. A red means the read failed and no email went (a failed read is never mailed as "no orders"). |
+   | `phoenix-satoslim-returns-reminder` | `sales in-house-only` | Sends the 11:00 email reminding OF-0001, copied to the Finance and Admin Manager, to upload the Satoslim returns to Phoenix. A red means that day's reminder did not go. |
+   | `phoenix-training-reminders` | `hr in-house-only` | Puts new joiners on the training of their first month (docs/training-courses.md), gives a certificate that is missing, reminds whoever has not finished, copied to the managers above them, and tells HR once when the month ended unfinished. A red means that run's reminders did not go. |
    | `phoenix-satoslim-meta-health` | `sales in-house-only` | Reads, read-only, what Meta says about Satoslim's three ad accounts (status and disable reason), its rejected ads and its page and Instagram followers, hourly at :57 except 09:57, and sends the Super Admin one Telegram only when something changed. A Meta failure is a reading, not a red; a red means Phoenix could not save the reading, so the Satoslim dashboard's Meta section is going stale. |
+   | `phoenix-satoslim-ad-spend` | `sales in-house-only` | Reads, read-only, what each Satoslim campaign on Meta (and on TikTok, once its key is set) spent over the last ten Cairo days, hourly at :25, and tells the Super Admin when a Meta campaign costs three times the usual or Meta stops answering. A Meta or TikTok failure shows on the Satoslim dashboard and is not a red; a red means Phoenix could not save the spend. |
+   | `phoenix-satoslim-comment-replies` | `sales in-house-only` | Sends one private message to each person who asks the price under a Satoslim post or ad on Facebook or Instagram, and lists health questions and complaints for the team. Off until the switch on `/admin/satoslim/comments` is turned on. A Meta failure shows on that page, not as a red; a red means Phoenix could not read or save its own rows. |
    | `phoenix-direct-orders-expire-held` | `direct-orders` | The held-order 14-day clock: it expires any direct order still held 14 days after it was parked and tells the requester. A red means the held lane is filling with orders nothing will drain. |
    | `phoenix-direct-orders-probation` | `direct-orders` | The 90-day probation sweep: it promotes every provisional pharmacy that has earned a footprint and reports the ones whose window closed in silence, to the owner and the CEO. A red means neither happened. |
    | `phoenix-db-health-snapshot` | `platform` | Takes the query-statistics snapshot every six hours. A red means there is no recent baseline to compare a slow page against. |
@@ -1700,6 +1790,38 @@ A new outside service gets its entry in the pull request that adds it.
   account. It is a setting in Groq's console, under Data Controls, and it is on the owner's list.
 
 Pinned by `tests/integrations-registry.test.ts`.
+
+## The saved-key message (25 December 2026)
+
+The owner asked for one Telegram when a key he saved is in use on both the website and the background worker ("Add
+that message"). A key saved on Railway restarts the two services one by one, minutes later, and a restart can fail
+while the old copy keeps answering, which is what happened to one of the worker's two rebuilds that day.
+
+1. Each of the two services writes its own row in `public.service_key_fingerprints` once its own public address
+   (`RAILWAY_PUBLIC_DOMAIN`, `/api/healthz` `startedAt`) is answering from it: its start time and a fingerprint of
+   every key it holds. A copy that starts and never takes traffic writes nothing, so it cannot hide the one serving. A variable is a key when the Integrations page's registry lists it or its name
+   says so (`KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `PIN`); `RAILWAY_*` never is.
+2. The worker reads the two small rows once a minute and compares them with what he was last told (`announced`).
+3. It sends once, and stores `announced` only after the send finished. The idempotency key is the two start times, the
+   names and the try. A send that dies half-way leaves its claim behind for good, so the next minute signs a new key;
+   after three tries it stops, and the error log's own Telegram says so.
+
+| What it finds | What he gets |
+| --- | --- |
+| Both services answering with the new key | "the website and the background worker have both been using it since 12:54" |
+| Only one of them ever had this key | The same for that one, and "the background worker does not have this key" |
+| One still without it fifteen minutes after the last restart | "A saved key is not on both services", naming which |
+| An ordinary deploy, a key taken away, the very first record | Nothing |
+
+🔴 **No key is stored.** A fingerprint is eight characters of an HMAC-SHA256 under `PHOENIX_AUTH_SECRET`, over the name
+and the value. It shows that a key changed and leads nowhere else. When `PHOENIX_AUTH_SECRET` itself changes, every
+fingerprint does, so only that one key is named; a second key saved in the same restart is not reported. If the two
+services ever sign with different secrets nothing can be compared, so the secret is named and "both" is never claimed.
+
+"In use" means the service has loaded the key. It does not mean the provider accepts it, and no message says so. A
+key saved on the mailbox robot's own service alone is not watched. Rules and wording: `saved-key-notice-rules.ts`; IO:
+`saved-key-notice.ts`, started from `instrumentation.ts` in production only. Telegram only, on the System health alerts
+audience. Pinned by `tests/saved-key-notice.test.ts`.
 
 ## The off-site copy of the evidence photos (14 December 2026)
 

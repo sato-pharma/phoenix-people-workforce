@@ -92,6 +92,18 @@ export async function runSharedReadCacheTests() {
     assert.equal((await getOrLoadShared("long", "k", load, longer, now)).cache, "miss", "RED and an hour is an hour");
   }
 
+  // ── (1c) One memory for the whole server: the start-up read, a route and a page, each with its own copy of the module ──
+  {
+    _resetSharedReadCache();
+    const atStartUp = (await import(`../src/lib/cache/shared-read.ts?bundle=instrumentation-${Date.now()}`)) as typeof import("../src/lib/cache/shared-read.ts");
+    assert.notEqual(atStartUp.getOrLoadShared, getOrLoadShared, "the two really are two copies of the module");
+    const load = async () => [{ id: 1 }];
+    await atStartUp.getOrLoadShared("t", "k", load, LIMITS);
+    assert.equal((await getOrLoadShared("t", "k", load, LIMITS)).cache, "hit", "RED what was read at start-up is what a page finds");
+    atStartUp.bumpSharedReadGeneration("t", "a write made in a route");
+    assert.equal((await getOrLoadShared("t", "k", load, LIMITS)).cache, "miss", "RED and a write made in a route drops the copy a page reads");
+  }
+
   // ── (2) Two viewers missing at once share ONE load ────────────────────────────
   {
     _resetSharedReadCache();
@@ -247,8 +259,13 @@ export async function runSharedReadCacheTests() {
     const board = code("src/lib/crm/kpis-board.ts");
     assert.equal(
       (board.match(/reuseRecentWindow: true/g) ?? []).length,
-      4,
-      "RED the KPIs board opts in on exactly its four company reads: call rate, doctor lists, rep KPI reports, the Phoenix half",
+      5,
+      "RED the KPIs board opts in on exactly its four company reads (call rate, doctor lists, rep KPI reports, the Phoenix half) and the open lists it asks early",
+    );
+    assert.match(
+      board,
+      /if \(scope\.kind === "agents"\) loadPanelRows\(\{ reuseRecentWindow: true \}\)/,
+      "RED the fifth is the open-list copy the reports and the Phoenix half already share, asked sooner — never a new reader of old rows",
     );
     assert.match(board, /loadCallRateReport\(\{[^}]*reuseRecentWindow: true/, "RED the call rate shares the copy");
     assert.match(board, /getRepDoctorLists\(\{[\s\S]{0,700}?reuseRecentWindow: true/, "RED the doctor lists share the copy");

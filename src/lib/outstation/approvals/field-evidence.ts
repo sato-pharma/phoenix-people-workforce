@@ -29,6 +29,7 @@ import { loadTeamCountedWindows } from "@/lib/phoenix-crm/server/live-teams";
 import { loadManagerOwnVisitRows, loadManagerVisitFixes } from "@/lib/phoenix-crm/server/manager-plan-readers";
 import { managerOwnVisitUuid } from "@/lib/phoenix-crm/server/manager-visit-details";
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
+import { yieldToEventLoop } from "@/lib/platform/yield-to-event-loop";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -57,7 +58,7 @@ export type FieldEvidence = {
  * idle-day cut is offered for it.
  *
  * Training and Conference joined on the owner's word, 23 Nov 2026 ("Count them as meetings"): 13
- * District Manager claims for the 19 Nov training in Cairo and Weaam's Hurghada conference read "No
+ * District Manager claims for the 19 Nov training in Cairo and AI-0013's Hurghada conference read "No
  * visit and no meeting" on days spent at the company's own training and conference. Travelling,
  * Admin work, Health day, Sales day, Interviews and RTD are NOT here. Every key is a Phoenix CRM day
  * activity key (day-activities.ts), pinned by tests/expense-desk-queue.test.ts.
@@ -233,6 +234,7 @@ export async function loadFieldEvidence(trips: ReadonlyArray<FieldEvidenceTrip>)
     unavailable.push("visit positions");
   }
 
+  await yieldToEventLoop();
   const visitsByPerson = new Map<string, Map<string, PersonVisit>>();
   const add = (person: string, visit: PersonVisit) => {
     const mine = visitsByPerson.get(person) ?? new Map<string, PersonVisit>();
@@ -278,6 +280,7 @@ export async function loadFieldEvidence(trips: ReadonlyArray<FieldEvidenceTrip>)
   };
   const teamCache = new Map<string, Set<string>>();
 
+  await yieldToEventLoop();
   for (const trip of dated) {
     const person = personKey(trip.hrId) as string;
     const teams = teamCache.get(person) ?? teamsOf(person);

@@ -67,6 +67,7 @@ import {
   type PageSize,
 } from "@/lib/hiring-pack/field-warnings";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 export type FieldTableProps = {
   busy: boolean;
@@ -691,7 +692,7 @@ export function FieldTable({
             </span>
           ) : (
             <>
-              <span className="font-semibold text-phx-accent">
+              <span className="font-semibold text-phx-accent-press">
                 {rewritten} rule{rewritten === 1 ? "" : "s"} rewritten
               </span>
               {added.length > 0 ? (
@@ -766,8 +767,8 @@ export function FieldTable({
                   <p className="text-phx-xs font-semibold text-phx-ink break-words">
                     {entry.labelEn ?? humaniseKey(entry.key)}
                   </p>
-                  <p className="mt-0.5 font-mono text-phx-2xs text-phx-ink-faint break-all">
-                    {entry.key}
+                  <p className="mt-0.5 font-mono text-phx-2xs text-phx-ink-faint [overflow-wrap:anywhere]">
+                    <BreakableCode value={entry.key} />
                   </p>
                   {hiddenHere ? (
                     <p className="mt-1 inline-flex items-center gap-1 text-phx-2xs font-semibold text-phx-ink-soft">
@@ -846,7 +847,7 @@ export function FieldTable({
                     </p>
                   )}
                   {saved !== null && !editing ? (
-                    <p className="text-phx-2xs font-semibold text-phx-accent">
+                    <p className="text-phx-2xs font-semibold text-phx-accent-press">
                       Set by you for everyone
                     </p>
                   ) : null}

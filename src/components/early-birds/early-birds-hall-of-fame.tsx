@@ -10,7 +10,7 @@ import type { EarlyBirdsWinnerRecord } from "@/lib/early-birds/service";
 //
 // ─── THE 2026-09-18 REBUILD: NAMES COLLIDED, ON A DESKTOP SCREEN. ─────────────────────────────
 // The owner sent a screenshot of this band with four winners' names printed ON TOP OF each other —
-// "Hassan Mohamed Raffat Mohamed Elsherbiny" overlapping its neighbours twice over, unreadable. The
+// "B-158" overlapping its neighbours twice over, unreadable. The
 // mechanism was two classes one line apart: each winner sat in a FIXED `w-36`/`sm:w-40` column and
 // the name carried `whitespace-nowrap`, so a five-part Egyptian name (the normal case here, not the
 // long tail) rendered ~330px wide inside a 144px box and bled symmetrically into the columns either
@@ -67,7 +67,7 @@ function WinnerCell({ winner, wins }: { winner: EarlyBirdsWinnerRecord; wins: nu
         {winner.employeeName}
       </p>
       <p
-        className="mt-1 break-words text-phx-2xs font-semibold uppercase tracking-wider text-slate-400"
+        className="mt-1 break-words text-phx-2xs font-semibold uppercase tracking-wider text-slate-500"
         dir="auto"
       >
         {winner.areaName ?? "—"}
@@ -96,7 +96,7 @@ export function EarlyBirdsHallOfFame({ winners }: { winners: EarlyBirdsWinnerRec
       <SectionHead
         title="Hall of Fame"
         right={
-          <span className="text-phx-2xs font-bold uppercase tracking-widest text-slate-400">
+          <span className="text-phx-2xs font-bold uppercase tracking-widest text-slate-300">
             {winners.length} {winners.length === 1 ? "fortnight" : "fortnights"}
           </span>
         }
@@ -113,7 +113,7 @@ export function EarlyBirdsHallOfFame({ winners }: { winners: EarlyBirdsWinnerRec
 
       {mostStars.length > 0 && (
         <div className="border-t border-slate-200 px-4 py-3 sm:px-5">
-          <p className="mb-2 text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-400">Most stars</p>
+          <p className="mb-2 text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">Most stars</p>
           <div className="divide-y divide-slate-100">
             {mostStars.map((entry, index) => (
               <div key={entry.key} className="flex items-center gap-3 py-1.5">

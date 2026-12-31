@@ -450,8 +450,7 @@ export type ManagerOwnVisitDay = {
  * not how he performed, but whether anything at all is recorded for him that day. Since 2026-10-16 his
  * own visit no longer lands in `phoenix_crm_visits`, so a district manager who spent a whole day on his
  * own single visits reached the Field Absence Calendar and the no-activity engine as a man with NO
- * record — measured on production the day this was written: Mina Farouk Nawar Rizkallah and Mohamed Alaa
- * Eleiwa Abozaid, 19 Oct 2026, nothing in the visits door, no punch, no vacation, no trip.
+ * record — measured on production the day this was written: B-116 and PD-0012, 19 Oct 2026, nothing in the visits door, no punch, no vacation, no trip.
  *
  * It ADDS days and never removes one, and it is read through this adapter like every other outside
  * read of his week, so the table's shape stays inside the module.
@@ -509,6 +508,83 @@ export async function loadManagerOwnVisitDays(input: {
     counts.set(key, current);
   }
   return [...counts.values()].sort((left, right) => left.date.localeCompare(right.date) || left.hrId.localeCompare(right.hrId));
+}
+
+/** One person, one day, and how many of ANOTHER manager's own visits name them as having been there. */
+export type ManagerVisitCompanionDay = {
+  hrId: string;
+  date: string;
+  visits: number;
+  /** The managers whose visits these are, each once, in the order they were read. */
+  loggedByHrIds: string[];
+  /** The visits themselves, so a calendar that already shows one can tell it is the same visit. */
+  visitIds: string[];
+};
+
+/** The rows of the companion read — a manager's own visit with the people ticked under "Who went with you". */
+export type ManagerVisitCompanionRow = {
+  manager_hr_id: string | null;
+  visit_date: string | null;
+  companions?: ReadonlyArray<{ hr_id: string | null }> | null;
+  /** The keyset walk's cursor — read only by the loader, never by the fold. */
+  id?: unknown;
+};
+
+/**
+ * Fold those rows into one entry per (person, day). Pure, so who is credited is pinned by a test.
+ *
+ * 🔴 STORED COMPANIONS ONLY. The half-day's planned people are never read here: a plan says who was meant to
+ * come, and a plan is never coverage for a deduction. The visit's own manager is not his own companion.
+ */
+export function foldManagerVisitCompanionDays(rows: readonly ManagerVisitCompanionRow[]): ManagerVisitCompanionDay[] {
+  const days = new Map<string, ManagerVisitCompanionDay>();
+  for (const row of rows) {
+    const manager = personKey(textOrNull(row.manager_hr_id));
+    const date = (textOrNull(row.visit_date) ?? "").slice(0, 10);
+    if (date.length !== 10) continue;
+    const people = new Set((row.companions ?? []).map((companion) => personKey(textOrNull(companion.hr_id))));
+    for (const hrId of people) {
+      if (!hrId || hrId === manager) continue;
+      const key = `${hrId}|${date}`;
+      const day = days.get(key) ?? { date, hrId, loggedByHrIds: [], visitIds: [], visits: 0 };
+      day.visits += 1;
+      if (typeof row.id === "string" && row.id) day.visitIds.push(row.id);
+      if (manager && !day.loggedByHrIds.includes(manager)) day.loggedByHrIds.push(manager);
+      days.set(key, day);
+    }
+  }
+  return [...days.values()].sort((left, right) => left.date.localeCompare(right.date) || left.hrId.localeCompare(right.hrId));
+}
+
+/**
+ * 🔴 WHOEVER WENT WITH A MANAGER ON HIS OWN VISIT WORKED THAT DAY TOO (24 Dec 2026). The people he ticks under
+ * "Who went with you" are stored on `phoenix_crm_visit_companions.manager_visit_id`, beside the reps' visits'
+ * companions, and only the reps' half was ever read as evidence. A regional manager named on seven visits a
+ * district manager logged on 14 December had no record in any reader, and a full day was proposed against him.
+ *
+ * It answers "was he there", as the days above do: no KPI, coverage, call rate or target reads it. Folded into
+ * `loadPhoenixWorkEvidenceDays`, the one evidence read every deduction, calendar and absence screen shares.
+ */
+export async function loadManagerVisitCompanionDays(input: { start: string; end: string }): Promise<ManagerVisitCompanionDay[]> {
+  if (input.end < input.start) return [];
+  const rows = await fetchAllRowsKeyset<ManagerVisitCompanionRow>(
+    () =>
+      getSupabaseAdmin()
+        .from("phoenix_crm_manager_visits")
+        .select("id, manager_hr_id, visit_date, companions:phoenix_crm_visit_companions!inner(hr_id)")
+        .eq("is_test", false)
+        .gte("visit_date", input.start)
+        .lte("visit_date", input.end),
+    {
+      cursorColumn: "id",
+      // A row with no id would end the walk early and hand back a short list that reads as whole.
+      cursorOf: (row) => {
+        if (typeof row.id === "string" && row.id) return row.id;
+        throw new Error("a manager's visit came back without its id, so the walk cannot continue past it");
+      },
+    },
+  );
+  return foldManagerVisitCompanionDays(rows);
 }
 
 /**
@@ -640,15 +716,19 @@ export async function loadManagerPhoneArrivals(input: {
   const arrivals = new Map<string, Date[]>();
   const wanted = new Set(input.hrIds.map((hrId) => hrId.trim().toUpperCase()).filter(Boolean));
   if (wanted.size === 0) return arrivals;
-  const { data, error } = await getSupabaseAdmin()
-    .from("phoenix_crm_manager_visits")
-    .select("created_at, entered_by_hr_id")
-    .in("entered_by_hr_id", [...wanted])
-    .eq("is_test", input.isTest)
-    .gte("created_at", input.sinceIso)
-    .limit(500);
-  if (error) throw new Error(`Could not read when the managers' phones reached Phoenix: ${error.message}`);
-  for (const row of (data ?? []) as Array<{ created_at: string | null; entered_by_hr_id: string | null }>) {
+  // Paged, never cut: a hard limit with no order dropped arbitrary arrivals once more than 500 matched, and a
+  // claimed wait was then tested against an incomplete list.
+  const rows = await fetchAllRowsKeyset<Row>(
+    () =>
+      getSupabaseAdmin()
+        .from("phoenix_crm_manager_visits")
+        .select("id, created_at, entered_by_hr_id")
+        .in("entered_by_hr_id", [...wanted])
+        .eq("is_test", input.isTest)
+        .gte("created_at", input.sinceIso),
+    { cursorColumn: "id", cursorOf: (row) => String(row.id) },
+  );
+  for (const row of rows) {
     const sender = String(row.entered_by_hr_id ?? "").toUpperCase();
     const arrivedAt = new Date(String(row.created_at));
     if (!wanted.has(sender) || Number.isNaN(arrivedAt.getTime())) continue;
@@ -715,7 +795,9 @@ export {
   loadManagerOwnVisitDetails,
   loadManagerRideAlongDetails,
   loadManagerVisitDetails,
-  // Every rep's visits in full, the same record (owner, 2026-10-21: "everyone, exactly as Mina Farouk").
+  // Strips the screen label off one of his visits' ids, back to the table's own.
+  managerOwnVisitUuid,
+  // Every rep's visits in full, the same record (owner, 2026-10-21: "everyone, exactly as B-116").
   loadRepVisitDetails,
   type ManagerVisitDetailInput,
   type RepVisitDetailInput,

@@ -16,11 +16,12 @@ import { fetchEvidenceLocation } from "@/components/outstation/evidence-watermar
 import { CaptureLocation, type CapturedPin } from "@/components/phoenix-crm/capture-location";
 import { dayLabelWithYear } from "@/components/phoenix-crm/format";
 import { LivePhotoCapture, type CapturedPhoto } from "@/components/phoenix-crm/live-photo-capture";
-import { locationReaderPayload } from "@/components/phoenix-crm/location-reader";
+import { locationReaderPayload, readingMarksPayload } from "@/components/phoenix-crm/location-reader";
 import { TimingsEditor, timingsToDrafts } from "@/components/phoenix-crm/timings-editor";
 import { CrmBlock, CrmField, CrmNote, crmInputClassName } from "@/components/phoenix-crm/ui";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
 import { NAMEPLATE_FRAME_NOTE, PLACE_PHOTO_NEEDED, PLACE_PRECISION_NOTE, PLACE_TEXT_MAX, pickPlacePoint } from "@/lib/phoenix-crm/entry-rules";
+import type { FixedDays } from "@/lib/phoenix-crm/sign-timings-rules";
 import { testAccountStandInPoint } from "@/lib/phoenix-crm/test-persona-rules";
 import { parseTimings } from "@/lib/phoenix-crm/timings";
 import type { PhoenixCrmTiming } from "@/lib/phoenix-crm/types";
@@ -59,6 +60,16 @@ export type PlaceDraftUpdate = (update: (current: PlaceDraftState) => PlaceDraft
 
 export function emptyPlaceDraft(): PlaceDraftState {
   return { photo: null, pin: null, label: "", timings: [] };
+}
+
+/** The point the server will fix this place on (`placePoint`): the photo's own reading, else the pin. */
+export function placeDraftPoint({ photo, pin }: PlaceDraftState): { lat: number; lon: number } | null {
+  if (!pin) return null;
+  const reading =
+    photo && photo.shutterLat !== null && photo.shutterLon !== null
+      ? { lat: photo.shutterLat, lon: photo.shutterLon, accuracyMeters: photo.shutterAccuracyMeters }
+      : null;
+  return pickPlacePoint(reading, { lat: pin.lat, lon: pin.lon, accuracyMeters: pin.accuracyMeters });
 }
 
 /** The server's own checks, so a gap is named before the save leaves the phone. */
@@ -103,9 +114,10 @@ export function placePayload(photo: CapturedPhoto, draft: PlaceDraftState) {
     photoCapturedAt: photo.shutterCapturedAt,
     label: draft.label.trim() || null,
     timings: timingsToDrafts(draft.timings),
-    // Whether the browser's own location reader is still its own (location-reader.ts) — asked as the
-    // place is sent, recorded for the board, refused to nobody.
+    // Whether the browser's own location reader is still its own (location-reader.ts), and what the phone said
+    // beside the pin (reading-marks.ts) — asked as the place is sent.
     ...locationReaderPayload(),
+    ...readingMarksPayload(draft.pin),
   };
 }
 
@@ -206,6 +218,7 @@ export function PlaceEditor({
   customerName,
   disabled = false,
   firstStep,
+  fixedDays = null,
   idPrefix,
   location = null,
   onChange,
@@ -224,6 +237,8 @@ export function PlaceEditor({
   location?: CapturedLocation | null;
   /** The number of this editor's first step on the screen ("2 · Signboard photo"). */
   firstStep: number;
+  /** The days of a saved place whose own sign gave them (sign-timings-rules.ts). */
+  fixedDays?: FixedDays | null;
   idPrefix: string;
   onChange: PlaceDraftUpdate;
   /** Draw only this piece (the validation form's steps). */
@@ -258,7 +273,7 @@ export function PlaceEditor({
   // photo's own reading whenever it is within the place's line, else the pin (`pickPlacePoint`, the same
   // function the save uses; owner, 2026-10-26) — never the
   // camera's running reading, which on iPhone Safari can be the approximate one and name the wrong
-  // street (a rep read "23 Ibrahim Al Lakani" for a clinic 650 m away, 2026-10-11). An edit shows the
+  // street (a rep read "23 B-185 Lakani" for a clinic 650 m away, 2026-10-11). An edit shows the
   // saved row's.
   const photo = value.photo;
   const photoReading =
@@ -320,6 +335,7 @@ export function PlaceEditor({
         <CrmBlock className="border-t border-slate-100" title={`${timingsStep} · Days and hours`}>
           <TimingsEditor
             disabled={disabled}
+            fixed={fixedDays}
             idPrefix={`${idPrefix}-timings`}
             onChange={(timings) => onChange((current) => ({ ...current, timings }))}
             ramadanNote={ramadanNote}

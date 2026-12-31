@@ -28,6 +28,8 @@ import type {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { humanizeCode } from "@/lib/format/code-label";
+import { plural } from "@/lib/format/plural";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 type FilterState = {
@@ -151,7 +153,7 @@ export function SystemCleanupCenter({
       setSelected(new Set());
       setPreview([]);
     } catch (refreshError) {
-      setError(refreshError instanceof Error ? refreshError.message : "System cleanup records failed to load.");
+      setError(readFailureMessage(refreshError, "System cleanup records failed to load."));
     } finally {
       setLoading(false);
     }
@@ -189,7 +191,7 @@ export function SystemCleanupCenter({
         await refresh();
       }
     } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : "System cleanup action failed.");
+      setError(saveFailureMessage(actionError, "System cleanup action failed."));
     } finally {
       setActionLoading(false);
     }
@@ -247,7 +249,7 @@ export function SystemCleanupCenter({
 
         <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
           <form
-            className="grid gap-3 border-b border-slate-200 p-3 md:grid-cols-[1.2fr_1fr_0.8fr_0.8fr_0.8fr_0.8fr_auto]"
+            className="grid gap-3 border-b border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.2fr_1fr_0.8fr_0.8fr_0.8fr_0.8fr_auto]"
             onSubmit={(event) => {
               event.preventDefault();
               void refresh();
@@ -340,7 +342,7 @@ export function SystemCleanupCenter({
 
           <div className="flex flex-col gap-3 border-b border-slate-200 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="text-sm font-semibold text-slate-600">
-              {safeSelectedTargets.length} selected safe record(s)
+              {safeSelectedTargets.length} selected safe {plural(safeSelectedTargets.length, "record")}
             </div>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -350,21 +352,21 @@ export function SystemCleanupCenter({
                 variant="secondary"
               >
                 {actionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldAlert className="h-4 w-4" />}
-                Preview Selected
+                Preview selected
               </Button>
             </div>
           </div>
 
-          <div className="hidden md:block">
+          <div className="hidden xl:block">
             <table className="w-full table-fixed border-collapse text-left text-sm">
               <colgroup>
                 <col className="w-[4%]" />
-                <col className="w-[22%]" />
-                <col className="w-[15%]" />
-                <col className="w-[13%]" />
-                <col className="w-[16%]" />
                 <col className="w-[20%]" />
-                <col className="w-[10%]" />
+                <col className="w-[14%]" />
+                <col className="w-[16%]" />
+                <col className="w-[14%]" />
+                <col className="w-[19.5%]" />
+                <col className="w-[12.5%]" />
               </colgroup>
               <thead className="bg-slate-100 text-xs font-bold uppercase tracking-[0.08em] text-slate-500">
                 <tr>
@@ -442,7 +444,7 @@ export function SystemCleanupCenter({
               </tbody>
             </table>
           </div>
-          <div className="divide-y divide-slate-100 md:hidden">
+          <div className="divide-y divide-slate-100 xl:hidden">
             {records.map((record) => {
               const key = targetKey(recordTarget(record));
               return (
@@ -500,7 +502,7 @@ export function SystemCleanupCenter({
             </div>
             <div className="grid gap-4 p-4 lg:grid-cols-[1fr_420px]">
               <div className="rounded-lg border border-slate-200">
-                <table className="hidden w-full table-fixed text-left text-sm md:table">
+                <table className="hidden w-full table-fixed text-left text-sm xl:table">
                   <colgroup>
                     <col className="w-[30%]" />
                     <col className="w-[20%]" />
@@ -536,7 +538,7 @@ export function SystemCleanupCenter({
                     ))}
                   </tbody>
                 </table>
-                <div className="divide-y divide-slate-100 md:hidden">
+                <div className="divide-y divide-slate-100 xl:hidden">
                   {preview.map((record) => (
                     <div className="space-y-1 break-words px-3 py-3" key={targetKey(recordTarget(record))}>
                       <div className="font-bold text-slate-900">{record.moduleLabel}</div>
@@ -594,7 +596,7 @@ export function SystemCleanupCenter({
                   variant="destructive"
                 >
                   {actionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                  Delete Safe Records
+                  Delete safe records
                 </Button>
               </div>
             </div>
@@ -607,7 +609,7 @@ export function SystemCleanupCenter({
               <CheckCircle2 className="h-5 w-5 text-emerald-600" />
               Cleanup Results
             </div>
-            <table className="hidden w-full table-fixed text-left text-sm md:table">
+            <table className="hidden w-full table-fixed text-left text-sm xl:table">
               <colgroup>
                 <col className="w-[12%]" />
                 <col className="w-[20%]" />
@@ -633,7 +635,7 @@ export function SystemCleanupCenter({
                 ))}
               </tbody>
             </table>
-            <div className="divide-y divide-slate-100 md:hidden">
+            <div className="divide-y divide-slate-100 xl:hidden">
               {results.map((result) => (
                 <div className="space-y-1 break-words px-4 py-3" key={`${result.moduleKey}:${result.recordId}`}>
                   <div className="flex items-start justify-between gap-2">

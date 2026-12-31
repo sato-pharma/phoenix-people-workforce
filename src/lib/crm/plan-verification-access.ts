@@ -60,6 +60,26 @@ export function canAccessPlanVerification(context: Pick<AccessContext, "role" | 
   return BASIS_BY_ROLE.has(context.role);
 }
 
+/**
+ * Seats that READ every rep's weekly plan on the Reps List tab and approve none (owner, 2026-12-30: the
+ * Training Manager filters by line, region, area and rep and checks any rep's weekly plan).
+ *
+ * Kept OUT of `BASIS_BY_ROLE` on purpose: that map is who may sign a plan and who opens
+ * /admin/plan-verification, and neither widens here. The approve still needs `phoenix_crm:approve` and the
+ * plan's own reviewer, both asked by the decide route.
+ */
+const READ_ONLY_COMPANY_ROLES: readonly string[] = ["Training Manager"];
+
+/** Reads the weekly plans without ever being one of their approvers. */
+export function readsWeeklyPlansOnly(context: Pick<AccessContext, "role" | "scope">): boolean {
+  return !canAccessPlanVerification(context) && READ_ONLY_COMPANY_ROLES.includes(context.role);
+}
+
+/** Who may open the Reps weekly plans TAB: whoever verifies plans, plus the read-only seats. */
+export function canReadRepsWeeklyPlans(context: Pick<AccessContext, "role" | "scope">): boolean {
+  return canAccessPlanVerification(context) || readsWeeklyPlansOnly(context);
+}
+
 /** The plans board's scope is an ordinary manager scope; the alias exists so callers read plainly. */
 export type PlanVerificationScope = CrmManagerScope;
 
@@ -79,6 +99,12 @@ export async function getPlanVerificationScope(access: AccessContext): Promise<P
     label: basis === "team" ? `${access.role} · own team` : `${access.role} · all reps`,
     viewerHrId: access.hrId,
   });
+}
+
+/** The TAB's reach: the verification scope for a verifier, every rep for a read-only seat. */
+export async function getRepsWeeklyPlansScope(access: AccessContext): Promise<PlanVerificationScope> {
+  if (!readsWeeklyPlansOnly(access)) return getPlanVerificationScope(access);
+  return getManagerScope({ basis: "company", label: `${access.role} · all reps`, viewerHrId: access.hrId });
 }
 
 /** Re-exported so a caller holding a scope and an agent can ask the one question without importing

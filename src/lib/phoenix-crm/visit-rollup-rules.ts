@@ -28,6 +28,7 @@
  * the mirror.
  */
 
+import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
 import { managerChain, personKey, territoryName, type OrgIndex } from "@/lib/phoenix-crm/scope";
 
 /** On :49 — an odd minute no other hourly job holds (inbound-intake takes every even minute). */
@@ -40,6 +41,29 @@ export const VISIT_ROLLUP_EVENT_TYPE = "crm_visit_rollup";
  * scroll is one he reads the top of; beyond this the tail becomes "and N more reps".
  */
 export const VISIT_ROLLUP_MAX_LINES = 15;
+/** How many missed hours one run sends at most. Anything older is left: an old hour's news is noise. */
+export const VISIT_ROLLUP_MAX_CATCH_UP_HOURS = 6;
+
+const ROLLUP_HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * The clock hours one run reports, oldest first, each as the instant its hour starts.
+ *
+ * A run reports every completed hour up to the top of the current one. The run that last succeeded
+ * at L had reported up to the top of L's hour, so this run starts there: one hour on a normal tick,
+ * more after a missed one. With no usable last success it is the previous hour alone, and a second
+ * fire inside the same hour repeats that hour — each hour's idempotency key makes the repeat silent.
+ */
+export function visitRollupHoursToSend(lastSuccessAt: Date | null, now: Date, maxHours: number = VISIT_ROLLUP_MAX_CATCH_UP_HOURS): Date[] {
+  const end = Math.floor(now.getTime() / ROLLUP_HOUR_MS) * ROLLUP_HOUR_MS;
+  const previous = end - ROLLUP_HOUR_MS;
+  const lastMs = lastSuccessAt ? lastSuccessAt.getTime() : Number.NaN;
+  const reported = Number.isFinite(lastMs) && lastMs <= now.getTime() ? Math.floor(lastMs / ROLLUP_HOUR_MS) * ROLLUP_HOUR_MS : previous;
+  const first = Math.max(Math.min(reported, previous), end - Math.max(1, maxHours) * ROLLUP_HOUR_MS);
+  const hours: Date[] = [];
+  for (let start = first; start < end; start += ROLLUP_HOUR_MS) hours.push(new Date(start));
+  return hours;
+}
 
 /** One routine planned visit, reduced to the two things the rollup names: the rep and his territory. */
 type RollupVisitFact = {
@@ -61,6 +85,23 @@ export type PhoenixCrmVisitRollup = {
   /** Stable per manager per HOUR, so a retried or double-fired cron tells nobody twice. */
   idempotencyKey: string;
 };
+
+/**
+ * Whether a visit SAVED inside the hour belongs in that hour's summary.
+ *
+ * The runner reads by the moment a visit was SAVED, never the time it is dated at: a visit logged with the
+ * place photo taken while validating, or captured with no signal, is dated before its save arrived, and
+ * read by its date it fell in an hour whose summary had already gone out.
+ *
+ * Every visit a person logged belongs. A visit the Super Admin entered for a day the rep missed
+ * (`capture_source = 'admin'`) is dated on that day, so it belongs only when that is the visit day this hour
+ * is in: one for earlier today, entered now, is named, and last week's is never announced under this hour.
+ */
+export function belongsInRollupWindow(visit: { capturedAt: string | null; captureSource: string | null }, windowStart: Date): boolean {
+  if (visit.captureSource !== "admin") return true;
+  const capturedAt = visit.capturedAt ? Date.parse(visit.capturedAt) : Number.NaN;
+  return Number.isFinite(capturedAt) && cairoBusinessDay(new Date(capturedAt)) === cairoBusinessDay(windowStart);
+}
 
 /** A visit as the runner hands it in — just what is needed to place it in a scope and name it. */
 export type RollupVisitRow = {

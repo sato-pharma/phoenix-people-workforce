@@ -2,6 +2,7 @@ import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
 import { logError } from "@/lib/observability/log";
 import {
   type AreaSeatAssignment,
+  type SeatModelReads,
   loadAreaSeatAssignments,
   periodEndDate,
 } from "@/lib/sales/closing-performance-review";
@@ -554,8 +555,8 @@ export function buildRepRanking(input: {
 }
 
 /** The seat map as of the last day of the closing month — a past month names whoever held it then. */
-export async function loadRankingSeats(period: string): Promise<Map<string, AreaSeatAssignment>> {
-  return loadAreaSeatAssignments(periodEndDate(period));
+export async function loadRankingSeats(period: string, reads?: SeatModelReads): Promise<Map<string, AreaSeatAssignment>> {
+  return loadAreaSeatAssignments(periodEndDate(period), reads);
 }
 
 export { probationByUniqueName };

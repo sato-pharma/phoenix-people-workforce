@@ -1,5 +1,6 @@
 import { hrIdsMatch, resolveNavigationMode, type AccessContext } from "@/lib/auth/permissions";
 import { humanizeCode } from "@/lib/format/code-label";
+import { workflowNoteInWords } from "@/lib/format/workflow-note-words";
 import { otherApprovalsInboxIsAlwaysEmptyFor } from "@/lib/action-center/inbox-reach";
 import { isSamePerson, sharedIdentityKeys } from "@/lib/auth/identity-aliases";
 import type { ActionHubItem, ActionHubModule, HistoricalApprovalItem, MyRequestItem, MyRequestStatusTone } from "@/components/action-center/types";
@@ -42,6 +43,8 @@ import type { VacationRequestRecord } from "@/lib/vacation/types";
 import type { OutstationExpenseRequest } from "@/lib/outstation/types";
 import type { ResignationRecord } from "@/lib/resignations/types";
 import type { ContractRow } from "@/lib/contracts/types";
+import { cairoDate } from "@/lib/format/cairo-datetime";
+import { plural } from "@/lib/format/plural";
 
 // Normalize any module's raw status token into a small set of display tones.
 function toTone(status: string): MyRequestStatusTone {
@@ -81,8 +84,8 @@ function mapVacation(row: VacationRequestRecord): MyRequestItem {
     href: `/employee-portals/excuses?requestId=${encodeURIComponent(row.id)}`,
     lines: [
       { label: "Type", value: type },
-      { label: "From", value: row.startDate },
-      { label: "To", value: row.endDate },
+      { label: "From", value: cairoDate(row.startDate) },
+      { label: "To", value: cairoDate(row.endDate) },
     ],
     decisionNote: row.hrDecisionComment ?? row.managerDecisionComment ?? null,
   };
@@ -92,13 +95,13 @@ function mapExcuse(row: EmployeeExcuseRequest): MyRequestItem {
   return {
     id: `excuse:${row.id}`,
     module: "excuse",
-    title: `${row.excuseType === "morning" ? "Morning" : "Afternoon"} excuse · ${row.excuseDate}`,
+    title: `${row.excuseType === "morning" ? "Morning" : "Afternoon"} excuse · ${cairoDate(row.excuseDate)}`,
     statusLabel: humanize(row.status),
     statusTone: toTone(row.status),
     submittedAt: row.createdAt,
     href: null,
     lines: [
-      { label: "Date", value: row.excuseDate },
+      { label: "Date", value: cairoDate(row.excuseDate) },
       { label: "Duration", value: `${row.durationHours} hours` },
     ],
     decisionNote: row.managerDecisionComment,
@@ -110,14 +113,14 @@ function mapOutstation(row: OutstationExpenseRequest): MyRequestItem {
   return {
     id: `outstation:${row.id}`,
     module: "outstation",
-    title: `Outstation · ${row.tripStartDate}`,
+    title: `Outstation · ${cairoDate(row.tripStartDate)}`,
     statusLabel: humanize(status),
     statusTone: toTone(status),
     submittedAt: row.createdAt,
     href: null,
     lines: [
       { label: "Type", value: String(row.expenseType) },
-      { label: "Trip start", value: row.tripStartDate },
+      { label: "Trip start", value: cairoDate(row.tripStartDate) },
       { label: "Claimed", value: `${Number(row.claimedTotalAmount || 0).toLocaleString("en-EG", { maximumFractionDigits: 2 })} EGP` },
     ],
     decisionNote: null,
@@ -128,13 +131,13 @@ function mapPlan(row: OwnPlanSummary): MyRequestItem {
   return {
     id: `weekly_plan:${row.id}`,
     module: "weekly_plan",
-    title: `Weekly plan · ${row.periodKey}`,
+    title: `Weekly plan · week of ${cairoDate(row.periodStartDate)}`,
     statusLabel: humanize(row.status),
     statusTone: toTone(row.status),
     submittedAt: row.submittedAt ?? row.updatedAt,
     href: null,
     lines: [
-      { label: "Period", value: row.periodStartDate },
+      { label: "Period", value: cairoDate(row.periodStartDate) },
       ...(row.managerName ? [{ label: "Manager", value: row.managerName }] : []),
     ],
     decisionNote: null,
@@ -145,16 +148,16 @@ function mapResignationRecord(row: ResignationRecord): MyRequestItem {
   return {
     id: `resignation:${row.id}`,
     module: "resignation",
-    title: `Resignation · effective ${row.effectiveDate}`,
+    title: `Resignation · effective ${cairoDate(row.effectiveDate)}`,
     statusLabel: humanize(row.status),
     statusTone: toTone(row.status),
     submittedAt: row.createdAt,
     href: null,
     lines: [
-      { label: "Effective", value: row.effectiveDate },
-      { label: "Submitted", value: row.submittedDate },
+      { label: "Effective", value: cairoDate(row.effectiveDate) },
+      { label: "Submitted", value: cairoDate(row.submittedDate) },
     ],
-    decisionNote: row.rejectedReason ?? row.workflowNotes ?? null,
+    decisionNote: row.rejectedReason ?? (workflowNoteInWords(row.workflowNotes) || null),
   };
 }
 
@@ -167,7 +170,7 @@ function egp(amount: number): string {
 function directOrderDealLine(row: DirectOrderApprovalListItem): { label: string; value: string } {
   return row.dealType === "discount"
     ? { label: "Discount", value: `${Number(row.discountPct ?? 0)}%` }
-    : { label: "Bonus", value: `${row.bonus} unit(s)` };
+    : { label: "Bonus", value: `${row.bonus} ${plural(row.bonus, "unit")}` };
 }
 
 function mapMyDirectOrder(row: DirectOrderApprovalListItem): MyRequestItem {
@@ -305,7 +308,7 @@ function mapResignationItem(
     module: "resignation",
     employeeName: liveEmployeeName(employees, record.employeeHrId, record.employeeName),
     employeeHrId: record.employeeHrId,
-    title: `Resignation · ${record.effectiveDate}`,
+    title: `Resignation · ${cairoDate(record.effectiveDate)}`,
     statusLabel: humanizeCode(record.status),
     submittedAt: record.createdAt,
     urgency: "high",
@@ -315,7 +318,7 @@ function mapResignationItem(
       effectiveDate: record.effectiveDate,
       submittedDate: record.submittedDate,
       reason: record.reason,
-      workflowNotes: record.workflowNotes,
+      workflowNotes: workflowNoteInWords(record.workflowNotes, (actor) => liveEmployeeName(employees, actor, "")) || null,
       rejectedReason: record.rejectedReason,
       jobTitle: record.jobTitle,
       lineName: record.lineName,
@@ -333,7 +336,7 @@ function mapExcuseItem(
     module: "excuse",
     employeeName: liveEmployeeName(employees, request.employeeHrId, request.employeeName),
     employeeHrId: request.employeeHrId,
-    title: `${request.excuseType === "morning" ? "Morning" : "Afternoon"} Excuse · ${request.excuseDate}`,
+    title: `${request.excuseType === "morning" ? "Morning" : "Afternoon"} Excuse · ${cairoDate(request.excuseDate)}`,
     statusLabel: humanize(request.status),
     submittedAt: request.createdAt,
     urgency: "normal",
@@ -359,7 +362,7 @@ function mapOutstationItem(
     module: "outstation",
     employeeName: liveEmployeeName(employees, request.employeeHrId, request.employeeName),
     employeeHrId: request.employeeHrId,
-    title: `Outstation · ${request.tripStartDate}`,
+    title: `Outstation · ${cairoDate(request.tripStartDate)}`,
     statusLabel: "Pending approval",
     submittedAt: request.createdAt,
     urgency: request.approvalRecommendation === "auto_approve" ? "low" : request.approvalRecommendation === "reject" ? "high" : "normal",
@@ -391,7 +394,7 @@ function mapContractRenewalItem(
     module: "contract_renewal",
     employeeName: liveEmployeeName(employees, w.employeeHrId, w.employeeName),
     employeeHrId: w.employeeHrId,
-    title: `Contract Renewal · ${w.requestedRenewalDate}`,
+    title: `Contract Renewal · ${cairoDate(w.requestedRenewalDate)}`,
     statusLabel: humanizeCode(w.status),
     submittedAt: w.createdAt,
     urgency: "high",
@@ -637,12 +640,14 @@ function residualInboxEntries(input: {
  * waiting and in which status. The items go through the list's own open-status rules
  * (residualInboxEntries) and the list's own filter.
  *
- * A failed source counts as nothing, exactly as it always did through the list. Callers that must
- * tell a failure from a zero keep calling {@link getAwaitingMyActionItemsWithHealth}.
+ * A failed source counts as nothing, exactly as it always did through the list. A caller that must
+ * tell a failure from a zero asks for `strict`, which throws instead, or keeps calling
+ * {@link getAwaitingMyActionItemsWithHealth}.
  */
 export async function countAwaitingMyActionItems(
   access: AccessContext,
   audience: ActionInboxAudience,
+  { strict = false }: { strict?: boolean } = {},
 ): Promise<number> {
   // Outstation left this inbox for its own mailbox (OTHER_APPROVALS_MOVED_OUT), so the badge no
   // longer reads it either — a count that included it would put a number over an empty inbox, which
@@ -662,6 +667,8 @@ export async function countAwaitingMyActionItems(
     includeOutstationAdminSource ? listOutstationRequests() : Promise.resolve(null),
     listVisibleContractRenewalWorkflows(access),
   ]);
+  const failed = [resignations, outstation, contracts].find((read) => read.status === "rejected");
+  if (strict && failed) throw failed.reason;
   return residualInboxEntries({
     resignations: resignations.status === "fulfilled" ? resignations.value : null,
     outstation: outstation.status === "fulfilled" ? outstation.value : null,
@@ -988,7 +995,7 @@ export async function getMyApprovalHistory(
       // manager_decision_by_hr_id column (only direct_manager is). Query the
       // steps table directly so the secondary manager sees their history too.
       // EVERY step key is read, not just those two (owner, 2026-10-26): the request row stores the
-      // direct manager's id as typed at the time, and it drifts — Hany Saad's leave carries "AA"
+      // direct manager's id as typed at the time, and it drifts — PD-0001's leave carries "AA"
       // there while the step is his own A-12 — so the request feed alone misses a request the
       // viewer really decided, and only the steps table, keyed on the approver, finds it. A request
       // in both feeds is listed once. The request's `status` rides along: it is the FINAL outcome.
@@ -1059,7 +1066,7 @@ export async function getMyApprovalHistory(
     for (const row of plans.value.data ?? []) {
       // A District Manager plan has no CEO stage, so a header CEO stamp on one is never this
       // viewer's decision — it must not put the row in his history, nor date it. The one exception
-      // is the second approver of the DMs reporting to Hany Saad (second-approver.ts): his own
+      // is the second approver of the DMs reporting to PD-0001 (second-approver.ts): his own
       // stamp on those plans is a real decision and belongs in his history.
       const ceo = resolvePlanCeoDecision(row.employee_job_title, row.ceo_decision_at, row.ceo_decision_by_hr_id, row.manager_hr_id);
       const isMgrDecider = decidedByMe(row.manager_decision_by_hr_id);

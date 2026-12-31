@@ -17,6 +17,7 @@ import {
 } from "@/lib/recruitment/inbound/whatsapp-auto-replies";
 import { loadAutoReplyOverrides } from "@/lib/recruitment/inbound/whatsapp-auto-replies-store";
 import { CLOSING_INTRO_DEFAULT, CLOSING_OUTRO_DEFAULT } from "@/lib/recruitment/inbound/whatsapp-classify-menus";
+import { EMAIL_CHECK_DEFAULT, EMAIL_SAVED_DEFAULT } from "@/lib/recruitment/inbound/whatsapp-email-check-words";
 import { textOnlyReplyDefault } from "@/lib/recruitment/inbound/whatsapp-text-only-applicant";
 import { unreadableCvReplyDefault } from "@/lib/recruitment/inbound/whatsapp-unreadable-cv";
 
@@ -28,7 +29,7 @@ export type AutoReplyRow = {
   note: string;
   /** The wording in code. Never stored in the database — see the store's reset path. */
   defaultBody: string;
-  /** Tokens the owner's version must keep. Empty for every reply but the too-large one. */
+  /** Tokens the owner's version must keep. Empty for most replies. */
   requiredTokens: readonly string[];
   /** The owner's wording, or null when this reply is still on its default. */
   savedBody: string | null;
@@ -51,6 +52,10 @@ export function autoReplyDefault(key: AutoReplyKey): string {
       return unreadableCvReplyDefault("not_recognised");
     case "unreadable_too_large":
       return unreadableCvReplyDefault("too_large");
+    case "email_check":
+      return EMAIL_CHECK_DEFAULT;
+    case "email_saved":
+      return EMAIL_SAVED_DEFAULT;
     case "closing_intro":
       return CLOSING_INTRO_DEFAULT;
     case "closing_outro":

@@ -61,6 +61,11 @@ something newly on `main`.
 gh pr checks <n>
 ```
 
+**Read them ONCE.** When this session's own `remote-check` has just said PASS for this head commit, that is the
+answer: do not read them again. The merge itself reads every check live and refuses a PR that is not green
+(`bash-guard` C21), so a second look before it adds nothing (95 of the 177 repeat reads refused 19-26 Dec
+2026 came just before a merge).
+
 🔴 **ASK BRANCH PROTECTION WHAT THE GATE IS — never a number from this file or any other.** The
 list has changed five times (4 → 5 → 6 → 4 → 2) and every change left the docs stating the old one:
 

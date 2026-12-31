@@ -208,7 +208,9 @@ export function buildWeeklyStockWorkbook(
   const distributorRows: ExportRow[] = view.distributors.map((distributor) => ({
     ...groupRow(distributor, false),
     asOf: formatWeeklyStockDate(distributor.asOfWeekStart),
-    stale: distributor.stale ? "Latest stock file is old" : "",
+    stale: distributor.stale
+      ? `Old stock file: ${distributor.staleFiles.map((file) => `${file.name}, ${formatWeeklyStockDate(file.asOfWeekStart)}`).join("; ")}`
+      : "",
   }));
   addSheet(workbook, {
     title: "Weekly Stock by Distributor (value)",

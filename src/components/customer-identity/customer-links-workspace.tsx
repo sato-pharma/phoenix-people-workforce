@@ -11,6 +11,9 @@ import {
   AdminSectionHeader,
   AdminStatCard,
 } from "@/components/admin/admin-design-system";
+import { distributorNumberingName } from "@/lib/sales/distributor-company";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { identitySourceLabel } from "@/lib/customer-identity/labels";
 import type {
   EvidenceBand,
@@ -19,6 +22,9 @@ import type {
   IdentitySuggestion,
   SuggestionCluster,
 } from "@/lib/customer-identity/types";
+import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { humanizeCode } from "@/lib/format/code-label";
 
 /**
  * Phoenix CRM Wave 2 — where the Super Admin says who a customer IS.
@@ -140,7 +146,7 @@ export function CustomerLinksWorkspace({
           merged?: number;
           ruled?: number;
         };
-        if (!response.ok) throw new Error(payload.error ?? "The decision could not be recorded.");
+        if (!response.ok) throw new Error(replyMessage(payload, "The decision could not be recorded."));
         setSettled((current) => new Set([...current, ...keys]));
         setPicked(new Set());
         // The merge is SAID, never silent: folding two identities into one is the biggest thing
@@ -154,7 +160,7 @@ export function CustomerLinksWorkspace({
           tone: "success",
         });
       } catch (error) {
-        setNote({ text: error instanceof Error ? error.message : "The decision could not be recorded.", tone: "danger" });
+        setNote({ text: saveFailureMessage(error, "The decision could not be recorded."), tone: "danger" });
       } finally {
         setBusy(false);
       }
@@ -184,7 +190,9 @@ export function CustomerLinksWorkspace({
    * still tick it by hand or with "Everything on this page". What it may not do is ride in on ONE
    * press, because that press is the whole point of the control and the evidence says look.
    */
-  const livePairsOnPage = liveClusters.flatMap((cluster) => cluster.pairs.filter((pair) => !settled.has(pair.pairKey)));
+  const [paged, markTop] = usePagedList(liveClusters, 20, clusters);
+  const [confirmed, markConfirmedTop] = usePagedList(masters, 50);
+  const livePairsOnPage = paged.rows.flatMap((cluster) => cluster.pairs.filter((pair) => !settled.has(pair.pairKey)));
   const certainPairsOnPage = livePairsOnPage.filter((pair) => pair.band === "fact" && !pair.caution);
 
   return (
@@ -226,7 +234,7 @@ export function CustomerLinksWorkspace({
           label="Showing"
           size="compact"
           tone="violet"
-          value={liveClusters.length}
+          value={paged.rows.length}
         />
         <AdminStatCard
           description="Confirm or keep apart in one go"
@@ -238,7 +246,7 @@ export function CustomerLinksWorkspace({
         />
       </div>
 
-      <div className="min-w-0 border border-slate-200/80 bg-white">
+      <div className="min-w-0 scroll-mt-24 border border-slate-200/80 bg-white" ref={markTop}>
         <nav className="flex min-w-0 flex-wrap gap-2 px-5 py-4">
           {([null, "PM", "AM", "pharmacy"] as const).map((one) => (
             <a
@@ -324,7 +332,7 @@ export function CustomerLinksWorkspace({
         <AdminCallout tone="success">Nothing is waiting. Every pair here has been decided.</AdminCallout>
       ) : null}
 
-      {liveClusters.map((cluster) => {
+      {paged.rows.map((cluster) => {
         const live = cluster.pairs.filter((pair) => !settled.has(pair.pairKey));
         const allPicked = live.every((pair) => picked.has(pair.pairKey));
         return (
@@ -380,7 +388,7 @@ export function CustomerLinksWorkspace({
                   </label>
                   <div className="mt-2.5 flex flex-wrap gap-2 pl-7">
                     <button
-                      className="border border-orange-600 bg-white px-3 py-1 text-phx-3xs font-black uppercase tracking-[0.1em] text-orange-700 disabled:opacity-50"
+                      className="border border-orange-600 bg-white px-3 py-1.5 text-phx-2xs font-black uppercase tracking-[0.1em] text-orange-700 disabled:opacity-50"
                       disabled={busy}
                       onClick={() => void decide("confirm", [pair.pairKey])}
                       type="button"
@@ -388,7 +396,7 @@ export function CustomerLinksWorkspace({
                       Same person
                     </button>
                     <button
-                      className="border border-slate-300 bg-white px-3 py-1 text-phx-3xs font-black uppercase tracking-[0.1em] text-slate-600 disabled:opacity-50"
+                      className="border border-slate-300 bg-white px-3 py-1.5 text-phx-2xs font-black uppercase tracking-[0.1em] text-slate-600 disabled:opacity-50"
                       disabled={busy}
                       onClick={() => void decide("not_the_same", [pair.pairKey])}
                       type="button"
@@ -403,17 +411,19 @@ export function CustomerLinksWorkspace({
         );
       })}
 
+      <PaginationControls {...paged.controls} />
+
       {/* What he has already decided, and the way into each one's Customer 360. It sits AFTER the
           queue rather than above it: the work is the queue, and a list of finished decisions at the
           top of the page is the first thing that pushes the work off the first screen. */}
       {masters.length > 0 ? (
-        <section className="min-w-0 border border-slate-200/90 bg-white">
+        <section className="min-w-0 scroll-mt-24 border border-slate-200/90 bg-white" ref={markConfirmedTop}>
           <AdminSectionHeader
             description="Open one to see everything the four systems know about it, and who agreed to each link."
             title="Identities you have confirmed"
           />
           <ul className="grid min-w-0 gap-2 p-5">
-            {masters.map((master) => (
+            {confirmed.rows.map((master) => (
               <li className="min-w-0" key={master.masterId}>
                 <Link
                   className="flex min-w-0 flex-wrap items-center justify-between gap-2 border border-l-[3px] border-slate-200 border-l-orange-500 bg-white px-4 py-3 transition hover:border-slate-300 hover:bg-orange-50/40"
@@ -423,12 +433,13 @@ export function CustomerLinksWorkspace({
                     {master.displayName || "Unnamed customer"}
                   </span>
                   <span className="break-words text-phx-2xs font-black uppercase tracking-[0.1em] text-slate-500">
-                    {master.kind} · {master.links} linked
+                    {humanizeCode(master.kind)} · {master.links} linked
                   </span>
                 </Link>
               </li>
             ))}
           </ul>
+          <PaginationControls {...confirmed.controls} />
         </section>
       ) : null}
     </div>
@@ -444,7 +455,7 @@ function Side({ pair, which }: { pair: IdentitySuggestion; which: "left" | "righ
     row.regionCode ? String(row.regionCode) : null,
     // Every code the shop is known by, each with whose numbering it is: a bare code cannot be
     // checked, because the same integer at two distributors is two different shops.
-    ...(row.distributorPairs ?? []).map((one) => `Code ${one.code} at ${one.distributorId}`),
+    ...new Set((row.distributorPairs ?? []).map((one) => `Code ${one.code} at ${distributorNumberingName(one.distributorId)}`)),
   ].filter((one): one is string => Boolean(one));
 
   return (

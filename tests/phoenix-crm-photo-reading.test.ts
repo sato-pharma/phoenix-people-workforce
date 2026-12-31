@@ -30,7 +30,7 @@ import { stripComments } from "./support/comment-strip.ts";
 // ─────────────────────────────────────────────────────────────────────────────
 // A COLD FIRST READING NEVER BECOMES THE PHOTO'S (2026-10-22).
 //
-// Dr Tharwat Milad's clinic in Dishna, validated 20 Oct 2026 at 15:36. The camera's reading put the
+// Dr Raouf Halim's clinic in Dishna, validated 20 Oct 2026 at 15:36. The camera's reading put the
 // signboard photo in Faw Bahari, 10,070 m west, claiming ±65 m; the pin the same phone took five seconds
 // later read Dishna at ±20 m, and the previous rep's two April check-ins at this doctor sit 242 m and
 // 273 m from that pin. A receiver just switched on answers first from nearby networks, and the camera
@@ -57,7 +57,7 @@ function code(path: string): string {
 
 /** The receiver was switched on at this moment, on the page's clock. */
 const ON = 1_000_000;
-/** Dr Tharwat Milad's place, as stored: the camera's reading and the pin. */
+/** Dr Raouf Halim's place, as stored: the camera's reading and the pin. */
 const FAW_BAHARI: CameraReading = { lat: 26.0839274, lon: 32.3733084, accuracyMeters: 65.1, arrivedAt: ON + 2_000 };
 const DISHNA: CameraReading = { lat: 26.1208047, lon: 32.465416, accuracyMeters: 20.1, arrivedAt: ON + 7_000 };
 
@@ -224,7 +224,7 @@ export async function runPhoenixCrmPhotoReadingTests() {
     flags: ["photo_pin_disagrees"],
     reasons: ["The photo and the pin are in different parts of the city"],
     repName: "Osama",
-    customerName: "Tharwat Milad",
+    customerName: "Raouf Halim",
     customerList: "AM",
     customerSpeciality: "General Surgery",
     brickName: null,

@@ -6,7 +6,9 @@
 // actually mounts.
 import dynamic from "next/dynamic";
 
+import { DashboardLoading } from "@/components/ui/dashboard-loading";
+
 export const WeeklyDashboardView = dynamic(
   () => import("./weekly-dashboard-view-impl").then((mod) => mod.WeeklyDashboardView),
-  { ssr: false },
+  { loading: () => <DashboardLoading />, ssr: false },
 );

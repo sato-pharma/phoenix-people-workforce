@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 
+import { readFileSync } from "node:fs";
+
+import { getNavigationSections } from "../src/config/system-navigation.ts";
 import {
+  rememberNavBadgePages,
   subscribeNavBadge,
   _resetNavBadgeChannels,
   BADGE_COUNTS_ENDPOINT,
@@ -55,7 +59,85 @@ export async function runNavBadgeStoreTests() {
   }
 }
 
+/** Pressing "New items are awaiting your approval" opens the queue it is about (owner, 26 Dec 2026). */
+async function runNotificationPressCases() {
+  type Raised = { closed: boolean; onclick: (() => void) | null };
+  const raised: Raised[] = [];
+  const opened: string[] = [];
+  let focused = 0;
+  let refuses = false;
+  class FakeNotification implements Raised {
+    static permission = "granted";
+    closed = false;
+    onclick: (() => void) | null = null;
+    constructor() {
+      if (refuses) throw new TypeError("Illegal constructor. Use ServiceWorkerRegistration.showNotification() instead.");
+      raised.push(this);
+    }
+    close() {
+      this.closed = true;
+    }
+  }
+  const globals = globalThis as unknown as Record<string, unknown>;
+  const savedWindow = globals["window"];
+  const savedNotification = globals["Notification"];
+  globals["Notification"] = FakeNotification;
+  globals["window"] = { Notification: FakeNotification, focus: () => { focused += 1; }, location: { assign: (href: string) => opened.push(href) } };
+
+  /** One queue that stood at 1 and grows to `to`; returns every count its menu row was given. */
+  const grow = async (src: string, to: number) => {
+    const counts: (number | null)[] = [];
+    setupFetch(1);
+    const stop = subscribeNavBadge(src, (count) => counts.push(count));
+    await flush();
+    mockCount = to;
+    visibilityListeners.forEach((fn) => fn());
+    await flush();
+    stop();
+    return counts;
+  };
+
+  try {
+    _resetNavBadgeChannels();
+    rememberNavBadgePages([
+      { href: "/admin/approvals/plan", src: "/api/press-plan" },
+      { href: "/admin/approvals-hub", src: "/api/press-hub" },
+      { href: "/admin/people-management", src: "/api/press-hub" },
+      { href: "/admin/no-badge", src: null },
+    ]);
+    await grow("/api/press-hub", 2);
+    assert.equal(raised.length, 1, "8: a queue that grew raises one notification");
+    assert.equal(typeof raised[0].onclick, "function", "8: and it can be pressed");
+    assert.deepEqual(opened, [], "8: nothing opens until it is pressed");
+    raised[0].onclick?.();
+    assert.deepEqual(opened, ["/admin/approvals-hub"], "8: pressing it opens that queue's own page, the first row that carries the count");
+    assert.equal(focused, 1, "8: and brings Phoenix to the front");
+    assert.equal(raised[0].closed, true, "8: and the notification goes away");
+
+    await grow("/api/press-unknown", 2);
+    raised[1].onclick?.();
+    assert.equal(opened.length, 1, "8: a queue with no row on this person's menu opens no page");
+    assert.equal(focused, 2, "8: it still brings Phoenix to the front");
+
+    refuses = true;
+    assert.deepEqual(await grow("/api/press-plan", 5), [1, 5], "8: a browser that refuses the notification (Chrome on Android) still gets the new number on the menu");
+  } finally {
+    globals["window"] = savedWindow;
+    globals["Notification"] = savedNotification;
+    _resetNavBadgeChannels();
+  }
+
+  // The People Management hub repeats the "Other Approvals" number, so the order of the two rows decides.
+  const hubRow = getNavigationSections("admin").flatMap((section) => section.items).find((item) => item.navBadge === "approvals-hub-pending");
+  assert.equal(hubRow?.href, "/admin/approvals-hub", "8: the first admin row carrying the Other Approvals count is that inbox");
+  for (const menu of ["src/components/layout/sidebar.tsx", "src/components/employee-portal/employee-portal-layout.tsx"]) {
+    assert.match(readFileSync(menu, "utf8"), /rememberNavBadgePages\(/, `8: ${menu} tells the store which page each count belongs to`);
+  }
+}
+
 async function runNavBadgeStoreCases() {
+  await runNotificationPressCases();
+
   // ── 1. First subscriber triggers exactly one fetch ──────────────────────────
   {
     setupFetch(5);

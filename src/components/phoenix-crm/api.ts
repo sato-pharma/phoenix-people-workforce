@@ -13,7 +13,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useCrmFirstRead } from "@/components/phoenix-crm/first-read";
+import { isConnectionFailure, readFailureMessage } from "@/lib/http/connection-words";
 import { firstReadFor, firstReadSpent, readFirst } from "@/lib/phoenix-crm/first-read";
+import { CRM_LOCKED_CODE, CRM_LOCKED_EVENT } from "@/lib/phoenix-crm/lock-rules";
 
 export class CrmRequestError extends Error {
   readonly code: string;
@@ -45,6 +47,8 @@ async function request<T>(url: string, init: RequestInit, key: string, fallback:
   if (response.status === 401) throw new CrmRequestError(SIGNED_OUT_MESSAGE, "signed_out", 401);
   const code = typeof body?.error === "string" && body.error ? body.error : "failed";
   const message = typeof body?.message === "string" && body.message.trim() ? body.message.trim() : fallback;
+  // The page puts its lock up over whatever is on it (crm-lock-watch.tsx), so nothing typed is lost.
+  if (code === CRM_LOCKED_CODE && typeof window !== "undefined") window.dispatchEvent(new Event(CRM_LOCKED_EVENT));
   throw new CrmRequestError(message, code, response.status);
 }
 
@@ -77,11 +81,20 @@ export function crmPost<T>(path: string, payload: unknown, key: string, options:
  * given up and reads as what it almost certainly was: no signal, the code `isRetryableFailure` knows.
  * `request()` rethrows a caller's own abort raw, so the mapping to that code lives here.
  */
-export async function crmPostWithin<T>(path: string, payload: unknown, key: string, withinMs: number): Promise<T> {
+export function crmPostWithin<T>(path: string, payload: unknown, key: string, withinMs: number, options: { keepalive?: boolean } = {}): Promise<T> {
+  return answeredWithin((signal) => crmPost<T>(path, payload, key, { ...options, signal }), withinMs);
+}
+
+/** A read held to the same limit, for one a save waits on. */
+export function crmGetWithin<T>(url: string, key: string, withinMs: number): Promise<T> {
+  return answeredWithin((signal) => crmGet<T>(url, key, signal), withinMs);
+}
+
+async function answeredWithin<T>(send: (signal: AbortSignal) => Promise<T>, withinMs: number): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), withinMs);
   try {
-    return await crmPost<T>(path, payload, key, { signal: controller.signal });
+    return await send(controller.signal);
   } catch (error) {
     if (controller.signal.aborted) throw new CrmRequestError(OFFLINE_MESSAGE, "offline", 0);
     throw error;
@@ -120,8 +133,9 @@ export function crmDelete<T>(url: string, key: string): Promise<T> {
 export { crmUrl } from "@/lib/phoenix-crm/crm-url";
 
 export function messageOf(error: unknown): string {
-  if (error instanceof Error && error.message.trim()) return error.message;
-  return "Something went wrong. Try again.";
+  // A photo or a voice note goes straight to storage, past request(), so its dropped connection arrives raw.
+  if (isConnectionFailure(error)) return OFFLINE_MESSAGE;
+  return readFailureMessage(error, "Something went wrong. Try again.");
 }
 
 export function errorCodeOf(error: unknown): string | null {

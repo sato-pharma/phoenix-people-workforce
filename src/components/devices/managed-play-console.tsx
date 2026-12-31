@@ -28,6 +28,8 @@ import { ExternalLink, Loader2, ShieldAlert, TriangleAlert } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PremiumHero } from "@/components/ui/premium-hero";
+import { saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /** The minimum of Google's loader this file touches. Declared rather than pulling in a types pkg. */
 type GapiIframesContext = {
@@ -146,7 +148,7 @@ export function ManagedPlayConsole({
       });
       setStatus("open");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not open managed Google Play.");
+      setError(saveFailureMessage(caught, "Could not open managed Google Play."));
       setStatus("failed");
     }
   }, []);
@@ -170,7 +172,7 @@ export function ManagedPlayConsole({
       // eats it silently. The signup-name cookie is sameSite=lax, so the return leg still carries it.
       window.location.assign(payload.signupUrl);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not start the signup.");
+      setError(saveFailureMessage(caught, "Could not start the signup."));
       setSignupBusy(false);
     }
   }, []);
@@ -188,7 +190,7 @@ export function ManagedPlayConsole({
           <div className="flex items-start gap-3">
             <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-amber-700" />
             <div className="space-y-1">
-              <p className="text-[9px] font-black uppercase tracking-[0.14em] text-amber-800">
+              <p className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-800">
                 The signup did not finish
               </p>
               <p className="break-words text-sm text-amber-900">{signupError}</p>
@@ -199,7 +201,7 @@ export function ManagedPlayConsole({
 
       {newEnterpriseName ? (
         <div className="border border-emerald-300 bg-emerald-50 p-4">
-          <p className="text-[9px] font-black uppercase tracking-[0.14em] text-emerald-800">
+          <p className="text-[10px] font-black uppercase tracking-[0.14em] text-emerald-800">
             The enterprise is created
           </p>
           <p className="mt-2 text-sm text-emerald-900">
@@ -207,8 +209,8 @@ export function ManagedPlayConsole({
             the production service, then reload this page. It is the binding every device command
             and every app on the fleet goes through.
           </p>
-          <p className="mt-2 break-all border border-emerald-300 bg-white p-3 font-mono text-sm text-emerald-950">
-            {newEnterpriseName}
+          <p className="mt-2 [overflow-wrap:anywhere] border border-emerald-300 bg-white p-3 font-mono text-sm text-emerald-950">
+            <BreakableCode value={newEnterpriseName} />
           </p>
         </div>
       ) : null}
@@ -216,7 +218,7 @@ export function ManagedPlayConsole({
       {!enterpriseBound ? (
         <div className="space-y-4 border border-slate-200 bg-white p-5">
           <div>
-            <p className="text-[9px] font-black uppercase tracking-[0.14em] text-slate-500">
+            <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
               Setup — one time
             </p>
             <h2 className="mt-1 text-lg font-black text-slate-900">
@@ -271,7 +273,7 @@ export function ManagedPlayConsole({
         <div className="space-y-3 border border-slate-200 bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-[9px] font-black uppercase tracking-[0.14em] text-slate-500">
+              <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
                 Private apps
               </p>
               <p className="mt-1 text-sm text-slate-600">
@@ -294,7 +296,7 @@ export function ManagedPlayConsole({
 
           {error ? (
             <div className="border border-rose-300 bg-rose-50 p-4">
-              <p className="text-[9px] font-black uppercase tracking-[0.14em] text-rose-800">
+              <p className="text-[10px] font-black uppercase tracking-[0.14em] text-rose-800">
                 Managed Google Play did not open
               </p>
               <p className="mt-1 break-words text-sm text-rose-900">{error}</p>

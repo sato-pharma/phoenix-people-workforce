@@ -10,14 +10,18 @@
 //   - the refresh losing `--no-save` (it would rewrite every range in package.json) or `--depth Infinity`
 //     (it would stop reaching the transitive packages, which is the whole point)
 //   - the version diff reading the wrong lockfile section, so the PR names nothing or names peers twice
-//   - a second refresh PR opening while one is still open, or a quarantine exception slipping through
+//   - a second refresh PR opening while a fresh one is still open, or a quarantine exception slipping through
+//   - a stuck refresh PR stopping every week after it, or being closed with nothing open in its place
 //   - the launcher growing a dependency, parsing flags, or failing without writing its log
 //   - the task losing wake/catch-up/no-overlap, or wrapping node in `cmd /c`, which writes no log at all
 import { strict as assert } from "node:assert";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
-import { lockMoves, resolvedVersions, BRANCH_PREFIX } from "../scripts/deps-refresh/refresh.mjs";
+import { lockMoves, openRefreshVerdict, resolvedVersions, BRANCH_PREFIX } from "../scripts/deps-refresh/refresh.mjs";
 import { stripComments, stripHashComments } from "./support/comment-strip.ts";
 import { assertFetchRetriesALostLock } from "./support/launcher-fetch-retry.ts";
 
@@ -62,7 +66,126 @@ const LOCK_AFTER = LOCK_BEFORE.replace(/4\.13\.7/g, "4.13.13")
   .replace("ip-address@10.7.2", "ip-address@10.7.4")
   .replace("  left-pad@1.0.0:\n    resolution: {integrity: sha512-d}\n\n", "  right-pad@2.0.0:\n    resolution: {integrity: sha512-e}\n\n");
 
+/**
+ * A pretend `git` and `gh`, loaded with --import BEFORE refresh.mjs, so the real script runs whole and every command it
+ * would have sent is written down in order. Nothing reaches GitHub, and no wait really waits.
+ */
+const PRETEND_COMMANDS = `
+import childProcess from "node:child_process";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+import path from "node:path";
+const world = JSON.parse(process.env.PHX_PRETEND_WORLD);
+Atomics.wait = () => "timed-out";
+const asked = {};
+childProcess.execFileSync = (cmd, args) => {
+  appendFileSync(world.log, JSON.stringify([cmd, ...args]) + String.fromCharCode(10));
+  const line = args.join(" ");
+  if (cmd === "git") {
+    if (line === "rev-parse --show-toplevel") return world.root;
+    if (line === "rev-parse HEAD") return "a".repeat(40);
+    return "";
+  }
+  if (line.startsWith("pr list")) return JSON.stringify(world.open);
+  if (line.startsWith("pr view")) {
+    const answers = world.views[args[2]];
+    asked[args[2]] = (asked[args[2]] ?? -1) + 1;
+    return JSON.stringify(answers[Math.min(asked[args[2]], answers.length - 1)]);
+  }
+  if (line.startsWith("run list")) return JSON.stringify([{ databaseId: 7, status: "completed", conclusion: world.conclusion, headSha: "a".repeat(40), createdAt: new Date().toISOString(), url: "https://example.test/run/7" }]);
+  if (line.startsWith("run download")) {
+    writeFileSync(path.join(args[args.indexOf("--dir") + 1], "pnpm-lock.yaml"), world.after);
+    return "";
+  }
+  if (line.startsWith("pr create")) return "https://example.test/pull/900";
+  if (line.startsWith("pr close") && world.closeFails) throw new Error("HTTP 502");
+  return "";
+};
+syncBuiltinESMExports();
+`;
+
+type PretendPr = { mergeable: string; createdAt: string; commits: unknown[] };
+
+function runRefresh(input: { open?: number[]; views?: Record<string, PretendPr[]>; after?: string; conclusion?: string; closeFails?: boolean; args?: string[] }) {
+  const root = mkdtempSync(path.join(tmpdir(), "phx-refresh-test-"));
+  try {
+    const log = path.join(root, "commands.jsonl");
+    const shim = path.join(root, "pretend.mjs");
+    writeFileSync(shim, PRETEND_COMMANDS);
+    writeFileSync(path.join(root, "pnpm-lock.yaml"), LOCK_BEFORE);
+    const world = {
+      root,
+      log,
+      open: [{ number: 5, headRefName: "codex/something-else", url: "u5" }, ...(input.open ?? []).map((number) => ({ number, headRefName: `${BRANCH_PREFIX}2026-12-21`, url: `u${number}` }))],
+      views: input.views ?? {},
+      after: input.after ?? LOCK_AFTER,
+      conclusion: input.conclusion ?? "success",
+      closeFails: input.closeFails ?? false,
+    };
+    const result = spawnSync(process.execPath, ["--import", pathToFileURL(shim).href, path.join(ROOT, "scripts/deps-refresh/refresh.mjs"), ...(input.args ?? [])], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60_000,
+      env: { ...process.env, PHX_PRETEND_WORLD: JSON.stringify(world) },
+    });
+    const commands = readFileSync(log, "utf8").split("\n").filter(Boolean).map((line) => (JSON.parse(line) as string[]).join(" "));
+    return { status: result.status, said: result.stdout, commands, at: (start: string) => commands.findIndex((command) => command.startsWith(start)) };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+/** A STUCK REFRESH PR IS REPLACED (owner, 31 Dec 2026: "Make it self-rebuild"; #1395 sat ten days in conflict). */
+function assertStuckRefreshIsReplaced() {
+  const now = Date.parse("2026-12-27T08:00:00Z");
+  const pr = (mergeable: string, createdAt: string, commits = 1): PretendPr => ({ mergeable, createdAt, commits: Array.from({ length: commits }, () => ({})) });
+  assert.equal(openRefreshVerdict(pr("CONFLICTING", "2026-12-27T07:00:00Z"), now).replace, true, "a refresh PR that conflicts can never merge, however new it is");
+  assert.equal(openRefreshVerdict(pr("MERGEABLE", "2026-12-20T08:46:00Z"), now).replace, true, "last Sunday's PR, still open, has missed its week, even when the task started 46 minutes late that day");
+  assert.equal(openRefreshVerdict(pr("MERGEABLE", "2026-12-24T08:00:00Z"), now).replace, false, "a fresh, mergeable one is waiting for his word and is left alone");
+  assert.equal(openRefreshVerdict(pr("UNKNOWN", "2026-12-26T08:00:00Z"), now).replace, false, "GitHub not having answered is not a conflict");
+  assert.equal(openRefreshVerdict(pr("CONFLICTING", "2026-12-01T08:00:00Z", 2), now).replace, false, "a PR somebody added a commit to is never thrown away");
+
+  const old = new Date(Date.now() - 10 * 86_400_000).toISOString();
+  const fresh = new Date(Date.now() - 3_600_000).toISOString();
+
+  // The whole run, on #1395's own case. GitHub answers UNKNOWN first, as it really does.
+  const replaced = runRefresh({ open: [1395], views: { "1395": [pr("UNKNOWN", fresh), pr("CONFLICTING", fresh)] } });
+  assert.equal(replaced.status, 0, replaced.said);
+  assert.ok(replaced.at("gh pr create") > 0, "HEADLINE: a stuck refresh PR no longer stops the week's update");
+  assert.ok(replaced.at("gh pr close 1395") > replaced.at("gh pr create"), "HEADLINE: the old PR is closed only once its replacement is open");
+  assert.match(replaced.commands[replaced.at("gh pr close 1395")], /conflicts with main.*https:\/\/example\.test\/pull\/900/, "the old PR says why it was closed and names the new one");
+  assert.ok(!replaced.commands.some((command) => /--delete/.test(command)), "HEADLINE: nothing is deleted on a schedule, so the old branch stays (his rule, 23 Dec 2026)");
+  assert.ok(!replaced.commands.some((command) => command.includes("close 5 ") || /pr merge/.test(command)), "no other PR is touched, and nothing is merged");
+
+  const waiting = runRefresh({ open: [1500], views: { "1500": [pr("MERGEABLE", fresh)] } });
+  assert.equal(waiting.at("git push"), -1, "a fresh open one still stops the run before anything is pushed");
+  assert.match(waiting.said, /still open \(#1500, u1500\)/);
+
+  const failed = runRefresh({ open: [1395], views: { "1395": [pr("CONFLICTING", old)] }, conclusion: "failure" });
+  assert.notEqual(failed.status, 0, "a failed rebuild is a failed run");
+  assert.equal(failed.at("gh pr close"), -1, "HEADLINE: a rebuild that failed leaves the old PR open");
+
+  const nothingLeft = runRefresh({ open: [1395], views: { "1395": [pr("CONFLICTING", old)] }, after: LOCK_BEFORE });
+  assert.equal(nothingLeft.at("gh pr create"), -1);
+  assert.ok(nothingLeft.at("gh pr close 1395") > 0, "a stuck PR main has overtaken is closed, or it would block every week after");
+
+  for (const after of [LOCK_AFTER, LOCK_BEFORE]) {
+    const rehearsal = runRefresh({ open: [1395], views: { "1395": [pr("CONFLICTING", old)] }, after, args: ["--dry-run"] });
+    assert.ok(
+      rehearsal.at("gh workflow run") > 0 && rehearsal.at("gh pr close") === -1 && rehearsal.at("gh pr create") === -1,
+      "a rehearsal closes and opens nothing, in a week with moves and in a week without",
+    );
+  }
+
+  const closeLost = runRefresh({ open: [1395], views: { "1395": [pr("CONFLICTING", old)] }, closeFails: true });
+  assert.equal(closeLost.status, 0, "a close GitHub refused must not fail the run: that would delete the new PR's branch");
+  assert.match(closeLost.said, /could not close #1395, close it by hand/);
+  assert.ok(!closeLost.commands.some((command) => /--delete/.test(command)));
+}
+
 export function runDepsRefreshTests() {
+  assertStuckRefreshIsReplaced();
+
   // ---- the version diff the PR body is built from ------------------------------------------------
   const before = resolvedVersions(LOCK_BEFORE);
   assert.deepEqual([...before.keys()].sort(), ["@hono/node-server", "hono", "ip-address", "left-pad"], "only the packages: section is read — never importers or snapshots");
@@ -106,7 +229,7 @@ export function runDepsRefreshTests() {
   const refresh = stripComments(read("scripts/deps-refresh/refresh.mjs"));
   assert.equal(BRANCH_PREFIX, "codex/weekly-deps-refresh-", "the branch prefix the one-open-PR guard matches on");
   assert.ok(!"codex/deps-refresh-weekly".startsWith(BRANCH_PREFIX), "the prefix must not match the branch that built this feature");
-  assert.match(refresh, /headRefName\.startsWith\(BRANCH_PREFIX\)/, "one refresh PR at a time: an open one stops the run");
+  assert.match(refresh, /headRefName\.startsWith\(BRANCH_PREFIX\)/, "one refresh PR at a time: a fresh open one stops the run");
   assert.ok(refresh.indexOf("headRefName.startsWith(BRANCH_PREFIX)") < refresh.indexOf('"push"'), "the open-PR check comes BEFORE anything is pushed");
   assert.match(refresh, /"workflow", "run", WORKFLOW, "--ref", branch, "-f", "mode=refresh"/, "it dispatches lockfile.yml with mode=refresh on its own branch");
   assert.match(refresh, /changed\.includes\("pnpm-workspace\.yaml"\)[\s\S]{0,200}REFUSED/, "a change to pnpm-workspace.yaml (a quarantine exception) is refused, never opened");

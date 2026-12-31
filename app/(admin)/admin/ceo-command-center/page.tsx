@@ -13,6 +13,9 @@ import {
 } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage, resolveViewerIdentityFromPage } from "@/lib/auth/server";
 import { getCeoCommandCenterData } from "@/lib/ceo/command-center";
+import { CEO_PORTRAIT_SRC } from "@/lib/employees/profile-images";
+import { readHomeNotices } from "@/lib/notifications/home-notices";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +30,9 @@ export default async function CeoCommandPage() {
   if (!allowed) {
     redirect("/admin");
   }
+
+  // The two notices are asked about beside the page's own reads, so they are on it when it opens.
+  void readHomeNotices();
 
   return (
     <Suspense
@@ -66,11 +72,10 @@ async function CeoCommandContent({ access }: { access: AccessContext }) {
             <h2 className="text-lg font-bold">Command Center Error</h2>
           </div>
           <p className="mb-4 text-sm text-rose-700">
-            There was a problem loading your executive data from Supabase. Please ensure the database views and
-            tables are correctly configured.
+            Your figures could not be read just now. Refresh the page; if it stays like this, tell the system administrator.
           </p>
           <div className="border border-rose-200 bg-white/50 p-3">
-            <p className="break-all font-mono text-xs text-rose-800">{result.error ?? "Unknown error occurred"}</p>
+            <p className="[overflow-wrap:anywhere] font-mono text-xs text-rose-800"><BreakableCode value={result.error ?? "Unknown error occurred"} /></p>
           </div>
         </Card>
       </div>
@@ -95,7 +100,7 @@ async function CeoCommandContent({ access }: { access: AccessContext }) {
         fullName: "Dr. Anwar Gaweesh",
         roleLabel: "Chief Executive Officer",
         hrId: access.hrId,
-        imageUrl: "/people/ceo-anwar-gaweesh-transparent.png",
+        imageUrl: CEO_PORTRAIT_SRC,
         // Only ever needed if the portrait file itself 404s (CeoHeroIdentity's onError) — the
         // medallion is the safety net, not the expected path.
         initials: viewer.initials,
@@ -110,6 +115,7 @@ async function CeoCommandContent({ access }: { access: AccessContext }) {
 
   return (
     <>
+      <h1 className="sr-only">CEO Command Center</h1>
       <CeoCommandCenter data={result.data} welcome={welcome} access={access} />
       <Suspense fallback={<CeoPhaseBSkeleton />}>
         <CeoPhaseBWidgets

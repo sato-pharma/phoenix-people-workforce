@@ -73,7 +73,7 @@ export function mismatchIsHeld(priorOffListingRefusals: number): boolean {
  * 🔴 A NEW CUSTOMER HAS NO ROW, SO HIS EARLIER REFUSALS ARE FOUND BY WHERE THE REP STOOD (9 Dec 2026).
  * "Add new customer" and someone met outside the list are validated before any customer row exists,
  * so the count by `customer_id` above always read 0 for them and the second-try hold never fired:
- * Aya Ibrahim Mohamed Salam, under El Araby Hospital's own signboard in Abu Raqaba (Ashmoun) at ±4 m,
+ * B-7, under El Araby Hospital's own signboard in Abu Raqaba (Ashmoun) at ±4 m,
  * was refused four times in 36 seconds because Google's pin sits 211 m inside the grounds — and about
  * eleven reps had hit the same wall since October, one ten times in four minutes. For a customer with
  * no row, an earlier off-listing refusal by the same rep on the same seat, within this distance of

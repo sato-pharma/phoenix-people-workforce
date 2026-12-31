@@ -1,3 +1,4 @@
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import type { VerifiedCaptureDistributorCode } from "./types";
@@ -154,7 +155,7 @@ export async function loadDirectOrderDistributorCodes(
 
   for (const row of buffered) {
     pushCode(byPharmacy, row.pharmacyId, {
-      distributorName: row.distributorCode ? names.get(row.distributorCode) ?? null : null,
+      distributorName: row.distributorCode ? distributorFileLabel(row.distributorCode, names.get(row.distributorCode)) : null,
       distributorCode: row.distributorCode,
       customerCode: row.customerCode,
       inDatabase:
@@ -230,11 +231,12 @@ export async function loadMarketingDistributorCodes(
       // (TypeScript 7, the type gate since 2026-10-06) reports that shape as TS2871 "This
       // expression is always nullish", wrongly. Dropping it is behaviour-identical and quiet in
       // both compilers; the trailing `?? null` is what keeps the type `string | null`.
-      const distributorName =
+      const storedName =
         chosen?.displayName ??
         (distributorCode ? sosNames.get(distributorCode) : null) ??
         (row.mapped_distributor_code ? sosNames.get(row.mapped_distributor_code) : null) ??
         null;
+      const distributorName = distributorCode ? distributorFileLabel(distributorCode, storedName) : storedName;
       buffered.push({
         pharmacyId: row.pharmacy_id,
         distributorName,

@@ -1,5 +1,6 @@
 import { hasGoogleServerKey } from "@/lib/google-maps/server";
 import { loadMovedBricks } from "@/lib/sales/master-data/moved-bricks";
+import { isFiledOnAnotherBrick } from "@/lib/sales/normalizer/address-brick";
 import { aiSuggest, aiSuggestModel, type AiReferenceAlias, type AiUnknown } from "@/lib/sales/normalizer/ai-suggest";
 import type { PropagationEvidence } from "@/lib/sales/normalizer/auto-apply";
 import { loadBrickCentroids } from "@/lib/sales/normalizer/brick-centroids";
@@ -8,6 +9,7 @@ import { answerFromFreeSteps, buildFreeStepIndexes, groupIdenticalPharmacies } f
 import { teachesFreeSteps } from "@/lib/sales/normalizer/customer-map-teaching";
 import { normalizeCustomerNameKey } from "@/lib/sales/normalizer/customer-normalize";
 import type { MappedCustomerRow, PropagatedSuggestion } from "@/lib/sales/normalizer/customer-propagate";
+import { isTooCommonPlace } from "@/lib/sales/normalizer/customer-place-match";
 import { NO_KEY_CONFIDENCE, scoreCustomerBrick, type GeoSignals } from "@/lib/sales/normalizer/geo-validate";
 import { pharmacyGeoKey, resolvePharmacyGeo } from "@/lib/sales/normalizer/pharmacy-geocode";
 import { loadSalesReferenceData, type SalesBrickReference } from "@/lib/sales/monthly-distributor-import";
@@ -73,9 +75,10 @@ type CustomerMapDbRow = {
  * span. Those cut points only balance the work. The ranges are contiguous and the last is open-ended
  * (keysetRanges), so a stale count or a row written mid-read can slow one walk but never lose a row.
  */
-async function loadActiveCustomerMap(): Promise<CustomerMapDbRow[]> {
+export async function loadActiveCustomerMap(options: { distributors?: string[] } = {}): Promise<CustomerMapDbRow[]> {
   const supabase = getSupabaseAdmin();
-  const ranges = keysetRanges(await customerMapCuts());
+  // A few named distributors are a small part of the map: one walk reads them.
+  const ranges = keysetRanges(options.distributors ? [] : await customerMapCuts());
   const walks = await Promise.all(
     ranges.map((range) =>
       fetchAllRowsKeyset<CustomerMapDbRow>(
@@ -85,6 +88,7 @@ async function loadActiveCustomerMap(): Promise<CustomerMapDbRow[]> {
             .select("id,customer_name,address,brick_id,customer_code,distributor_code,source,confidence")
             .eq("active", true)
             .not("brick_id", "is", null);
+          if (options.distributors) query = query.in("distributor_code", options.distributors);
           if (range.from !== null) query = query.gte("id", range.from);
           if (range.below !== null) query = query.lt("id", range.below);
           return query;
@@ -157,7 +161,12 @@ export async function suggestCustomerBricks(
   // new pharmacy belongs. So every step below sees the live bricks only.
   const liveBricks = (refs.bricks ?? []).filter((b) => !movedBricks.has(b.brickId));
   const brickMap = new Map(liveBricks.map((b) => [b.brickId, b]));
-  const candidates = liveBricks.map((b) => ({
+  // The AI is never offered a brick whose name is too common to place anyone: it matched الزهور in four
+  // addresses, and all four pharmacies were in Port Said (owner, 25 Dec 2026). Nor is it offered the Kafr
+  // El-Sheikh brick of the Beheira town الرحمانية, which the address rule files in Behira 1 (same day).
+  const aiBricks = liveBricks.filter((b) => !isTooCommonPlace(b.brickName) && !isFiledOnAnotherBrick(b.brickId));
+  const aiBrickIds = new Set(aiBricks.map((b) => b.brickId));
+  const candidates = aiBricks.map((b) => ({
     code: b.brickId,
     label: [b.brickName, [b.areaName, b.regionName].filter(Boolean).join(", ")].filter(Boolean).join(" — "),
   }));
@@ -208,7 +217,7 @@ export async function suggestCustomerBricks(
     const stored = await readStoredAiAnswers(rest.map((u) => keyOf.get(u.raw) ?? ""), model);
     for (const u of rest) {
       const code = stored.get(keyOf.get(u.raw) ?? "");
-      if (code && isLiveBrick(code)) answered.set(u.raw, { code, raw: u.raw, source: "ai" });
+      if (code && aiBrickIds.has(code)) answered.set(u.raw, { code, raw: u.raw, source: "ai" });
     }
     rest = rest.filter((u) => !answered.has(u.raw));
   }
@@ -226,6 +235,7 @@ export async function suggestCustomerBricks(
       // An example pointing at a brick the AI may not answer (moved, or gone) would only steer it
       // toward an answer that is then thrown away.
       if (!r || !c || !isLiveBrick(c)) return;
+      if (!aiBrickIds.has(c)) return;
       const dedupText = normalizeCustomerNameKey(r.split("|")[0]) || r.toLowerCase();
       const key = `${dedupText}:${c}`;
       if (!seen.has(key)) { seen.add(key); referenceAliases.push({ raw: r, code: c }); }

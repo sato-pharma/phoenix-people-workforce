@@ -416,10 +416,10 @@ export async function POST(request: Request) {
       }
 
       if (!hrId) {
-        rowErrors.push("Missing HR_ID");
+        rowErrors.push("Missing HR ID");
       }
       if (hrId && !employeeHrIds.has(hrId.trim().toLowerCase())) {
-        rowErrors.push(`HR_ID ${hrId} does not exist in employee directory`);
+        rowErrors.push(`HR ID ${hrId} does not exist in employee directory`);
       }
       if (!phoenixRoles.some((item) => item.toLowerCase() === roleText.trim().toLowerCase())) {
         rowErrors.push(`Role "${roleText}" is invalid. Valid roles: ${phoenixRoles.join(", ")}`);

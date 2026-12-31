@@ -58,13 +58,13 @@ export function MultiLayerChart({
             dataKey={xAxisKey}
             axisLine={false}
             tickLine={false}
-            tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }}
+            tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }}
             minTickGap={10}
           />
           <YAxis
             axisLine={false}
             tickLine={false}
-            tick={{ fontSize: 9, fontWeight: 700, fill: "#94A3B8" }}
+            tick={{ fontSize: 10, fontWeight: 700, fill: "#64748B" }}
             tickFormatter={yAxisFormatter}
             width={35}
           />
@@ -73,7 +73,7 @@ export function MultiLayerChart({
               if (active && payload && payload.length) {
                 return (
                   <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
-                    <p className="mb-1 text-phx-2xs font-black uppercase tracking-wider text-slate-400">{label}</p>
+                    <p className="mb-1 text-phx-2xs font-black uppercase tracking-wider text-slate-500">{label}</p>
                     <div className="space-y-1.5">
                       {payload.map((entry, index) => {
                         const item = entry as MultiLayerTooltipEntry;
@@ -84,7 +84,7 @@ export function MultiLayerChart({
                             <span className="text-phx-xs font-bold text-slate-600">{item.name}:</span>
                           </div>
                           <span className="text-phx-xs font-black text-slate-900">
-                            {Number(item.value ?? 0).toLocaleString()}{tooltipSuffix}
+                            {Number(item.value ?? 0).toLocaleString("en-US")}{tooltipSuffix}
                           </span>
                         </div>
                         );

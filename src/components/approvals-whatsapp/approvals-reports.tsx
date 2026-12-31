@@ -14,6 +14,7 @@ import { Action } from "@/components/recruitment/workstation/workstation-look";
 import { getJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { humanizeCode } from "@/lib/format/code-label";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 import { APPROVALS_API, Figure, Notice, Panel } from "./approvals-shared";
@@ -108,7 +109,7 @@ export function ApprovalsReports({
       setReport(data);
       setError(null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The report could not be read.");
+      setError(readFailureMessage(caught, "The report could not be read."));
     }
   }, []);
 
@@ -138,7 +139,7 @@ export function ApprovalsReports({
       setNotice(`Sending to the ${typeof data.pending === "number" ? data.pending : ""} people not yet tried.`);
       await Promise.all([load(id), onChanged()]);
     } catch (caught) {
-      setNotice(caught instanceof Error ? caught.message : "The send could not be resumed.");
+      setNotice(saveFailureMessage(caught, "The send could not be resumed."));
     } finally {
       setBusy(false);
     }

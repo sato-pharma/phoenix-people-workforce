@@ -70,12 +70,14 @@ import {
 } from "@/lib/crm-integrity/integrity-case-story";
 import { notFoundError, validationError } from "@/lib/http/api-errors";
 import { formatPhoenixDateTime } from "@/lib/i18n/format";
+import { logError } from "@/lib/observability/log";
 import { PHOENIX_CRM_BEHAVIOUR_LABELS, type PhoenixCrmBehaviourFlag } from "@/lib/phoenix-crm/behaviour-integrity";
 import { PHOENIX_CRM_PHOTO_LABELS, type PhoenixCrmPhotoFlag } from "@/lib/phoenix-crm/duplicate-photos";
 import { cleanText } from "@/lib/phoenix-crm/entry-rules";
 import type { FraudScanCase } from "@/lib/phoenix-crm/fraud-scan-rules";
 import {
   INTEGRITY_BULK_SETTLE_CAP,
+  INTEGRITY_BULK_SETTLE_FAILED,
   INTEGRITY_NOTE_LIMIT,
   INTEGRITY_NOTE_REQUIRED,
   isSettledIntegrityRow,
@@ -89,17 +91,17 @@ import {
 } from "@/lib/phoenix-crm/place-note-rules";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import {
-  judgeLaterSignboardReading,
+  judgeLaterSweepReading,
+  judgeSignboardCase,
   PHOENIX_CRM_INTEGRITY_LABELS,
-  readStoredSignboardVerdict,
   type IntegrityLaterReading,
   type PhoenixCrmIntegrityFlag,
-  type StoredSignboardVerdict,
 } from "@/lib/phoenix-crm/location-integrity";
 import { placeChecksSeatScope, readsCompanyPlaceChecks, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { selectByIds, selectByIdsFewestRequests, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { readEveryPage } from "@/lib/phoenix-crm/server/paged-read";
 import { loadPeopleNames, nameOf, type PeopleNames } from "@/lib/phoenix-crm/server/people";
+import { loadSignboardCaseFacts } from "@/lib/phoenix-crm/server/signboard-case-facts";
 import { customerKindText } from "@/lib/phoenix-crm/speciality-list";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
@@ -271,6 +273,7 @@ const EVENT_LABELS: Record<string, string> = {
   pharmacy_added: "A pharmacy was added",
   place_added: "A place was captured",
   place_updated: "The place was edited",
+  place_days_from_sign: "The days were taken from the clinic’s own sign",
   place_moved: "The place was moved",
   place_retired: "The place was retired",
   place_restored: "The place was put back",
@@ -467,7 +470,8 @@ export type IntegrityBoard = {
   /** The cases that still stand — every one whose evidence a later reading has not taken away. */
   cases: IntegrityCase[];
   /**
-   * Flags a later reading no longer supports. Listed, never dropped, and never counted as findings.
+   * Flags that need nobody any more: a later reading no longer supports them, or the signboard case is
+   * finished (`judgeSignboardCase`). Listed, never dropped, and never counted as findings.
    *
    * 🔴 THEY ARE SEPARATED RATHER THAN DELETED, AND THEY ARE NOT HIDDEN EITHER. The table has no
    * resolution column, so the only way to clear a flag today is to delete the row — and deleting
@@ -654,10 +658,16 @@ export async function loadIntegrityBoard(viewer: PhoenixCrmViewer, options: { in
   // each page and adds its own `.range()`, so a builder that leaked a filter — the audience cut most
   // of all — would narrow the first page and open the rest. The tier is decided here, once, and the
   // walk cannot widen it.
+  // 🔴 THE PHONE'S MOCK-LOCATION ANSWER IS NEVER QUERIED FOR THE SFE MANAGER (owner, 2026-10-02; review, 23 Dec
+  // 2026). It used to be selected for every reader and blanked in the mapper below, so one dropped guard there
+  // would have sent it. The column is in the Super Admin's select alone, as `loadVisitReportEvidence` asks it.
+  const columns = positions
+    ? "id, subject_kind, subject_id, source, seat_id, rep_hr_id, customer_id, captured_at, created_at, visit_date, lat, lon, accuracy_meters, device_mocked, flags, strong, signals, is_test, settled_at, settled_by, settled_note, settled_flags"
+    : "id, subject_kind, subject_id, source, seat_id, rep_hr_id, customer_id, captured_at, created_at, visit_date, lat, lon, accuracy_meters, flags, strong, signals, is_test, settled_at, settled_by, settled_note, settled_flags";
   const buildQuery = () => {
     let query = supabase
       .from("phoenix_crm_location_integrity")
-      .select("id, subject_kind, subject_id, source, seat_id, rep_hr_id, customer_id, captured_at, created_at, visit_date, lat, lon, accuracy_meters, device_mocked, flags, strong, signals, is_test, settled_at, settled_by, settled_note, settled_flags")
+      .select(columns)
       .order("strong", { ascending: false })
       .order("captured_at", { ascending: false })
       // The tiebreaker that makes the walk a total order. `strong desc, captured_at desc` is not one:
@@ -861,33 +871,11 @@ export async function loadIntegrityBoard(viewer: PhoenixCrmViewer, options: { in
     return customerVisitPoints;
   };
 
-  // What each flagged place's signboard reads NOW. The place row is the only record of that — the
-  // nightly pass keeps a verdict there for every place, flagged or not — so a flag that a later
-  // reading has taken the ground out from under can be told apart from one that still stands.
-  // Chunked at 50 for the same reason the visits are.
-  const signboardPlaceIds = [...new Set(rows.filter((row) => row.source === "signboard").map((row) => String(row.subject_id)).filter(Boolean))];
-  const readPlaceSignboards = async (): Promise<Map<string, StoredSignboardVerdict>> => {
-    const placeSignboards = new Map<string, StoredSignboardVerdict>();
-    const pages = await inChunksOf50(signboardPlaceIds.length, async (index) =>
-      await supabase
-        .from("phoenix_crm_places")
-        .select("id, signboard_check")
-        .in("id", signboardPlaceIds.slice(index, index + 50)),
-    );
-    for (const { data: placeRows, error: placeError } of pages) {
-      // Non-fatal, and it fails towards leaving the flag standing: a place whose current verdict could
-      // not be read keeps its case in the live list, which is where an unknown belongs.
-      if (placeError) break;
-      for (const place of (placeRows ?? []) as Array<{ id: string; signboard_check: unknown }>) {
-        // One coercion, shared with Phoenix Ranks' own reader — the two must agree about a withdrawn
-        // case or a rep is charged on one screen for a finding the other has already dropped.
-        const stored = readStoredSignboardVerdict(place.signboard_check);
-        if (!stored) continue;
-        placeSignboards.set(String(place.id), stored);
-      }
-    }
-    return placeSignboards;
-  };
+  // What each flagged place's signboard reads NOW, and whether its photo and its customer are still in
+  // use. The place row is the only record of that — the nightly pass keeps a verdict there for every
+  // place, flagged or not — so a flag that has lost its ground can be told apart from one that stands.
+  // One loader, shared with the weekly scan and Phoenix Ranks (`signboard-case-facts.ts`).
+  const signboardPlaceIds = rows.filter((row) => row.source === "signboard").map((row) => String(row.subject_id ?? ""));
 
   // ── The evidence that turns a case into something a reader can judge ──────────────────────────
   //
@@ -999,13 +987,13 @@ export async function loadIntegrityBoard(viewer: PhoenixCrmViewer, options: { in
   const placeStageRead = visitEvidenceRead.then((visitEvidenceRows) =>
     Promise.all([readPlaceEvidence(visitEvidenceRows), readPlaceEvents(visitEvidenceRows)]),
   );
-  const [people, customerRows, visitDistances, customerVisitPoints, placeSignboards, visitEvidenceRows, sharedRows, customerEventRows, [placeRows, placeEventRows]] =
+  const [people, customerRows, visitDistances, customerVisitPoints, signboardFacts, visitEvidenceRows, sharedRows, customerEventRows, [placeRows, placeEventRows]] =
     await Promise.all([
       readPeople(),
       readCustomers(),
       readVisitDistances(),
       readCustomerVisitPoints(),
-      readPlaceSignboards(),
+      loadSignboardCaseFacts(signboardPlaceIds),
       visitEvidenceRead,
       readSharedEvidence(),
       readEventsBy("customer_id", customerIds),
@@ -1013,12 +1001,13 @@ export async function loadIntegrityBoard(viewer: PhoenixCrmViewer, options: { in
     ]);
 
   const laterReadingFor = (row: Row): IntegrityLaterReading | null =>
-    judgeLaterSignboardReading({
+    judgeSignboardCase({
       source: String(row.source ?? ""),
       flags: (Array.isArray(row.flags) ? row.flags : []).map((flag) => String(flag)),
       filedAt: row.created_at ? String(row.created_at) : null,
-      stored: placeSignboards.get(String(row.subject_id)) ?? null,
-    });
+      settled: isSettledIntegrityRow(row),
+      facts: signboardFacts.get(String(row.subject_id)) ?? null,
+    }) ?? judgeLaterSweepReading(row.signals);
 
   const visitEvidence = new Map<string, Row>();
   for (const found of visitEvidenceRows) visitEvidence.set(String(found.id), found);
@@ -1237,8 +1226,8 @@ export async function loadIntegrityBoard(viewer: PhoenixCrmViewer, options: { in
         .map((hrId) => nameOf(people, hrId) || hrId),
       replayByName: (() => {
         const replay = signals.replay && typeof signals.replay === "object" ? (signals.replay as Record<string, unknown>) : {};
-        // The rep's own earlier reading is not somebody else, and saying "used before by Nada Saied"
-        // of Nada Saied's own fix would read as an accusation about two people.
+        // The rep's own earlier reading is not somebody else, and saying "used before by B-129"
+        // of B-129's own fix would read as an accusation about two people.
         if (replay.sameRep === true) return null;
         const hrId = String(replay.byRepHrId ?? "");
         return hrId === "" ? null : nameOf(people, hrId) || hrId;
@@ -1289,10 +1278,10 @@ export async function loadIntegrityBoard(viewer: PhoenixCrmViewer, options: { in
   //
   // And a case the Super Admin has settled leaves them too, for a different reason: he has looked.
   // 🔴 WITHDRAWN WINS OVER SETTLED, deliberately. Whether a later reading still supports the flag is
-  // a fact about the EVIDENCE; settling is a decision about the case. The withdrawn section's claim —
-  // "each of these was read again, to a verdict that does not carry the flag" — has to stay true of
-  // every row in it, so a withdrawn case that also carries a settlement is listed there with the two
-  // readings, not moved out of the one section that explains why it is not a finding.
+  // a fact about the EVIDENCE; settling is a decision about the case. So a case a later READING
+  // overturned is listed there with the two readings even if he had settled it, not moved out of the
+  // one section that explains why it is not a finding. 🔴 A FINISHED signboard case is the exception
+  // (25 Dec 2026): no new reading speaks there, so `judgeSignboardCase` leaves what he settled settled.
   // 🔴 READ `withdrawsFlag`, NEVER `!supportsFlag`. A reading that could not read the sign supports
   // nothing and answers nothing: it must leave the case standing, with its settle button. Reading
   // the negation instead withdrew مستشفى المنشاوى العام — a strong case — because one night's pass
@@ -1412,6 +1401,34 @@ export async function reopenIntegrityCase(
 }
 
 /**
+ * The cases that need nobody any more — the weekly scan's half of the two rules the board asks: a finished
+ * signboard case (`judgeSignboardCase`, Phoenix Ranks' rule too), and a nightly pass's second look at its own
+ * subject (`judgeLaterSweepReading`, a note on the row itself).
+ *
+ * 🔴 IT FAILS TOWARDS KEEPING THE CASE: a place that could not be read stays counted, which is where the board
+ * leaves it. The rows it is given are the open ones: the scan has already dropped what he settled.
+ */
+async function withdrawnCaseIds(rows: ReadonlyArray<Row>): Promise<Set<string>> {
+  const signboardRows = rows.filter((row) => row.source === "signboard" && row.subject_id);
+  const facts = await loadSignboardCaseFacts(signboardRows.map((row) => String(row.subject_id)));
+  const withdrawn = new Set<string>();
+  for (const row of signboardRows) {
+    const later = judgeSignboardCase({
+      source: String(row.source ?? ""),
+      flags: (Array.isArray(row.flags) ? row.flags : []).map((flag) => String(flag)),
+      filedAt: row.created_at ? String(row.created_at) : null,
+      settled: false,
+      facts: facts.get(String(row.subject_id)) ?? null,
+    });
+    if (later !== null && later.withdrawsFlag) withdrawn.add(String(row.id));
+  }
+  for (const row of rows) {
+    if (judgeLaterSweepReading(row.signals)?.withdrawsFlag) withdrawn.add(String(row.id));
+  }
+  return withdrawn;
+}
+
+/**
  * The capture-level integrity cases for one working week, for the weekly fraud scan.
  *
  * Lives HERE, beside `loadIntegrityBoard`, on purpose: this file is the ONLY reader of
@@ -1451,7 +1468,7 @@ export async function loadIntegrityCasesForWindow(options: {
     () => {
       let query = getSupabaseAdmin()
         .from("phoenix_crm_location_integrity")
-        .select("id, subject_kind, rep_hr_id, source, flags, strong, settled_at, settled_by, settled_note, settled_flags")
+        .select("id, subject_kind, subject_id, rep_hr_id, source, flags, strong, created_at, signals, settled_at, settled_by, settled_note, settled_flags")
         .eq("is_test", false)
         .gte("visit_date", options.fromIso)
         .lte("visit_date", options.toIso);
@@ -1470,7 +1487,13 @@ export async function loadIntegrityCasesForWindow(options: {
   //
   // `isSettledIntegrityRow` and not `settlementOf(row, new Map())`: this reader needs only the
   // yes/no, and that empty Map existed purely to satisfy a name lookup whose answer nobody read.
-  const rows = data.filter((row) => !isSettledIntegrityRow(row));
+  const open = data.filter((row) => !isSettledIntegrityRow(row));
+  // 🔴 NOR IS A CASE THE BOARD HAS WITHDRAWN (review, 23 Dec 2026). A signboard case a later reading answered
+  // sits under "Withdrawn by Phoenix" on the board, with no settle button, and Phoenix Ranks drops it too
+  // (`dropWithdrawnPlaceCases`); this reader was the one left counting it, so Thursday's scan listed a finding
+  // nobody could close.
+  const withdrawn = await withdrawnCaseIds(open);
+  const rows = open.filter((row) => !withdrawn.has(String(row.id)));
   if (rows.length === 0) return [];
 
   const people = await loadPeopleNames([...new Set(rows.map((row) => String(row.rep_hr_id ?? "")).filter(Boolean))]);
@@ -1585,7 +1608,16 @@ export async function settleManyIntegrityCases(
       .from("phoenix_crm_location_integrity")
       .update({ settled_at: at, settled_by: by, settled_note: note, settled_flags: flagsNow })
       .eq("id", caseId);
-    return updated.error ? updated.error.message : null;
+    if (!updated.error) return null;
+    // 🔴 THE DATABASE'S OWN WORDS NEVER REACH THE BROWSER (review, 23 Dec 2026): this message is printed on the
+    // board beside the row, and the raw text names constraints and columns. It is logged, and the row says only
+    // that it was not settled.
+    logError("Phoenix CRM integrity case not settled in a bulk settle", {
+      error: updated.error,
+      labels: { event: "phoenix_crm_integrity_bulk_settle_failed" },
+      context: { caseId },
+    });
+    return INTEGRITY_BULK_SETTLE_FAILED;
   });
   const settled: string[] = [];
   for (const [position, caseId] of caseIds.entries()) {

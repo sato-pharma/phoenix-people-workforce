@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
+  brickPlaceOf,
   coordinateKey,
   sharedCoordinateKeys,
   type BrickPin,
@@ -134,13 +135,22 @@ export function runTerritorySharedPinGuardTests() {
   const loader = service.slice(start, next >= 0 ? start + 1 + next : service.length);
 
   const guardAt = loader.indexOf("sharedCoordinateKeys(");
-  const reclassifiedAt = loader.indexOf('shared.has(coordinateKey(');
+  // The verdict on one pin is `brickPlaceOf` (24 Dec 2026), shared with every other reader of the bricks.
+  const reclassifiedAt = loader.indexOf("brickPlaceOf(centroid, shared)");
   const pushAt = loader.indexOf("lineBricks.push(");
   assert.ok(guardAt > -1, "loadTerritoryMap must consult the shared-pin guard — a guard nothing calls is not a guard");
   assert.ok(
     reclassifiedAt > -1 && pushAt > reclassifiedAt,
     "the shared-coordinate check must come BEFORE the pin is pushed — reclassifying afterwards would still have drawn it and still have fed the residence search",
   );
+  assert.match(loader, /if \(!centroid \|\| "reason" in place\) \{\s*lineUnlocated\.push\(/, "a pin that is no place is listed as unlocated, never drawn");
+  const damietta: BrickPin = { lat: 31.417539, lng: 31.814443, provider: "google_geocode", status: "success" };
+  assert.deepEqual(
+    brickPlaceOf(damietta, new Set([coordinateKey(damietta.lat, damietta.lng)])),
+    { reason: "shared-fallback" },
+    "a `success` pin on a coordinate several bricks share locates none of them",
+  );
+  assert.deepEqual(brickPlaceOf(damietta, new Set()), { lat: damietta.lat, lng: damietta.lng }, "and alone on its point it is the brick's place");
   // Every brick IN FORCE, country-wide (2026-10-27): a moved brick's husk and its successor share
   // the ground, so counting the husk's pin would demote the successor that inherited it.
   assert.match(

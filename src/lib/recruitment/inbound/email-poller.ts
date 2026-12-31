@@ -12,8 +12,8 @@
 // The poll only DISCOVERS + ENQUEUES now: it searches for new UIDs and drops a lightweight row
 // into ats_inbound_intake_queue for each. The durable worker (intake-worker.ts) re-fetches the
 // message by UID and does the parse + AI + candidate creation, with retries. That keeps this cron
-// fast and cheap (no per-message fetch, no AI in the 120s route) and gives every email the same
-// retry/dead-letter safety net as WhatsApp.
+// fast and cheap (one header read per folder, no message body, no AI in the 120s route) and gives
+// every email the same retry/dead-letter safety net as WhatsApp.
 //
 // Polls the junk/spam folder as well as INBOX. Applicant CVs arrive from addresses the mailbox
 // has never corresponded with, carrying attachments — exactly the profile consumer spam filters
@@ -24,12 +24,14 @@
 import { ImapFlow, type ListResponse } from "imapflow";
 import { simpleParser } from "mailparser";
 
-import { logError } from "@/lib/observability/log";
+import { describeImapError } from "@/lib/mailbox-monitor/imap-error";
+import { logError, logWarning } from "@/lib/observability/log";
 import { recruitmentDb } from "@/lib/recruitment/db";
 import type { InboundCvIntakeInput } from "@/lib/recruitment/inbound/cv-intake-service";
 import { enqueueInbound } from "@/lib/recruitment/inbound/intake-queue";
 import {
   emailQueueKey,
+  isAutomaticLinkedInEmail,
   junkCursorLabel,
   pickJunkFolder,
   planFolderPoll,
@@ -41,6 +43,7 @@ import {
   type RecruitmentMailboxConfig,
 } from "@/lib/recruitment/inbound/email-mailboxes-config";
 import { parseEmailImportSenders, parseInboundEmailMessages } from "@/lib/recruitment/inbound/email-message-parser";
+import { isLinkedInPaymentFailure, raiseLinkedInPaymentAlert } from "@/lib/recruitment/inbound/linkedin-payment-alert";
 
 export { summarizePollFailures, type FolderPollSummary, type MailboxPollSummary } from "@/lib/recruitment/inbound/email-poll-planner";
 
@@ -126,7 +129,43 @@ async function saveCursor(cursorLabel: string, uidValidity: bigint, lastProcesse
   if (error) throw error;
 }
 
-async function pollFolder(
+/**
+ * The UIDs that are LinkedIn's own automatic mail. One read of the senders and part types, no bodies.
+ * A read that fails skips nothing more: what it did not reach is queued and handled as before. It is a
+ * warning, because an error would message the Super Admin about mail that was not lost.
+ *
+ * A failed LinkedIn payment is told to him from here. One he could not be told about is left out of the
+ * answer, so it is queued and the worker tells him.
+ */
+async function findAutomaticLinkedInUids(
+  client: ImapFlow,
+  uids: readonly number[],
+  source: { folderPath: string; mailboxLabel: string },
+): Promise<Set<number>> {
+  const automatic = new Set<number>();
+  const failedPayments: Array<{ subject: string | undefined; uid: number }> = [];
+  if (uids.length === 0) return automatic;
+  try {
+    for await (const message of client.fetch(uids.join(","), { bodyStructure: true, envelope: true, uid: true }, { uid: true })) {
+      if (!isAutomaticLinkedInEmail(message)) continue;
+      automatic.add(message.uid);
+      const { from, subject } = message.envelope ?? {};
+      if (isLinkedInPaymentFailure({ folderPath: source.folderPath, from: from?.[0]?.address, subject })) failedPayments.push({ subject, uid: message.uid });
+    }
+  } catch (error) {
+    logWarning("Careers mailbox senders could not be read; the unread ones are queued", {
+      error,
+      labels: { event: "recruitment_email_sender_read_failed" },
+    });
+  }
+  for (const { subject, uid } of failedPayments) {
+    if (!(await raiseLinkedInPaymentAlert({ mailboxLabel: source.mailboxLabel, subject }))) automatic.delete(uid);
+  }
+  return automatic;
+}
+
+/** Exported for its test; the poll itself goes through pollAllRecruitmentMailboxes. */
+export async function pollFolder(
   client: ImapFlow,
   target: { cursorLabel: string; folderPath: string },
   options: { mailboxLabel: string },
@@ -173,12 +212,22 @@ async function pollFolder(
     });
     summary.backlogRemaining = plan.backlogRemaining;
 
-    // Enqueue one durable row per new UID — no source fetch, no parse, no AI here. The worker
-    // re-fetches by UID and does the heavy lifting. The queue key carries UIDVALIDITY so a rebuilt
-    // mailbox (UIDs reset) can't collide a fresh message onto an old row's dedupe key.
+    // Enqueue one durable row per new UID, LinkedIn's automatic mail aside — no source fetch, no
+    // parse, no AI here. The worker re-fetches by UID and does the heavy lifting. The queue key carries
+    // UIDVALIDITY so a rebuilt mailbox (UIDs reset) can't collide a fresh message onto an old row's
+    // dedupe key.
+    const automaticLinkedIn = await findAutomaticLinkedInUids(client, plan.uids, {
+      folderPath: target.folderPath,
+      mailboxLabel: options.mailboxLabel,
+    });
     let maxUidProcessed = plan.baselineUid;
     for (const uid of plan.uids) {
       summary.messagesSeen += 1;
+      if (automaticLinkedIn.has(uid)) {
+        summary.results.push({ outcome: "skipped_linkedin", uid });
+        maxUidProcessed = Math.max(maxUidProcessed, uid);
+        continue;
+      }
       const { enqueued } = await enqueueInbound({
         channel: "email",
         payload: { kind: "email", folderPath: target.folderPath, mailboxLabel: options.mailboxLabel, messageId: null, uid },
@@ -191,7 +240,7 @@ async function pollFolder(
 
     await saveCursor(target.cursorLabel, mailbox.uidValidity, maxUidProcessed);
   } catch (error) {
-    summary.error = error instanceof Error ? error.message : `Poll of ${target.folderPath} failed.`;
+    summary.error = describeImapError(error);
   } finally {
     lock?.release();
   }
@@ -222,7 +271,7 @@ async function pollMailbox(config: RecruitmentMailboxConfig): Promise<MailboxPol
 
     await client.logout();
   } catch (error) {
-    summary.connectionError = error instanceof Error ? error.message : "IMAP poll failed.";
+    summary.connectionError = describeImapError(error);
     try {
       client.close();
     } catch {
@@ -281,6 +330,9 @@ export async function fetchAndParseEmailMessagesByUid(
     } finally {
       lock.release();
     }
+  } catch (error) {
+    // The queue row and its alert carry this message, and imapflow's own is "Command failed" whatever happened.
+    throw new Error(`${mailboxLabel} mailbox: ${describeImapError(error)}`, { cause: error });
   } finally {
     try {
       await client.logout();

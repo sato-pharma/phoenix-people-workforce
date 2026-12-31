@@ -25,6 +25,7 @@ import type {
   WorkflowControlResult,
   WorkflowPublishResult,
 } from "@/lib/workflow-control/types";
+import { plural } from "@/lib/format/plural";
 
 function isSuperAdmin(actor: WorkflowControlActor): boolean {
   return actor.role === "Super Admin";
@@ -76,7 +77,7 @@ export async function publishWorkflowDraft(
   return {
     ok: false,
     code: "publish_disabled",
-    error: `${WORKFLOW_CONTROL_PUBLISH_DISABLED_MESSAGE} (validated: ${payloadHash.slice(0, 12)}, ${diff.changeCount} field change(s))`,
+    error: `${WORKFLOW_CONTROL_PUBLISH_DISABLED_MESSAGE} (validated: ${payloadHash.slice(0, 12)}, ${diff.changeCount} field ${plural(diff.changeCount, "change")})`,
   };
 }
 

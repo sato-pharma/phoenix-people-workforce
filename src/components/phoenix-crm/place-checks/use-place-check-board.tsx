@@ -62,6 +62,9 @@ export function usePlaceCheckBoard(props: PlaceCheckBoardProps) {
   const [samePlaceOpened, setSamePlaceOpened] = useState(false);
   const [sameCustomerOpened, setSameCustomerOpened] = useState(false);
   const [lineLookalikesOpened, setLineLookalikesOpened] = useState(false);
+  const [namedOnTimetableOpened, setNamedOnTimetableOpened] = useState(false);
+  /** What the opened tab holds now: his answers there count before the figures are read again. */
+  const [namedOnTimetableLeft, setNamedOnTimetableLeft] = useState<number | null>(null);
   const set = <Key extends keyof ValidationReviewFilters>(key: Key, value: ValidationReviewFilters[Key]) =>
     setFilters((current) => ({ ...current, [key]: value }));
   // While a bulk run is going, the tabs, filters, counts and every switch that redraws a list wait for it
@@ -96,6 +99,8 @@ export function usePlaceCheckBoard(props: PlaceCheckBoardProps) {
       ...props.capped,
       reviews: props.capped.reviews || Boolean(summary?.capped.reviews) || Boolean(everything?.capped.reviews),
       validated: props.capped.validated || Boolean(summary?.capped.validated) || Boolean(everything?.capped.validated),
+      reopened: props.capped.reopened || Boolean(summary?.capped.reopened) || Boolean(everything?.capped.reopened),
+      sharedPlaces: props.capped.sharedPlaces || Boolean(summary?.capped.sharedPlaces) || Boolean(everything?.capped.sharedPlaces),
     }),
     [props.capped, summary, everything],
   );
@@ -225,6 +230,8 @@ export function usePlaceCheckBoard(props: PlaceCheckBoardProps) {
     ...(team ? [] : [{ key: "sameCustomer" as const, label: "Same customer, several reps", count: null }]),
     // 🔴 The Super Admin's alone (`canRestore` is `canRestoreValidation`): "Same customer" there validates.
     ...(!team && canRestore ? [{ key: "lineLookalikes" as const, label: "Same customer, other line", count: null }] : []),
+    // 🔴 The Super Admin's alone too: "Validate" there seats the customer and approves the seat.
+    ...(!team && canRestore ? [{ key: "namedOnTimetable" as const, label: "Named on a timetable", count: namedOnTimetableLeft ?? summary?.namedOnTimetable ?? null }] : []),
     ...(lanes ? [] : decidedTabs),
     // The scorecard is a tab on the company board (the rebuild); a district manager's board still opens with it.
     ...(team ? [] : [{ key: "scorecard" as const, label: "Scorecard", count: null }]),
@@ -236,6 +243,7 @@ export function usePlaceCheckBoard(props: PlaceCheckBoardProps) {
     if (key === "samePlace") setSamePlaceOpened(true);
     if (key === "sameCustomer") setSameCustomerOpened(true);
     if (key === "lineLookalikes") setLineLookalikesOpened(true);
+    if (key === "namedOnTimetable") setNamedOnTimetableOpened(true);
   };
   /** The tab he stands on becomes his choice, so a list emptying under a run never moves him off it. */
   const stayOnView = () => setPicked(view);
@@ -312,6 +320,8 @@ export function usePlaceCheckBoard(props: PlaceCheckBoardProps) {
     inUseFigures,
     lanes,
     lineLookalikesOpened,
+    namedOnTimetableOpened,
+    setNamedOnTimetableLeft,
     mode,
     moveTab,
     noteIndex,

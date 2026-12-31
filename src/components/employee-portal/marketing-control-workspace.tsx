@@ -21,7 +21,10 @@ import type {
   MarketingWorkflowStep,
 } from "@/lib/marketing-requests/types";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { WrappingInput } from "@/components/ui/wrapping-input";
+import { humanizeCode } from "@/lib/format/code-label";
 import { adminPanelDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
 
 
 function emptyWorkspace(): MarketingControlWorkspace {
@@ -113,13 +116,7 @@ function settingUpdatedLabel(setting: MarketingControlSetting | undefined) {
   if (!setting) return "Not configured";
   const updated = new Date(setting.updatedAt);
   if (Number.isNaN(updated.getTime())) return "Not configured";
-  return updated.toLocaleString("en-US", {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  return cairoDateTime12h(setting.updatedAt);
 }
 
 function SectionHeader({
@@ -289,20 +286,20 @@ export function MarketingControlWorkspace() {
             title="No request types"
           />
         ) : null}
-        <div className="divide-y divide-slate-100 md:hidden">
+        <div className="divide-y divide-slate-100 xl:hidden">
           {workspace.requestTypes.map((type) => {
             const draft = requestTypeDrafts[type.id] ?? type;
             return (
               <PortalRecordCard
                 accent={draft.active ? "emerald" : "slate"}
                 key={`${type.id}-mobile`}
-                meta={<span className="font-mono">{type.code}</span>}
+                meta={humanizeCode(type.code)}
                 status={<Badge variant={draft.active ? "success" : "neutral"}>{draft.active ? "Active" : "Inactive"}</Badge>}
                 title={draft.name}
               >
                 <div className="grid gap-3">
                   <Field label="Name">
-                    <Input
+                    <WrappingInput
                       onChange={(event) => setRequestTypeDrafts((current) => ({
                         ...current,
                         [type.id]: { ...draft, name: event.target.value },
@@ -311,7 +308,7 @@ export function MarketingControlWorkspace() {
                     />
                   </Field>
                   <Field label="Description">
-                    <Input
+                    <WrappingInput
                       onChange={(event) => setRequestTypeDrafts((current) => ({
                         ...current,
                         [type.id]: { ...draft, description: event.target.value },
@@ -378,21 +375,22 @@ export function MarketingControlWorkspace() {
           })}
         </div>
         <PortalDesktopTable
+          breakpoint="xl"
           cols={
             <colgroup>
-              <col className="w-[10%]" />
-              <col className="w-[20%]" />
-              <col className="w-[24%]" />
-              <col className="w-[8%]" />
-              <col className="w-[14%]" />
-              <col className="w-[10%]" />
-              <col className="w-[14%]" />
+              <col className="w-[12%]" />
+              <col className="w-[18%]" />
+              <col className="w-[21.5%]" />
+              <col className="w-[9%]" />
+              <col className="w-[16%]" />
+              <col className="w-[11.5%]" />
+              <col className="w-[12%]" />
             </colgroup>
           }
         >
             <thead className="bg-slate-50 text-phx-xs font-black uppercase tracking-[0.12em] text-slate-500">
               <tr>
-                <th className="px-4 py-3">Code</th>
+                <th className="px-4 py-3">Type</th>
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Description</th>
                 <th className="px-4 py-3">Sort</th>
@@ -406,9 +404,9 @@ export function MarketingControlWorkspace() {
                 const draft = requestTypeDrafts[type.id] ?? type;
                 return (
                   <tr key={type.id}>
-                    <td className="px-4 py-3 font-mono text-xs font-black text-slate-600">{type.code}</td>
+                    <td className="px-4 py-3 text-xs font-black text-slate-600">{humanizeCode(type.code)}</td>
                     <td className="px-4 py-3">
-                      <Input
+                      <WrappingInput
                         onChange={(event) => setRequestTypeDrafts((current) => ({
                           ...current,
                           [type.id]: { ...draft, name: event.target.value },
@@ -417,7 +415,7 @@ export function MarketingControlWorkspace() {
                       />
                     </td>
                     <td className="px-4 py-3">
-                      <Input
+                      <WrappingInput
                         onChange={(event) => setRequestTypeDrafts((current) => ({
                           ...current,
                           [type.id]: { ...draft, description: event.target.value },
@@ -425,9 +423,9 @@ export function MarketingControlWorkspace() {
                         value={draft.description ?? ""}
                       />
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-2 py-3">
                       <Input
-                        className="w-20"
+                        className="max-w-20 px-2"
                         min={0}
                         onChange={(event) => setRequestTypeDrafts((current) => ({
                           ...current,
@@ -496,7 +494,7 @@ export function MarketingControlWorkspace() {
             title="No workflow steps"
           />
         ) : null}
-        <div className="divide-y divide-slate-100 md:hidden">
+        <div className="divide-y divide-slate-100 xl:hidden">
           {workspace.workflowSteps.map((step) => {
             const draft = workflowDrafts[step.id] ?? step;
             return (
@@ -509,7 +507,7 @@ export function MarketingControlWorkspace() {
               >
                 <div className="grid gap-3">
                   <Field label="Step">
-                    <Input
+                    <WrappingInput
                       onChange={(event) => setWorkflowDrafts((current) => ({
                         ...current,
                         [step.id]: { ...draft, stepName: event.target.value },
@@ -559,7 +557,7 @@ export function MarketingControlWorkspace() {
                     </SelectField>
                   </Field>
                   <Field label="Assigned Role">
-                    <Input
+                    <WrappingInput
                       onChange={(event) => setWorkflowDrafts((current) => ({
                         ...current,
                         [step.id]: { ...draft, assignedRole: event.target.value },
@@ -617,15 +615,16 @@ export function MarketingControlWorkspace() {
           })}
         </div>
         <PortalDesktopTable
+          breakpoint="xl"
           cols={
             <colgroup>
               <col className="w-[8%]" />
-              <col className="w-[20%]" />
+              <col className="w-[15.5%]" />
               <col className="w-[15%]" />
               <col className="w-[17%]" />
               <col className="w-[10%]" />
+              <col className="w-[12.5%]" />
               <col className="w-[10%]" />
-              <col className="w-[8%]" />
               <col className="w-[12%]" />
             </colgroup>
           }
@@ -647,9 +646,9 @@ export function MarketingControlWorkspace() {
                 const draft = workflowDrafts[step.id] ?? step;
                 return (
                   <tr key={step.id}>
-                    <td className="px-4 py-3">
+                    <td className="px-2 py-3">
                       <Input
-                        className="w-20"
+                        className="max-w-20 px-2"
                         min={1}
                         onChange={(event) => setWorkflowDrafts((current) => ({
                           ...current,
@@ -660,7 +659,7 @@ export function MarketingControlWorkspace() {
                       />
                     </td>
                     <td className="px-4 py-3">
-                      <Input
+                      <WrappingInput
                         onChange={(event) => setWorkflowDrafts((current) => ({
                           ...current,
                           [step.id]: { ...draft, stepName: event.target.value },
@@ -683,7 +682,7 @@ export function MarketingControlWorkspace() {
                       </SelectField>
                     </td>
                     <td className="px-4 py-3">
-                      <Input
+                      <WrappingInput
                         onChange={(event) => setWorkflowDrafts((current) => ({
                           ...current,
                           [step.id]: { ...draft, assignedRole: event.target.value },
@@ -691,9 +690,9 @@ export function MarketingControlWorkspace() {
                         value={draft.assignedRole}
                       />
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-2 py-3">
                       <Input
-                        className="w-24"
+                        className="max-w-24 px-2"
                         min={0}
                         onChange={(event) => setWorkflowDrafts((current) => ({
                           ...current,
@@ -811,7 +810,7 @@ export function MarketingControlWorkspace() {
               }, "Finance rule saved.")}
             >
               <Save className="h-4 w-4" />
-              Save Finance
+              Save finance details
             </Button>
           </div>
         </div>

@@ -46,7 +46,7 @@ export function BottomNavCustomizer({
         <span className="inline-flex rounded border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-phx-xs font-semibold uppercase tracking-wider text-orange-600">
           Quick Navigation
         </span>
-        <span className="inline-flex items-center gap-1 text-phx-xs font-medium text-slate-400 lg:hidden">
+        <span className="inline-flex items-center gap-1 text-phx-xs font-medium text-slate-500 lg:hidden">
           <Smartphone className="h-3.5 w-3.5" />
           Pin shortcuts to your mobile bottom bar
         </span>
@@ -72,7 +72,7 @@ export function BottomNavCustomizer({
             >
               <Icon className="h-3.5 w-3.5" />
               {entry.fullLabel}
-              <span className="text-phx-xs font-black uppercase tracking-wide text-slate-400">Always</span>
+              <span className="text-phx-xs font-black uppercase tracking-wide text-slate-500">Always</span>
             </span>
           );
         })}

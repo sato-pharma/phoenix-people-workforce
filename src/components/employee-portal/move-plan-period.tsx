@@ -6,6 +6,8 @@ import { CalendarDays, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
+import { cn } from "@/lib/utils";
 
 /**
  * HR / Super Admin control to re-date a whole plan onto a different period.
@@ -52,7 +54,7 @@ export function MovePlanPeriod({
         setTargetDate("");
         await onMoved();
       } catch (moveError) {
-        setError(moveError instanceof Error ? moveError.message : "Unable to move this plan.");
+        setError(saveFailureMessage(moveError, "Unable to move this plan."));
       }
     });
   }
@@ -79,7 +81,7 @@ export function MovePlanPeriod({
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <input
           aria-label={`Destination ${planKind === "monthly" ? "month" : "week"}`}
-          className={phxFieldClassName}
+          className={cn(phxFieldClassName, "sm:w-44")}
           onChange={(event) => setTargetDate(event.target.value)}
           type="date"
           value={targetDate}

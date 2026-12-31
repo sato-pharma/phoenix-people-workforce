@@ -61,6 +61,8 @@ import {
   weeklyUnitTiles,
   type WeeklyBreakdownCut,
 } from "@/lib/sales/weekly/unit-totals";
+import { chartLegendLabel } from "@/components/ui/chart-legend-label";
+import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 
 type Props = {
   initialData: WeeklyDashboard;
@@ -105,7 +107,7 @@ function formatWeekLabel(weekStart: string, weekNumber: number | null, cycleMont
   }
   // Fallback to short date
   const d = new Date(weekStart);
-  return isNaN(d.getTime()) ? weekStart : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return isNaN(d.getTime()) ? weekStart : formatStableEnGb(d, { day: "numeric", month: "short", timeZone: "UTC" });
 }
 function formatCycleMonth(code: string): string {
   const match = /^(\d{4})-(\d{2})-01$/.exec(code);
@@ -401,10 +403,10 @@ export function PortalWeeklyDashboard({ initialData, scope, initialComparison, i
   const unitTiles = weeklyUnitTiles(data);
   const unitView = showUnitTiles ? null : (data.unitView ?? null);
 
-  // Upload status chip — derived from sources vs distributors list
+  // Upload status chip — the files that arrived against the files expected (Ibn Sina alone sends several)
   const uploadedCount = new Set(data.sources.map((s) => s.distributorCode)).size;
-  const totalDistributors = data.distributors.length;
-  const allUploaded = totalDistributors > 0 && uploadedCount >= totalDistributors;
+  const totalFiles = data.distributorFiles.length;
+  const allUploaded = totalFiles > 0 && uploadedCount >= totalFiles;
 
   // The filter bar governs EVERY tab, so it is defined once and rendered inside each. Rendering it
   // here rather than above the tab content keeps the Distribution tab's own order (KPIs, then
@@ -507,7 +509,7 @@ export function PortalWeeklyDashboard({ initialData, scope, initialComparison, i
         <div className="flex min-w-0 items-center gap-3">
           <span className="h-9 w-[3px] shrink-0 bg-orange-500" />
           <div className="min-w-0">
-            <p className="text-phx-sm font-black uppercase tracking-[0.18em] text-slate-400">Your scope</p>
+            <p className="text-phx-sm font-black uppercase tracking-[0.18em] text-slate-500">Your scope</p>
             {/* A scope lists every area it covers, so it wraps: a phone is narrower than most of them. */}
             <p className="break-words text-sm font-black text-slate-900">{scope.scopeSummary}</p>
           </div>
@@ -553,16 +555,16 @@ export function PortalWeeklyDashboard({ initialData, scope, initialComparison, i
             <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
             Sync now
           </button>
-          {totalDistributors > 0 ? (
+          {totalFiles > 0 ? (
             <span
-              className={`hidden items-center gap-1.5 whitespace-nowrap border px-2.5 py-1 text-phx-sm font-black uppercase tracking-wide sm:inline-flex ${
+              className={`hidden items-center gap-1.5 border px-2.5 py-1 text-phx-sm font-black uppercase tracking-wide sm:inline-flex ${
                 allUploaded
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                   : "border-amber-200 bg-amber-50 text-amber-700"
               }`}
             >
               {allUploaded ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
-              {uploadedCount}/{totalDistributors} uploaded
+              {uploadedCount}/{totalFiles} files uploaded
             </span>
           ) : null}
           {loading ? (
@@ -900,9 +902,9 @@ function StatTile({
           </span>
           {delta != null ? <DeltaPill delta={delta} /> : null}
         </div>
-        <p className="mt-2.5 break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">{label}</p>
+        <p className="mt-2.5 break-words text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">{label}</p>
         <p className="mt-0.5 break-words text-lg font-black tabular-nums tracking-tight text-slate-900 sm:text-xl">{value}</p>
-        {sub ? <p className="mt-0.5 break-words text-phx-sm font-semibold text-slate-400">{sub}</p> : null}
+        {sub ? <p className="mt-0.5 break-words text-phx-sm font-semibold text-slate-500">{sub}</p> : null}
       </div>
     </div>
   );
@@ -949,7 +951,7 @@ function MoverList({ title, tone, movers }: { title: string; tone: "up" | "down"
   if (movers.length === 0) return null;
   return (
     <div className="border border-slate-200 bg-white p-3">
-      <p className="mb-2 flex items-center gap-1.5 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-400">
+      <p className="mb-2 flex items-center gap-1.5 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">
         {tone === "up" ? <ArrowUpRight className="h-3 w-3 shrink-0 text-emerald-600" /> : <ArrowDownRight className="h-3 w-3 shrink-0 text-rose-600" />}
         <span className="min-w-0 break-words">{title} · vs last month</span>
       </p>
@@ -1010,10 +1012,10 @@ function WeeklyTrendChart({ trend }: { trend: WeeklyDashboard["trend"] }) {
             <stop offset="100%" stopColor="#F97316" stopOpacity={0} />
           </linearGradient>
         </defs>
-        <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#94A3B8" }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
+        <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#64748B" }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
         <YAxis
           tickFormatter={(value) => formatEgp(Number(value)).replace("EGP ", "")}
-          tick={{ fontSize: 11, fill: "#94A3B8" }}
+          tick={{ fontSize: 11, fill: "#64748B" }}
           axisLine={false}
           tickLine={false}
           width={46}
@@ -1102,8 +1104,8 @@ function WeekCrossMonthChart({ weekComparison }: { weekComparison: WeeklyDashboa
         <YAxis type="number" hide />
         <Tooltip content={<PremiumTooltip />} cursor={{ fill: "#F9731612" }} />
         <Legend
+          formatter={chartLegendLabel}
           wrapperStyle={{ fontSize: 10, fontWeight: 700, paddingTop: 8 }}
-          formatter={(value: string) => <span style={{ color: "#475569" }}>{value}</span>}
         />
         {labels.map((label, i) => (
           <Bar key={label} dataKey={label} fill={`url(#barCrossMonth${i})`} radius={[0, 0, 0, 0]} isAnimationActive>
@@ -1111,7 +1113,7 @@ function WeekCrossMonthChart({ weekComparison }: { weekComparison: WeeklyDashboa
               dataKey={label}
               position="top"
               formatter={(value) => (Number(value) > 0 ? formatEgp(Number(value)).replace("EGP ", "") : "")}
-              style={{ fontSize: 9, fontWeight: 800, fill: LABEL_COLORS[i] }}
+              style={{ fontSize: 10, fontWeight: 800, fill: LABEL_COLORS[i] }}
             />
           </Bar>
         ))}
@@ -1292,7 +1294,7 @@ function WeeklyDetailSection({
       </div>
 
       {rows.length === 0 ? (
-        <div className="p-8 text-center text-sm font-semibold text-slate-400">No rows for this selection.</div>
+        <div className="p-8 text-center text-sm font-semibold text-slate-500">No rows for this selection.</div>
       ) : (
         <>
           {/* DESKTOP — fixed to its container with every column width declared; a long name wraps. */}
@@ -1338,7 +1340,7 @@ function WeeklyDetailSection({
                     <td className="break-words px-2 py-2.5 text-right tabular-nums font-semibold text-slate-600">{formatPct(row.share)}</td>
                     {showDelta ? (
                       <td className="px-2 py-2.5 text-right">
-                        {row.deltaPct != null ? <DeltaPill delta={row.deltaPct} /> : <span className="text-phx-xs text-slate-300">—</span>}
+                        {row.deltaPct != null ? <DeltaPill delta={row.deltaPct} /> : <span className="text-phx-xs text-slate-400">—</span>}
                       </td>
                     ) : null}
                   </tr>
@@ -1373,7 +1375,7 @@ function WeeklyDetailSection({
 function CardStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 border border-slate-100 bg-slate-50 px-2 py-1.5">
-      <p className="break-words text-phx-xs font-black uppercase tracking-wide text-slate-400">{label}</p>
+      <p className="break-words text-phx-xs font-black uppercase tracking-wide text-slate-500">{label}</p>
       <p className="break-words text-xs font-black tabular-nums text-slate-900">{value}</p>
     </div>
   );
@@ -1392,13 +1394,13 @@ function CompletenessTracker({ data }: { data: WeeklyDashboard }) {
     return keys;
   }, [data.sources]);
 
-  // Only show tracker when we have month + distributor context
+  // Only show tracker when we have month + file context. One row per FILE: this is where a late one is seen.
   const months = useMemo(
     () => [...new Set(data.sources.map((s) => s.cycleMonth).filter(Boolean) as string[])].sort().reverse().slice(0, 3),
     [data.sources],
   );
 
-  if (data.distributors.length === 0 || months.length === 0) return null;
+  if (data.distributorFiles.length === 0 || months.length === 0) return null;
 
   const weeks = [1, 2, 3, 4];
   // Each month column holds four 20px marks; the distributor name takes the rest and wraps.
@@ -1406,9 +1408,9 @@ function CompletenessTracker({ data }: { data: WeeklyDashboard }) {
 
   return (
     <Section title="Upload completeness · current period">
-      {/* Mobile: per-distributor completeness cards (wide matrix is desktop-only) */}
+      {/* Mobile: per-file completeness cards (wide matrix is desktop-only) */}
       <div className="space-y-2 md:hidden">
-        {data.distributors.map((dist) => (
+        {data.distributorFiles.map((dist) => (
           <div className="border border-slate-100 bg-white px-3 py-2.5" key={`m-${dist.code}`}>
             <p className="break-words text-phx-md font-semibold text-slate-800">{dist.name}</p>
             <div className="mt-2 space-y-1.5">
@@ -1416,14 +1418,14 @@ function CompletenessTracker({ data }: { data: WeeklyDashboard }) {
                 const done = weeks.filter((w) => uploadedKeys.has(`${dist.code}-${m}-${w}`)).length;
                 return (
                   <div className="flex items-center justify-between gap-2" key={`m-${dist.code}-${m}`}>
-                    <span className="text-phx-xs font-medium text-slate-500">{formatCycleMonth(m).slice(0, 3)}</span>
+                    <span className="text-phx-xs font-medium text-slate-500">{formatCycleMonth(m)}</span>
                     <div className="flex items-center gap-1">
                       {weeks.map((w) => {
                         const uploaded = uploadedKeys.has(`${dist.code}-${m}-${w}`);
                         return (
                           <span
                             className={`inline-flex h-5 w-5 items-center justify-center text-phx-sm font-black ${
-                              uploaded ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-400"
+                              uploaded ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"
                             }`}
                             key={w}
                             title={`W${w} ${uploaded ? "Uploaded" : "Pending"}`}
@@ -1455,7 +1457,7 @@ function CompletenessTracker({ data }: { data: WeeklyDashboard }) {
           </colgroup>
           <thead>
             <tr className="border-b border-slate-200 text-phx-sm uppercase tracking-wide text-slate-500">
-              <th className="px-3 py-2 font-black">Distributor</th>
+              <th className="px-3 py-2 font-black">Distributor file</th>
               {months.map((m) => (
                 <th key={m} className="px-2 py-2 text-center font-black">
                   <span className="block break-words">{formatCycleMonth(m)}</span>
@@ -1471,7 +1473,7 @@ function CompletenessTracker({ data }: { data: WeeklyDashboard }) {
             </tr>
           </thead>
           <tbody>
-            {data.distributors.map((dist) => (
+            {data.distributorFiles.map((dist) => (
               <tr key={dist.code} className="border-b border-slate-100">
                 <td className="break-words px-3 py-2 font-semibold text-slate-800">{dist.name}</td>
                 {months.map((m) => (
@@ -1483,7 +1485,7 @@ function CompletenessTracker({ data }: { data: WeeklyDashboard }) {
                           <span
                             key={w}
                             className={`inline-flex h-5 w-5 items-center justify-center text-phx-sm font-black ${
-                              uploaded ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-400"
+                              uploaded ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"
                             }`}
                             title={`W${w} ${uploaded ? "Uploaded" : "Pending"}`}
                           >

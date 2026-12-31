@@ -242,7 +242,8 @@ function HistoryMobileCard({ row }: { row: MarketingApproverHistoryRow }) {
             Customer: {row.customerName} · {row.requesterRole}
           </p>
         </div>
-        <Badge className="shrink-0" variant={OUTCOME_VARIANT[row.outcome]}>
+        {/* A waiting label names its stage and can be wider than the card: it wraps, never runs out. */}
+        <Badge className="h-auto max-w-full shrink-0 whitespace-normal text-left" variant={OUTCOME_VARIANT[row.outcome]}>
           <Icon className="mr-1 h-3 w-3" />
           {row.outcomeLabel}
         </Badge>
@@ -660,9 +661,9 @@ export function MarketingRequestHistory() {
                 cols={
                   <colgroup>
                     <col className="w-[12%]" />
-                    <col className="w-[20%]" />
-                    <col className="w-[12%]" />
-                    <col className="w-[22%]" />
+                    <col className="w-[19.5%]" />
+                    <col className="w-[13%]" />
+                    <col className="w-[21.5%]" />
                     <col className="w-[10%]" />
                     <col className="w-[12%]" />
                     <col className="w-[12%]" />

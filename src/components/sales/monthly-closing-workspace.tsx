@@ -33,13 +33,16 @@ import { quietSourcesSentence } from "@/lib/sales/source-quiet-periods";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useClosingPharmacies } from "@/components/sales/use-closing-pharmacies";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { periodProseLabel } from "@/lib/sales/periods";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 
 type Props = {
   /**
-   * Super Admin and the CEO (owner, 2026-09-14) and the SFE Manager (owner, 2026-12-08). With several
-   * months on screen, the three export
-   * buttons become the CONSOLIDATED downloads — the months added together — instead of greying out.
+   * Super Admin and the CEO only (owner, 2026-09-14, and again on 2026-12-31: the SFE Manager downloads
+   * one month, never several). With several months on screen, the three export buttons become the CONSOLIDATED downloads — the months added together — instead of greying out.
    * The routes ask the same question server-side; this only decides what is offered.
    */
   canExportConsolidated?: boolean;
@@ -182,9 +185,9 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
         minimumFractionDigits: 2,
       });
       parts.push(
-        `${coverage.period} is missing ${missing.length} of the ${coverage.prevSourceCount} sources that fed ` +
-        `${coverage.prevPeriod} — ${names.join(", ")}${more > 0 ? ` and ${more} more` : ""} ` +
-        `(${scale} EGP in ${coverage.prevPeriod}).`,
+        `${periodProseLabel(coverage.period)} is missing ${missing.length} of the ${coverage.prevSourceCount} sources that fed ` +
+        `${periodProseLabel(coverage.prevPeriod)} — ${names.join(", ")}${more > 0 ? ` and ${more} more` : ""} ` +
+        `(${scale} EGP in ${periodProseLabel(coverage.prevPeriod)}).`,
       );
     }
     if (missingRegions.length > 0) {
@@ -287,7 +290,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
       // for, so it is said plainly and never shown as an error.
       if (!unlocking && payload.alreadyLocked && payload.message) setLockNotice(payload.message);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to update lock state.");
+      setError(saveFailureMessage(caught, "Failed to update lock state."));
     } finally {
       lockRequestInFlight.current = false;
       setIsLocking(false);
@@ -323,7 +326,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
       // that followed is what failed on 2026-11-04.
       if (method === "POST") setLockReadVersion((version) => version + 1);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to update publish state.");
+      setError(saveFailureMessage(caught, "Failed to update publish state."));
     } finally {
       setIsPublishing(false);
     }
@@ -383,10 +386,10 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
           setFilter(emptyMonthlyClosingFilter);
         }
       } else {
-        setError(payload.error ?? "Failed to load Monthly Closing.");
+        setError(replyMessage(payload, "Failed to load Monthly Closing."));
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to load Monthly Closing.");
+      setError(readFailureMessage(caught, "Failed to load Monthly Closing."));
     } finally {
       setIsLoading(false);
     }
@@ -428,7 +431,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
-        throw new Error(payload?.error ?? payload?.message ?? "Export failed.");
+        throw new Error(replyMessage(payload, "Export failed."));
       }
       const blob = await response.blob();
       const disposition = response.headers.get("Content-Disposition") ?? "";
@@ -442,7 +445,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Export failed.");
+      setError(readFailureMessage(caught, "Export failed."));
     } finally {
       input.setBusy(false);
     }
@@ -533,8 +536,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
 
   /**
    * CONSOLIDATED downloads — the months on screen added together into one file. Owner, 2026-09-14:
-   * Super Admin and the CEO, and since 2026-12-08 the SFE Manager, in both the closing's own workbook
-   * and the premium one. Each goes
+   * Super Admin and the CEO only, in both the closing's own workbook and the premium one. Each goes
    * through `runExport`, so the on-screen filter travels with it exactly as it does for one month;
    * `periods` is the extra the consolidated routes read, and the months are worked out one by one on
    * the server before they are added.
@@ -605,7 +607,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
             ) : null}
             {canPublish && closingOpensOn ? (
               <AdminInsightChip tone="orange">
-                {periodLabel(selectedPeriod)} is still running — closing opens {closingOpensOn}
+                {periodLabel(selectedPeriod)} is still running — closing opens {cairoDate(closingOpensOn)}
               </AdminInsightChip>
             ) : null}
             {canPublish && published !== null ? (
@@ -963,7 +965,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
                         type="button"
                       >
                         {isExportingRepRanking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trophy className="h-4 w-4" />}
-                        Export Rep Ranking
+                        Export rep ranking
                       </button>
                     ) : null}
                   </div>

@@ -33,7 +33,7 @@ const WRONG_CODE: PharmacyCodeCandidate = {
   areaName: "فيصل",
   code: "443359",
   governorateName: "الجيزة",
-  name: "احمد عبدالشافى",
+  name: "احمد عبدالوافى",
 };
 /** Half the reference import looks like this: a code and an address, no place at all. */
 const PLACELESS: PharmacyCodeCandidate = { address: "ش الجمهورية", code: "999001" };

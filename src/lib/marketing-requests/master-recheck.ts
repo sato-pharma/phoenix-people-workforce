@@ -6,6 +6,7 @@ import { hrIdForStorage } from "@/lib/hr-id";
 import { conflictError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { resolveMarketingPharmacyCodes } from "@/lib/marketing-requests/master-resolution";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // THE NIGHTLY RE-CHECK OF UNRESOLVED PHARMACY CODES (enterprise audit REC-077, F-MKT-011; 14 Nov 2026).
@@ -105,7 +106,7 @@ export function planMasterRecheck(codes: readonly RecheckCodeRow[], matches: rea
   return plan;
 }
 
-function cairoDate(now: Date): string {
+export function cairoDate(now: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(now);
 }
 
@@ -185,7 +186,7 @@ export async function runMasterRecheck(options: { dryRun?: boolean; now?: Date }
   let notPinned = 0;
   if (!dryRun && plan.pin.length > 0) {
     const ok = await resolveMarketingPharmacyCodes(supabase, plan.pin.map((entry) => entry.code.id));
-    if (!ok) throw new Error(`The nightly re-check could not run the master resolver on ${plan.pin.length} code(s).`);
+    if (!ok) throw new Error(`The nightly re-check could not run the master resolver on ${plan.pin.length} ${plural(plan.pin.length, "code")}.`);
     // The resolver writes its own verdict; read it back rather than trusting the plan.
     const { data, error } = await supabase
       .from("marketing_pharmacy_distributor_codes")
@@ -319,7 +320,7 @@ async function readListedCode(supabase: RecheckClient, codeId: string): Promise<
   return awaiting[0];
 }
 
-async function actorName(supabase: RecheckClient, access: AccessContext): Promise<string> {
+export async function actorName(supabase: RecheckClient, access: AccessContext): Promise<string> {
   // AccessContext.hrId is the lowercase comparison key; the employee row is stored as "B-10", so an
   // .eq on the raw key finds nothing and the note read "by Super Admin" (14 Nov 2026).
   const hrId = hrIdForStorage(access.hrId);

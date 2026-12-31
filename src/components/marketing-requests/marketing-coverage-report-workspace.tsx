@@ -69,6 +69,7 @@ import { MARKETING_REQUEST_STATUS_LABEL, ROI_RESULT_STATUS_LABEL } from "@/lib/m
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminPanelHeaderClassName, adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 const moneyFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 function money(value: number) {
@@ -262,7 +263,7 @@ export function MarketingCoverageReportWorkspace({ isSuperAdmin }: { isSuperAdmi
           void runReport(initial);
         }
       } catch (error) {
-        if (!cancelled) setOptionsError(error instanceof Error ? error.message : "Unable to load filters.");
+        if (!cancelled) setOptionsError(readFailureMessage(error, "Unable to load filters."));
       }
     })();
     return () => {
@@ -481,7 +482,7 @@ export function MarketingCoverageReportWorkspace({ isSuperAdmin }: { isSuperAdmi
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="h-4 w-4 text-phx-accent" />
               <div>
-                <p className="text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent">Coverage Report</p>
+                <p className="text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent-press">Coverage Report</p>
                 <h2 className="text-phx-lg font-black tracking-tight text-phx-ink">Filter by hierarchy, geography or person</h2>
               </div>
             </div>
@@ -687,10 +688,10 @@ export function MarketingCoverageReportWorkspace({ isSuperAdmin }: { isSuperAdmi
                     type="button"
                     onClick={() => void runReport(filters)}
                     disabled={state === "loading" || !hasAnyFilter}
-                    className="inline-flex items-center gap-2 rounded-none bg-phx-accent px-4 py-2 text-phx-md font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-phx-accent-hover disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-none bg-orange-600 px-4 py-2 text-phx-md font-black uppercase tracking-wide text-white shadow-sm transition hover:bg-orange-700 disabled:opacity-60"
                   >
                     {state === "loading" ? <LoadingSpinner /> : <Filter className="h-3.5 w-3.5" />}
-                    Apply Filters
+                    Apply filters
                   </button>
                   <button
                     type="button"
@@ -737,7 +738,7 @@ export function MarketingCoverageReportWorkspace({ isSuperAdmin }: { isSuperAdmi
                       type="text"
                       value={presetName}
                       onChange={(event) => setPresetName(event.target.value)}
-                      placeholder="Name this view…"
+                      placeholder="Name this view"
                       className={cn(phxFieldClassName, "w-40")}
                     />
                     <button
@@ -834,7 +835,7 @@ export function MarketingCoverageReportWorkspace({ isSuperAdmin }: { isSuperAdmi
         ) : null}
 
         {kpi ? (
-          <section className="grid grid-cols-2 gap-2 bg-phx-paper py-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5 xl:sticky xl:top-20 xl:z-10">
+          <section className="phx-tiles-5 [--tile-min:9rem] [--tile-gap:0.75rem] gap-2 bg-phx-paper py-2 sm:gap-3 xl:sticky xl:top-20 xl:z-10">
             <CoverageKpiCard tone="slate" icon={<PackageSearch className="h-5 w-5" />} label="Requests" value={kpi.requestCount.toLocaleString("en-US")} />
             <CoverageKpiCard tone="orange" icon={<CircleDollarSign className="h-5 w-5" />} label="Total cost (EGP)" value={money(kpi.totalEstimatedCost)} />
             <CoverageKpiCard tone="orange" icon={<Target className="h-5 w-5" />} label="Required ROI (EGP)" value={money(kpi.totalRequiredRoi)} />
@@ -1013,7 +1014,7 @@ function CoverageBreakdownPanel({
     <section className={`${adminPanelClassName} overflow-hidden rounded-none`}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-phx-line px-4 py-3 sm:px-5">
         <div>
-          <p className="text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent">Coverage breakdown</p>
+          <p className="text-phx-sm font-black uppercase tracking-[0.16em] text-phx-accent-press">Coverage breakdown</p>
           <h3 className="text-phx-base font-black tracking-tight text-phx-ink">Where is coverage failing?</h3>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -1025,7 +1026,7 @@ function CoverageBreakdownPanel({
               className={cn(
                 "rounded-none border px-3 py-1.5 text-phx-sm font-bold uppercase tracking-wide transition",
                 dimension === tab.key
-                  ? "border-phx-accent bg-phx-accent text-white"
+                  ? "border-orange-600 bg-orange-600 text-white"
                   : "border-phx-line bg-white text-phx-ink-soft hover:border-phx-accent-line hover:text-phx-accent",
               )}
             >
@@ -1297,7 +1298,7 @@ function useExpandedPharmacies({
           onPharmaciesLoaded(loaded);
         }
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Unable to load target pharmacies.");
+        if (!cancelled) setError(readFailureMessage(err, "Unable to load target pharmacies."));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -1369,7 +1370,7 @@ function PharmacyDrilldownPanel({
                 <span className="min-w-0 break-words text-xs font-medium text-slate-500">({pharmacy.pharmacyCode})</span>
                 <span className="text-slate-300">·</span>
                 <span className="min-w-0 break-words text-sm text-slate-700">{pharmacy.distributorName ?? "Unknown distributor"}</span>
-                <span className={cn("ml-auto whitespace-nowrap text-sm font-bold tabular-nums", pharmacy.hasSalesRows ? "text-emerald-700" : "text-slate-400")}>
+                <span className={cn("ml-auto whitespace-nowrap text-sm font-bold tabular-nums", pharmacy.hasSalesRows ? "text-emerald-700" : "text-slate-500")}>
                   {money(pharmacy.salesValue)} EGP
                 </span>
               </button>
@@ -1557,7 +1558,7 @@ function RequestAccordionCard({
       meta={
         <>
           <span className="block break-words font-bold text-slate-700">{requesterLabel(row)}</span>
-          <span className="block break-words text-slate-400">
+          <span className="block break-words text-slate-500">
             {locationLabel}
             {row.requesterTier ? <span className="ml-1.5 font-semibold">({row.requesterTier})</span> : null}
           </span>

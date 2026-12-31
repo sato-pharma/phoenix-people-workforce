@@ -114,7 +114,14 @@ export function runPhoenixCrmFocusListTests(): void {
     assert.equal(counts.length, weeks.length, "every week is listed, a zero included");
     assert.equal(counts.reduce((sum, week) => sum + week.visits, 0), 3, "a visit outside the period is not counted");
     assert.equal(counts.find((week) => week.weekStart === fieldWeekStart("2026-11-02"))?.visits, 2);
-    assert.equal(focusWeeklyAverage(3, period), Math.round((3 / weeks.length) * 10) / 10);
+    const opensOn = readFocusPeriod(null, null, "2026-12-23");
+    assert.deepEqual(opensOn, { from: "2026-11-26", to: "2026-12-23" });
+    assert.equal(focusPeriodWeeks(opensOn).length, 5, "four weeks up to a Wednesday touch five field weeks");
+    assert.equal(focusWeeklyAverage(1, opensOn), 0.3, "one visit in four weeks");
+    assert.equal(focusWeeklyAverage(4, opensOn), 1, "four visits in four weeks are one a week, not 0.8");
+    assert.equal(focusWeeklyAverage(3, { from: "2026-12-10", to: "2026-12-23" }), 1.5, "three visits in two weeks");
+    assert.equal(focusWeeklyAverage(1, { from: "2026-12-23", to: "2026-12-23" }), 1, "a period under a week is one week");
+    assert.equal(focusWeeklyAverage(2, { from: "2026-12-18", to: "2026-12-19" }), 2, "two days across two field weeks are one week");
     assert.equal(focusWeeklyAverage(0, period), 0);
     assert.equal(focusVisitKindLabel("double"), "Double visit");
     assert.equal(focusVisitKindLabel("something new"), "Visit", "an unknown kind is a visit, never a code");
@@ -205,5 +212,44 @@ export function runPhoenixCrmFocusListTests(): void {
     assert.match(service, /if \(!repMode && period\) \{\s+const days =/, "and the tracking is filled for a manager alone");
     assert.match(service, /canKeep: !repMode && decides && reviewStatus === "waiting",/, "and only a manager keeps");
     assert.match(service, /review_status: pushedAs === "manager" \? "kept" : "waiting",/, "a manager's own push is kept at once");
+  }
+
+  // ── 7. A failed save belongs to the list it was pressed on ─────────────────────────────────────
+  {
+    const tab = stripComments(readFileSync("src/components/phoenix-crm/focus-list-tab.tsx", "utf8"));
+    const [outer, list] = tab.split("function FocusListOf(");
+    assert.match(outer!, /<FocusListOf filters=\{filters\} key=\{`\$\{filters\.seatId\}\|\$\{filters\.from\}\|\$\{filters\.to\}`\}/, "another territory is another screen, so a save still running answers nobody");
+    assert.doesNotMatch(outer!, /useCrmAction\(\)|setAdding/, "and nothing a save touches outlives the list it was pressed on");
+    assert.match(list!, /const action = useCrmAction\(\);\s+const \[adding, setAdding\] = useState\(false\);/, "the save and the Add form both belong to one list");
+  }
+
+  // ── 8. A long rep name is read in full on a phone (owner, 2026-12-23) ───────────────────────────
+  {
+    const tab = stripComments(readFileSync("src/components/phoenix-crm/focus-list-tab.tsx", "utf8"));
+    assert.match(tab, /wrapped=\{chosen \? label\(chosen\) : "All my reps"\}/, "the rep picker hands over the words of the chosen rep");
+    assert.match(tab, /<option key=\{territory\.seatId\} value=\{territory\.seatId\}>\s+\{label\(territory\)\}/, "the same words his row in the list has");
+    const ui = stripComments(readFileSync("src/components/phoenix-crm/ui.tsx", "utf8"));
+    const select = ui.slice(ui.indexOf("export function CrmSelect("), ui.indexOf("export function CrmBareSelect("));
+    assert.doesNotMatch(select, /wrapValue=\{/, "the admin's combo box wraps every value, as every combo box does");
+    assert.match(ui, /crmWrappedValueClassName = "max-md:text-base /, "drawn words are 16px on a phone, like the real fields beside them");
+    assert.equal(select.split("crmWrappedValueClassName").length - 1, 2, "in both looks");
+    const native = select.slice(select.indexOf("if (wrapped !== undefined) {"));
+    assert.match(native, /<select \{\.\.\.rest\} className="peer absolute inset-0 [^"]*opacity-0"/, "in the portal the real dropdown still takes the tap");
+    assert.match(native, /h-auto min-h-10[^"]*peer-focus:ring-2/, "the drawn field grows with its words and shows the focus");
+    assert.match(native, /<span className="min-w-0 break-words">\{wrapped\}<\/span>/, "and draws them whole");
+  }
+
+  // ── 9. A list with no PM customer is never told they are all in focus (owner, 2026-12-24) ───────
+  {
+    const tab = stripComments(readFileSync("src/components/phoenix-crm/focus-list-tab.tsx", "utf8"));
+    assert.match(tab, /hasEntries=\{view\.entries\.length > 0\}/, "the Add form knows whether anybody is in focus");
+    assert.match(
+      tab,
+      /\{hasEntries \? "Every PM customer on this list is on the Focus list already\." : "There are no PM customers on this list yet\."\}/,
+      "nobody to add and nobody in focus means the list has no PM customer",
+    );
+    for (const field of ["focus-from", "focus-to"]) {
+      assert.match(tab, new RegExp(`<CrmField className="content-end" htmlFor="${field}"`), `${field} keeps its box level with a rep name on two lines`);
+    }
   }
 }

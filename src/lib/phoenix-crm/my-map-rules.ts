@@ -31,6 +31,7 @@
 import { normalizeContactName } from "@/lib/crm/campaign-contact-match";
 import { coverageTier, gradeTarget, type CoverageTier } from "@/lib/phoenix-crm/coverage";
 import { isUsableFix } from "@/lib/phoenix-crm/geo";
+import { compareNamesInArabicOrder } from "@/lib/phoenix-crm/name-order";
 import type { PhoenixCrmGrade, PhoenixCrmListType, PhoenixCrmSettings } from "@/lib/phoenix-crm/types";
 
 export type MyMapLayer = PhoenixCrmListType;
@@ -39,8 +40,11 @@ export const MY_MAP_LAYERS: readonly MyMapLayer[] = ["AM", "PM", "Pharmacy"];
 
 export const MY_MAP_LAYER_LABEL: Record<MyMapLayer, string> = { AM: "AM", PM: "PM", Pharmacy: "Pharmacies" };
 
-/** Flat colours, one per list: amber, indigo, teal. */
-export const MY_MAP_LAYER_COLOUR: Record<MyMapLayer, string> = { AM: "#d97706", PM: "#3730a3", Pharmacy: "#0f766e" };
+/**
+ * Flat colours, one per list: AM orange, PM blue, Pharmacies green (owner, 25 Dec 2026), the same on the pins, in the
+ * legend, in light and in dark (`MAP_LIGHT_CLASS` in `@/lib/maps/open-map` keeps the dark theme off the pins).
+ */
+export const MY_MAP_LAYER_COLOUR: Record<MyMapLayer, string> = { AM: "#d97706", PM: "#2563eb", Pharmacy: "#16a34a" };
 
 /** "Colour by this month's visits": grey not visited, amber behind its grade, green on it. */
 export const MY_MAP_TIER_COLOUR: Record<CoverageTier, string> = { 0: "#94a3b8", 1: "#d97706", 2: "#15803d" };
@@ -52,12 +56,10 @@ export const MY_MAP_TIER_COLOUR: Record<CoverageTier, string> = { 0: "#94a3b8", 
  * and orders أحمد / احمد and مستشفى / مستشفي one way; a phone set to Arabic orders them the other. The screen's
  * list is drawn on the server and again on hydrate, so one row apart is React #418 (System Audit,
  * "/employee-portals/my-map", 28 Oct 2026). 24,008 of the 25,060 customer names are written in Arabic, so these
- * rules are also the order a reader expects.
+ * rules are also the order a reader expects. The one comparer is `name-order.ts`, which Place checks sorts by too.
  */
-const ARABIC_NAME_ORDER = new Intl.Collator("ar");
-
 export function compareMyMapNames(left: string, right: string): number {
-  return ARABIC_NAME_ORDER.compare(left, right);
+  return compareNamesInArabicOrder(left, right);
 }
 
 /** What each tier says. A pharmacy has no grade number, so for it a visit is simply a visit. */

@@ -136,7 +136,7 @@ gap, the rep sees no numbers.
 **Name photos and business cards.** A name photo goes through the photo reader, and its verdict is written beside the
 item; an unclear one is flagged "Name photo to check". A business card is always flagged, and counts only beside a
 location inside the polyclinic. A customer whose
-name photo waits is not refused a third visit, and a building with no timetable is never refused for one.
+name photo waits is not refused his next visit, and a building with no timetable is never refused for one.
 
 **The page** — `/admin/field-crm/camera-reviews`, the Super Admin's alone (`canEnterMissedRecords`), never the SFE. Tabs:
 Waiting, Recorded, Archive, Daily limit. Each row shows the photo, the rep, the time taken and the time it arrived, every
@@ -147,13 +147,13 @@ whole. Routes: `camera-reviews/decide`, `camera-reviews/cap` and `camera-reviews
 
 **A test account's item names the test login** (owner, 23 Nov 2026: "if a record is done by test account, show that this
 is the test Ibrahim"). A test account files under the HR id of the person it mirrors, so its item read exactly like that
-person's own work. `cameraSenderName` (`camera-item-rules.ts`) prints it as the test login is named, "Test · Aya Ibrahim",
-and the row wears a "Test login" tag (the screens never say "account"); a real rep's item keeps his own name. The same day the six items the Aya Ibrahim
+person's own work. `cameraSenderName` (`camera-item-rules.ts`) prints it as the test login is named, "Test · B-7",
+and the row wears a "Test login" tag (the screens never say "account"); a real rep's item keeps his own name. The same day the six items the B-7
 test login had sent (20–21 Nov) were deleted with their photos, on his word ("Camera items only" — the test visit, places
 and plans it made stay); their rows are kept in `phoenix_crm_backup_20261123.aya_test_camera_items`.
 
 **A second copy of a visit already saved says so before the click** (owner, 23 Nov 2026: "Remove + warn next time").
-Mohamed Salah saved Dr Sabah Lotfy Areiba's visit in the app at 18:27 on 22 Nov; his camera photo of 18:18 then waited,
+CN-0011 saved Dr Samah Lotfy Areeda's visit in the app at 18:27 on 22 Nov; his camera photo of 18:18 then waited,
 and Record answered "This customer's visit for today is already saved" only after it was pressed. The page now reads the
 saved visits on the visit insert's own `already_visited` key (seat, customer, visit day, test world — `cameraVisitDayKey`)
 and, where one exists, prints "Already saved in the app at <time>" in place of Record; Record itself refuses the same way

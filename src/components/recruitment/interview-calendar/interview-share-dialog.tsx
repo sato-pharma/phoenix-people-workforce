@@ -43,6 +43,7 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { adminPanelHeaderClassName, adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 function AccessSelect({
   disabled,
@@ -98,7 +99,7 @@ export function InterviewShareDialog({ onClose, weekStart }: { onClose: () => vo
       .then((data) => setShares(Array.isArray(data.shares) ? (data.shares as InterviewCalendarShare[]) : []))
       .catch((reason) => {
         setShares([]);
-        setError(reason instanceof Error ? reason.message : "The list of people could not be read.");
+        setError(readFailureMessage(reason, "The list of people could not be read."));
       });
   }, []);
 
@@ -131,7 +132,7 @@ export function InterviewShareDialog({ onClose, weekStart }: { onClose: () => vo
       setPicked(null);
       setQuery("");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Sharing failed.");
+      setError(saveFailureMessage(reason, "Sharing failed."));
     } finally {
       setBusy(null);
     }
@@ -144,7 +145,7 @@ export function InterviewShareDialog({ onClose, weekStart }: { onClose: () => vo
       const data = await deleteRequest(`/api/recruitment/interview-calendar/shares/${encodeURIComponent(hrId)}`);
       setShares(data.shares as InterviewCalendarShare[]);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Removing failed.");
+      setError(saveFailureMessage(reason, "Removing failed."));
     } finally {
       setBusy(null);
     }

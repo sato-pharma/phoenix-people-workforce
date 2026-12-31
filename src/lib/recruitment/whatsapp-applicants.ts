@@ -101,6 +101,8 @@ export type WhatsAppApplicantSession = Pick<
 > & {
   /** The extra question the bot is waiting on. Cleared only when the last one is answered. */
   extra_current_question_key: string | null;
+  /** The one-page form was sent and nothing has come back yet. */
+  form_waiting?: boolean | null;
   /** Answers to the admin's extra questions, keyed by question key. A tapped answer is the option's TITLE. */
   extra_answers: Record<string, unknown> | null;
   started_at: string;
@@ -193,6 +195,9 @@ const STEP_QUESTIONS: Readonly<Record<string, string>> = {
   salary: BUILT_IN_ANSWER_QUESTIONS.salary,
 };
 
+/** What someone who has the one-page form in front of them is waiting on. */
+const WAITING_ON_THE_FORM = "The form with the rest of the questions";
+
 /** The step a conversation is left on once the bot closes it (`closeSession`). */
 const CLOSED_STEP = "done";
 
@@ -221,6 +226,9 @@ export function conversationProgress(
   const stillOpen = !text(session.completed_at);
   const finished: ConversationProgress = { finished: true, stillOpen, waitingOn: null };
   const waiting = (question: string | null): ConversationProgress => ({ finished: false, stillOpen, waitingOn: question });
+
+  // The question it is parked on underneath has not been asked, so it is not what they are waiting on.
+  if (session.form_waiting && stillOpen) return waiting(WAITING_ON_THE_FORM);
 
   const pendingExtra = text(session.extra_current_question_key);
   if (pendingExtra) return waiting(text(questionsByKey.get(pendingExtra)?.bodyText) ?? UNREADABLE_QUESTION_LABEL);

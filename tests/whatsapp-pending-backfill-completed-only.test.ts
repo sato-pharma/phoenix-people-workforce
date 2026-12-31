@@ -81,7 +81,7 @@ export function runWhatsAppPendingBackfillCompletedOnlyTests() {
     "an in-progress conversation must not be stamped applied_at — that column means the FINISHED answers were applied",
   );
   assert.ok(
-    /options\.finished\s*\n?\s*\?\s*\{ applied_at: nowIso, applied_candidate_id: candidateId, updated_at: nowIso \}\s*\n?\s*:\s*\{ applied_candidate_id: candidateId \}/.test(
+    /options\.finished\s*\n?\s*\?\s*\{ applied_at: new Date\(\)\.toISOString\(\), applied_candidate_id: candidateId \}\s*\n?\s*:\s*\{ applied_candidate_id: candidateId \}/.test(
       classifySource,
     ),
     "writeClassification stamps applied_at only for a finished conversation, and links an open one",

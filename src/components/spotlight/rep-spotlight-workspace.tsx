@@ -6,8 +6,11 @@ import { Check, ChevronLeft, Download, FileText, ShieldCheck } from "lucide-reac
 import { ShareCardBar } from "@/components/employee-portal/share-card";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { spotlightShareCaption } from "@/lib/share/social-share";
+import { spotlightAchievementText } from "@/lib/spotlight/achievement-text";
 import { repSpotlightPresets } from "@/lib/spotlight/rep-period-presets";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 /**
  * Spotlight — one person's own sheet.
@@ -229,7 +232,7 @@ export function RepSpotlightWorkspace({ months, defaultFrom, defaultTo, latestPu
         body: JSON.stringify({ from, to }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error ?? "Spotlight failed to load.");
+      if (!response.ok) throw new Error(replyMessage(payload, "Spotlight failed to load."));
       const next = payload as Preview;
       setPreview(next);
 
@@ -249,7 +252,7 @@ export function RepSpotlightWorkspace({ months, defaultFrom, defaultTo, latestPu
       }
       setStep(2);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Spotlight failed to load.");
+      setError(readFailureMessage(caught, "Spotlight failed to load."));
     } finally {
       setBusy(null);
     }
@@ -282,13 +285,13 @@ export function RepSpotlightWorkspace({ months, defaultFrom, defaultTo, latestPu
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error ?? "Spotlight sheet failed to render.");
+        throw new Error(replyMessage(payload, "Spotlight sheet failed to render."));
       }
       const disposition = response.headers.get("Content-Disposition") ?? "";
       const named = /filename="([^"]+)"/.exec(disposition)?.[1];
       save(await response.blob(), named ?? `sato-spotlight.${format}`);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Spotlight sheet failed to render.");
+      setError(readFailureMessage(caught, "Spotlight sheet failed to render."));
     } finally {
       setBusy(null);
     }
@@ -426,10 +429,10 @@ export function RepSpotlightWorkspace({ months, defaultFrom, defaultTo, latestPu
                     <span
                       className={[
                         "text-5xl font-black tabular-nums leading-none",
-                        preview.achievement === null ? "text-slate-300" : beat ? "text-emerald-600" : "text-slate-900",
+                        preview.achievement === null ? "text-slate-400" : beat ? "text-emerald-600" : "text-slate-900",
                       ].join(" ")}
                     >
-                      {preview.achievement === null ? "—" : `${preview.achievement.toFixed(1)}%`}
+                      {preview.achievement === null ? "—" : spotlightAchievementText(preview.achievement, preview.threshold)}
                     </span>
                     <span className="text-phx-xs font-black uppercase tracking-wide text-slate-500">
                       of your published target

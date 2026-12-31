@@ -120,25 +120,25 @@ function row(shape: RowShape): KpiRepRow {
 /**
  * Six reps on the original rules, three teams:
  *
- *   Alex-BHR · Mohamed Eleiwa   Momen    20 planned  6 exact  10 below  4 above          30%  behind
+ *   Alex-BHR · PD-0012   Momen    20 planned  6 exact  10 below  4 above          30%  behind
  *                               Mostafa  10 planned  0 exact   6 below  1 above  3 rest   0%  behind
  *                               Newbie   15 planned, JUST STARTED — a head, nothing else
  *                               team     30 judged   6 met    16 below  5 above  3 rest  20%
- *   Delta (1) · Nermeen Salah   Hassan   18 planned 12 exact   4 below  2 above          67%  steady
+ *   Delta (1) · B-154   Hassan   18 planned 12 exact   4 below  2 above          67%  steady
  *                               Nada     12 planned 11 exact   1 below                   92%  elite
  *                               team     30 judged  23 met     5 below  2 above          77%
- *   (no region) · Hany Saad     Floater   0 planned — nobody to judge, "No plan"
+ *   (no region) · PD-0001     Floater   0 planned — nobody to judge, "No plan"
  *
  *   board                       60 judged  29 met  21 below  7 above  3 rest  48%
  */
 function legacyRows(): KpiRepRow[] {
   return [
-    row({ name: "Hassan", region: "Delta (1)", manager: "Nermeen Salah", planned: 18, onPlan: 12, under: 4, over: 2 }),
-    row({ name: "Momen", region: "Alex-BHR", manager: "Mohamed Eleiwa", planned: 20, onPlan: 6, under: 10, over: 4 }),
-    row({ name: "Nada", region: "Delta (1)", manager: "Nermeen Salah", planned: 12, onPlan: 11, under: 1, over: 0 }),
-    row({ name: "Newbie", region: "Alex-BHR", manager: "Mohamed Eleiwa", planned: 15, onPlan: 0, under: 0, over: 0, justStarted: true }),
-    row({ name: "Mostafa", region: "Alex-BHR", manager: "Mohamed Eleiwa", planned: 10, onPlan: 0, under: 6, over: 1 }),
-    row({ name: "Floater", region: null, manager: "Hany Saad", planned: 0, onPlan: 0, under: 0, over: 0 }),
+    row({ name: "Hassan", region: "Delta (1)", manager: "Nabil Shaaban", planned: 18, onPlan: 12, under: 4, over: 2 }),
+    row({ name: "Momen", region: "Alex-BHR", manager: "Merna Elall", planned: 20, onPlan: 6, under: 10, over: 4 }),
+    row({ name: "Nada", region: "Delta (1)", manager: "Nabil Shaaban", planned: 12, onPlan: 11, under: 1, over: 0 }),
+    row({ name: "Newbie", region: "Alex-BHR", manager: "Merna Elall", planned: 15, onPlan: 0, under: 0, over: 0, justStarted: true }),
+    row({ name: "Mostafa", region: "Alex-BHR", manager: "Merna Elall", planned: 10, onPlan: 0, under: 6, over: 1 }),
+    row({ name: "Floater", region: null, manager: "Hafez Shehata", planned: 0, onPlan: 0, under: 0, over: 0 }),
   ];
 }
 
@@ -155,11 +155,11 @@ function checkTeamFrequency() {
   const teams = kpiTeamsWithFrequency(groupKpiRepsByTeam(rows), "legacy");
   assert.deepEqual(
     teams.map((entry) => kpiTeamHeading(entry.team)),
-    ["Alex-BHR · Mohamed Eleiwa", "Delta (1) · Nermeen Salah", `${KPI_TEAM_NO_REGION} · Hany Saad`],
+    ["Alex-BHR · Merna Elall", "Delta (1) · Nabil Shaaban", `${KPI_TEAM_NO_REGION} · Hafez Shehata`],
     "the same teams, in the same order, as the Coverage page — one grouping for both",
   );
 
-  const alex = byManager(teams, "Mohamed Eleiwa").frequency;
+  const alex = byManager(teams, "Merna Elall").frequency;
   assert.deepEqual(alex, {
     reps: 3,
     judgedReps: 2,
@@ -176,7 +176,7 @@ function checkTeamFrequency() {
     topBand: 0,
   }, "Newbie's 15 planned doctors stay out of the team's 30, exactly as they stay out of the tile");
 
-  const delta = byManager(teams, "Nermeen Salah").frequency;
+  const delta = byManager(teams, "Nabil Shaaban").frequency;
   assert.equal(delta.judged, 30);
   assert.equal(delta.met, 23);
   assert.equal(delta.frequencyPct, 77, "23 of 30, rounded as the tile rounds");
@@ -184,11 +184,11 @@ function checkTeamFrequency() {
   assert.equal(delta.rest, 0);
   assert.deepEqual([delta.withPlan, delta.topBand], [2, 1], "Nada alone reads 90% or more");
 
-  const hany = byManager(teams, "Hany Saad").frequency;
-  assert.equal(hany.judged, 0);
-  assert.equal(hany.frequencyPct, null, "nobody to judge is no percentage, never 0%");
-  assert.equal(hany.band, "noplan");
-  assert.equal(kpiFrequencyPctText(hany), "No plan");
+  const hafez = byManager(teams, "Hafez Shehata").frequency;
+  assert.equal(hafez.judged, 0);
+  assert.equal(hafez.frequencyPct, null, "nobody to judge is no percentage, never 0%");
+  assert.equal(hafez.band, "noplan");
+  assert.equal(kpiFrequencyPctText(hafez), "No plan");
   assert.equal(kpiFrequencyPctText(delta), "77%");
 
   // The teams add up to the tile: the board's frequency is the same arithmetic over every row.
@@ -212,7 +212,7 @@ function checkTeamFrequency() {
 
   assert.equal(kpiFrequencyHeadCount(alex), "3 reps · 1 just started");
   assert.equal(kpiFrequencyHeadCount(delta), "2 reps");
-  assert.equal(kpiFrequencyHeadCount(hany), "1 rep");
+  assert.equal(kpiFrequencyHeadCount(hafez), "1 rep");
   assert.equal(kpiFrequencyOffTarget(alex), 21, "below and above: both are deviations on the original rules");
 }
 
@@ -305,15 +305,15 @@ function checkSentenceAndTiles() {
   const teams = kpiTeamsWithFrequency(groupKpiRepsByTeam(rows), "legacy");
   assert.deepEqual(
     kpiFrequencyTeamsByGap(teams).map((entry) => entry.team.managerName),
-    ["Mohamed Eleiwa", "Nermeen Salah", "Hany Saad"],
+    ["Merna Elall", "Nabil Shaaban", "Hafez Shehata"],
     "most doctors off target first, the team with nobody judged last",
   );
   assert.equal(
     kpiFrequencyTeamsSentence(teams),
-    "Mohamed Eleiwa's team has the most doctors off target: 21 of 30. The teams run from 20% to 77%, 57 points apart.",
+    "Merna Elall's team has the most doctors off target: 21 of 30. The teams run from 20% to 77%, 57 points apart.",
   );
   assert.equal(
-    kpiFrequencyTeamsSentence(teams.filter((entry) => entry.team.managerName !== "Mohamed Eleiwa")),
+    kpiFrequencyTeamsSentence(teams.filter((entry) => entry.team.managerName !== "Merna Elall")),
     null,
     "one judged team is the board itself: the tile already says it",
   );
@@ -531,9 +531,9 @@ async function checkWorkbook() {
     scope: { basis: "company", kind: "company", label: "Whole company" },
     workingDays: 5,
     directory: [
-      directoryEntry("P-1", "Hassan", "Delta (1)", "Nermeen Salah"),
-      directoryEntry("P-2", "Momen", "Alex-BHR", "Mohamed Eleiwa"),
-      directoryEntry("P-3", "Nada", "Delta (1)", "Nermeen Salah"),
+      directoryEntry("P-1", "Hassan", "Delta (1)", "Nabil Shaaban"),
+      directoryEntry("P-2", "Momen", "Alex-BHR", "Merna Elall"),
+      directoryEntry("P-3", "Nada", "Delta (1)", "Nabil Shaaban"),
     ],
   });
   assert.equal(reps.length, 3, "the three reps are on the board");
@@ -551,7 +551,7 @@ async function checkWorkbook() {
   );
   assert.deepEqual(
     teams.rows.map((sheetRow) => `${cellText(sheetRow.getCell(1))} · ${String(teams.value(sheetRow, "Manager"))}`),
-    ["Alex-BHR · Mohamed Eleiwa", "Delta (1) · Nermeen Salah"],
+    ["Alex-BHR · Merna Elall", "Delta (1) · Nabil Shaaban"],
     "one line per region and manager, in the screen's own order",
   );
   const delta = teams.rows[1];

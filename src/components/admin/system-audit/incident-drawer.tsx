@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxFormErrorClassName, phxLabelClassName, phxSelectClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 import { useDialogA11y } from "@/components/ui/use-dialog-a11y";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import {
   familyLabel,
   incidentEmployeeName,
@@ -126,7 +127,7 @@ async function postJson(url: string, body: unknown): Promise<{ ok: true } | { ok
     if (!response.ok) return { ok: false, message: payload?.message ?? `The server answered ${response.status}.` };
     return { ok: true };
   } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : "The request did not reach the server." };
+    return { ok: false, message: saveFailureMessage(error, "The request did not reach the server.") };
   }
 }
 
@@ -559,7 +560,7 @@ export function IncidentDrawer({
         settle({ status: "ready", detail: payload.detail });
       })
       .catch((error: unknown) => {
-        settle({ status: "error", message: `Unavailable — ${error instanceof Error ? error.message : "the request failed"}` });
+        settle({ status: "error", message: `Unavailable — ${readFailureMessage(error, "the request failed")}` });
       });
     return () => controller.abort();
   }, [occurrenceId, reloadKey]);

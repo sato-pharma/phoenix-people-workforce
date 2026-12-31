@@ -45,6 +45,7 @@ import {
   parseExtraPhotoPaths,
   TIMETABLE_ADD_NO_PHOTO,
 } from "@/lib/phoenix-crm/timetable-pages-rules";
+import { buildingSignNamesCustomer, timetableNotAsked } from "@/lib/phoenix-crm/own-building-rules";
 import { signboardNameIsUsable } from "@/lib/phoenix-crm/signboard-rules";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { quotedInList } from "@/lib/supabase/search-filter";
@@ -83,10 +84,33 @@ export async function settleVenueTimetable(input: {
     const places = (data ?? []) as Row[];
     const ids = [...new Set(places.map((place) => String(place.customer_id)))];
     const names = new Map<string, string>();
+    // 🔴 THE CUSTOMER WHO IS THE BUILDING IS NEVER LOOKED FOR ON ITS TIMETABLE (owner, 25 Dec 2026): a hospital in
+    // use, seated in itself before that day, keeps its validation when a rep photographs a new board. It only
+    // KEEPS: one that is still waiting is judged as before, because a board must never be what validates it.
+    const itself = new Set<string>();
     if (ids.length > 0) {
-      const customers = await getSupabaseAdmin().from("phoenix_crm_customers").select("id, name").in("id", ids);
+      const [customers, building] = await Promise.all([
+        getSupabaseAdmin().from("phoenix_crm_customers").select("id, name, list_type, status").in("id", ids),
+        getSupabaseAdmin().from("phoenix_crm_shared_places").select("signboard_check, brick_name").eq("id", sharedPlaceId).maybeSingle(),
+      ]);
       throwIfError(customers.error);
-      for (const row of (customers.data ?? []) as Row[]) names.set(String(row.id), String(row.name ?? ""));
+      throwIfError(building.error);
+      const sign = (building.data ?? null) as Row | null;
+      for (const row of (customers.data ?? []) as Row[]) {
+        names.set(String(row.id), String(row.name ?? ""));
+        const named = buildingSignNamesCustomer({
+          customerName: String(row.name ?? ""),
+          listType: row.list_type === "AM" && row.status === "active" ? "AM" : null,
+          photoBrick: typeof sign?.brick_name === "string" ? sign.brick_name : null,
+          stored: sign?.signboard_check ?? null,
+        });
+        if (named) itself.add(String(row.id));
+      }
+      await mapWithConcurrency(
+        places.filter((place) => itself.has(String(place.customer_id))),
+        4,
+        (place) => recordPlaceSchedule(String(place.id), timetableNotAsked()),
+      );
     }
     // 🔴 THE BOARD IS READ ONCE, NOT ONCE PER DOCTOR (2026-10-16 Phoenix CRM performance audit). The
     // question put to the model names nobody — "who is on this schedule, and at what hours" — so every
@@ -95,6 +119,7 @@ export async function settleVenueTimetable(input: {
     // once per doctor, one after another, while the rep waited at the board. Nothing is read when no
     // seated doctor has a usable name, as before, and each verdict is still kept on his own row.
     const judged = places
+      .filter((place) => !itself.has(String(place.customer_id)))
       .map((place) => ({ place, name: names.get(String(place.customer_id)) ?? "" }))
       .filter(({ name }) => signboardNameIsUsable(name));
     if (judged.length > 0) {

@@ -94,6 +94,8 @@ export function MyMapCardMap({
         const map = new MapCtor(element, {
           center: { lat: points[0].lat, lng: points[0].lon },
           clickableIcons: false,
+          // The card prints the map's credit under its legend, so no round "i" button sits on the picture.
+          creditPrintedBelow: true,
           disableDefaultUI: true,
           draggableCursor: "pointer",
           gestureHandling: "none",
@@ -136,8 +138,8 @@ export function MyMapCardMap({
 
   const showMap = ready && !failed;
   return (
-    <div className="relative min-w-0" ref={holderRef}>
-      <div aria-hidden={showMap ? true : undefined} className={showMap ? "invisible" : undefined}>
+    <div className="relative flex min-w-0 grow flex-col" ref={holderRef}>
+      <div aria-hidden={showMap ? true : undefined} className={`flex grow flex-col ${showMap ? "invisible" : ""}`}>
         {children}
       </div>
       {/*

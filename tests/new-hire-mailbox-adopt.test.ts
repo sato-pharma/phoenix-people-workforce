@@ -28,19 +28,19 @@ import type { JoinerConsoleDriver } from "../src/lib/new-hire-mailbox/robot/driv
 
 function candidate(overrides: Partial<AdoptionCandidate> = {}): AdoptionCandidate {
   return {
-    address: "esraa.awad@satopharma.com",
-    displayName: "Esraa Awad",
+    address: "elawadi.abdelaty@satopharma.com",
+    displayName: "Elawadi Abdelaty",
     employeeFound: true,
     hasAppPassword: false,
     hrId: "B-900",
     isActiveEmployee: true,
     taskOpen: true,
-    workEmail: "esraa.awad@satopharma.com",
+    workEmail: "elawadi.abdelaty@satopharma.com",
     ...overrides,
   };
 }
 
-const NAMED = ["esraa.awad@satopharma.com", "jonia.wageh@satopharma.com"];
+const NAMED = ["elawadi.abdelaty@satopharma.com", "jana.wanis@satopharma.com"];
 
 /** A driver that records its calls and can be told to fail at a chosen step. */
 function spyDriver(failAt?: "resetAndCapture" | "setMailboxPassword" | "generateAppPassword"): JoinerConsoleDriver & { calls: string[] } {
@@ -113,7 +113,7 @@ function adoptDeps(candidates: AdoptionCandidate[], overrides: Partial<AdoptionD
 async function runAdoptionCases(): Promise<void> {
   const two = [
     candidate(),
-    candidate({ address: "jonia.wageh@satopharma.com", displayName: "Jonia Wageh", hrId: "B-901", workEmail: "jonia.wageh@satopharma.com" }),
+    candidate({ address: "jana.wanis@satopharma.com", displayName: "Jana Wanis", hrId: "B-901", workEmail: "jana.wanis@satopharma.com" }),
   ];
 
   // Nothing named adopts nobody, and says so rather than running an empty pass.
@@ -137,10 +137,10 @@ async function runAdoptionCases(): Promise<void> {
   assert.equal(adopted.lockedOut, 0);
   assert.equal(
     okDriver.calls.join(" > "),
-    "signIn > resetAndCapture:esraa.awad@satopharma.com > setMailboxPassword:esraa.awad@satopharma.com "
-    + "> generateAppPassword:esraa.awad@satopharma.com > close",
+    "signIn > resetAndCapture:elawadi.abdelaty@satopharma.com > setMailboxPassword:elawadi.abdelaty@satopharma.com "
+    + "> generateAppPassword:elawadi.abdelaty@satopharma.com > close",
   );
-  assert.deepEqual(okDeps.recorded, ["esraa.awad@satopharma.com"]);
+  assert.deepEqual(okDeps.recorded, ["elawadi.abdelaty@satopharma.com"]);
   assert.match(adopted.outcomes[0].handover ?? "", /change it straight away/);
 
   // 🔴 THE HEADLINE ASSERTION. A failure AFTER the reset leaves that person unable to read their
@@ -154,7 +154,7 @@ async function runAdoptionCases(): Promise<void> {
   assert.equal(lock.stoppedEarly, true, "the pass must stop rather than lock out the rest");
   assert.equal(lock.outcomes.filter((o) => o.status === "locked_out").length, 1);
   assert.equal(
-    lock.outcomes.some((o) => o.address === "jonia.wageh@satopharma.com"), false,
+    lock.outcomes.some((o) => o.address === "jana.wanis@satopharma.com"), false,
     "the second person must not be touched after the first was left locked out",
   );
   assert.deepEqual(lockDeps.recorded, [], "a locked-out run records nothing");
@@ -193,9 +193,9 @@ async function runAdoptionCases(): Promise<void> {
  * A truthy-string check would have armed a live run on `dryRun: "false"` from a hand-written request.
  */
 function runRequestParsingCases(): void {
-  const ok = parseAdoptionRequest({ addresses: ["  Esraa.Awad@SatoPharma.com "] });
+  const ok = parseAdoptionRequest({ addresses: ["  Elawadi.Abdelaty@SatoPharma.com "] });
   assert.equal(ok.ok, true);
-  assert.deepEqual(ok.ok === true ? ok.named : [], ["esraa.awad@satopharma.com"]);
+  assert.deepEqual(ok.ok === true ? ok.named : [], ["elawadi.abdelaty@satopharma.com"]);
   assert.equal(ok.ok === true ? ok.dryRun : null, true, "a request that says nothing about dryRun is a DRY RUN");
 
   // 🔴 Only the real boolean false arms a live reset.
@@ -309,7 +309,7 @@ function runGateCases(): void {
   // The happy path, so every refusal below is attributable to the one thing it changed.
   const ok = evaluateAdoption(candidate(), NAMED);
   assert.equal(ok.allowed, true);
-  assert.equal(ok.allowed === true ? ok.address : "", "esraa.awad@satopharma.com");
+  assert.equal(ok.allowed === true ? ok.address : "", "elawadi.abdelaty@satopharma.com");
 
   // 🔴 THE HEADLINE ASSERTION. Nothing outside the named list is ever touched. This is what stops a
   // reset reaching a mailbox nobody asked about — and a reset locks a working employee out.
@@ -328,7 +328,7 @@ function runGateCases(): void {
   const already = evaluateAdoption(candidate({ hasAppPassword: true }), NAMED);
   assert.equal(already.allowed, false);
   assert.equal(already.allowed === false ? already.refusal : "", "already_has_app_password");
-  assert.match(already.allowed === false ? already.detail : "", /lock Esraa Awad out for nothing/);
+  assert.match(already.allowed === false ? already.detail : "", /lock Elawadi Abdelaty out for nothing/);
 
   // The address must be THAT employee's recorded work email — resetting somebody else's mailbox
   // because their address happened to be named is the worst outcome available here.
@@ -369,13 +369,13 @@ function runGateCases(): void {
 
   // A non-company address is refused even when named.
   const outside = evaluateAdoption(
-    candidate({ address: "esraa.awad@gmail.com", workEmail: "esraa.awad@gmail.com" }),
-    ["esraa.awad@gmail.com"],
+    candidate({ address: "elawadi.abdelaty@gmail.com", workEmail: "elawadi.abdelaty@gmail.com" }),
+    ["elawadi.abdelaty@gmail.com"],
   );
   assert.equal(outside.allowed === false ? outside.refusal : "", "not_a_company_address");
 
   // Case and surrounding space in the named list do not let one through or keep one out.
-  assert.equal(evaluateAdoption(candidate(), ["  ESRAA.AWAD@SATOPHARMA.COM  "]).allowed, true);
+  assert.equal(evaluateAdoption(candidate(), ["  ELAWADI.ABDELATY@SATOPHARMA.COM  "]).allowed, true);
 
   // The order is pinned: the reset comes first, because it is what reopens the window, and the app
   // password is minted last, because it is the only step that cannot be retried later.
@@ -383,7 +383,7 @@ function runGateCases(): void {
 
   // The hand-over note says the two things the employee must be told, including that changing their
   // password afterwards does NOT break Phoenix — the fact that makes this safe to do at all.
-  const note = adoptionHandoverNote("Esraa Awad", "esraa.awad@satopharma.com");
+  const note = adoptionHandoverNote("Elawadi Abdelaty", "elawadi.abdelaty@satopharma.com");
   assert.match(note, /cannot sign in/);
   assert.match(note, /change it straight away/);
   assert.match(note, /app password survives a password change/);

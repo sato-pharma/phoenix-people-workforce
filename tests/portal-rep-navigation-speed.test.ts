@@ -101,7 +101,8 @@ export function runPortalRepNavigationSpeedTests(): void {
       "only the customer list waits for the reference mint — the mint is what can add to it",
     );
     assertBefore(form, "const wave = Promise.all([", "await ensured;", "every other read of the form starts before the mint is awaited");
-    assert.match(form, /loadLastVisits\(seat\.seatId, isTest, today, lineProductsRead\)/, "the last visits' read no longer waits for the product families");
+    // The promise itself is handed over (an argument may follow it: whose next step the rep's own form reads).
+    assert.match(form, /loadLastVisits\(seat\.seatId, isTest, today, lineProductsRead[,)]/, "the last visits' read no longer waits for the product families");
     assert.match(form, /visitRowsRead\.then\(\(rows\) =>\s*loadPeopleNames\(/, "and the names ride on the day's visits alone");
     for (const handled of ["lineProductsRead.catch(() => undefined);", "wave.catch(() => undefined);"]) {
       assert.ok(form.includes(handled), `${handled} — a read started early is handled the moment it starts`);
@@ -291,7 +292,10 @@ export function runPortalRepNavigationSpeedTests(): void {
     // The premise: the question put to the model names nobody, so one reading serves every doctor.
     const board = functionBody(check, "export async function readScheduleBoard(");
     assert.doesNotMatch(board, /customerName/, "the board's reading never depends on whose name is held against it");
-    assert.ok(board.includes("downloadVenueTimetablePhoto({"), "and it still reads a reused board through the venue door");
+    assert.ok(board.includes("readBoardPhoto(input)"), "one photograph, one read");
+    const photo = functionBody(check, "async function readBoardPhoto(");
+    assert.doesNotMatch(photo, /customerName/, "nor does the photograph's own read");
+    assert.ok(photo.includes("downloadVenueTimetablePhoto({"), "and it still reads a reused board through the venue door");
     assert.match(
       functionBody(check, "export async function readPlaceSchedule("),
       /return judgeScheduleBoard\(await readScheduleBoard\(input\), input\.customerName\);/,
@@ -408,6 +412,12 @@ export function runPortalRepNavigationSpeedTests(): void {
     );
     assertBefore(rep, "documents: startedEarly(listEmployeeDocuments(currentHrId))", "await devSafePromiseAll(", "the documents start before the sales wave");
     assertBefore(rep, "notifications: startedEarly(fetchPortalNotifications(currentHrId))", "await devSafePromiseAll(", "the notifications start before the sales wave");
+    // The rows the semester is scored on and the manager's name (25 Dec 2026): each waited for the wave and the step after it.
+    assertBefore(rep, "startedEarly(loadPublishedClosingRowsForViewer(access,", "await devSafePromiseAll(", "a manager's closing rows start with the sales wave");
+    assertBefore(rep, "startedEarly(loadRepIncentiveSalesRows(currentEmployee.hrId))", "await devSafePromiseAll(", "a rep's own months start with the sales wave");
+    assertBefore(rep, "startedEarly(resolveDirectManagerName(currentEmployee.hrId))", "await devSafePromiseAll(", "the manager's name starts with the sales wave");
+    assert.match(rep, /const repIncentive = isRep\s*\? await \(repRowsRead \?\? loadRepIncentiveSalesRows\(employee\.hrId\)\)\.catch\(/, "and the early read is the one awaited, never a second");
+    assert.match(rep, /const closingIncentive = closingRowsRead\s*\? await closingRowsRead\.catch\(/, "for a manager too");
     assert.match(rep, /\.\.\.profileReads,/, "the started reads are handed to getEmployeePortalData, not read again there");
     assert.equal(rep.match(/fetchEmployeeSalaryStructure\(/g)?.length, 1, "the salary structure is read once on the Incentive path");
 

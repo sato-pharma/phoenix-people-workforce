@@ -230,7 +230,7 @@ export function PlaceCheckFilterBar({ board }: { board: PlaceCheckBoard }) {
               id="vr-search"
               label="Search"
               onChange={(next) => set("text", next)}
-              placeholder="Customer, rep, territory, brick, area or district"
+              placeholder="Customer, rep, brick or area"
               value={filters.text}
             />
           </div>

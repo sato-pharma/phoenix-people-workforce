@@ -29,6 +29,7 @@ import { buildHouseCoverSheet, writeHouseTable, type CellValue, type TableColumn
 import { houseBodyStyle, houseCalloutStyle, houseGeneratedRow } from "@/lib/export/house-xlsx-identity";
 import { POTENTIAL_GRADES } from "@/lib/phoenix-crm/entry-rules";
 import {
+  HOURS_CLOSED_VALIDATED,
   TEMPLATE_BLANK_ROWS,
   TEMPLATE_COLUMNS,
   TEMPLATE_EXISTING_COLUMNS,
@@ -57,6 +58,13 @@ export type ListTemplateCustomer = {
   daysAndHours: string | null;
   /** True while his hours can still be written on this sheet: waiting to be validated, no place yet. */
   acceptsHours: boolean;
+  /**
+   * What a closed hours cell says when no hours are printed in it, by where the customer really stands: a
+   * customer waiting to be added or in the Archive is not "already validated". Absent, the validated wording.
+   */
+  hoursClosedNote?: string | null;
+  /** The customer's own id, printed in the hidden column the upload matches his hours by. */
+  customerId?: string | null;
 };
 
 export type ListTemplateInput = {
@@ -166,9 +174,10 @@ function writeCustomersSheet(
     + "and Phoenix resolves the address, brick, area and region from that. Every customer loaded from here "
     + "appears under To validate for them to validate on the spot. Days and hours ARE on this sheet — write "
     + "them once here and the rep only confirms them at the door. Write a 24-hour time or add AM/PM; a bare "
-    + "hour from 1 to 7 is read as the afternoon, so \"Sat 2-4\" is 2:00 PM to 4:00 PM.";
+    + "hour from 1 to 7 is read as the afternoon, so \"Sat 2-4\" is 2:00 PM to 4:00 PM. Two separate days take a "
+    + "comma, \"Sat, Tue 5-8\"; \"Sat to Thu 5-8\" is every day between them.";
   houseCalloutStyle(rule, { emphasis: true });
-  sheet.getRow(3).height = 44;
+  sheet.getRow(3).height = 56;
 
   const columns = TEMPLATE_COLUMNS.map((entry) => column(entry.label, entry.width));
   const hints: CellValue[] = TEMPLATE_COLUMNS.map((entry) => entry.hint);
@@ -260,13 +269,15 @@ function writeExistingSheet(workbook: ExcelJS.Workbook, input: ListTemplateInput
       customer.speciality,
       customer.grade,
       customer.status,
-      customer.daysAndHours ?? (customer.acceptsHours ? null : "Already validated — hours are the rep's now"),
+      customer.daysAndHours ?? (customer.acceptsHours ? null : (customer.hoursClosedNote ?? HOURS_CLOSED_VALIDATED)),
+      customer.customerId ?? null,
     ]),
     title: `Already on the list · ${input.territoryName}`,
   });
 
   // The hours cell as TEXT on every printed row, or Excel turns "5:00 PM - 8:00 PM" into a date and the
   // upload reads back a serial number instead of a clinic's evening.
+  sheet.getColumn(TEMPLATE_EXISTING_COLUMNS.findIndex((entry) => entry.key === "customerId") + 1).hidden = true;
   const hoursColumn = TEMPLATE_EXISTING_COLUMNS.findIndex((entry) => entry.key === "daysAndHours") + 1;
   for (let row = headerRow + 1; row <= headerRow + input.existing.length; row += 1) {
     sheet.getCell(row, hoursColumn).numFmt = "@";

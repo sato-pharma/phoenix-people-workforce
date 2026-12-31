@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 
+import { stripComments } from "./support/comment-strip.ts";
+
 const migrationSource = readFileSync(
   new URL("../supabase/_migrations_archive/pre-baseline-2026-07-11/20260513100643_payroll_two_part_workflow.sql", import.meta.url),
   "utf8",
@@ -474,6 +476,11 @@ export function runPayrollEngineHardeningTests() {
     replaceRouteSource,
     /warning\)\s*=>\s*warning\.code !== "employee_not_found"/,
     "Payroll replace route must not persist missing-directory HR IDs as governance warning flags.",
+  );
+  assert.doesNotMatch(
+    stripComments(payrollDashboardSource),
+    /\bAI\b|\bSparkles\b/,
+    "The payroll dashboard must not tell anybody that AI is involved, in words or by the sparkle icon (owner, 2026-08-04): its insights are Phoenix's own reading of the payroll.",
   );
   assert.match(
     payrollDashboardSource,

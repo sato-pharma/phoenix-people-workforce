@@ -5,6 +5,7 @@ import { assertPermission } from "@/lib/auth/permissions";
 import { employeeHolidayList } from "@/lib/vacation/employee-holiday-list";
 import { getConfirmedNationalHolidays } from "@/lib/vacation/national-holidays";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { currentCairoDateParts } from "@/lib/i18n/format";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,9 +21,10 @@ export async function GET(request: Request) {
     await assertPermission(access, "leave", "read");
 
     const url = new URL(request.url);
-    const now = new Date();
-    const year = numberParam(url.searchParams.get("year")) || now.getFullYear();
-    const month = numberParam(url.searchParams.get("month")) || now.getMonth() + 1;
+    // The default month is CAIRO's, never the server's own clock (UTC on production).
+    const today = currentCairoDateParts();
+    const year = numberParam(url.searchParams.get("year")) || today.year;
+    const month = numberParam(url.searchParams.get("month")) || today.month;
     const result = await getConfirmedNationalHolidays({ month, year });
     // This list is read only by the Vacation Request form's National Holidays tab — every employee
     // sees it. The confirming administrator's notes are dropped and a day off confirmed twice is one

@@ -55,6 +55,19 @@ export const EVIDENCE_ADDRESS_UNRESOLVED = "could not be resolved";
 /** What the territory line says when no brick centre is known near the pin at all. */
 export const EVIDENCE_TERRITORY_UNMATCHED = "Territory: no Phoenix brick matched this location";
 
+/**
+ * How a one-line label opens when no lookup answered and only the pin is known. One constant, because
+ * the phone writes it (`evidence-watermark.ts`), the server writes it (`formatEvidenceLocationLabel`)
+ * and the server reads it back to know an address is still owed.
+ */
+export const UNRESOLVED_LOCATION_LABEL_PREFIX = "Unresolved location at ";
+
+/** True when a stored or posted label names no place: blank, or the pin alone. */
+export function isUnresolvedLocationLabel(label: string | null | undefined): boolean {
+  const text = clean(label);
+  return text === null || text.startsWith(UNRESOLVED_LOCATION_LABEL_PREFIX);
+}
+
 /** The separator between Brick / Area / Region. Spaced so it reads as three fields, not one. */
 const FIELD_SEPARATOR = "  ·  ";
 
@@ -154,7 +167,7 @@ export function formatEvidenceLocationLabel(stamp: EvidenceLocationStamp): strin
   if (parts.length === 0) {
     // Never "Location unavailable" with nothing behind it: the pin is always known by the time a
     // stamp is built, so say where it was even when every lookup failed.
-    return `Unresolved location at ${formatCoordinatePair(stamp.latitude, stamp.longitude)}`;
+    return `${UNRESOLVED_LOCATION_LABEL_PREFIX}${formatCoordinatePair(stamp.latitude, stamp.longitude)}`;
   }
   return parts.join(" · ");
 }

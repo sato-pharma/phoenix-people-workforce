@@ -173,10 +173,13 @@ export async function getSuspectDatesForMonth(month: number, year: number): Prom
     dateTo: end,
   });
 
+  // Ended Cairo days only, in the counts as in the seeding below: today's visits so far are a part of a
+  // day, and a part-day count pulls its weekday's median down far enough to hide a real gap.
+  const todayIso = cairoTodayIso();
   const countByDate = new Map<string, number>();
   for (const row of rows) {
     const date = (row.visit_date ?? "").slice(0, 10);
-    if (!date) continue;
+    if (!date || date >= todayIso) continue;
     countByDate.set(date, (countByDate.get(date) ?? 0) + 1);
   }
 
@@ -190,11 +193,14 @@ export async function getSuspectDatesForMonth(month: number, year: number): Prom
   // live month would drag each weekday's median down, making the detector LESS
   // sensitive — and under-detection here means MORE deductions taken against
   // possibly-missing data, which is the dangerous direction.
+  //
+  // "Happened" is CAIRO's calendar and means the day has ENDED. The UTC date is still yesterday
+  // until 02:00 or 03:00 Cairo, and today itself is a day in progress: seeded at zero before its
+  // visits are saved, it drags its weekday's median down exactly as a future day would.
   const lastDay = lastDayOfMonth(year, month);
-  const todayIso = new Date().toISOString().slice(0, 10);
   for (let day = 1; day <= lastDay; day += 1) {
     const date = `${year}-${monthStr}-${String(day).padStart(2, "0")}`;
-    if (date > todayIso) break;
+    if (date >= todayIso) break;
     if (!countByDate.has(date)) countByDate.set(date, 0);
   }
 
@@ -1105,15 +1111,23 @@ export async function collectCrmCandidates(input: {
   // visits while demonstrably clocked in at the office.
   const titleByKey = new Map<string, string | null>();
   {
-    const { data } = await getSupabaseAdmin().from("employees").select("hr_id,job_title");
+    const { data, error } = await getSupabaseAdmin().from("employees").select("hr_id,job_title");
+    // A FAILED read is not an empty roster. Returning nobody here looked like a clean scan with no
+    // candidates, and a reconcile that receives it beside another scan's drafts retires live rows.
+    if (error) {
+      throw new Error(
+        `Failed to load job titles for the CRM no-activity scan: ${error.message}. ` +
+          "Without them nobody can be told from a manager, and the scan would return no candidates at all.",
+      );
+    }
     for (const row of (data ?? []) as Array<{ hr_id: string; job_title: string | null }>) {
       const key = canonicalHrIdKey(row.hr_id);
       if (key) titleByKey.set(key, row.job_title);
     }
   }
-  // Fail closed on an unreadable roster: with no titles we cannot tell a rep from a
-  // manager, and guessing in the permissive direction is what charged managers in the
-  // first place. An empty roster means no candidates, not "everyone qualifies".
+  // Fail closed on a roster that names no title for someone: with no title we cannot tell a rep
+  // from a manager, and guessing in the permissive direction is what charged managers in the
+  // first place. A person missing from the roster is not a candidate, not "everyone qualifies".
   return withAmount.filter((draft) => {
     const key = canonicalHrIdKey(draft.employeeHrId);
     return key ? logsOwnCrmVisitsTitle(titleByKey.get(key) ?? null) : false;

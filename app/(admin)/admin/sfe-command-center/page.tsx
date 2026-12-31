@@ -9,12 +9,18 @@ import { Card } from "@/components/ui/card";
 import { AppRouteLoadingState } from "@/components/ui/loading-state";
 import { resolveAccessContextFromPage, resolveViewerIdentityFromPage } from "@/lib/auth/server";
 import { getCeoCommandCenterData } from "@/lib/ceo/command-center";
+import { SFE_PORTRAIT_SRC } from "@/lib/employees/profile-images";
+import { readHomeNotices } from "@/lib/notifications/home-notices";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 export const dynamic = "force-dynamic";
 
 export default async function SfeCommandPage() {
   const access = await resolveAccessContextFromPage();
   if (access.role !== "SFE Manager") redirect("/admin");
+
+  // The two notices are asked about beside the page's own reads, so they are on it when it opens.
+  void readHomeNotices();
 
   return (
     <Suspense fallback={<AppRouteLoadingState title="Loading SFE Manager Overview" description="Preparing sales, workforce, and performance signals." />}>
@@ -41,7 +47,7 @@ async function SfeCommandContent({ access }: { access: Awaited<ReturnType<typeof
         <Card className="mx-auto max-w-2xl border-rose-100 bg-rose-50 p-6">
           <div className="flex items-center gap-3 text-rose-600"><AlertCircle className="h-6 w-6" /><h2 className="text-lg font-bold">SFE Overview Error</h2></div>
           <p className="mt-4 text-sm text-rose-700">The SFE Manager overview could not load its sales and workforce data.</p>
-          <p className="mt-3 break-all border border-rose-200 bg-white/50 p-3 font-mono text-xs text-rose-800">{result.error ?? "Unknown error occurred"}</p>
+          <p className="mt-3 [overflow-wrap:anywhere] border border-rose-200 bg-white/50 p-3 font-mono text-xs text-rose-800"><BreakableCode value={result.error ?? "Unknown error occurred"} /></p>
         </Card>
       </div>
     );
@@ -67,7 +73,7 @@ async function SfeCommandContent({ access }: { access: Awaited<ReturnType<typeof
   // Do not "unify" them — that has now been got wrong in both directions inside four days, and
   // tests/admin-landing-identity-strip.test.ts pins each surface to its own.
   //
-  // The portrait is the bundled file, not the Storage lookup. `CeoHeroIdentity` hides it on a load
+  // The portrait is the one kept for this board, not the person's own upload. `CeoHeroIdentity` hides it on a load
   // error, so the page renders whether or not it is present, and `viewer.initials` is the medallion
   // behind it. This photo carries its own dark studio background — it is NOT a "-transparent"
   // asset like the CEO's — which is why the hero masks its left and bottom edges.
@@ -75,12 +81,13 @@ async function SfeCommandContent({ access }: { access: Awaited<ReturnType<typeof
     fullName: viewer.displayName,
     roleLabel: "SFE Manager",
     hrId: access.hrId,
-    imageUrl: "/people/sfe-khaled-bedair.png",
+    imageUrl: SFE_PORTRAIT_SRC,
     initials: viewer.initials,
   };
 
   return (
     <div className="min-w-0 max-w-full overflow-x-hidden">
+      <h1 className="sr-only">SFE Command Center</h1>
       <CeoCommandCenter
         data={result.data}
         welcome={welcome}

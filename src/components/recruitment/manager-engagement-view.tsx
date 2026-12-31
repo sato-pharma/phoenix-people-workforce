@@ -224,8 +224,8 @@ function ManagerCountStrip({ row }: { row: ManagerCvEngagementRow }) {
   return (
     <dl className="mt-3 grid grid-cols-4 divide-x divide-slate-100 border border-slate-100 bg-slate-50/70">
       {cells.map(([label, value, tone]) => (
-        <div className="flex min-w-0 flex-col-reverse px-1 py-2 text-center" key={label}>
-          <dt className="mt-0.5 break-words text-phx-4xs font-black uppercase tracking-[0.08em] text-slate-400">{label}</dt>
+        <div className="flex min-w-0 flex-col-reverse px-0.5 py-2 text-center sm:px-1" key={label}>
+          <dt className="mt-0.5 break-words text-phx-2xs font-black uppercase text-slate-500 sm:tracking-[0.06em]">{label}</dt>
           <dd className={`text-base font-black tabular-nums ${tone}`}>{value}</dd>
         </div>
       ))}
@@ -382,7 +382,7 @@ export function ManagerEngagementView({ report }: { report: ManagerCvEngagementR
               className={cn(phxFieldClassName, "pl-9")}
               id="manager-engagement-search"
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Filter by manager, area or line…"
+              placeholder="Filter by manager, area or line"
               type="text"
               value={query}
             />
@@ -420,22 +420,22 @@ export function ManagerEngagementView({ report }: { report: ManagerCvEngagementR
             <div className="hidden md:block">
               <table className="hidden w-full table-fixed text-sm md:table" data-portal-desktop-table>
                 <colgroup>
-                  <col className="w-[30%]" />
-                  <col className="w-[24%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[10%]" />
-                  <col className="w-[5%]" />
+                  <col className="w-[22.5%]" />
+                  <col className="w-[18.5%]" />
+                  <col className="w-[13.5%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[14.5%]" />
+                  <col className="w-[7%]" />
                 </colgroup>
                 <thead>
                   <tr className="border-b border-slate-200 text-left text-phx-2xs uppercase tracking-[0.12em]">
                     <th className="px-4 py-3 font-black">Manager</th>
                     <th className="px-4 py-3 font-black">Area / Line</th>
-                    <th className="px-4 py-3 text-right font-black">Received</th>
-                    <th className="px-4 py-3 text-right font-black">Opened</th>
-                    <th className="px-4 py-3 text-right font-black">Not opened</th>
-                    <th className="px-4 py-3 text-right font-black">Answered</th>
+                    <th className="px-2 py-3 text-right font-black">Received</th>
+                    <th className="px-2 py-3 text-right font-black">Opened</th>
+                    <th className="px-2 py-3 text-right font-black">Not opened</th>
+                    <th className="px-2 py-3 text-right font-black">Answered</th>
                     <th className="px-4 py-3" aria-label="Expand" />
                   </tr>
                 </thead>

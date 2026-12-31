@@ -20,9 +20,9 @@ import {
  *   "KAFR EL SHEIKH 2 IN CNS LINE SHOULD BE COUNTED TO SAAD TOTAL UNDER NO REP EXACTLY AS DINA IN
  *    ANTI INFECTIVE"
  *
- * with July 2026 chosen as the start, like Dina's. Kafr El-Sheikh is ONE city with two areas in the
+ * with July 2026 chosen as the start, like B-12's. Kafr El-Sheikh is ONE city with two areas in the
  * split map, so every wholesaler there divides 50/50 between Kafr El-Sheikh 1 (D16) and Kafr
- * El-Sheikh 2 (D17). On CNS D16 is in Saad Mohamed Saad Salama's Alex-BHR district
+ * El-Sheikh 2 (D17). On CNS D16 is in B-119's Alex-BHR district
  * (SEAT-CNS-DM-AB) with its own rep seat (SEAT-CNS-REP-D16); D17 sat in the line's Others bucket, so
  * half his own city's wholesaler money reached no manager.
  *
@@ -57,7 +57,7 @@ const PRE_MOVE_FROM = "2026-01-01";
  * 2026-11-17 and not invented. Only Kafr El-Sheikh 2 carries a dated pair.
  */
 const ORGANOGRAM: ReadonlyArray<readonly [area: string, region: string]> = [
-  // Alex-BHR is Saad's: Alexandria 1-5 and Kafr El-Sheikh 1 — six, seven from July.
+  // Alex-BHR is B-119's: Alexandria 1-5 and Kafr El-Sheikh 1 — six, seven from July.
   ["AB1", "AB"], ["AB2", "AB"], ["AB3", "AB"], ["AB4", "AB"], ["AB5", "AB"],
   [REPS_AREA, "AB"],
   ["CA1", "CA"], ["CA2", "CA"], ["CA3", "CA"], ["CA4", "CA"], ["CA6", "CA"],

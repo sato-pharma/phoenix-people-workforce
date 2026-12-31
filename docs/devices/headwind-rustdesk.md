@@ -2191,8 +2191,8 @@ per device, so each line has its own copy of "Rep tablets" (id 3) with that line
 | Id | Configuration | Line app | Tablets |
 |---|---|---|---|
 | 3 | Rep tablets | — (the base the copies came from) | none after the move |
-| 4 | Rep tablets — Anti Infective | Sato Anti-Infective (`com.satopharma.antiinfective`) 1.0.18 | PHX-TAB-0008 (Ahmed Abd-Elnaim), PHX-TAB-0009 (Mohamed Hamed) |
-| 5 | Rep tablets — Pedia | Pedia Line (`com.satopharma.pedia`) 1.3.4 | PHX-TAB-0007 (Gannatullah Amer) |
+| 4 | Rep tablets — Anti Infective | Sato Anti-Infective (`com.satopharma.antiinfective`) 1.0.18 | PHX-TAB-0008 (AI-0026), PHX-TAB-0009 (AI-0016) |
+| 5 | Rep tablets — Pedia | Pedia Line (`com.satopharma.pedia`) 1.3.4 | PHX-TAB-0007 (PD-0008) |
 
 The copies were made with `PUT /rest/private/configurations/copy` (`{ id: 3, name, description }`;
 upstream `ConfigurationResource.copyConfiguration` carries every setting via `Configuration.newCopy()`

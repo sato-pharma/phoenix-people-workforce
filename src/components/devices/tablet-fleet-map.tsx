@@ -26,10 +26,12 @@ import {
   type GoogleMarkerHandle,
   type GooglePolylineHandle,
 } from "@/lib/google-maps/browser";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { loadOpenMap } from "@/lib/maps/open-map";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 const FRAME = "border border-slate-200 bg-white px-4 py-3";
-const MICRO_LABEL = "text-[9px] font-black uppercase tracking-[0.14em] text-slate-500";
+const MICRO_LABEL = "text-[10px] font-black uppercase tracking-[0.14em] text-slate-500";
 
 /**
  * A trail stop's tooltip carries its Cairo time; a fleet marker's carries the holder AND when the
@@ -79,7 +81,7 @@ export function TabletFleetMap({
         setReady(true);
       })
       .catch((cause) => {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : "The map could not be loaded.");
+        if (!cancelled) setError(readFailureMessage(cause, "The map could not be loaded."));
       });
     return () => {
       cancelled = true;
@@ -155,7 +157,7 @@ export function TabletFleetMap({
         }
         setError(null);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The map could not draw the tablets.");
+        setError(readFailureMessage(cause, "The map could not draw the tablets."));
       }
     };
 
@@ -176,7 +178,7 @@ export function TabletFleetMap({
       ) : (
         <div className="mt-2 space-y-2">
           <div className="h-[320px] border border-slate-100 bg-slate-50 sm:h-[400px]" ref={mapRef} />
-          {!ready && !error ? <p className="text-[11px] font-semibold text-slate-500">Loading the map&hellip;</p> : null}
+          {!ready && !error ? <LoadingLine className="text-[11px] font-semibold text-slate-500">Loading the map…</LoadingLine> : null}
           {error ? <p className="break-words text-[11px] font-bold text-amber-700">{error}</p> : null}
         </div>
       )}

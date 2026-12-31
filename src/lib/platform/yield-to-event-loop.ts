@@ -18,3 +18,49 @@
 export function yieldToEventLoop(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve));
 }
+
+/** How long a paced stretch of work may hold the thread before it lets everyone else be answered. */
+export const PACE_MS = 25;
+
+export type Pacer = {
+  /** True once this stretch has held the thread for its share. Cheap enough to ask on every row. */
+  due: () => boolean;
+  /** Let the event loop run, then start a new stretch. */
+  rest: () => Promise<void>;
+};
+
+/**
+ * For work that is one long loop rather than a few heavy steps: ask `due()` as it goes and `await rest()` when
+ * it says so. Timed, never counted: a row of forty styled cells and a row of two are not the same work.
+ */
+export function createPacer(holdMs: number = PACE_MS): Pacer {
+  let since = performance.now();
+  return {
+    due: () => performance.now() - since >= holdMs,
+    rest: async () => {
+      await yieldToEventLoop();
+      since = performance.now();
+    },
+  };
+}
+
+/**
+ * One rule, two ways to run it. A rule written as a generator yields where it could be paused; it decides nothing
+ * about pausing, so the test, a small caller and the page server all run the same lines.
+ */
+export function runSteps<T>(work: Generator<void, T>): T {
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
+}
+
+/** The same work, letting everyone else be answered whenever it has held the thread for its share. */
+export async function runStepsPaced<T>(work: Generator<void, T>, holdMs: number = PACE_MS): Promise<T> {
+  const pace = createPacer(holdMs);
+  let step = work.next();
+  while (!step.done) {
+    if (pace.due()) await pace.rest();
+    step = work.next();
+  }
+  return step.value;
+}

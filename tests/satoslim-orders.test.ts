@@ -33,7 +33,7 @@ import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in
 /**
  * SATOSLIM ONLINE ORDERS (owner, 6 Dec 2026): the agency's Easy Orders store copied into Phoenix every two minutes,
  * a dashboard for the CEO, the Finance Manager and the Marketing Manager, the agency's returns sheet, and a
- * 08:30 email to the CEO copied to the Finance and Admin Manager, the Marketing Manager, Ahmed Amin and the HR Manager.
+ * 08:30 email to the CEO copied to the Finance and Admin Manager, the Marketing Manager, OF-0001 and the HR Manager.
  *
  * What this pins, because each fails quietly:
  *   - the buyer's phone is read in every way Egyptians type it, or the WhatsApp confirmation never goes;
@@ -169,10 +169,10 @@ export async function runSatoslimOrdersTests() {
   for (const role of ["Medical Rep", "District Manager", "HR Operations", "Manager"] as const) {
     assert.equal(canViewSatoslimDashboard(role), false, `${role} must not see the confidential Satoslim figures`);
   }
-  // Owner, 7 Dec 2026: Ahmed Amin (OF-0001, the Admin Assistant) holds the plain Employee role — added by HR id,
+  // Owner, 7 Dec 2026: OF-0001 (the Admin Assistant) holds the plain Employee role — added by HR id,
   // never by widening the Employee role.
   assert.deepEqual([...SATOSLIM_DASHBOARD_HR_IDS], ["OF-0001"]);
-  assert.equal(canViewSatoslimDashboard("Employee", "OF-0001"), true, "Ahmed Amin sees the Satoslim dashboard");
+  assert.equal(canViewSatoslimDashboard("Employee", "OF-0001"), true, "Abdelnaser Aqladios sees the Satoslim dashboard");
   assert.equal(canViewSatoslimDashboard("Employee", " of-0001 "), true, "the HR id is matched without case or spaces");
   assert.equal(canViewSatoslimDashboard("Employee", "OF-0002"), false, "another Employee does not");
   assert.equal(canViewSatoslimDashboard("Employee", null), false);
@@ -182,10 +182,10 @@ export async function runSatoslimOrdersTests() {
   // 🔒 Meta account health is the Super Admin's alone (owner, 8 Dec 2026): never the dashboard's other seats.
   assert.equal(canSeeSatoslimMetaHealth("Super Admin"), true);
   for (const role of ["CEO", "Finance Manager", "Marketing Manager", "Employee"] as const) assert.equal(canSeeSatoslimMetaHealth(role), false, `${role} does not see Meta account health`);
-  // 🔒 The WhatsApp chats page (owner, 8 Dec 2026): the Super Admin and Ahmed Amin, by HR id; nobody else.
+  // 🔒 The WhatsApp chats page (owner, 8 Dec 2026): the Super Admin and OF-0001, by HR id; nobody else.
   assert.deepEqual([...SATOSLIM_CHATS_HR_IDS], ["OF-0001"]);
   assert.equal(canViewSatoslimChats("Super Admin"), true);
-  assert.equal(canViewSatoslimChats("Employee", "OF-0001"), true, "Ahmed Amin reads the chats");
+  assert.equal(canViewSatoslimChats("Employee", "OF-0001"), true, "Abdelnaser Aqladios reads the chats");
   assert.equal(canViewSatoslimChats("Employee", " of-0001 "), true, "matched without case or spaces");
   for (const role of ["CEO", "Finance Manager", "Marketing Manager", "Employee", "HR Operations"] as const) assert.equal(canViewSatoslimChats(role), false, `${role} does not read the buyers' chats`);
   assert.equal(canViewSatoslimChats("Employee", "OF-0002"), false, "another Employee does not");
@@ -274,7 +274,7 @@ export async function runSatoslimOrdersTests() {
   // ── The email goes to the three people he named, read live, once a day ─────────────────────
   const sender = readFileSync("src/lib/satoslim-orders/daily-report.ts", "utf8");
   assert.match(sender, /SATOSLIM_DAILY_REPORT_TO_HR_IDS = \["AA"\]/, "To: the CEO");
-  assert.ok(sender.includes('SATOSLIM_DAILY_REPORT_CC_HR_IDS = ["B-185", "A-9", "OF-0001", "B-10"]'), "CC: the Finance and Admin Manager, the Marketing Manager, Ahmed Amin and the HR Manager (10 Dec 2026)");
+  assert.ok(sender.includes('SATOSLIM_DAILY_REPORT_CC_HR_IDS = ["B-185", "A-9", "OF-0001", "B-10"]'), "CC: the Finance and Admin Manager, the Marketing Manager, Abdelnaser Aqladios and the HR Manager (10 Dec 2026)");
   assert.ok(readFileSync("src/lib/observability/job-schedule.ts", "utf8").includes('{ slug: "phoenix-satoslim-daily-report", kind: "cron", schedule: "30 8 * * *"'), "the email is due at 08:30 Cairo");
   assert.ok(readFileSync("scripts/cronjob-sync.mjs", "utf8").includes("schedule: { hours: [8], minutes: [30], mdays: [-1], months: [-1], wdays: [-1] }"), "cron-job.org fires it at 08:30");
   assert.match(sender, /replaceRecipients: true/, "no routing rule may widen the audience of a confidential figure");
@@ -298,7 +298,7 @@ export async function runSatoslimOrdersTests() {
 
   const exported = buildSatoslimReturnsExport(
     [
-      { orderNumber: 25402, returnedOn: "2026-12-06", reason: "Wrong address", orderedOn: "2026-12-03", governorate: "Giza", status: "Delivered", units: 2, productsValue: 495, uploadedBy: "Ahmed Amin", uploadedAt: "2026-12-06T08:00:00Z", sourceFile: "returns.xlsx" },
+      { orderNumber: 25402, returnedOn: "2026-12-06", reason: "Wrong address", orderedOn: "2026-12-03", governorate: "Giza", status: "Delivered", units: 2, productsValue: 495, uploadedBy: "Abdelnaser Aqladios", uploadedAt: "2026-12-06T08:00:00Z", sourceFile: "returns.xlsx" },
       { orderNumber: 9, returnedOn: "2026-12-05", reason: null, orderedOn: null, governorate: null, status: null, units: null, productsValue: null, uploadedBy: null, uploadedAt: null, sourceFile: null },
     ],
     { from: "2026-12-01", to: "2026-12-07" },
@@ -375,7 +375,7 @@ export async function runSatoslimOrdersTests() {
   const route = readFileSync("app/api/admin/satoslim/orders/export/route.ts", "utf8");
   assert.match(route, /entityType: "satoslim_orders_export"/, "every orders export is audited");
 
-  // Every door asks the same helper WITH the HR id, so Ahmed Amin is let in everywhere or nowhere.
+  // Every door asks the same helper WITH the HR id, so OF-0001 is let in everywhere or nowhere.
   for (const file of [
     "app/(admin)/admin/satoslim/page.tsx",
     "app/employee-portals/satoslim/page.tsx",

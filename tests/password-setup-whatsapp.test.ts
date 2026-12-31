@@ -81,7 +81,7 @@ export function runPasswordSetupWhatsAppTests() {
   const reset = composePasswordSetupWhatsAppMessage({
     expiresAt: "2026-10-31T17:45:00.000Z",
     loginId: "B-10",
-    name: "Omar Gawish",
+    name: "Omayma Gaweesh",
     purpose: "reset",
     setupUrl,
   });

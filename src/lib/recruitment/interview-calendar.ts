@@ -122,6 +122,8 @@ import {
   weekInstantRange,
   weekStartFor,
 } from "@/lib/recruitment/interview-calendar-week";
+import { interviewFeedbackProblem } from "@/lib/recruitment/interview-feedback";
+import { loadInterviewFeedbackRows, type FeedbackLogRow } from "@/lib/recruitment/interview-feedback-log";
 import { INTERVIEW_OUTCOME_WINDOW_DAYS } from "@/lib/recruitment/interview-outcome-window";
 import { isMrInterviewRound, MR_LOCATION_LIMIT, type MrInterviewRound } from "@/lib/recruitment/mr-hiring/vocabulary";
 import { canOpenWhatsAppApplications } from "@/lib/recruitment/whatsapp-application-access";
@@ -200,7 +202,7 @@ export function assertSignedInToChangeCalendar(access: AccessContext): void {
  * District Manager or above. That, and only that, gives the `interviewer` role: a Medical Rep chosen
  * before the rule existed holds nothing, and neither does anyone chosen for no interview.
  */
-async function isChosenInterviewer(access: AccessContext): Promise<boolean> {
+async function isChosenInterviewer(access: AccessContext, self: Promise<InterviewCalendarPerson | null>): Promise<boolean> {
   if (!access.hrId) return false;
   const { data, error } = await recruitmentDb()
     .from(BOOKINGS)
@@ -209,8 +211,7 @@ async function isChosenInterviewer(access: AccessContext): Promise<boolean> {
     .limit(1);
   if (error) throw error;
   if (!data || data.length === 0) return false;
-  const person = (await loadPeople([access.hrId])).get(canonicalHrIdKey(access.hrId) ?? "");
-  return isDistrictManagerOrAbove({ jobTitle: person?.jobTitle ?? null, role: access.role });
+  return isDistrictManagerOrAbove({ jobTitle: (await self)?.jobTitle ?? null, role: access.role });
 }
 
 /**
@@ -248,17 +249,28 @@ export async function resolveInterviewCalendarRole(access: AccessContext): Promi
   const isOwner = isInterviewCalendarOwner(access);
   if (isOwner) return "owner";
   if (!access.hrId) return null;
-  const shared = resolveCalendarRole({ isOwner, shareLevel: shareLevelFor(await loadShareRows(), access.hrId) });
+  const hrId = access.hrId;
+  const wholeCalendar = seesWholeInterviewCalendar(access);
+  // The three reads start together (26 Dec 2026, "speed up portal home"): the sidebar waits for this answer, and
+  // they used to run one after another. What is decided, and in which order, is unchanged. A read that turns out
+  // not to be needed may fail unheard; one that is needed still throws where it is awaited.
+  const shareRows = loadShareRows();
+  const self = wholeCalendar
+    ? Promise.resolve(null)
+    : loadPeople([hrId]).then((people) => people.get(canonicalHrIdKey(hrId) ?? "") ?? null);
+  const chosen = wholeCalendar ? Promise.resolve(false) : isChosenInterviewer(access, self);
+  self.catch(() => undefined);
+  chosen.catch(() => undefined);
+  const shared = resolveCalendarRole({ isOwner, shareLevel: shareLevelFor(await shareRows, hrId) });
   if (shared) return shared;
   // The CEO reads the WHOLE calendar (owner, 2026-09-26) — as a Viewer, above the own-only tier, so
   // mayReadBooking serves him every interview, not only the ones he was chosen for. A share he holds
   // (checked just above) still wins if it is higher; his seat still lets him request an interview.
-  if (seesWholeInterviewCalendar(access)) return "viewer";
-  if (await isChosenInterviewer(access)) return "interviewer";
+  if (wholeCalendar) return "viewer";
+  if (await chosen) return "interviewer";
   // A District Manager or above, or HR, holds the calendar as a requester by their seat — so it shows
   // in their sidebar and they can ask for an interview even before any booking names them.
-  const person = (await loadPeople([access.hrId])).get(canonicalHrIdKey(access.hrId) ?? "") ?? null;
-  return isInterviewRequesterSeat(access, person) ? "requester" : null;
+  return isInterviewRequesterSeat(access, await self) ? "requester" : null;
 }
 
 /**
@@ -649,7 +661,7 @@ type SessionRow = {
 };
 
 type CommentRow = { id: string; booking_id: string; author_hr_id: string; body: string; created_at: string };
-type CandidateRow = { id: string; full_name: string | null; applied_for_job_title: string | null };
+type CandidateRow = { id: string; full_name: string | null; applied_for_job_title: string | null; status?: string | null };
 
 const BOOKING_COLUMNS =
   "id,candidate_id,session_id,starts_at,duration_minutes,platform,zoom_status,zoom_meeting_id,zoom_join_url,zoom_error,notes,external_name,external_phone,external_email,external_cv_file_id,external_cv_file_name,external_cv_mime_type,interviewer_hr_id,panelist_hr_ids,shared_with_hr_ids,interview_area,interview_line,interview_job_title,interview_round,location,interviewer_confirmation,interviewer_confirmation_at,interviewer_confirmation_by_hr_id,decline_reason,outcome,outcome_set_by_hr_id,outcome_set_at,request_id,requested_by_hr_id,created_by_hr_id,updated_by_hr_id,created_at,updated_at";
@@ -664,7 +676,7 @@ async function loadCandidates(ids: readonly string[]): Promise<Map<string, Candi
   for (let index = 0; index < unique.length; index += 50) {
     const { data, error } = await recruitmentDb()
       .from("ats_candidates")
-      .select("id,full_name,applied_for_job_title")
+      .select("id,full_name,applied_for_job_title,status")
       .in("id", unique.slice(index, index + 50));
     if (error) throw error;
     for (const row of (data ?? []) as CandidateRow[]) byId.set(String(row.id), row);
@@ -982,6 +994,27 @@ function mapSession(row: SessionRow, people: Map<string, InterviewCalendarPerson
   };
 }
 
+/**
+ * Who sends interview feedback: a signed-in owner of the calendar, which is the Super Admin, HR
+ * Operations and Talent Acquisition. Never an Editor it was shared with, never a link.
+ */
+export function maySendInterviewFeedback(caller: Pick<InterviewCalendarCaller, "access" | "own">): boolean {
+  return caller.own === "owner" && isSignedInCaller(caller.access);
+}
+
+/**
+ * The feedback history of these interviews. A failed read never takes the week down: the button stays,
+ * without its "sent" mark, and the window it opens reads the history again before anything can go.
+ */
+async function readFeedbackHistory(rows: readonly BookingRow[]): Promise<Map<string, FeedbackLogRow[]>> {
+  try {
+    return await loadInterviewFeedbackRows(rows);
+  } catch (error) {
+    logError("Interview feedback history could not be read", { error, labels: { event: "interview_feedback_history_failed" } });
+    return new Map(rows.map((row) => [row.id, []]));
+  }
+}
+
 async function hydrate(rows: readonly BookingRow[], caller: InterviewCalendarCaller, now: Date = new Date()): Promise<InterviewBooking[]> {
   if (rows.length === 0) return [];
   const [candidates, comments, sessions, scorecards, changes] = await Promise.all([
@@ -1048,9 +1081,24 @@ async function hydrate(rows: readonly BookingRow[], caller: InterviewCalendarCal
     commentsByBooking.set(comment.booking_id, list);
   }
 
+  // Feedback for a rejected candidate: offered only to those who may send it, and only where there is one
+  // to give. The history is read for those interviews alone, so a week with none costs nothing.
+  const feedbackRows = rows.filter(
+    (row) =>
+      maySendInterviewFeedback(caller) &&
+      interviewFeedbackProblem({
+        candidateStatus: normalizeCandidateStatus(row.candidate_id ? candidates.get(String(row.candidate_id))?.status ?? null : null),
+        ended: now.getTime() >= endsAt(row.starts_at, row.duration_minutes),
+        external: !row.candidate_id,
+        outcome: readInterviewOutcome(row.outcome),
+      }) === null,
+  );
+  const feedbackByBooking = feedbackRows.length > 0 ? await readFeedbackHistory(feedbackRows) : new Map<string, FeedbackLogRow[]>();
+
   return rows.map((row) => {
     const at = new Date(row.starts_at);
     const dateKey = cairoDateKey(at);
+    const lastFeedback = feedbackByBooking.get(row.id)?.find((entry) => entry.status !== "failed") ?? null;
     const candidate = row.candidate_id ? candidates.get(String(row.candidate_id)) : undefined;
     const session = row.session_id ? sessions.get(String(row.session_id)) : undefined;
     // A slot in a session is held on the session's one meeting, in the session's place.
@@ -1081,6 +1129,9 @@ async function hydrate(rows: readonly BookingRow[], caller: InterviewCalendarCal
       externalCvMimeType: external && row.external_cv_file_id ? row.external_cv_mime_type ?? null : null,
       externalHasCv: external && Boolean(row.external_cv_file_id),
       externalPhone: reveal ? row.external_phone : null,
+      feedback: feedbackByBooking.has(row.id)
+        ? { last: lastFeedback ? { at: lastFeedback.created_at, channel: lastFeedback.channel === "email" ? "email" : "whatsapp" } : null }
+        : null,
       hasMeeting: platform === "zoom" && Boolean(meeting.zoom_meeting_id),
       id: row.id,
       interviewerHrId: hrIdForStorage(row.interviewer_hr_id) ?? null,
@@ -1981,8 +2032,18 @@ function slotIsFree(session: SessionRow, startMinutes: number, taken: readonly B
   if (!starts.includes(startMinutes)) throw new Error("Choose one of the session's slots.");
   const instant = cairoLocalToUtc(cairoDateKey(at), startMinutes).getTime();
   if (taken.some((row) => row.id !== ignoreBookingId && new Date(row.starts_at).getTime() === instant)) {
-    throw new Error("That slot is already taken — choose another.");
+    throw new Error(SLOT_TAKEN);
   }
+}
+
+const SLOT_TAKEN = "That slot is already taken — choose another.";
+
+/**
+ * Two bookings made in the same moment both read the slot as free. The database holds one booking to a
+ * session's slot (`ats_interview_bookings_session_slot_key`) and refuses the second, which is told the same.
+ */
+function isSlotTaken(error: unknown): boolean {
+  return (error as { code?: string } | null)?.code === "23505";
 }
 
 /**
@@ -2206,6 +2267,7 @@ export async function createInterviewBooking(
     // The meeting was made for a booking that did not save. Take it back rather than leave a stray
     // meeting on the host's Zoom calendar that nothing in Phoenix points at.
     await dropMeeting(zoomConfig, zoom.zoom_meeting_id);
+    if (isSlotTaken(error)) throw new Error(SLOT_TAKEN);
     throw error;
   }
   const bookedRow = data as BookingRow;
@@ -2318,6 +2380,9 @@ export async function updateInterviewBooking(
   if (patch.interviewRound !== undefined) orgColumns.interview_round = nextRound;
   if (patch.location !== undefined) orgColumns.location = interviewLocationLabel(patch.location);
   let update: Record<string, unknown>;
+  // The meeting of its own an interview gives up for a session's slot, dropped only once the slot is saved: the
+  // database can still refuse the slot, and the interview would be left pointing at a meeting that is gone.
+  let givenUpMeeting: string | null = null;
 
   // The change-history line for this edit, recorded after whichever save path runs. Interviewer set
   // wins over reschedule wins over a plain detail edit — the most notable single change.
@@ -2359,10 +2424,7 @@ export async function updateInterviewBooking(
     requireCalendarAccess(caller, "book", weekStartFor(dateKey));
     const startMinutes = patch.startMinutes === undefined ? cairoMinutesOfDay(at) : Number(patch.startMinutes);
     slotIsFree(session, startMinutes, await sessionBookingRows(session.id), row.id);
-    if (row.zoom_meeting_id) {
-      await dropMeeting(zoomConfig, row.zoom_meeting_id);
-      await unhookPolls({ bookingId: row.id });
-    }
+    givenUpMeeting = row.zoom_meeting_id;
     update = {
       duration_minutes: Number(session.slot_minutes),
       notes,
@@ -2439,6 +2501,10 @@ export async function updateInterviewBooking(
   }
 
   const saved = await saveBooking(row.id, { ...update, ...missedOutcomeReset(row, update.starts_at), ...interviewerColumn, ...panelistColumn, ...orgColumns, ...externalColumns, updated_by_hr_id: actor });
+  if (givenUpMeeting) {
+    await dropMeeting(zoomConfig, givenUpMeeting);
+    await unhookPolls({ bookingId: row.id });
+  }
   await logEdit(saved);
   const [booking] = await hydrate([saved], caller);
   return booking;
@@ -2467,7 +2533,7 @@ async function saveBooking(id: string, update: Record<string, unknown>): Promise
     .eq("id", id)
     .select(BOOKING_COLUMNS)
     .single();
-  if (error) throw error;
+  if (error) throw isSlotTaken(error) ? new Error(SLOT_TAKEN) : error;
   return data as BookingRow;
 }
 
@@ -2734,8 +2800,9 @@ export async function updateInterviewSession(
     .select(SESSION_COLUMNS)
     .single();
   if (error) throw error;
-  // Its slots follow it, in the same place in it.
-  for (const booking of booked) {
+  // Its slots follow it, in the same place in it. Moved later, the last slot goes first (earlier, the first):
+  // each lands on a time nobody holds, because one session's slot holds one booking in the database too.
+  for (const booking of shift > 0 ? [...booked].reverse() : booked) {
     const { error: slotError } = await recruitmentDb()
       .from(BOOKINGS)
       .update({
@@ -3050,7 +3117,7 @@ export async function unshareInterviewCalendar(caller: InterviewCalendarCaller, 
 
 // ── Sharing one interviewer's interviews with one manager ───────────────────────────────────────
 //
-// The owner, 2026-10-26: "choose Ali Muhammad Ali and choose Zahra, the PDA Cairo district manager,
+// The owner, 2026-10-26: "choose Ali CN-0015 and choose Zahra, the PDA Cairo district manager,
 // and share. Only the interviews related to them appear." A national manager interviews for several
 // regions in one week; each district manager is shown only the ones for their own region — never the
 // whole calendar, which is what a calendar share gives. The manager's hr id is written onto each chosen
@@ -3241,6 +3308,8 @@ export async function saveInterviewManagerShare(
   caller: InterviewCalendarCaller,
   input: { interviewerHrId?: unknown; managerHrId?: unknown; bookingIds?: unknown },
   now: Date = new Date(),
+  /** The interviews this viewer may see, of those given (the route's fence): the others are left exactly as they are. */
+  options: { mayTouch?: (bookingIds: string[]) => Promise<string[]> } = {},
 ): Promise<InterviewManagerSharePlan> {
   requireCalendarAccess(caller, "share", null);
   if (!Array.isArray(input.bookingIds)) throw new Error("Tick the interviews to share.");
@@ -3250,8 +3319,11 @@ export async function saveInterviewManagerShare(
   const managerStored = hrIdForStorage(manager.hrId) ?? manager.hrId;
   const actor = hrIdForStorage(caller.access.hrId);
   const rows = await upcomingInterviewsOf(interviewer.hrId, now);
+  // An interview hidden from this viewer was never on their list: it is neither shared nor un-shared by them.
+  const touchable = options.mayTouch ? new Set(await options.mayTouch(rows.map((row) => row.id))) : null;
   const added: BookingRow[] = [];
   for (const row of rows) {
+    if (touchable && !touchable.has(row.id)) continue;
     const current = row.shared_with_hr_ids ?? [];
     const has = isOnPanel(managerKey, current);
     const want = wanted.has(row.id);

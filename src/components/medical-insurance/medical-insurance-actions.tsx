@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { phxFieldClassName, phxFieldGridTwoClassName, phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-detail";
 import { formatLeftDay } from "@/lib/employees/left-flag";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { MEDICAL_INSURANCE_CATEGORIES, type MedicalInsuranceCategory } from "@/lib/medical-insurance/cost";
 import { defaultDeletionDay, deletionDayProblem, earliestDeletionDay } from "@/lib/medical-insurance/deletion-day";
 import { additionCategory, type MedicalInsuranceAction, type MedicalInsuranceActionKind } from "@/lib/medical-insurance/eligibility";
@@ -18,7 +19,8 @@ import { cn } from "@/lib/utils";
 
 import { cellClassName, downloadPosted, headerClassName, postJsonAnswer, SaveError, sendJson, textLinkClassName, useSave } from "./medical-insurance-parts";
 
-type Props = { canCreate: boolean; canEdit: boolean; canExport: boolean; view: MedicalInsuranceView };
+/** `canSend` is the money seat: the two Send buttons email Libano-Suisse under the owner's name, so only he sees them. */
+type Props = { canCreate: boolean; canEdit: boolean; canExport: boolean; canSend: boolean; view: MedicalInsuranceView };
 
 const KIND_WORDS: Record<MedicalInsuranceActionKind, string> = { add: "Add", remove: "Remove", review: "Check" };
 const KIND_TONE: Record<MedicalInsuranceActionKind, string> = { add: "text-phx-ok", remove: "text-phx-warn", review: "text-phx-ink-soft" };
@@ -57,7 +59,7 @@ function missingOf(action: MedicalInsuranceAction): string[] {
   return action.kind === "add" ? action.missing ?? [] : [];
 }
 
-export function MedicalInsuranceActionsTab({ canCreate, canEdit, canExport, view }: Props) {
+export function MedicalInsuranceActionsTab({ canCreate, canEdit, canExport, canSend, view }: Props) {
   const router = useRouter();
   const [filter, setFilter] = React.useState<MedicalInsuranceActionKind | "all">("all");
   const [openKey, setOpenKey] = React.useState<string | null>(null);
@@ -133,7 +135,7 @@ export function MedicalInsuranceActionsTab({ canCreate, canEdit, canExport, view
         `Libano-Suisse-members-${kind}.xlsx`,
       );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The file could not be built. Try again.");
+      setError(readFailureMessage(caught, "The file could not be built. Try again."));
     } finally {
       setBusy(null);
     }
@@ -160,7 +162,7 @@ export function MedicalInsuranceActionsTab({ canCreate, canEdit, canExport, view
         router.refresh();
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The email could not be sent. Try again.");
+      setError(saveFailureMessage(caught, "The email could not be sent. Try again."));
     } finally {
       setSending(false);
     }
@@ -302,7 +304,7 @@ export function MedicalInsuranceActionsTab({ canCreate, canEdit, canExport, view
               note="Each person goes with the deletion date beside them, as far back as Libano-Suisse accepts unless you change it. An employee's spouse and children on the policy are listed with them, on the same date, one row each."
               onClear={() => clearKind("remove")}
               onExport={() => void exportFile("deletions")}
-              onSend={(test) => askToSend({ kind: "deletions", test })}
+              onSend={canSend ? (test) => askToSend({ kind: "deletions", test }) : undefined}
               onTickAll={() => tickAll("remove")}
               title="Deletions"
             />
@@ -315,7 +317,7 @@ export function MedicalInsuranceActionsTab({ canCreate, canEdit, canExport, view
               note="Date of birth, ID number, sex and mobile come from each employee's record. Their staff number is their HR number."
               onClear={() => clearKind("add")}
               onExport={() => void exportFile("additions")}
-              onSend={(test) => askToSend({ kind: "additions", test })}
+              onSend={canSend ? (test) => askToSend({ kind: "additions", test }) : undefined}
               onTickAll={() => tickAll("add")}
               title="Additions"
             />
@@ -495,8 +497,8 @@ function EdiPanel(props: {
   note: string;
   onClear: () => void;
   onExport: () => void;
-  /** `true` is Send test: the same email, to the owner alone. */
-  onSend: (test: boolean) => void;
+  /** `true` is Send test: the same email, to the owner alone. Absent for a seat that may not send. */
+  onSend?: (test: boolean) => void;
   onTickAll: () => void;
   title: string;
 }) {
@@ -514,13 +516,17 @@ function EdiPanel(props: {
           <Download className="h-4 w-4" />
           {props.busy ? "Building the file" : `Export ${props.title.toLowerCase()} (${props.count})`}
         </Button>
-        <button className={toolButtonClassName} disabled={cannotSend} onClick={() => props.onSend(true)} type="button">
-          Send test to me
-        </button>
-        <Button className="h-9 gap-2" disabled={cannotSend} onClick={() => props.onSend(false)} variant="outline">
-          <Send className="h-4 w-4" />
-          Send to Libano-Suisse
-        </Button>
+        {props.onSend ? (
+          <>
+            <button className={toolButtonClassName} disabled={cannotSend} onClick={() => props.onSend?.(true)} type="button">
+              Send test to me
+            </button>
+            <Button className="h-9 gap-2" disabled={cannotSend} onClick={() => props.onSend?.(false)} variant="outline">
+              <Send className="h-4 w-4" />
+              Send to Libano-Suisse
+            </Button>
+          </>
+        ) : null}
       </div>
       {props.blocked ? <p className="break-words text-phx-xs font-bold text-phx-warn">{props.blocked}</p> : null}
     </div>
@@ -592,6 +598,11 @@ function ActionForm({ action, endDay, onDone }: { action: MedicalInsuranceAction
     void save(() => sendJson(`/api/medical-insurance/members/${action.memberId}`, "PATCH", { action: "end", coverageEnd: day, endReason: reason }), onDone);
   }
   function saveException() {
+    // Excluded while still on cover: undoing that Exclude is what keeps them on, never a second exception beside it.
+    if (action.excludedBy) {
+      void save(() => sendJson(`/api/medical-insurance/exceptions/${action.excludedBy}`, "DELETE"), onDone);
+      return;
+    }
     void save(() => sendJson("/api/medical-insurance/exceptions", "POST", { decision: adding ? "keep_out" : "keep_in", hrId: action.hrId, reason }), onDone);
   }
 
@@ -640,7 +651,7 @@ function ActionForm({ action, endDay, onDone }: { action: MedicalInsuranceAction
 }
 
 /**
- * Medical insurance is optional (owner, 2026-11-17: "people like rasha sama reham salma labib doent
+ * Medical insurance is optional (owner, 2026-11-17: "people like [four colleagues] doent
  * want to be in medical insurance so make an option of exclude"). One press records that they are
  * kept off the policy, so the add list stops asking; the exceptions list below reverses it.
  */
@@ -717,7 +728,7 @@ function ExceptionsPanel({ canEdit, view }: { canEdit: boolean; view: MedicalIns
   }
 
   return (
-    <AdminTableShell description="Medical insurance is optional. Someone who does not want it is excluded here, and the add list stops asking for them. An exception beats the everyone-from-day-one rule in either direction and keeps its reason; removing it puts the rule back." title="Excluded and kept on">
+    <AdminTableShell description="Medical insurance is optional. Someone who does not want it is excluded here, and the add list stops asking for them; if they are on cover they go under To remove, so the deletion can be sent. An exception beats the everyone-from-day-one rule in either direction and keeps its reason; removing it puts the rule back." title="Excluded and kept on">
       {view.exceptions.length === 0 ? (
         <p className="p-4 text-sm font-semibold text-phx-ink-soft">No exceptions. Everyone follows the rule.</p>
       ) : (

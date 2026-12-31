@@ -52,11 +52,13 @@ import { TelegramConnectCard } from "@/components/phoenix-crm/telegram-connect-c
 import { CrmSurfaceProvider, type CrmSurface } from "@/components/phoenix-crm/surface";
 import { CrmBlock, CrmButton, CrmChoice, CrmEmpty, CrmField, CrmLoading, CrmNote, CrmPanel, CrmPill, CrmSelect } from "@/components/phoenix-crm/ui";
 import type { PendingFullName, PendingValidate, PendingVisit } from "@/components/phoenix-crm/visits-tab";
+import { dropProspect, useProspectHandOff } from "@/components/prospection/use-prospect-hand-off";
 import { isForecastLine } from "@/lib/phoenix-crm/daily-forecast";
 import { PHOENIX_CRM_PORTAL_BASE, PHOENIX_CRM_TEST_TAB_LABEL, phoenixCrmModulePath } from "@/lib/phoenix-crm/modules";
 import { allowedTabs, isTabKey, openingTab, seatOf, territoriesFor, type SeatTab, type TabKey } from "@/lib/phoenix-crm/opening-tab";
 import { showsTelegramCard } from "@/lib/phoenix-crm/telegram-card";
 import type { PhoenixCrmOpeningOverview, PhoenixCrmOverview, PhoenixCrmOverviewDetails, TerritorySummary } from "@/lib/phoenix-crm/view-types";
+import { PROSPECT_ADD_PARAM } from "@/lib/prospection/hand-off";
 import { whenOpenedFromCopy } from "@/components/phoenix-crm/instant-open-client";
 import { runWakeRead, waitForNetwork, WAKE_ONLINE_WAIT_MS, WAKE_RETRY_SETTLE_MS, WAKE_SETTLE_MS, type WakeNetwork } from "@/lib/phoenix-crm/wake-refresh";
 import { cn } from "@/lib/utils";
@@ -124,10 +126,10 @@ const TAB_COLUMNS: Record<number, string> = {
   // Eight is the Super Admin's full set. TWO a row on a phone, not three: at three, "Directory" and
   // "Settings" wrap onto a second line, and the fits-the-screen rule says merge or wrap, never shrink
   // the type. A rep's own set is six, which already had its own row above.
-  8: "grid-cols-2 sm:grid-cols-4 lg:grid-cols-8",
+  8: "grid-cols-2 sm:grid-cols-4 xl:grid-cols-8",
   // Nine since the CNS daily forecast (2026-10-01) — the Super Admin's full set. Two a row on a phone
   // for the same reason as eight; five a row from `sm` keeps "Directory" and "Settings" on one line.
-  9: "grid-cols-2 sm:grid-cols-5 lg:grid-cols-9",
+  9: "grid-cols-2 sm:grid-cols-5 xl:grid-cols-9",
   // Ten since the Super Admin's own test tab (owner, 2026-10-22). Two a row on a phone, five from `sm`
   // (two even rows), and two rows of five on a wide screen too: ten across would squeeze the longest
   // label onto two lines, and the rule is wrap or merge, never shrink the type.
@@ -293,6 +295,9 @@ export function PhoenixCrmApp({
   const customerNameParam = searchParams?.get("name") ?? null;
   const validateParam = searchParams?.get("validate") ?? null;
   const fullNameParam = searchParams?.get("fullname") ?? null;
+  // Prospection's "Add to my List": the address names the place, this tab holds its name (hand-off.ts).
+  const handedProspect = useProspectHandOff(searchParams?.get(PROSPECT_ADD_PARAM) ?? null);
+  const arrivedProspect = single ? handedProspect : null;
   // The address keeps `?fullname=` after the List let the hand-off go; the one already used is not opened again.
   const [usedFullNameParam, setUsedFullNameParam] = useState<string | null>(null);
   const [seenAddress, setSeenAddress] = useState<{ add: AddIntent | null; tab: string | null }>({ add: null, tab: tabParam });
@@ -302,7 +307,7 @@ export function PhoenixCrmApp({
   // the visit he just logged is on screen under it rather than one reload behind.
   const [ownSingleVisitNonce, setOwnSingleVisitNonce] = useState(0);
   const [planWeekNonce, setPlanWeekNonce] = useState(0);
-  // Nosiba Salah holds a rep seat AND plans as acting district manager (owner, 2026-10-16: she files
+  // B-1 holds a rep seat AND plans as acting district manager (owner, 2026-10-16: she files
   // both): which of her two weeks the Plan tab shows. Everyone else has one of them, or none.
   const [planScope, setPlanScope] = useState<"territory" | "district">("territory");
   const topRef = useRef<HTMLDivElement>(null);
@@ -453,7 +458,7 @@ export function PhoenixCrmApp({
   }
   const activeTab: TabKey = tabs.includes(tab) ? tab : (tabs[0] ?? "visits");
   const seats: Record<SeatTab, string | null> = {
-    list: seatOf(overview, "list", chosenSeat),
+    list: seatOf(overview, "list", chosenSeat ?? arrivedProspect?.seatId ?? null),
     plan: seatOf(overview, "plan", chosenSeat),
     visits: seatOf(overview, "visits", chosenSeat),
   };
@@ -650,6 +655,12 @@ export function PhoenixCrmApp({
   function pendingFullNameDone() {
     setPendingFullName(null);
     if (fullNameParam) setUsedFullNameParam(fullNameParam);
+  }
+
+  /** Add new customer, opened from Prospection's map, was saved or left: the List stays on that map's territory. */
+  function pendingProspectDone() {
+    setChosenSeat((current) => current ?? arrivedProspect?.seatId ?? null);
+    dropProspect();
   }
 
   function settingsChanged(change: "numbers" | "line" | "ramadan") {
@@ -970,7 +981,12 @@ export function PhoenixCrmApp({
     }
     if (key === "settings") return <SettingsTab onChanged={settingsChanged} onDirtyChange={holdReporters.settings} />;
     if (key === "testAccounts") return <TestApprovalsTab onChanged={refreshOverview} />;
-    if (key === "focus") return <FocusListTab key={`focus|${test}`} test={test} />;
+    if (key === "focus") {
+      // A rep's Focus list opens on the territory his List has open: one who holds two opened only the first.
+      // A manager opens on all his reps as before, and reaches his own territory from the picker.
+      const focusSeat = !viewer.isManager && seats.list !== null && overview.ownSeatIds.includes(seats.list) ? seats.list : null;
+      return <FocusListTab key={`focus|${test}|${focusSeat ?? ""}`} ownSeatId={focusSeat} test={test} />;
+    }
 
     const seatId = seats[key];
     if (seatId === null) {
@@ -1010,9 +1026,11 @@ export function PhoenixCrmApp({
           cairoToday={cairoToday}
           key={`${seatId}|${test}`}
           onPendingFullNameDone={pendingFullNameDone}
+          onPendingProspectDone={pendingProspectDone}
           onPendingValidateDone={pendingValidateDone}
           onWorkChange={holdReporters.list}
           pendingFullName={arrivedFullName ?? pendingFullName}
+          pendingProspect={arrivedProspect}
           pendingValidate={arrivedValidate ?? pendingValidate}
           seatId={seatId}
           test={test}

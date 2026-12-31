@@ -26,7 +26,7 @@ export type OfferListFilter = { query: string; status: OfferStatus | "all" };
 
 type Searchable = Pick<OfferRecord, "candidateEmail" | "candidateName" | "reference" | "status" | "title">;
 
-/** Lower case, accents and extra spaces folded, so "SAMAA  shalaby" finds "Samaa Shalaby". */
+/** Lower case, accents and extra spaces folded, so "FIRST  last" finds "First Last". */
 function fold(value: string | null | undefined): string {
   return String(value ?? "")
     .normalize("NFKD")

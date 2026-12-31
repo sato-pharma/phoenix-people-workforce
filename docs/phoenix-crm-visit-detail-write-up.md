@@ -83,7 +83,7 @@ Two boundaries decided while building it:
    PITR; then the five soft columns and the two stamps.
 7. A pharmacy name added here files that pharmacy's own visit on the parent's `visit_date`, by lifting
    `save_visit`'s `linked_pharmacies` block, and **skips** a pharmacy already visited that day rather
-   than raising — `phoenix_crm_visits_one_a_day` is `(seat_id, customer_id, visit_date, is_test)` and one
+   than raising — `phoenix_crm_visits_one_a_day` is `(seat_id, customer_id, visit_date, is_test)` (rejected visits aside) and one
    pharmacy counts once in a day.
 
 ## Why the stamp is the rep's own, and separate

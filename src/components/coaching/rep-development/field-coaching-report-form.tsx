@@ -1,6 +1,6 @@
 "use client";
 
-// THE FIELD COACHING REPORT — Salma Labib's paper of the same name, one coaching visit at a time
+// THE FIELD COACHING REPORT — OF-0006's paper of the same name, one coaching visit at a time
 // (owner, 9 Dec 2026). The District Manager rates the twenty-five customer-facing skills 1 to 4, or
 // leaves a skill on N/O; the section averages and the overall average are the paper's own
 // (src/lib/coaching/rep-development/calculations.ts), live while he fills it. He shares it with the
@@ -22,10 +22,10 @@
 //   - Phoenix CRM fills the calls observed, the specialties and the next visit into empty boxes only;
 //     the lowest scores are offered as priorities; a new action's deadline starts on the next visit;
 //   - the score summary shows the last visit beside this one; the four acknowledgements sit on a
-//     tracker above every report; Print writes Salma's three pages in the house identity (print.ts);
+//     tracker above every report; Print writes OF-0006's three pages in the house identity (print.ts);
 //   - every change is kept in this browser until the report is saved, and offered back on reopening.
 //
-// THE TRAINING MANAGER'S ACTION UNDER EACH SKILL (Salma Labib, 15 Dec 2026): from the share until the
+// THE TRAINING MANAGER'S ACTION UNDER EACH SKILL (OF-0006, 15 Dec 2026): from the share until the
 // Training Manager acknowledges, a box under every skill says what to work on at the next visit (never
 // product and medical knowledge, the Product Manager's). The rep and the District Manager read it under
 // the skill and on the Plan step; the District Manager's next report shows it beside the same skill.
@@ -133,7 +133,7 @@ function ScaleKey() {
   return (
     <div className="border border-slate-200">
       <FormBlockHeader label="Rating scale" />
-      <dl className="grid grid-cols-2 sm:grid-cols-5">
+      <dl className="phx-tiles-5">
         {fieldCoachingScale.map((entry) => (
           <div key={entry.score} className="flex items-center gap-2 border-b border-r border-slate-100 px-3 py-2.5">
             <dt className="flex h-7 w-7 shrink-0 items-center justify-center bg-slate-900 text-xs font-black tabular-nums text-white">
@@ -142,7 +142,7 @@ function ScaleKey() {
             <dd className="min-w-0 break-words text-xs font-bold text-slate-800">{entry.label}</dd>
           </div>
         ))}
-        <div className="col-span-2 flex items-center gap-2 px-3 py-2.5 sm:col-span-1">
+        <div className="flex items-center gap-2 px-3 py-2.5">
           <dt className="flex h-7 shrink-0 items-center justify-center border border-dashed border-slate-300 px-2 text-phx-2xs font-black uppercase text-slate-500">
             {fieldCoachingNotObserved.short}
           </dt>
@@ -382,14 +382,14 @@ function ChainTracker({ points, byTrainingManager = false }: { points: readonly 
             <span
               className={cn(
                 "flex h-7 w-7 shrink-0 items-center justify-center border text-xs font-black tabular-nums",
-                done ? "border-emerald-600 bg-emerald-600 text-white" : waiting ? "border-orange-500 text-orange-600" : "border-slate-300 text-slate-400",
+                done ? "border-emerald-600 bg-emerald-600 text-white" : waiting ? "border-orange-500 text-orange-600" : "border-slate-300 text-slate-500",
               )}
             >
               {done ? <Check className="h-4 w-4" /> : index + 1}
             </span>
             <span className="min-w-0">
               <span className="block break-words text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">{step.label}</span>
-              <span className={cn("block break-words text-sm font-bold", done ? "text-slate-900" : "text-slate-400")}>
+              <span className={cn("block break-words text-sm font-bold", done ? "text-slate-900" : "text-slate-500")}>
                 {done ? point?.name || "-" : waiting ? (index === 0 ? "Not shared yet" : "Waiting") : "Next"}
               </span>
               {done ? <span className="block text-xs text-slate-500">{formatSignedDay(point?.at)}</span> : null}
@@ -1226,7 +1226,7 @@ function ReportEditor({
                     }
                     label={
                       <span className="break-words">
-                        <span className="tabular-nums text-slate-400">{section.number}.</span> {section.name}
+                        <span className="tabular-nums text-slate-500">{section.number}.</span> {section.name}
                       </span>
                     }
                   />

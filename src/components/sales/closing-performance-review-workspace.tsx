@@ -35,6 +35,8 @@ import {
   type PerformanceReviewGrowth,
 } from "@/lib/sales/closing-performance-review-regions";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // The screen half of the Performance Review. Its sections are the workbook's tabs, in the same
 // order, from the same object — the owner's rule is that an export matches the screen, and the
@@ -56,6 +58,8 @@ type Props = {
   chrome?: "admin" | "portal";
   initialError: string | null;
   initialReview: ClosingPerformanceReview | null;
+  /** True greys the Export out across several months (the SFE Manager, owner 2026-12-31). The route refuses too. */
+  oneMonthDownloads?: boolean;
   /** One sentence naming what the figures cover — "Scoped to your own areas." Portal only. */
   scopeNote?: string | null;
 };
@@ -453,6 +457,7 @@ export function ClosingPerformanceReviewWorkspace({
   chrome = "admin",
   initialError,
   initialReview,
+  oneMonthDownloads = false,
   scopeNote = null,
 }: Props) {
   const isPortal = chrome === "portal";
@@ -548,9 +553,9 @@ export function ClosingPerformanceReviewWorkspace({
         success: boolean;
       };
       if (payload.success && payload.data) setReview(payload.data);
-      else setError(payload.error ?? "Failed to load the Performance Review.");
+      else setError(replyMessage(payload, "Failed to load the Performance Review."));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to load the Performance Review.");
+      setError(readFailureMessage(caught, "Failed to load the Performance Review."));
     } finally {
       setIsLoading(false);
     }
@@ -588,7 +593,7 @@ export function ClosingPerformanceReviewWorkspace({
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(payload?.error ?? "Export failed.");
+        throw new Error(replyMessage(payload, "Export failed."));
       }
       const blob = await response.blob();
       const disposition = response.headers.get("Content-Disposition") ?? "";
@@ -602,7 +607,7 @@ export function ClosingPerformanceReviewWorkspace({
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Export failed.");
+      setError(readFailureMessage(caught, "Export failed."));
     } finally {
       setIsExporting(false);
     }
@@ -744,7 +749,12 @@ export function ClosingPerformanceReviewWorkspace({
               {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
               Refresh
             </Button>
-            <Button className="gap-2" disabled={isExporting || isLoading} onClick={() => void handleExport()}>
+            <Button
+              className="gap-2"
+              disabled={isExporting || isLoading || (oneMonthDownloads && isMultiPeriod)}
+              onClick={() => void handleExport()}
+              title={oneMonthDownloads && isMultiPeriod ? "You can download one month at a time. Pick a single month, then export it." : undefined}
+            >
               {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
               Export workbook
             </Button>
@@ -773,14 +783,14 @@ export function ClosingPerformanceReviewWorkspace({
               width most of these are read at. The colgroup owns it now. */}
           <table className="w-full table-fixed border-collapse">
             <colgroup>
-              <col className="w-[6%]" />
+              <col className="w-[8.5%]" />
+              <col className="w-[12%]" />
               <col className="w-[14%]" />
-              <col className="w-[16%]" />
-              <col className="w-[13%]" />
-              <col className="w-[16%]" />
               <col className="w-[12%]" />
-              <col className="w-[12%]" />
+              <col className="w-[14.5%]" />
               <col className="w-[11%]" />
+              <col className="w-[11%]" />
+              <col className="w-[17%]" />
             </colgroup>
             <thead className="border-b border-slate-200 bg-slate-50/80">
               <tr>
@@ -797,7 +807,7 @@ export function ClosingPerformanceReviewWorkspace({
             <tbody>
               {review.areas.map((area, index) => (
                 <tr className={index % 2 === 1 ? "bg-slate-50/50" : undefined} key={area.regionCode + "-" + area.areaCode}>
-                  <td className={cellClassName + " font-black text-slate-400"}>
+                  <td className={cellClassName + " font-black text-slate-500"}>
                     {area.achievement == null ? EM : index + 1}
                   </td>
                   <td className={cellClassName}>
@@ -808,7 +818,7 @@ export function ClosingPerformanceReviewWorkspace({
                   </td>
                   <td className={cellClassName + " font-semibold text-slate-900"}>
                     {area.repName ?? (
-                      <span className="italic text-slate-400">{area.repIsVacant ? "Vacant seat" : EM}</span>
+                      <span className="italic text-slate-500">{area.repIsVacant ? "Vacant seat" : EM}</span>
                     )}
                   </td>
                   <td className={cellClassName}>{area.areaName}</td>
@@ -853,10 +863,10 @@ export function ClosingPerformanceReviewWorkspace({
                 {area.repName ?? (area.repIsVacant ? "Vacant seat" : EM)}
               </p>
               <p className="text-sm text-slate-500">{area.areaName}</p>
-              {area.managerName ? <p className="text-xs text-slate-400">Reports to {area.managerName}</p> : null}
+              {area.managerName ? <p className="text-xs text-slate-500">Reports to {area.managerName}</p> : null}
               <p className="mt-2 text-sm font-semibold text-slate-700">
                 <Figure value={area.salesValue} />
-                <span className="text-slate-400"> of </span>
+                <span className="text-slate-500"> of </span>
                 <Figure value={area.targetValue} />
               </p>
             </div>
@@ -867,7 +877,7 @@ export function ClosingPerformanceReviewWorkspace({
             </p>
             <p className="mt-2 text-sm font-semibold text-slate-700">
               <Figure value={review.totals.salesValue} />
-              <span className="text-slate-400"> of </span>
+              <span className="text-slate-500"> of </span>
               <Figure value={review.totals.targetValue} />
               <span className="ml-2"><Achievement ratio={review.totals.achievement} /></span>
             </p>
@@ -879,15 +889,16 @@ export function ClosingPerformanceReviewWorkspace({
         description="Each district manager against the areas he or she runs, and each region against its own areas. A manager total is by value: a manager covers several areas selling several products."
         title="District managers and regions"
       >
-        <div className="grid gap-0 lg:grid-cols-2">
-          <div className="border-b border-slate-200 lg:border-b-0 lg:border-r">
+        {/* Side by side only from xl: below it each half is too narrow for "Achievement". */}
+        <div className="grid gap-0 xl:grid-cols-2">
+          <div className="border-b border-slate-200 xl:border-b-0 xl:border-r">
             <div className="hidden md:block">
             <table className="w-full table-fixed border-collapse">
               <colgroup>
-                <col className="w-[40%]" />
-                <col className="w-[14%]" />
-                <col className="w-[24%]" />
-                <col className="w-[22%]" />
+                <col className="w-[30%]" />
+                <col className="w-[16%]" />
+                <col className="w-[25%]" />
+                <col className="w-[29%]" />
               </colgroup>
               <thead className="border-b border-slate-200 bg-slate-50/80">
                 <tr>
@@ -932,10 +943,10 @@ export function ClosingPerformanceReviewWorkspace({
             <div className="hidden md:block">
             <table className="w-full table-fixed border-collapse">
               <colgroup>
-                <col className="w-[40%]" />
-                <col className="w-[14%]" />
-                <col className="w-[24%]" />
-                <col className="w-[22%]" />
+                <col className="w-[30%]" />
+                <col className="w-[16%]" />
+                <col className="w-[25%]" />
+                <col className="w-[29%]" />
               </colgroup>
               <thead className="border-b border-slate-200 bg-slate-50/80">
                 <tr>
@@ -986,12 +997,12 @@ export function ClosingPerformanceReviewWorkspace({
         <div className="hidden md:block">
           <table className="w-full table-fixed border-collapse">
             <colgroup>
-              <col className="w-[26%]" />
+              <col className="w-[24%]" />
+              <col className="w-[15%]" />
               <col className="w-[12%]" />
               <col className="w-[15%]" />
-              <col className="w-[17%]" />
-              <col className="w-[17%]" />
-              <col className="w-[13%]" />
+              <col className="w-[15%]" />
+              <col className="w-[19%]" />
             </colgroup>
             <thead className="border-b border-slate-200 bg-slate-50/80">
               <tr>
@@ -1012,7 +1023,7 @@ export function ClosingPerformanceReviewWorkspace({
                     {family.unitsAreAddable ? (
                       <Figure value={family.salesUnits} />
                     ) : (
-                      <span className="text-xs italic text-slate-400">several products</span>
+                      <span className="text-xs italic text-slate-500">several products</span>
                     )}
                   </td>
                   <td className={cellClassName + " text-right font-semibold text-slate-900"}>

@@ -112,7 +112,7 @@ function StopRow({ canAdd, stop }: { canAdd: boolean; stop: RepTodayStop }) {
       }`}
     >
       <span aria-hidden="true" className={`w-1 self-stretch ${stop.done ? "bg-emerald-500" : "bg-slate-200"}`} />
-      <span className="w-6 shrink-0 text-phx-sm font-black uppercase tracking-[0.08em] text-slate-400">
+      <span className="w-6 shrink-0 text-phx-sm font-black uppercase tracking-[0.08em] text-slate-500">
         {stop.listType}
       </span>
       {/* 🔴 ONE DIRECTION FOR THE WHOLE BLOCK, TAKEN FROM THE NAME. `dir="auto"` sits here and on no
@@ -232,7 +232,7 @@ export function RepTodayPlanPanel({ plan }: { plan: RepTodayPlan | null }) {
       */}
       <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
         <h2 className="text-phx-xs font-bold uppercase tracking-[0.09em] text-slate-600">Your day</h2>
-        <span className="min-w-0 break-words text-phx-sm font-semibold uppercase tracking-[0.08em] text-slate-400" dir="auto">
+        <span className="min-w-0 break-words text-phx-sm font-semibold uppercase tracking-[0.08em] text-slate-500" dir="auto">
           {plan.soleBrick ? `${plan.dateLabel} · ${plan.soleBrick}` : plan.dateLabel}
         </span>
         <span className="ml-auto flex shrink-0 flex-wrap justify-end gap-1">

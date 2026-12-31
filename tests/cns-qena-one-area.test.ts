@@ -25,7 +25,7 @@ import { vacancyAreaName } from "../src/lib/recruitment/vacancy-options.ts";
 // since his "widen the CNS Qena merge to January too" the same day.
 //
 // What it fixes, measured against production the same day. His 2026-10-12 ruling already points
-// `cns / UE8` at `SEAT-CNS-REP-UE7`, so Snagik Ayman holds both Qenas — but only Qena 1 carries a
+// `cns / UE8` at `SEAT-CNS-REP-UE7`, so CN-0008 holds both Qenas — but only Qena 1 carries a
 // CNS target (September: 337,469.87 EGP over 15 product rows; UE8 has no CNS target row at all from
 // March on, deliberately, because the one-target-per-rep rule is kept by never uploading one). The
 // two rows therefore graded his own September as Qena 1 80,860 / 337,470 = 24% and Qena 2 176,773

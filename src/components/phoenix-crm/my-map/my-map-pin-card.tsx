@@ -24,11 +24,11 @@ import { MY_MAP_LAYER_COLOUR, MY_MAP_LAYER_LABEL, myMapTierLabel, type MyMapCust
 
 export const MY_MAP_TIER_TONE: Record<MyMapCustomer["tier"], PillTone> = { 0: "neutral", 1: "warn", 2: "good" };
 
-/** Each layer's colour as a card's left edge: the same flat colours as `MY_MAP_LAYER_COLOUR`. */
+/** Each layer's colour as a card's left edge: `MY_MAP_LAYER_COLOUR` written out, so the dark theme leaves it alone. */
 export const MY_MAP_LAYER_ACCENT: Record<MyMapPin["layer"], string> = {
-  AM: "border-l-amber-600",
-  PM: "border-l-indigo-800",
-  Pharmacy: "border-l-teal-700",
+  AM: "border-l-[#d97706]",
+  PM: "border-l-[#2563eb]",
+  Pharmacy: "border-l-[#16a34a]",
 };
 
 /** "2 of 3", "1" for a customer with no grade number. */
@@ -47,7 +47,7 @@ export function customerMeta(customer: MyMapCustomer, pin: MyMapPin | null): str
 export function MyMapLayerTag({ layer }: { layer: MyMapPin["layer"] }) {
   return (
     <>
-      <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 self-center" style={{ backgroundColor: MY_MAP_LAYER_COLOUR[layer] }} />
+      <span aria-hidden className="phx-light-island inline-block h-2.5 w-2.5 shrink-0 self-center" style={{ backgroundColor: MY_MAP_LAYER_COLOUR[layer] }} />
       <CrmPill tone="info">{MY_MAP_LAYER_LABEL[layer]}</CrmPill>
     </>
   );

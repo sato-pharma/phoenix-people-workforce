@@ -17,6 +17,8 @@ import { LoadingSpinner } from "@/components/ui/loading-state";
 import { LIFT_WARNING_TEXT } from "@/lib/email/suppression-words";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import type { EmailBlockRow, EmailBlockView } from "@/lib/email/suppression-admin";
+import { askConfirm } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 
 /**
  * Who Phoenix refuses to email (owner, 2026-11-03). Mounted only for the Super Admin. Lifting a block
@@ -66,7 +68,7 @@ export function EmailSuppressionPanel() {
   }, []);
 
   async function lift(row: EmailBlockRow) {
-    if (!window.confirm(`Lift the block on ${row.address}?\n\n${LIFT_WARNING_TEXT}`)) return;
+    if (!(await askConfirm(`Lift the block on ${row.address}?\n\n${LIFT_WARNING_TEXT}`, { title: "Lift the block", confirmLabel: "Lift block" }))) return;
     setBusy(row.address);
     setError(null);
     try {
@@ -101,7 +103,7 @@ export function EmailSuppressionPanel() {
 
   return (
     <PortalSection
-      actions={view ? <Badge variant={activeCount > 0 ? "warning" : "neutral"}>{`${activeCount} active employee(s) blocked`}</Badge> : null}
+      actions={view ? <Badge variant={activeCount > 0 ? "warning" : "neutral"}>{`${activeCount} active ${plural(activeCount, "employee")} blocked`}</Badge> : null}
       description={LIFT_WARNING_TEXT}
       eyebrow="Email"
       title="Blocked work emails"
@@ -110,7 +112,7 @@ export function EmailSuppressionPanel() {
         <FormError>{error}</FormError>
         {view === null && !error ? (
           <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-500">
-            <LoadingSpinner /> Loading blocked emails...
+            <LoadingSpinner /> Loading blocked emails…
           </span>
         ) : null}
         {view ? (

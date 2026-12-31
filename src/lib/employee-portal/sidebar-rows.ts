@@ -34,9 +34,12 @@ export const EMPLOYEE_PORTAL_SIDEBAR_ROWS: readonly EmployeePortalSidebarRow[] =
   { href: "/employee-portals/visit-report", label: "Visit report", section: "Phoenix CRM" },
   { href: "/employee-portals/double-visit-requests", label: "Double visit requests", section: "Phoenix CRM" },
   { href: "/employee-portals/my-map", label: "My map", section: "Phoenix CRM" },
+  { href: "/employee-portals/prospection", label: "Prospection", section: "Phoenix CRM" },
   { href: "/employee-portals/far-visit-week", label: "Far-visit week", section: "Phoenix CRM" },
+  { href: "/employee-portals/potential-summary", label: "Potential summary", section: "Phoenix CRM" },
   { href: "/employee-portals/customer-potential", label: "Customer potential", section: "Phoenix CRM" },
   { href: "/employee-portals/potential-sales", label: "Potential vs sales", section: "Phoenix CRM" },
+  { href: "/employee-portals/suspicious", label: "Suspicious", section: "Phoenix CRM" },
 
   { href: "/employee-portals", label: "Command Center", section: "My Workspace" },
   { href: "/employee-portals/interview-calendar", label: "Interview Calendar", section: "My Workspace" },
@@ -47,6 +50,7 @@ export const EMPLOYEE_PORTAL_SIDEBAR_ROWS: readonly EmployeePortalSidebarRow[] =
   { href: "/employee-portals/plans", label: "Weekly / Monthly Plan", section: "My Workspace" },
   { href: "/employee-portals/plans/calendar", label: "Planning Calendar", section: "My Workspace" },
   { href: "/employee-portals/production-planning", label: "Production Planner", section: "My Workspace" },
+  { href: "/employee-portals/my-training", label: "My Training", section: "My Workspace" },
   { href: "/employee-portals/pv-training-evidence", label: "PV Training Evidence", section: "My Workspace" },
 
   { href: "/employee-portals/business-cards", label: "Business Cards", section: "Social" },
@@ -69,6 +73,7 @@ export const EMPLOYEE_PORTAL_SIDEBAR_ROWS: readonly EmployeePortalSidebarRow[] =
   { href: "/employee-portals/direct-orders-in-my-area", label: "Area Direct Orders", section: "Sales Data" },
   { href: "/employee-portals/satoslim", label: "Satoslim Online Sales", section: "Sales Data" },
   { href: "/employee-portals/satoslim/chats", label: "Satoslim WhatsApp Chats", section: "Sales Data" },
+  { href: "/employee-portals/satoslim/comments", label: "Satoslim Comments", section: "Sales Data" },
 
   { href: "/employee-portals/sales-vs-target", label: "Sales vs Target", section: "Performance" },
   { href: "/employee-portals/monthly-closing", label: "Monthly Closing", section: "Performance" },
@@ -81,6 +86,7 @@ export const EMPLOYEE_PORTAL_SIDEBAR_ROWS: readonly EmployeePortalSidebarRow[] =
   { href: "/employee-portals/probation", label: "Probation Tracker", section: "Performance" },
   { href: "/employee-portals/coaching-skills-survey", label: "Coaching Skills Survey", section: "Performance" },
   { href: "/employee-portals/rep-development", label: "Rep Development", section: "Performance" },
+  { href: "/employee-portals/my-coaching-reports", label: "My Coaching Reports", section: "Performance" },
 
   { href: "/employee-portals/make-it-happen", label: "Make It Happen", section: "Forecast & Target" },
   { href: "/employee-portals/field-crm/forecast", label: "Daily Forecast", section: "Forecast & Target" },
@@ -117,6 +123,8 @@ export const EMPLOYEE_PORTAL_SIDEBAR_ROWS: readonly EmployeePortalSidebarRow[] =
   { href: "/employee-portals/market-awareness", label: "Market Awareness", section: "Marketing & ROI" },
   { href: "/employee-portals/marketing-functions", label: "Marketing Functions", section: "Marketing & ROI" },
   { href: "/employee-portals/marketing-feedback", label: "Field Visit Feedback", section: "Marketing & ROI" },
+  { href: "/employee-portals/clinical-trials", label: "Clinical Trials", section: "Marketing & ROI" },
+  { href: "/employee-portals/market-watch", label: "Market Watch", section: "Marketing & ROI" },
   { href: "/employee-portals/roi", label: "ROI Dashboard", section: "Marketing & ROI" },
   { href: "/employee-portals/marketing-requests/control", label: "Marketing Control", section: "Marketing & ROI" },
   { href: "/employee-portals/marketing-requests/all", label: "All Marketing Requests", section: "Marketing & ROI" },

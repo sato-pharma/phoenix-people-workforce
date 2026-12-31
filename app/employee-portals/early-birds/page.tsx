@@ -44,7 +44,7 @@ export default async function PortalEarlyBirdsPage({ searchParams }: PageProps) 
 
   const shell = (children: React.ReactNode) => (
     <EmployeePortalPageShell
-      badge="Early Birds"
+      badge="Recognition"
       description="Who starts the day first. Ranked every fortnight, confirmed by the District Manager."
       title="Early Birds"
     >

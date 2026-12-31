@@ -264,6 +264,17 @@ export function buildControlReport(
 }
 
 /**
+ * How many app passwords the App Passwords page lists: a number, 0 only when the page itself says there
+ * are none, and null when neither could be read. Each row carries its own Remove button.
+ */
+export function appPasswordRows(reading: { controls: readonly string[]; reached: boolean }): number | null {
+  if (!reading.reached) return null;
+  const rows = reading.controls.filter((line) => /^button: Remove(?: @|$)/.test(line)).length;
+  if (rows > 0) return rows;
+  return reading.controls.some((line) => /added any apps yet/i.test(line)) ? 0 : null;
+}
+
+/**
  * The flag that turns the report on. OFF unless it is exactly "true".
  *
  * Off by default because this is a diagnostic: it writes page structure into the production log, and

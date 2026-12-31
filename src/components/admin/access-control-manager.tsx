@@ -23,12 +23,13 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
-import { cairoMonthDayTime12h } from "@/lib/format/cairo-datetime";
+import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
 import {
   AdminCallout,
   AdminTableShell,
   AdminSectionHeader,
 } from "@/components/admin/admin-design-system";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -56,6 +57,8 @@ import { humanizeCode } from "@/lib/format/code-label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxWhatsAppShareButtonClassName, phxWhatsAppSendButtonClassName } from "@/components/ui/brand-tokens";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { useDetailUnderList } from "@/components/ui/use-detail-under-list";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 
@@ -199,7 +202,7 @@ const roleFamilies: Record<PhoenixRole, "executive" | "finance" | "hr" | "manage
 // hour defaults to the 12-hour clock, whose AM/PM space Safari draws as U+202F: React #418 on any
 // iPhone or Mac (31 Oct 2026, the vacation approval page's bug).
 function formatDate(value: string) {
-  return cairoMonthDayTime12h(value);
+  return cairoDayMonthTime12h(value);
 }
 
 function getScopeSemanticClasses(scope: BusinessScope) {
@@ -392,7 +395,7 @@ export function AccessControlManager({
       setPendingGovernanceAction(null);
       setGovernanceReason("");
     } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : "Governance action failed.");
+      setError(saveFailureMessage(actionError, "Governance action failed."));
     } finally {
       setIsConfirmingGovernanceAction(false);
     }
@@ -445,7 +448,7 @@ export function AccessControlManager({
       if (!response.ok) throw new Error(payload?.message ?? "Permission update failed.");
       setData(payload);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Permission update failed.");
+      setError(saveFailureMessage(saveError, "Permission update failed."));
     } finally {
       setPermissionSaving(null);
     }
@@ -460,7 +463,7 @@ export function AccessControlManager({
       if (!response.ok) throw new Error(payload?.message ?? "Access control failed to load.");
       setData(payload);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Access control failed to load.");
+      setError(readFailureMessage(loadError, "Access control failed to load."));
     } finally {
       setIsLoading(false);
     }
@@ -499,7 +502,7 @@ export function AccessControlManager({
     setSetupLinkMessage(null);
     const loginId = form.hrId.trim() || form.loginId.trim();
     if (!loginId) {
-      setError("HR_ID is required.");
+      setError("HR ID is required.");
       setIsSaving(false);
       return;
     }
@@ -520,7 +523,7 @@ export function AccessControlManager({
       setData(payload);
       setForm(emptyForm);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "User could not be saved.");
+      setError(saveFailureMessage(saveError, "User could not be saved."));
     } finally {
       setIsSaving(false);
     }
@@ -554,7 +557,7 @@ export function AccessControlManager({
       setData(payload.dashboard);
       setUploadResults(payload.rowResults || null);
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "Bulk upload failed.");
+      setError(saveFailureMessage(uploadError, "Bulk upload failed."));
     } finally {
       event.target.value = "";
     }
@@ -566,7 +569,9 @@ export function AccessControlManager({
       return;
     }
     requestGovernanceConfirmation({
-      body: `${user.isActive ? "Deactivate" : "Reactivate"} ${user.name} (${user.loginId}). Deactivation revokes active Phoenix sessions, updates Supabase Auth access state, and blocks future sign-in.`,
+      body: user.isActive
+        ? `Deactivate ${user.name} (${user.loginId}). This signs the person out everywhere and stops them signing in again.`
+        : `Reactivate ${user.name} (${user.loginId}). The person can sign in again.`,
       confirmLabel: user.isActive ? "Deactivate user" : "Reactivate user",
       onConfirm: async (reason) => {
         await performToggleUser(user, reason);
@@ -673,7 +678,7 @@ export function AccessControlManager({
     } catch (sendError) {
       // A refused send leaves no empty tab behind.
       chatWindow?.close();
-      setError(sendError instanceof Error ? sendError.message : "Password link could not be sent.");
+      setError(saveFailureMessage(sendError, "Password link could not be sent."));
     } finally {
       setSetupLinkSending(null);
     }
@@ -810,11 +815,14 @@ export function AccessControlManager({
       setSelectedLoginIds(new Set());
       await loadUsers();
     } catch (bulkError) {
-      setError(bulkError instanceof Error ? bulkError.message : "Bulk password links could not be sent.");
+      setError(saveFailureMessage(bulkError, "Bulk password links could not be sent."));
     } finally {
       setBulkSending(null);
     }
   }
+
+  // Below the wide layout the editor sits above a long table, out of sight of the row pressed.
+  const [editorRef, showEditor] = useDetailUnderList<HTMLFormElement>();
 
   function editUser(user: AccessUserRow) {
     if (!canManageUsers) {
@@ -832,6 +840,7 @@ export function AccessControlManager({
       role: user.role,
       salesScopeOverride: user.salesScopeOverride ?? "",
     });
+    showEditor();
   }
 
   const users = data?.users ?? [];
@@ -1005,7 +1014,7 @@ export function AccessControlManager({
         <p className="mt-5 text-base font-semibold text-slate-900">{filtered ? "No matching users" : "No users added yet"}</p>
         <p className="mt-2 text-sm leading-6 text-slate-500">
           {filtered
-            ? "Clear a filter or search for HR_ID, name, role, email, or line."
+            ? "Clear a filter or search for HR ID, name, role, email, or line."
             : canManageUsers
               ? "Create a governed user profile or import a validated workbook."
               : "No visible user records are available for your current access."}
@@ -1035,7 +1044,7 @@ export function AccessControlManager({
               { label: "Sensitive actions", value: "Confirmed + audited" },
             ].map((item) => (
               <div className="rounded-lg border border-slate-200 bg-white/80 px-3 py-2 shadow-sm" key={item.label}>
-                <p className="text-phx-sm font-bold uppercase tracking-wider text-slate-400">{item.label}</p>
+                <p className="text-phx-sm font-bold uppercase tracking-wider text-slate-500">{item.label}</p>
                 <p className="mt-1 text-sm font-semibold text-slate-800">{item.value}</p>
               </div>
             ))}
@@ -1102,7 +1111,7 @@ export function AccessControlManager({
             <AdminCallout tone="success">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
-                <span className="break-all">{setupLinkMessage}</span>
+                <span className="[overflow-wrap:anywhere]"><BreakableCode value={setupLinkMessage} /></span>
                 {/*
                   🔴 A REAL ANCHOR — the fallback when the tab opened on the confirm click was blocked. It
                   opens on the admin's own click, so no popup blocker stands between the prepared message
@@ -1149,8 +1158,8 @@ export function AccessControlManager({
               {bulkResults.deliveryMode === "copy" && (
                 <p className="text-xs leading-5">
                   {bulkResults.clipboardCopied
-                    ? "Links copied to your clipboard as HR_ID + URL rows — paste into a sheet or message to distribute."
-                    : "Copy the links below (HR_ID + URL) to distribute manually."}
+                    ? "Links copied to your clipboard as HR ID + URL rows — paste into a sheet or message to distribute."
+                    : "Copy the links below (HR ID + URL) to distribute manually."}
                 </p>
               )}
               {bulkResults.failed > 0 && (
@@ -1160,7 +1169,7 @@ export function AccessControlManager({
                     {bulkResults.results
                       .filter((item) => item.status === "failed")
                       .map((item) => (
-                        <li className="break-all" key={item.loginId}>
+                        <li className="[overflow-wrap:anywhere]" key={item.loginId}>
                           <span className="font-mono">{item.loginId}</span> — {item.message}
                         </li>
                       ))}
@@ -1174,7 +1183,7 @@ export function AccessControlManager({
                     {bulkResults.results
                       .filter((item) => item.status === "sent" && item.setupUrl)
                       .map((item) => (
-                        <li className="break-all" key={item.loginId}>
+                        <li className="[overflow-wrap:anywhere]" key={item.loginId}>
                           <span className="font-mono">{item.loginId}</span> — {item.setupUrl}
                         </li>
                       ))}
@@ -1190,7 +1199,7 @@ export function AccessControlManager({
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Bulk upload</p>
             <p className="mt-1 text-sm leading-6 text-slate-600">
-              Use the template for HR_ID, name, role, line, email, manager HR_ID, active state, and scope override. Rows are validated before mutation.
+              Use the template for HR ID, name, role, line, email, manager HR ID, active state, and scope override. Rows are validated before mutation.
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
@@ -1373,7 +1382,7 @@ export function AccessControlManager({
                 </div>
               )}
 
-              <form className="grid gap-5 px-5 py-5" onSubmit={saveUser}>
+              <form className="grid scroll-mt-28 gap-5 px-5 py-5" onSubmit={saveUser} ref={editorRef}>
                 <div className="space-y-4">
                   <div className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">Identity</div>
                   <div className="grid gap-3">
@@ -1397,7 +1406,7 @@ export function AccessControlManager({
                           loginId: hrId,
                         }));
                       }}
-                      placeholder="HR_ID"
+                      placeholder="HR ID"
                       value={form.hrId}
                     />
                     <Input
@@ -1449,7 +1458,7 @@ export function AccessControlManager({
                         className="h-9 px-3"
                         disabled={!canManageUsers}
                         onChange={(e) => setForm((p) => ({ ...p, managerHrId: e.target.value }))}
-                        placeholder="Manager HR_ID"
+                        placeholder="Manager HR ID"
                         value={form.managerHrId}
                       />
                     </div>
@@ -1557,8 +1566,8 @@ export function AccessControlManager({
               </div>
 
               <div className="border-b border-slate-200/80 bg-gradient-to-b from-white to-slate-50/50 p-4">
-                <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_170px_140px_170px]">
-                  <div className="relative group">
+                <div className="grid gap-3 lg:grid-cols-3 2xl:grid-cols-[minmax(0,1fr)_170px_140px_170px]">
+                  <div className="relative group lg:col-span-3 2xl:col-span-1">
                     <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400 transition-colors duration-160 ease-out group-focus-within:text-orange-500" />
                     <Input
                       className="h-9 pl-9"
@@ -1566,7 +1575,7 @@ export function AccessControlManager({
                         setQuery(e.target.value);
                         setPage(1);
                       }}
-                      placeholder="Search name, HR_ID, role, line"
+                      placeholder="Search name, HR ID, role, line"
                       value={query}
                     />
                   </div>
@@ -1668,15 +1677,18 @@ export function AccessControlManager({
                 </div>
               )}
 
-              <div className="hidden lg:block">
+              {/* The list sits beside the account form, so it is far narrower than the window: it shows the table
+                  when ITS OWN width holds every badge whole (672px), and the cards below that. */}
+              <div className="@container">
+              <div className="hidden @2xl:block">
                 <table className="w-full table-fixed border-collapse text-left">
                   <colgroup>
                     {canManageUsers ? <col className="w-[4%]" /> : null}
-                    <col className={canManageUsers ? "w-[24%]" : "w-[28%]"} />
-                    <col className="w-[18%]" />
-                    <col className="w-[14%]" />
-                    <col className="w-[16%]" />
-                    <col className="w-[24%]" />
+                    <col className={canManageUsers ? "w-[22%]" : "w-[26%]"} />
+                    <col className="w-[21%]" />
+                    <col className="w-[18.7%]" />
+                    <col className="w-[14.5%]" />
+                    <col className="w-[19.8%]" />
                   </colgroup>
                   <thead className="sticky top-0 z-10 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-600">
                     <tr>
@@ -1732,7 +1744,7 @@ export function AccessControlManager({
                                 <p className="text-sm font-semibold text-slate-900 transition-colors duration-160 ease-out group-hover:text-orange-950">{user.name}</p>
                                 <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600">
                                   <span className="font-mono text-slate-700">{user.loginId}</span>
-                                  {user.email && <span className="break-all text-slate-700">{user.email}</span>}
+                                  {user.email && <span className="break-words text-slate-700"><BreakableCode value={user.email} /></span>}
                                 </div>
                               </div>
                             </div>
@@ -1775,7 +1787,7 @@ export function AccessControlManager({
                 </table>
               </div>
 
-              <div className="grid gap-3 p-4 lg:hidden">
+              <div className="grid gap-3 p-4 @2xl:hidden">
                 {hasUsers ? (
                   visibleUsers.map((user) => (
                     <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" key={user.loginId}>
@@ -1794,8 +1806,8 @@ export function AccessControlManager({
                           )}
                           <div className="min-w-0">
                             <p className="break-words text-base font-semibold text-slate-900">{user.name}</p>
-                            <p className="mt-1 break-all font-mono text-xs text-slate-600">{user.loginId}</p>
-                            {user.email && <p className="mt-1 break-all text-xs text-slate-500">{user.email}</p>}
+                            <p className="mt-1 [overflow-wrap:anywhere] font-mono text-xs text-slate-600"><BreakableCode value={user.loginId} /></p>
+                            {user.email && <p className="mt-1 break-words text-xs text-slate-500"><BreakableCode value={user.email} /></p>}
                           </div>
                         </div>
                         <StatusBadge isActive={user.isActive} />
@@ -1829,11 +1841,14 @@ export function AccessControlManager({
                   renderEmptyUsers()
                 )}
               </div>
+              </div>
 
               <div className="flex items-center justify-between border-t border-slate-200/80 bg-gradient-to-b from-white to-slate-50/50 px-5 py-4 text-sm">
                 <span className="text-slate-600 font-medium">{filteredUsers.length} users</span>
                 <div className="flex items-center gap-2">
                   <Button
+                    aria-label="Previous page"
+                    title="Previous page"
                     className="h-8 w-8 rounded-lg px-2 transition-all duration-200 hover:bg-slate-100 hover:shadow-sm active:scale-95"
                     disabled={page === 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -1845,6 +1860,8 @@ export function AccessControlManager({
                     {page} / {pageCount}
                   </span>
                   <Button
+                    aria-label="Next page"
+                    title="Next page"
                     className="h-8 w-8 rounded-lg px-2 transition-all duration-200 hover:bg-slate-100 hover:shadow-sm active:scale-95"
                     disabled={page === pageCount}
                     onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
@@ -1995,7 +2012,7 @@ export function AccessControlManager({
                   </div>
                 ))}
                 {(data?.auditLogs ?? []).length === 0 && (
-                  <p className="py-8 text-center text-sm text-slate-400">No audit logs found.</p>
+                  <p className="py-8 text-center text-sm text-slate-500">No audit logs found.</p>
                 )}
               </div>
             )}
@@ -2010,20 +2027,19 @@ export function AccessControlManager({
             <div>
               <h2 className="text-xl font-semibold text-slate-900">Access restricted</h2>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-500">
-                This account can open the route but does not currently have permission to read the access-control
-                dashboard. Request the <span className="font-medium text-slate-900">admin_access:read</span>{" "}
-                capability or sign in with an authorized role.
+                This account can open the page, but it may not read who has access to what. Ask the Super Admin for
+                permission to view access control, or sign in with an account that has it.
               </p>
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-xs font-medium uppercase tracking-wider text-slate-400">Why this is hidden</p>
+                  <p className="text-xs font-medium uppercase tracking-wider text-slate-500">Why this is hidden</p>
                   <p className="mt-2 text-sm leading-5 text-slate-500">
                     User management, permission overrides, and audit history are only loaded after a successful
                     authorization check.
                   </p>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-xs font-medium uppercase tracking-wider text-slate-400">What to do next</p>
+                  <p className="text-xs font-medium uppercase tracking-wider text-slate-500">What to do next</p>
                   <p className="mt-2 text-sm leading-5 text-slate-500">
                     Have an administrator grant access, then refresh this page to load the live dashboard and controls.
                   </p>

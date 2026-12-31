@@ -3,12 +3,15 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
+import { periodProseLabel } from "@/lib/sales/periods";
+import { cn } from "@/lib/utils";
 
 /**
  * Finance's sales-month control.
  *
  * The month decides which month's sales this order lands in — it is NOT the approval date.
- * Only Finance (Ahmed El Maraghy) and Super Admin see the editable form; everyone else sees the
+ * Only Finance (B-185) and Super Admin see the editable form; everyone else sees the
  * chosen month read-only, so the CEO and SFE Manager can check it without being able to move it.
  */
 export function DirectOrderSalesMonthControl({
@@ -62,7 +65,7 @@ export function DirectOrderSalesMonthControl({
       );
       router.refresh();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Something went wrong.");
+      setError(saveFailureMessage(saveError, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -76,14 +79,14 @@ export function DirectOrderSalesMonthControl({
 
       {!canEdit ? (
         <p className="mt-0.5 text-sm font-semibold text-slate-900">
-          {salesMonth ?? "— not booked into any month yet"}
+          {salesMonth ? periodProseLabel(salesMonth) : "Not booked into any month yet"}
         </p>
       ) : (
         <div className="mt-1.5 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="month"
-              className={phxFieldClassName}
+              className={cn(phxFieldClassName, "sm:w-44")}
               value={value}
               onChange={(event) => setValue(event.target.value)}
               disabled={busy}

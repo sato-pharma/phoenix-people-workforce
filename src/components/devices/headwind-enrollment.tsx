@@ -35,10 +35,11 @@ import {
   phxFieldClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 const ENDPOINT = "/api/devices/headwind/enrollment";
-const MICRO_LABEL = "text-[9px] font-black uppercase tracking-[0.14em] text-slate-500";
+const MICRO_LABEL = "text-[10px] font-black uppercase tracking-[0.14em] text-slate-500";
 const PRIMARY_BUTTON =
   "inline-flex items-center gap-2 border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60";
 const SECONDARY_BUTTON =
@@ -108,10 +109,6 @@ async function requestJson<T>(url: string, body?: unknown): Promise<T> {
   return payload as T;
 }
 
-function messageOf(caught: unknown, fallback: string): string {
-  return caught instanceof Error && caught.message ? caught.message : fallback;
-}
-
 /** A file name a person can read: "Rep tablets — Pedia" → "rep-tablets-pedia". */
 function fileSlug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "rep-tablets";
@@ -129,7 +126,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 function Failure({ title, message }: { title: string; message: string }) {
   return (
     <div className="border border-rose-300 bg-rose-50 p-4">
-      <p className="text-[9px] font-black uppercase tracking-[0.14em] text-rose-800">{title}</p>
+      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-rose-800">{title}</p>
       <p className="mt-1 break-words text-sm text-rose-900">{message}</p>
     </div>
   );
@@ -138,7 +135,7 @@ function Failure({ title, message }: { title: string; message: string }) {
 function Caution({ title, message }: { title: string; message: string }) {
   return (
     <div className="border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-      <p className="text-[9px] font-black uppercase tracking-[0.14em] text-amber-800">{title}</p>
+      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-800">{title}</p>
       <p className="mt-1 break-words">{message}</p>
     </div>
   );
@@ -166,7 +163,7 @@ function CodeFacts({ summary }: { summary: EnrollmentSummary }) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className={MICRO_LABEL}>What the code carries</span>
-        <span className={cn(CHIP, "break-all")}>
+        <span className={cn(CHIP, "[overflow-wrap:anywhere]")}>
           {summary.downloadHost
             ? `Agent from ${summary.downloadHost}${summary.downloadPath ?? ""}`
             : "No download link"}
@@ -227,7 +224,7 @@ function EnrollmentCodeCard({
         setRevealed(null);
         setNotice(`Saved. A factory-fresh tablet that scans this code joins the fleet on ${saved.configurationName}.`);
       })
-      .catch((caught: unknown) => setSaveError(messageOf(caught, "Could not save the enrollment code.")))
+      .catch((caught: unknown) => setSaveError(saveFailureMessage(caught, "Could not save the enrollment code.")))
       .finally(() => setSaving(false));
   }, [configurationId, onSaved, raw, templateName]);
 
@@ -236,7 +233,7 @@ function EnrollmentCodeCard({
     setRevealError(null);
     return requestJson<RevealedTemplate>(ENDPOINT, { configurationId, show: true })
       .then((result) => setRevealed(result))
-      .catch((caught: unknown) => setRevealError(messageOf(caught, "Could not show the enrollment code.")))
+      .catch((caught: unknown) => setRevealError(readFailureMessage(caught, "Could not show the enrollment code.")))
       .finally(() => setRevealing(false));
   }, [configurationId]);
 
@@ -389,7 +386,7 @@ export function HeadwindEnrollment() {
       })
       .catch((caught: unknown) => {
         if (!isCurrent()) return;
-        setLoadError(messageOf(caught, "Could not read the saved Headwind enrollment codes."));
+        setLoadError(readFailureMessage(caught, "Could not read the saved Headwind enrollment codes."));
       })
       .finally(() => {
         if (isCurrent()) setLoading(false);

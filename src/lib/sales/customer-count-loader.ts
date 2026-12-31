@@ -12,13 +12,19 @@
 // Medical Rep is refused. The admin read is gated by its route to the admin Closing Matrix's readers.
 
 import type { AccessContext } from "@/lib/auth/permissions";
+import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
+import { resolveSalesAccessScope } from "@/lib/sales/access-scope";
+import { loadOperationalRegionResolver } from "@/lib/sales/closing-organogram-regions";
+import { startSeatModelReads } from "@/lib/sales/closing-performance-review";
 import { loadRankingSeats } from "@/lib/sales/closing-rep-ranking";
 import { buildCustomerCountPayload, type CustomerCountRow } from "@/lib/sales/customer-count-build";
 import type { CustomerCountPayload } from "@/lib/sales/customer-count-dashboard";
-import { loadMonthlyClosingDetails, narrowClosingDetailsToAreas } from "@/lib/sales/monthly-closing-details";
-import { listMonthlyClosingLines } from "@/lib/sales/monthly-distributor-import";
+import { loadEvenSplitCustomerKeys } from "@/lib/sales/even-split-registry";
+import { loadMonthlyClosingDetails, narrowClosingDetailsToAreas, type ClosingDetailsSharedReads } from "@/lib/sales/monthly-closing-details";
+import { listMonthlyClosingLines, loadSalesReferenceData } from "@/lib/sales/monthly-distributor-import";
 import { listPublishedPeriodsForLine } from "@/lib/sales/monthly-closing-publication";
 import { resolvePortalClosingScope } from "@/lib/sales/monthly-closing-portal";
+import { loadProductPeriodPrices } from "@/lib/sales/product-period-price";
 import { seatLineKey } from "@/lib/sales/sos-pharmacy-actions-workbook";
 
 export type CustomerCountResult =
@@ -29,8 +35,8 @@ export type CustomerCountResult =
 export const DEFAULT_MONTHS = 6;
 /** The most months one view may hold — each is a full closing read. */
 export const MAX_MONTHS = 12;
-/** Closing reads in flight at once, so a twelve-month, three-line view never floods the database. */
-const CONCURRENCY = 3;
+/** Closing reads in flight at once: one line's usual six months together, and a twelve-month, three-line view in turn. */
+const CONCURRENCY = 6;
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 40;
@@ -43,12 +49,24 @@ function viewerKey(access: AccessContext): string {
 const cleanMonths = (months: readonly string[] | null | undefined) =>
   [...new Set((months ?? []).map((month) => String(month ?? "").trim()).filter((month) => /^\d{4}-\d{2}$/.test(month)))];
 
-async function inBatches<T, R>(items: readonly T[], size: number, run: (item: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = [];
-  for (let start = 0; start < items.length; start += size) {
-    out.push(...(await Promise.all(items.slice(start, start + size).map(run))));
+/**
+ * What every month of one view reads alike, asked for once (25 Dec 2026, "Fix Customer Count"): five months used to read
+ * the bricks, areas, products, org chart and seats five times over. Each is exactly what a month reads for itself, for
+ * this same viewer, and none outlives the request.
+ */
+function startSharedReads(access: AccessContext): ClosingDetailsSharedReads {
+  const shared = {
+    salesScope: { includeRestricted: false, scope: resolveSalesAccessScope(access, { includeRestricted: false }) },
+    references: loadSalesReferenceData({ includeCustomerBricks: false }),
+    operationalRegions: loadOperationalRegionResolver(),
+    evenSplitCustomers: loadEvenSplitCustomerKeys(),
+    prices: loadProductPeriodPrices(),
+  };
+  // Every month still awaits them, and still fails on one that fails; a view with no month to read stays silent.
+  for (const read of [shared.salesScope.scope, shared.references, shared.operationalRegions, shared.evenSplitCustomers, shared.prices]) {
+    (read as Promise<unknown>).catch(() => {});
   }
-  return out;
+  return shared;
 }
 
 /** Only the fields the count and its names read — a month's rows are held, not the whole detail. */
@@ -112,7 +130,12 @@ async function load(input: {
     }
   }
 
-  const loaded = await inBatches(jobs, CONCURRENCY, async ({ line, month }) => {
+  const shared = startSharedReads(access);
+  const seatReads = startSeatModelReads();
+  const seatsLoad = Promise.all(
+    months.map(async (month) => [month, await loadRankingSeats(month, seatReads).catch(() => new Map())] as const),
+  );
+  const loaded = await mapWithConcurrency(jobs, CONCURRENCY, async ({ line, month }) => {
     const details = await loadMonthlyClosingDetails({
       access,
       line,
@@ -120,6 +143,8 @@ async function load(input: {
       availableLines: [line],
       availablePeriods: [month],
       unpaged: true,
+      countingOnly: true,
+      shared,
     });
     if (details.outOfScope || details.line !== line) return { line, month, rows: null };
     const narrowed = input.areaCodes ? narrowClosingDetailsToAreas(details, input.areaCodes) : details;
@@ -130,10 +155,7 @@ async function load(input: {
     return { line, month, rows };
   });
 
-  const seatsByMonth = new Map<string, Awaited<ReturnType<typeof loadRankingSeats>>>();
-  await Promise.all(
-    months.map(async (month) => seatsByMonth.set(month, await loadRankingSeats(month).catch(() => new Map()))),
-  );
+  const seatsByMonth = new Map(await seatsLoad);
 
   const byLine = new Map<string, { month: string; rows: CustomerCountRow[] }[]>();
   for (const entry of loaded) {

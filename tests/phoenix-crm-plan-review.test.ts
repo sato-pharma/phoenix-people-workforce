@@ -642,7 +642,7 @@ function runWhoseTurnTests(): void {
   const base = {
     deciderName: "Ahmed Samir",
     decidedStamp: "7 Oct 2026, 8:36 PM",
-    repName: "Mostafa Galal",
+    repName: "Mutawali George",
     reviewerName: "Ahmed Samir",
     dueLabel: "Thursday 8 October",
   };
@@ -651,10 +651,10 @@ function runWhoseTurnTests(): void {
   const whole = planTurnSentence({ ...base, status: "returned", returnedDay: null });
   assert.equal(
     whole,
-    "This week went back to Mostafa Galal 7 Oct 2026, 8:36 PM by Ahmed Samir. It is with Mostafa Galal now — it comes back here for review when they send it again.",
+    "This week went back to Mutawali George 7 Oct 2026, 8:36 PM by Ahmed Samir. It is with Mutawali George now — it comes back here for review when they send it again.",
   );
   const oneDay = planTurnSentence({ ...base, status: "returned", returnedDay: "2026-10-10" });
-  assert.ok(oneDay.startsWith(`${planDayLabel("2026-10-10")} went back to Mostafa Galal`), "the one-day return names its day, never the whole week");
+  assert.ok(oneDay.startsWith(`${planDayLabel("2026-10-10")} went back to Mutawali George`), "the one-day return names its day, never the whole week");
   assert.ok(oneDay.includes("when they send it again"), "and still says what brings it back");
 
   // The other three states, and the one thing the sentence must never do: claim nothing is waiting on a
@@ -665,8 +665,8 @@ function runWhoseTurnTests(): void {
     "Sent for review. The manager above this territory approves it.",
   );
   assert.equal(planTurnSentence({ ...base, status: "approved", returnedDay: null }), "Approved 7 Oct 2026, 8:36 PM by Ahmed Samir. Nothing is waiting on this week.");
-  assert.equal(planTurnSentence({ ...base, status: null, returnedDay: null }), "Not sent yet. Mostafa Galal sends it by Thursday 8 October.");
-  assert.equal(planTurnSentence({ ...base, status: "draft", returnedDay: null }), "Not sent yet. Mostafa Galal sends it by Thursday 8 October.");
+  assert.equal(planTurnSentence({ ...base, status: null, returnedDay: null }), "Not sent yet. Mutawali George sends it by Thursday 8 October.");
+  assert.equal(planTurnSentence({ ...base, status: "draft", returnedDay: null }), "Not sent yet. Mutawali George sends it by Thursday 8 October.");
   for (const status of ["returned", "submitted", "draft", null] as const) {
     assert.doesNotMatch(
       planTurnSentence({ ...base, status, returnedDay: null }),
@@ -709,19 +709,19 @@ function runWhoseTurnTests(): void {
 
 // ── 7. THE STATUS NAMES ITS PERSON (owner ruling, 2026-10-08) ───────────────────────────────────────
 //
-// "Make the plan status be appearing ex drafted by Mostafa Galal, waiting Dr Taha approval, waiting
-// Mostafa to edit and resend and so on." The pill used to say what STATE the row was in — "Waiting for
+// "Make the plan status be appearing ex drafted by B-59, waiting Dr Taha approval, waiting
+// B-59 to edit and resend and so on." The pill used to say what STATE the row was in — "Waiting for
 // review" on nine territories at once, with three different managers above them, and "Returned for
 // changes" with no hint of who had to act. It now says WHOSE it is, in the same four states and the
 // same tones: only the words changed.
 function runNamedStatusTests(): void {
-  const people = { repName: "Mostafa Galal", reviewerName: "Dr Taha", deciderName: "Dr Taha" };
+  const people = { repName: "Mutawali George", reviewerName: "Dr Taha", deciderName: "Dr Taha" };
 
-  assert.equal(planStatusLine({ ...people, status: "draft" }), "Drafted by Mostafa Galal");
+  assert.equal(planStatusLine({ ...people, status: "draft" }), "Drafted by Mutawali George");
   assert.equal(planStatusLine({ ...people, status: "submitted" }), "Waiting for Dr Taha to approve");
-  assert.equal(planStatusLine({ ...people, status: "returned" }), "Waiting for Mostafa Galal to edit and resend");
+  assert.equal(planStatusLine({ ...people, status: "returned" }), "Waiting for Mutawali George to edit and resend");
   assert.equal(planStatusLine({ ...people, status: "approved" }), "Approved by Dr Taha");
-  assert.equal(planStatusLine({ ...people, status: null }), "Not started — Mostafa Galal drafts it");
+  assert.equal(planStatusLine({ ...people, status: null }), "Not started — Mutawali George drafts it");
 
   // Who APPROVED it is who the approved week names — not whoever reviews the territory today, because a
   // manager can change and the week was still approved by the person who approved it.
@@ -735,12 +735,12 @@ function runNamedStatusTests(): void {
   assert.equal(planStatusLine({ ...people, self: true, status: null }), "Not started — you draft it");
 
   // A week that passed with no plan can no longer be drafted (the production smoke test, 2026-10-29:
-  // Weeks 1 to 3 of October read "Not started — Atef Sherif drafts it" on 29 October). A week that
+  // Weeks 1 to 3 of October read "Not started — B-187 drafts it" on 29 October). A week that
   // passed WITH a plan keeps its own words.
   assert.equal(planStatusLine({ ...people, status: null, passed: true }), "Never planned — the week has passed");
   assert.equal(planStatusLine({ ...people, self: true, status: null, passed: true }), "Never planned — the week has passed");
   assert.equal(planStatusLine({ ...people, status: "approved", passed: true }), "Approved by Dr Taha");
-  assert.equal(planStatusLine({ ...people, status: "draft", passed: true }), "Drafted by Mostafa Galal");
+  assert.equal(planStatusLine({ ...people, status: "draft", passed: true }), "Drafted by Mutawali George");
   assert.ok(source("src/lib/phoenix-crm/server/monthly-plans.ts").includes("passed: !open,"), "the month board tells the composer a week has passed");
   assert.ok(source("src/lib/phoenix-crm/server/plans.ts").includes("passed: editablePlanDays(week, today).length === 0,"), "the week picker does too");
 
@@ -753,6 +753,15 @@ function runNamedStatusTests(): void {
   assert.ok(source("src/components/phoenix-crm/plan-day-panel.tsx").includes("dayOffNote(dayName, off, held.AM + held.PM)"), "the day panel counts what the day still holds");
   assert.equal(planStatusLine({ ...people, self: true, status: "submitted" }), "Waiting for Dr Taha to approve", "the reviewer is still named");
   assert.ok(source("src/lib/phoenix-crm/server/plans.ts").includes("self: selfReader"), "the board tells the composer when the reader is the rep");
+  assert.ok(
+    source("src/lib/phoenix-crm/server/plans.ts").includes("return otherRep ? { repName: nameOf(names, author), self: false } : { repName: territory.repName, self: selfReader };"),
+    "🔴 and a week the OTHER person on a shared seat wrote names them, never \"you\"",
+  );
+  assert.equal(source("src/lib/phoenix-crm/server/plans.ts").split("...statusReader(").length - 1, 2, "on the pill and in the week picker alike");
+  assert.ok(
+    source("src/lib/phoenix-crm/server/plans.ts").includes("const selfReader = seatOccupants(seat).some((hrId) => personKey(hrId) === personKey(viewer.hrId));"),
+    "and \"the rep\" is either person on the seat, decided through personKey, never === on two HR ids: a login id cased differently from the organogram's key is still him",
+  );
 
   // 🔴 NO NAME, NO INVENTION. A vacant seat, an empty manager chain and a blank string each fall back to
   // `planStatusLabel`'s own word — the one thing this must never print is "waiting for null", and a name
@@ -785,7 +794,7 @@ function runNamedStatusTests(): void {
   assert.match(monthly, /mapMonthlyPlan\(headerRow, names, rowTerritory\)/, "the monthly review rows too");
 
   // The week and month PICKERS read the same words as the pill they open: one status, one voice.
-  assert.match(plans, /statusLabel: planStatusLine\(\{\s*status: weekStatus,\s*repName: territory\.repName,\s*reviewerName: territory\.reviewerName,/);
+  assert.match(plans, /statusLabel: planStatusLine\(\{\s*status: weekStatus,\s*\.\.\.statusReader\(row\),\s*reviewerName: territory\.reviewerName,/);
   assert.match(monthly, /statusLabel: planStatusLine\(\{ status: monthStatus, repName: territory\.repName, reviewerName: territory\.reviewerName \}\)/);
 
   // A territory with NO plan row has no server-composed label at all, so the Team tab names its rep
@@ -817,12 +826,12 @@ const STILL_PLANNED = "supabase/migrations/20261002125244_phoenix_crm_still_plan
  * 20261006234611 lets a chain visit take a product manager as its second person, and
  * 20261010180118 files a visit under the AM or PM session of the building it was made at, and
  * 20261027185332 takes any mix of companions on one visit, and 20261029193650 makes the out-of-plan
- * reason optional — so the
- * "Still planned" branch below is byte-identical in all ten and the rule is unchanged. **Move this constant with every later
+ * reason optional, and 20261228192711 lets a rejected visit be tried again the same day — so the
+ * "Still planned" branch below is byte-identical in all eleven and the rule is unchanged. **Move this constant with every later
  * migration that recreates the function** — that is the whole point of the assertion it feeds, which
  * is what tells the next session where the live definition lives.
  */
-const SAVE_VISIT_DEFINER = "supabase/migrations/20261029193650_phoenix_crm_out_of_plan_reason_optional.sql";
+const SAVE_VISIT_DEFINER = "supabase/migrations/20261228192711_phoenix_crm_second_try_after_a_rejected_visit.sql";
 const ONE_TAP_VISIT = "supabase/migrations/20260929235553_phoenix_crm_one_tap_visit.sql";
 const EDIT_REQUESTS = "supabase/migrations/20261002002251_phoenix_crm_plan_edit_requests.sql";
 const DEADLINE = "supabase/migrations/20261002122000_phoenix_crm_plan_deadline_2355.sql";
@@ -1027,10 +1036,12 @@ function runStillPlannedTests(): void {
     // later definer that quietly dropped any of it fails here. That is the point of reading the last.
     // 20261016161248 took the place in turn on 2026-10-16, carrying 20261006121846's body forward
     // VERBATIM plus one rule: a recorded visit counts only once the Administrator has approved it.
+    // 20261226043000 took it on 2026-12-26, the live body plus one rule: a visit the owner ruled out keeps no plan.
+    // 20261228192711 took it on 2026-12-28, the live body plus one rule: a rejected visit steps aside for the real one that day.
     const definers = definersOf("phoenix_crm_report_plan_vs_actual");
     assert.equal(
       definers[definers.length - 1],
-      "20261016161248_phoenix_crm_recorded_visit_waits_for_the_administrator.sql",
+      "20261228192711_phoenix_crm_second_try_after_a_rejected_visit.sql",
       "the fix is the LAST definer, so it is the body the database runs",
     );
     const report = functionSql(sqlOf(`supabase/migrations/${definers[definers.length - 1]}`), "phoenix_crm_report_plan_vs_actual");
@@ -1062,6 +1073,9 @@ function runStillPlannedTests(): void {
       "and his days up to the drop still count — read as the CAIRO day, never `status_changed_at::date`",
     );
     assert.match(planned, /c\.validated_at is not null/, "the validation filter is untouched");
+
+    assert.match(report, /and coalesce\(j\.recording_status, 'approved'\) = 'approved'/, "a recorded visit still waits for the Administrator");
+    assert.match(report, /and not exists \(select 1 from public\.phoenix_crm_visits_left_out lo where lo\.visit_id = v\.id\)/, "🔴 and a visit the owner ruled out keeps no plan");
 
     // The rest of the function is the live text: nothing about the aggregates or the join moved.
     assert.match(report, /full join visited vd/, "the full join stands");

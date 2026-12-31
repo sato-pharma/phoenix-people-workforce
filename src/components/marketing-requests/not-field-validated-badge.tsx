@@ -4,7 +4,7 @@ import {
   type FieldEvidenceGapInput,
 } from "@/lib/marketing-requests/validation-report";
 
-/** Deliberately short: the badge sits beside a status pill in a wide table and must never wrap. */
+/** Deliberately short: the badge sits in a narrow table column, where it wraps between words and is never cut. */
 const LABELS: Record<FieldEvidenceGap, string> = {
   desk: "Desk entry — not GPS field-validated",
   inferred: "Inferred — not GPS field-validated",
@@ -22,7 +22,7 @@ const TITLES: Record<FieldEvidenceGap, string> = {
   inferred: "Inferred from historical marketing requests — no complete field capture on this customer or on its shop",
   mixed: "Part inferred from history, part desk-entered — no complete field capture on this customer or on its shop",
   second_code:
-    "A second distributor code added on 2026-09-08, its status copied from this customer's other link to the same shop — no complete field capture on this customer or on its shop",
+    "A second distributor code added on 8 Sept 2026, its status copied from this customer's other link to the same shop — no complete field capture on this customer or on its shop",
 };
 
 /**
@@ -62,7 +62,7 @@ const TITLES: Record<FieldEvidenceGap, string> = {
 export function NotFieldValidatedBadge({ reason }: { reason: FieldEvidenceGap }) {
   return (
     <span
-      className="inline-flex items-center whitespace-nowrap rounded-sm border border-slate-300 bg-slate-100 px-2 py-0.5 text-phx-sm font-bold uppercase tracking-wide text-slate-600"
+      className="inline-flex items-center rounded-sm border border-slate-300 bg-slate-100 px-2 py-0.5 text-phx-sm font-bold uppercase leading-4 tracking-wide text-slate-600"
       title={TITLES[reason]}
     >
       {LABELS[reason]}

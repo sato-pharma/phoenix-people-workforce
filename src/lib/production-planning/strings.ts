@@ -7,7 +7,7 @@
  *
  * ── Genderless by construction, and why it is not optional here ──────────────────────────────────
  *
- * Both primary users are women: Dr. Sahar Khalil, the Toll Manufacturing Manager, and Reham Elwiy, the Regulatory
+ * Both primary users are women: AB, the Toll Manufacturing Manager, and OF-0004, the Regulatory
  * Affairs Supervisor. Arabic marks gender on verbs in the imperative and on the second-person
  * pronoun, so the ordinary way to write a UI — "اختر", "احسب", "بياناتك" — addresses a man. The whole
  * app was swept neutral in English on 2026-10-05 for exactly this reason; this file is that ruling
@@ -21,7 +21,7 @@
  *   3. Noun phrases for headings, so nothing has to agree with anybody.
  *   4. Impersonal passive for outcomes. `تم الحفظ` / `تعذّر الحفظ`, never `حفظت` or `لم تحفظ`.
  *
- * The actor is named as a PERSON where one has to appear — `آخر تعديل — سحر خليل` — which carries no
+ * The actor is named as a PERSON where one has to appear — `آخر تعديل — الاسم الأول والأخير` — which carries no
  * grammatical gender at all and is also more useful than a pronoun.
  *
  * ── Latin digits, deliberately ───────────────────────────────────────────────────────────────────
@@ -89,7 +89,7 @@ export function reorderEmailMaterialLabel(code: string, storedNameEn: string): s
   return code === PACKAGING_BOX_CODE ? packagingBoxName("en") : storedNameEn;
 }
 
-export type ProductionPlanningTabKey = "planner" | "stock" | "cost" | "run" | "settings";
+export type ProductionPlanningTabKey = "planner" | "timing" | "stock" | "cost" | "run" | "settings";
 
 /**
  * Which language the module is showing, chosen by the owner with a TOGGLE (his instruction,
@@ -108,6 +108,7 @@ export function coerceProductionPlanningLanguage(value: unknown): ProductionPlan
 
 export const PRODUCTION_PLANNING_TABS: readonly { key: ProductionPlanningTabKey; label: string }[] = [
   { key: "planner", label: "المُخطِّط" },
+  { key: "timing", label: "متى نطلب" },
   { key: "stock", label: "المخزون" },
   { key: "cost", label: "التكلفة" },
   { key: "run", label: "التنفيذ" },
@@ -191,6 +192,12 @@ export const PP = {
   atOwnStore: "مخزن ساتو",
   totalHeld: "الإجمالي",
   beforeOverage: "قبل الفاقد",
+  // One box and one batch on their own (owner, 2026-12-23: "استهلاك العلبه يطلع لي في كولم لكل ايتم").
+  consumptionTitle: "استهلاك العلبة والتشغيلة",
+  consumptionHint: "صافي بدون فاقد، والعلبة والتشغيلة بدون العينات المجانية",
+  consumptionPerBox: "استهلاك العلبة",
+  consumptionPerBatch: "استهلاك التشغيلة",
+  consumptionPerPlan: "صافي الخطة كلها",
   netNeed: "الصافي",
   lossLabel: "الفاقد",
   totalNeeded: "الإجمالي المطلوب",
@@ -384,7 +391,7 @@ export const PP = {
   stockCountAfter: "بعد الإنتاج — يُحفظ كما هو",
   stockCountTimingHint: "تم تسجيل إنتاج من هذه الخامة وما زال في انتظار رصيد المصنع",
 
-  // ── The audit of 24 Nov 2026 (Dr. Sahar) ──────────────────────────────────────────────────────
+  // ── The audit of 24 Nov 2026 (AB) ──────────────────────────────────────────────────────
   productBarHint: "كل التبويبات تعرض هذا المنتج",
   awaitingBannerTitle: "إنتاج في انتظار رصيد المصنع",
   awaitingBannerOpen: "الانتقال إلى التنفيذ",
@@ -455,7 +462,6 @@ export const PP = {
     "التركيبة مؤرشفة: أي تعديل يُغلق السطر الساري في تاريخه ويفتح سطراً جديداً، فتبقى الخطة السابقة قابلة لإعادة الإنتاج بتركيبتها",
   compositionColMaterial: "المادة",
   compositionColQty: "الكمية",
-  compositionColBasis: "الأساس",
   compositionColSupplier: "التوريد",
   compositionEdit: "تعديل السطر",
   compositionEnter: "إدخال السطر",
@@ -479,6 +485,42 @@ export const PP = {
   compositionPerThousandHint: "بنفس وحدة الكمية، كما يذكرها المصنع؛ التحويل يملأ خانة الكمية حسب الأساس وعدد الشرائط أو الوحدات في العلبة",
   compositionPerThousandApply: "تحويل",
   compositionPerThousandCannot: "لا يمكن التحويل: الرقم غير صحيح، أو المنتج لا يحدد عدد الشرائط أو الوحدات في العلبة",
+  timingTitle: "متى نطلب المواد الخام",
+  timingSubtitle: "المخزون مقسومًا على ما يُباع فعلًا كل شهر، ثم يُطرح منه وقت التوريد وأيام الأمان",
+  timingNotLinked: "هذا المنتج غير مربوط بالإغلاق الشهري، فلا يوجد معدل بيع يُحسب عليه. كود المنتج يُضاف في الأسفل.",
+  timingNoSales: "لا توجد مبيعات منشورة لهذا المنتج في الإغلاق الشهري حتى الآن.",
+  timingPace: "يُباع في الشهر",
+  timingPaceUnit: "تشغيلة",
+  timingBoxesPerMonth: "علبة في الشهر",
+  timingBoxesUnit: "متوسط الإغلاقات المنشورة",
+  timingLate: "تأخر طلبها",
+  timingLateUnit: "من عدد مواد",
+  timingMissing: "ينقصها وقت التوريد",
+  timingMaterial: "المادة",
+  timingStock: "المخزون يكفي",
+  timingLasts: "ينتهي في",
+  timingOrderBy: "آخر موعد للطلب",
+  timingBatches: "تشغيلة",
+  timingBatchOne: "تشغيلة",
+  timingDays: "يوم",
+  timingLeadTime: "وقت التوريد",
+  timingLeadTimeInvalid: "وقت التوريد رقم صحيح من 0 إلى 730 يومًا.",
+  timingNoLeadTime: "وقت التوريد غير مسجل بعد",
+  timingOverFiveYears: "أكثر من 5 سنوات",
+  timingLateBy: "متأخر",
+  timingStatusOut: "غير متوفر",
+  timingStatusNow: "الطلب الآن",
+  timingStatusSoon: "الطلب قريبًا",
+  timingStatusEnough: "يكفي",
+  timingStatusNoLead: "ينقص وقت التوريد",
+  timingShared: "نفس المنتج يُصنع في مصنع آخر أيضًا. الحساب هنا يفترض أن هذا المصنع ينتج الكمية كلها:",
+  timingLimits: "الحساب للمادة الخام فقط. العلب الجاهزة في المخزن تعطي وقتًا أطول، والعينات المجانية غير محسوبة.",
+  timingMonths: "المبيعات المنشورة",
+  timingSetup: "أساس الحساب",
+  timingSalesCode: "كود المنتج في الإغلاق الشهري",
+  timingSalesCodeHint: "مثل IV001. الفراغ يلغي الربط",
+  timingSafetyDays: "أيام الأمان",
+  timingSafetyDaysHint: "أيام إضافية قبل نفاد المخزون، لكل المنتجات",
   settingsPackaging: "تعبئة العلبة",
   settingsPackagingHint: "عدد الوحدات (الكبسولات أو الأكياس) وعدد الشرائط في علبة واحدة؛ عليهما يُحسب كل سطر لكل علبة أو لكل شريط",
   settingsUnitsPerBox: "الوحدات في العلبة",
@@ -559,6 +601,8 @@ export const PP = {
   sheetColBasisLabel: "أساس الحساب",
   sheetColQtyPerBasis: "الكمية لكل أساس",
   sheetColBasisCount: "عدد الأساس",
+  sheetColPerBox: "استهلاك العلبة، بوحدة الأساس",
+  sheetColPerBatch: "استهلاك التشغيلة",
   sheetColSupplier: "من يورد",
   sheetColPrice: "السعر للوحدة",
   sheetColCostUsd: "التكلفة بالدولار",
@@ -709,6 +753,11 @@ export const PP_EN: Record<ProductionPlanningStringKey, string> = {
   atOwnStore: "Sato store",
   totalHeld: "Total",
   beforeOverage: "Before overage",
+  consumptionTitle: "Used per box and per batch",
+  consumptionHint: "Net, with no loss; the box and the batch leave the free samples out",
+  consumptionPerBox: "Used per box",
+  consumptionPerBatch: "Used per batch",
+  consumptionPerPlan: "Net for the whole plan",
   netNeed: "Net",
   lossLabel: "Loss",
   totalNeeded: "Total needed",
@@ -893,7 +942,7 @@ export const PP_EN: Record<ProductionPlanningStringKey, string> = {
   stockCountAfter: "After the production — kept as typed",
   stockCountTimingHint: "A production waiting for the factory's balance has drawn on this material",
 
-  // ── The audit of 24 Nov 2026 (Dr. Sahar) ──────────────────────────────────────────────────────
+  // ── The audit of 24 Nov 2026 (AB) ──────────────────────────────────────────────────────
   productBarHint: "Every tab shows this product",
   awaitingBannerTitle: "A production is waiting for the factory's balance",
   awaitingBannerOpen: "Go to Execution",
@@ -968,7 +1017,6 @@ export const PP_EN: Record<ProductionPlanningStringKey, string> = {
     "The formula is versioned: a change closes the line in force on its own date and opens a new one, so a plan committed earlier still reproduces under the formula it was committed with",
   compositionColMaterial: "Material",
   compositionColQty: "Quantity",
-  compositionColBasis: "Basis",
   compositionColSupplier: "Supplied by",
   compositionEdit: "Edit the line",
   compositionEnter: "Enter the line",
@@ -992,6 +1040,42 @@ export const PP_EN: Record<ProductionPlanningStringKey, string> = {
   compositionPerThousandHint: "In the same unit as the quantity, the way the factory gives it; Convert fills the quantity from the basis and the strips or units in a box",
   compositionPerThousandApply: "Convert",
   compositionPerThousandCannot: "Cannot convert: the figure is not a number, or the product does not say how many strips or units its box holds",
+  timingTitle: "When to order raw materials",
+  timingSubtitle: "The stock divided by what really sells each month, less the delivery time and the safety days",
+  timingNotLinked: "This product is not linked to the monthly closing, so there is no selling pace to count with. Its code is added below.",
+  timingNoSales: "No published closing shows a sale of this product yet.",
+  timingPace: "Sold a month",
+  timingPaceUnit: "batches",
+  timingBoxesPerMonth: "Boxes a month",
+  timingBoxesUnit: "average of the published closings",
+  timingLate: "Late to order",
+  timingLateUnit: "materials out of",
+  timingMissing: "Delivery time missing",
+  timingMaterial: "Material",
+  timingStock: "Stock is enough for",
+  timingLasts: "Runs out on",
+  timingOrderBy: "Order by",
+  timingBatches: "batches",
+  timingBatchOne: "batch",
+  timingDays: "days",
+  timingLeadTime: "Delivery time",
+  timingLeadTimeInvalid: "Delivery time is a whole number of days, 0 to 730.",
+  timingNoLeadTime: "Delivery time not entered yet",
+  timingOverFiveYears: "More than 5 years",
+  timingLateBy: "late by",
+  timingStatusOut: "Out of stock",
+  timingStatusNow: "Order now",
+  timingStatusSoon: "Order soon",
+  timingStatusEnough: "Enough",
+  timingStatusNoLead: "Delivery time missing",
+  timingShared: "The same product is also made at another factory. This assumes this factory makes all of it:",
+  timingLimits: "Raw material only. Finished boxes in the store give more time, and free samples are not counted.",
+  timingMonths: "Published sales",
+  timingSetup: "What it is counted from",
+  timingSalesCode: "Product code in the monthly closing",
+  timingSalesCodeHint: "Such as IV001. Left blank removes the link",
+  timingSafetyDays: "Safety days",
+  timingSafetyDaysHint: "Extra days before the stock runs out, for every product",
   settingsPackaging: "Box packaging",
   settingsPackagingHint: "How many units (capsules or sachets) and how many strips one box holds; every per-box and per-strip line is counted from these",
   settingsUnitsPerBox: "Units per box",
@@ -1068,6 +1152,8 @@ export const PP_EN: Record<ProductionPlanningStringKey, string> = {
   sheetColBasisLabel: "Basis",
   sheetColQtyPerBasis: "Quantity per basis",
   sheetColBasisCount: "Basis count",
+  sheetColPerBox: "Used per box, in the basis unit",
+  sheetColPerBatch: "Used per batch",
   sheetColSupplier: "Supplied by",
   sheetColPrice: "Unit price",
   sheetColCostUsd: "Cost in dollars",
@@ -1156,7 +1242,6 @@ export const PRODUCTION_PLANNING_EMAIL_EN = {
   colCover: "COVER",
   colExpiryDate: "EXPIRY DATE",
   colHeld: "HELD NOW",
-  colLocation: "HELD AT",
   colMaterial: "MATERIAL",
   colPerRun: "NEEDED PER RUN",
   colQtyHeld: "QUANTITY HELD",
@@ -1209,8 +1294,8 @@ export const EXPIRY_EMAIL_COLUMNS: readonly ProductionPlanningEmailColumn[] = [
   { label: PRODUCTION_PLANNING_EMAIL_EN.colMaterial },
   { label: PRODUCTION_PLANNING_EMAIL_EN.colExpiryDate },
   { align: "right", label: PRODUCTION_PLANNING_EMAIL_EN.colTimeLeft },
+  // Where it is held stands under the quantity: a fifth column ran 24 px off a phone in every mail app.
   { align: "right", label: PRODUCTION_PLANNING_EMAIL_EN.colQtyHeld },
-  { label: PRODUCTION_PLANNING_EMAIL_EN.colLocation },
 ];
 
 /** How loudly a row is coloured. Out of stock is the only one that cannot wait for the next run. */
@@ -1638,8 +1723,7 @@ export function buildExpiryEmailRow(parts: {
     { note: parts.severityLabel, text: parts.materialName, tone: parts.tone },
     { text: parts.expiryDate },
     { text: parts.daysNote },
-    { text: unit === "" ? parts.heldText : `${parts.heldText} ${unit}` },
-    { text: parts.locationName },
+    { sub: parts.locationName, text: unit === "" ? parts.heldText : `${parts.heldText} ${unit}` },
   ];
 }
 
@@ -1661,6 +1745,8 @@ export const BASIS_LABELS = {
   per_box: "لكل علبة (كرتونة)",
   /** One blister strip, as Saginkgo's foil is counted: 3 a box and 1 a sample. */
   per_strip: "لكل شريط",
+  /** The saleable box and the sample's own box alike, as a leaflet that goes in both is counted. */
+  per_any_box: "لكل علبة، شاملة علب العينات",
 } as const;
 
 /** The same labels with the product's own dose written into the per-dose one. */
@@ -1837,6 +1923,7 @@ function unitLabelAr(unit: string | null | undefined): string {
  */
 export const PRODUCTION_PLANNING_TABS_EN: readonly { key: ProductionPlanningTabKey; label: string }[] = [
   { key: "planner", label: "Planner" },
+  { key: "timing", label: "When to order" },
   { key: "stock", label: "Stock" },
   { key: "cost", label: "Cost" },
   { key: "run", label: "Execution" },
@@ -1852,6 +1939,7 @@ export const BASIS_LABELS_EN = {
   per_sample_unit: "per sample",
   per_box: "per box (carton)",
   per_strip: "per strip",
+  per_any_box: "per box, sample boxes included",
 } as const;
 
 /** The same labels with the product's own dose written into the per-dose one. */
@@ -1978,6 +2066,8 @@ export type ProductionPlanningErrorKey =
   | "activeFlagRequired"
   | "materialAndLocationRequired"
   | "productNotFound"
+  | "salesCodeUnknown"
+  | "safetyDaysInvalid"
   | "hrIdRequired"
   | "exclusionReasonRequired"
   | "fxRateMustBePositive"
@@ -2030,6 +2120,8 @@ export const PRODUCTION_PLANNING_ERRORS: Record<ProductionPlanningErrorKey, stri
   activeFlagRequired: "يجب تحديد إيقاف المادة أو إرجاعها.",
   materialAndLocationRequired: "المادة والموقع مطلوبان.",
   productNotFound: "المنتج غير موجود.",
+  salesCodeUnknown: "لا يوجد منتج بهذا الكود في الإغلاق الشهري.",
+  safetyDaysInvalid: "أيام الأمان رقم صحيح من 0 إلى 365.",
   hrIdRequired: "رقم الموظف مطلوب.",
   exclusionReasonRequired: "سبب الاستثناء مطلوب.",
   fxRateMustBePositive: "سعر الصرف يجب أن يكون أكبر من صفر.",
@@ -2085,6 +2177,8 @@ export const PRODUCTION_PLANNING_ERRORS_EN: Record<ProductionPlanningErrorKey, s
   activeFlagRequired: "Say whether the material is being retired or restored.",
   materialAndLocationRequired: "A material and a location are both required.",
   productNotFound: "No such product.",
+  salesCodeUnknown: "No product in the monthly closing has this code.",
+  safetyDaysInvalid: "Safety days is a whole number from 0 to 365.",
   hrIdRequired: "An employee id is required.",
   exclusionReasonRequired: "A reason for excluding the run is required.",
   fxRateMustBePositive: "An exchange rate must be greater than zero.",

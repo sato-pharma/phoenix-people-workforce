@@ -23,7 +23,7 @@ import type { MarketAwarenessLine } from "@/lib/market-awareness/lines";
  * name, but it is who the slot was SENT to, never who is allowed to answer it.
  *
  * NSM PER LINE, NOT PER COMPANY. "National Sales Manager" is held by three people, one per line —
- * Magdy El Senosey on Anti Infective, Ali Elsayed on Pedia, Amr Elsebaey on CNS. A role check with
+ * AI-0008 on Anti Infective, A-12 on Pedia, B-122 on CNS. A role check with
  * no line in it would put all three on every activity.
  */
 

@@ -30,6 +30,7 @@ import {
   PortalRecordFields,
   PortalResponsiveDataList,
 } from "@/components/employee-portal/portal-primitives";
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -44,7 +45,9 @@ import {
 import { WhatsAppSendDialog } from "@/components/recruitment/whatsapp-send-dialog";
 import type { ProbationRow, TrafficStatus } from "@/lib/probation/types";
 import { cn } from "@/lib/utils";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 
 
@@ -70,6 +73,7 @@ type SortKey =
   | "name-desc";
 
 const allValue = "__all__";
+const LIST_PAGE_SIZE = 10;
 
 const selectClassName  = phxSelectClassName;
 
@@ -121,7 +125,7 @@ function workflowLabel(status: string | null | undefined) {
 }
 
 function formatDate(value: string) {
-  return formatDateOnly(value, "en", {
+  return formatDateOnly(value, "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -316,12 +320,17 @@ export function ProbationTracker({
         ...row,
         feedbackStatus: row.workflow?.managerFeedback ? "Submitted" : "Pending",
         probationDayStatus: row.workflow?.decision
-          ? row.workflow.decision
+          ? humanizeCode(row.workflow.decision)
           : `Day ${probationDay} / ${Math.max(0, row.days_remaining)} days remaining`,
       };
     }),
     [filteredRows],
   );
+
+  // A page on screen of each list; the summary, the counts and the exports read every row.
+  const listKey = [areaFilter, jobFilter, lineFilter, trafficFilter, employmentFilter, sortBy, query].join("|");
+  const [feedbackPage, markFeedbackTop] = usePagedList(feedbackReportRows, LIST_PAGE_SIZE, listKey);
+  const [employeesPage, markEmployeesTop] = usePagedList(filteredRows, LIST_PAGE_SIZE, listKey);
 
   const hasActiveFilters =
     areaFilter !== allValue ||
@@ -433,7 +442,7 @@ export function ProbationTracker({
                 variant="secondary"
               >
                 <RefreshCw className="h-4 w-4" />
-                Reset Filters
+                Clear filters
               </Button>
               {canExport ? (
                 <>
@@ -478,6 +487,7 @@ export function ProbationTracker({
           title="Probation Period"
         />
 
+        <ApprovalTabs chart="probation" className="space-y-4" label="Employees">
         {isExecutiveReadOnly ? (
           <AdminCallout tone="warning">
             <ShieldCheck className="mt-0.5 h-4 w-4 text-[#B45309]" />
@@ -590,6 +600,7 @@ export function ProbationTracker({
 
       {canManageWorkflow ? (
         <Card className={`${panelClassName} overflow-hidden p-0`}>
+          <div className="scroll-mt-28" ref={markFeedbackTop} />
           <AdminSectionHeader
             action={<Badge variant="neutral">{feedbackReportRows.filter((row) => row.feedbackStatus === "Pending").length} pending</Badge>}
             description="HR/Admin view of manager feedback status during the fixed 90-day probation period."
@@ -606,7 +617,7 @@ export function ProbationTracker({
               />
             }
             getKey={(row) => row.hr_id}
-            items={feedbackReportRows}
+            items={feedbackPage.rows}
             renderCard={(row) => (
               <PortalRecordCard
                 accent={row.feedbackStatus === "Pending" ? "amber" : "emerald"}
@@ -633,19 +644,18 @@ export function ProbationTracker({
                       label: "Manager of Manager",
                       value: row.manager_manager_name ?? "—",
                     },
-                    { label: "Feedback By", value: row.workflow?.managerReviewedBy ?? "-" },
+                    // "Pending" above already says there is none yet: only what was written is listed.
+                    { label: "Feedback by", value: row.workflow?.managerReviewedBy },
                     {
-                      label: "Feedback Date",
-                      value: row.workflow?.managerReviewedAt
-                        ? formatDate(row.workflow.managerReviewedAt)
-                        : "-",
+                      label: "Feedback date",
+                      value: row.workflow?.managerReviewedAt ? formatDate(row.workflow.managerReviewedAt) : null,
                     },
                     {
                       label: "Recommendation",
-                      value: row.workflow?.decision ?? row.workflow?.hrRecommendation ?? "-",
+                      value: humanizeCode(row.workflow?.decision) || row.workflow?.hrRecommendation,
                     },
-                    { label: "Feedback Text", value: row.workflow?.managerFeedback ?? "-" },
-                  ]}
+                    { label: "Feedback", value: row.workflow?.managerFeedback },
+                  ].filter((field) => field.value)}
                 />
               </PortalRecordCard>
             )}
@@ -667,12 +677,12 @@ export function ProbationTracker({
                 */}
             <table className="w-full table-fixed text-left text-xs">
               <colgroup>
-                <col className="w-[17%]" />
-                <col className="w-[11%]" />
                 <col className="w-[15%]" />
-                <col className="w-[30%]" />
-                <col className="w-[14%]" />
-                <col className="w-[13%]" />
+                <col className="w-[13.5%]" />
+                <col className="w-[14.5%]" />
+                <col className="w-[23.5%]" />
+                <col className="w-[21%]" />
+                <col className="w-[12.5%]" />
               </colgroup>
               <thead className="bg-slate-50/90 text-xs uppercase tracking-[0.12em] text-text-secondary">
                 <tr className="border-b border-slate-200">
@@ -691,7 +701,7 @@ export function ProbationTracker({
                 </tr>
               </thead>
               <tbody className="divide-y divide-phx-line">
-                {feedbackReportRows.map((row) => (
+                {feedbackPage.rows.map((row) => (
                     <tr className="align-top transition-colors hover:bg-slate-50/65" key={`feedback:${row.hr_id}`}>
                       <td className={cn(probationTableCellClassName, "break-words align-top")}>
                         <span className="block break-words font-semibold text-text">{row.full_name}</span>
@@ -720,7 +730,7 @@ export function ProbationTracker({
                       </td>
                       <td className={cn(probationTableCellClassName, "break-words align-top")}>
                         <span className="block break-words">
-                          {row.workflow?.decision ?? row.workflow?.hrRecommendation ?? "-"}
+                          {humanizeCode(row.workflow?.decision) || row.workflow?.hrRecommendation || "-"}
                         </span>
                         <span className="mt-1 block">
                           <Badge variant={row.feedbackStatus === "Pending" ? "warning" : "success"}>{row.feedbackStatus}</Badge>
@@ -738,10 +748,12 @@ export function ProbationTracker({
               </div>
             )}
           />
+          <PaginationControls {...feedbackPage.controls} />
         </Card>
       ) : null}
 
       <Card className={`${panelClassName} overflow-hidden p-0`}>
+        <div className="scroll-mt-28" ref={markEmployeesTop} />
         <AdminSectionHeader
           action={
             <div className="flex flex-wrap gap-2">
@@ -765,7 +777,7 @@ export function ProbationTracker({
             />
           }
           getKey={(row) => row.hr_id}
-          items={filteredRows}
+          items={employeesPage.rows}
           renderCard={(row) => {
             const traffic = getTrafficStatus(row.days_remaining);
 
@@ -836,12 +848,12 @@ export function ProbationTracker({
               */}
             <table className="w-full table-fixed text-left text-xs">
               <colgroup>
-                <col className="w-[22%]" />
+                <col className="w-[20.5%]" />
                 <col className="w-[12%]" />
                 <col className="w-[15%]" />
                 <col className="w-[17%]" />
                 <col className="w-[10%]" />
-                <col className="w-[12%]" />
+                <col className="w-[13.5%]" />
                 <col className="w-[12%]" />
               </colgroup>
               <thead className="sticky top-0 bg-slate-50/90 backdrop-blur">
@@ -862,7 +874,7 @@ export function ProbationTracker({
               </tr>
             </thead>
             <tbody className="divide-y divide-phx-line">
-              {filteredRows.map((row) => {
+              {employeesPage.rows.map((row) => {
                   const traffic = getTrafficStatus(row.days_remaining);
                   const progress = getProbationProgress(row.days_remaining);
 
@@ -912,6 +924,7 @@ export function ProbationTracker({
             </div>
           )}
         />
+        <PaginationControls {...employeesPage.controls} />
       </Card>
 
       {/*
@@ -926,6 +939,7 @@ export function ProbationTracker({
         /probation/cases/<caseId>. Do not re-add a second feedback surface here.
       */}
 
+        </ApprovalTabs>
       </div>
     </div>
   );

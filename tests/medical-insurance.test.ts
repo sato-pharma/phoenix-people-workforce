@@ -325,13 +325,35 @@ function testSomeoneWhoDeclinesIsExcluded() {
   const actionsSource = stripComments(readFileSync("src/components/medical-insurance/medical-insurance-actions.tsx", "utf8"));
   assert.match(actionsSource, /decision: "keep_out", hrId: action.hrId, reason: DECLINED_REASON/, "the Exclude press records a keep-off exception with the decline reason");
   const membersSource = stripComments(readFileSync("src/components/medical-insurance/medical-insurance-members.tsx", "utf8"));
-  assert.match(membersSource, /action: "end", coverageEnd: member.coverageStart, endReason: declined, keepOut: true/, "excluding someone on the register ends them from their first day and keeps them off");
+  assert.match(membersSource, /medical-insurance\/exceptions", "POST", \{ decision: "keep_out", hrId: member\.hrId, reason: declined \}/, "excluding someone on cover records the Exclude and leaves their cover for the Send to end");
+  assert.doesNotMatch(membersSource, /coverageEnd: member\.coverageStart/, "Exclude never ends cover without the insurer being told");
+}
+
+/**
+ * Someone still working here, on cover, who does not want it (owner, 29 Dec 2026: "she didn't resign but I want to take
+ * her off … let me send the email"): Exclude lists them under To remove, once, until the deletion is sent.
+ */
+function testSomeoneExcludedWhileOnCoverIsListedToRemove() {
+  const out = { decision: "keep_out" as const, hrId: "T-1", id: "e-1", reason: "Does not want medical insurance" };
+  const day = "2026-12-29";
+  const listed = actionsFor([employee()], [member(), member({ id: "m-2", memberType: "spouse", name: "Test Spouse", principalMemberId: "m-1" })], [out], day);
+  assert.equal(listed.length, 1, "one row, the family counted on it");
+  const row = listed[0]!;
+  assert.deepEqual([row.kind, row.key, row.timing, row.reason, row.excludedBy, row.dependants], ["remove", "remove:m-1", "now", out.reason, "e-1", 1]);
+  assert.equal(defaultDeletionDay(row, { coverStart: POLICY.startsOn, policyStartsOn: POLICY.startsOn, sendingDay: day }), "2026-12-15", "the deletion goes as far back as Libano-Suisse accepts");
+  assert.equal(actionsFor([employee()], [member()], [], day).length, 0, "with no Exclude, someone working here is never listed to remove");
+  assert.equal(actionsFor([employee()], [member({ coverageEnd: "2026-12-15" })], [out], day).length, 0, "once sent, they are neither to remove nor to add");
+  assert.equal(actionsFor([employee()], [member({ coverageEnd: "2027-01-05" })], [out], day).length, 0, "an end already sent for a later day is not asked for twice");
+  const leaving = actionsFor([employee({ employmentStatus: "resigned", exitDay: day })], [member()], [out], day);
+  assert.deepEqual(leaving.map((action) => [action.kind, action.reason, action.excludedBy]), [["remove", "Has left", undefined]], "a leaver who was excluded is one row, as a leaver");
+  const actionsSource = stripComments(readFileSync("src/components/medical-insurance/medical-insurance-actions.tsx", "utf8"));
+  assert.match(actionsSource, /if \(action\.excludedBy\) \{\s*void save\(\(\) => sendJson\(`\/api\/medical-insurance\/exceptions\/\$\{action\.excludedBy\}`, "DELETE"\)/, "Keep on the policy undoes the Exclude, never adds a second exception");
 }
 
 /**
  * The three service fixes that rode on a review, each pinned so reverting it turns something red:
  *   1. an employee on leave is still an employee (the lifecycle set, not the literal "active");
- *   2. Exclude/keep-out is refused for someone with an open row, and a reinstate is refused when another open row exists;
+ *   2. Exclude is taken for someone on cover and never touches their cover itself, and a reinstate is refused when another open row exists;
  *   3. Put back and Add someone both revoke a live keep_out, each with its own audit row, and Put back revokes FIRST.
  * (1) is behaviour; the rest is database work no unit can run, so the service's own text is held to its order.
  */
@@ -347,7 +369,7 @@ function testTheServiceFixesCannotBeRevertedQuietly() {
 
   const guardStart = service.indexOf("export async function addMedicalInsuranceException(");
   const guard = service.slice(guardStart, service.indexOf("export async function revokeMedicalInsuranceException("));
-  assert.match(guard, /if \(input\.decision === "keep_out"\) \{[\s\S]*?\.is\("coverage_ends_on", null\)[\s\S]*?already on the register/, "a bare keep_out is refused for someone with an open row");
+  assert.doesNotMatch(guard, /medical_insurance_members|already on the register/, "an Exclude is taken for someone on cover, and never touches the register itself");
 
   const reinstate = service.slice(service.indexOf('input.action === "reinstate"'), service.indexOf('const coverageStart = cleanDay(input.coverageStart, "The start of cover") ?? member.coverage_starts_on;'));
   const precheck = reinstate.indexOf('.neq("id", memberId)');
@@ -548,8 +570,8 @@ async function testTheMemberFileIsTheInsurersOwnSheet() {
   assert.match(LIBANO_MEMBER_FILE_HEADERS[21], /"Staff #"/);
   assert.match(LIBANO_MEMBER_FILE_HEADERS[38], /Beneficiary full name/);
 
-  assert.deepEqual(splitLibanoName("Ahmed Mohamed Ali Hassan"), { father: "Mohamed", first: "Ahmed", last: "Ali Hassan" });
-  assert.deepEqual(splitLibanoName("Ahmed Ali"), { father: "", first: "Ahmed", last: "Ali" });
+  assert.deepEqual(splitLibanoName("Ahmed Mohamed Abdelbaky Hoseiny"), { father: "Mohamed", first: "Ahmed", last: "Abdelbaky Hoseiny" });
+  assert.deepEqual(splitLibanoName("Ahmed Abdelbaky"), { father: "", first: "Ahmed", last: "Abdelbaky" });
   assert.equal(libanoDay("2019-04-08"), "08042019");
   assert.equal(libanoDay(null), "");
 
@@ -918,7 +940,7 @@ function testTheLibanoEmailGoesToTheInsurerAndTheTestToTheOwnerAlone() {
     principalNumber: null,
     staffNumber: "A-2",
   });
-  const rows = [line("Ahmed <Ali>", "employee"), line("Mona Ali", "spouse")];
+  const rows = [line("Ahmed <Abdelbaky>", "employee"), line("Mona Abdelbaky", "spouse")];
   const workbook = new Uint8Array([80, 75, 3, 4]);
   // 01:30 in Cairo on the 27th is still the 26th in UTC: the subject carries Cairo's day.
   const base = { atIso: "2026-11-26T23:30:00.000Z", fileName: "Libano-Suisse-members-deletions-2026-11-27.xlsx", kind: "deletions" as const, policyNumber: "P-1", rows, systemFromAddress: "phoenix@send.satopharma.com", workbook };
@@ -935,8 +957,8 @@ function testTheLibanoEmailGoesToTheInsurerAndTheTestToTheOwnerAlone() {
   assert.ok(real.input.html.includes(">This is an automated email from Phoenix Workforce, Sato Pharma HR system.</p>"), "the automated note is exactly the owner's words, nothing more");
   assert.match(real.input.html, /color:#0A527D;font-weight:700">Dear Libano-Suisse team,<\/p>/, "the greeting is bold navy");
   assert.match(real.input.html, /color:#0A527D;font-weight:700">Kind regards,<\/p>/, "the valediction is bold navy");
-  assert.match(real.input.html, /Ahmed &lt;Ali&gt;/, "a name is escaped, never written into the email as markup");
-  assert.ok(!real.input.html.includes("Ahmed <Ali>"), "the raw name never reaches the html");
+  assert.match(real.input.html, /Ahmed &lt;Abdelbaky&gt;/, "a name is escaped, never written into the email as markup");
+  assert.ok(!real.input.html.includes("Ahmed <Abdelbaky>"), "the raw name never reaches the html");
   // An EMAIL, not a letter (owner, 27 Nov 2026: "It very looks like a PDF. I wanted email … remove the part above
   // the Dear Libano-Suisse"): it opens at the greeting, and the signed Beyond letter's gold lives only in the
   // people table's rules and the HR Manager's signature block.
@@ -978,17 +1000,17 @@ function testTheLibanoEmailGoesToTheInsurerAndTheTestToTheOwnerAlone() {
   assert.notEqual(planLibanoMovementEmail({ ...base, atIso: "2026-11-26T23:31:00.000Z", test: true }).dedupeKey, test.dedupeKey, "a test can be sent again a minute later");
 
   // A file sent again (owner, 27 Nov 2026: "I will send the email again ... put one line: the photos are attached,
-  // and Nourhan's data"): one line says so, and the outbox never answers it with the first send.
+  // and AI-0037's data"): one line says so, and the outbox never answers it with the first send.
   const photo = { bytes: Buffer.from([1, 2, 3]), contentType: "image/jpeg", fileName: "AI-0037.jpg" };
   const firstAdd = planLibanoMovementEmail({ ...base, kind: "additions" });
-  const again = planLibanoMovementEmail({ ...base, kind: "additions", photos: [photo], resent: { fatherNameFilled: ["Nourhan Abdelmoniem"], names: ["Nourhan Abdelmoniem", "Samar Kamel Abd ELall Ali"] } });
-  const againLine = "We are sending this again with the personal photos attached, each named by the staff ID, and with Nourhan Abdelmoniem's father name, which was missing, now filled in from the national ID card.";
+  const again = planLibanoMovementEmail({ ...base, kind: "additions", photos: [photo], resent: { fatherNameFilled: ["Naguib Amr"], names: ["Naguib Amr", "Salma Kamal Abd ELall Abdelbaky"] } });
+  const againLine = "We are sending this again with the personal photos attached, each named by the staff ID, and with Naguib Amr's father name, which was missing, now filled in from the national ID card.";
   assert.ok(again.input.text.includes(againLine), "the resend carries its one line");
   assert.ok(again.input.html.includes("We are sending this again with the personal photos attached"), "the letter carries it too");
   assert.ok(!again.input.text.includes("Their personal photos are attached"), "one line, never the photo sentence twice");
   assert.notEqual(again.dedupeKey, firstAdd.dedupeKey, "sent again the same day, it still leaves");
   assert.ok(!firstAdd.input.text.includes("sending this again"), "a first send says nothing about sending again");
-  assert.equal(libanoResendLine({ fatherNameFilled: [], names: ["Samar"] }, true), "We are sending this again with the personal photos attached, each named by the staff ID.");
+  assert.equal(libanoResendLine({ fatherNameFilled: [], names: ["Salma"] }, true), "We are sending this again with the personal photos attached, each named by the staff ID.");
   assert.equal(libanoResendLine(undefined, true), "");
   const page2 = readFileSync("src/components/medical-insurance/medical-insurance-actions.tsx", "utf8");
   assert.ok(page2.includes("Sent before, send again"), "the page lists who can be sent again");
@@ -998,9 +1020,20 @@ function testTheLibanoEmailGoesToTheInsurerAndTheTestToTheOwnerAlone() {
   assert.throws(() => planLibanoMovementEmail({ ...base, rows: [] }), /Nobody is on the file/, "an empty file is never sent");
 
   const registry = readFileSync("src/lib/security/access-registry.ts", "utf8");
-  assert.ok(registry.includes(`pattern: "/api/medical-insurance/movement-file/send", permission: { resource: "medical_insurance", action: "export" }`));
+  // The email leaves under the owner's name and then changes the register, so pressing Send is the
+  // money seat's (medical_insurance_invoices, the Super Admin). The HR seats still export the file.
+  assert.ok(registry.includes(`pattern: "/api/medical-insurance/movement-file/send", permission: { resource: "medical_insurance_invoices", action: "export" }`));
   const route = readFileSync("app/api/medical-insurance/movement-file/send/route.ts", "utf8");
-  assert.ok(route.includes("assertSameOriginMutation(request)") && route.includes(`assertPermission(access, "medical_insurance", "export")`));
+  assert.ok(route.includes("assertSameOriginMutation(request)") && route.includes(`assertPermission(access, "medical_insurance_invoices", "export")`));
+  assert.doesNotMatch(route, /"medical_insurance", "export"/, "never the register's seat");
+  assert.ok(
+    service2.includes(`Promise<LibanoMovementEmailOutcome> {`) &&
+      /sendLibanoMovementEmail\([^)]*\): Promise<LibanoMovementEmailOutcome> \{\s*(?:\/\/[^\n]*\s*)*await assertPermission\(access, "medical_insurance_invoices", "export"\);/.test(service2),
+    "and the service refuses it too, before anything is read",
+  );
+  const sendPage = readFileSync("src/components/medical-insurance/medical-insurance-actions.tsx", "utf8");
+  assert.ok(sendPage.includes("onSend={canSend ?") && sendPage.includes("{props.onSend ? ("), "a seat that may not send is shown no Send button");
+  assert.ok(readFileSync("src/components/medical-insurance/medical-insurance-page.tsx", "utf8").includes("canSend={Boolean(money)}"), "and only the money seat is handed one");
   const service = readFileSync("src/lib/medical-insurance/service.ts", "utf8");
   assert.ok(service.includes("sendDurableEmail(") && service.includes(`sender: "phoenix"`), "the button email goes through the durable outbox");
   const page = readFileSync("src/components/medical-insurance/medical-insurance-actions.tsx", "utf8");
@@ -1008,7 +1041,7 @@ function testTheLibanoEmailGoesToTheInsurerAndTheTestToTheOwnerAlone() {
 }
 
 /**
- * Rule 1 (owner, 27 Nov 2026): nobody goes to Libano-Suisse with anything missing. Nourhan Abdelmoniem's Phoenix name
+ * Rule 1 (owner, 27 Nov 2026): nobody goes to Libano-Suisse with anything missing. AI-0037's Phoenix name
  * is two words, so her Father Name went out blank; the name now comes from her ID card, and a person lacking it, or
  * any other fact the sheet takes, is flagged and cannot be ticked, exported or sent. Rule 2: the joiners' personal
  * photos go with the sheet, each named by the staff ID.
@@ -1016,7 +1049,7 @@ function testTheLibanoEmailGoesToTheInsurerAndTheTestToTheOwnerAlone() {
 function testAnAdditionWithMissingDataIsFlaggedAndThePhotosGoNamedByStaffId() {
   const complete = {
     birthDate: "1992-10-22",
-    cardName: { father: "ABDELMONIEM", first: "NOURHAN", last: "ELSAYED HUSSEIN" },
+    cardName: { father: "AMR", first: "NAGUIB", last: "ELSAYED HUSSEIN" },
     gender: "female",
     hasPhoto: true,
     mobileNumber: "01000000000",
@@ -1032,10 +1065,10 @@ function testAnAdditionWithMissingDataIsFlaggedAndThePhotosGoNamedByStaffId() {
   );
 
   // The card's name: kept only when the Arabic name and all three English parts are there.
-  const read = { father: "Abd El Moneim", first: "nourhan", is_id_card: true, last: "elsayed  hussein", name_ar: "نورهان عبد المنعم السيد حسين" };
-  assert.deepEqual(normalizeIdCardRead(read), { father: "ABD EL MONEIM", first: "NOURHAN", last: "ELSAYED HUSSEIN", nameAr: "نورهان عبد المنعم السيد حسين" });
+  const read = { father: "Abd El Moneim", first: "naguib", is_id_card: true, last: "elsayed  hussein", name_ar: "نورهان عبد المنعم السيد حسين" };
+  assert.deepEqual(normalizeIdCardRead(read), { father: "ABD EL MONEIM", first: "NAGUIB", last: "ELSAYED HUSSEIN", nameAr: "نورهان عبد المنعم السيد حسين" });
   assert.equal(normalizeIdCardRead({ ...read, father: null }), null, "no father name: not a read");
-  assert.equal(normalizeIdCardRead({ ...read, name_ar: "Nourhan" }), null, "no Arabic name: not a read");
+  assert.equal(normalizeIdCardRead({ ...read, name_ar: "Naguib" }), null, "no Arabic name: not a read");
   assert.equal(normalizeIdCardRead({ ...read, is_id_card: false }), null, "not an ID card: not a read");
 
   // The sheet writes the card's three names, not a split of the Phoenix name.
@@ -1044,7 +1077,7 @@ function testAnAdditionWithMissingDataIsFlaggedAndThePhotosGoNamedByStaffId() {
     birthDate: "1992-10-22",
     category: "B",
     day: "2026-12-01",
-    fullName: "NOURHAN ABDELMONIEM ELSAYED HUSSEIN",
+    fullName: "NAGUIB AMR ELSAYED HUSSEIN",
     gender: "female",
     memberType: "employee",
     nameParts: complete.cardName,
@@ -1054,7 +1087,7 @@ function testAnAdditionWithMissingDataIsFlaggedAndThePhotosGoNamedByStaffId() {
     staffNumber: "AI-0037",
   };
   const cells = libanoMemberCells(line);
-  assert.ok(cells.includes("ABDELMONIEM") && cells.includes("ELSAYED HUSSEIN"), "the father and last names are the card's");
+  assert.ok(cells.includes("AMR") && cells.includes("ELSAYED HUSSEIN"), "the father and last names are the card's");
   const sheetSource = readFileSync("src/lib/medical-insurance/libano-movement-sheet.ts", "utf8");
   assert.ok(sheetSource.includes("const name = libanoNameParts(line);"), "the insurer's own workbook writes the card's names too");
 
@@ -1083,8 +1116,8 @@ function testAnAdditionWithMissingDataIsFlaggedAndThePhotosGoNamedByStaffId() {
   assert.match(screen, /if \(missing\.length > 0\) \{\s*return \(\s*<input[\s\S]*?disabled/, "a flagged person's box cannot be ticked");
 
   // Someone on the policy with no Phoenix record is asked about until kept on as outside staff (owner, 27 Nov 2026:
-  // Medhat Makram Wahba, "keep him, outside staff"); then the row stays on the register and leaves the list.
-  const stranger = member({ hrId: null, id: "m-9", name: "Medhat Makram Wahba" });
+  // Magdy Makram Wahba, "keep him, outside staff"); then the row stays on the register and leaves the list.
+  const stranger = member({ hrId: null, id: "m-9", name: "Magdy Makram Wahba" });
   const asked = actionsFor([], [stranger]);
   assert.equal(asked[0]?.reason, "On the policy with no Phoenix employee record");
   assert.equal(asked[0]?.noRecord, true, "the row offers Keep: outside staff");
@@ -1099,7 +1132,7 @@ function testAnAdditionWithMissingDataIsFlaggedAndThePhotosGoNamedByStaffId() {
 
 /**
  * Cover ended on its own first day was never in force, so it leaves the Add / Remove list even when that first day is
- * still to come (owner, 27 Nov 2026: Abdelrahman El-Shemy, who declined before 1 December, was ended on 1 December four
+ * still to come (owner, 27 Nov 2026: PD-0042, who declined before 1 December, was ended on 1 December four
  * times and stayed under remove). And a real Send records on the register what its file said.
  */
 function testAnEndedCoverLeavesTheListAndASendIsRecorded() {
@@ -1246,6 +1279,7 @@ export async function runMedicalInsuranceTests() {
   testFamilyFollowTheirEmployee();
   testSomeoneIsPutUnderAnEmployeeWithTheirFamily();
   testSomeoneWhoDeclinesIsExcluded();
+  testSomeoneExcludedWhileOnCoverIsListedToRemove();
   testTheServiceFixesCannotBeRevertedQuietly();
   testALateJoinerIsCoveredFromTheDayTheyJoin();
   testEachEmployeeShowsTheirHrNumberHireDayLineAndArea();

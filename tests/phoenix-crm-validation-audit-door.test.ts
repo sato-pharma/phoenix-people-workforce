@@ -135,13 +135,13 @@ export async function runPhoenixCrmValidationAuditDoorTests(): Promise<void> {
   {
     const scanner = list.slice(list.indexOf("async function scanSeatedTimetable("), list.indexOf("export type ValidateResult"));
     const refusing = scanner.slice(scanner.indexOf('if (action.kind === "retake") {'), scanner.indexOf('if (action.kind === "hold") {'));
-    const onFile = refusing.indexOf("if (seatedPhoto.reused) throw validationError(action.message, SCHEDULE_RETAKE_CODE);");
+    const onFile = refusing.indexOf("if (!tookPhoto) throw validationError(action.message, SCHEDULE_RETAKE_CODE);");
     const filed = refusing.indexOf("await recordTimetableRefusal(");
     assert.ok(onFile > -1, "🔴 the building's board on file is still refused with the retake code, so the camera opens");
     assert.ok(filed > -1 && onFile < filed, "🔴 and it leaves BEFORE the refusal is filed: no row, no try, for a photograph he did not take");
-    assert.ok(refusing.indexOf("throw validationError(action.message, SCHEDULE_RETAKE_CODE)", filed) > filed, "his own photograph is still filed first, then refused");
+    assert.ok(refusing.indexOf("extraPageRefusal(refusedPhoto + 1, action.message), SCHEDULE_RETAKE_CODE)", filed) > filed, "his own photograph is still filed first, then refused");
     assert.ok(
-      scanner.includes("const action = seatedPhoto.reused ? boardOnFileDoorAction(check, earlierTries) : scheduleDoorAction(check, earlierTries);"),
+      scanner.includes("const action = tookPhoto ? scheduleDoorAction(check, earlierTries) : boardOnFileDoorAction(check, earlierTries);"),
       "🔴 a board on file is ruled by boardOnFileDoorAction, never by the rule that counts his tries",
     );
 
@@ -154,7 +154,7 @@ export async function runPhoenixCrmValidationAuditDoorTests(): Promise<void> {
       assert.equal(action.message.split(" Try ").length - 1, 1, "and the try is said once");
     }
 
-    // 🔴 Hadeer Abdelnaser, Sobhy Atallah at El Kholafaa, 23 Nov 2026: two of her photos refused, then a
+    // 🔴 B-95, Fathy Atallah at El Kholafaa, 23 Nov 2026: two of her photos refused, then a
     // save with none. The board on file must not become the third photograph that "still fails".
     const ownThird = scheduleDoorAction(unreadable, 2);
     assert.equal(ownThird.kind, "hold", "his OWN third photograph still fails into a hold, as the owner ruled");

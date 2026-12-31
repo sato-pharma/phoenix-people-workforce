@@ -22,7 +22,7 @@ import { farRefusalLineFor, visitHeldBeforePlace } from "@/lib/phoenix-crm/far-v
 import { checkVisitLocation } from "@/lib/phoenix-crm/geo";
 import { personKey } from "@/lib/phoenix-crm/scope";
 import { callPhoenixCrm, chunk, numberOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
-import { holdVisitsBeforePlace, type VisitBeforePlace } from "@/lib/phoenix-crm/server/far-visit-safeguards";
+import { holdVisitsBeforePlace, loadOwnFarLines, ownFarLineOf, type OwnFarLine, type VisitBeforePlace } from "@/lib/phoenix-crm/server/far-visit-safeguards";
 import type { PhoenixCrmSettings } from "@/lib/phoenix-crm/types";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -68,13 +68,15 @@ export function visitsToHoldBeforePlace(input: {
   places: ReadonlyArray<MeasurablePlace & { reading: ValidatedPlaceReading }>;
   listType: unknown;
   visitFarMeters: number;
+  /** One rep's own narrower line at this customer (`loadOwnFarLines`). */
+  ownFarLines?: readonly OwnFarLine[];
 }): VisitBeforePlace[] {
-  const farMeters = farRefusalLineFor(input.listType, input.visitFarMeters);
   const held: VisitBeforePlace[] = [];
   for (const visit of input.visits) {
     if (visit.locationFlag !== "no_place" || visit.lat === null || visit.lon === null || !visit.repHrId || !visit.visitDate) continue;
     const measured = placesFor({ capturedAt: visit.capturedAt, copiedFromOldSystem: visit.copiedFromOldSystem }, input.places);
     const ids = new Set(measured.map((place) => place.id));
+    const farMeters = farRefusalLineFor(input.listType, input.visitFarMeters, ownFarLineOf(input.ownFarLines ?? [], visit.repHrId));
     const away = visitAwayFromValidatedPlace({
       fix: { lat: visit.lat, lon: visit.lon },
       places: input.places.filter((place) => ids.has(place.id)).map((place) => place.reading),
@@ -150,7 +152,7 @@ export type RestampInput = {
 /** How many visits were measured again. */
 export async function restampVisitLocations(input: RestampInput): Promise<number> {
   const supabase = getSupabaseAdmin();
-  const [visits, placesResult, customerResult] = await Promise.all([
+  const [visits, placesResult, customerResult, ownFarLines] = await Promise.all([
     fetchAllRowsKeyset<Row>(
       () => {
         let query = supabase
@@ -174,6 +176,7 @@ export async function restampVisitLocations(input: RestampInput): Promise<number
       .eq("customer_id", input.customerId)
       .eq("status", "active"),
     supabase.from("phoenix_crm_customers").select("list_type").eq("id", input.customerId).maybeSingle(),
+    loadOwnFarLines(input.customerId),
   ]);
   throwIfError(placesResult.error);
   throwIfError(customerResult.error);
@@ -221,6 +224,7 @@ export async function restampVisitLocations(input: RestampInput): Promise<number
       places,
       listType: (customerResult.data as Row | null)?.list_type ?? null,
       visitFarMeters: input.settings.visitFarMeters,
+      ownFarLines,
     }),
   });
 

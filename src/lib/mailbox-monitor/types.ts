@@ -130,4 +130,5 @@ export type MailboxAccessAction =
 /** Result of a connection test — used both when adding and when re-checking health. */
 export type MailboxConnectionTest =
   | { ok: true; inboxExists: boolean }
-  | { ok: false; error: string };
+  /** `passwordRefused`: the server answered and refused the password, so the connection itself works. */
+  | { ok: false; error: string; passwordRefused: boolean };

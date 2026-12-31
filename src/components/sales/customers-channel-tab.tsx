@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 import { AdminCallout, AdminInsightChip, AdminTableShell } from "@/components/admin/admin-design-system";
 import { Button } from "@/components/ui/button";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatNumber } from "@/lib/sales/format";
 import type { CustomerChannel } from "@/lib/sales/customer-channel";
@@ -15,6 +17,7 @@ import type {
   CustomerDirectoryChannelResult,
   CustomerDirectoryRow,
 } from "@/lib/sales/customer-directory";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 // Customers tab — the Source-of-Sales customer base split into the three channels the owner
 // cares about: PHARMACIES (normal customers), STORES (wholesalers / warehouses / trading
@@ -96,10 +99,10 @@ export function CustomersChannelTab() {
         if (!alive) return;
         const payload: ChannelResponse = text ? JSON.parse(text) : { success: response.ok };
         if (payload.success && payload.data) setResult(payload.data);
-        else setError(payload.error ?? "Failed to load Customers.");
+        else setError(replyMessage(payload, "Failed to load Customers."));
       } catch (caught) {
         if (!alive) return;
-        setError(caught instanceof Error ? caught.message : "Failed to load Customers.");
+        setError(readFailureMessage(caught, "Failed to load Customers."));
       } finally {
         if (alive) setIsLoading(false);
       }
@@ -161,7 +164,7 @@ export function CustomersChannelTab() {
                   <p className="text-xs font-black uppercase tracking-[0.12em] text-slate-500">{entry.label}</p>
                 </div>
                 <p className="mt-2 text-2xl font-black tabular-nums text-phx-ink">{formatCurrency(side.totalValue)}</p>
-                <p className="mt-1 whitespace-nowrap text-xs font-semibold text-slate-500">
+                <p className="mt-1 text-xs font-semibold text-slate-500">
                   {formatNumber(side.totalCustomers)} customers · {formatNumber(side.totalUnits)} units
                 </p>
               </div>
@@ -192,10 +195,7 @@ export function CustomersChannelTab() {
             </AdminCallout>
           </div>
         ) : isLoading || !group ? (
-          <div className="p-10 text-center text-slate-400">
-            <Loader2 className="mx-auto h-6 w-6 animate-spin" />
-            <p className="mt-2 text-xs font-semibold">Loading customers…</p>
-          </div>
+          <LoadingLine className="p-10 text-center text-xs font-semibold text-slate-400">Loading customers…</LoadingLine>
         ) : (
           <ChannelPanel channel={channel} group={group} key={channel} />
         )}
@@ -290,7 +290,7 @@ function ChannelPanel({ channel, group }: { channel: CustomerChannel; group: Cus
             {formatNumber(group.totalCustomers)} {plural} · {formatCurrency(group.totalValue)}
           </AdminInsightChip>
           {group.truncated ? (
-            <span className="whitespace-nowrap text-xs font-semibold text-[#92400E]">
+            <span className="text-xs font-semibold text-[#92400E]">
               Showing the first {formatNumber(group.customers.length)} — the totals above cover all{" "}
               {formatNumber(group.totalCustomers)}.
             </span>
@@ -302,11 +302,11 @@ function ChannelPanel({ channel, group }: { channel: CustomerChannel; group: Cus
               {table.visible} of {table.total} loaded
             </span>
           ) : null}
-          <div className="w-56">
+          <div className="min-w-0">
             <TableSearchInput
               onChange={table.setQuery}
               onClear={table.clearQuery}
-              placeholder="Quick-filter loaded rows…"
+              placeholder="Quick-filter loaded rows"
               size="md"
               value={table.query}
             />
@@ -322,30 +322,30 @@ function ChannelPanel({ channel, group }: { channel: CustomerChannel; group: Cus
               table-fixed + a percentage colgroup then makes a sideways scroll impossible. */}
           <table className="w-full table-fixed text-sm">
             <colgroup>
-              <col className={showsKeywords ? "w-[15%]" : "w-[18%]"} />
-              {showsKeywords ? <col className="w-[10%]" /> : null}
-              <col className={showsKeywords ? "w-[12%]" : "w-[15%]"} />
-              <col className={showsKeywords ? "w-[12%]" : "w-[13%]"} />
-              <col className={showsKeywords ? "w-[12%]" : "w-[12%]"} />
+              <col className={showsKeywords ? "w-[14%]" : "w-[18%]"} />
+              {showsKeywords ? <col className="w-[11.5%]" /> : null}
+              <col className={showsKeywords ? "w-[11%]" : "w-[15%]"} />
+              <col className={showsKeywords ? "w-[13%]" : "w-[13%]"} />
               <col className={showsKeywords ? "w-[11%]" : "w-[12%]"} />
-              <col className={showsKeywords ? "w-[8%]" : "w-[9%]"} />
-              <col className={showsKeywords ? "w-[10%]" : "w-[11%]"} />
+              <col className={showsKeywords ? "w-[11.5%]" : "w-[12%]"} />
+              <col className={showsKeywords ? "w-[8.5%]" : "w-[9%]"} />
+              <col className={showsKeywords ? "w-[9.5%]" : "w-[11%]"} />
               {/* The View link cannot shrink below about 61px, and this table starts at md —
                   a narrower share CLIPS the button at exactly 768px. */}
               <col className="w-[10%]" />
             </colgroup>
             <thead className="bg-[#0B0B0B] text-slate-100">
               <tr>
-                <SortableTh className="break-words text-xs tracking-[0.12em]" label="Customer" onSort={table.toggleSort} sort={table.sort} sortKey="clientName" variant="dark" />
+                <SortableTh className="break-words text-xs tracking-[0.04em]" label="Customer" onSort={table.toggleSort} sort={table.sort} sortKey="clientName" variant="dark" />
                 {showsKeywords ? (
-                  <SortableTh className="break-words text-xs tracking-[0.12em]" label="Matched Word" onSort={table.toggleSort} sort={table.sort} sortKey="matchedKeywords" variant="dark" />
+                  <SortableTh className="break-words text-xs tracking-[0.04em]" label="Matched Word" onSort={table.toggleSort} sort={table.sort} sortKey="matchedKeywords" variant="dark" />
                 ) : null}
-                <SortableTh className="break-words text-xs tracking-[0.12em]" label="Address" onSort={table.toggleSort} sort={table.sort} sortKey="clientAddress" variant="dark" />
-                <SortableTh className="break-words text-xs tracking-[0.12em]" label="Distributor" onSort={table.toggleSort} sort={table.sort} sortKey="distributorName" variant="dark" />
-                <SortableTh className="break-words text-xs tracking-[0.12em]" label="Brick" onSort={table.toggleSort} sort={table.sort} sortKey="brickName" variant="dark" />
-                <SortableTh className="break-words text-xs tracking-[0.12em]" label="Territory" onSort={table.toggleSort} sort={table.sort} sortKey="areaName" variant="dark" />
-                <SortableTh align="right" className="break-words text-xs tracking-[0.12em]" label="Units" onSort={table.toggleSort} sort={table.sort} sortKey="totalUnits" variant="dark" />
-                <SortableTh align="right" className="break-words text-xs tracking-[0.12em]" label="Value" onSort={table.toggleSort} sort={table.sort} sortKey="totalValue" variant="dark" />
+                <SortableTh className="break-words text-xs tracking-[0.04em]" label="Address" onSort={table.toggleSort} sort={table.sort} sortKey="clientAddress" variant="dark" />
+                <SortableTh className="break-words text-xs tracking-[0.04em]" label="Distributor" onSort={table.toggleSort} sort={table.sort} sortKey="distributorName" variant="dark" />
+                <SortableTh className="break-words text-xs tracking-[0.04em]" label="Brick" onSort={table.toggleSort} sort={table.sort} sortKey="brickName" variant="dark" />
+                <SortableTh className="break-words text-xs tracking-[0.04em]" label="Territory" onSort={table.toggleSort} sort={table.sort} sortKey="areaName" variant="dark" />
+                <SortableTh align="right" className="break-words text-xs tracking-[0.04em]" label="Units" onSort={table.toggleSort} sort={table.sort} sortKey="totalUnits" variant="dark" />
+                <SortableTh align="right" className="break-words text-xs tracking-[0.04em]" label="Value" onSort={table.toggleSort} sort={table.sort} sortKey="totalValue" variant="dark" />
                 <th className="px-3 py-2 text-left text-xs font-black uppercase tracking-[0.12em]"></th>
               </tr>
             </thead>
@@ -433,11 +433,11 @@ function ChannelPanel({ channel, group }: { channel: CustomerChannel; group: Cus
               </p>
               <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <dt className="text-phx-sm font-bold uppercase text-slate-400">Units</dt>
+                  <dt className="text-phx-sm font-bold uppercase text-slate-500">Units</dt>
                   <dd className="font-bold tabular-nums text-slate-800">{formatNumber(row.totalUnits)}</dd>
                 </div>
                 <div>
-                  <dt className="text-phx-sm font-bold uppercase text-slate-400">Value</dt>
+                  <dt className="text-phx-sm font-bold uppercase text-slate-500">Value</dt>
                   <dd className="font-bold tabular-nums text-slate-800">{formatCurrency(row.totalValue)}</dd>
                 </div>
               </dl>

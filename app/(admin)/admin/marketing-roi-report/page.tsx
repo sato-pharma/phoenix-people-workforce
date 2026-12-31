@@ -1,4 +1,5 @@
 import { MarketingRoiReportWorkspace } from "@/components/marketing-requests/marketing-roi-report-workspace";
+import { readsMarketingSalesLift } from "@/lib/marketing-requests/roi-lift-service";
 
 import { assertMarketingAdminPageAccess } from "../marketing-requests/admin-access";
 
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
 // Engine page (unchanged). Reuses the same ROI report + Explain ROI services, not a new
 // attribution path.
 export default async function MarketingRoiReportPage() {
-  await assertMarketingAdminPageAccess({ allowCompanyOversight: true });
+  const access = await assertMarketingAdminPageAccess({ allowCompanyOversight: true });
 
   return (
     <div className="space-y-6 p-6 sm:p-8">
@@ -34,7 +35,7 @@ export default async function MarketingRoiReportPage() {
           </p>
         </div>
       </div>
-      <MarketingRoiReportWorkspace />
+      <MarketingRoiReportWorkspace showsExtraSales={readsMarketingSalesLift(access)} />
     </div>
   );
 }

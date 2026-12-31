@@ -6,7 +6,7 @@ import {
   parseBrevoWebhookEvent,
   recordBrevoWebhookEvent,
 } from "@/lib/email/brevo-webhook-events";
-import { logWarning } from "@/lib/observability/log";
+import { logError, logWarning } from "@/lib/observability/log";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,13 +17,16 @@ export const dynamic = "force-dynamic";
 // in the URL (?token=) never authenticates anything (audit point 20, 2026-10-26). The webhook
 // registered in Brevo must use Bearer-token authentication with BREVO_WEBHOOK_SECRET and a URL with no
 // token on it; while the old ?token= is still on the address a valid Bearer is accepted and logged.
+//
+// 🔴 NEVER ANSWERED 5xx: Brevo drops a webhook on any 5xx (.claude/rules/notifications.md). A missing
+// secret is refused like a wrong one, and an event that could not be written is logged and answered 200.
 export async function POST(request: Request) {
   const secret = process.env.BREVO_WEBHOOK_SECRET;
   if (!secret) {
     logWarning("Brevo webhook received but BREVO_WEBHOOK_SECRET is not configured", {
       labels: { event: "webhook_misconfigured", webhook: "brevo" },
     });
-    return NextResponse.json({ message: "BREVO_WEBHOOK_SECRET is not configured." }, { status: 500 });
+    return NextResponse.json({ message: "BREVO_WEBHOOK_SECRET is not configured." }, { status: 401 });
   }
 
   const auth = checkBrevoWebhookAuth({ url: request.url, headers: request.headers, secret });
@@ -64,11 +67,16 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ duplicates, ok: true, recorded });
   } catch (error) {
-    // Already-recorded → ack 200 so Brevo stops retrying; genuine transient error → 503 to retry.
+    // Already-recorded → ack 200 so Brevo stops retrying.
     if (isDuplicateKeyError(error)) {
       return NextResponse.json({ duplicate: true, ok: true });
     }
-    console.error(error, { tags: { component: "email", webhook: "brevo" } });
-    return NextResponse.json({ message: "Temporary error recording webhook." }, { status: 503 });
+    // An event that could not be written is one open, click or bounce missing from the log. A 5xx here
+    // would cost every later event instead, so it is logged and still answered 200.
+    logError("A Brevo webhook event could not be recorded", {
+      error,
+      labels: { event: "webhook_event_write_failed", webhook: "brevo" },
+    });
+    return NextResponse.json({ duplicates, ok: false, recorded });
   }
 }

@@ -32,7 +32,7 @@ import { cache } from "react";
 
 import { isSamePerson } from "@/lib/auth/identity-aliases";
 import { canAccess, type AccessContext, type PhoenixRole } from "@/lib/auth/permissions";
-import { ApiError, forbiddenError, notFoundError } from "@/lib/http/api-errors";
+import { ApiError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { currentCairoDateOnlyIso, formatPhoenixLongDate } from "@/lib/i18n/format";
 import {
   heldManagerSeats,
@@ -41,6 +41,7 @@ import {
   managerChain,
   ownTerritories,
   personKey,
+  seatHeldBy,
   TERRITORY_TIER,
   territoriesBelow,
   territoriesInScope,
@@ -50,14 +51,18 @@ import {
   type ScopeBasis,
 } from "@/lib/phoenix-crm/scope";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
+import { CRM_LOCKED_CODE, CRM_LOCKED_MESSAGE, CRM_LOCK_OFF, crmLockCovers } from "@/lib/phoenix-crm/lock-rules";
 import { PHOENIX_CRM_TEST_TAB_LABEL } from "@/lib/phoenix-crm/modules";
 import { PRODUCT_MANAGER_PLAN_ROLES, TRAINING_MANAGER_PLAN_ROLES } from "@/lib/phoenix-crm/manager-plan-rules";
 import { loadProductManagerRoster, loadTrainingManagerRoster, type ProductManagerPlanner } from "@/lib/phoenix-crm/server/manager-plan-writers";
 import { PHOENIX_CRM_ADMINISTRATOR_HR_ID, type PlanEditStage } from "@/lib/phoenix-crm/plan-edit-rules";
 import { isVisitAskAskableRole } from "@/lib/phoenix-crm/visit-ask-rules";
+import { requestUserAgent } from "@/lib/phoenix-crm/server/capture-provenance";
+import { currentCrmOpening } from "@/lib/phoenix-crm/server/crm-lock-cookie";
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
 import type { PhoenixCrmRequestStage } from "@/lib/phoenix-crm/types";
 import type { UnplannedVisitStage } from "@/lib/phoenix-crm/unplanned-rules";
+import { COMPUTER_VALIDATION_REFUSED, COMPUTER_VISIT_REFUSED, isComputer } from "@/lib/phoenix-crm/visit-device-rules";
 import { loadPhoenixCrmConfig, openLineCodes, type PhoenixCrmConfig } from "@/lib/phoenix-crm/server/settings";
 
 export type PhoenixCrmViewer = {
@@ -112,6 +117,16 @@ export type PhoenixCrmViewer = {
   plansAsTrainingManager: boolean;
   /** Every Training Manager who plans a week here, with the manager her HR record names. */
   trainingManagers: ReadonlyArray<ProductManagerPlanner>;
+  /**
+   * Asked for a fingerprint or a face to open the module (owner, 26 Dec 2026; lock-rules.ts), and when this sign-in last
+   * gave it: null is never, in the last day. Absent for everybody who is not asked, and always while the lock is off.
+   */
+  crmLock?: {
+    sid: string | null;
+    openedAt: number | null;
+    /** On a computer the list and the plan open without it, and nothing a phone must do is saved (visit-device-rules.ts). */
+    onComputer?: boolean;
+  };
 };
 
 const COMPANY_ROLES = new Set<PhoenixRole>(["Super Admin", "CEO", "SFE Manager"]);
@@ -164,7 +179,13 @@ async function buildPhoenixCrmViewerOn(access: AccessContext, hrId: string): Pro
 
   const held = ownTerritories(org, hrId);
   const scope = territoriesInScope(org, hrId, basis);
+  const asked = crmLockCovers(config.lock ?? CRM_LOCK_OFF, {
+    hrId,
+    holdsTerritory: held.length > 0,
+    asThemselves: access.source === "session" && !access.testPersona && !access.seatView && !isSuperAdmin && personKey(access.hrId) === hrId,
+  });
   return {
+    ...(asked ? { crmLock: { ...(await currentCrmOpening(access.loginId)), onComputer: isComputer({ touchScreen: null, userAgent: await requestUserAgent() }) } } : {}),
     access,
     hrId,
     role: access.role,
@@ -360,12 +381,30 @@ export function territoryForView(viewer: PhoenixCrmViewer, seatId: unknown, test
   return { seat: access.seat, isTest: own ? access.isTest : false };
 }
 
+/**
+ * 🔴 NOTHING IS SAVED FROM A SIGN-IN THAT NEVER OPENED PHOENIX CRM WITH THE PERSON'S OWN FINGERPRINT OR FACE (owner, 26 Dec
+ * 2026: visits saved from colleagues' phones, signed in with the account's own password). It is what makes the locked page
+ * more than a screen. Asked by every gate a rep saves through; a manager is never asked, so it never stops one.
+ *
+ * A COMPUTER IS NOT ASKED FOR ONE: it saves the list and the plan as before, and `phoneOnly` is the sentence that refuses what
+ * is done from a phone or tablet alone, a visit and a validation (owner, 26 Dec 2026: "A visit must be submitted from a mobile
+ * or tablet"). So calling itself a computer lets a colleague's phone save no visit.
+ */
+export function assertCrmOpen(viewer: PhoenixCrmViewer, phoneOnly: string | null = null): void {
+  if (viewer.crmLock?.onComputer) {
+    if (phoneOnly) throw validationError(phoneOnly);
+    return;
+  }
+  if (viewer.crmLock && viewer.crmLock.openedAt === null) throw new ApiError(423, CRM_LOCKED_CODE, CRM_LOCKED_MESSAGE);
+}
+
 /** Changing a territory's list or plan: its own rep, and nobody else since test mode was retired. */
 export function territoryForRepWrite(viewer: PhoenixCrmViewer, seatId: unknown, test: boolean): TerritoryAccess {
   const seat = territory(viewer, seatId);
   void test;
   if (viewer.isSuperAdmin) throw superAdminHasNoFieldWrite("change a rep's customer list or their plan");
   if (!viewer.canCreate) throw forbiddenError("Your role cannot change a customer list or a plan.");
+  assertCrmOpen(viewer);
   // A test account's own territory is the mirrored rep's, and what it changes there is a test entry.
   if (viewer.ownTerritories.some((entry) => entry.seatId === seat.seatId)) return { seat, isTest: viewer.isTestPersona };
   if (viewer.waitingTerritories.some((entry) => entry.seatId === seat.seatId)) throw lineNotOpen(viewer, seat);
@@ -396,6 +435,7 @@ export function territoryForValidation(
   void test;
   if (viewer.isSuperAdmin) throw superAdminHasNoFieldWrite("validate a customer for a rep");
   if (!viewer.canCreate) throw forbiddenError("Your role cannot validate a customer.");
+  assertCrmOpen(viewer, COMPUTER_VALIDATION_REFUSED);
   const isTest = viewer.isTestPersona;
   if (viewer.ownTerritories.some((entry) => entry.seatId === seat.seatId)) return { seat, isTest, validatedAs: "rep" };
   if (isManagerOfTerritory(viewer, seat)) return { seat, isTest, validatedAs: "manager" };
@@ -437,6 +477,7 @@ export function territoryForFocusPush(
   const seat = territory(viewer, seatId);
   if (viewer.isSuperAdmin) throw superAdminHasNoFieldWrite("put a customer on a rep's Focus list");
   if (!viewer.canCreate) throw forbiddenError("Your role cannot change a Focus list.");
+  assertCrmOpen(viewer);
   const isTest = viewer.isTestPersona;
   if (viewer.ownTerritories.some((entry) => entry.seatId === seat.seatId)) return { seat, isTest, pushedAs: "rep" };
   if (isManagerOfTerritory(viewer, seat)) return { seat, isTest, pushedAs: "manager" };
@@ -481,6 +522,7 @@ export function territoryForVisit(
   void test;
   if (viewer.isSuperAdmin) throw superAdminHasNoFieldWrite("enter a rep's visit");
   if (!viewer.canCreate) throw forbiddenError("Your role cannot enter visits.");
+  assertCrmOpen(viewer, COMPUTER_VISIT_REFUSED);
   const isTest = viewer.isTestPersona;
   if (viewer.ownTerritories.some((entry) => entry.seatId === seat.seatId)) return { seat, isTest, enteredAs: "rep" };
   const inScope = viewer.scopeTerritories.some((entry) => entry.seatId === seat.seatId);
@@ -596,16 +638,16 @@ export function readsFieldHeardByProduct(viewer: Pick<PhoenixCrmViewer, "role">)
 
 /**
  * 🔒 THE DOUBLE VISITOR READS THE VISITS HE WAS ON — and for a product manager that is a report about
- * HIMSELF and nobody else (owner, 2026-10-07: *"nada abdullah yesterday submitted double visits with
- * ahmed sharaf those visists are not appearing in his data also check all double visists are
+ * HIMSELF and nobody else (owner, 2026-10-07: *"[B-91] yesterday submitted double visits with
+ * [B-155] those visists are not appearing in his data also check all double visists are
  * appearing to the double visitor"*).
  *
  * A manager already reads his own double and chain visits on "Double and chain visits", because the
  * rep's seat is inside his downward scope. A PRODUCT manager holds no seat in the sales organogram at
  * all, so `scopeTerritories` is empty for him and every visit, team, plan and report route answered
  * him with nothing — the visits he personally rode existed in his column of the row and on no screen
- * he could open. Measured on production the day he said so: 11 visits, 8 of them Nada Abdullah's with
- * Ahmed SharafEldeen on 2026-10-06.
+ * he could open. Measured on production the day he said so: 11 visits, 8 of them B-91's with
+ * B-155 on 2026-10-06.
  *
  * 🔴 IT IS HIS OWN ROW AND NOTHING ELSE — the loader passes HIS hr id alone, so this is not a widened
  * team board and it adds no line, area or rep comparison to the one report the 2026-10-02 ruling gave
@@ -627,8 +669,8 @@ export function canWriteAsRep(viewer: PhoenixCrmViewer, seat: OrgSeat, isTest: b
  * rep's (owner, 2026-10-20: *"let her record the day"* — a District Sales Manager's Add visit screen
  * showed the seven day tiles greyed under "recorded by the territory's own rep").
  *
- * 🔴 IT IS HIS OWN SEAT, NEVER THE REP'S. A day activity is one row per seat per day, so writing a
- * manager's meeting onto the rep's seat would replace the rep's own day. A district manager has no
+ * 🔴 IT IS HIS OWN SEAT, NEVER THE REP'S. A manager's meeting written onto the rep's seat would read as
+ * something done on the rep's territory. A district manager has no
  * territory, so his day sits on his team seat — the precedent the unified visits view already counts
  * (`20261010161139_phoenix_crm_day_activities_count_on_the_managers_own_seat.sql`). The rep's own day
  * stays `canWriteAsRep`'s, and the Super Admin records nothing in the field.
@@ -636,13 +678,20 @@ export function canWriteAsRep(viewer: PhoenixCrmViewer, seat: OrgSeat, isTest: b
  * District and regional tiers (`DM`, `ACTING_DM`, `RSM`): the owner's word was the District Sales
  * Manager, widened the same night to the regional manager ("let regional managers record their own day
  * too"). A national manager is not widened by either.
+ *
+ * 🔴 A REGIONAL MANAGER NEEDS NO `create` GRANT FOR IT (24 Dec 2026). His role reads and approves Phoenix CRM and
+ * creates nothing in it, so the 20 October ruling never reached him: every day he worked without a rep's or a
+ * manager's visit naming him left no record, and three such Thursdays were proposed as deductions. His seat is the
+ * whole permission here, as it is for his weekly plan (`writerCanWrite`) — never answer this by granting
+ * `create`, which would also open visits, lists and validation to him. A district manager is as he was.
  */
 export function ownDaySeat(viewer: PhoenixCrmViewer, seat: OrgSeat): OrgSeat | null {
-  if (viewer.isSuperAdmin || !viewer.canCreate) return null;
+  if (viewer.isSuperAdmin) return null;
   if (viewer.ownTerritories.some((entry) => entry.seatId === seat.seatId)) return null;
   if (!viewer.scopeTerritories.some((entry) => entry.seatId === seat.seatId)) return null;
   const member = managerChain(viewer.org, seat.seatId).find((entry) => entry.hrId === viewer.hrId);
-  return member && OWN_DAY_MANAGER_TIERS.has(member.seat.tier) ? member.seat : null;
+  if (!member || !OWN_DAY_MANAGER_TIERS.has(member.seat.tier)) return null;
+  return viewer.canCreate || member.seat.tier === "RSM" ? member.seat : null;
 }
 
 const OWN_DAY_MANAGER_TIERS = new Set(["DM", "ACTING_DM", "RSM"]);
@@ -657,7 +706,8 @@ export function recordsOwnDayOn(seat: Pick<OrgSeat, "tier"> | null | undefined):
 
 /**
  * Writing a day activity: the territory's own rep on his territory, or a district manager on his own
- * seat. `seat` is the seat the row lands on, `own` says whose day it is.
+ * seat. `seat` is the seat the row lands on AS THE WRITER HOLDS IT (`occupantHrId` is the writer, also on a
+ * seat two people hold), `own` says whose day it is.
  */
 export function territoryForDayWrite(
   viewer: PhoenixCrmViewer,
@@ -665,11 +715,12 @@ export function territoryForDayWrite(
   test: boolean,
 ): TerritoryAccess & { own: "rep" | "manager" } {
   const seat = territory(viewer, seatId);
-  if (viewer.canCreate && !viewer.isSuperAdmin) {
+  if (!viewer.isSuperAdmin) {
     const mine = ownDaySeat(viewer, seat);
-    if (mine) return { seat: mine, isTest: viewer.isTestPersona, own: "manager" };
+    if (mine) return { seat: seatHeldBy(mine, viewer.hrId), isTest: viewer.isTestPersona, own: "manager" };
   }
-  return { ...territoryForRepWrite(viewer, seatId, test), own: "rep" };
+  const written = territoryForRepWrite(viewer, seatId, test);
+  return { ...written, seat: seatHeldBy(written.seat, viewer.hrId), own: "rep" };
 }
 
 /** The twin of assertReviewer: the viewer decides this territory's requests and approves its plans. */
@@ -737,7 +788,7 @@ export function assertUnplannedVisitApprover(
 // ── Asking to edit a sent week: the manager, then SFE — and the Administrator may decline ───────
 
 /**
- * The Administrator — Omar Gawish himself (owner, 2026-10-08: "call it the Administrator"). Compared as a
+ * The Administrator — the owner himself (owner, 2026-10-08: "call it the Administrator"). Compared as a
  * PERSON, never as a raw id: he also signs in as the system console, which is the same human
  * (identity-aliases.ts).
  *
@@ -1012,7 +1063,7 @@ export function canDecideValidationReviews(viewer: PhoenixCrmViewer): boolean {
 
 /**
  * Who READS the company Place checks board: the Super Admin, who decides it, and the SFE Manager, who
- * recommends on it (owner, 2026-11-19: "in place checks make Khaled Bedair only able to recommend
+ * recommends on it (owner, 2026-11-19: "in place checks make A-2 only able to recommend
  * validation or not recommend, never able to take a decision, and the recommended by him goes separately
  * in a separate page for admin decision"). Never a test account.
  *
@@ -1304,7 +1355,7 @@ const REGIONAL_TEAM_REPORT_TIERS = new Set(["RSM"]);
 
 /**
  * Who opens the Regional Sales Manager's team reports — Visits — Yesterday and Today, District Managers'
- * Plans and the Weekly Sheet (owner, 2026-11-08, for Dr. Hany Saad's list: "we are talking here in the
+ * Plans and the Weekly Sheet (owner, 2026-11-08, for PD-0001's list: "we are talking here in the
  * regional sales manager account only"). A viewer holding a Regional Sales Manager SEAT, and nobody else:
  * not a District Manager, not the National Sales Manager, not the CEO, not a rep. His test account mirrors
  * his seat, so the owner checks the pages through it.
@@ -1327,7 +1378,7 @@ export function regionalTeamRepSeats(viewer: PhoenixCrmViewer): OrgSeat[] {
 const DISTRICT_TEAM_REPORT_TIERS = new Set(["DM", "ACTING_DM"]);
 
 /**
- * Who opens the team reports over their OWN district (owner, 2026-11-09: "all shortcuts we built for Hany, build
+ * Who opens the team reports over their OWN district (owner, 2026-11-09: "all shortcuts we built for PD-0001, build
  * it for all district managers, but every one based on his scope"): a viewer holding a District Manager or an
  * acting District Manager seat. Never the line's "Others" pseudo seat — it is not a team.
  *
@@ -1352,7 +1403,7 @@ export function readsRegionOrDistrictReports(viewer: PhoenixCrmViewer): boolean 
 
 /**
  * The same three team reports over the WHOLE COMPANY, for the Super Admin (owner, 2026-11-11: "add for the admin the
- * reports u added to hany saad in his overview dashboard"). They open in the admin shell (/admin/field-crm/…) from the
+ * reports u added to [PD-0001] in his overview dashboard"). They open in the admin shell (/admin/field-crm/…) from the
  * Team Reports band on /admin; the portal pages keep `readsRegionOrDistrictReports` and still send the Super Admin home.
  *
  * 🔴 THE SUPER ADMIN ALONE — never the CEO or the SFE Manager, whom the RSM's own gate already left out on purpose.
@@ -1381,7 +1432,7 @@ export function teamReportRepSeats(viewer: PhoenixCrmViewer): OrgSeat[] {
  * The worlds a Regional Sales Manager team report reads (Visits — Yesterday and Today, District Managers' Plans,
  * the Weekly Sheet): a real viewer the real one; a `TEST-` login the real team AND its own test work beside it,
  * the way every report does for one (`docs/test-accounts.md`, "Reports"). Read in the test world alone, the test
- * account mirroring Dr. Hany Saad showed every rep at zero and every plan empty (owner, 2026-11-09).
+ * account mirroring PD-0001 showed every rep at zero and every plan empty (owner, 2026-11-09).
  */
 export function regionalReportWorlds(viewer: Pick<PhoenixCrmViewer, "isTestPersona">): boolean[] {
   return viewer.isTestPersona ? [false, true] : [false];

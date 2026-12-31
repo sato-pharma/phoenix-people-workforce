@@ -27,6 +27,7 @@ import {
   adminPanelHeaderClassName,
   adminSoftPanelClassName,
 } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import type { DistributorFileGap } from "@/lib/marketing-requests/manager-scorecard-awaiting";
 import type { MarketingManagerScorecard } from "@/lib/marketing-requests/manager-scorecard";
 
@@ -97,7 +98,7 @@ export function MarketingManagerScorecard() {
     try {
       setData(await fetchScorecard());
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The scorecard could not be loaded.");
+      setError(readFailureMessage(caught, "The scorecard could not be loaded."));
       setData(null);
     } finally {
       setLoading(false);
@@ -115,7 +116,7 @@ export function MarketingManagerScorecard() {
         }
       } catch (caught) {
         if (!cancelled) {
-          setError(caught instanceof Error ? caught.message : "The scorecard could not be loaded.");
+          setError(readFailureMessage(caught, "The scorecard could not be loaded."));
           setData(null);
         }
       } finally {
@@ -199,7 +200,7 @@ export function MarketingManagerScorecard() {
             <tr className="border-b border-slate-200 bg-slate-50 text-left">
               <Th>Manager</Th>
               <Th>Requests</Th>
-              <Th numeric>Requested value</Th>
+              <Th numeric>Approved value</Th>
               <Th numeric>Forecast ROI</Th>
               <Th numeric>Actual collected</Th>
             </tr>

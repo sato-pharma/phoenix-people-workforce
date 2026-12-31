@@ -1,8 +1,8 @@
 // Marketing Functions — the notices. The bell, and since 2026-12-05 an email (owner: "make this module
 // automate sending premium polished emails").
 //
-//   * He submits his month → his direct manager (Dr. Rasha for Dr. Ahmed) gets the bell and an email,
-//     CC the Marketing Manager, BCC Omar Gawish.
+//   * He submits his month → his direct manager (A-8 for Dr. Ahmed) gets the bell and an email,
+//     CC the Marketing Manager, BCC the owner.
 //   * A reviewer stamps it Reviewed or reopens it → he gets the bell and an email, with the reviewer's
 //     note and every per-item note.
 //   * He withdraws it before review → his manager's bell only.
@@ -46,7 +46,7 @@ import { loadMonthSummaryRows, readMonthItemsForNotice } from "./service";
 const MARKETING_FUNCTIONS_PAGE_PATH = "/employee-portals/marketing-functions";
 
 /**
- * The owner's blind copy of every "submitted" email (owner, 2026-12-05: "Hossam bcc omar gawish"). A
+ * The owner's blind copy of every "submitted" email (owner, 2026-12-05: "A-9 bcc omar gawish"). A
  * named carve-out like the job offer's (offers/owner-copy.ts): the generic send path still adds none.
  */
 export const MARKETING_FUNCTIONS_SUBMITTED_OWNER_BCC = ADMIN_STANDING_EMAIL;

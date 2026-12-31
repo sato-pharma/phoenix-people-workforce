@@ -46,6 +46,7 @@ import {
   PortalSkeleton,
   portalInputClassName,
 } from "@/components/employee-portal/portal-primitives";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Verified Captures — the Super Admin gallery of every customer captured in the field.
@@ -78,7 +79,7 @@ function TabButton({
   return (
     <button
       className={cn(
-        "inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded px-3 py-2 text-sm font-black transition sm:flex-none",
+        "inline-flex flex-1 items-center justify-center gap-2 rounded px-3 py-2 text-sm font-black transition sm:flex-none",
         active
           ? "bg-orange-500 text-white shadow-[0_8px_20px_rgba(249,115,22,0.28)]"
           : "text-slate-600 hover:bg-white hover:text-slate-900",
@@ -197,13 +198,13 @@ function LocationBlock({ heading = "Location", location }: { heading?: string; l
   const nothing = !location.rawLocation && !location.address && !hasParts && !hasPin;
   return (
     <div className="space-y-1.5 rounded border border-slate-100 bg-slate-50 px-3 py-2">
-      <p className="flex items-center gap-1 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-400">
+      <p className="flex items-center gap-1 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">
         <MapPin className="h-3 w-3" />
         {heading}
       </p>
       {location.rawLocation ? (
         <div className="min-w-0">
-          <span className="text-phx-sm font-black uppercase tracking-[0.1em] text-slate-400">Raw </span>
+          <span className="text-phx-sm font-black uppercase tracking-[0.1em] text-slate-500">Raw </span>
           <span className="break-words text-xs font-bold text-slate-800">{location.rawLocation}</span>
         </div>
       ) : null}
@@ -218,7 +219,7 @@ function LocationBlock({ heading = "Location", location }: { heading?: string; l
       ) : null}
       {hasPin ? (
         <a
-          className="inline-flex items-center gap-1 break-all text-xs font-black text-orange-600 hover:text-orange-700 hover:underline"
+          className="inline-flex items-center gap-1 [overflow-wrap:anywhere] text-xs font-black text-orange-600 hover:text-orange-700 hover:underline"
           href={`https://www.google.com/maps?q=${location.latitude},${location.longitude}`}
           rel="noreferrer"
           target="_blank"
@@ -226,7 +227,7 @@ function LocationBlock({ heading = "Location", location }: { heading?: string; l
           {location.latitude?.toFixed(5)}, {location.longitude?.toFixed(5)}
         </a>
       ) : null}
-      {nothing ? <p className="text-xs font-bold text-slate-400">No location captured</p> : null}
+      {nothing ? <p className="text-xs font-bold text-slate-500">No location captured</p> : null}
     </div>
   );
 }
@@ -234,7 +235,7 @@ function LocationBlock({ heading = "Location", location }: { heading?: string; l
 function FieldPair({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="rounded border border-slate-100 bg-slate-50 px-2.5 py-2">
-      <dt className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-400">{label}</dt>
+      <dt className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">{label}</dt>
       <dd className="mt-0.5 min-w-0 break-words text-xs font-bold text-slate-800">{value ?? "—"}</dd>
     </div>
   );
@@ -266,7 +267,7 @@ function PersonField({
       <dt
         className={cn(
           "flex items-center gap-1 text-phx-sm font-black uppercase tracking-[0.12em]",
-          highlight ? "text-orange-600" : "text-slate-400",
+          highlight ? "text-orange-600" : "text-slate-500",
         )}
       >
         {highlight ? <UserRound className="h-3 w-3" /> : null}
@@ -320,7 +321,7 @@ function DistributorCodes({
       {phoenixCode !== undefined ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-100 bg-white px-2 py-1.5">
           <span className="min-w-0 break-words text-xs font-bold text-slate-800">
-            <span className="font-black uppercase tracking-[0.1em] text-slate-400">PH code </span>
+            <span className="font-black uppercase tracking-[0.1em] text-slate-500">PH code </span>
             {phoenixCode ?? "—"}
           </span>
           {phoenixCode ? <DatabaseBadge inDatabase /> : null}
@@ -345,7 +346,7 @@ function DistributorCodes({
                     {code.distributorName ?? code.distributorCode ?? "Distributor"}
                   </span>
                   {code.distributorName && code.distributorCode ? (
-                    <span className="text-slate-400"> · {code.distributorCode}</span>
+                    <span className="text-slate-500"> · {code.distributorCode}</span>
                   ) : null}
                   {code.customerCode ? <span className="text-slate-500"> · {code.customerCode}</span> : null}
                 </span>
@@ -543,7 +544,7 @@ function useCaptures<T>(url: string, enabled: boolean) {
         if (alive) setRows(data);
       })
       .catch((cause: unknown) => {
-        if (alive) setError(cause instanceof Error ? cause.message : "Could not load captures.");
+        if (alive) setError(readFailureMessage(cause, "Could not load captures."));
       });
     return () => {
       alive = false;
@@ -657,7 +658,7 @@ function MarketingTab({ rows }: { rows: VerifiedMarketingCaptureRow[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="phx-tiles-4 gap-3 [--tile-gap:0.75rem] [--tile-min:10.5rem]">
         <PortalMetricCard accent="orange" icon={Sparkles} label="Verified customers" value={rows.length} />
         <PortalMetricCard accent="sky" icon={UserRound} label="Reps" value={options.reps.length} />
         <PortalMetricCard accent="emerald" icon={Users} label="District managers" value={options.managers.length} />
@@ -824,7 +825,7 @@ function DirectOrdersTab({ rows }: { rows: VerifiedDirectOrderCaptureRow[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="phx-tiles-4 gap-3 [--tile-gap:0.75rem] [--tile-min:10.5rem]">
         <PortalMetricCard accent="orange" icon={ShoppingBag} label="Verified pharmacies" value={rows.length} />
         <PortalMetricCard accent="sky" icon={UserRound} label="Reps" value={options.reps.length} />
         <PortalMetricCard accent="emerald" icon={MapPin} label="Field captures" value={fieldCount} />
@@ -881,7 +882,7 @@ function DirectOrdersTab({ rows }: { rows: VerifiedDirectOrderCaptureRow[] }) {
 function TabLoading() {
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="phx-tiles-4 gap-3 [--tile-gap:0.75rem] [--tile-min:10.5rem]">
         {[0, 1, 2, 3].map((index) => (
           <PortalSkeleton className="h-20" key={index} />
         ))}

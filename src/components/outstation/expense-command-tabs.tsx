@@ -9,14 +9,14 @@ import { cn } from "@/lib/utils";
 type TabKey = "intelligence" | "queue" | "reconcile";
 
 const TAB_DEFS: ReadonlyArray<{ key: TabKey; label: string; icon: typeof Radar; description: string }> = [
-  { key: "intelligence", label: "Intelligence", icon: Radar, description: "KPIs, map, charts, ledger" },
+  { key: "intelligence", label: "Overview", icon: Radar, description: "KPIs, map, charts, ledger" },
   { key: "queue", label: "Queue", icon: ClipboardList, description: "Per-request review & approval" },
   { key: "reconcile", label: "Against payslips", icon: Scale, description: "Approved beside what was paid" },
 ];
 
 /**
  * Tab bar at the top of /admin/outstation/expense-command. Switches the URL's
- * `?tab=` param (Intelligence is the default). Other query params (filters,
+ * `?tab=` param (Overview, key `intelligence`, is the default). Other query params (filters,
  * requestId, action) are preserved across tab switches so email deep-links and
  * shared filter URLs keep working.
  *
@@ -84,7 +84,7 @@ export function ExpenseCommandTabs({
             >
               <Icon className="h-4 w-4" />
               <span>{tab.label}</span>
-              <span className="hidden text-phx-xs font-medium text-slate-400 sm:inline">{tab.description}</span>
+              <span className={cn("hidden text-phx-xs font-medium sm:inline", isActive ? "text-slate-300" : "text-slate-500")}>{tab.description}</span>
             </button>
           );
         })}

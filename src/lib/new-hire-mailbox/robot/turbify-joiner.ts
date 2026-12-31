@@ -47,6 +47,7 @@
 import { logInfo } from "@/lib/observability/log";
 import { loadPuppeteer, resolveChromiumPath } from "@/lib/pdf/chromium";
 import {
+  appPasswordRows,
   buildControlReport,
   CONTROL_READ_EXPRESSION,
   controlReportEnabled,
@@ -95,6 +96,7 @@ import {
   type HitTest,
 } from "@/lib/turbify/click-delivery";
 import { COMPANY_MAIL_DOMAIN } from "./safety";
+import { plural } from "@/lib/format/plural";
 
 const LOGIN_URL = "https://login.turbify.com/login?.done=https%3A%2F%2Fecp.turbify.com%2F";
 /**
@@ -888,7 +890,7 @@ export function describeSignInMeasurement(blockers: SignInBlockers, secrets: rea
       secrets,
     ));
     parts.push(lines.length > 0
-      ? ` After the press the page made ${lines.length} request(s): [${lines.join(" | ")}].`
+      ? ` After the press the page made ${lines.length} ${plural(lines.length, "request")}: [${lines.join(" | ")}].`
       : " After the press the page made no request at all, so the press never reached Turbify.");
   }
   if (blockers.botChecks !== undefined) {
@@ -1721,7 +1723,7 @@ export async function createTurbifyJoinerDriver(
       // FRESH LOAD. Three measured defects sit behind that one sentence, each found after fixing the
       // one before it. A text scan read the residue of the robot's own previous attempt and refused
       // real new hires for ever. A row count then passed a SUBSTRING hit as the mailbox itself:
-      // `adel.sayed@satopharma.com` answers a search for `el.sayed@satopharma.com`, so El Sayed Rady
+      // `adel.sayed@satopharma.com` answers a search for `el.sayed@satopharma.com`, so PD-0023
       // was refused while Phoenix's record was right. And the reload matters as much as either —
       // only the FIRST search after a page load actually filters, so a second search on the same
       // page answers about the address before it. See `readExistenceFromRows`.
@@ -1884,7 +1886,7 @@ export async function createTurbifyJoinerDriver(
       const expected = newPassword.length;
       if (typed.length > 0 && typed.some((length) => length !== expected)) {
         throw new TurbifyJoinerStepError(
-          `The password boxes for ${address} did not take the value as typed — ${typed.length} box(es) `
+          `The password boxes for ${address} did not take the value as typed — ${typed.length} ${plural(typed.length, "box", "boxes")} `
           + `hold ${typed.join(", ")} characters where every one should hold ${expected}. Nothing was `
           + "submitted. A box holding 0 never received the keystrokes; one holding more than expected "
           + `is \`type()\` appending onto text that was already there. The page it was on — ${await describePage(mailbox, secrets)}`,
@@ -2414,6 +2416,24 @@ export async function createTurbifyJoinerDriver(
       await settle(2_500);
 
       const before = await capture();
+
+      // 🔴 A MAILBOX THAT ALREADY HOLDS AN APP PASSWORD IS LEFT ALONE. On 4 Oct 2026 this inbox held
+      // one, the password Phoenix reads it with. Generate added nothing to the list, Remove took the
+      // only row there was, and Phoenix was locked out of the inbox until 23 Dec. Remove cannot tell
+      // one row from another, so it may be pressed only when every row on the page is this run's own.
+      const heldBefore = appPasswordRows(before);
+      if (heldBefore !== 0) {
+        return {
+          ...(await stopped(
+            heldBefore === null
+              ? `The App Passwords page of ${address} could not be read, so it is not known whether it `
+                + "already holds an app password. Nothing was minted and nothing was removed."
+              : `${address} already holds an app password, and it is the one Phoenix reads this inbox with. `
+                + "Nothing was minted and nothing was removed.",
+          )),
+          before,
+        };
+      }
 
       // ── Mint ──────────────────────────────────────────────────────────────────────────────────
       // Turbify's own step 5: pick an app, and Phoenix is not in their list, so it is always Other

@@ -12,8 +12,11 @@ import {
   phxFieldClassName,
 } from "@/components/ui/form-tokens";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { LoginSecurityOverview } from "@/lib/security/login-security";
 import { cn } from "@/lib/utils";
+import { askConfirm } from "@/components/ui/ask";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /**
  * Login security on the System Audit page — what the retired Monitoring and System Issues pages
@@ -75,8 +78,8 @@ function Flag({ children, tone }: { children: ReactNode; tone: "rose" | "slate" 
 
 /** "no one signed in successfully" / "1 person signed in successfully" / "3 people …", from it. */
 function successfulSignInsLine(count: number) {
-  if (count === 0) return "no one signed in successfully from it";
-  return `${count.toLocaleString("en-US")} ${count === 1 ? "person" : "people"} signed in successfully from it`;
+  if (count === 0) return "nobody signed in from it";
+  return `${count.toLocaleString("en-US")} ${count === 1 ? "person" : "people"} signed in from it`;
 }
 
 /** The address waiting on the second press, and the count that made it wait. */
@@ -138,7 +141,7 @@ export function LoginSecurityPanel({ overview: initialOverview }: { overview: Lo
       }
       setOverview(body.overview);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Login security could not be refreshed.");
+      setError(readFailureMessage(caught, "Login security could not be refreshed."));
     } finally {
       setLoading(false);
     }
@@ -148,9 +151,10 @@ export function LoginSecurityPanel({ overview: initialOverview }: { overview: Lo
    * The first press on Block. A shared address (2+ people got in from it) never sends from here: it
    * opens the in-panel question, and only "Block anyway" sends, with confirmShared.
    */
-  function requestBlock(ip: string, reason: string, successfulAccounts: number, sharedNetwork: boolean) {
-    const confirmed = window.confirm(
+  async function requestBlock(ip: string, reason: string, successfulAccounts: number, sharedNetwork: boolean) {
+    const confirmed = await askConfirm(
       `Block ${ip} from signing in for ${BLOCK_DAYS} days? Anyone signing in from this address will be refused. It can be unblocked here at any time.`,
+      { title: "Block sign-in", confirmLabel: "Block", tone: "danger" },
     );
     if (!confirmed) return;
     if (sharedNetwork) {
@@ -188,7 +192,7 @@ export function LoginSecurityPanel({ overview: initialOverview }: { overview: Lo
       setNotice(action === "block" ? `${ip} is blocked for ${BLOCK_DAYS} days.` : `${ip} is unblocked.`);
       await refresh(activity?.page ?? 1, activity?.search ?? "");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The block list could not be updated.");
+      setError(saveFailureMessage(caught, "The block list could not be updated."));
     } finally {
       setBusyIp(null);
     }
@@ -356,7 +360,7 @@ export function LoginSecurityPanel({ overview: initialOverview }: { overview: Lo
                 {signals.bruteForceIps.map((entry) => (
                   <li className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5" key={`ip-${entry.ip}`}>
                     <div className="min-w-0">
-                      <p className="break-all font-mono text-sm font-bold text-slate-950">
+                      <p className="[overflow-wrap:anywhere] font-mono text-sm font-bold text-slate-950">
                         {entry.ip}
                         {entry.credentialStuffing ? <Flag tone="rose">Tried many accounts</Flag> : null}
                         {entry.blocked ? <Flag tone="slate">Blocked</Flag> : null}
@@ -429,7 +433,7 @@ export function LoginSecurityPanel({ overview: initialOverview }: { overview: Lo
                 {signals.newLocationLogins.map((login, index) => (
                   <li className="px-4 py-2.5" key={`new-${login.hrId}-${login.ip}-${index}`}>
                     <p className="break-words text-sm font-bold text-slate-950">{personName(login.name)}</p>
-                    <p className="break-all text-xs font-semibold text-sky-800">
+                    <p className="[overflow-wrap:anywhere] text-xs font-semibold text-sky-800">
                       <span className="font-mono">{login.ip}</span> · {cairoDateTime(login.at)}
                     </p>
                   </li>
@@ -453,7 +457,7 @@ export function LoginSecurityPanel({ overview: initialOverview }: { overview: Lo
             {signals.blockedIps.map((blocked) => (
               <li className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5" key={`blocked-${blocked.ip}`}>
                 <div className="min-w-0">
-                  <p className="break-all font-mono text-sm font-bold text-slate-950">{blocked.ip}</p>
+                  <p className="[overflow-wrap:anywhere] font-mono text-sm font-bold text-slate-950"><BreakableCode value={blocked.ip} /></p>
                   <p className="break-words text-xs font-semibold text-slate-600">
                     {blocked.expiresAt ? `Until ${cairoDateTime(blocked.expiresAt)}` : "No end date"}
                     {blocked.reason ? ` · ${blocked.reason}` : ""}

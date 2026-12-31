@@ -34,6 +34,7 @@
  */
 
 import { logError, logInfo } from "@/lib/observability/log";
+import { rotateForToday } from "@/lib/turbify/daily-window";
 
 import { createDryRunJoinerDriver, type JoinerConsoleDriver } from "./driver";
 import { explainUnusableInitialPassword, isUsableInitialPassword } from "./initial-password";
@@ -194,8 +195,8 @@ export async function runTurbifyJoinerRobot(options: {
   //
   // 🔴 AN EXISTING MAILBOX TAKES NO SLOT. The cap used to be a `slice(0, 3)` over a stable order, and
   // `createMailbox` refuses a mailbox the console already holds (the `alreadyExists` throw, before
-  // any create control is pressed). So the same three hires — Esraa Ibrahim Saad, Ahmed Abd-Elnaim
-  // and Norhan Samir Selim Ramla, read in the production logs on 10 and 11 Nov 2026 — came first
+  // any create control is pressed). So the same three hires — CN-0009, AI-0026
+  // and PD-0021, read in the production logs on 10 and 11 Nov 2026 — came first
   // every morning, were declined, and used up the whole run: the seven hires behind them were never
   // looked at. Now the slot is counted per hire the run actually tried to CREATE (provisioned,
   // partial or a real failure), and an already-exists hire hands its slot to the next allowed hire.
@@ -344,23 +345,6 @@ export async function runTurbifyJoinerRobot(options: {
     });
   }
   return result;
-}
-
-/**
- * `items` rotated so a run starts `windowSize` places further on each Cairo day.
- *
- * Day N starts at (N × windowSize) mod length, so consecutive days' windows sit end to end around the
- * queue and none is skipped. A queue that fits in one window, or a date that does not parse, is
- * returned in its own order.
- */
-export function rotateForToday<T>(items: readonly T[], windowSize: number, today: string): T[] {
-  if (items.length <= windowSize || windowSize <= 0) return [...items];
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(today ?? "").trim());
-  if (!match) return [...items];
-  const day = Math.floor(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / 86_400_000);
-  if (!Number.isFinite(day)) return [...items];
-  const start = (((day * windowSize) % items.length) + items.length) % items.length;
-  return [...items.slice(start), ...items.slice(0, start)];
 }
 
 export { ROBOT_ACTOR };

@@ -8,6 +8,8 @@ import type {
   PreviousNonEmployeeCandidate,
   PreviousRunCopyResult,
 } from "@/lib/automated-payroll/types";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 import { formatPayrollMoney, formatPayrollMoneyEgp } from "./format";
@@ -59,14 +61,14 @@ export function PreviousMonthNonEmployees({ runId, onCopied }: Props) {
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload the page.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to load last month's list.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load last month's list."));
       const rows = (data.candidates ?? []) as PreviousNonEmployeeCandidate[];
       setFromMonthKey((data.fromMonthKey as string | null) ?? null);
       setCandidates(rows);
       setTicked(new Set(rows.filter(copyable).map((row) => row.id)));
       setOpen(true);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Failed to load last month's list.");
+      setError(readFailureMessage(loadError, "Failed to load last month's list."));
     } finally {
       setLoading(false);
     }
@@ -97,7 +99,7 @@ export function PreviousMonthNonEmployees({ runId, onCopied }: Props) {
       const data = (await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       })) as Partial<PreviousRunCopyResult> & { error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Failed to copy last month's list.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to copy last month's list."));
       const copied = data.copied ?? [];
       const added = data.addedToStandingList ?? [];
       const left = data.notCopied ?? [];
@@ -115,7 +117,7 @@ export function PreviousMonthNonEmployees({ runId, onCopied }: Props) {
       setOpen(false);
       await onCopied();
     } catch (copyError) {
-      setError(copyError instanceof Error ? copyError.message : "Failed to copy last month's list.");
+      setError(saveFailureMessage(copyError, "Failed to copy last month's list."));
     } finally {
       setCopying(false);
     }

@@ -9,6 +9,8 @@ import type {
   MarketingRequestTimelineStep,
 } from "@/lib/marketing-requests/service";
 import type { MarketingRequestStatus } from "@/lib/marketing-requests/types";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { humanizeCode } from "@/lib/format/code-label";
 
 /* --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
 /* --------- Status pill styling ------------------------------------------------------------------------------------------------------------------ */
@@ -49,7 +51,7 @@ function dotClasses(status: MarketingRequestTimelineStep["status"]): string {
 }
 
 function statusLabel(status: MarketingRequestTimelineStep["status"]): string {
-  return status.replace(/_/g, " ");
+  return humanizeCode(status);
 }
 
 /* --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
@@ -138,7 +140,7 @@ function terminalSentence(status: MarketingRequestStatus): string {
     case "draft":
       return "Draft — not submitted yet";
     default:
-      return `No longer in approval (${status.replace(/_/g, " ")})`;
+      return `No longer in approval (${humanizeCode(status)})`;
   }
 }
 
@@ -159,7 +161,7 @@ export function MarketingApprovalTimeline({
 }) {
   if (steps.length === 0) {
     return (
-      <p className="rounded-sm border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-phx-xs font-medium text-slate-400">
+      <p className="rounded-sm border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-phx-xs font-medium text-slate-500">
         No approval steps recorded yet.
       </p>
     );
@@ -198,7 +200,7 @@ export function MarketingApprovalTimeline({
                       </span>
                     ) : null}
                   </p>
-                  <p className="mt-0.5 text-phx-sm font-medium text-slate-400">
+                  <p className="mt-0.5 text-phx-sm font-medium text-slate-500">
                     {step.assignedRole}
                     {step.assignedName ? ` · ${step.assignedName}` : ""}
                   </p>
@@ -221,9 +223,9 @@ export function MarketingApprovalTimeline({
                   </span>
                 ) : null}
                 {step.decisionAt ? (
-                  <span className="text-slate-400">
+                  <span className="text-slate-500">
                     {step.decisionByName ? " · " : ""}
-                    {step.decisionAt}
+                    {cairoDateTime(step.decisionAt)}
                   </span>
                 ) : null}
                 {step.decisionNote ? (

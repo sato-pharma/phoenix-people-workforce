@@ -43,7 +43,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const heldNote = runId ? heldExcludedFilingNote(await readPublishedHoldRecord(runId)) : null;
     // The sheet is built in the domain module, beside the figures it prints — see
     // buildStatutorySummaryWorkbook. This route resolves access, loads, and returns the file.
-    const workbook = buildStatutorySummaryWorkbook({ rows, totals, extraNotes: heldNote ? [heldNote] : [] });
+    const workbook = buildStatutorySummaryWorkbook({ rows, totals, rates: config, extraNotes: heldNote ? [heldNote] : [] });
 
     const buffer = await workbook.xlsx.writeBuffer();
     const period = `${exportData.batch.year}-${String(exportData.batch.month).padStart(2, "0")}`;

@@ -2,12 +2,14 @@ import { normalizeContactName } from "@/lib/crm/campaign-contact-match";
 import { isLinkableName, specialityConflicts } from "@/lib/customer-identity/suggestions";
 import type { IdentityCandidate, IdentityKind } from "@/lib/customer-identity/types";
 import { mergeRefusalText, planMerge, type MergeCandidate } from "@/lib/phoenix-crm/duplicate-merge-rules";
+import { distanceMeters, type GeoPoint } from "@/lib/phoenix-crm/geo";
 import { parseListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { territoryName } from "@/lib/phoenix-crm/scope";
+import { oneGivenNameSpelling } from "@/lib/phoenix-crm/signboard-name-spelling";
 import { type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { callPhoenixCrm } from "@/lib/phoenix-crm/server/db";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
-import { customerKindText } from "@/lib/phoenix-crm/speciality-list";
+import { customerKindForMatching, customerKindText } from "@/lib/phoenix-crm/speciality-list";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -26,6 +28,10 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
  * all — the same structural reason the integrity board is a page rather than a CRM tab: the CRM
  * tabs are the component tree the field app renders, and one wrong role check there would put this
  * in front of the one person it is about. There is no tree here to get wrong.
+ *
+ * 🔴 TWO WAYS IN, AND THEY DO NOT WEIGH THE SAME (owner, 25 Dec 2026). A pair with one spelling is
+ * `groupSameRepDuplicates`, the set the merge script may take. A short name beside a full one at one door
+ * (`pairShortForms` + `SAME_DOOR_METERS`) is a question for whoever reads the two signs, and carries `door`.
  *
  * 🔴 NOTHING ON IT ACTS. Removing a duplicate is the existing two-step request — the district
  * manager, then SFE — and a list that could drop a customer would be a third path into a decision
@@ -68,8 +74,10 @@ type DuplicateCustomerEntry = {
 type DuplicateMergeVerdict = { kind: "keep"; keptName: string; why: string } | { kind: "refused"; why: string };
 
 export type DuplicateCustomerGroup = {
-  /** The kind and the folded name the rows share — the key, never shown as a label. */
+  /** The kind and the folded name the rows share — or, for two rows found at one door, their two ids. A key, never shown as a label. */
   nameKey: string;
+  /** Set when the pair was found at one door rather than by its spelling, so the page says what to check first. */
+  door: { meters: number; sameName: boolean; specialitiesDiffer: boolean } | null;
   /** The merge's verdict on this group, by the one keep rule the script uses (`planMerge`). */
   verdict: DuplicateMergeVerdict;
   entries: DuplicateCustomerEntry[];
@@ -91,12 +99,12 @@ export type DuplicateCustomerView = {
  * DIFFERENCE IS 24 REAL PEOPLE. `identityNameKey` folds through `placeNameKey`, which is built for
  * PLACES — it treats emphatic consonants as interchangeable, which is right for a pharmacy's
  * signboard and catastrophic for a person: measured on production 2026-10-02 it collapses
- * **محمود اسماعيل into محمد اسماعيل**, **محمود هجرس into محمد هجرس** and **محمد سعيد into محمد
+ * **محمود اسماعيل into محمد اسماعيل**, **محمود هدرس into محمد هدرس** and **محمد سعيد into محمد
  * سعد** — different doctors, each of whom this page would have invited the SFE to delete. It
  * returned **52 groups over 106 rows** where only a handful were real.
  *
  * `normalizeContactName` returns **28 groups over 56 rows**, and it still catches the variant that
- * actually matters here — **احمد شلبى / احمد شلبي**, the ى-versus-ي ending that raw text misses
+ * actually matters here — **احمد زغبى / احمد زغبي**, the ى-versus-ي ending that raw text misses
  * (23 groups). That is the bar: the same name spelled two ways, never two names that rhyme.
  *
  * 🔴 A ONE-WORD NAME IS NOT EVIDENCE, and that is the identity engine's rule rather than a new one
@@ -108,6 +116,10 @@ export type DuplicateCustomerView = {
  * with one name and two specialities are two people, and on one rep's list that is ordinary — a
  * paediatrician and a dermatologist can share a name in one town. A missing speciality on either
  * side is not a conflict, because unknown is not disagreement.
+ *
+ * 🔴 A CLINIC AND A POLYCLINIC ARE NOT TWO SPECIALITIES. Every caller hands over
+ * `customerKindForMatching`, never the printed `customerKindText`: "Polyclinic · ENT" beside "ENT" read
+ * as a conflict, and a doctor a rep added once as each was missed here (owner, 25 Dec 2026, "Fix the page").
  *
  * 🔴 ALL OF A GROUP MUST AGREE, not just one pair. Three rows where the third conflicts with the
  * other two is not one duplicate of three; it is a pair plus a stranger. Admitting the group whole
@@ -141,6 +153,91 @@ export function groupSameRepDuplicates(
   return out;
 }
 
+/**
+ * How close two clinics of one rep's list stand to count as one door.
+ *
+ * Measured on production 25 Dec 2026: the 24 pairs he merged that day after both photographs were read
+ * stood 0 to 64 m apart, one more pair stands at 84 m, and the next is 400 m away. Nothing sits near the line.
+ */
+export const SAME_DOOR_METERS = 100;
+
+/**
+ * A doctor's name as the words that carry it: the titles and spellings `normalizeContactName` folds, then
+ * "عبد الحافظ" as the one word it is, then a word written twice side by side as once — a rep fills the third
+ * name box by repeating the second ("نبيل حسن حسن" for "نبيل حسن").
+ *
+ * 🔴 ONE NAME WRITTEN TWO WAYS IS ONE WORD HERE (owner, 26 Dec 2026): رؤف and رؤوف, داود and داوود, and the closed
+ * list the sign comparison already keeps (شرين and شيرين). It was found by the statistical matcher Splink, tried
+ * over 15,954 customers: of its 18 strongest pairs this was the only sure one the page did not list, and most of the
+ * rest were two different people, many of them relatives in one clinic. So the page learnt the spelling and Splink
+ * was not taken. Read by a person and only at one door; `normalizeContactName`, which the merge script keys on, is
+ * unchanged.
+ */
+function doctorNameWords(name: string): string[] {
+  const words: string[] = [];
+  const typed = normalizeContactName(name).split(" ").filter(Boolean);
+  for (let index = 0; index < typed.length; index += 1) {
+    let word = typed[index]!;
+    if (word === "عبد" && index + 1 < typed.length) word += typed[(index += 1)];
+    word = oneGivenNameSpelling(word.replaceAll("ؤ", "و").replaceAll("وو", "و"));
+    if (words.at(-1) !== word) words.push(word);
+  }
+  return words;
+}
+
+/** Whether every word of the shorter name is in the longer one, in the same order. The caller holds the first name equal. */
+function isShortFormOf(shorter: readonly string[], longer: readonly string[]): boolean {
+  let matched = 0;
+  for (const word of longer) if (word === shorter[matched]) matched += 1;
+  return matched === shorter.length;
+}
+
+/**
+ * The pairs of ONE seat's doctors where one name is the other's short form — "سامي فريد" beside "سامي علي
+ * فريد" (owner, 25 Dec 2026: "Make the page list them"). The name alone proves nothing; the page lists a
+ * pair only when both also stand at one door (`nearestDoorMeters`).
+ *
+ * 🔴 DOCTORS ONLY. An account is named after its town, so "مستشفى العياط" sits inside "مستشفى صدر العياط", two
+ * different hospitals 112 m apart.
+ * 🔴 IN ORDER, AND EVERY WORD COUNTED. "علي حسن علي" is not the short form of "علي حسن الصاوي": production held a
+ * neurologist and an internist of that shape in one building, and a bag-of-words test joined them.
+ * 🔴 THIS IS FOR A PERSON TO READ, NEVER FOR A MACHINE TO ACT ON. The merge script and the manager's picker stay
+ * on `groupSameRepDuplicates`; neither may take a pair from here.
+ */
+export function pairShortForms<T extends Pick<IdentityCandidate, "kind" | "name">>(candidates: readonly T[]): [T, T][] {
+  const byFirstName = new Map<string, { one: T; words: string[] }[]>();
+  for (const one of candidates) {
+    if (one.kind !== "PM") continue;
+    const words = doctorNameWords(one.name);
+    if (words.length < 2) continue;
+    const held = byFirstName.get(words[0]!) ?? [];
+    held.push({ one, words });
+    byFirstName.set(words[0]!, held);
+  }
+  const pairs: [T, T][] = [];
+  for (const held of byFirstName.values()) {
+    held.forEach((left, index) => {
+      for (const right of held.slice(index + 1)) {
+        const [shorter, longer] = left.words.length <= right.words.length ? [left, right] : [right, left];
+        if (isShortFormOf(shorter.words, longer.words)) pairs.push([shorter.one, longer.one]);
+      }
+    });
+  }
+  return pairs;
+}
+
+/** The metres between the two nearest doors of two doctors, or null when either has none. */
+export function nearestDoorMeters(left: readonly GeoPoint[], right: readonly GeoPoint[]): number | null {
+  let nearest: number | null = null;
+  for (const one of left) {
+    for (const other of right) {
+      const meters = distanceMeters(one, other);
+      if (nearest === null || meters < nearest) nearest = meters;
+    }
+  }
+  return nearest;
+}
+
 /** The row a picker shows of one doctor entered twice: active before not-validated-yet, then the older, then the lower id. */
 function shownFirst(left: Row | undefined, right: Row | undefined): number {
   const rank = (row: Row | undefined) => (text(row?.status) === "active" ? 0 : 1);
@@ -172,7 +269,7 @@ export function oneRowPerDoctor<T extends Row>(rows: readonly T[]): T[] {
     if (!seatId || !id || !name) continue;
     byId.set(id, row);
     const held = bySeat.get(seatId) ?? [];
-    held.push({ kind: identityKindOf(row.list_type), name, source: "phoenix_crm", sourceId: id, speciality: customerKindText(text(row.customer_type), text(row.speciality)) });
+    held.push({ kind: identityKindOf(row.list_type), name, source: "phoenix_crm", sourceId: id, speciality: customerKindForMatching(text(row.customer_type), text(row.speciality)) });
     bySeat.set(seatId, held);
   }
   const hidden = new Set<string>();
@@ -235,7 +332,7 @@ export async function loadDuplicateCustomers(viewer: PhoenixCrmViewer): Promise<
       name,
       source: "phoenix_crm",
       sourceId: text(row.id),
-      speciality: customerKindText(text(row.customer_type), text(row.speciality)),
+      speciality: customerKindForMatching(text(row.customer_type), text(row.speciality)),
     });
     bySeat.set(seatId, held);
   }
@@ -243,18 +340,46 @@ export async function loadDuplicateCustomers(viewer: PhoenixCrmViewer): Promise<
   const detail = new Map<string, Row>();
   for (const row of customers) detail.set(text(row.id), row);
 
-  const grouped = [...bySeat].flatMap(([seatId, candidates]) =>
-    [...groupSameRepDuplicates(candidates)].map(([nameKey, group]) => ({ seatId, nameKey, group })),
+  type Grouped = Pick<DuplicateCustomerGroup, "seatId" | "nameKey" | "door"> & { group: (IdentityCandidate & { sourceId: string })[] };
+  const grouped: Grouped[] = [...bySeat].flatMap(([seatId, candidates]) =>
+    [...groupSameRepDuplicates(candidates)].map(([nameKey, group]) => ({ seatId, nameKey, door: null, group })),
   );
-  const facts = await loadMergeFacts(grouped.flatMap((entry) => entry.group.map((one) => one.sourceId)));
+  // A pair already listed by its spelling is not listed a second time by its door.
+  const listedTogether = new Set(grouped.flatMap(({ group }) => group.flatMap((one) => group.map((other) => `${one.sourceId}:${other.sourceId}`))));
+  const shortForms = [...bySeat].flatMap(([seatId, candidates]) =>
+    pairShortForms(candidates)
+      .filter(([left, right]) => !listedTogether.has(`${left.sourceId}:${right.sourceId}`))
+      .map((pair) => ({ seatId, pair })),
+  );
+  const shortFormIds = shortForms.flatMap(({ pair }) => pair.map((one) => one.sourceId));
+  const [facts, doors] = await Promise.all([
+    loadMergeFacts([...grouped.flatMap((entry) => entry.group.map((one) => one.sourceId)), ...shortFormIds]),
+    readOwnDoors(shortFormIds),
+  ]);
+  for (const { seatId, pair } of shortForms) {
+    const [left, right] = pair;
+    const meters = nearestDoorMeters(doors.get(left.sourceId) ?? [], doors.get(right.sourceId) ?? []);
+    if (meters === null || meters > SAME_DOOR_METERS) continue;
+    grouped.push({
+      seatId,
+      nameKey: `door:${left.sourceId}:${right.sourceId}`,
+      door: {
+        meters,
+        sameName: doctorNameWords(left.name).join(" ") === doctorNameWords(right.name).join(" "),
+        specialitiesDiffer: specialityConflicts(left, right),
+      },
+      group: [...pair],
+    });
+  }
 
   const groups: DuplicateCustomerGroup[] = [];
-  let rows = 0;
-  for (const { seatId, nameKey, group } of grouped) {
+  const rowIds = new Set<string>();
+  for (const { seatId, nameKey, door, group } of grouped) {
     const seat = seats.get(seatId);
     const plan = planMerge(group.map((one) => mergeCandidateOf(one.sourceId, one.name, detail.get(one.sourceId), facts)));
-    rows += group.length;
+    for (const one of group) rowIds.add(one.sourceId);
     groups.push({
+      door,
       entries: group.map((one) => {
         const row = detail.get(one.sourceId);
         return {
@@ -262,7 +387,8 @@ export async function loadDuplicateCustomers(viewer: PhoenixCrmViewer): Promise<
           grade: text(row?.grade) || null,
           listType: text(row?.list_type) || null,
           name: one.name,
-          speciality: one.speciality ?? null,
+          // Printed with its type, so a Clinic row beside a Polyclinic one shows what differs.
+          speciality: customerKindText(text(row?.customer_type), text(row?.speciality)),
         };
       }),
       nameKey,
@@ -286,7 +412,7 @@ export async function loadDuplicateCustomers(viewer: PhoenixCrmViewer): Promise<
       (a.territoryName ?? "").localeCompare(b.territoryName ?? "") ||
       (a.entries[0]?.name ?? "").localeCompare(b.entries[0]?.name ?? ""),
   );
-  return { groups, rows };
+  return { groups, rows: rowIds.size };
 }
 
 /**
@@ -355,6 +481,37 @@ function messageOf(error: unknown): string {
   if (error instanceof Error) return error.message;
   const message = error && typeof error === "object" ? (error as { message?: unknown }).message : null;
   return typeof message === "string" ? message : String(error);
+}
+
+/** How many customers one read of their doors names; at five active places each it stays under a page. */
+const DOOR_IDS = 100;
+
+/**
+ * Where each of these doctors' OWN clinics stands. A seating in a shared building is left out: its point is
+ * the building's, so every doctor in it stands at one door and the distance says nothing.
+ */
+async function readOwnDoors(ids: readonly string[]): Promise<Map<string, GeoPoint[]>> {
+  const admin = getSupabaseAdmin();
+  const unique = [...new Set(ids)];
+  const parts = Array.from({ length: Math.ceil(unique.length / DOOR_IDS) }, (_, index) => unique.slice(index * DOOR_IDS, (index + 1) * DOOR_IDS));
+  const read = await mapWithConcurrency(parts, SLICES_AT_ONCE, async (part) => {
+    try {
+      return await fetchAllRowsKeyset<Row>(
+        () => admin.from("phoenix_crm_places").select("id, customer_id, lat, lon").in("customer_id", part).eq("status", "active").is("shared_place_id", null),
+        { cursorColumn: "id", cursorOf: (row) => text(row.id) || null, pageSize: PAGE },
+      );
+    } catch (error) {
+      throw new Error(`phoenix-crm: reading the doors for the duplicates failed — ${messageOf(error)}`);
+    }
+  });
+  const doors = new Map<string, GeoPoint[]>();
+  for (const row of read.flat()) {
+    const customerId = text(row.customer_id);
+    const held = doors.get(customerId) ?? [];
+    held.push({ lat: Number(row.lat), lon: Number(row.lon) });
+    doors.set(customerId, held);
+  }
+  return doors;
 }
 
 type MergeFacts = { activePlaces: Map<string, number>; visits: Map<string, number>; moves: Map<string, number>; ownerSplit: Set<string> };

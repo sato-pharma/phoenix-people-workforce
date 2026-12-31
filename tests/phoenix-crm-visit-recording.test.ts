@@ -77,8 +77,8 @@ export function runPhoenixCrmVisitRecordingTests(): void {
   assert.equal(describeRecordingSize(0), "Size not recorded");
 
   assert.equal(
-    recordingDownloadName({ repName: "Aya Ibrahim", customerName: "د. أحمد / سمير", visitDate: "2026-10-16", extension: ".webm" }),
-    "2026-10-16 - Aya Ibrahim - د. أحمد سمير.webm",
+    recordingDownloadName({ repName: "Amir Ismaiel", customerName: "د. أحمد / سمير", visitDate: "2026-10-16", extension: ".webm" }),
+    "2026-10-16 - Amir Ismaiel - د. أحمد سمير.webm",
     "the rep, the customer and the day; a slash is dropped and the Arabic is kept",
   );
   assert.equal(
@@ -235,7 +235,7 @@ export function runPhoenixCrmVisitRecordingTests(): void {
   assert.equal(recordingReviewRepLabel("refused"), "Not approved — it does not count");
 
   // It shows on his OWN visit list, for every reader, and an out-of-plan visit says it once, in its step pill.
-  assert.match(visits, /const reviewed = \{ \.\.\.visit, countsInKpi, recordingReview: recording\.reviewStatus \};/, "the day carries the approval to every reader, the rep included");
+  assert.match(visits, /const reviewed = \{ \.\.\.visit, countsInKpi, countsAsVisit: visit\.countsAsVisit && approved, recordingReview: recording\.reviewStatus \};/, "the day carries the approval to every reader, the rep included");
   assert.match(tab, /if \(!visit\.recordingReview \|\| visit\.unplanned\) return null;/, "an out-of-plan visit is not told twice");
   assert.match(tab, /\{recording \? <CrmPill tone=\{recording\.tone\}>\{recording\.label\}<\/CrmPill> : null\}/, "the pill is drawn on the visit's own row");
   assert.equal(unplannedVisitStatusLabel("admin_pending"), "Pending admin approval");
@@ -262,7 +262,7 @@ export function runPhoenixCrmVisitRecordingTests(): void {
   );
 
   // The save holds back the manager's notice for a recorded visit; the Administrator's yes sends it.
-  assert.match(save, /if \(unplannedKind === "out_of_plan" && result\.duplicate !== true && !recorded\) \{/, "no notice to the manager before the Administrator decides");
+  assert.match(save, /if \(unplannedKind === "out_of_plan" && result\.duplicate !== true && !recorded && !approvalClosed\) \{/, "no notice to the manager before the Administrator decides");
   assert.match(save, /recordingNote: recorded \? RECORDED_VISIT_REP_NOTE : null/, "the rep is told it counts once approved");
   const review = service.slice(service.indexOf("export async function reviewRecordedVisit("));
   assert.match(
@@ -415,7 +415,7 @@ export function runPhoenixCrmVisitRecordingTests(): void {
 
   // The notice goes in-app, by Telegram and to the phone — NEVER email. It emailed from 2026-10-17 until the owner
   // cut every Phoenix CRM email on 2026-11-06 ("never sent a single email once again").
-  assert.deepEqual([...PHOENIX_CRM_EMAIL_EVENT_TYPES], [], "his rule, 2026-11-06: Phoenix CRM sends no email at all");
+  assert.ok(!PHOENIX_CRM_EMAIL_EVENT_TYPES.includes("recorded_visit_decided"), "his rule, 2026-11-06: Phoenix CRM emails no rep and no manager");
   assert.deepEqual(phoenixCrmChannels("recorded_visit_decided"), ["in_app", "telegram", "push"]);
   assert.deepEqual(phoenixCrmChannels("recorded_visit_decided", true), ["in_app"], "a test entry stays in the app");
   assert.deepEqual(

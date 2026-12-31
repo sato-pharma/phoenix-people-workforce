@@ -12,6 +12,7 @@ import { logError } from "@/lib/observability/log";
 import { googleLocateEgyptianAddress, googlePlaceLocation, googlePlacesSearchAround, type GooglePointAnswer } from "@/lib/google-maps/server";
 import { pharmacySearchText } from "@/lib/sales/territory/pharmacy-directions";
 import { MATCH_MAX_LISTINGS, MATCH_SEARCH_RADIUS_METERS, type PlaceListing } from "@/lib/sales/territory/pharmacy-place-match";
+import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import {
   decideAddressPin,
@@ -59,13 +60,13 @@ const text = (value: unknown): string | null => (typeof value === "string" && va
 
 async function readIn(table: string, columns: string, column: string, values: readonly string[]): Promise<Row[]> {
   const wanted = [...new Set(values.filter(Boolean))];
-  const rows: Row[] = [];
-  for (let index = 0; index < wanted.length; index += 100) {
-    const read = await getSupabaseAdmin().from(table).select(columns).in(column, wanted.slice(index, index + 100));
+  const parts = Array.from({ length: Math.ceil(wanted.length / 100) }, (_, index) => wanted.slice(index * 100, index * 100 + 100));
+  const reads = await mapWithConcurrency(parts, 4, async (part) => {
+    const read = await getSupabaseAdmin().from(table).select(columns).in(column, part);
     if (read.error) throw read.error;
-    rows.push(...((read.data ?? []) as unknown as Row[]));
-  }
-  return rows;
+    return (read.data ?? []) as unknown as Row[];
+  });
+  return reads.flat();
 }
 
 /**
@@ -177,7 +178,11 @@ export async function loadDistributorAddressPins(
   return { asked, pins };
 }
 
-/** The two places a pin is copied to: a Direct Orders venue's record, and a Marketing pharmacy with no photo. */
+/**
+ * The two places a pin is copied to: a Direct Orders venue's record, and a Marketing pharmacy with no photo. Only its
+ * copies: a location a person put on the same spot is his. A Marketing copy says so in `location_source`, or, made
+ * before that column (24 Dec 2026), by carrying no capture time.
+ */
 async function moveCopies(old: { latitude: number; longitude: number }, next: { latitude: number; locatedAt: string; longitude: number } | null): Promise<void> {
   const supabase = getSupabaseAdmin();
   const now = new Date().toISOString();
@@ -194,6 +199,7 @@ async function moveCopies(old: { latitude: number; longitude: number }, next: { 
     .from("marketing_pharmacies")
     .update({ captured_latitude: next?.latitude ?? null, captured_longitude: next?.longitude ?? null, updated_at: now })
     .neq("evidence_status", "complete")
+    .or("location_source.eq.distributor_address,and(location_source.is.null,captured_at.is.null)")
     .eq("captured_latitude", old.latitude)
     .eq("captured_longitude", old.longitude);
   if (marketing.error) throw marketing.error;

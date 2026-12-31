@@ -42,8 +42,8 @@ import {
   type HrBundleName,
   type HrFunctionKey,
 } from "@/lib/auth/hr-functions";
-import { getEmployeeAttendanceData } from "@/lib/attendance/employee-attendance";
 import { getAttendanceExceptions } from "@/lib/attendance/exceptions";
+import { getFingerprintDayCounts } from "@/lib/attendance/fingerprint-report";
 import { getContractRenewalDashboardData } from "@/lib/contracts/service";
 import { getCompanyMonthSummaryByCategory } from "@/lib/deductions/service";
 import { deductionsCategories, type DeductionsCategory } from "@/lib/deductions/types";
@@ -1508,8 +1508,10 @@ export async function loadPersonalRecord(access: AccessContext): Promise<HrPerso
         ? { ...data.balance, balanceAfterDays: availableBalanceAfterPending(data.balance.balanceBeforeDays, data.pendingPaidDaysByType?.annual ?? 0) }
         : null))
       .catch(() => null),
+    // The two counts alone. The whole report reads every rep's visits of the month to cancel deductions
+    // this card never shows, and all three HR landing pages waited for it.
     access.hrId
-      ? getEmployeeAttendanceData(access.hrId, monthStart, currentCairoDateOnlyIso()).catch(
+      ? getFingerprintDayCounts({ dateFrom: monthStart, dateTo: currentCairoDateOnlyIso(), hrId: access.hrId }).catch(
           () => null,
         )
       : Promise.resolve(null),
@@ -1529,9 +1531,9 @@ export async function loadPersonalRecord(access: AccessContext): Promise<HrPerso
   return {
     attendance: attendance
       ? {
-          exceptions: attendance.rows.filter((row) => row.hasException).length,
+          exceptions: attendance.exceptions,
           monthLabel,
-          recordedDays: attendance.rows.length,
+          recordedDays: attendance.recordedDays,
         }
       : null,
     excuses: excuses

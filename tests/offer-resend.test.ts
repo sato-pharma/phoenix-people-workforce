@@ -8,7 +8,7 @@ import { offerIdempotencyKeyFor } from "../src/lib/offers/revision-rules.ts";
 /**
  * Resend offer (owner, 2026-09-28).
  *
- * The night Resend accepted Norhan Gamal's offer and then failed it, the row read "sent" and the
+ * The night Resend accepted AI-0025's offer and then failed it, the row read "sent" and the
  * module had no way to put the SAME letter in front of her again short of withdrawing it and
  * composing a new one under a new reference. He asked for a Resend button beside Accepted, Declined
  * and PDF. These pin what it may do and, as much, what it must not.
@@ -72,7 +72,7 @@ export async function runOfferResendTests() {
   // ── 5. The button: beside Accepted / Declined, on BOTH surfaces, confirmed, one id per press ─
   const composer = readFileSync("src/components/offers/offer-composer.tsx", "utf8");
   assert.ok(composer.includes("call(`/api/offers/${offer.id}/resend`, \"POST\", { requestId: crypto.randomUUID() })"));
-  assert.ok(/async function resendOffer[\s\S]{0,1200}window\.confirm\(/.test(composer), "confirmed before a letter goes to a stranger");
+  assert.ok(/async function resendOffer[\s\S]{0,1200}await askConfirm\(/.test(composer), "confirmed before a letter goes to a stranger");
   const buttons = composer.split("onClick={() => void resendOffer(offer)}").length - 1;
   assert.equal(buttons, 2, "the desktop row AND the phone card — a phone is how these are read");
   // Each Resend sits inside the same `canManage && offer.status === "sent"` block as Declined.

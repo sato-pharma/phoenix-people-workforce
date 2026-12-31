@@ -56,7 +56,7 @@ function customer(overrides: Partial<SaveGateCustomer> = {}): SaveGateCustomer {
   return {
     capture: emptyCapture(),
     customerComplete: false,
-    name: "د. احمد محارب",
+    name: "د. احمد مجاور",
     pharmacies: [pharmacy()],
     ...overrides,
   };
@@ -206,7 +206,7 @@ export async function runMarketingValidationSaveGateTests() {
     },
     {
       customers: [customer()],
-      expect: /Pin "د\. احمد محارب"'s location on the map\./,
+      expect: /Pin "د\. احمد مجاور"'s location on the map\./,
       isDeskMode: true,
       what: "desk mode with no customer pin",
     },
@@ -215,6 +215,18 @@ export async function runMarketingValidationSaveGateTests() {
       expect: /Pin "صيدلية النيل"'s location on the map\./,
       isDeskMode: true,
       what: "desk mode with no venue pin",
+    },
+    {
+      customers: [customer({ capture: pinOnlyCapture(), pharmacies: [pharmacy({ onRecord: true })] })],
+      expect: null,
+      isDeskMode: true,
+      what: "a pharmacy with its location and code on file, which the desk is not asked to pin (owner, 24 Dec 2026)",
+    },
+    {
+      customers: [customer({ capture: pinOnlyCapture(), pharmacies: [pharmacy({ onRecord: true, vendorCodes: [{ distributorCode: "", distributorId: "dist-pos" }] })] })],
+      expect: /Enter the distributor code for/,
+      isDeskMode: true,
+      what: "and its code is still asked for: without one nothing is on file",
     },
     {
       customers: [customer({ capture: pinOnlyCapture(), pharmacies: [pharmacy({ capture: pinOnlyCapture() })] })],

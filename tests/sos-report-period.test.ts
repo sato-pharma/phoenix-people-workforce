@@ -57,6 +57,6 @@ export function runSosReportPeriodTests() {
   // Every name the email carries comes from the one month that was checked.
   assert.match(body, /const periodLabel = periodProseLabel\(period\);/, "the subject names the month that was checked");
   assert.match(body, /filename: `phoenix-sos-dashboard_\$\{period\}\.xlsx`/, "the file is named for the month that was checked");
-  assert.match(body, /idempotencyKey: `sos-bi-report:\$\{period\}`/, "the send key is the month that was checked");
+  assert.match(body, /idempotencyKey: `sos-bi-report:\$\{period\}:\$\{copy\.email\}`/, "the send key is the month that was checked, and whose copy it is");
   assert.doesNotMatch(body, /periodProseLabel\(data\.period\)/, "no label may come from whatever month the dashboard fell back to");
 }

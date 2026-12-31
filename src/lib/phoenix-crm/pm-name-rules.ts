@@ -13,7 +13,7 @@ import {
  * 🔴 A CLINIC DOCTOR'S NAME IS HIS FIRST, MIDDLE AND LAST NAME — THREE FIELDS, ALL REQUIRED (owner,
  * 2026-11-07: "drs name in clinic or polyclinic u will make the name field 3 fields required … first
  * midle and last"). Measured the same day on production: 1,223 PM doctors a rep added himself carried
- * one or two words ("طارق", "احمد", "عمر حردان"), 618 of them already validated. AM accounts, a
+ * one or two words ("طارق", "احمد", "عمر زهدان"), 618 of them already validated. AM accounts, a
  * hospital or a centre on the morning list, and pharmacies keep their one name field.
  *
  * 🔴 EVERY DOCTOR ON THE LIST WITH A SHORT NAME IS NEVER VISITED until the rep writes the full name — but
@@ -41,7 +41,7 @@ import {
  * accept 2 names"). This replaces the three-name rule of 2026-11-07 described above: a clinic doctor now
  * needs at least his first and last name. Everything that counted three — Add visit, the plan, the
  * validation door, Place checks, the line twins — asks this one number, so it can never disagree.
- * Measured the day he said it: the four Shorouk doctors on Nora Kamal's list were validated with two names
+ * Measured the day he said it: the four Shorouk doctors on PD-0030's list were validated with two names
  * each, and Add visit still asked her for a third.
  */
 export const DOCTOR_NAME_MIN_WORDS = 2;
@@ -163,7 +163,7 @@ export function doctorFullNameProblem(parts: DoctorNameParts): string | null {
 /**
  * 🔴 A NAME WRITTEN TWICE SIDE BY SIDE IS NOT A FULL NAME (owner, 2026-11-10: "block later validations
  * like this example mostafa mostafa shalaby … mostafa shalaby shalaby blocked"). A rep validated
- * "مصطفي مصطفي شلش" off a signboard reading "دكتور مصطفى شلش": the first name copied into the middle box
+ * "مصطفي مصطفي قلش" off a signboard reading "دكتور مصطفى قلش": the first name copied into the middle box
  * to make up the third name the door asks for. Measured that day: 160 clinic doctors on the lists with
  * the same first and middle name, 56 of them محمد محمد. 🔴 محمد محمد AS FIRST AND MIDDLE NAME IS STILL A
  * NAME — a son named after his father is common, and the owner chose "Block all but محمد محمد". Any other
@@ -375,7 +375,7 @@ export type HeldFullNameBoard = {
  * asked for the first, middle and last name on the validation screen itself; the full name is what his
  * signboard or timetable is read against, and it is saved with the validation — one step, never a
  * validation the plan then refuses. A name written twice (`doubledNamePart`, owner, 2026-11-10) is asked
- * for again the same way, so "مصطفي مصطفي شلش" sent back opens on the three boxes rather than validating
+ * for again the same way, so "مصطفي مصطفي قلش" sent back opens on the three boxes rather than validating
  * under the same made-up third name.
  */
 export function validationNeedsFullName(subject: { listType: unknown; name: unknown }): boolean {

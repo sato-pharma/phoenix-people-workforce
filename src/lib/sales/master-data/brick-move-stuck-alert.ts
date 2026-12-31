@@ -4,6 +4,7 @@ import { createSystemNotification } from "@/lib/notifications/system";
 import { logError } from "@/lib/observability/log";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 /**
  * Tells a human, in-app + Telegram, that a brick move has stopped landing.
@@ -117,7 +118,7 @@ export function buildBrickMoveStuckMessage(verdict: BrickMoveStuckVerdict): stri
   return [
     "🛑 A brick move has not finished landing.",
     "",
-    `${verdict.stuck.length} sales file(s) have been waiting ${waited} to have their totals rebuilt.`,
+    `${verdict.stuck.length} sales ${plural(verdict.stuck.length, "file")} ${verdict.stuck.length === 1 ? "has" : "have"} been waiting ${waited} to have ${verdict.stuck.length === 1 ? "its" : "their"} totals rebuilt.`,
     "The move itself already applied — the brick, the customer map and the sales rows all point at",
     "the new area — so until these are rebuilt every screen shows the figures from BEFORE the move,",
     "with nothing on the page saying so.",
@@ -198,7 +199,7 @@ export async function notifyBrickMoveFilesStuck(
 
     const message = buildBrickMoveStuckMessage(verdict);
     const idempotencyBase = `brick-move-queue-stuck:${cairoDayKey(now)}:${verdict.bricks.join(",")}`;
-    const title = `Brick move not landing — ${verdict.stuck.length} sales file(s) stuck on ${verdict.bricks.join(", ")}`;
+    const title = `Brick move not landing — ${verdict.stuck.length} sales ${plural(verdict.stuck.length, "file")} stuck on ${verdict.bricks.join(", ")}`;
 
     let delivered = 0;
     await Promise.all(

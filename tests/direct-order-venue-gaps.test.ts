@@ -27,7 +27,7 @@ export function runDirectOrderVenueGapsTests() {
   assert.equal(isMissingPharmacist(venue({ doctorName: "   " })), true, "whitespace only is missing");
   assert.equal(isMissingPharmacist(venue({ doctorName: "\t\n" })), true, "other whitespace is missing too");
   assert.equal(isMissingPharmacist(venue({ doctorName: "محمد ابو القاسم" })), false, "a real Arabic name is present");
-  assert.equal(isMissingPharmacist(venue({ doctorName: " Dr Anwar " })), false, "a padded real name is still present");
+  assert.equal(isMissingPharmacist(venue({ doctorName: " Dr Atta " })), false, "a padded real name is still present");
 
   // ── Each gap answers only its own question ───────────────────────────────────────────────────
   // A venue missing a pharmacist must not be counted as uncoded, unlinked or pending as well —

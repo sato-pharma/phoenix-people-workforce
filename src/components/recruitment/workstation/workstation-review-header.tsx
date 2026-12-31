@@ -65,6 +65,7 @@ import { Action } from "@/components/recruitment/workstation/workstation-look";
 import { relativeDays, useSectionFold } from "@/components/recruitment/workstation/workstation-ui";
 import { adminControlDepthClassName, adminRecessedDepthClassName } from "@/components/admin/admin-design-tokens";
 import { RecruitmentPill } from "@/components/recruitment/recruitment-premium";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { phxWhatsAppShareButtonClassName } from "@/components/ui/brand-tokens";
 import {
   composeRejectionNote,
@@ -562,9 +563,9 @@ export function WorkstationReviewHeader({
                 </a>
               ) : null}
               {row.email ? (
-                <a className="inline-flex items-center gap-1 break-all hover:text-phx-ink" href={`mailto:${row.email}`}>
+                <a className="inline-flex min-w-0 items-center gap-1 hover:text-phx-ink" href={`mailto:${row.email}`}>
                   <Mail aria-hidden className="h-3 w-3" />
-                  {row.email}
+                  <span className="min-w-0 break-words"><BreakableCode value={row.email} /></span>
                 </a>
               ) : null}
               <span>Arrived {relativeDays(row.createdAt)}</span>
@@ -651,7 +652,7 @@ function decisionRest(tone: DecisionTone): string {
         ? "border-phx-line bg-white text-phx-info hover:border-phx-info-line hover:bg-phx-info-bg"
         : tone === "whatsapp"
           ? phxWhatsAppShareButtonClassName
-          : "border-phx-accent-press bg-phx-accent text-phx-accent-ink hover:bg-phx-accent-hover";
+          : "border-phx-accent-press bg-orange-600 text-phx-accent-ink hover:bg-orange-700";
 }
 
 function DecisionButton({
@@ -822,7 +823,7 @@ function RejectPanel({
           className={`${phxFieldClassName} min-w-0 flex-1`}
           maxLength={CANDIDATE_STATUS_NOTE_MAX_LENGTH}
           onChange={(event) => setDetail(event.target.value)}
-          placeholder="Note — optional, kept in the candidate's history"
+          placeholder="Note (optional)"
           value={detail}
         />
         {/* Backing out is the quietest thing in the panel. It was the same size and weight as the

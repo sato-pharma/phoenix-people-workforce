@@ -76,6 +76,9 @@ import {
   adminPanelHeaderClassName,
   adminSoftDepthClassName,
 } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { utcDate } from "@/lib/format/cairo-datetime";
+import { utcWeekdayDay } from "@/lib/format/weekday-day";
 
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -111,12 +114,7 @@ function monthLabel(year: number, month: number) {
 }
 
 function dayLabel(value: string) {
-  return new Intl.DateTimeFormat("en", {
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-    weekday: "long",
-  }).format(new Date(`${value}T00:00:00Z`));
+  return utcWeekdayDay(value);
 }
 
 function shortMonthLabel(value: string) {
@@ -124,12 +122,7 @@ function shortMonthLabel(value: string) {
 }
 
 function reportDateLabel(value: string) {
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    timeZone: "UTC",
-    year: "numeric",
-  }).format(new Date(`${value}T00:00:00Z`));
+  return utcDate(value);
 }
 
 function monthDateIso(year: number, month: number, preferredDay = 1) {
@@ -444,7 +437,7 @@ function employeeOptionLabel(employee: { fullName: string; hrId: string; jobTitl
  * mention names … when I press on the day, the details appear down"). Every customer, address and per-visit card is
  * the Daily Timeline's.
  *
- * Owner, 2026-10-29, in Phoenix words: the bold line is "Double visit with Hana Abdelaziz" (never iReports360's
+ * Owner, 2026-10-29, in Phoenix words: the bold line is "Double visit with B-110" (never iReports360's
  * "Double · Regular"), then planned or unplanned, then ONE plain counts line "AM 1 · PM 7 · PH 0" where every figure
  * wears the same ink (the pharmacy count no longer shouts in violet), then the brick and the area.
  * Every name that may be Arabic sits in a `bdi`, so the browser's bidirectional rules never reorder it across a dot.
@@ -847,7 +840,7 @@ export function PrivateCalendar({
       validateExplanation(draft, today);
       if (unloggedProblem) throw new Error(unloggedProblem);
     } catch (error) {
-      setDisputeNotice({ text: error instanceof Error ? error.message : "Check the explanation and try again.", tone: "error" });
+      setDisputeNotice({ text: readFailureMessage(error, "Check the explanation and try again."), tone: "error" });
       return;
     }
     const visits = explainingUnlogged ? unloggedVisits : undefined;
@@ -886,7 +879,7 @@ export function PrivateCalendar({
       // error message, so it is swallowed here; Sync Now retries it.
       await loadWorkspace(year, month, selectedEmployee.hrId, selectedDate, viewMode).catch(() => undefined);
     } catch (error) {
-      setDisputeNotice({ text: error instanceof Error ? error.message : "Unable to send this explanation.", tone: "error" });
+      setDisputeNotice({ text: saveFailureMessage(error, "Unable to send this explanation."), tone: "error" });
     } finally {
       setDisputeSubmitting(false);
     }
@@ -926,7 +919,7 @@ export function PrivateCalendar({
       try {
         await loadWorkspace(year, month, selectedEmployee.hrId, selectedDate, viewMode);
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Unable to sync private calendar.");
+        setMessage(readFailureMessage(error, "Unable to sync private calendar."));
       }
     });
   }
@@ -942,7 +935,7 @@ export function PrivateCalendar({
       try {
         await loadWorkspace(nextYear, nextMonth, selectedEmployee.hrId, nextSelectedDate);
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Unable to load private calendar.");
+        setMessage(readFailureMessage(error, "Unable to load private calendar."));
       }
     });
   }
@@ -954,7 +947,7 @@ export function PrivateCalendar({
       try {
         await loadWorkspace(todayYear, todayMonth, selectedEmployee.hrId, todayIso());
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Unable to load private calendar.");
+        setMessage(readFailureMessage(error, "Unable to load private calendar."));
       }
     });
   }
@@ -966,7 +959,7 @@ export function PrivateCalendar({
       try {
         await loadWorkspace(year, month, employeeHrId, selectedDate, "employee");
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Unable to load private calendar.");
+        setMessage(readFailureMessage(error, "Unable to load private calendar."));
       }
     });
   }
@@ -980,7 +973,7 @@ export function PrivateCalendar({
       try {
         await loadWorkspace(year, month, selectedEmployee.hrId, selectedDate, nextViewMode);
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "Unable to load private calendar.");
+        setMessage(readFailureMessage(error, "Unable to load private calendar."));
       }
     });
   }
@@ -1178,7 +1171,7 @@ export function PrivateCalendar({
           type="button"
         >
           <span className="flex flex-wrap items-center gap-2">
-            <span className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Filter &amp; Search</span>
+            <span className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Filter and search</span>
             {activeFilterCount > 0 ? (
               <span className="bg-orange-500 px-1.5 py-0.5 text-phx-sm font-black text-white">
                 {activeFilterCount} active
@@ -1253,7 +1246,7 @@ export function PrivateCalendar({
                       <option value={allValue}>All visible</option>
                       {visibleEmployees.map((employee) => (
                         <option key={employee.hrId} value={employee.hrId}>
-                          {employee.fullName} ({employee.hrId})
+                          {employee.fullName}
                         </option>
                       ))}
                     </SearchableSelect>
@@ -1359,7 +1352,7 @@ export function PrivateCalendar({
                 <button
                   aria-pressed={!hidden}
                   className={[
-                    "inline-flex items-center gap-1.5 border px-2.5 py-1 text-phx-xs font-black transition",
+                    "inline-flex min-h-8 items-center gap-1.5 border px-2.5 py-1 text-phx-xs font-black transition",
                     controlRadiusClass,
                     hidden
                       ? "border-slate-200 bg-slate-50 text-slate-400 line-through"
@@ -1462,7 +1455,7 @@ export function PrivateCalendar({
           <div className="grid grid-cols-[repeat(5,minmax(0,1fr))_56px_minmax(0,1fr)] bg-slate-950">
             {weekdays.map((weekday) => (
               <div
-                className={["px-1 py-3 text-center text-phx-sm font-black uppercase tracking-[0.14em]", weekday === "Fri" ? "text-slate-500" : "text-slate-300"].join(" ")}
+                className={["px-1 py-3 text-center text-phx-sm font-black uppercase tracking-[0.14em]", weekday === "Fri" ? "text-slate-400" : "text-slate-300"].join(" ")}
                 key={weekday}
               >
                 {weekday}
@@ -1754,7 +1747,7 @@ export function PrivateCalendar({
             <section className={selectedExceptions.length > 0 ? "min-w-0" : "min-w-0 xl:col-span-2"}>
               {timelineItems.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-2 border border-dashed border-slate-200 bg-slate-50/60 py-10 text-center">
-                  <p className="text-sm font-semibold text-slate-400">No calendar items for this day.</p>
+                  <p className="text-sm font-semibold text-slate-500">No calendar items for this day.</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -1935,11 +1928,12 @@ function KeyFigure({
     <div className={["min-w-0 border bg-white px-3 py-2", strong ? "border-slate-900" : "border-slate-200"].join(" ")}>
       <p className="flex items-center gap-1.5">
         {swatch ? <span aria-hidden="true" className={["h-2.5 w-2.5 shrink-0", swatch].join(" ")} /> : null}
-        <span className="min-w-0 text-phx-sm font-black uppercase tracking-[0.1em] text-slate-500 [overflow-wrap:anywhere]">{label}</span>
+        {/* Breaks between words only, never inside one (owner, 2026-12-25: "it truncate"). */}
+        <span className="min-w-0 text-phx-sm font-black uppercase leading-tight tracking-[0.08em] text-slate-500">{label}</span>
       </p>
       <p
         className={[
-          "mt-1 font-black tabular-nums leading-tight [overflow-wrap:anywhere]",
+          "mt-1 font-black tabular-nums leading-tight break-words",
           big ? "text-lg" : "text-sm",
           !ready ? "text-amber-700" : alert ? "text-red-700" : "text-slate-900",
         ].join(" ")}
@@ -1989,11 +1983,14 @@ function KeyFigures({
         </span>
       </button>
       {open ? (
-        <div id="private-calendar-key-figures">
+        // 🔴 The columns follow the calendar's OWN width, never the window's: with the menu open the
+        // window still reads "xl" while the calendar has 860px, and twelve boxes cut "Attendance" into
+        // "ATTE / NDA / NCE" (owner, 2026-12-25). Pinned by tests/private-calendar.test.ts.
+        <div className="@container" id="private-calendar-key-figures">
           {/* Row one — every visit, per colour, AM · PM · Pharmacies apart. */}
           <div className="border-t border-slate-100 bg-white px-4 py-3">
-            <p className="mb-2 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-400">Visits · AM, PM and PH counted apart</p>
-            <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <p className="mb-2 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">Visits · AM, PM and PH counted apart</p>
+            <div className="grid grid-cols-1 gap-2 @[27rem]:grid-cols-2 @[54rem]:grid-cols-4">
             {privateCalendarVisitKinds.map((kind) => {
               const split = visits?.[kind];
               return (
@@ -2011,8 +2008,8 @@ function KeyFigures({
           </div>
           {/* Row two — every other kind of day. */}
           <div className="border-t border-slate-100 bg-slate-50 px-4 py-3">
-            <p className="mb-2 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-400">Days</p>
-            <div className="grid grid-cols-2 gap-2 min-[560px]:grid-cols-3 lg:grid-cols-6 xl:grid-cols-12">
+            <p className="mb-2 text-phx-sm font-black uppercase tracking-[0.14em] text-slate-500">Days</p>
+            <div className="phx-tiles-12 [--tile-min:9rem] gap-2">
             <KeyFigure big label="Attendance" ready={sourceReadiness.attendance} swatch={kindSwatchColor("attendance")} value={String(summary.attendance)} />
             <KeyFigure big label="Vacations" ready={sourceReadiness.vacation} swatch={kindSwatchColor("vacation")} value={String(summary.vacation)} />
             <KeyFigure big label="Excuses" ready={sourceReadiness.excuse} swatch={kindSwatchColor("excuse")} value={String(summary.excuse)} />
@@ -2039,7 +2036,7 @@ function TeamSummaryPanel({ rows }: { rows: PrivateCalendarWorkspace["teamSummar
     <section className={`overflow-hidden border border-slate-200 bg-white ${adminPanelDepthClassName}`}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
         <div>
-          <div className="flex items-center gap-2 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-400">
+          <div className="flex items-center gap-2 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">
             Manager Team Calendar
           </div>
           <h3 className="mt-1 text-lg font-black text-slate-950">Visible employees snapshot</h3>
@@ -2241,8 +2238,8 @@ function TimelineItem({
               <FileSearch className="h-3 w-3" />
               Source trace
             </summary>
-            <p className="mt-1 break-words text-phx-xs font-semibold text-slate-400">{item.sourceSystem}{item.sourceTable ? ` · ${item.sourceTable}` : ""}</p>
-            {item.sourceRecordId ? <p className="break-all font-mono text-phx-xs text-slate-400">ID: {item.sourceRecordId}</p> : null}
+            <p className="mt-1 break-words text-phx-xs font-semibold text-slate-500">{item.sourceSystem}{item.sourceTable ? ` · ${item.sourceTable}` : ""}</p>
+            {item.sourceRecordId ? <p className="[overflow-wrap:anywhere] font-mono text-phx-xs text-slate-500">ID: {item.sourceRecordId}</p> : null}
           </details>
         ) : null}
       </div>

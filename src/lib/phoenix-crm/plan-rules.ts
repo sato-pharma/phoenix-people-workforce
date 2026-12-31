@@ -18,7 +18,7 @@
  * The week: Saturday to Wednesday plus Thursday morning (accounts only); never Friday (calendar.ts).
  */
 
-import { CAIRO_MONTHS } from "@/lib/format/cairo-datetime";
+import { CAIRO_MONTHS, cairoDate } from "@/lib/format/cairo-datetime";
 import { isUuid as isUuidText } from "@/lib/http/uuid";
 import { formatPhoenixLongDate } from "@/lib/i18n/format";
 import { editablePlanDays, fieldWeekDays, planDayListTypes, PLAN_DEADLINE_LABEL, weekdayOfIsoDay } from "@/lib/phoenix-crm/calendar";
@@ -59,7 +59,7 @@ export function planStatusLabel(status: PhoenixCrmPlanStatus | null): string {
 
 /**
  * 🔴 THE STATUS NAMES THE PERSON IT IS WAITING ON (owner, 2026-10-08: *"make the plan status be
- * appearing ex drafted by Mostafa Galal, waiting Dr Taha approval, waiting Mostafa to edit and resend
+ * appearing ex drafted by B-59, waiting [PD-0018] approval, waiting B-59 to edit and resend
  * and so on"*).
  *
  * `planStatusLabel` above says what STATE the row is in; this says WHOSE it is, which is the thing a
@@ -86,7 +86,7 @@ export function planStatusLine(input: {
   /**
    * Every day of the week has passed. A week with no plan then can no longer be drafted, so it never
    * says "drafts it" (the production smoke test, 2026-10-29: Weeks 1 to 3 of October read "Not started —
-   * Atef Sherif drafts it" on 29 October).
+   * B-187 drafts it" on 29 October).
    */
   passed?: boolean;
 }): string {
@@ -565,7 +565,7 @@ export function resolvePlanItems(input: {
 
   for (const item of input.items) {
     if (!weekDays.has(item.planDate)) {
-      return { ok: false, error: `${item.planDate} is not a working day of this plan's week.` };
+      return { ok: false, error: `${cairoDate(item.planDate)} is not a working day of this plan's week.` };
     }
     const customer = input.customers.get(item.customerId);
     if (!customer) {

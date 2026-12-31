@@ -219,6 +219,63 @@ function hookCases(): void {
       assert.equal(runGuard(dir, cmd, ghShim(dir, [])).decision, "allow", `${cmd} must be allowed`);
     }
 
+    // 23 Dec 2026 — THE MERGE IS FOUND WORD BY WORD, WHEREVER IT STANDS. Until then it had to stand bare at
+    // a command position, so each of these walked past C21, C22 and C10 without a single read.
+    const redAnswers = phoenixAnswers([run("validate", "completed", "success"), run("checks", "completed", "failure")]);
+    for (const wrapped of [
+      "timeout 120 gh pr merge 18 --squash",
+      "if true; then gh pr merge 18 --squash; fi",
+      'bash -c "gh pr merge 18 --squash"',
+      "cd . && gh pr merge 18 --squash 2>&1 | tail -3",
+      "gh pr merge 18 --squash --match-head-commit 1234567",
+    ]) {
+      const refused = runGuard(dir, wrapped, ghShim(dir, redAnswers));
+      assert.equal(refused.decision, "deny", `a red merge is refused wherever it stands in the command: ${wrapped}`);
+      assert.match(refused.reason, /PR #18/, `and it is judged on the PR its own words name: ${wrapped}`);
+    }
+    assert.equal(runGuard(dir, "timeout 120 gh pr merge 17 --squash", ghShim(dir, phoenixAnswers(green))).decision, "allow", "a green merge behind a timeout still merges");
+
+    // THE TARGET COMES FROM THE MERGE'S OWN WORDS. The first number anywhere after it used to be taken,
+    // so this one was judged as PR 20; and a URL was ignored, so it was judged as this branch's own PR.
+    const later = runGuard(dir, "gh pr merge --squash && sleep 20", ghShim(dir, redAnswers));
+    assert.equal(later.decision, "deny");
+    assert.doesNotMatch(later.reason, /PR #20/, "a number in a LATER command is not the PR being merged");
+    const byUrl = runGuard(dir, `gh pr merge https://github.com/${REPO}/pull/18 --squash`, ghShim(dir, redAnswers));
+    assert.equal(byUrl.decision, "deny", "a pull-request URL is a target like any other");
+    assert.match(byUrl.reason, /PR #18/, "the URL is read as its number, never as this branch's own PR");
+
+    // A target it cannot pin to one PR is refused, never judged on another PR's checks — green answers here.
+    const unpinned: Array<[string, RegExp]> = [
+      ["gh pr merge codex/some-branch --squash", /names its PR as `codex\/some-branch`, not as a number/],
+      ["gh pr merge $PR --squash", /not as a number/],
+      ["cd ../elsewhere && gh pr merge --squash", /names no PR and runs other commands first/],
+      ["gh pr merge 17 --squash && gh pr merge 18 --squash", /merges more than one PR/],
+    ];
+    for (const [cmd, why] of unpinned) {
+      const refused = runGuard(dir, cmd, ghShim(dir, phoenixAnswers(green)));
+      assert.equal(refused.decision, "deny", `${cmd} must be refused: the checks cannot tell which PR it merges`);
+      assert.match(refused.reason, why);
+      assert.match(refused.reason, /gh pr merge <number> --squash/, "and the refusal names the command that works");
+    }
+    assert.equal(
+      runGuard(dir, "PHX_RED_MERGE_OK=1 gh pr merge codex/some-branch --squash", ghShim(dir, [])).decision,
+      "allow",
+      "with the red-merge and the migration stand-downs both given, nothing is left for a number to answer",
+    );
+
+    // A merge through the API is read by none of the clauses, so it is refused outright; a READ of the
+    // same address (is it merged?) is not a merge.
+    for (const api of [
+      `gh api -X PUT repos/${REPO}/pulls/18/merge -f merge_method=squash`,
+      `gh api --method PUT repos/${REPO}/pulls/18/merge`,
+      "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }'",
+    ]) {
+      const refused = runGuard(dir, api, ghShim(dir, phoenixAnswers(green)));
+      assert.equal(refused.decision, "deny", `an API merge must be refused: ${api}`);
+      assert.match(refused.reason, /through `gh api`/);
+    }
+    assert.equal(runGuard(dir, `gh api repos/${REPO}/pulls/18/merge`, ghShim(dir, [])).decision, "allow", "asking whether a PR is merged is a read");
+
     // ANOTHER repository with no readable protection: judged on every check, and a repo with no CI passes.
     const other = (runs: Run[]): Array<[string, string | null]> => [
       ["required_status_checks", null],
@@ -235,6 +292,87 @@ function hookCases(): void {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/**
+ * A READ THAT FAILED IS ASKED AGAIN; AN ANSWER NEVER IS (26 Dec 2026). One lost read used to refuse the
+ * merge: 73 in a week, on 46 green pull requests. The `gh` here fails the check-runs read `lost` times with
+ * the text `says`, then answers, and logs every call.
+ */
+function retryCases(): void {
+  const dir = mkdtempSync(join(tmpdir(), "phx-merge-retry-"));
+  try {
+    const green = [run("validate", "completed", "success"), run("checks", "completed", "success")];
+    const red = [run("validate", "completed", "success"), run("checks", "completed", "failure")];
+    const merge = (runs: Run[], lost: number, says: string) => {
+      const log = join(mkdtempSync(join(dir, "log-")), "calls.jsonl");
+      const bin = ghShim(dir, phoenixAnswers(runs), { delayMs: 0, log });
+      const shim = join(bin, "gh.mjs");
+      const source = readFileSync(shim, "utf8");
+      const answer = "const hit = table.find(";
+      assert.ok(source.includes(answer), "the shim's answer line has moved");
+      const failing = [
+        'const before = readFileSync(' + JSON.stringify(log) + ', "utf8").trim().split("\\n").filter((l) => l.includes("check-runs")).length;',
+        `if (args.includes("check-runs") && before <= ${lost}) { process.stderr.write(${JSON.stringify(says)}); process.exit(1); }`,
+      ].join("\n");
+      writeFileSync(shim, source.replace(answer, () => `${failing}\n${answer}`), "utf8");
+      const out = runGuard(dir, `gh pr merge 17 --squash --repo ${REPO}`, bin);
+      const calls = readFileSync(log, "utf8").trim().split(/\r?\n/);
+      return { ...out, asked: calls.filter((l) => l.includes("check-runs")).length, protection: calls.filter((l) => l.includes("required_status_checks")).length };
+    };
+    const blip = 'Get "https://api.github.com/": net/http: TLS handshake timeout';
+
+    const passed = merge(green, 1, blip);
+    assert.equal(passed.decision, "allow", `one lost read must not refuse a green merge: ${passed.reason}`);
+    assert.equal(passed.asked, 2);
+    assert.equal(passed.protection, 1, "protection has a fallback of its own, so its 403 is never asked again");
+
+    const stillRed = merge(red, 1, blip);
+    assert.equal(stillRed.decision, "deny", "a red answer after a lost read is still red");
+    assert.match(stillRed.reason, /red: checks/);
+    assert.equal(merge(red, 0, blip).asked, 1, "a red ANSWER is never asked again");
+
+    const never = merge(green, 99, blip);
+    assert.equal(never.decision, "deny", "a read that never answers still refuses the merge");
+    assert.equal(never.asked, 3);
+    assert.match(never.reason, /could not read the checks[\s\S]*TLS handshake timeout; asked 3 times/, "and the refusal names what failed");
+
+    const noAccess = merge(green, 99, "gh: Not Found (HTTP 404)");
+    assert.equal(noAccess.decision, "deny");
+    assert.equal(noAccess.asked, 1, "GitHub answered: asking again gets the same answer");
+    assert.match(noAccess.reason, /HTTP 404\); asked once/);
+  } finally {
+    // A refusal ends the hook while another read's gh may still be closing, and Windows holds its folder.
+    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  }
+}
+
+/** The retries stop inside a window, or the hook's own 90 s limit would end it and let the merge through. */
+async function retryWindowCases(): Promise<void> {
+  const { GH_READ_TIMEOUT_MS, GH_RETRY_WINDOW_MS, readWithRetry } = await import("../.claude/hooks/lib/gh-retry.mjs");
+  for (const eachMs of [100, 6000, 10000, GH_READ_TIMEOUT_MS]) {
+    let clock = 0;
+    let asked = 0;
+    const read = async (timeout: number) => {
+      asked += 1;
+      clock += Math.min(eachMs, timeout);
+      throw new Error("TLS handshake timeout");
+    };
+    const sleep = async (ms: number) => {
+      clock += ms;
+    };
+    await assert.rejects(readWithRetry(read, { startedAt: 0, now: () => clock, sleep }), /TLS handshake timeout; asked/);
+    assert.ok(clock <= GH_RETRY_WINDOW_MS, `reads that take ${eachMs} ms each ended at ${clock} ms`);
+    assert.ok(asked >= 1 && asked <= 3);
+  }
+  // A read that starts after the window is asked once, as it always was.
+  let late = 0;
+  const lost = async () => {
+    late += 1;
+    throw new Error("TLS handshake timeout");
+  };
+  await assert.rejects(readWithRetry(lost, { startedAt: 0, now: () => GH_RETRY_WINDOW_MS + 1, sleep: async () => {} }), /asked once/);
+  assert.equal(late, 1);
 }
 
 /**
@@ -277,9 +415,11 @@ function parallelReadCases(): void {
   }
 }
 
-export function runMergeChecksGuardTests(): void {
+export async function runMergeChecksGuardTests(): Promise<void> {
   verdictCases();
   declarationCases();
   hookCases();
   parallelReadCases();
+  retryCases();
+  await retryWindowCases();
 }

@@ -2,6 +2,7 @@ import { ClipboardCheck } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import { AdminPageHero } from "@/components/admin/admin-design-system";
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { HrOpsReportsWorkspace, type HrOpsWorkspaceMode } from "@/components/hr-ops-reports/hr-ops-reports-workspace";
 import { isSalaryBlindRole } from "@/lib/auth/hr-functions";
 import { canAccess } from "@/lib/auth/permissions";
@@ -80,7 +81,9 @@ export default async function HrOpsReportsPage({
         {loadError ? (
           <div className="border border-amber-200 bg-amber-50 p-5 text-sm font-semibold text-amber-900">{loadError}</div>
         ) : (
-          <HrOpsReportsWorkspace initialReport={selected} initialReports={reports} mode={mode} />
+          <ApprovalTabs chart="hr_reports" label="Reports">
+            <HrOpsReportsWorkspace initialReport={selected} initialReports={reports} mode={mode} />
+          </ApprovalTabs>
         )}
       </div>
     </div>

@@ -90,11 +90,11 @@ export function deskPanelTone(isAdminMode: boolean) {
       : "h-8 border-phx-line bg-white px-2 text-[13px] text-phx-ink focus:border-phx-accent-line",
     handle: isAdminMode ? "bg-[#0B0B0B]" : "bg-[#FCFDFE]",
     iconButton: isAdminMode ? "hover:bg-[#1a1a1a]" : "hover:bg-phx-paper",
-    label: cn("mb-1 block text-[10px] font-bold uppercase leading-none tracking-[0.08em]", isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft"),
-    muted: isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft",
+    label: cn("mb-1 block text-[10px] font-bold uppercase leading-none tracking-[0.08em]", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft"),
+    muted: isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft",
     pinOn: isAdminMode ? "bg-[#181206] text-[#F8B56B]" : "bg-[#FFF7EE] text-phx-accent",
     segmentOff: isAdminMode ? "text-[#D4DDE8] hover:bg-[#141414]" : "text-phx-ink-soft hover:bg-phx-paper",
-    segmentOn: isAdminMode ? "bg-[#F8B56B] text-[#1a1200]" : "bg-phx-accent text-white",
+    segmentOn: isAdminMode ? "bg-[#F8B56B] text-[#1a1200]" : "bg-orange-600 text-white",
     /** The textarea's ground, laid over its token the same way, at the token's free height. */
     textarea: isAdminMode
       ? "border-[#333333] bg-[#0B0B0B] px-2 text-[13px] text-white focus:border-phx-accent"

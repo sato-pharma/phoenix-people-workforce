@@ -74,7 +74,13 @@ export function SortButton({
         // its `<th>` — and because the wrapper is `overflow-hidden`, nothing scrolled to reveal it.
         // Measured on Customer Directory at a 941px viewport: the "Distributor" header wanted 109px
         // in a 101px cell and lost its last letters. No effect at any width where the label fits.
-        "group inline-flex max-w-full select-none items-center gap-1 transition hover:opacity-90",
+        // `-my-1.5 py-1.5` grows the PRESS AREA to the header cell's own height (a 16px label was
+        // the whole target) without moving the label by a pixel: the padding is taken back by
+        // the margin, so the row is exactly as tall as it was.
+        //
+        // On a phone the arrow goes under the label when the two do not fit side by side: beside it, the
+        // arrow took 16px of a 38px column and "Reps" read "Re / ps".
+        "group -my-1.5 inline-flex max-w-full select-none items-center gap-1 py-1.5 transition hover:opacity-90 max-md:flex-wrap",
         align === "right" && "flex-row-reverse",
         active && "text-phx-accent",
         className,
@@ -88,7 +94,10 @@ export function SortButton({
           <ChevronDown className="h-3 w-3 shrink-0" />
         )
       ) : (
-        <ChevronsUpDown className="h-3 w-3 shrink-0 opacity-0 transition group-hover:opacity-40" />
+        // Faint at rest, never invisible: a column that sorts has to say so before it is
+        // pointed at — on a phone there is no pointer to find it with. Same 12px box as the
+        // active arrow, so no header changes width.
+        <ChevronsUpDown className="h-3 w-3 shrink-0 opacity-30 transition group-hover:opacity-70" />
       )}
     </button>
   );
@@ -156,6 +165,8 @@ export function TableSearchInput({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
+        // Where the row leaves the width to the box, it opens as wide as its own hint: a hint cannot wrap.
+        size={Math.max(20, placeholder.length)}
         className={cn(
           phxFieldClassName,
           "pl-8 pr-7",

@@ -311,7 +311,7 @@ export function directOrderRoleRequiresManagementLine(
  * How it happens: {@link buildApprovalChain} climbs `managerHrId` from the requester. When the
  * requester has no manager on record the loop never runs, pushes nothing, and the CEO rung is
  * appended anyway. Six live requests were built this way on 3–4 August 2026 — two District
- * Managers whose manager (Magdy El Senosey) had not been created yet — and one, worth EGP 4,600,
+ * Managers whose manager (AI-0008) had not been created yet — and one, worth EGP 4,600,
  * was approved by SFE and the CEO with no sales manager ever seeing it.
  *
  * Reads the role AS STORED ON THE REQUEST, so an org change after submission cannot flip the

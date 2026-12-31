@@ -1,6 +1,6 @@
 "use client";
 
-// THE PERFORMANCE APPRAISAL — Salma Labib's paper "Medical Representative — Performance Appraisal"
+// THE PERFORMANCE APPRAISAL — OF-0006's paper "Medical Representative — Performance Appraisal"
 // (owner, 9 Dec 2026). Final score = 60% Results + 40% Competencies, and any "No" on a compliance
 // item caps it at 2.0: the paper's own arithmetic, in src/lib/coaching/rep-development/calculations.ts.
 //
@@ -403,7 +403,7 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
               <table className="w-full table-fixed text-sm">
                 <colgroup>
                   <col className="w-28" />
-                  <col className="w-14" />
+                  <col className="w-16" />
                   <col />
                 </colgroup>
                 <thead>
@@ -482,7 +482,7 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
                         <RefreshCw className={cn("h-4 w-4 shrink-0", reading === entry.month && "animate-spin")} />
                         <span className="flex min-w-0 flex-col leading-tight">
                           <span className="break-words">{monthLabel(entry.month)}</span>
-                          <span className={cn("text-phx-2xs font-black uppercase", entry.read ? (entry.found ? "text-emerald-700" : "text-amber-800") : "text-slate-400")}>
+                          <span className={cn("text-phx-2xs font-black uppercase", entry.read ? (entry.found ? "text-emerald-700" : "text-amber-800") : "text-slate-500")}>
                             {entry.read ? (entry.found ? "Read" : "No CRM row") : "Not read"}
                           </span>
                         </span>
@@ -523,13 +523,13 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
                           {part.achievementPct === null ? "-" : `${formatScore(part.achievementPct, 1)}%`}
                         </Fact>
                         <Fact label={appraisalResultsLabels.score}>{part.score ?? "-"}</Fact>
-                        <Fact className="col-span-2 sm:col-span-1" label={appraisalResultsLabels.weightedScore}>
+                        <Fact className="col-span-2 xl:col-span-1" label={appraisalResultsLabels.weightedScore}>
                           {formatScore(part.weightedScore) || "-"}
                         </Fact>
                       </dl>
                     ))
                   ) : row.scored ? (
-                    <dl className="grid grid-cols-2 gap-px border-b border-slate-200 bg-slate-200 sm:grid-cols-5">
+                    <dl className="grid grid-cols-2 gap-px border-b border-slate-200 bg-slate-200 xl:grid-cols-5">
                       <Fact label={appraisalResultsLabels.target}>{figureText(figure?.target, figure?.unit ?? "value") || "-"}</Fact>
                       <Fact label={appraisalResultsLabels.actual}>{figureText(figure?.actual, figure?.unit ?? "value") || "-"}</Fact>
                       <Fact label={appraisalResultsLabels.achievement}>
@@ -594,7 +594,7 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
                     }
                     label={
                       <span className="break-words">
-                        {entry.name} <span className="font-semibold normal-case text-slate-400">· {entry.type}</span>
+                        {entry.name} <span className="font-semibold normal-case text-slate-500">· {entry.type}</span>
                       </span>
                     }
                   />
@@ -765,7 +765,7 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
                       </>
                     ) : (
                       <>
-                        <p className={cn("text-sm font-black", entry.answer === "no" ? "text-rose-700" : entry.answer === "yes" ? "text-emerald-700" : "text-slate-400")}>
+                        <p className={cn("text-sm font-black", entry.answer === "no" ? "text-rose-700" : entry.answer === "yes" ? "text-emerald-700" : "text-slate-500")}>
                           {entry.answer === "yes" ? appraisalComplianceLabels.yes : entry.answer === "no" ? appraisalComplianceLabels.no : "Not answered"}
                         </p>
                         {entry.comment ? <ReadOnlyText label={appraisalComplianceLabels.comments} value={entry.comment} /> : null}
@@ -780,7 +780,7 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
               <p
                 className={cn(
                   "text-lg font-black",
-                  overall.compliancePassed === false ? "text-rose-700" : overall.compliancePassed ? "text-emerald-700" : "text-slate-400",
+                  overall.compliancePassed === false ? "text-rose-700" : overall.compliancePassed ? "text-emerald-700" : "text-slate-500",
                 )}
               >
                 {complianceText}

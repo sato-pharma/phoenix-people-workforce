@@ -7,6 +7,15 @@ import { canonicalHrIdForDisplay, canonicalHrIdKey } from "@/lib/hr-id";
 import { logError } from "@/lib/observability/log";
 import { recordTiming } from "@/lib/observability/timings";
 import { yieldToEventLoop } from "@/lib/platform/yield-to-event-loop";
+import {
+  countDistributorCompanies,
+  distributorCompanyCode,
+  distributorCompanyName,
+  distributorCompanyOptions,
+  distributorFileLabel,
+  expandDistributorCompanies,
+  foldDistributorCodes,
+} from "@/lib/sales/distributor-company";
 import { loadSalesReferenceData } from "@/lib/sales/monthly-distributor-import";
 import {
   applyWeeklyAccessScope,
@@ -28,8 +37,17 @@ import {
 } from "@/lib/sales/weekly/distributors";
 import { parseWeeklyWorkbookBuffer } from "@/lib/sales/weekly/parser";
 import { narrowBatchesToCycleMonths } from "@/lib/sales/weekly/batch-scope";
-import { bumpWeeklyRowsGeneration, getOrLoadWeeklyRows, weeklyRowCacheKey } from "@/lib/sales/weekly/row-cache";
+import { cycleMonthOf } from "@/lib/sales/weekly/cycle-month";
+import {
+  bumpWeeklyRowsGeneration,
+  getOrLoadWeeklyRows,
+  getOrReadWeeklyUploads,
+  readWeeklyUploadStamps,
+  weeklyRowCacheKey,
+} from "@/lib/sales/weekly/row-cache";
+import { inWeeklyWalkOrder, planWeeklyRowReads } from "@/lib/sales/weekly/row-read-plan";
 import { shareDerivedWeeklyRows, weeklyPriceFingerprint } from "@/lib/sales/weekly/derived-rows";
+import { vanishedCells, vanishedDepotSalesInView } from "@/lib/sales/weekly/vanished-depot-sales";
 import {
   decumulateProductNet,
   decumulateRows,
@@ -76,11 +94,11 @@ import { getSupabaseAdmin, toQueryError } from "@/lib/supabase/server";
 import { asyncPool } from "@/lib/utils/async-pool";
 
 /**
- * How many 100-batch chunks of weekly_sales_rows are walked at once in loadWeeklyDashboard. Each
- * chunk is still a serial keyset walk; four keep the PostgREST pool as calm as the other bounded
- * fan-outs in sales. asyncPool clamps it to one in development.
+ * How many lanes of weekly_sales_rows are walked at once in loadWeeklyDashboard. A lane is a few whole
+ * uploads (row-read-plan.ts) and is still a serial keyset walk of 3 or 4 pages; the database answers a
+ * page in about 20 ms. asyncPool clamps it to one in development.
  */
-const WEEKLY_ROW_CHUNK_CONCURRENCY = 4;
+const WEEKLY_ROW_LANE_CONCURRENCY = 8;
 
 // ── distributor dropdown (only distributors with a registered weekly template) ─────────────────
 
@@ -123,6 +141,25 @@ function cycleMonthFromDate(dateStr: string | null): string | null {
   if (!dateStr || dateStr.length < 7) return null;
   return `${dateStr.slice(0, 7)}-01`;
 }
+
+/**
+ * A database failure as the person sees it: our own sentence. The database's text names tables, columns
+ * and constraints, and the weekly routes send a SalesWorkflowError's message as it is, so that text goes
+ * to the log instead (a route never sends error.message: .claude/rules/engineering.md).
+ */
+function weeklyDatabaseFailure(code: string, sentence: string, error: unknown, status = 500): SalesWorkflowError {
+  logError(`weekly_sales_${code}`, { error, labels: { event: `weekly_sales_${code}` } });
+  return new SalesWorkflowError(code, sentence, status);
+}
+
+/**
+ * What a weekly upload's header says while its rows are still being stored. The header goes in BLOCKED
+ * with this reason and becomes validated only once the last row has landed, so a save that died part way
+ * (a deploy restart) leaves a blocked upload that names itself, never a validated week holding part of
+ * its rows, which the next cumulative sheet would then be subtracted from. Every weekly read takes
+ * validated uploads only, and so do the two one-validated-upload-per-week indexes.
+ */
+export const WEEKLY_SAVE_UNFINISHED_REASON = "Saving this upload did not finish. Delete it and upload the file again.";
 
 /**
  * The previous sheet's net units, added up per product from its stored rows, keyed the way the sheet's own
@@ -413,7 +450,8 @@ async function persistWeeklyUpload(
       week_start: result.weekStart,
       cycle_month: result.cycleMonth,
       week_number: result.weekNumber,
-      status: result.status,
+      // Not validated yet: see WEEKLY_SAVE_UNFINISHED_REASON. It is promoted below, after its rows.
+      status: "blocked",
       total_rows: result.rowCount,
       importable_rows: result.importableRows,
       failed_rows: result.failedRows,
@@ -428,16 +466,16 @@ async function persistWeeklyUpload(
       total_bonus_qty: result.totals.bonusQty,
       total_sales_value: result.totals.salesValue,
       total_stock_qty: result.totals.stockQty,
-      blocking_reasons: result.blockingReasons,
+      blocking_reasons: [WEEKLY_SAVE_UNFINISHED_REASON],
       uploaded_by: uploadedBy,
       column_contract_source: result.contractSource ?? "code",
     })
     .select("id, created_at")
     .single();
   if (batchInsert.error || !batchInsert.data) {
-    // A partial unique index makes the batch INSERT the atomic arbiter for the two duplicate guards
-    // above: under a concurrent re-upload race both SELECTs can miss, but only one INSERT wins — the
-    // loser hits 23505 here. Surface it as the same friendly 409 instead of a raw 500.
+    // Surface a unique violation as the same friendly 409 instead of a raw 500. The two partial unique
+    // indexes cover validated uploads only, so the real arbiter of a concurrent re-upload race is the
+    // promotion below; this stays for any other unique rule on the header.
     if (isPostgresUniqueViolation(batchInsert.error)) {
       throw new SalesWorkflowError(
         "duplicate_week",
@@ -445,7 +483,7 @@ async function persistWeeklyUpload(
         409,
       );
     }
-    throw new SalesWorkflowError("persist_failed", batchInsert.error?.message ?? "Could not save the weekly batch.", 500);
+    throw weeklyDatabaseFailure("persist_failed", "Could not save the weekly upload. Nothing was stored; try again.", batchInsert.error);
   }
   const batchId = String(batchInsert.data.id);
 
@@ -486,11 +524,29 @@ async function persistWeeklyUpload(
       // Roll back the header so a partial batch never lingers.
       await supabase.from("weekly_sales_batches").delete().eq("id", batchId);
       bumpWeeklyRowsGeneration("upload_rolled_back");
-      throw new SalesWorkflowError("persist_failed", insert.error.message, 500);
+      throw weeklyDatabaseFailure("persist_failed", "Could not save the weekly upload's rows. Nothing was stored; try again.", insert.error);
     }
   }
-  // The batch was visible as validated while its rows were still landing, so a dashboard read in
-  // between may have cached a part of it — drop every cached read now that the whole batch is in.
+  // Every row is in: only now does the upload count. Under a concurrent re-upload race both duplicate
+  // SELECTs above can miss, but only one promotion wins — the loser hits the unique index (23505) here,
+  // and its header and rows are removed.
+  const promote = await supabase
+    .from("weekly_sales_batches")
+    .update({ status: result.status, blocking_reasons: result.blockingReasons })
+    .eq("id", batchId);
+  if (promote.error) {
+    await supabase.from("weekly_sales_batches").delete().eq("id", batchId);
+    bumpWeeklyRowsGeneration("upload_rolled_back");
+    if (isPostgresUniqueViolation(promote.error)) {
+      throw new SalesWorkflowError(
+        "duplicate_week",
+        `A validated upload already exists for ${result.distributor.name} for this week. Delete it first to re-upload.`,
+        409,
+      );
+    }
+    throw weeklyDatabaseFailure("persist_failed", "Could not save the weekly upload. Nothing was stored; try again.", promote.error);
+  }
+  // Drop every cached read now that the whole batch is in and counts.
   bumpWeeklyRowsGeneration("upload");
 
   return { batchId, createdAt: String(batchInsert.data.created_at) };
@@ -509,7 +565,7 @@ export async function listWeeklyBatches(): Promise<WeeklyBatch[]> {
     );
     return data.map(mapBatch);
   } catch (error) {
-    throw new SalesWorkflowError("load_failed", toQueryError(error).message, 500);
+    throw weeklyDatabaseFailure("load_failed", "Could not load the weekly uploads. Try again in a minute.", toQueryError(error));
   }
 }
 
@@ -594,13 +650,15 @@ export async function deleteWeeklyBatch(
     .select(WEEKLY_BATCH_AUDIT_COLUMNS)
     .eq("id", batchId)
     .maybeSingle();
-  if (existing.error) throw new SalesWorkflowError("delete_failed", existing.error.message, 500);
+  if (existing.error) {
+    throw weeklyDatabaseFailure("delete_failed", "Could not read the weekly upload, so nothing was deleted. Try again.", existing.error);
+  }
   if (!existing.data) return false;
   refuseDirectOrdersBatchEdit(existing.data as Record<string, unknown>, "deleted");
   const before = weeklyBatchAuditSnapshot(existing.data as Record<string, unknown>);
 
   const { error } = await supabase.from("weekly_sales_batches").delete().eq("id", batchId);
-  if (error) throw new SalesWorkflowError("delete_failed", error.message, 500);
+  if (error) throw weeklyDatabaseFailure("delete_failed", "Could not delete the weekly upload. Try again.", error);
   bumpWeeklyRowsGeneration("delete");
 
   await writeAudit({
@@ -629,7 +687,8 @@ export async function retagWeeklyBatch(
 ): Promise<boolean> {
   const batchId = (input.batchId ?? "").trim();
   if (!batchId) throw new SalesWorkflowError("invalid_request", "Missing batch id.", 400);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.cycleMonth)) {
+  // A real date AND the first of its month: de-cumulation groups by this exact value (cycle-month.ts).
+  if (cycleMonthOf(input.cycleMonth) !== input.cycleMonth) {
     throw new SalesWorkflowError("invalid_request", "cycleMonth must be a YYYY-MM-DD date (first of the month).", 400);
   }
   if (![1, 2, 3, 4].includes(input.weekNumber)) {
@@ -643,41 +702,82 @@ export async function retagWeeklyBatch(
     .select(WEEKLY_BATCH_AUDIT_COLUMNS)
     .eq("id", batchId)
     .maybeSingle();
-  if (existing.error) throw new SalesWorkflowError("update_failed", existing.error.message, 500);
+  if (existing.error) {
+    throw weeklyDatabaseFailure("update_failed", "Could not read the weekly upload, so nothing was changed. Try again.", existing.error);
+  }
   if (!existing.data) throw new SalesWorkflowError("update_failed", "Batch not found.", 404);
   refuseDirectOrdersBatchEdit(existing.data as Record<string, unknown>, "re-tagged");
   const before = weeklyBatchAuditSnapshot(existing.data as Record<string, unknown>);
+  const from = weeklyBatchWeekLabel(before.cycleMonth, before.weekNumber);
+  const to = weeklyBatchWeekLabel(input.cycleMonth, input.weekNumber);
 
   const batchUpdate = await supabase
     .from("weekly_sales_batches")
     .update({ cycle_month: input.cycleMonth, week_number: input.weekNumber })
     .eq("id", batchId)
     .select("id")
-    .single();
-  if (batchUpdate.error || !batchUpdate.data) {
-    throw new SalesWorkflowError("update_failed", batchUpdate.error?.message ?? "Batch not found.", 404);
+    .maybeSingle();
+  if (batchUpdate.error) {
+    // The one-validated-upload-per-week index: another upload already holds that week. It used to be
+    // answered "not found" (404) with the database's own duplicate-key text.
+    if (isPostgresUniqueViolation(batchUpdate.error)) {
+      throw new SalesWorkflowError(
+        "duplicate_week",
+        `Another validated upload of ${before.distributorName ?? before.distributorCode} already holds ${to}. Delete it first, or pick another week.`,
+        409,
+      );
+    }
+    throw weeklyDatabaseFailure("update_failed", "Could not move the weekly upload to that week. Nothing was changed; try again.", batchUpdate.error);
   }
+  if (!batchUpdate.data) throw new SalesWorkflowError("update_failed", "Batch not found.", 404);
   const rowsUpdate = await supabase
     .from("weekly_sales_rows")
     .update({ cycle_month: input.cycleMonth, week_number: input.weekNumber })
     .eq("batch_id", batchId);
   bumpWeeklyRowsGeneration("retag");
 
-  // The header has moved by now whether or not its rows followed, so the audit row is written either
-  // way and says which: a header on one week with its rows still on another is otherwise invisible.
-  const from = weeklyBatchWeekLabel(before.cycleMonth, before.weekNumber);
-  const to = weeklyBatchWeekLabel(input.cycleMonth, input.weekNumber);
+  if (rowsUpdate.error) {
+    // The rows did not follow, so the header goes back: the rows update is one statement and moved none,
+    // which leaves the upload whole on its old week. It used to stay on the new week with its rows on the
+    // old one, grouped by de-cumulation under a month the header no longer named.
+    const restore = await supabase
+      .from("weekly_sales_batches")
+      .update({ cycle_month: before.cycleMonth, week_number: before.weekNumber })
+      .eq("id", batchId);
+    bumpWeeklyRowsGeneration("retag");
+    if (!restore.error) {
+      throw weeklyDatabaseFailure(
+        "update_failed",
+        `Could not move the weekly upload's rows to ${to}, so it was left on ${from}. Try again.`,
+        rowsUpdate.error,
+      );
+    }
+    // Only when the header could not be put back does it stand on one week with its rows on another, and
+    // then the audit row is the one thing that says so.
+    await writeAudit({
+      actorLoginId: input.actorLoginId,
+      entityId: batchId,
+      entityType: "weekly_sales_batch",
+      newValues: { cycleMonth: input.cycleMonth, rowsRetagged: false, weekNumber: input.weekNumber },
+      oldValues: { cycleMonth: before.cycleMonth, weekNumber: before.weekNumber },
+      summary: `Weekly sales upload re-tagged: ${before.distributorName ?? before.distributorCode}, ${before.fileName}, moved from ${from} to ${to}, but its stored rows could not be moved with it.`,
+    });
+    logError("weekly_sales_retag_header_not_restored", { error: restore.error, labels: { event: "weekly_sales_retag_header_not_restored" } });
+    throw weeklyDatabaseFailure(
+      "update_failed",
+      `The weekly upload now reads ${to} but its rows are still on ${from}, and it could not be put back. Re-tag it to ${to} again to finish the move.`,
+      rowsUpdate.error,
+    );
+  }
+
   await writeAudit({
     actorLoginId: input.actorLoginId,
     entityId: batchId,
     entityType: "weekly_sales_batch",
-    newValues: { cycleMonth: input.cycleMonth, rowsRetagged: !rowsUpdate.error, weekNumber: input.weekNumber },
+    newValues: { cycleMonth: input.cycleMonth, rowsRetagged: true, weekNumber: input.weekNumber },
     oldValues: { cycleMonth: before.cycleMonth, weekNumber: before.weekNumber },
-    summary: rowsUpdate.error
-      ? `Weekly sales upload re-tagged: ${before.distributorName ?? before.distributorCode}, ${before.fileName}, moved from ${from} to ${to}, but its stored rows could not be moved with it.`
-      : `Weekly sales upload re-tagged: ${before.distributorName ?? before.distributorCode}, ${before.fileName}, moved from ${from} to ${to}.`,
+    summary: `Weekly sales upload re-tagged: ${before.distributorName ?? before.distributorCode}, ${before.fileName}, moved from ${from} to ${to}.`,
   });
-  if (rowsUpdate.error) throw new SalesWorkflowError("update_failed", rowsUpdate.error.message, 500);
   return true;
 }
 
@@ -719,6 +819,7 @@ type DashboardBatch = {
   distributor_name: string | null;
   file_name: string | null;
   id: string;
+  total_rows: number | null;
   week_number: number | null;
   week_start: string | null;
 };
@@ -1034,6 +1135,11 @@ export async function loadWeeklyDashboard(filters: {
   narrowRowsToCycleMonths?: string[] | null;
   /** Export only: drop rows whose product is unmapped (no master / no line) from EVERY aggregate. */
   excludeUnmapped?: boolean;
+  /**
+   * The Weekly Sales Dashboard only: also return `vanishedDepotSales`, the sales this selection counts that
+   * are gone from the distributor's later sheets of the month (vanished-depot-sales.ts).
+   */
+  includeVanishedDepotSales?: boolean;
   /** Export only: also return the row-level fact grain (factRows) for the BI workbook's Data sheet. */
   includeFactRows?: boolean;
   /**
@@ -1084,6 +1190,14 @@ export async function loadWeeklyDashboard(filters: {
   const liveReferenceLoad = loadSalesReferenceData({ includeCustomerBricks: false });
   liveReferenceLoad.catch(() => {});
 
+  // Which sheets have changed since this server last read them (row-cache.ts). Asked here, before the batch list
+  // and before any row, because rows are kept beside the stamp that was asked for BEFORE them.
+  const stampsAsked = readWeeklyUploadStamps(async () => {
+    const answer = await supabase.rpc("phx_weekly_sales_upload_stamps");
+    if (answer.error) throw answer.error;
+    return answer.data;
+  });
+
   // Validated batches — ordered newest-first, ALL of them, paged. With no week named the dashboard
   // defaults to every week this list holds, so a fixed window here (it was the newest 200) would drop
   // the oldest weeks out of the totals and the week picker with nothing on screen to say so.
@@ -1093,13 +1207,13 @@ export async function loadWeeklyDashboard(filters: {
       () =>
         supabase
           .from("weekly_sales_batches")
-          .select("id, week_start, cycle_month, week_number, distributor_code, distributor_name, file_name")
+          .select("id, week_start, cycle_month, week_number, distributor_code, distributor_name, file_name, total_rows")
           .eq("status", "validated")
           .order("week_start", { ascending: false }),
       "id",
     );
   } catch (error) {
-    throw new SalesWorkflowError("load_failed", toQueryError(error).message, 500);
+    throw weeklyDatabaseFailure("load_failed", "Could not load the weekly sales weeks. Try again in a minute.", toQueryError(error));
   }
 
   const rawAvailableWeeks = [...new Set(batches.map((batch) => String(batch.week_start)).filter(Boolean))].sort(
@@ -1111,18 +1225,22 @@ export async function loadWeeklyDashboard(filters: {
   for (const g of weekGroups) for (const m of g.members) memberToCanonical.set(m, g.canonical);
   const availableWeeks = weekGroups.map((g) => g.canonical).reverse();
   const availableWeekSet = new Set(availableWeeks);
-  const distributors: WeeklyDistributorOption[] = [
+  const distributorFiles: WeeklyDistributorOption[] = [
     ...new Map(batches.map((batch) => [String(batch.distributor_code), String(batch.distributor_name)])).entries(),
   ]
-    .map(([code, name]) => ({ code, name }))
+    .map(([code, name]) => ({ code, name: distributorFileLabel(code, name) }))
     .sort((left, right) => left.name.localeCompare(right.name));
 
+  // The screen picks a COMPANY (Ibn Sina); the rows carry the file it sent (IS, IS-S, IS-L). Widened here,
+  // for include and exclude alike, so everything below keeps matching the stored code.
+  const askedDistributors = filters?.distributorCodes?.length ? filters.distributorCodes : [filters?.distributorCode ?? ""];
   const distributor = resolveMultiFilter(
-    filters?.distributorCodes,
-    filters?.distributorCode,
+    expandDistributorCompanies(askedDistributors),
+    null,
     filters?.distributorFilterMode,
     normalizeCode,
   );
+  const pickedCompanies = foldDistributorCodes([...distributor.set]);
   const region = resolveMultiFilter(filters?.regionCodes, filters?.regionCode, filters?.regionFilterMode, normalizeCode);
   const product = resolveMultiFilter(filters?.productCodes, filters?.productCode, filters?.productFilterMode, normalizeCode);
   const line = resolveMultiFilter(filters?.lineCodes, filters?.line, filters?.lineFilterMode, normalizeComparableLine);
@@ -1184,13 +1302,13 @@ export async function loadWeeklyDashboard(filters: {
     weekStart: selectedWeekAnchor,
     weekStarts: selectedCanonicals,
     allWeeks: allWeeksRequested,
-    distributorCode: distributor.single,
+    distributorCode: distributor.mode === "include" && pickedCompanies.length === 1 ? pickedCompanies[0] : null,
     regionCode: region.single,
     productCode: product.single,
     lineCode: line.single,
     productCodes: [...product.set],
     productFilterMode: product.mode,
-    distributorCodes: [...distributor.set],
+    distributorCodes: pickedCompanies,
     distributorFilterMode: distributor.mode,
     regionCodes: [...region.set],
     regionFilterMode: region.mode,
@@ -1208,14 +1326,14 @@ export async function loadWeeklyDashboard(filters: {
   // restricted (non-full) tier that hits one of these "nothing to show" shortcuts has no visible
   // rows to derive an in-scope distributor set from, so it must see an empty catalog here rather
   // than the raw company-wide list — otherwise these shortcuts would leak it right back.
-  const distributorsForEmpty = accessScope.tier === "full" ? distributors : [];
+  const distributorsForEmpty = accessScope.tier === "full" ? distributorFiles : [];
 
   // Upload picker options, newest first. Built from the batch list already in hand, so this costs no
   // extra query. Label is human-readable per the owner's standing rule — never a bare uuid.
   const uploadOption = (batch: (typeof batches)[number]) => ({
     code: String(batch.id),
     name: [
-      String(batch.distributor_name ?? batch.distributor_code ?? "—"),
+      distributorFileLabel(batch.distributor_code, batch.distributor_name) || "—",
       batch.week_start ? String(batch.week_start) : "undated",
       batch.week_number != null ? `W${batch.week_number}` : null,
     ]
@@ -1237,7 +1355,8 @@ export async function loadWeeklyDashboard(filters: {
     // Still offered even when there is nothing to show: the viewer must be able to pick a different
     // upload to get out of an empty view.
     availableUploads: distributorsForEmpty.length > 0 ? batches.map(uploadOption) : [],
-    distributors: distributorsForEmpty,
+    distributors: distributorCompanyOptions(distributorsForEmpty),
+    distributorFiles: distributorsForEmpty,
     appliedFilters,
     kpis: { salesValue: 0, salesUnits: 0, stockUnits: 0, branchCount: 0, regionCount: 0, productCount: 0, distributorCount: 0 },
     compare: { salesValue: delta(0, null), salesUnits: delta(0, null), stockUnits: delta(0, null) },
@@ -1314,7 +1433,6 @@ export async function loadWeeklyDashboard(filters: {
   ).map((b) => String(b.id));
   if (batchIdsForRows.length === 0) return empty();
   const validIds = new Set(batchIdsForRows);
-  const allRows: FactRow[] = [];
   const pageSize = 1000;
 
   const fetchStart = Date.now();
@@ -1351,21 +1469,26 @@ export async function loadWeeklyDashboard(filters: {
   // ended and stop after pageSize matches: ~2.4ms/page, identical rows in the identical id order.
   // The exact row count is gone with it — it only ever drove the OFFSET math.
   //
-  // CHUNKS WALKED FOUR AT A TIME (2026-10-01, "slow to transfer between page and page"), where they
-  // used to go one after another. Each chunk still pages by keyset inside itself, and the chunks'
-  // rows are joined back in CHUNK order — asyncPool keeps input order — so `allRows` holds the
-  // identical rows in the identical order the one-by-one walk produced, which is what de-cumulation
-  // and every figure below read. Serial in development, by asyncPool's own clamp.
-  // CACHED SINCE 2026-10-04 (row-cache.ts): the same rows for the same batches are served from memory
-  // for up to 60 s, until any weekly write bumps the generation. Only the RAW rows are kept — the live
-  // re-pricing and de-cumulation below still run on every call, on copies.
-  const loadRawRows = async (): Promise<{ rows: FactRow[]; pages: number }> => {
+  // SHORT LANES, EIGHT AT A TIME (25 Dec 2026, "Fix Weekly Sales"). 100 uploads to a lane left one lane
+  // of 67 pages, each waiting for the last. planWeeklyRowReads packs whole uploads into lanes of about
+  // 3,000 rows, and inWeeklyWalkOrder puts the rows back in the one-by-one walk's own order, so
+  // `allRows` holds the identical rows in the identical order, which is what de-cumulation and every
+  // figure below read. Serial in development, by asyncPool's own clamp.
+  // CACHED SINCE 2026-10-04, KEPT UNTIL THEY CHANGE SINCE 2026-12-26 (row-cache.ts): a sheet is read again only
+  // when its stamp has moved. Only the RAW rows are kept there; re-pricing and de-cumulation follow the price
+  // list, below.
+  const readUploads = async (
+    uploadIds: readonly string[],
+    distributorCodes: readonly string[] | null,
+  ): Promise<{ rows: FactRow[]; ids: number[]; pages: number }> => {
     const fetchedRows: FactRow[] = [];
+    const fetchedIds: number[] = [];
     let fetchedPages = 0;
-    const batchIdChunks: string[][] = [];
-    for (let bi = 0; bi < batchIdsForRows.length; bi += 100) batchIdChunks.push(batchIdsForRows.slice(bi, bi + 100));
-    const chunkResults = await asyncPool(WEEKLY_ROW_CHUNK_CONCURRENCY, batchIdChunks, async (batchIdBatch) => {
+    const rowsByBatch = new Map(batches.map((batch) => [String(batch.id), batch.total_rows]));
+    const lanes = planWeeklyRowReads(uploadIds, (batchId) => rowsByBatch.get(batchId));
+    const chunkResults = await asyncPool(WEEKLY_ROW_LANE_CONCURRENCY, lanes, async (batchIdBatch) => {
       const chunkRows: FactRow[] = [];
+      const chunkIds: number[] = [];
       let chunkPages = 0;
       let cursor: number | null = null;
       for (;;) {
@@ -1376,14 +1499,14 @@ export async function loadWeeklyDashboard(filters: {
           .limit(pageSize)
           .in("batch_id", batchIdBatch);
         if (cursor !== null) q = q.gt("id", cursor);
-        if (distributorCodesForQuery && distributorCodesForQuery.length > 0)
-          q = q.in("distributor_code", distributorCodesForQuery);
+        if (distributorCodes && distributorCodes.length > 0) q = q.in("distributor_code", distributorCodes);
         const page = await q;
-        if (page.error) throw new SalesWorkflowError("load_failed", page.error.message, 500);
+        if (page.error) throw weeklyDatabaseFailure("load_failed", "Could not load the weekly sales rows. Try again in a minute.", page.error);
         const rows = page.data ?? [];
         chunkPages += 1;
         for (const row of rows) {
           if (!validIds.has(String(row.batch_id))) continue; // skip rows from blocked batches
+          chunkIds.push(Number(row.id));
           chunkRows.push({
             batchId: String(row.batch_id ?? ""),
             weekStart: String(row.week_start ?? ""),
@@ -1408,26 +1531,42 @@ export async function loadWeeklyDashboard(filters: {
         if (rows.length < pageSize) break; // short page ⇒ chunk exhausted
         cursor = Number(rows[rows.length - 1].id); // advance by last FETCHED id (before validIds filter)
       }
-      return { rows: chunkRows, pages: chunkPages };
+      return { rows: chunkRows, ids: chunkIds, pages: chunkPages };
     });
     for (const chunk of chunkResults) {
       for (const row of chunk.rows) fetchedRows.push(row);
+      for (const id of chunk.ids) fetchedIds.push(id);
       fetchedPages += chunk.pages;
     }
-    return { rows: fetchedRows, pages: fetchedPages };
+    return { ...inWeeklyWalkOrder(fetchedRows, fetchedIds, uploadIds), pages: fetchedPages };
   };
-  const rawRows = await getOrLoadWeeklyRows(
-    weeklyRowCacheKey({ batches, batchIds: batchIdsForRows, distributorCodes: distributorCodesForQuery }),
-    loadRawRows,
-  );
-  for (const row of rawRows.rows) allRows.push(row);
-  const totalPagesFetched = rawRows.pages;
+  const rowsKey = weeklyRowCacheKey({ batches, batchIds: batchIdsForRows, distributorCodes: distributorCodesForQuery });
+  const stamps = await stampsAsked;
+  const heldRows = stamps
+    ? await getOrReadWeeklyUploads<FactRow>({
+        key: rowsKey,
+        batchIds: batchIdsForRows,
+        distributorCodes: distributorCodesForQuery,
+        stamps,
+        read: (uploadIds) => readUploads(uploadIds, null),
+      })
+    : null;
+  // No stamps, or a distributor picked before its sheets were ever read: the exact read, kept for 60 s.
+  const rawRows =
+    heldRows ??
+    (await getOrLoadWeeklyRows(
+      rowsKey,
+      () => readUploads(batchIdsForRows, distributorCodesForQuery),
+      Date.now,
+      batchIdsForRows,
+    ));
   console.info(JSON.stringify({
     event: "weekly_sales_rows_fetch",
-    totalRows: allRows.length,
-    totalPages: totalPagesFetched,
+    totalRows: rawRows.count,
+    totalPages: rawRows.pages,
     pagination: "keyset",
     cache: rawRows.cache,
+    kept: heldRows ? "until changed" : "60 s",
     fetchMs: Date.now() - fetchStart,
     batchCount: batchIdsForRows.length,
   }));
@@ -1471,6 +1610,7 @@ export async function loadWeeklyDashboard(filters: {
   // server for 3.1 s (12 Nov 2026). The pauses let the server answer everyone else between the steps.
   const derived = await shareDerivedWeeklyRows<FactRow>(rawRows.source, priceFingerprint, async () => {
     await yieldToEventLoop();
+    const allRows = rawRows.rows;
     if (priceMap.size > 0) {
       for (const row of allRows) {
         row.salesValue = liveSalesValue(
@@ -1490,11 +1630,13 @@ export async function loadWeeklyDashboard(filters: {
     // De-cumulate the cumulative sheets into real per-week rows BEFORE anything else, so every number
     // downstream (KPIs, trend, rankings, week-over-week) reflects true weekly sales — not running totals.
     const realRows = decumulateRows(allRows);
+    await yieldToEventLoop();
     // Read over every loaded row, before any scope or filter, because that is the set decumulateRows
     // subtracted from: a depot's week spans a gap only when the depot sent no sheet at all for the week
     // before it, whatever lines or regions this viewer may see.
     const depotGaps = depotWeekGaps(allRows);
-    return { realRows, depotGaps };
+    await yieldToEventLoop();
+    return { realRows, depotGaps, vanishedCells: vanishedCells(realRows) };
   });
   const realRows = derived.realRows;
   const depotGaps = derived.depotGaps;
@@ -1648,6 +1790,7 @@ export async function loadWeeklyDashboard(filters: {
   // ranked by stock value at the price covering each row's month (weeklyZeroSalesBranches, live-price.ts).
   const zeroSalesBranches = weeklyZeroSalesBranches(weekRowsAdj, (productCode, period) => liveUnitPrice(productCode, period, priceMap, datedPrices) ?? undefined);
 
+  await yieldToEventLoop();
   const trendWeeks = [...rawAvailableWeeks].sort();
   // flatMap: return [] for weeks with no loaded rows (empty historical batches), [point] otherwise.
   // Checking rows.length avoids falsely dropping weeks where returns exceed sales (net-negative
@@ -1666,9 +1809,10 @@ export async function loadWeeklyDashboard(filters: {
     if (rows.length === 0) return [];
     const distMap = new Map<string, { name: string; value: number }>();
     for (const row of rows) {
-      const entry = distMap.get(row.distributorCode);
+      const company = distributorCompanyCode(row.distributorCode);
+      const entry = distMap.get(company);
       if (entry) entry.value += row.salesValue;
-      else distMap.set(row.distributorCode, { name: row.distributorName, value: row.salesValue });
+      else distMap.set(company, { name: distributorCompanyName(row.distributorCode, row.distributorName), value: row.salesValue });
     }
     // Week-of-month label source: take the (cycleMonth, weekNumber) from this week's tagged rows.
     const tagged = rows.find((row) => row.cycleMonth && row.weekNumber != null);
@@ -1688,6 +1832,7 @@ export async function loadWeeklyDashboard(filters: {
   });
   const trend = mergeThinWeeks(rawTrend);
 
+  await yieldToEventLoop();
   // Week-by-week comparison (de-cumulated real weeks), grouped by cycle month + week number. The
   // delta is vs the previous week number within the SAME month-cycle (W2−W1, W3−W2, …).
   const wcMap = new Map<
@@ -1769,7 +1914,7 @@ export async function loadWeeklyDashboard(filters: {
     })
     .map((batch) => ({
       distributorCode: String(batch.distributor_code ?? ""),
-      distributorName: String(batch.distributor_name ?? ""),
+      distributorName: distributorFileLabel(batch.distributor_code, batch.distributor_name),
       cycleMonth: batch.cycle_month ? String(batch.cycle_month) : null,
       weekNumber: batch.week_number != null ? Number(batch.week_number) : null,
       weekStart: batch.week_start ? String(batch.week_start) : null,
@@ -1785,6 +1930,13 @@ export async function loadWeeklyDashboard(filters: {
   // One product's units for every unit figure that would add products (WeeklyDashboardUnitView). A
   // product filter pinning one code already makes every figure that product's, so there is none then.
   // Built with the same rank / rankBranches as the rows it stands beside, so its codes are theirs.
+  const rankCompanies = (rows: FactRow[]) =>
+    rank(
+      rows,
+      (row) => distributorCompanyCode(row.distributorCode),
+      (row) => distributorCompanyName(row.distributorCode, row.distributorName),
+    );
+  await yieldToEventLoop();
   const productRanking = rank(weekRowsAdj, (row) => row.productCode, (row) => row.productName);
   const unitProduct = appliedFilters.productCode ? null : weeklyUnitViewProduct(productRanking, filters?.unitProductCode);
   let unitView: WeeklyDashboardUnitView | null = null;
@@ -1815,7 +1967,7 @@ export async function loadWeeklyDashboard(filters: {
         stockUnits: delta(sum(unitRows, (row) => row.stockQty), unitPriorRows ? sum(unitPriorRows, (row) => row.stockQty) : null),
       },
       regions: unitsByCode(rank(unitRows, (row) => row.regionCode, (row) => row.regionName)),
-      distributors: unitsByCode(rank(unitRows, (row) => row.distributorCode, (row) => row.distributorName)),
+      distributors: unitsByCode(rankCompanies(unitRows)),
       branches: unitsByCode(rankBranches(unitRows)),
       // The week's own gap rule, not the product's: a week whose figure spans a missing upload is nulled
       // for every product alike, exactly as weekComparison nulls it.
@@ -1833,6 +1985,11 @@ export async function loadWeeklyDashboard(filters: {
       ),
     };
   }
+
+  await yieldToEventLoop();
+  const visibleDistributorFiles = scopeVisibleDistributorCodes
+    ? distributorFiles.filter((file) => scopeVisibleDistributorCodes.has(normalizeCode(file.code)))
+    : distributorFiles;
 
   // Whole-load time into the per-minute process_health line (PERF-011), beside the fetch's own log.
   recordTiming("weekly_dashboard_load", Date.now() - loadStartedAt);
@@ -1858,9 +2015,8 @@ export async function loadWeeklyDashboard(filters: {
           scopeVisibleDistributorCodes.has(normalizeCode(String(batch.distributor_code ?? ""))),
       )
       .map(uploadOption),
-    distributors: scopeVisibleDistributorCodes
-      ? distributors.filter((d) => scopeVisibleDistributorCodes.has(normalizeCode(d.code)))
-      : distributors,
+    distributors: distributorCompanyOptions(visibleDistributorFiles),
+    distributorFiles: visibleDistributorFiles,
     appliedFilters,
     kpis: {
       salesValue: Number(sum(weekRowsAdj, (row) => row.salesValue).toFixed(2)),
@@ -1869,7 +2025,7 @@ export async function loadWeeklyDashboard(filters: {
       branchCount: new Set(weekRowsAdj.map((row) => row.branchCode || row.branchName)).size,
       regionCount: new Set(weekRowsAdj.map((row) => row.regionCode)).size,
       productCount: new Set(weekRowsAdj.map((row) => row.productCode || row.productName)).size,
-      distributorCount: new Set(weekRowsAdj.map((row) => row.distributorCode)).size,
+      distributorCount: countDistributorCompanies(new Set(weekRowsAdj.map((row) => row.distributorCode))),
     },
     compare: {
       salesValue: delta(sum(weekRowsAdj, (row) => row.salesValue), !timeFilterActive && priorCanonical ? sum(priorRowsAdj, (row) => row.salesValue) : null),
@@ -1878,7 +2034,7 @@ export async function loadWeeklyDashboard(filters: {
     },
     regions: rank(weekRowsAdj, (row) => row.regionCode, (row) => row.regionName),
     products: productRanking,
-    distributorBreakdown: rank(weekRowsAdj, (row) => row.distributorCode, (row) => row.distributorName),
+    distributorBreakdown: rankCompanies(weekRowsAdj),
     branchBreakdown: rankBranches(weekRowsAdj),
     zeroSalesBranches: zeroSalesBranches.slice(0, 100),
     weekComparison,
@@ -1933,6 +2089,17 @@ export async function loadWeeklyDashboard(filters: {
         }))
       : undefined,
     factRowDepotWeekGaps: filters?.includeFactRows ? depotGaps : undefined,
+    // The viewer's own rows, before the latest-stock step (which moves stock only), so each amount is what
+    // his figures count and nothing outside his scope is named.
+    vanishedDepotSales: filters?.includeVanishedDepotSales
+      ? vanishedDepotSalesInView(weekRows, derived.vanishedCells ?? [], (sheet) =>
+          timeFilterActive || selectedWeekSet.has(sheet.weekStart)
+            ? passesMultiFilter(cycleMonthFilter, normalizeText(sheet.cycleMonth)) &&
+              passesMultiFilter(weekNumberFilter, sheet.weekNumber != null ? String(sheet.weekNumber) : "") &&
+              (batchIdFilter.size === 0 || batchIdFilter.has(sheet.batchId))
+            : false,
+        )
+      : undefined,
   };
 }
 

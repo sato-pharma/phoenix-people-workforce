@@ -78,7 +78,7 @@ export type CandidateMergeResult = {
  * for an outside person, so the record a recruiter merges away is precisely the one holding the
  * interview. Measured on production 2026-09-27, all three byte-identical-CV duplicate pairs were one
  * intake record with 0 bookings and one calendar record with exactly 1 — merging the calendar record
- * away, which is the direction the owner chose on the Norhan Gamal Hamed pair, would have destroyed
+ * away, which is the direction the owner chose on the AI-0025 pair, would have destroyed
  * three booked interviews and told nobody.
  *
  * Safe as a plain reassign: the only UNIQUE index on the table is its primary key on `id`, so
@@ -101,6 +101,9 @@ export type CandidateMergeResult = {
  *    SET NULL until now, so a merge left them pointing at nobody: the chat fell off the kept record.
  *    A chat HR unlinked by hand already has no candidate and is never touched.
  *
+ * `ats_whatsapp_email_checks` (24 Dec 2026) is the bot's question about an address that cannot receive mail. The
+ * applicant's reply is saved on the record it names, so it follows the person to the kept one.
+ *
  * None has a unique index on `candidate_id` or an append-only trigger, so the plain move cannot be
  * refused, and the app reads every one of them as a list per person, so the kept record holding both
  * records' rows is an ordinary state.
@@ -115,6 +118,7 @@ export const childTables = [
   "ats_candidate_call_results",
   "ats_interview_request_items",
   "ats_whatsapp_template_sends",
+  "ats_whatsapp_email_checks",
   "whatsapp_inbox_conversations",
 ] as const;
 
@@ -236,7 +240,7 @@ export const dedupedChildTables: readonly DedupedChildTable[] = [
     onlyWhen: null,
     // The workspace tab a person is filed in (Needs placing is having none). Unique on
     // (candidate_id, role_tab) with ON DELETE CASCADE, and it sat in none of these lists until
-    // 19 Dec 2026, so every merge silently DELETED the duplicate's filing — Mohamed Helal Bakry's
+    // 19 Dec 2026, so every merge silently DELETED the duplicate's filing — Mohamed Nabil Bakr's
     // Talent Acquisition filing went that way the day the owner said "Merge the duplicates". A tab
     // both records are filed in keeps the survivor's row; the function then fills only that row's
     // BLANK region and area from the duplicate's (reported as `filled`), so a merge never leaves a

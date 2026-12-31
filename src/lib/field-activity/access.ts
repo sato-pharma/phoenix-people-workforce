@@ -86,21 +86,54 @@ export async function resolveFieldActivityAccess(access: AccessContext): Promise
  * "show younis to marketing, training, sfe, admin, ceo, dms, rms, nsms"). Younis is a month of visit COUNTS against
  * the grade — the counts those two already read on the double-visit board — never a person's day, his route or his
  * claims, so Field Activity itself stays closed to them. Both are company seats in the doctor-coverage scope.
+ *
+ * And the MEDICAL REP, for his OWN month alone (owner, 24 Dec 2026: "show Younis to reps"). His scope is `self`, his
+ * territory list is the seats he sits on, and the report he gets carries none of the lines that judge how he spaced
+ * his visits (`YounisReport.repView`, CRM golden rule #1). Field Activity stays closed to him.
  */
-export const YOUNIS_ROLES = [...FIELD_ACTIVITY_ROLES, "Marketing Manager", "Training Manager"] as const satisfies readonly PhoenixRole[];
+export const YOUNIS_ROLES = [...FIELD_ACTIVITY_ROLES, "Marketing Manager", "Training Manager", "Medical Rep"] as const satisfies readonly PhoenixRole[];
 
 export function isYounisRole(role: PhoenixRole | null | undefined): boolean {
   return YOUNIS_ROLES.some((allowed) => allowed === role);
 }
 
-/** Younis's gate: its own role list, then exactly Field Activity's grant, scope and panels. */
-export async function resolveYounisAccess(access: AccessContext): Promise<FieldActivityAccess | null> {
-  if (!isYounisRole(access.role)) return null;
-  return resolveScopedAccess(access);
+/**
+ * The grant Younis and the Visits Report are read on. A manager's is Field Activity's; a Medical Rep holds no double-visit grant and must not
+ * be given one (it opens the managers' boards), so his is the `crm_visits` read his own KPIs pages stand on.
+ */
+export function younisGrant(role: PhoenixRole): "crm_visits" | "double_visit_analytics" {
+  return role === "Medical Rep" ? "crm_visits" : "double_visit_analytics";
 }
 
-async function resolveScopedAccess(access: AccessContext): Promise<FieldActivityAccess | null> {
-  if (!(await canAccess(access, "double_visit_analytics", "read"))) return null;
+/**
+ * The roles that reach the VISITS REPORT — Field Activity's eight, and the MEDICAL REP on his OWN visits alone (owner,
+ * 24 Dec 2026: "show it to reps and dsms based on their scopes"). It prints the work — customer, place, who went, the
+ * comment — and no distance, flag, accuracy or capture timing, so nothing in it judges him (CRM golden rule #1). His
+ * scope is `self`: `canOpenSubject` answers for him and for nobody else. A District Manager reads his team, as before.
+ */
+export const VISITS_REPORT_ROLES = [...FIELD_ACTIVITY_ROLES, "Medical Rep"] as const satisfies readonly PhoenixRole[];
+
+export function isVisitsReportRole(role: PhoenixRole | null | undefined): boolean {
+  return VISITS_REPORT_ROLES.some((allowed) => allowed === role);
+}
+
+/** The Visits Report's gate: its own role list, then the grant Younis is read on, for the same reason. */
+export async function resolveVisitsReportAccess(access: AccessContext): Promise<FieldActivityAccess | null> {
+  if (!isVisitsReportRole(access.role)) return null;
+  return resolveScopedAccess(access, younisGrant(access.role));
+}
+
+/** Younis's gate: its own role list, then that role's grant, and Field Activity's scope and panels. */
+export async function resolveYounisAccess(access: AccessContext): Promise<FieldActivityAccess | null> {
+  if (!isYounisRole(access.role)) return null;
+  return resolveScopedAccess(access, younisGrant(access.role));
+}
+
+async function resolveScopedAccess(
+  access: AccessContext,
+  grant: "crm_visits" | "double_visit_analytics" = "double_visit_analytics",
+): Promise<FieldActivityAccess | null> {
+  if (!(await canAccess(access, grant, "read"))) return null;
 
   const scope = await getDoctorCoverageScope(access);
   if (scope.kind === "none") return null;

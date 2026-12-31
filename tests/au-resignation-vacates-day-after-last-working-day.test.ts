@@ -92,6 +92,19 @@ export function runAuResignVacatesDayAfterLastWorkingDayTests() {
     ["public.phx_decline_offer_and_open_vacancy", "p_last_working_date"],
   ];
 
+  // The date CHANGE moves the same boundary, so it must speak the same day: it finds the seat by the
+  // previous last working day + 1 and ends it on the new one + 1, never past the next person's start
+  // (the placeholder's own end) and never before the person's first day.
+  const redate = latest.get("public.phx_redate_au_seat_end");
+  assert.ok(redate, "HEADLINE: no migration defines public.phx_redate_au_seat_end, so a corrected last working day leaves the seat on the old one");
+  for (const param of ["p_last_working_date", "p_previous_last_working_date"]) {
+    assert.match(
+      redate!.body,
+      new RegExp(`greatest\\(p\\.effective_from, least\\(${param} \\+ 1, coalesce\\(ph\\.effective_to, 'infinity'::date\\)\\)\\)`),
+      `HEADLINE: phx_redate_au_seat_end (${redate!.file}) must bound ${param} + 1 by the person's first day and the next person's start`,
+    );
+  }
+
   for (const [name, param] of WRITERS) {
     const entry = latest.get(name);
     assert.ok(

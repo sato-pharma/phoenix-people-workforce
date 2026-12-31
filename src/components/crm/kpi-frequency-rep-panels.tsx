@@ -239,7 +239,7 @@ function DoctorLine({ doctor }: { doctor: KpiCoverageDoctor }) {
   return (
     <span className="block min-w-0">
       {doctor.name ? (
-        <span className="block font-semibold leading-5 text-slate-900" dir="auto">
+        <span className="block text-left font-semibold leading-5 text-slate-900" dir="auto">
           {doctor.name}
         </span>
       ) : (
@@ -306,7 +306,7 @@ export function KpiFrequencyFirstPanel({ phoenix, steps, total }: { phoenix: boo
         <ol className="divide-y divide-slate-100 @min-[34rem]:md:hidden">
           {steps.map((step, index) => (
             <li className="flex items-start gap-3 px-3 py-2.5 text-sm" key={step.doctor.contactCrmId}>
-              <span className="w-5 shrink-0 font-black tabular-nums text-slate-400">{index + 1}</span>
+              <span className="w-5 shrink-0 font-black tabular-nums text-slate-500">{index + 1}</span>
               <span className="min-w-0 flex-1">
                 <DoctorLine doctor={step.doctor} />
                 <span className={`mt-1 block text-phx-xs font-semibold leading-4 ${step.owed === 1 ? "text-amber-700" : "text-rose-700"}`}>

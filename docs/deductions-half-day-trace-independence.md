@@ -74,7 +74,7 @@ Both were wrong; neither is a defect.)
   - cleared by an **independent** iReports360 check-in: **19**
   - cleared **only by the rep's own save time**: **18** (9 of them on Phoenix visits)
   - not cleared by any trace at all: **49**
-- The 18 are printed by name, day and missing half. One recurs: **Ahmed Farag Soliman Elakraa**, a
+- The 18 are printed by name, day and missing half. One recurs: **AI-0020**, a
   missing AM on 4, 5, 6, 7 and 10 October, each cleared only by his own save time.
 
 **What this is not.** The report applies no vacation cover, no national holiday, no ledger conflict

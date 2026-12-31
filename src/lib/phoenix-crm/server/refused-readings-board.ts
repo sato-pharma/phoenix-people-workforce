@@ -23,10 +23,12 @@
 
 import { buildCaseMap, type CaseMap } from "@/lib/crm-integrity/integrity-case-map";
 import { notFoundError } from "@/lib/http/api-errors";
+import { parseFakeLocationSigns } from "@/lib/phoenix-crm/fake-location-rules";
 import {
   attemptOutcome,
   parseBlockedPermission,
   parseRefusedReason,
+  parseRefusedSubject,
   savedPlaceForTry,
   summariseByRep,
   tryPointOf,
@@ -38,6 +40,7 @@ import {
   type TryPoint,
 } from "@/lib/phoenix-crm/refused-readings-rules";
 import { type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
+import { FAKE_LOCATION_SIGN_TEXT } from "@/lib/phoenix-crm/server/fake-location-words";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { photoPathTerritory } from "@/lib/phoenix-crm/server/photos";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
@@ -89,8 +92,20 @@ export const SAVED_PLACE_LABEL = "Customer's saved place";
 /** Small enough for a phone card, wide enough to show two points kilometres apart. */
 const TRY_MAP_SIZE = { width: 256, height: 256, padding: 32 };
 
+/** One try beside the customer's saved place, as the small map both boards draw. Null when the try has no position. */
+export function tryMapOf(tryPoint: TryPoint | null, savedPlace: { lat: number; lon: number } | null): CaseMap | null {
+  if (!tryPoint) return null;
+  return buildCaseMap(
+    [
+      { label: TRY_POINT_LABEL, lat: tryPoint.lat, lon: tryPoint.lon, accuracyMeters: tryPoint.accuracyMeters },
+      ...(savedPlace ? [{ label: SAVED_PLACE_LABEL, lat: savedPlace.lat, lon: savedPlace.lon, accuracyMeters: null }] : []),
+    ],
+    TRY_MAP_SIZE,
+  );
+}
+
 /** A stored pointer is shown only if it is the shape of a real slot — anything else is a row with no photo. */
-function storedPhotoPath(value: unknown): string | null {
+export function storedPhotoPath(value: unknown): string | null {
   if (typeof value !== "string" || value.length === 0) return null;
   const owner = photoPathTerritory(value);
   // `is_test` rows never reach this board, so a `test/` path here is not one of ours.
@@ -141,7 +156,7 @@ async function loadLaterSaves(attempts: readonly RefusedAttempt[]): Promise<Late
     return Promise.all([
       supabase
         .from("phoenix_crm_visits")
-        .select("customer_id, entered_by_hr_id, captured_at")
+        .select("id, customer_id, entered_by_hr_id, captured_at")
         .in("customer_id", slice)
         .gte("captured_at", since)
         .eq("is_test", false),
@@ -151,15 +166,28 @@ async function loadLaterSaves(attempts: readonly RefusedAttempt[]): Promise<Late
         .in("customer_id", slice)
         .gte("created_at", since)
         .eq("is_test", false),
+      // 🔴 A FAR VISIT KEPT AS REFUSED, OR LEFT WAITING, IS NOT A SAVE (review, 23 Dec 2026). Its row is in
+      // `phoenix_crm_visits` like any other, so a rep still blocked at that customer read "got through
+      // afterwards" and left the stuck count. Only a hold that was approved (before 9 Dec 2026) counts.
+      supabase
+        .from("phoenix_crm_far_visit_holds")
+        .select("visit_id")
+        .in("customer_id", slice)
+        .neq("status", "approved")
+        .eq("is_test", false),
     ]);
   });
   const saves: LaterSave[] = [];
-  for (const [visits, places] of pages) {
+  for (const [visits, places, holds] of pages) {
     // Non-fatal by design: a failed read here must leave the refusals visible, with the outcome
     // unproven rather than the whole board blank. The outcome is then read as "not through yet",
     // which is the safe direction — a rep is never reported as having got through on a read that failed.
     if (visits.error || places.error) continue;
+    // The same direction for the holds: with them unread, none of this chunk's visits is believed.
+    if (holds.error) continue;
+    const held = new Set(((holds.data ?? []) as Row[]).map((row) => String(row.visit_id)));
     for (const row of (visits.data ?? []) as Row[]) {
+      if (held.has(String(row.id))) continue;
       saves.push({
         subjectKind: "visit",
         repHrId: String(row.entered_by_hr_id ?? ""),
@@ -184,7 +212,7 @@ async function loadLaterSaves(attempts: readonly RefusedAttempt[]): Promise<Late
  * measured to, retired since or not. Non-fatal, like the saves: a failed chunk leaves those tries with
  * their position and no comparison, never a board that will not open.
  */
-async function loadSavedPlaces(customerIds: readonly string[]): Promise<SavedPlacePoint[]> {
+export async function loadSavedPlaces(customerIds: readonly string[]): Promise<SavedPlacePoint[]> {
   if (customerIds.length === 0) return [];
   const supabase = getSupabaseAdmin();
   const pages = await mapWithConcurrency(chunkStarts(customerIds.length), CHUNK_READS_AT_ONCE, async (index) =>
@@ -233,18 +261,21 @@ export async function loadRefusedReadingsBoard(viewer: PhoenixCrmViewer, now: Da
   // validated photo (owner, 2026-10-20) the metres ARE the refusal, and both readers act on them.
   // `lat`, `lon` and `place_id` are asked for EVERYONE: where the phone was, set beside the customer's
   // saved place on a small map, for both readers (owner, 2026-11-10, asked and answered "both").
-  const columns = `id, subject_kind, reason, blocked_permission, rep_hr_id, customer_id, refused_at, accuracy_meters, photo_accuracy_meters, max_accuracy_meters, distance_meters, photo_path, lat, lon, place_id${mock ? ", device_mocked" : ""}`;
+  const columns = `id, subject_kind, reason, blocked_permission, rep_hr_id, customer_id, refused_at, accuracy_meters, photo_accuracy_meters, max_accuracy_meters, distance_meters, photo_path, lat, lon, place_id${mock ? ", device_mocked, fake_signs" : ""}`;
   // Paged to the last row (a window of two weeks can hold more than a thousand), newest first with the id as
   // the tie-break. A refusal written while the walk runs shifts a seam, so a repeated row is dropped by its id.
   const read = await fetchAllRows<Row>(
-    () =>
-      supabase
+    () => {
+      const query = supabase
         .from("phoenix_crm_refused_readings")
         .select(columns)
         .gte("refused_at", since)
         // The Super Admin's own trial entries never belong on the SFE's worklist, nor on his own.
-        .eq("is_test", false)
-        .order("refused_at", { ascending: false }),
+        .eq("is_test", false);
+      // 🔴 A FAKE LOCATION IS THE SUPER ADMIN'S ALONE (owner, 25 Dec 2026: "SENT ME"): for the SFE Manager the
+      // row is never read, exactly as the phone's mock answer never is.
+      return (mock ? query : query.neq("reason", "fake_location")).order("refused_at", { ascending: false });
+    },
     "id",
   );
   const seenIds = new Set<string>();
@@ -257,7 +288,7 @@ export async function loadRefusedReadingsBoard(viewer: PhoenixCrmViewer, now: Da
 
   const attempts: RefusedAttempt[] = rows.map((row) => ({
     id: String(row.id),
-    subjectKind: row.subject_kind === "place" ? "place" : "visit",
+    subjectKind: parseRefusedSubject(row.subject_kind),
     // Every reason the table allows, read as itself. A two-way read printed the "too rough" sentence
     // over every `off_listing` row for eight days — see `parseRefusedReason`.
     reason: parseRefusedReason(row.reason),
@@ -269,6 +300,7 @@ export async function loadRefusedReadingsBoard(viewer: PhoenixCrmViewer, now: Da
     maxAccuracyMeters: numberOrNull(row.max_accuracy_meters),
     blockedPermission: parseBlockedPermission(row.blocked_permission),
     distanceMeters: numberOrNull(row.distance_meters),
+    fakeReasons: parseFakeLocationSigns(row.fake_signs).map((sign) => FAKE_LOCATION_SIGN_TEXT[sign]),
   }));
   if (attempts.length === 0) {
     return { windowDays: REFUSED_READINGS_WINDOW_DAYS, total: 0, truncated: false, reps: [], stuckReps: 0, latest: [] };
@@ -325,15 +357,7 @@ export async function loadRefusedReadingsBoard(viewer: PhoenixCrmViewer, now: Da
         savedPlaces,
       );
       const savedPlace = place ? { lat: place.lat, lon: place.lon, address: place.address } : null;
-      const map = tryPoint
-        ? buildCaseMap(
-            [
-              { label: TRY_POINT_LABEL, lat: tryPoint.lat, lon: tryPoint.lon, accuracyMeters: tryPoint.accuracyMeters },
-              ...(savedPlace ? [{ label: SAVED_PLACE_LABEL, lat: savedPlace.lat, lon: savedPlace.lon, accuracyMeters: null }] : []),
-            ],
-            TRY_MAP_SIZE,
-          )
-        : null;
+      const map = tryMapOf(tryPoint, savedPlace);
       return {
         ...attempt,
         repName: nameOf(people, attempt.repHrId) || attempt.repHrId,

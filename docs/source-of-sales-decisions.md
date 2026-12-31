@@ -178,6 +178,13 @@ rebuilt, and the clock that does it is `phoenix-brick-move-drain` (every 20 minu
 closing the tab stranded a move with no error, no badge and no alert. The قوص and أبنود moves left 71
 files unrebuilt from 12 Oct 13:27 Cairo, and every Qena figure on every screen was a day stale.
 
+**A file is rebuilt once, however many bricks touched it (owner, 25 Dec 2026: "Rebuild each file once").** The queue
+holds one entry per brick and file, and the drain used to rebuild the file again for each. That evening's moves left
+208 entries for 34 files; at 2 to 16 entries a fire they would have taken the night. The totals are rebuilt from all of a
+file's rows, so `refreshMovedBrickFiles` lists the other free entries of the file BEFORE it rebuilds and finishes
+them with it. An entry somebody holds is left alone, because a live import holds its own file by setting the claim ahead
+of now (`import-tail-repair.ts`), and one re-stamped during the rebuild keeps waiting.
+
 **Never call a move done on the brick row.** The evidence is
 `select count(*) from public.source_of_sales_brick_move_files where refreshed_at is null` reading 0.
 
@@ -273,6 +280,38 @@ window": `OFFICE_RESPREAD_START_PERIOD` is `2026-01`, so every 2026 month's CNS 
 spread by today's area shares on every read, and the address remap's moves reach the Office half of
 each month too. Nothing was published or locked when he ruled (0 live publication rows, 0 locks of
 38). The stored attribution net for January to September is rewritten once after the deploy.
+
+**الزهور names no place (owner, 25 Dec 2026: "Fix الزهور").** One Nasr City brick carries the name, and so do a
+district, a street or a compound in most cities, and dozens of pharmacies. Twelve pharmacies had been filed there
+by the word and were moved that day as his rulings: two in عزبة النخل by the importer's reading of the address, five
+in Port Said, Gleem and Ismailia whose own name holds the word (the name step), four in Port Said where the AI
+matched it in the address (its stored answers still say so), and one more in Port Said with no record of how.
+All three readings now refuse it. Old rule against new on all 109,840 active rows: the importer's answer changed on
+2 rows, both of those عزبة النخل ones; the name step had answered الزهور 23 times and been wrong 23 times, and the
+word had silenced 38 other answers, 35 of them the exact brick the pharmacy is on. A pharmacy that really is in that
+brick is placed by its label, by the same address as a mapped one, or by hand.
+
+**A new الرحمانية pharmacy is filed in Behira 1 (owner, 25 Dec 2026: "Move الرحمانية", then "File them in Behira
+1").** The town is in Beheira, and two bricks carry its name: `B182-2` in Behira 1 and `B200-4` in Kafr El-Sheikh 2.
+Overseas and Ibn Sina sell it under Desouk, across the river, and the address is read only inside the label's own
+region, so every new one found the Kafr El-Sheikh brick. All 20 pharmacies there were the Beheira town's; they were
+moved that day as his rulings, January to June sales followed, and the published months from July stayed. Three things
+changed for the next ones: the labels الرحمانية and الرحمانيه now mean `B182-2` (production, undo saved); an address that
+would have answered `B200-4` answers `B182-2` (`TOWN_FILED_ON`, `address-brick.ts`); and the AI is no longer offered
+`B200-4`. The name answers in no other region, because Qena has villages of it, and an address that states Kafr
+El-Sheikh is not taken out of it, except كفر الشيخ حسن, which is a village of الرحمانية. Old rule against new on all
+109,840 active rows: the importer's answer changed on none. Both bricks stay, his ruling of July 2026 on the same-named pairs: `B200-4` still
+takes a pharmacy put on it by hand.
+
+**فوه is filed in Kafr El-Sheikh 1 (owner, 28 Dec 2026: "fix the cause").** The town moved from Kafr El-Sheikh 2 to 1
+on 1 August 2026, and its old brick `B200-5` kept the name for the months before. Ibn Sina sells فوه and مطوبس as one
+district, "FOHA - MOTOBAS", and that label still meant `B200-5`; the address said فوه, which is that brick's own name,
+so the importer saw nothing to correct and each confirmed file moved more pharmacies back. 38 Ibn Sina pharmacies were
+there, and moved as his rulings with one in كفر الشيخ city and one in منوف (69 records; undo saved). For the next ones:
+an address that would have answered `B200-5` answers `B199-9` (`TOWN_FILED_ON`); فوه glued to the next word is read
+("فوةالسالمية"); فوه speaks when it closes a street address ("ش الفتح فوه"), never as a street's or a road's name; and the
+label now means مطوباس, `B200-6`, still in Kafr El-Sheikh 2. An address that names مطوبس too stays there. Old rule against
+new on every record naming either town or on either فوه brick (729): only فوه addresses changed, all to `B199-9`.
 
 ## One door for the import's money rules (14 Nov 2026, audit REC-008)
 

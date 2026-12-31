@@ -2,6 +2,7 @@ import { CalendarClock, ClipboardCheck, Hourglass, Stethoscope, UserRoundCheck }
 import { redirect } from "next/navigation";
 
 import { AdminInsightChip } from "@/components/admin/admin-design-system";
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { PageContainer } from "@/components/layout/page-container";
 import { MrHiringBoard } from "@/components/recruitment/mr-hiring/mr-hiring-board";
 import { RecruitmentKpiStrip, RecruitmentPageHeader, RecruitmentPanel } from "@/components/recruitment/recruitment-premium";
@@ -59,8 +60,9 @@ export default async function MrHiringPage({ searchParams }: { searchParams: Pro
         icon={<Stethoscope aria-hidden="true" className="h-3.5 w-3.5" />}
         title="Medical Rep Hiring"
       />
+      <div className="mt-4">
+      <ApprovalTabs chart="hiring" label="Candidates">
       <RecruitmentKpiStrip
-        className="mt-4"
         items={[
           { description: "Screening, booking (a missed interview too) or the 1st interview result", icon: <ClipboardCheck className="h-4 w-4" />, label: "Waiting for HR", value: waitingForHr },
           { description: "A DSM's feedback, an RSM's evaluation, or an NSM's result or recommendation", icon: <Hourglass className="h-4 w-4" />, label: "Waiting for managers", tone: "violet", value: waitingForManagers },
@@ -78,6 +80,8 @@ export default async function MrHiringPage({ searchParams }: { searchParams: Pro
       >
         <MrHiringBoard candidateRoot={candidateRoot} initialCandidateId={initialCandidateId} rows={rows} />
       </RecruitmentPanel>
+      </ApprovalTabs>
+      </div>
     </PageContainer>
   );
 }

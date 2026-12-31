@@ -41,9 +41,10 @@ dies at metadata resolution, **before a single layer is built**, so no layer cac
 `railway redeploy` repeats it verbatim — which it did, 34 seconds after the first retry.
 
 The fix is one line: `public.ecr.aws/docker/library/node`, Docker Hub's own official mirror on AWS
-ECR Public — the same upstream image, the same tags, no anonymous pull limit. Verified from this
-machine before shipping: an anonymous token against `public.ecr.aws` returned **HTTP 200** for the
-`24-alpine` manifest.
+ECR Public — the same upstream image, the same tags. Verified from this machine before shipping: an
+anonymous token against `public.ecr.aws` returned **HTTP 200** for the `24-alpine` manifest. It has a limit
+too, met once so far: on 25 Dec 2026 one worker rebuild died on `toomanyrequests: Rate exceeded`, and the
+attempt that started five seconds later passed. That one is cured by the next attempt, not by the image.
 
 🔴 **The parser cannot see this.** `scripts/check-dockerfile.mjs` is a Dockerfile parser and
 `FROM node:24-alpine` parses perfectly, so rule 8 of `tests/railway-deploy-config.test.ts` pins the
@@ -310,7 +311,7 @@ red anywhere**. Two ways to walk into that:
 - **A run that never STARTS.** A workflow file GitHub cannot compile, or a repo-wide `startup_failure`
   like the 2026-09-27 entitlement lapse, produces no verdict for the gate to wait on — so nothing
   deploys, silently. `tests/github-workflow-validity.test.ts` exists to catch the first cause on the PR.
-- **`CI_RUNNER` pointed at a runner that is not there.** Since the `OMAR-GAWISH` runner was
+- **`CI_RUNNER` pointed at a runner that is not there.** Since the `the owner` runner was
   deregistered on 2026-09-27 there are **zero** self-hosted runners, and jobs do **not** fall back to
   GitHub's: setting `CI_RUNNER=self-hosted` makes every `main` run **queue for ever** rather than
   fail. Under the gate that is a production deploy that never happens, with no red check to notice.
@@ -891,8 +892,8 @@ instead. On a `failure` or `error` status in a `production` environment it sends
 (same `TELEGRAM_BOT_TOKEN` / `TELEGRAM_ALERT_CHAT_ID` as the drift check) with the commit subject, whether
 the deployment had gone live first, whether production now serves a commit that already contains the change
 (a failure a later deploy covered reads "no action"), and the `validate` / `checks` / `release-gate`
-results on that commit. Railway sends several `failure` statuses per deployment, so only the OLDEST one
-alerts. Both steps are `continue-on-error` with their own timeouts — the run's suite sits on the deployment's
+results on that commit. Railway sends several `failure` statuses for one failure, so a failure within six
+minutes of another, with no `success` between them, stays quiet. Both steps are `continue-on-error` with their own timeouts — the run's suite sits on the deployment's
 commit, so it must never go red. Self-test: dispatch the workflow with `test_alert` ticked. Pinned by
 `tests/deploy-failure-alert.test.ts`.
 
@@ -908,8 +909,30 @@ seconds for up to four minutes**, stopping the moment `compare/<deployed>...<liv
 window is **CARRIED** (AGENTS.md §2.3; `verify-shipped.mjs` prints the same word and calls it *"NOT an
 incident, and never a reason to redeploy"*), so **nothing is sent at all** and the reason goes on the run
 page instead of his phone. A deployment that went live and **then** failed still alerts even when its commit
-is serving: that is a crash or a failed health check, not a build. The facts step's budget grew 3 → 8 minutes
+is serving, unless a rebuild of it was running (next paragraph). The facts step's budget grew 3 → 8 minutes
 and the job ceiling 10 → 14, because the test asserts the ceiling sits above the sum of the step budgets.
+
+🔴 **A failed rebuild of a live version is not a crash** (found and fixed 25 Dec 2026, #1631). GitHub keeps ONE
+deployment per commit, so the website, the background worker and every later rebuild of that commit write into the
+same status list. The version went live at 12:48 Cairo; at 12:53 a saved key rebuilt both services. One of the worker's
+two attempts died at the base image (`toomanyrequests: Rate exceeded` from `public.ecr.aws`), the other, five seconds
+behind it, succeeded, and he was sent *"IT HAD GONE LIVE BEFORE IT FAILED … this is a crash"* about a healthy system.
+
+The tell is in the list. A crash follows the `success` directly (4 Nov 2026, `8e61d1047`); a rebuild puts an
+`in_progress` between the two. After a rebuild the step reads `/api/healthz` and `/api/readyz` on **both** addresses,
+every 20 seconds for up to five minutes:
+
+| What it finds | What he gets |
+| --- | --- |
+| Both ready, on this change, started after the rebuild began, steady for a minute | Nothing: another attempt covered it |
+| Both ready, but one still on the copy from before the rebuild | "A REBUILD FAILED, NOTHING IS DOWN", naming that one, because a key or setting just saved is not in use there |
+| Either one not ready, or not on this change | The full alarm, naming which |
+
+Two faults next to it went in the same change. Only the FIRST failure of a deployment ever alerted, and Railway posts no
+`success` for the attempt that covers a failed one, so that version could have crashed later in silence; a repeat is now
+a matter of six minutes (the widest measured gap is 5 min 30 s). And a status history that could not be read was taken
+as "never went live", which hushed it whenever production answered; it now alerts. Clause 9 of the test runs the step's
+own script on eleven replayed histories.
 
 🔴 **The message is posted by a second run, on `main`** (19 Nov 2026, credentials audit, the owner's "fix
 those"). The Telegram pair now lives only in the main-only `main-secrets` environment, and a
@@ -941,7 +964,8 @@ of these in a month, on tabs that had been open 13 seconds, 62 seconds and 1.9 h
 1. `carry-release-files.mjs` (`infra/release-files/`) writes a list of this release's own files into
    `.next/static`. It then reads the list of the release still answering at `https://$RAILWAY_PUBLIC_DOMAIN`
    and downloads the files this release does not have.
-2. `exec node server.js`, the same server command as before. It starts whatever step 1 did.
+2. `exec node --import ./serve-compressed-page-files.mjs server.js`, Next's own server with the smaller page files in
+   front of it (next section). It starts whatever step 1 did.
 
 It has to run first, because Next lists `.next/static` once as it starts and answers 404 for anything added later.
 The old release keeps serving until the new one is ready, so nobody waits for the copy.
@@ -972,6 +996,45 @@ and can miss the one in between. In each case the page reloads once, as before.
 **Proof.** `tests/carry-release-files.test.ts`, and on every pull request that touches the image,
 `.github/workflows/fallback-image.yml` starts a second container beside the first and reads back a file only the
 first one had.
+
+## Smaller page files
+
+Built 26 Dec 2026 on the owner's instruction *"Build smaller pages"*.
+
+**Why.** Next compresses a page's scripts and styles with gzip only, again for every request. Every browser in use
+also reads Brotli, which packs the same file smaller. Measured on the sign-in page's 20 files: 1,679 KB plain, 377 KB
+with gzip, 308 KB with Brotli, so 18% less. A phone on a weak signal gains most.
+
+**How it works.**
+
+1. While the image is built, `compress-page-files.mjs` (`infra/release-files/`) writes a Brotli copy of every script
+   and style into `.next/static-br`, with an `index.json` that names them. It has its own Dockerfile stage, so it runs
+   beside the runtime layers. It uses setting 10: setting 11 took three times the processor time for 301 KB.
+2. `serve-compressed-page-files.mjs` is loaded in front of Next's server by the start command's `--import`. It answers
+   a plain `GET` for a file in that index, from a browser that accepts `br`. Next answers everything else.
+
+**Any doubt goes to Next, with gzip as before:** no index, a file whose size changed, a copy that cannot be read, a
+range, a revalidation, and the files carried from the previous release. The copies are kept out of `.next/static`,
+because the next release carries everything in that folder.
+
+**The headers are Next's.** The site-wide ones are read from Next's own `routes-manifest.json`, so a security header
+changed in `next.config.ts` reaches these files too. A header rule with a condition (`has`, `missing`) that covers a
+page file leaves that file to Next.
+
+**Railway's edge** passes an answer that is already compressed through as it is
+([its documentation](https://docs.railway.com/networking/cdn)); checked on 26 Dec 2026 on another public site it hosts
+whose own server sends Brotli.
+
+**Reading it.** One line in the build log, `event` `page_files_compressed`, and one per start in `railway logs`,
+`event` `page_files_ready`, with `outcome` and `files`. `outcome` `off` carries the `reason`; pages still work, with
+gzip. To compare the live site with gzip, file by file:
+
+```bash
+node infra/release-files/check-served-page-files.mjs https://phoenix-hr.satopharma.com
+```
+
+**Proof.** `tests/compressed-page-files.test.ts`, and on every pull request that touches the image,
+`.github/workflows/fallback-image.yml` asks the real image for every page file both ways and compares them.
 
 ## The urgent route — "live in five minutes"
 
@@ -1503,6 +1566,7 @@ it is.
 | Work | Where it ran before | Where it runs once switched on |
 |---|---|---|
 | The two daily robot passes | Inside the 08:15 `mailbox-offboarding-sweep` on the website | `/api/cron/mailbox-robots` on the robot service, its own cron-job.org job at 08:20 Cairo, under a `job_leases` lease |
+| The mailbox watch (24 Dec 2026) | — | Between the two passes, on one sign-in shared with the leavers' robot (its own when no leaver is due): it reads Turbify's whole mailbox list and POSTs it to `/api/internal/mailbox-watch` on the website, which tells the Super Admin about a current employee with no mailbox, or with one that was never opened (Pending), and about the leavers' mailboxes that are due for deletion (it deletes none). It needs `NEXT_PUBLIC_APP_URL` and the same `CRON_SECRET` as the website |
 | The four live buttons on New-hire mailboxes (adopt, invite inbox, App Passwords capture, rehearsal) | The website's own routes | The website still checks the session, CSRF, role and rate limit, then POSTs to `/api/internal/mailbox-robot/<action>` with the CRON_SECRET bearer and returns the answer unchanged. A dry run never leaves the website |
 
 The robot routes answer **503 `wrong_process`** anywhere but the robot service. Both driver factories
@@ -1618,8 +1682,12 @@ table. Times are Cairo, as the account is set to `Africa/Cairo` throughout.
 | `phoenix-marketing-requests-rotate-sheet-token` | Fridays 3:43 AM | `/api/cron/marketing-requests-rotate-sheet-token` | Rotates the Marketing Requests live-sheet feed token (**new 2026-08-23**, same story) |
 | `phoenix-brevo-keepalive` | 4:09 AM on the 1st | `/api/cron/brevo-keepalive` | Resets Brevo's 90-day inactivity expiry on the email **failover** key, and health-checks it (**new 2026-08-23** — nothing called this route before either) |
 | `phoenix-satoslim-orders-sync` | every 2 minutes | `/api/cron/satoslim-orders-sync` | Satoslim online orders from Easy Orders (**new 2026-12-06**) |
-| `phoenix-satoslim-daily-report` | 9:00 AM daily | `/api/cron/satoslim-daily-report` | Satoslim daily email of yesterday's orders and returns (**new 2026-12-06**) |
+| `phoenix-satoslim-returns-reminder` | 11:00 AM daily | `/api/cron/satoslim-returns-reminder` | Reminds OF-0001, copied to the Finance and Admin Manager, to upload the Satoslim returns (**new 2026-12-22**) |
+| `phoenix-training-reminders` | 10:06 AM, 2:06 PM and 6:06 PM daily | `/api/cron/training-reminders` | Puts new joiners on the training of their first month, reminds whoever has not finished it, and tells HR when the month ended unfinished (**new 2026-12-27**) |
+| `phoenix-satoslim-daily-report` | 8:30 AM daily | `/api/cron/satoslim-daily-report` | Satoslim daily email of yesterday's orders and returns (**new 2026-12-06**) |
 | `phoenix-satoslim-meta-health` | every hour at :57, except 09:57 | `/api/cron/satoslim-meta-health` | Satoslim on Meta: each ad account's status, the ads Meta rejected and the follower counts, read-only; Telegram to the Super Admin only on a change (**new 2026-12-07**) |
+| `phoenix-satoslim-ad-spend` | every hour at :25 | `/api/cron/satoslim-ad-spend` | Satoslim on Meta: what each campaign spent per Cairo day, read-only, for the cost of each confirmed order; Telegram to the Super Admin only when a campaign spent three times the usual cost of a confirmed order, or Meta has not answered for an account for a day (**new 2026-12-22**); and the same for each TikTok campaign once `TIKTOK_MARKETING_ACCESS_TOKEN` and `TIKTOK_ADVERTISER_IDS` are set |
+| `phoenix-satoslim-comment-replies` | every 5 minutes, at minutes ending 3 and 8 | `/api/cron/satoslim-comment-replies` | Satoslim: one private reply to each Facebook or Instagram comment that asks the price; reads and sends nothing while its switch is off (**new 2026-12-22**) |
 | `phoenix-direct-orders-expire-held` | 2:17 AM daily | `/api/cron/direct-orders-expire-held` | Direct Orders hold-expiry sweep (**new 2026-08-23**, replaces the GitHub Actions schedule that 401'd nightly from 2026-08-14) |
 | `phoenix-direct-orders-probation` | 2:27 AM daily | `/api/cron/direct-orders-probation` | Direct Orders probation sweep (same replacement) |
 

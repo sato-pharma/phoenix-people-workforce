@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { DV_FOCUS_ROLES, landingSkips } from "../src/lib/employee-portal/home-snapshot.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -152,7 +153,7 @@ function testCrmPlanAndCalendar() {
   assert.doesNotMatch(plans, /for \(const part of chunk\(dedupeIds\(seatIds\), 100\)\) \{\s*planRows\.push/, "RED no sequential plan-chunk loop");
 
   const calendar = read("src/lib/phoenix-crm/server/team-calendar.ts");
-  assert.match(calendar, /const results = await Promise\.all\(\s*reads\.map\(\(\{ column, asked \}\) =>/, "RED the manager visit reads run together");
+  assert.match(calendar, /const parts = await Promise\.all\(\[\s*\.\.\.chunk\(\[\.\.\.hrIds\], 100\)\.flatMap\(\(part\) => slots\.map\(\(column\) => readBy\(column, part\)\)\),/, "RED the manager visit reads run together");
   assert.match(
     calendar,
     /const parts = await Promise\.all\(\s*chunk\(\[\.\.\.seatIds\], 150\)\.map\(\(part\) =>\s*fetchAllRowsKeyset<Row>\(/,
@@ -170,8 +171,13 @@ function testCrmPlanAndCalendar() {
   assert.doesNotMatch(load, /await loadScopeProductManagers/, "RED nothing waits on the product managers before the month's reads start");
   assert.equal(
     (load.match(/productManagersOnGrid\.then\(/g) ?? []).length,
-    4,
-    "the leave, the product-manager rows, the manager days and the private calendar's entries chain off it",
+    3,
+    "the leave, the product-manager rows and the private calendar's entries chain off it",
+  );
+  // The manager days take the promise itself: seat managers are read before it answers (25 Dec 2026).
+  assert.ok(
+    load.includes("loadManagerDays(managers, productManagersOnGrid, new Set(seatIds), isTest, bounds)"),
+    "RED the seat managers' days never wait for the product managers",
   );
 }
 
@@ -264,7 +270,8 @@ function testCrmVisitsTabStartsItsReadsTogether() {
   assert.ok(dayAt >= 0 && commitmentsAt > dayAt && prepAt > dayAt && formAt > dayAt, "RED the commitments, call prep and Add visit form are read by the Visits tab itself, beside the day");
   assert.match(visits, /const guessOwn = ownSeat === true && !test;/, "the guess is the rep's own live territory only");
   assert.match(visits, /const ownToday = date === null && \(view \? view\.canSetDayActivity : guessOwn\);/, "RED once the day answers, the server's flag decides, never the guess");
-  assert.match(visits, /const formWanted = step !== null \|\| \(date === null && \(view \? view\.canAdd : guessOwn\)\);/);
+  // A regional manager records his own day here and logs no visit (24 Dec 2026), so the form is never read for him.
+  assert.match(visits, /const formWanted = !phoneOnly && \(\(step !== null && !dayOnly\) \|\| \(date === null && \(view \? view\.canAdd : guessOwn\)\)\);/);
   // What is DRAWN is still the server's word alone.
   assert.match(visits, /const ownDay = isToday && view\?\.canSetDayActivity === true;/);
   assert.match(visits, /\{ownDay \? \(\s*<>[\s{}]*<CommitmentsPanel commitments=\{commitments\} \/>[\s{}]*<CallPrepPanel prep=\{prep\} \/>/);
@@ -328,7 +335,7 @@ function testCommandCenterDoubleVisitFocusStreams() {
   assert.match(
     snapshot,
     // The one extra condition allowed is the landing's own skip (a role whose landing draws no focus card).
-    /const dvFocusPromise[^=]*= DV_FOCUS_ROLES\.has\(role\)(?: && !skippedOnLanding\.dvFocus)?\s*\?\s*timedCard\("double_visit_focus", getDoubleVisitPortalFocus\(access\)\.catch\(\(\) => null\)\)/,
+    /const dvFocusPromise[^=]*= DV_FOCUS_ROLES\.has\(role\)(?: && !skippedOnLanding\.dvFocus)?\s*\?\s*card\(streamDvFocus, \(\) => timedCard\("double_visit_focus", getDoubleVisitPortalFocus\(access\)\.catch\(\(\) => null\)\)\)/,
     "the streamed read never rejects, so its boundary needs no error fallback",
   );
   assert.match(
@@ -349,12 +356,16 @@ function testCommandCenterDoubleVisitFocusStreams() {
   const stream = read("src/components/employee-portal/dashboards/double-visit-focus-stream.tsx");
   assert.match(stream, /if \(snapshot\.dvFocusCard\) return snapshot\.dvFocusCard;\s*return Promise\.resolve\(snapshot\.dvFocus\);/, "a whole snapshot still draws its own focus");
   assert.match(stream, /<Suspense fallback=\{<MmSectionSkeleton title="Your Double-Visit Trend" \/>\}>/, "the panel shows a visible loading state while it runs");
-  // Her landing never draws the focus and her own page reads a whole snapshot: never streamed away.
-  assert.doesNotMatch(
-    snapshot.slice(snapshot.indexOf("const STREAM_DV_FOCUS_ROLES"), snapshot.indexOf("const emptyRoleExtras")),
-    /Training Manager/,
-    "the Training Manager keeps her focus awaited",
-  );
+  // The Training Manager's landing never draws the focus, and their own page streams it (25 Dec 2026, "Fix Training
+  // Manager"): the whole page waited for it.
+  const training = read("app/employee-portals/training-manager/page.tsx");
+  assert.match(training, /getPortalHomeSnapshot\(access, \{ streamDvFocus: true \}\)/, "RED the Training Manager's page asks for the focus streamed, and for nothing else");
+  assert.match(training, /<StreamedDoubleVisitFocus snapshot=\{snapshot\} \/>/, "RED and draws it under its own Suspense");
+  assert.doesNotMatch(training, /snapshot\.dvFocus\b/, "RED never from the (now null) streamed field");
+  for (const role of DV_FOCUS_ROLES) {
+    assert.equal(landingSkips(role).dvFocus, role === "Training Manager", `RED ${role}: only the landing that never draws the focus leaves it unread`);
+    assert.ok(snapshot.split("const STREAM_DV_FOCUS_ROLES")[1].split("]);")[0].includes(`"${role}"`), `RED ${role} streams it wherever it is drawn`);
+  }
 }
 
 // "fix the portal home slow opens" (2026-11-01): plan adherence, the interviews, the CV folders and the Early

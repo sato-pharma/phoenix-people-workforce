@@ -71,7 +71,7 @@ function recordUnmappedIdentity(
 /**
  * Rolls up every currently-unmapped CRM agent/double-visitor identity (by crm_id) across the
  * FULL history of ireports360_visits into one row per identity — a punch-list for fixing
- * employees.crm_id/crm_username (see the Mostafa Mamdouh case: crm_id drifted to a new CRM
+ * employees.crm_id/crm_username (see the B-82 case: crm_id drifted to a new CRM
  * value and the display-name had a stray extra space), instead of scrolling through thousands
  * of individual unmapped visit rows one at a time. Not date-scoped on purpose — the goal is to
  * find every identity that still needs a roster fix, not just ones active in a chosen window.
@@ -249,7 +249,7 @@ export type StampCandidateRow = { id: string; label: string | null; visitDate: s
  *
  * The label filter alone is not enough, because iReports360 rewrites a handed-over account's WHOLE
  * history to the current holder's name. Slot 1399 (Tanta / A), production 2026-09-21: every row from
- * January to September read "Ahmed.Farag ( Tanta / A )", but it was held by three people in turn —
+ * January to September read "AI-0020 ( Tanta / A )", but it was held by three people in turn —
  * Jan 1..Jun 28 by a rep who left on Jun 28, Aug 2..6 by a rep who lasted four days, and from Sep 6
  * by the current holder. The save-time pre-hire guard refused mapping it to the current holder, but
  * mapping it to the FIRST holder passed that guard (nothing predated her hire) and would have stamped

@@ -6,7 +6,7 @@
  * its own `aria-label="Reset password"` and `aria-label="More actions"` button. So "click the Reset
  * password button" is not an instruction — it is 288 instructions, and the robot taking the first
  * one it finds would reset whichever mailbox happens to sit at the top of the list. On a leaver run
- * that resets a working employee out of their mail; after the grace period it is a DELETE.
+ * that resets a working employee out of their mail.
  *
  * The protection is not a cleverer selector. It is this: the robot types the exact address into the
  * search box first, which filters the table to that one row, and then every row action demands
@@ -394,7 +394,7 @@ export type ExistenceReading =
  * SUBSTRING match, so searching the full address `el.sayed@satopharma.com` returns the row for
  * `adel.sayed@satopharma.com` — a different employee, whose address literally contains the one
  * asked about ("ad" + "el.sayed@satopharma.com"). That is ONE row, so a count-based reader called it
- * EXISTS and the robot refused to create El Sayed Rady's mailbox for ever, blaming Phoenix's record
+ * EXISTS and the robot refused to create PD-0023's mailbox for ever, blaming Phoenix's record
  * while Phoenix was right. The same shape in reverse is worse: a real new hire whose address is a
  * substring of somebody else's would be silently skipped.
  *
@@ -458,7 +458,7 @@ export const MAILBOX_ROW_QUERY = "tr, [role=row]" as const;
  * Read one row per mailbox out of the DOM, taking each address from ITS OWN CELL.
  *
  * 🔴 NOT FROM THE ROW'S TEXT. The row renders the display name immediately before the address with
- * no separator, so `(row.textContent)` reads "Ahmed Mohamed Abd-Elnaimahmed.mohamed@satopharma.com"
+ * no separator, so `(row.textContent)` reads "AI-0026-Elnaimahmed.mohamed@satopharma.com"
  * and an email pattern over that string matches `Abd-Elnaimahmed.mohamed@satopharma.com` — an
  * address that belongs to nobody. Every row then fails to match the address asked about, and a
  * mailbox that plainly exists reads as absent. Measured on production 2026-10-03.

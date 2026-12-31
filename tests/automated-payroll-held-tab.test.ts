@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 
 import type { AssembledRow } from "../src/lib/automated-payroll/assemble.ts";
+import { buildFinanceSheetWorkbook } from "../src/lib/automated-payroll/exports/finance-sheet.ts";
 import { addHeldSheet } from "../src/lib/automated-payroll/exports/held-sheet.ts";
+import { buildPart1SheetWorkbook } from "../src/lib/automated-payroll/exports/sheet.ts";
 import type { HeldBalance, HeldSettlement } from "../src/lib/automated-payroll/held-settlements.ts";
 import type { MonthlySalaryRun } from "../src/lib/automated-payroll/types.ts";
 import type { SalaryValidationRow } from "../src/lib/payroll/salary-import.ts";
@@ -215,6 +217,35 @@ export async function runAutomatedPayrollHeldTabTests() {
   assert.ok(stampedNumbers.includes(13100 + 8300), "held at Part 1: the whole month is owed");
   assert.ok(!stampedNumbers.includes(13100), "held at Part 1: no Part 1 reads as already paid");
 
+  // And no sheet says otherwise in words (30 Dec 2026): the cover, the row's note and the finance cover
+  // all told the reader "part one was already paid" about nine people the Part 1 files had left out.
+  const paidPart1 = buildHeldRow({ hrId: "B-105", fullName: "Held After Part One", firstPart: 9000, secondPart: 6000 });
+  const wordsOf = async (buffer: unknown, tab: string) => {
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(buffer as ArrayBuffer);
+    const page = book.getWorksheet(tab);
+    assert.ok(page, `the workbook must contain ${tab}`);
+    const notes: string[] = [];
+    page.eachRow((row) => row.eachCell((cell) => void (cell.note && notes.push(JSON.stringify(cell.note)))));
+    return { cells: cellText(page), notes };
+  };
+  const part1Book = await buildPart1SheetWorkbook({ run: buildRun(), rows: [stamped, paidPart1] });
+  const coverCells = (await wordsOf(part1Book, "Cover")).cells;
+  const lineFor = (name: string) => coverCells.find((cell) => cell.includes(name)) ?? "";
+  assert.match(lineFor("Held At Part One"), /nothing has been paid and the WHOLE month is owed/, "cover: held at Part 1");
+  assert.doesNotMatch(lineFor("Held At Part One"), /already paid/, "cover: never says Part 1 was paid to someone it left out");
+  assert.match(lineFor("Held After Part One"), /SECOND part is what is owed; part one was already paid/, "cover: held after Part 1");
+  const rowNotes = (await wordsOf(part1Book, "Part 1")).notes;
+  assert.equal(rowNotes.filter((note) => note.includes("WHOLE month is owed")).length, 1, "row note: held at Part 1");
+  assert.equal(rowNotes.filter((note) => note.includes("pay part one twice")).length, 1, "row note: held after Part 1");
+  const financeCover = async (rows: AssembledRow[]) =>
+    (await wordsOf(await buildFinanceSheetWorkbook({ run: buildRun(), rows, scope: "part1" }), "Cover")).cells.join(" | ");
+  assert.doesNotMatch(await financeCover([stamped]), /SECOND part is owed/, "finance cover: everyone held at Part 1");
+  assert.match(await financeCover([stamped, paidPart1]), /1 of them were held at Part 1 too.*For the others/, "finance cover: a mix");
+  const tabNotes: string[] = [];
+  (await renderHeldSheet({ rows: [stamped] })).eachRow((row) => void (row.getCell(1).note && tabNotes.push(JSON.stringify(row.getCell(1).note))));
+  assert.ok(tabNotes.some((note) => note.includes("WHOLE month is owed")), "Held tab: the row's note agrees with its figures");
+
   // Totals. The reason this is a tab rather than prose is that the figures have to add up.
   assert.ok(joined.includes("TOTAL"), "the Held tab must total its money columns");
   assert.ok(
@@ -249,7 +280,7 @@ export async function runAutomatedPayrollHeldTabTests() {
       year: 2026,
       hrId: "B-157",
       compact: "b-157",
-      name: "Sameh Ahmed Ezzat",
+      name: "Sedhom Abdelnaser Elnezamy",
       reason: "Awaiting settlement",
       firstPartAlreadyPaid: 55500,
       secondPartWithheld: 12000,
@@ -268,7 +299,7 @@ export async function runAutomatedPayrollHeldTabTests() {
       year: 2026,
       hrId: "B-156",
       compact: "b-156",
-      name: "Sara Samir",
+      name: "Sawsan Samir",
       reason: "Paid by hand",
       firstPartAlreadyPaid: 19600,
       secondPartWithheld: 8000,
@@ -290,12 +321,12 @@ export async function runAutomatedPayrollHeldTabTests() {
     "the Held tab must carry a section for earlier months that were never recorded as transferred",
   );
   assert.ok(
-    priorText.includes("Sameh Ahmed Ezzat"),
+    priorText.includes("Sedhom Abdelnaser Elnezamy"),
     "an earlier month's UNSETTLED held person must be named on this month's sheet — this is what " +
       "stops the same amount being worked up and paid a second time",
   );
   assert.ok(
-    !priorText.includes("Sara Samir"),
+    !priorText.includes("Sawsan Samir"),
     "an earlier month's SETTLED person must NOT be listed as outstanding, or the list becomes noise",
   );
   assert.ok(priorText.includes("August 2026"), "the earlier month must be named, not just implied");

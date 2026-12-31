@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import type { NativeVacationDayRequestRow, NativeVacationDayView } from "@/lib/crm/native-visits/types";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * Working on an approved vacation day (CRM phase 6, rule 9). A rep asks; his manager and HR each
@@ -98,7 +99,7 @@ export function NativeVisitVacationDaysWorkspace() {
       if (!response.ok || !body?.view) throw new Error(body?.message ?? "Could not load vacation-day requests.");
       setView(body.view);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Could not load vacation-day requests.");
+      setLoadError(readFailureMessage(error, "Could not load vacation-day requests."));
     }
   }, []);
 
@@ -127,7 +128,7 @@ export function NativeVisitVacationDaysWorkspace() {
       setFormNote("Sent to your manager and HR. The day opens for visits once both approve.");
       await load();
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Could not send your request.");
+      setFormError(saveFailureMessage(error, "Could not send your request."));
     } finally {
       setFormBusy(false);
     }
@@ -140,7 +141,7 @@ export function NativeVisitVacationDaysWorkspace() {
       await post(payload, fallback);
       await load();
     } catch (error) {
-      setRowError((current) => ({ ...current, [row.id]: error instanceof Error ? error.message : fallback }));
+      setRowError((current) => ({ ...current, [row.id]: saveFailureMessage(error, fallback) }));
     } finally {
       setBusyId(null);
     }

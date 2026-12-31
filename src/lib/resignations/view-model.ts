@@ -54,7 +54,7 @@ export function selectOverdueResignations(
 // ── Formatting ───────────────────────────────────────────────────────────────
 
 export function formatResignationDate(value: string | null | undefined) {
-  return formatDateOnly(value, "en", { day: "2-digit", month: "short", year: "numeric" });
+  return formatDateOnly(value, "en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
 export function formatPayoutMonth(month: number | null | undefined, year: number | null | undefined) {

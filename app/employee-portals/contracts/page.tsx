@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { ContractRenewal } from "@/components/contracts/contract-renewal";
 import { TeamRenewalsList } from "@/components/contracts/manager-recommendation-body";
 import { listTeamRenewals } from "@/lib/contracts/manager-recommendation";
@@ -26,16 +27,16 @@ export const dynamic = "force-dynamic";
 
 function contractsPageError(error: unknown) {
   if (isEmployeeDirectoryTimeout(error)) {
-    return "Supabase request timed out. Check your connection and try again.";
+    return "This took too long to load. Refresh the page; if it stays like this, try again in a few minutes.";
   }
   if (isEmployeeDirectoryEnvMissing(error)) {
-    return "Supabase environment variables are missing.";
+    return "Phoenix could not reach its data. Try again in a few minutes; if it stays like this, tell the system administrator.";
   }
   if (isEmployeeDirectorySchemaMissing(error)) {
-    return "Supabase schema is not ready. Run supabase/phoenix-schema.sql in Supabase SQL editor.";
+    return "This page is not set up yet. Tell the system administrator.";
   }
   if (isContractRenewalSchemaMissing(error)) {
-    return "Contract renewal workflow schema is not ready. Run supabase/scripts/20260509_contract_renewal_workflow.sql in Supabase SQL editor.";
+    return "This page is not set up yet. Tell the system administrator.";
   }
   return contractRenewalErrorMessage(error) || employeeDirectoryErrorMessage(error);
 }
@@ -69,7 +70,9 @@ export default async function EmployeePortalContractsPage() {
         errorBoundaryTitle="Contract Renewal unavailable"
         title="My team's contract renewals"
       >
-        <TeamRenewalsList renewals={renewals} />
+        <ApprovalTabs chart="contracts" label="Renewals">
+          <TeamRenewalsList renewals={renewals} />
+        </ApprovalTabs>
       </EmployeePortalPageShell>
     );
   }

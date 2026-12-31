@@ -79,7 +79,7 @@ export function runOfferOutstationClauseTests() {
     // src/lib/outstation/ has ever excluded any other governorate — so any other name here is a
     // term no system enforces, printed on a letter somebody signs. That is precisely how
     // "excluding Sharkia Governorate" reached every role in every territory: it was true of one
-    // signed offer (Dr Samaa Shalaby, DSM Delta 3) and was never true of the software.
+    // signed offer (Dr Sanaa Shokeir, DSM Delta 3) and was never true of the software.
     assert.deepEqual(
       governoratesNamedIn(OFFER_OUTSTATION_CLAUSE_TEXT),
       [CAIRO_ALLOWANCE_EXCLUDED_GOVERNORATE],

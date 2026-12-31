@@ -113,8 +113,8 @@ function figureGuardTests() {
 
 function csvTests() {
   const fixture = [
-    ["2026-11-03", "Ibn Sina", "Cairo 1", "Nasr City", "B12", "C1", 'صيدلية "النور", فرع', "a\nb", "P1", "Prod", "Fam", "Distributor", "Yes", 10, 2, 1234.5],
-    ["", "", "", "", "", "", "=HYPERLINK(1)", "", "", "", "", "Direct", "No: confidential", 0, 0, Number.NaN],
+    ["2026-11-03", "Ibn Sina", "Ibn Sina", "Cairo 1", "Nasr City", "B12", "C1", 'صيدلية "النور", فرع', "a\nb", "P1", "Prod", "Fam", "Distributor", "Yes", 10, 2, 1234.5],
+    ["", "", "", "", "", "", "", "=HYPERLINK(1)", "", "", "", "", "Direct", "No: confidential", 0, 0, Number.NaN],
   ];
   const load = toLoadCsv(columns, fixture);
   assert.ok(load.startsWith(`${BROWSER_FILTER_ORDER_COLUMN},invoiceDate,`), "the load file is keyed by column KEY, with the order column first");
@@ -148,6 +148,13 @@ function rowsComeFromTheClosingEngineTests() {
   assert.equal(byKey.region, "Cairo 1", "the region is the matrix's (organogram) region, by name");
   assert.equal(byKey.area, "Nasr City", "geography is shown by name, never by code");
   assert.equal(byKey.inClosing, "Yes");
+  // The filter picks a company; the row still says which of its files it came in (owner, 24 Dec 2026).
+  const named = (over: Partial<NamedClosingDetailRow>) => {
+    const cell = projectClosingDetailRow({ ...row, ...over });
+    return [cell[columns.findIndex((column) => column.key === "distributor")], cell[columns.findIndex((column) => column.key === "distributorFile")]];
+  };
+  assert.deepEqual(named({ distributorCode: "IS-S", distributorName: "Ibn Sina (Sato file)" }), ["Ibn Sina", "Ibn Sina (Sato file)"]);
+  assert.deepEqual(named({ distributorCode: "QM", distributorName: "" }), ["", ""], "a name the source mask blanked never comes back as a code");
   const confidential = projectClosingDetailRow({ ...row, isConfidential: true, exclusions: ["confidential"] });
   assert.equal(confidential[columns.findIndex((column) => column.key === "inClosing")], "No: confidential");
 

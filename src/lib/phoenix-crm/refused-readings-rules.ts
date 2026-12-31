@@ -40,7 +40,7 @@ import { distanceMeters } from "@/lib/phoenix-crm/geo";
  * reached a row — the rep read the message, the capture ended on her screen, and the only trace
  * anywhere was the touch trail, and only if she pressed the message.
  *
- * What that cost, on 2026-10-13: Norhan Gamal could not validate on her iPhone on 10 and 12 October.
+ * What that cost, on 2026-10-13: AI-0025 could not validate on her iPhone on 10 and 12 October.
  * Her phone answered PERMISSION_DENIED within ~5 s of each press, this table held ZERO rows for her
  * seat, and finding her took a forensic dig through a trail that across 4-12 October carried 42
  * location and 30 camera refusal messages from four reps — every one of them invisible here.
@@ -87,6 +87,11 @@ import { distanceMeters } from "@/lib/phoenix-crm/geo";
  * the door. `lat`/`lon` hold the pin, `photo_lat`/`photo_lon` the photo's reading, and `distance_meters`
  * the gap between the two. Never `place_id`.
  */
+/**
+ * 🔴 `fake_location` (owner, 25 Dec 2026, fake-location-rules.ts) is a capture refused because no phone can
+ * measure the position it sent. The signs that said so are in `fake_signs`. 🔴 IT IS THE ONE REASON ONLY THE
+ * SUPER ADMIN READS: the board and Validation progress leave these rows out for the SFE Manager.
+ */
 export type RefusedReason =
   | "no_fix"
   | "rough"
@@ -98,8 +103,16 @@ export type RefusedReason =
   | "signboard_no_plate"
   | "far_from_place"
   | "impossible_travel"
-  | "readings_apart";
-export type RefusedSubject = "visit" | "place";
+  | "readings_apart"
+  | "fake_location";
+/** What was being saved. `day_start` is "I started working", refused for a fake location only (owner, 26 Dec 2026). */
+export type RefusedSubject = "visit" | "place" | "day_start";
+/** The two captures a blocked browser permission can end. */
+export type CaptureSubject = Exclude<RefusedSubject, "day_start">;
+
+export function parseRefusedSubject(value: unknown): RefusedSubject {
+  return value === "place" || value === "day_start" ? value : "visit";
+}
 /** Which permission the browser blocked. Only these two are capable of ending a capture. */
 export type BlockedPermission = "location" | "camera";
 
@@ -116,6 +129,7 @@ const REFUSED_REASONS: readonly RefusedReason[] = [
   "far_from_place",
   "impossible_travel",
   "readings_apart",
+  "fake_location",
 ];
 
 /**
@@ -149,7 +163,7 @@ export function parseBlockedPermission(value: unknown): BlockedPermission | null
 
 /** What the browser posts when a permission it needed was blocked. */
 export type BlockedPermissionReport = {
-  subjectKind: RefusedSubject;
+  subjectKind: CaptureSubject;
   permission: BlockedPermission;
   /** The territory's seat, when the screen names one in its path. Null is correct, never missing. */
   seatId: string | null;
@@ -168,7 +182,7 @@ export function parseBlockedPermissionReport(raw: unknown): BlockedPermissionRep
   const body = raw as Record<string, unknown>;
   const permission = parseBlockedPermission(body.permission);
   if (permission === null) return null;
-  const subjectKind: RefusedSubject | null =
+  const subjectKind: CaptureSubject | null =
     body.subjectKind === "place" ? "place" : body.subjectKind === "visit" ? "visit" : null;
   if (subjectKind === null) return null;
   const seat = typeof body.seatId === "string" ? body.seatId.trim() : "";
@@ -202,6 +216,8 @@ export type RefusedAttempt = {
    * capture's own two readings): the metres from the reading to the customer's validated photograph. Absent or null for every other reason, and never printed as 0 m when unknown.
    */
   distanceMeters?: number | null;
+  /** For `fake_location` only: why, one finished sentence per sign (server/fake-location-words.ts). */
+  fakeReasons?: readonly string[];
 };
 
 /** A capture of the same kind that LATER saved, which is how a refusal reads as resolved. */
@@ -224,11 +240,14 @@ export const OUTCOME_LABELS: Record<AttemptOutcome, string> = {
 const SUBJECT_LABELS: Record<RefusedSubject, string> = {
   place: "Validating a place",
   visit: "Saving a visit",
+  day_start: "Starting work",
 };
 
 export function refusedSubjectLabel(kind: RefusedSubject): string {
   return SUBJECT_LABELS[kind] ?? kind;
 }
+
+const FAKE_LOCATION_REFUSED: Record<RefusedSubject, string> = { place: "validation", visit: "visit", day_start: "start of work" };
 
 function metres(value: number | null): string {
   return value === null || !Number.isFinite(value) ? "not reported" : `${Math.round(value)} m`;
@@ -242,8 +261,13 @@ function metres(value: number | null): string {
  * send reads "not reported" and is never printed as 0 m, which is a rep standing exactly on the pin.
  */
 export function refusalSentence(
-  attempt: Pick<RefusedAttempt, "subjectKind" | "reason" | "accuracyMeters" | "photoAccuracyMeters" | "maxAccuracyMeters" | "blockedPermission" | "distanceMeters">,
+  attempt: Pick<RefusedAttempt, "subjectKind" | "reason" | "accuracyMeters" | "photoAccuracyMeters" | "maxAccuracyMeters" | "blockedPermission" | "distanceMeters" | "fakeReasons">,
 ): string {
+  if (attempt.reason === "fake_location") {
+    // The Super Admin's own words, never "too rough": the reading claimed to be perfect, and that is the trouble.
+    const reasons = (attempt.fakeReasons ?? []).join(" ");
+    return `The phone sent a fake location, so the ${FAKE_LOCATION_REFUSED[attempt.subjectKind]} was not saved.${reasons ? ` ${reasons}` : ""}`;
+  }
   if (attempt.reason === "impossible_travel") {
     // Never "too rough": the reading claimed to be sharp, and that is the trouble — an indoor Wi-Fi guess
     // claims 46 m while sitting kilometres off (owner, 10 Nov 2026, far-visit-safeguards.ts). The SFE
@@ -357,6 +381,8 @@ export type RepRefusals = {
   attempts: number;
   places: number;
   visits: number;
+  /** Presses of "I started working". */
+  starts: number;
   /** Distinct customers this rep was refused on and then saved, out of those he was refused on. */
   targets: number;
   gotThrough: number;
@@ -386,6 +412,7 @@ export function summariseByRep(attempts: readonly RefusedAttempt[], saves: reado
         attempts: 0,
         places: 0,
         visits: 0,
+        starts: 0,
         targets: 0,
         gotThrough: 0,
         untied: 0,
@@ -397,6 +424,7 @@ export function summariseByRep(attempts: readonly RefusedAttempt[], saves: reado
       };
     entry.attempts += 1;
     if (attempt.subjectKind === "place") entry.places += 1;
+    else if (attempt.subjectKind === "day_start") entry.starts += 1;
     else entry.visits += 1;
     if (attempt.reason === "no_fix") entry.noFix += 1;
     const widest = widestReading(attempt);

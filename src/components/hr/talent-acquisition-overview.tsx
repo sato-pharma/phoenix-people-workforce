@@ -3,7 +3,7 @@
 /**
  * The Talent Acquisition seat's landing page.
  *
- * WHOSE PAGE AND WHY IT IS NOT `HrCommandCenter`. Yomna Gamal, Talent Acquisition Specialist, first
+ * WHOSE PAGE AND WHY IT IS NOT `HrCommandCenter`. HR-011, Talent Acquisition Specialist, first
  * day Sunday 18 October 2026. The owner's instruction on 13 October 2026: *"donot touch photo or
  * identity banner and from scratch build her overview landing page … totally donot show employee
  * requests"*, then, with her handbook attached, *"here is her job description and kpis tailor based
@@ -72,7 +72,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import {
   adminHeroAccentBarClassName,
@@ -90,8 +90,6 @@ import { TaCvArrivals } from "@/components/hr/talent-acquisition/cv-arrivals";
 import { TaJoinersArriving } from "@/components/hr/talent-acquisition/joiners-arriving";
 import { TA_CAPS_CLASS, TaCaption } from "@/components/hr/talent-acquisition/panel";
 import { TaTodayInterviews } from "@/components/hr/talent-acquisition/today-interviews";
-import { PushOptInNudge } from "@/components/notifications/push-opt-in-nudge";
-import { TelegramHomeCard } from "@/components/notifications/telegram-home-card";
 import { PhoenixIdentityStrip } from "@/components/phoenix-signature-card/PhoenixIdentityStrip";
 import type { HrFunctionKey } from "@/lib/auth/hr-functions";
 import type { HrCommandTile } from "@/lib/hr/command-center";
@@ -249,7 +247,7 @@ export function MetricTile({ tile }: { tile: HrCommandTile }) {
       />
       {/* The label sits in a box two lines tall, so a one-line label and a wrapped one put their
           figures on the SAME line across the row. */}
-      <span className="flex min-h-[34px] items-center break-words text-[9px] font-black uppercase leading-tight tracking-[0.14em] text-slate-500 @min-[480px]:min-h-[23px]">
+      <span className="flex min-h-[34px] items-center break-words text-[10px] font-black uppercase leading-tight tracking-[0.1em] text-slate-500 @min-[480px]:min-h-[23px]">
         {tile.label}
       </span>
       <span className={`mt-3 break-words text-3xl font-black leading-none tabular-nums ${toneClass}`}>
@@ -337,7 +335,7 @@ function KpiCard({ icon, kpi }: { icon?: LucideIcon; kpi: TalentKpi }) {
               </span>
             ) : null}
             {/* The two halves, named. A ratio nobody can check is a ratio nobody should trust. */}
-            <span className="relative mt-1 break-words text-[9px] font-bold uppercase leading-snug tracking-[0.08em] text-slate-400">
+            <span className="relative mt-1 break-words text-[10px] font-bold uppercase leading-snug tracking-[0.08em] text-slate-400">
               <span className="tabular-nums text-white">{kpi.numerator.toLocaleString("en-US")}</span>{" "}
               {kpi.numeratorLabel} of{" "}
               <span className="tabular-nums text-white">{kpi.denominator.toLocaleString("en-US")}</span>{" "}
@@ -444,6 +442,7 @@ export function TalentAcquisitionOverview({
   data,
   hiringMap,
   identity,
+  notices,
 }: {
   data: TalentAcquisitionOverviewData;
   /**
@@ -457,6 +456,8 @@ export function TalentAcquisitionOverview({
    * chip can never disagree about whose account this is.
    */
   identity: TalentAcquisitionIdentity;
+  /** The home page's two notices, decided and drawn by the server with the page: `<HomeNoticeCards />`. */
+  notices: ReactNode;
 }) {
   const [showPendings, setShowPendings] = useState(false);
   useOverviewRefresh();
@@ -506,8 +507,7 @@ export function TalentAcquisitionOverview({
         title={identity.roleLabel}
       />
 
-      <PushOptInNudge />
-      <TelegramHomeCard />
+      {notices}
 
       {/* ── 2. THE COMMAND RAIL — every pending behind ONE button (his ruling, 2026-10-13: "the needs
           attentions button is fair enough make it show all pendings when clicked on and remove the

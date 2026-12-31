@@ -1,6 +1,6 @@
 "use client";
 
-// THE MR COMPETENCY SURVEY — Salma Labib's paper of the same name, the Training Needs Analysis
+// THE MR COMPETENCY SURVEY — OF-0006's paper of the same name, the Training Needs Analysis
 // (owner, 9 Dec 2026). The Medical Rep rates himself on the twenty-one competencies, his District
 // Manager rates him on his own, and neither reads the other's column until both are handed in: the
 // paper's "before looking at the self-rating", kept by the service, which sends a hidden column to
@@ -343,7 +343,7 @@ export function CompetencySurveyForm({ record, variant = "portal" }: { record: R
               <ol className="divide-y divide-slate-100">
                 {competencyHowTo.map((entry, index) => (
                   <li key={entry.who} className="flex gap-3 px-4 py-3 text-sm leading-6 text-slate-700">
-                    <span className="w-6 shrink-0 font-black tabular-nums text-slate-400">{index + 1}</span>
+                    <span className="w-6 shrink-0 font-black tabular-nums text-slate-500">{index + 1}</span>
                     <span className="min-w-0">
                       <span className="font-black text-slate-900">{entry.who}.</span> {entry.what}
                     </span>

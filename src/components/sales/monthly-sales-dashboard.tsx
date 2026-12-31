@@ -6,7 +6,9 @@
 // this component actually mounts.
 import dynamic from "next/dynamic";
 
+import { DashboardLoading } from "@/components/ui/dashboard-loading";
+
 export const MonthlySalesDashboard = dynamic(
   () => import("./monthly-sales-dashboard-impl").then((mod) => mod.MonthlySalesDashboard),
-  { ssr: false },
+  { loading: () => <DashboardLoading />, ssr: false },
 );

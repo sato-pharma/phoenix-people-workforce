@@ -57,6 +57,7 @@ import {
   buildDeckSlides,
   DECK_ADVANCE_MS,
   DECK_TABS,
+  decisionMovesOn,
   deckArrowStep,
   deckHeldSplit,
   deckTabNeedsCases,
@@ -167,11 +168,11 @@ export function PlaceReviewDeck({ input, onClose, rest, start }: { input: PlaceR
       if (!current) return;
       const slideKey = current.key;
       setOutcomes((previous) => new Map(previous).set(item, { item, outcome, slideKey }));
-      setLastDecision({ slideKey, at: Date.now() });
+      setLastDecision(decisionMovesOn(current, item, liveItemsOf(current, lookup)) ? { slideKey, at: Date.now() } : null);
       // A settled case is read again so its slide shows it answered; the place rows refresh with the page.
       if (current.kind === "case") loadDeckCases(session);
     },
-    [current, session],
+    [current, lookup, session],
   );
 
   // Slide on once the slide in front of him is answered — never on a slide he came Back to.

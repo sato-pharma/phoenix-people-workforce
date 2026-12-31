@@ -452,7 +452,7 @@ export function runBusinessReviewPackModelTests() {
   // ------------------------------------------------------------------ 15. a chart label is never cut
   // A bar label is anchored at the right of its column and runs LEFTWARD, so one too long does not wrap
   // or ellipsise — it runs off the viewBox and is silently clipped. That is how a real rep first printed
-  // as "hamed Raffat Mohamed Elsherbiny". The owner's rule is no truncation, ever.
+  // as "hamed B-158". The owner's rule is no truncation, ever.
   {
     const src = stripComments(readFileSync("src/lib/business-review/pack/pdf.ts", "utf8"));
     assert.match(src, /const GLYPH = 0\.62/, "pdf.ts: the glyph estimate must cover the WORST advance (0.598 measured), not the average.");
@@ -460,12 +460,12 @@ export function runBusinessReviewPackModelTests() {
     assert.match(src, /labelFs/, "and below the cap the type shrinks rather than the name being cut");
 
     const people = [
-      person("Mahmoud Mohamed Ahmed Ibrahim AlSlamony Extended", "CA1", 90),
+      person("Mahmoud Mohamed Ahmed Ibrahim AlShamony Extended", "CA1", 90),
       person("Short Name", "CA1", 10),
     ];
     const html = packDocumentHtml(buildSalesReviewPack(input({ people, selection: ["rep-rows"] })));
     assert.ok(
-      html.includes("Mahmoud Mohamed Ahmed Ibrahim AlSlamony Extended"),
+      html.includes("Mahmoud Mohamed Ahmed Ibrahim AlShamony Extended"),
       "the whole name is in the file — never an ellipsis, never a cut",
     );
     const chartSvg = html.match(/<div class="chart">\s*<svg viewBox="0 0 ([\d.]+) [\d.]+"[\s\S]*?<\/svg>/);
@@ -478,7 +478,7 @@ export function runBusinessReviewPackModelTests() {
     assert.ok(labelEnd <= width * 0.47, `the label column stays inside the chart: ${labelEnd} of ${width}`);
     // 0.6 em is the real worst-case advance measured in Chromium for these names. The column must be
     // wide enough for the longest one AT THE SIZE IT IS DRAWN — by widening, or by shrinking the type.
-    const longest = "Mahmoud Mohamed Ahmed Ibrahim AlSlamony Extended".length;
+    const longest = "Mahmoud Mohamed Ahmed Ibrahim AlShamony Extended".length;
     assert.ok(
       longest * labelFs * 0.6 <= labelEnd + 1,
       `the longest name needs ${(longest * labelFs * 0.6).toFixed(0)} units at ${labelFs}pt but the column is ${labelEnd} — it would be clipped`,
@@ -509,7 +509,7 @@ export function runBusinessReviewPackModelTests() {
         area: `Cairo East ${i}`,
         areaCode: `CA${i}`,
         customersTotal: 12,
-        dm: "Weaam Mahmoud Mohamed Mahmoud",
+        dm: "Wagdy Mahmoud Mohamed Mahmoud",
         lineLabel: "Anti-Infective",
       }) as unknown as PackInput["areas"][number],
     );

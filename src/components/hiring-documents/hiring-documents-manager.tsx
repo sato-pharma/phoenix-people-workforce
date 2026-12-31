@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { HiringDocumentCapture } from "@/components/hiring-documents/hiring-document-capture";
 import { HiringJoinersPanel } from "@/components/hiring-documents/hiring-joiners-panel";
 import { HiringLeaversPanel, useHiringLeavers } from "@/components/hiring-documents/hiring-leavers-panel";
+import { HiringScanInbox } from "@/components/hiring-documents/hiring-scan-inbox";
 import { FieldLabel } from "@/components/ui/form-kit";
 import { Input } from "@/components/ui/input";
 import { PortalDesktopTable } from "@/components/employee-portal/portal-primitives";
@@ -55,7 +56,12 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
+import { askConfirm } from "@/components/ui/ask";
+import { WrappingInput } from "@/components/ui/wrapping-input";
+import { utcDate } from "@/lib/format/cairo-datetime";
 
 
 type Props = {
@@ -109,11 +115,7 @@ function formatDate(value: string | null | undefined) {
   if (!value) return "-";
   const date = new Date(`${value}T00:00:00`);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(date);
+  return utcDate(value);
 }
 
 function uniqueOptions(values: Array<string | null | undefined>) {
@@ -139,6 +141,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
   const [activeTab, setActiveTab] = React.useState<ActiveTab>("joiners");
   const leavers = useHiringLeavers();
   const [arrivingCount, setArrivingCount] = React.useState<number | null>(null);
+  const [scansAsking, setScansAsking] = React.useState(0);
   // Whose papers are open beneath their row: one person at a time.
   const [openHrId, setOpenHrId] = React.useState<string | null>(null);
   const [data, setData] = React.useState<HiringDocumentsDashboardData | null>(initialData);
@@ -333,7 +336,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       const response = await fetch("/api/hiring-documents", { cache: "no-store" });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Hiring documents failed to load.");
+        setError(replyMessage(payload, "Hiring documents failed to load."));
         return;
       }
       setData(payload);
@@ -366,7 +369,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       );
       setNotice(`Exported ${filteredEmployees.length} employees across ${documents.length} documents.`);
     } catch (downloadError) {
-      setError(downloadError instanceof Error ? downloadError.message : "Unable to export hiring documents.");
+      setError(readFailureMessage(downloadError, "Unable to export hiring documents."));
     } finally {
       setIsExporting(false);
     }
@@ -380,7 +383,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
     setError(null);
   }
 
-  // The press can come from far down a long list, so the tab it opens starts off the screen. Follow it.
+  // The press can come from far down a long list, so the form it opens starts off the screen. Follow it.
   React.useEffect(() => {
     if (captureTarget) captureSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [captureTarget]);
@@ -413,7 +416,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to update document status.");
+        setError(replyMessage(payload, "Unable to update document status."));
         return;
       }
       setData(payload);
@@ -443,7 +446,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to save notes.");
+        setError(replyMessage(payload, "Unable to save notes."));
         return;
       }
       setData(payload);
@@ -478,7 +481,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to add hiring document.");
+        setError(replyMessage(payload, "Unable to add hiring document."));
         return;
       }
       setData(payload);
@@ -494,7 +497,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
 
   async function deleteDocument(document: HiringDocumentDefinition) {
     if (!canManage) return;
-    const confirmed = window.confirm(`Remove "${document.name}" from the hiring documents table?`);
+    const confirmed = await askConfirm(`Remove "${document.name}" from the hiring documents table?`, { title: "Remove document", confirmLabel: "Remove", tone: "danger" });
     if (!confirmed) return;
 
     setBusyKey(`document:${document.id}:delete`);
@@ -506,7 +509,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
       });
       const payload = await response.json();
       if (!response.ok) {
-        setError(payload.message ?? payload.error ?? "Unable to delete hiring document.");
+        setError(replyMessage(payload, "Unable to delete hiring document."));
         return;
       }
       setData(payload);
@@ -553,7 +556,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
     { id: "joiners", label: arrivingCount === null ? "Joiners arriving" : `Joiners arriving · ${arrivingCount}` },
     { id: "leavers", label: leavers.data ? `Leavers · ${leavers.data.leavers.length}` : "Leavers" },
     { id: "documents", label: `All employees · ${employees.length}` },
-    { id: "capture", label: "Scan & Upload" },
+    { id: "capture", label: scansAsking > 0 ? `Scan & Upload · ${scansAsking} to answer` : "Scan & Upload" },
     ...(canEditChecklist ? [{ id: "control" as const, label: "Checklist" }] : []),
   ];
 
@@ -569,7 +572,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
           if (currentValue !== (employee.notes ?? "")) void saveEmployeeNotes(employee.hrId, currentValue);
         }}
         onChange={(event) => setDraftNotes((current) => ({ ...current, [employee.hrId]: event.target.value }))}
-        placeholder="HR notes..."
+        placeholder="HR notes"
         value={draftNotes[employee.hrId] ?? employee.notes ?? ""}
       />
     </div>
@@ -737,7 +740,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
         </dl>
       ) : null}
 
-      <div className="scroll-mt-4" ref={captureSectionRef}>
+      <div>
         <div aria-label="Hiring documents sections" className="grid grid-cols-2 border-b border-phx-line sm:flex sm:flex-wrap" role="tablist">
           {tabs.map((tab) => (
             <button
@@ -782,25 +785,41 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
             />
           </div>
 
+          {/* Mounted on every tab as well: the pile goes on being read, and its questions wait, while HR works elsewhere. */}
+          {canManage ? (
+            <div className={activeTab === "capture" ? "mb-4" : "hidden"}>
+              <HiringScanInbox
+                documents={documents}
+                employees={employees}
+                leavers={leavers.data?.leavers ?? []}
+                onAsking={setScansAsking}
+                onChanged={refreshDashboard}
+                onOpenPaper={openCapture}
+              />
+            </div>
+          ) : null}
+
           {activeTab === "capture" ? (
-            <AdminTableShell
-              description="Photograph a document and Phoenix turns the pages into one clean PDF, or upload a file the office scanner already produced. Attaching a document ticks it on the checklist."
-              title="Scan & Upload"
-            >
-              <div className="p-4">
-                <HiringDocumentCapture
-                  canManage={canManage}
-                  canRemoveFiles={canRemoveFiles}
-                  documents={documents}
-                  employees={employees}
-                  initialDocumentId={captureTarget?.documentId ?? null}
-                  initialEmployeeHrId={captureTarget?.employeeHrId ?? null}
-                  key={`${captureTarget?.employeeHrId ?? ""}:${captureTarget?.documentId ?? ""}`}
-                  leavers={leavers.data?.leavers ?? []}
-                  onChanged={refreshDashboard}
-                />
-              </div>
-            </AdminTableShell>
+            <div className="scroll-mt-4" ref={captureSectionRef}>
+              <AdminTableShell
+                description="Photograph a document and Phoenix turns the pages into one clean PDF, or upload a file for the person and paper you choose. Attaching a document ticks it on the checklist."
+                title="One person, one paper"
+              >
+                <div className="p-4">
+                  <HiringDocumentCapture
+                    canManage={canManage}
+                    canRemoveFiles={canRemoveFiles}
+                    documents={documents}
+                    employees={employees}
+                    initialDocumentId={captureTarget?.documentId ?? null}
+                    initialEmployeeHrId={captureTarget?.employeeHrId ?? null}
+                    key={`${captureTarget?.employeeHrId ?? ""}:${captureTarget?.documentId ?? ""}`}
+                    leavers={leavers.data?.leavers ?? []}
+                    onChanged={refreshDashboard}
+                  />
+                </div>
+              </AdminTableShell>
+            </div>
           ) : null}
 
           {activeTab === "documents" ? (
@@ -1030,7 +1049,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
               <div className="grid gap-3 p-4 lg:grid-cols-[1fr_1fr_auto]">
                 <div>
                   <FieldLabel htmlFor="hiring-documents-new-name">Document Name</FieldLabel>
-                  <Input
+                  <WrappingInput
                     disabled={!canManage}
                     id="hiring-documents-new-name"
                     onChange={(event) => setNewDocumentName(event.target.value)}
@@ -1040,7 +1059,7 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
                 </div>
                 <div>
                   <FieldLabel htmlFor="hiring-documents-new-description">Description</FieldLabel>
-                  <Input
+                  <WrappingInput
                     disabled={!canManage}
                     id="hiring-documents-new-description"
                     onChange={(event) => setNewDocumentDescription(event.target.value)}

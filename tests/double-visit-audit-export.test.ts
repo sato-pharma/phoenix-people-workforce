@@ -92,8 +92,8 @@ export async function runDoubleVisitAuditExportTests() {
         distinctMrs: 2,
         daysWithGps: 1,
         reps: [
-          { name: "Ahmed Nabil", hrId: "B-200", status: "", totalDvs: 2, days: 2, weekly: [1, 1, 0, 0, 0] },
-          { name: "Aml Mohamed", hrId: "B-15", status: "resigned", totalDvs: 1, days: 1, weekly: [0, 1, 0, 0, 0] },
+          { name: "Abdelnaser Nosiba", hrId: "B-200", status: "", totalDvs: 2, days: 2, weekly: [1, 1, 0, 0, 0] },
+          { name: "Aly Merna", hrId: "B-15", status: "resigned", totalDvs: 1, days: 1, weekly: [0, 1, 0, 0, 0] },
         ],
         perDay: [
           {
@@ -128,7 +128,7 @@ export async function runDoubleVisitAuditExportTests() {
             date: "2026-09-02",
             weekday: "Wed",
             weekLabel: "Sep 1–7",
-            repName: "Ahmed Nabil",
+            repName: "Abdelnaser Nosiba",
             repStatus: "",
             customer: "Dr. Sample Clinic",
             speciality: "GP",

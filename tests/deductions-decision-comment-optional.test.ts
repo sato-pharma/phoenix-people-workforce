@@ -84,7 +84,7 @@ export function runDeductionsDecisionCommentOptionalTests() {
   );
   assert.ok(
     /placeholder="Comment \(optional\)"/.test(workspace) &&
-      /placeholder="Comment \(optional, applied to all selected\)"/.test(workspace),
+      /placeholder="Comment \(optional, all selected\)"/.test(workspace),
     `${WORKSPACE}: the decision comment box no longer says it is optional.`,
   );
 }

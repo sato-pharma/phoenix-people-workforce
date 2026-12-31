@@ -34,35 +34,32 @@ type DvRow = { case_id: string | null; evaluator_role: ProbationEvaluatorRole | 
  * Scoped through `probation_cases` rather than `probation_dv_days.employee_hr_id` on purpose: a
  * rehired employee's DV-Days from an earlier, closed case must not count toward the current one.
  *
- * Loads all active cases with no `.in()` filter — the set is bounded by construction (a case is
- * active only inside its 90-day window) and a PostgREST `.in()` carrying hundreds of ids returns
- * zero rows with no error, which here would read as "nobody has done a double visit".
+ * Neither read carries an `.in()` list — the set is bounded by construction (a case is active only
+ * inside its 90-day window) and a PostgREST `.in()` carrying hundreds of ids returns zero rows with
+ * no error, which here would read as "nobody has done a double visit".
  *
  * Throws on a database error; callers that render a widget should treat a failure as "unknown"
  * rather than as "not done".
  */
 export async function getActiveProbationDvProgressByEmployee(): Promise<Map<string, DvProgress>> {
   const supabase = getSupabaseAdmin();
-  const config = await getProbationConfig();
-
-  const { data: caseData, error: caseError } = await supabase
-    .from("probation_cases")
-    .select("id, employee_hr_id")
-    .eq("status", "active");
+  // The three leave together (26 Dec 2026, "speed up manager cards"): the days are cut to the active cases by the
+  // database, through their own foreign key, instead of waiting for the list of cases to come back first.
+  const [config, { data: caseData, error: caseError }, { data: dvData, error: dvError }] = await Promise.all([
+    getProbationConfig(),
+    supabase.from("probation_cases").select("id, employee_hr_id").eq("status", "active"),
+    supabase
+      .from("probation_dv_days")
+      .select("case_id, evaluator_role, dv_status, active_case:probation_cases!inner(status)")
+      .eq("active_case.status", "active"),
+  ]);
   if (caseError) throw new Error(caseError.message);
+  if (dvError) throw new Error(dvError.message);
 
   const cases = (caseData ?? []) as CaseRow[];
   const byEmployee = new Map<string, DvProgress>();
-  if (cases.length === 0) return byEmployee;
-
-  const { data: dvData, error: dvError } = await supabase
-    .from("probation_dv_days")
-    .select("case_id, evaluator_role, dv_status")
-    .in("case_id", cases.map((row) => row.id));
-  if (dvError) throw new Error(dvError.message);
-
   const daysByCase = new Map<string, DvDayLite[]>();
-  for (const row of (dvData ?? []) as DvRow[]) {
+  for (const row of (dvData ?? []) as unknown as DvRow[]) {
     if (!row.case_id) continue;
     const list = daysByCase.get(row.case_id);
     const day: DvDayLite = { evaluatorRole: row.evaluator_role, dvStatus: row.dv_status };

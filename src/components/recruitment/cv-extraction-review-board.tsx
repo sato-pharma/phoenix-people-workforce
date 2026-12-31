@@ -165,7 +165,7 @@ function Chip({ chip, isEditing, onEdit, onCommitEdit }: {
       {/* break-words, never truncate: the universal schema carries a professional summary and
           per-role responsibilities, and a reviewer cannot check a value they can only see half of. */}
       <span className="min-w-0 flex-1 break-words" dir="auto">
-        {chip.value || <span className="text-slate-400">(empty)</span>}
+        {chip.value || <span className="text-slate-500">(empty)</span>}
       </span>
       {chip.confidence === "low" ? (
         <span className="shrink-0 border border-amber-300 bg-amber-50 px-1 py-0.5 text-phx-2xs font-bold uppercase tracking-[0.06em] text-amber-800">
@@ -211,7 +211,7 @@ function BlockCard({
         {entries.length === 1 ? "entry" : "entries"}
       </p>
       {entries.length === 0 ? (
-        <p className="border border-dashed border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-400">
+        <p className="border border-dashed border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-500">
           The CV listed none.
         </p>
       ) : (
@@ -228,7 +228,7 @@ function BlockCard({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     {lines.length === 0 ? (
-                      <p className="text-xs text-slate-400">(empty entry)</p>
+                      <p className="text-xs text-slate-500">(empty entry)</p>
                     ) : (
                       lines.map(({ subField, text }) => (
                         <p className="break-words text-xs leading-5 text-slate-700" dir="auto" key={subField.key}>
@@ -517,7 +517,7 @@ export function CvExtractionReviewBoard({
                     <div key={field.key}>
                       <p className={fieldLabelClassName}>{field.label}</p>
                       <div
-                        className={`flex min-h-[42px] items-center border border-dashed border-slate-200 bg-slate-50 px-2 text-xs italic text-slate-400 ${adminRecessedDepthClassName}`}
+                        className={`flex min-h-[42px] items-center border border-dashed border-slate-200 bg-slate-50 px-2 text-xs italic text-slate-500 ${adminRecessedDepthClassName}`}
                       >
                         Irrelevant
                       </div>
@@ -544,7 +544,7 @@ export function CvExtractionReviewBoard({
                           onEdit={setEditingChip}
                         />
                       ) : (
-                        <span className="block px-1 py-1 text-xs italic text-slate-400">Drop a field here</span>
+                        <span className="block px-1 py-1 text-xs italic text-slate-500">Drop a field here</span>
                       )}
                     </DroppableArea>
                   </div>
@@ -606,7 +606,7 @@ export function CvExtractionReviewBoard({
         {activeChip ? (
           <div className="flex items-center gap-1.5 border border-orange-400 bg-white px-2 py-1 text-sm text-slate-900 shadow-[0_12px_28px_rgba(15,23,42,0.18)]">
             <GripVertical aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-orange-400" />
-            {chipValues[activeChip] || <span className="text-slate-400">(empty)</span>}
+            {chipValues[activeChip] || <span className="text-slate-500">(empty)</span>}
           </div>
         ) : null}
       </DragOverlay>

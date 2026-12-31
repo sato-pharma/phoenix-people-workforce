@@ -51,6 +51,7 @@ import type {
   ProposedAction,
 } from "./types.ts";
 import { isUuid } from "@/lib/http/uuid";
+import { plural } from "@/lib/format/plural";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -726,7 +727,7 @@ export async function materializeRun(
   }
   if (draft.openBlockCount > 0) {
     throw new CopilotError(
-      `${draft.openBlockCount} employee(s) still have blocking questions. Answer them before generating the sheet.`,
+      `${draft.openBlockCount} ${plural(draft.openBlockCount, "employee")} still have blocking questions. Answer them before generating the sheet.`,
       409,
     );
   }

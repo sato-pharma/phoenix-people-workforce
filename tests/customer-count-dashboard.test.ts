@@ -83,7 +83,7 @@ const cns = {
 };
 
 const reps: Record<string, string> = {
-  "pedia::D16": "Ebtissam Alaa",
+  "pedia::D16": "Ezz Abohussien",
   "pedia::D17": "Mona Salah",
   "cns::D16": "Karim Adel",
 };
@@ -160,7 +160,7 @@ export async function runCustomerCountDashboardTests() {
   assert.deepEqual(iv?.perMonth, [4, 3, 2], "Ivyronc buyers by month");
   assert.equal(iv?.parent, "Pedia", "a product names its line");
   const byRep = breakdown(data, all, "rep");
-  assert.deepEqual(byRep.find((entry) => entry.label === "Ebtissam Alaa")?.perMonth, [2, 3, 2], "the rep on D16's Pedia seat");
+  assert.deepEqual(byRep.find((entry) => entry.label === "Ezz Abohussien")?.perMonth, [2, 3, 2], "the rep on D16's Pedia seat");
   assert.deepEqual(byRep.find((entry) => entry.label === "Karim Adel")?.perMonth, [0, 0, 1], "the rep on D16's CNS seat");
   assert.ok(byRep.some((entry) => entry.label === NO_REP_LABEL), "an area with nobody on the seat says so, never blank");
 

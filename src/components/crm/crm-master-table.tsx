@@ -24,7 +24,10 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { downloadRefusalMessage } from "@/lib/http/download-refusal";
 import { cn } from "@/lib/utils";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 // renderCell / formatVendorLocal / formatVendorTimeOnly / recognitionLabel — and the export-only
 // renderExportCell — now live in the shared, server-safe @/lib/crm/master-cell-format, so the
@@ -852,11 +855,11 @@ export function CrmMasterTable({
   const activeChips: Array<{ id: string; label: string; keys: string[] }> = [];
   if (data.search) activeChips.push({ id: "search", label: `Search: "${data.search}"`, keys: ["search"] });
   if (data.dateFrom || data.dateTo)
-    activeChips.push({ id: "date", label: `Date: ${data.dateFrom ?? "…"} → ${data.dateTo ?? "…"}`, keys: ["dateFrom", "dateTo"] });
+    activeChips.push({ id: "date", label: `Date: ${data.dateFrom ? cairoDate(data.dateFrom) : "…"} → ${data.dateTo ? cairoDate(data.dateTo) : "…"}`, keys: ["dateFrom", "dateTo"] });
   if (data.agentHrId) activeChips.push({ id: "agentHrId", label: `Agent HR ID: ${data.agentHrId}`, keys: ["agentHrId"] });
   if (data.line) activeChips.push({ id: "line", label: `Line: ${data.line}`, keys: ["line"] });
   if (data.hireFrom || data.hireTo)
-    activeChips.push({ id: "hire", label: `Hired: ${data.hireFrom ?? "…"} → ${data.hireTo ?? "…"}`, keys: ["hireFrom", "hireTo"] });
+    activeChips.push({ id: "hire", label: `Hired: ${data.hireFrom ? cairoDate(data.hireFrom) : "…"} → ${data.hireTo ? cairoDate(data.hireTo) : "…"}`, keys: ["hireFrom", "hireTo"] });
   if (data.ampm !== "all") activeChips.push({ id: "ampm", label: `AM/PM: ${data.ampm}`, keys: ["ampm"] });
   if (data.visitType) activeChips.push({ id: "visitType", label: `Visit Type: ${data.visitType}`, keys: ["visitType"] });
   if (data.mappingStatus !== "all")
@@ -897,14 +900,7 @@ export function CrmMasterTable({
       if (!response.ok) {
         // The stream only starts after the server has passed auth + started the query, so a non-ok
         // response is always a JSON error body here — surface its message, not a bare status.
-        let message = `Export failed (${response.status})`;
-        try {
-          const body = (await response.json()) as { error?: string };
-          if (body?.error) message = body.error;
-        } catch {
-          // non-JSON body — keep the status-based message
-        }
-        throw new Error(message);
+        throw new Error(await downloadRefusalMessage(response, `Export failed (${response.status})`));
       }
       const blob = await response.blob();
       const disposition = response.headers.get("Content-Disposition") ?? "";
@@ -919,7 +915,7 @@ export function CrmMasterTable({
       URL.revokeObjectURL(url);
     } catch (error) {
       console.error("CRM master export failed:", error);
-      setExportError(error instanceof Error ? error.message : "Export failed. Try again.");
+      setExportError(readFailureMessage(error, "Export failed. Try again."));
     } finally {
       setExportBusy(false);
     }
@@ -931,7 +927,8 @@ export function CrmMasterTable({
           separate "Agent HR ID" box is folded into Search, which now matches agent AND double HR IDs
           server-side, so a single field covers every identity lookup. */}
       <div className="space-y-3 border border-slate-200 bg-white p-4">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+        {/* Dense at three across: the short field after Search fills the place left beside the two dates. */}
+        <div className="grid grid-cols-2 gap-3 md:grid-flow-dense md:grid-cols-3 lg:grid-flow-row lg:grid-cols-4 xl:grid-cols-6">
           <label className={FILTER_FIELD}>
             From
             <input className={FILTER_INPUT} onChange={(event) => setFromText(event.target.value)} type="date" value={fromText} />
@@ -942,10 +939,10 @@ export function CrmMasterTable({
           </label>
           <label className={`${FILTER_FIELD} col-span-2`}>
             Search
-            <div className="flex items-center gap-2 border border-slate-200 px-2 py-1.5 focus-within:border-orange-400">
-              <Search aria-hidden="true" className="h-4 w-4 text-slate-400" />
+            <div className="relative">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
-                className={cn(phxFieldClassName, "w-full")}
+                className={cn(phxFieldClassName, "pl-9")}
                 onChange={(event) => setSearchText(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") applyFilters();
@@ -958,10 +955,10 @@ export function CrmMasterTable({
                         : "Doctor, address or HR ID"
                       : selfScope
                         ? "Doctor, partner or comment"
-                        : "Rep, partner, doctor or comment"
+                        : "Rep, partner or doctor"
                     : isCheckins
-                      ? "Agent HR ID, contact, address…"
-                      : "Agent, double, contact, customer, comment, HR ID…"
+                      ? "Agent, contact or address"
+                      : "Agent, contact or HR ID"
                 }
                 type="search"
                 value={searchText}
@@ -1087,7 +1084,7 @@ export function CrmMasterTable({
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
           <div className="flex flex-wrap items-center gap-2">
             {activeChips.length === 0 ? (
-              <span className="text-xs text-slate-400">No filters applied</span>
+              <span className="text-xs text-slate-500">No filters applied</span>
             ) : (
               activeChips.map((chip) => (
                 <button
@@ -1132,7 +1129,7 @@ export function CrmMasterTable({
               className="inline-flex items-center gap-1 font-semibold text-amber-600"
               title="This tab is computed in memory and hit its 60,000 source-row cap; some rows may be missing. Narrow the date range for a complete view."
             >
-              ⚠ capped at 60,000 source rows — some may be missing
+              Stopped at 60,000 rows: some may be missing
             </span>
           ) : null}
           {isPending ? (
@@ -1148,7 +1145,7 @@ export function CrmMasterTable({
         </p>
         {/* The portal row WRAPS: Export, Rows and Prev · Page · Next need about 380px, and a 360–390px
             phone gives them 336–366px, so without a wrap the shell's overflow clip cut Next off. */}
-        <div className={portal ? "flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end" : "flex items-center gap-3"}>
+        <div className={portal ? "flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end" : "flex flex-wrap items-center gap-3"}>
           <button
             className="inline-flex h-8 items-center gap-2 border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition enabled:hover:border-orange-300 enabled:hover:text-orange-700 disabled:cursor-not-allowed disabled:opacity-40"
             disabled={exportBusy || data.totalCount === 0}
@@ -1162,7 +1159,7 @@ export function CrmMasterTable({
           <label className="flex items-center gap-1.5 text-slate-500">
             Rows
             <select
-              className={phxSelectClassName}
+              className={cn(phxSelectClassName, "w-24")}
               onChange={(event) => navigate({ page: null, pageSize: event.target.value })}
               value={data.pageSize}
             >
@@ -1175,19 +1172,19 @@ export function CrmMasterTable({
           </label>
           <div className="flex items-center gap-2">
             <button
-              className="inline-flex items-center gap-1 border border-slate-200 px-2 py-1 font-semibold text-slate-600 transition enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-9 items-center gap-1 border border-slate-200 px-3 py-1 font-semibold text-slate-600 transition enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               disabled={data.page <= 1}
               onClick={() => navigate({ page: String(data.page - 1) })}
               type="button"
             >
               <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-              Prev
+              Previous
             </button>
             <span className="tabular-nums text-slate-500">
               Page {data.page.toLocaleString("en-US")} / {totalPages.toLocaleString("en-US")}
             </span>
             <button
-              className="inline-flex items-center gap-1 border border-slate-200 px-2 py-1 font-semibold text-slate-600 transition enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-9 items-center gap-1 border border-slate-200 px-3 py-1 font-semibold text-slate-600 transition enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               disabled={data.page >= totalPages}
               onClick={() => navigate({ page: String(data.page + 1) })}
               type="button"
@@ -1210,7 +1207,7 @@ export function CrmMasterTable({
       <div className={isPending ? "pointer-events-none opacity-50 transition-opacity" : "transition-opacity"}>
       {!data.schemaReady ? (
         <div className="border border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500">
-          The iReports360 mirror is not set up yet — no CRM data to show.
+          There are no visits to show yet.
         </div>
       ) : data.rows.length === 0 ? (
         <div className="border border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-500">

@@ -41,6 +41,8 @@ import {
   phxLabelTextClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { plural } from "@/lib/format/plural";
+import { utcDate } from "@/lib/format/cairo-datetime";
 
 /* ═══════════════════════════════════════════════════════════════════ */
 /* ─── Constants ────────────────────────────────────────────────────── */
@@ -110,12 +112,7 @@ function computeDatePreset(preset: DatePreset): { from: string; to: string } {
 // here is CORRECT and must stay: it is what stops the calendar day being shifted by a zone offset. Not
 // an instant — do not "fix" this one to Cairo.
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    timeZone: "UTC",
-    year: "numeric",
-  }).format(new Date(`${value}T00:00:00Z`));
+  return utcDate(value);
 }
 
 function toOptionList(values: string[]): MultiSelectFilterOption[] {
@@ -178,7 +175,7 @@ function CountBadge({ tone, value }: { tone: "accent" | "danger" | "neutral" | "
 function NoSignalNote({ row }: { row: CompanyActivityEmployeeSummary }) {
   if (row.hasAttendanceChannel && row.hasCrmChannel) return null;
   const missing = [!row.hasAttendanceChannel && "no device", !row.hasCrmChannel && "no Phoenix CRM seat"].filter(Boolean).join(", ");
-  return <p className="mt-0.5 text-phx-2xs font-bold text-amber-600">⚠ {missing}</p>;
+  return <p className="mt-0.5 text-phx-2xs font-bold text-amber-700">Cannot be seen: {missing}</p>;
 }
 
 /** The person's interviews in range, under their working days — shown only when there are any, so the
@@ -208,7 +205,7 @@ function MetricCard({
   value: number | string;
 }) {
   const toneMap = {
-    blue: { bg: "bg-sky-50", border: "border-sky-100", label: "text-sky-600", value: "text-sky-900" },
+    blue: { bg: "bg-sky-50", border: "border-sky-100", label: "text-sky-700", value: "text-sky-900" },
     emerald: { bg: "bg-emerald-50", border: "border-emerald-100", label: "text-emerald-600", value: "text-emerald-900" },
     orange: { bg: "bg-orange-50", border: "border-orange-100", label: "text-orange-600", value: "text-orange-900" },
     rose: { bg: "bg-rose-50", border: "border-rose-100", label: "text-rose-600", value: "text-rose-900" },
@@ -243,10 +240,10 @@ function SortableHeader({
 }) {
   return (
     <th
-      className="cursor-pointer select-none border-b border-r border-slate-100 px-3 py-2.5 transition hover:bg-slate-100"
+      className="cursor-pointer select-none border-b border-r border-slate-100 px-2 py-2.5 transition hover:bg-slate-100"
       onClick={() => onSort(sortKey)}
     >
-      <span className="inline-flex flex-wrap items-center gap-1">
+      <span className="inline-flex flex-wrap items-center justify-center gap-1">
         {children}
         {active ? (
           direction === "asc" ? (
@@ -286,32 +283,32 @@ function EmployeeSummaryCard({ href, row }: { href: string; row: CompanyActivity
         <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
       </div>
 
-      <div className="mt-2.5 grid grid-cols-4 gap-2">
+      <div className="mt-2.5 phx-tiles-4 [--tile-min:5rem] gap-2">
         <div>
-          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Working days</p>
+          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">Working days</p>
           <p className="mt-0.5 text-phx-sm font-extrabold text-slate-900">{row.workingDays}</p>
           <InterviewNote row={row} />
         </div>
         <div>
-          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Office</p>
+          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">Office</p>
           <p className="mt-0.5 text-phx-sm font-extrabold text-slate-900">{row.officePresentDays}</p>
         </div>
         <div>
-          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Visits</p>
+          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">Visits</p>
           <p className="mt-0.5 text-phx-sm font-extrabold text-slate-900">{row.totalCrmVisits}</p>
         </div>
         <div>
           <p className="break-words text-phx-2xs font-bold uppercase tracking-[0.08em] text-orange-500">Unplanned</p>
           <p className="mt-0.5 text-phx-sm font-extrabold text-orange-700">{row.campaignVisits}</p>
-          <p className="text-phx-2xs font-medium text-slate-400">
+          <p className="text-phx-2xs font-medium text-slate-500">
             {row.campaignVisitDays} {row.campaignVisitDays === 1 ? "day" : "days"}
             {row.campaignVisitDays > 0 ? ` · ${(row.campaignVisits / row.campaignVisitDays).toFixed(1)}/day` : ""}
           </p>
         </div>
         <div>
-          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Leave</p>
+          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-500">Leave</p>
           <p className="mt-0.5 text-phx-sm font-extrabold text-slate-900">{row.leaveApprovedDays}</p>
-          <p className="text-phx-2xs font-medium text-slate-400">{row.leavePendingDays} pending</p>
+          <p className="text-phx-2xs font-medium text-slate-500">{row.leavePendingDays} pending</p>
         </div>
       </div>
 
@@ -338,6 +335,7 @@ export function CompanyActivityReportTable({
   options,
   report,
   startDate,
+  today,
 }: {
   /** Whether the reader has pressed Apply. Separates "you have not asked yet" from "your filter
    * matched nothing" — two states that look identical if you only count rows. */
@@ -349,6 +347,8 @@ export function CompanyActivityReportTable({
   options: CompanyActivityFilterOptions;
   report: CompanyActivityReport;
   startDate: string;
+  /** Today in Cairo: the last day the report can cover, so the last one the pickers offer. */
+  today: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -475,7 +475,7 @@ export function CompanyActivityReportTable({
             type="button"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 text-orange-500" />
-            <span className="whitespace-nowrap text-phx-md font-bold text-slate-800">Advanced Filters</span>
+            <span className="whitespace-nowrap text-phx-md font-bold text-slate-800">More filters</span>
             {activeFilterCount > 0 ? (
               <span className="inline-flex items-center whitespace-nowrap rounded-full border border-phx-warn-line bg-phx-warn-bg px-2 py-0.5 text-phx-2xs font-bold text-phx-warn">
                 {activeFilterCount} active
@@ -508,7 +508,7 @@ export function CompanyActivityReportTable({
                 <input
                   aria-label="Report start date"
                   className={selectClass}
-                  max={draftEnd}
+                  max={draftEnd && draftEnd < today ? draftEnd : today}
                   min={COMPANY_ACTIVITY_REPORT_EARLIEST_DATE}
                   onChange={(event) => setDraftStart(event.target.value)}
                   type="date"
@@ -520,6 +520,7 @@ export function CompanyActivityReportTable({
                 <input
                   aria-label="Report end date"
                   className={selectClass}
+                  max={today}
                   min={draftStart}
                   onChange={(event) => setDraftEnd(event.target.value)}
                   type="date"
@@ -608,7 +609,7 @@ export function CompanyActivityReportTable({
                 type="button"
               >
                 {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Filter className="h-3 w-3" />}
-                {pending ? "Running…" : "Apply Filters"}
+                {pending ? "Running…" : "Apply filters"}
               </button>
             </div>
           </div>
@@ -669,7 +670,7 @@ export function CompanyActivityReportTable({
 
           {report.unmappedCrmVisitCount != null && report.unmappedCrmVisitCount > 0 ? (
             <p className="rounded-sm border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-phx-xs font-medium leading-5 text-amber-900">
-              <strong className="font-bold">{report.unmappedCrmVisitCount} CRM visit(s)</strong> in this date range (company-wide,
+              <strong className="font-bold">{report.unmappedCrmVisitCount} CRM {plural(report.unmappedCrmVisitCount, "visit")}</strong> in this date range (company-wide,
               not limited to what is shown below) have no resolved employee identity at all — a blind spot in CRM attribution,
               not necessarily related to anyone in this filter.
             </p>
@@ -681,7 +682,7 @@ export function CompanyActivityReportTable({
                 {formatDate(startDate)} &rarr; {formatDate(endDate)}
               </span>
               {appliedChips.length === 0 ? (
-                <span className="whitespace-nowrap text-phx-xs font-semibold text-slate-400">Everyone in this period</span>
+                <span className="whitespace-nowrap text-phx-xs font-semibold text-slate-500">Everyone in this period</span>
               ) : (
                 appliedChips.map((chip) => (
                   <button
@@ -732,16 +733,17 @@ export function CompanyActivityReportTable({
                 <div className="hidden md:block">
                   <table className="w-full table-fixed border-collapse text-left text-phx-sm">
                     <colgroup>
-                      <col style={{ width: "24%" }} />
-                      <col style={{ width: "8%" }} />
-                      <col style={{ width: "8%" }} />
-                      <col style={{ width: "11%" }} />
-                      {/* "UNPLANNED" is one word that cannot wrap: its column took three points from Employee. */}
-                      <col style={{ width: "14%" }} />
-                      <col style={{ width: "10%" }} />
-                      <col style={{ width: "8%" }} />
-                      <col style={{ width: "8%" }} />
+                      {/* Every share holds its heading's longest word with the sort arrow: "UNPLANNED",
+                          "WORKING", "CONFLICT". They ran over the next column when they had 8%. */}
+                      <col style={{ width: "18%" }} />
+                      <col style={{ width: "11.5%" }} />
+                      <col style={{ width: "9.2%" }} />
                       <col style={{ width: "9%" }} />
+                      <col style={{ width: "13.5%" }} />
+                      <col style={{ width: "8.6%" }} />
+                      <col style={{ width: "9%" }} />
+                      <col style={{ width: "11.5%" }} />
+                      <col style={{ width: "9.7%" }} />
                     </colgroup>
                     <thead className="bg-slate-50 text-phx-2xs font-bold uppercase tracking-[0.10em] text-slate-500">
                       <tr>
@@ -769,7 +771,7 @@ export function CompanyActivityReportTable({
                         <SortableHeader active={sortKey === "conflict"} direction={sortDirection} onSort={toggleSort} sortKey="conflict">
                           Conflict
                         </SortableHeader>
-                        <th className="border-b border-slate-100 px-3 py-2.5">Days</th>
+                        <th className="border-b border-slate-100 px-2 py-2.5">Days</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -781,35 +783,35 @@ export function CompanyActivityReportTable({
                             <p className="mt-0.5 break-words text-phx-xs font-medium text-slate-500">{orgLine(row)}</p>
                             <NoSignalNote row={row} />
                           </td>
-                          <td className="border-r border-slate-100 px-3 py-2.5 text-center font-bold text-slate-900">
+                          <td className="border-r border-slate-100 px-2 py-2.5 text-center font-bold text-slate-900">
                             {row.workingDays}
                             <InterviewNote row={row} />
                           </td>
-                          <td className="border-r border-slate-100 px-3 py-2.5 text-center font-semibold text-slate-700">
+                          <td className="border-r border-slate-100 px-2 py-2.5 text-center font-semibold text-slate-700">
                             {row.officePresentDays}
                           </td>
-                          <td className="border-r border-slate-100 px-3 py-2.5 text-center">
+                          <td className="border-r border-slate-100 px-2 py-2.5 text-center">
                             <span className="font-semibold text-slate-700">{row.totalCrmVisits}</span>
-                            <p className="mt-0.5 text-phx-2xs font-medium text-slate-400">{row.crmFieldVisitDays} field days</p>
+                            <p className="mt-0.5 text-phx-2xs font-medium text-slate-500">{row.crmFieldVisitDays} field days</p>
                           </td>
-                          <td className="border-r border-slate-100 px-3 py-2.5 text-center">
+                          <td className="border-r border-slate-100 px-2 py-2.5 text-center">
                             <CountBadge tone="accent" value={row.campaignVisits} />
-                            <p className="mt-0.5 text-phx-2xs font-medium text-slate-400">
+                            <p className="mt-0.5 text-phx-2xs font-medium text-slate-500">
                               {row.campaignVisitDays} {row.campaignVisitDays === 1 ? "day" : "days"}
                               {row.campaignVisitDays > 0 ? ` · ${(row.campaignVisits / row.campaignVisitDays).toFixed(1)}/day` : ""}
                             </p>
                           </td>
-                          <td className="border-r border-slate-100 px-3 py-2.5 text-center">
+                          <td className="border-r border-slate-100 px-2 py-2.5 text-center">
                             <span className="font-semibold text-slate-700">{row.leaveApprovedDays}</span>
-                            <p className="mt-0.5 text-phx-2xs font-medium text-slate-400">{row.leavePendingDays} pending</p>
+                            <p className="mt-0.5 text-phx-2xs font-medium text-slate-500">{row.leavePendingDays} pending</p>
                           </td>
-                          <td className="border-r border-slate-100 px-3 py-2.5 text-center">
+                          <td className="border-r border-slate-100 px-2 py-2.5 text-center">
                             <CountBadge tone="danger" value={row.noEntryDays} />
                           </td>
-                          <td className="border-r border-slate-100 px-3 py-2.5 text-center">
+                          <td className="border-r border-slate-100 px-2 py-2.5 text-center">
                             <CountBadge tone="warn" value={row.conflictDays} />
                           </td>
-                          <td className="px-3 py-2.5">
+                          <td className="px-2 py-2.5">
                             <Link
                               className="inline-flex items-center gap-1 rounded-sm border border-slate-200 bg-white px-2.5 py-1 text-phx-xs font-bold text-slate-600 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
                               href={drilldownHref(row.employeeHrId)}

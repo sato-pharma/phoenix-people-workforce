@@ -311,7 +311,7 @@ headline assertion confirmed to fire — the guard behind finding F-08:
 
 ```
 HEADLINE ASSERTION FIRED:
-  a trip HR rejected must not be reimbursed: Ahmed Hekal's two 427 duplicates were rejected,
+  a trip HR rejected must not be reimbursed: B-5's two 427 duplicates were rejected,
   so the sheet must carry 1,953 and not the 2,807 that summing every row produces
   2807 !== 1953
 ```

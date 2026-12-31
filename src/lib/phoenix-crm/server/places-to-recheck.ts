@@ -19,11 +19,12 @@ import {
   type RecheckRefusal,
   type RecheckVisit,
 } from "@/lib/phoenix-crm/places-to-recheck-rules";
-import { territoryName } from "@/lib/phoenix-crm/scope";
+import { personKey, territoryName } from "@/lib/phoenix-crm/scope";
 import { type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { chunk, numberOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
-import { canDecideFarVisitHolds } from "@/lib/phoenix-crm/server/far-visit-safeguards";
+import { canDecideFarVisitHolds, loadOwnFarLines } from "@/lib/phoenix-crm/server/far-visit-safeguards";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
+import { APPROVED_BUILDING_BASIS } from "@/lib/phoenix-crm/shared-place-rules";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -38,7 +39,7 @@ export const PLACES_TO_RECHECK_SHOWN = 60;
 const RECHECK_MAP_SIZE = { width: 256, height: 256, padding: 32 };
 const SAVED_PLACE_LABEL = "Customer's saved place";
 
-function placeOf(row: Row): RecheckPlace {
+export function placeOf(row: Row): RecheckPlace {
   return {
     id: String(row.id),
     customerId: String(row.customer_id),
@@ -53,7 +54,9 @@ function placeOf(row: Row): RecheckPlace {
     photoAccuracyMeters: numberOrNull(row.photo_accuracy_meters),
     pointSource: typeof row.point_source === "string" ? row.point_source : null,
     movedAt: typeof row.moved_at === "string" ? row.moved_at : null,
-    trusted: row.trusted_basis !== null && row.trusted_basis !== undefined,
+    // The hospital a building is (23 Dec 2026) names that building in its basis, but it stands on the rep's own
+    // two readings, as any capture does, so they are still compared.
+    trusted: row.trusted_basis !== null && row.trusted_basis !== undefined && (row.trusted_basis as Row).kind !== APPROVED_BUILDING_BASIS,
   };
 }
 
@@ -61,7 +64,7 @@ function placeOf(row: Row): RecheckPlace {
 export async function readPlacesToRecheck(now: Date = new Date()): Promise<{ list: PlaceToRecheck[]; places: Map<string, Row> }> {
   const supabase = getSupabaseAdmin();
   const since = new Date(now.getTime() - RECHECK_LOOKBACK_DAYS * 24 * 3600 * 1000).toISOString();
-  const [placeRows, refusalRows, visitRows] = await Promise.all([
+  const [placeRows, refusalRows, visitRows, ownFarLines] = await Promise.all([
     fetchAllRowsKeyset<Row>(() => supabase.from("phoenix_crm_places").select(PLACE_COLUMNS).eq("status", "active").eq("is_test", false).neq("point_source", "line_twin"), {
       cursorColumn: "id",
       cursorOf: (row) => String(row.id),
@@ -70,7 +73,7 @@ export async function readPlacesToRecheck(now: Date = new Date()): Promise<{ lis
       () =>
         supabase
           .from("phoenix_crm_refused_readings")
-          .select("id, place_id, lat, lon, accuracy_meters, refused_at")
+          .select("id, place_id, lat, lon, accuracy_meters, refused_at, rep_hr_id, customer_id, max_accuracy_meters")
           .eq("reason", "far_from_place")
           .eq("subject_kind", "visit")
           .eq("is_test", false)
@@ -82,7 +85,7 @@ export async function readPlacesToRecheck(now: Date = new Date()): Promise<{ lis
       () =>
         supabase
           .from("phoenix_crm_visits")
-          .select("id, place_id, location_flag, captured_at")
+          .select("id, place_id, location_flag, captured_at, rep_hr_id, customer_id")
           .eq("is_test", false)
           .is("archived_at", null)
           .is("imported_from_ireports360_at", null)
@@ -90,15 +93,22 @@ export async function readPlacesToRecheck(now: Date = new Date()): Promise<{ lis
           .gte("captured_at", since),
       { cursorColumn: "id", cursorOf: (row) => String(row.id) },
     ),
+    loadOwnFarLines(),
   ]);
+  // 🔴 One rep's own line (31 Dec 2026) is the owner's answer about where THAT rep stands, so the tries it refused and that
+  // rep's visits there say nothing about the place. Everybody else's at the same customer are read as before.
+  const ownLine = new Map(ownFarLines.map((line) => [`${line.repHrId} ${line.customerId}`, line.meters]));
+  const ownLineOf = (row: Row) => ownLine.get(`${personKey(typeof row.rep_hr_id === "string" ? row.rep_hr_id : null)} ${String(row.customer_id)}`);
   const refusals: RecheckRefusal[] = [];
   for (const row of refusalRows) {
     const lat = numberOrNull(row.lat);
     const lon = numberOrNull(row.lon);
     if (lat === null || lon === null || typeof row.refused_at !== "string") continue;
+    const own = ownLineOf(row);
+    if (own !== undefined && numberOrNull(row.max_accuracy_meters) === own) continue;
     refusals.push({ placeId: row.place_id ? String(row.place_id) : null, lat, lon, accuracyMeters: numberOrNull(row.accuracy_meters), refusedAt: row.refused_at });
   }
-  const visits: RecheckVisit[] = visitRows.map((row) => ({
+  const visits: RecheckVisit[] = visitRows.filter((row) => ownLineOf(row) === undefined).map((row) => ({
     placeId: row.place_id ? String(row.place_id) : null,
     far: row.location_flag === "far",
     capturedAt: typeof row.captured_at === "string" ? row.captured_at : null,

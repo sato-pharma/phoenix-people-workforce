@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/form-tokens";
 import { MAX_DAYS, maxDaysMessage } from "@/lib/hr-ops-reports/rules";
 import type { HrOpsLineView } from "@/lib/hr-ops-reports/serialize";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 import { formatDays, formatEgp, formatStamp, formatWorkDay } from "./format";
@@ -205,7 +206,7 @@ function ReviewEditor({ line, busy, onSave, onClose }: { line: HrOpsLineView; bu
       await onSave(next);
       onClose();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Your answer could not be saved.");
+      setError(saveFailureMessage(failure, "Your answer could not be saved."));
     }
   };
   return (
@@ -303,7 +304,7 @@ function DecisionEditor({ line, price, busy, onSave, onClose }: { line: HrOpsLin
       await onSave(draft);
       onClose();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The decision could not be saved.");
+      setError(saveFailureMessage(failure, "The decision could not be saved."));
     }
   };
   return (
@@ -474,7 +475,7 @@ function RowPair({ line, open, props, onToggle, onClose }: { line: HrOpsLineView
         <td className="space-y-2 px-3 py-3">
           <AnswerSummary line={line} mode={props.mode} price={props.prices?.get(line.id) ?? null} />
           <RowAction line={line} open={open} props={props} onToggle={onToggle} />
-          {line.review?.reviewedAt ? <p className="text-phx-xs text-slate-400">Answered {formatStamp(line.review.reviewedAt)}</p> : null}
+          {line.review?.reviewedAt ? <p className="text-phx-xs text-slate-500">Answered {formatStamp(line.review.reviewedAt)}</p> : null}
         </td>
       </tr>
       {open ? (

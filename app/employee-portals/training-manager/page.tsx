@@ -11,11 +11,12 @@ import {
   PortalIdentityBand,
   QuickActions,
 } from "@/components/employee-portal/portal-command-center";
-import { DoubleVisitFocusSection } from "@/components/employee-portal/dashboards/double-visit-focus-section";
+import { StreamedDoubleVisitFocus } from "@/components/employee-portal/dashboards/double-visit-focus-stream";
 import { EmployeePortalEmptyState } from "@/components/employee-portal/enterprise-shell";
 import { resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { hasDepartedEmployment } from "@/lib/auth/session-lifecycle";
+import { christmasCardSaved } from "@/lib/christmas-card/saved";
 import { getCoachingReports } from "@/lib/coaching/service";
 import {
   buildCoachingQualityRadar,
@@ -24,14 +25,16 @@ import {
 } from "@/lib/coaching/landing-insights";
 import { getCompanyLineTopAchievers } from "@/lib/employee-portal/service";
 import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
-import { getEmployeePhotoMap, resolveEmployeePhotoSrc } from "@/lib/employees/employee-photo";
+import { getShownPhotoMap, resolveEmployeePhotoSrc } from "@/lib/employees/employee-photo";
 import { currentCairoDateParts } from "@/lib/i18n/format";
 import { getPortalHomeSnapshot } from "@/lib/employee-portal/home-snapshot";
+import { readHomeNotices } from "@/lib/notifications/home-notices";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 
 export const dynamic = "force-dynamic";
 
 export default async function TrainingManagerOverviewPage() {
+  void christmasCardSaved();
   const access = await resolveAccessContextFromPage();
 
   if (!access.loginId && !access.hrId) {
@@ -43,6 +46,9 @@ export default async function TrainingManagerOverviewPage() {
   if (access.role !== "Training Manager") {
     redirect("/employee-portals");
   }
+
+  // The two notices are asked about beside the page's own reads, so they are on it when it opens.
+  void readHomeNotices();
 
   // Cairo's year and month, NOT the server's. Railway production sets no TZ, so `getFullYear()`
   // and `getMonth()` here returned UTC's — and between 00:00 and 03:00 Cairo on the 1st of a month
@@ -61,7 +67,8 @@ export default async function TrainingManagerOverviewPage() {
 
   const [snapshotResult, coachingResult, previousMonthResult, topAchieversResult] =
     await Promise.allSettled([
-      getPortalHomeSnapshot(access),
+      // The double-visit panel draws under its own boundary: the page does not wait for it.
+      getPortalHomeSnapshot(access, { streamDvFocus: true }),
       access.hrId
         ? getCoachingReports({ year: currentYear }, access)
         : Promise.resolve([]),
@@ -99,7 +106,7 @@ export default async function TrainingManagerOverviewPage() {
   // A rep who has since resigned is skipped and the next score fills the slot (owner, 2026-10-24),
   // so the directory is read WITH inactive rows — the default read drops exactly those people.
   const [photoMap, fullDirectory] = await Promise.all([
-    getEmployeePhotoMap(),
+    getShownPhotoMap(),
     getEmployeeDirectoryRows({ includeInactive: true }).catch(() => []),
   ]);
   const departedHrIds = new Set(
@@ -168,7 +175,7 @@ export default async function TrainingManagerOverviewPage() {
       {/* Sales: top 3 medical-rep achievers in each line (snapshot of Medical Reps Performance) */}
       <LineTopAchieversCard groups={lineTopAchievers} />
 
-      <DoubleVisitFocusSection focus={snapshot.dvFocus} />
+      <StreamedDoubleVisitFocus snapshot={snapshot} />
 
       {totalPending === 0 && (
         <div className="flex items-center gap-3 border border-emerald-200 bg-emerald-50 px-5 py-4">

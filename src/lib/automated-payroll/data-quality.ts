@@ -4,6 +4,7 @@ import { usableInsuranceWage } from "@/lib/payroll/statutory/insurance-wages.ts"
 
 import type { PopulationMember } from "./recommend.ts";
 import type { DraftRow } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 /**
  * Pay-determining data that is missing or ambiguous, per employee, for one run.
@@ -38,8 +39,7 @@ import type { DraftRow } from "./types.ts";
  * Owner decision, same day: FLAG, DO NOT BLOCK. HR acknowledges and proceeds,
  * and the acknowledgement is written to the audit log — the same contract the
  * Part 1 overpayment gate already uses. Nobody is dropped from a sheet over a
- * missing field, because a genuine long-serving employee (B-165 Gannatallah
- * Amer, 17,500 net, no hire date since May) must never silently lose a month's
+ * missing field, because a genuine long-serving employee (B-165, 17,500 net, no hire date since May) must never silently lose a month's
  * pay to a data-entry gap.
  */
 
@@ -117,7 +117,7 @@ export function auditPayrollDataQuality(input: {
    * Compact HR ids the employee record marks as NOT insured by the company
    * (`social_insurance_status = 'no'`). A person on a government secondment is insured through the
    * government, so the company files nothing for them and no wage is missing (owner, 2026-11-09:
-   * Nahed Tarek Hattab, Rasha Sabry Khalifa and Reham Mahmoud Elwiy were flagged for exactly this).
+   * A-10, A-8 and OF-0004 were flagged for exactly this).
    * Only the FLAG reads it — the filing itself still reads the wage alone.
    */
   notCompanyInsured?: Set<string>;
@@ -212,5 +212,5 @@ export function describePayrollDataQuality(report: PayrollDataQualityReport): st
     .slice(0, 5)
     .map((row) => `${row.fullName} (${row.hrId}): ${row.issues.map((issue) => PAYROLL_DATA_ISSUE_LABELS[issue]).join("; ")}`);
   const more = report.total > 5 ? ` …and ${report.total - 5} more.` : "";
-  return `${report.total} employee(s) have missing payroll data. ${sample.join(" | ")}${more}`;
+  return `${report.total} ${plural(report.total, "employee")} ${report.total === 1 ? "has" : "have"} missing payroll data. ${sample.join(" | ")}${more}`;
 }

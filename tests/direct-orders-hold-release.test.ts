@@ -395,7 +395,7 @@ export function runDirectOrderHoldReleaseTests() {
   assert.equal(twoDistributors.products[0]?.cells[0]?.units, 10, "units from both distributors add up in the cell");
   assert.deepEqual(
     twoDistributors.products[0]?.cells[0]?.distributors,
-    ["overseas", "Ibn Sina"],
+    ["Pharma Overseas", "Ibn Sina"],
     "both distributors must be named in the cell, never collapsed to one",
   );
 
@@ -694,7 +694,7 @@ export function runDirectOrderHoldReleaseTests() {
   const detailService = readFileSync(new URL("../src/lib/direct-orders/service.ts", import.meta.url), "utf8");
   assert.match(
     detailService,
-    /photoPinUnresolved = centroids\.length === 0 \? "brick_map_unavailable" : "no_brick_near"/,
+    /photoPinUnresolved: centroids\.length === 0 \? "brick_map_unavailable" : "no_brick_near"/,
     "the approval detail tells an empty brick map apart from a pin with no brick near",
   );
   assert.match(detailService, /checkDirectOrderGeography\(\{\s*photoTerritory,\s*photoPinUnresolved,/, "and hands that reason to the check");

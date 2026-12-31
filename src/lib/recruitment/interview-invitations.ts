@@ -73,7 +73,7 @@ function contactFrom(input: { dial: string | null; source: string | null; email:
  * The candidate: the WhatsApp they applied on, else the WhatsApp number on their record, else their
  * phone. An outside person kept on the booking alone has only what was typed when booking.
  */
-async function candidateContact(booking: InterviewBooking): Promise<{ dial: string | null; contact: InvitationContact }> {
+export async function candidateContact(booking: InterviewBooking): Promise<{ dial: string | null; contact: InvitationContact }> {
   if (!booking.candidateId) {
     const dial = toWhatsAppDialNumber(booking.externalPhone);
     return { contact: contactFrom({ dial, email: booking.externalEmail, source: "the phone number typed when the interview was booked" }), dial };
@@ -136,7 +136,7 @@ function optionsFor(input: {
 }
 
 async function loadLog(bookingId: string): Promise<InvitationLogEntry[]> {
-  const { data, error } = await recruitmentDb().from(INVITATIONS).select("id,recipient,channel,kind,status,destination,detail,sent_by_hr_id,created_at").eq("booking_id", bookingId).order("created_at", { ascending: false }).limit(30);
+  const { data, error } = await recruitmentDb().from(INVITATIONS).select("id,recipient,channel,kind,status,destination,detail,sent_by_hr_id,created_at").eq("booking_id", bookingId).in("kind", ["invitation", "company_details"]).order("created_at", { ascending: false }).limit(30);
   if (error) throw error;
   const rows = (data ?? []) as Array<Record<string, string | null>>;
   const people = await loadPeople(rows.map((row) => row.sent_by_hr_id));

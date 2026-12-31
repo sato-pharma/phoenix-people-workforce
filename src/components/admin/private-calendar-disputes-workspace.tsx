@@ -24,6 +24,7 @@ import {
   type DisputeExplanation,
   type ExplainReasonCode,
 } from "@/lib/dispute-center/explain-reasons";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import type { DisputeContext } from "@/lib/private-calendar/dispute-context";
 import { namedVisitRequestSkip } from "@/lib/private-calendar/named-visit-rules";
 import type { PrivateCalendarReviewMessage, PrivateCalendarReviewRequest } from "@/lib/private-calendar/logic";
@@ -315,7 +316,7 @@ export function PrivateCalendarDisputesWorkspace({
         }`,
       );
     } catch (bulkError) {
-      setError(bulkError instanceof Error ? bulkError.message : "Unable to accept these requests.");
+      setError(saveFailureMessage(bulkError, "Unable to accept these requests."));
     } finally {
       setBulkBusy(false);
       setArmedGroup(null);
@@ -351,7 +352,7 @@ export function PrivateCalendarDisputesWorkspace({
       );
       setDoneCaseHref(namesVisits ? disputeCenterCaseHref(disputeId) : null);
     } catch (decideError) {
-      setError(decideError instanceof Error ? decideError.message : "Unable to decide this dispute.");
+      setError(saveFailureMessage(decideError, "Unable to decide this dispute."));
     } finally {
       setSubmittingId(null);
     }

@@ -2,7 +2,7 @@
  * Phoenix CRM — the manager-day page's failure card tries the page once more by itself (owner, 18 Dec 2026, pressed
  * "Self-retry card": "make the manager-day failure card reload itself once").
  *
- * Why. On 18 Dec 2026 at 14:36 Cairo one read of Dina Hamdy's day of 17 December never reached Supabase: its edge log
+ * Why. On 18 Dec 2026 at 14:36 Cairo one read of B-12's day of 17 December never reached Supabase: its edge log
  * holds no line for it while every other request of those fifteen seconds was answered. The page drew "Phoenix CRM could
  * not load this day", and the reload four seconds later loaded it in full. So the card does what he did, once.
  *
@@ -22,7 +22,7 @@ export const MANAGER_DAY_SELF_RETRY_QUIET_MS = 2 * 60_000;
 /** The card's words, the same on the admin page and its portal twin. No "…": the owner's no-ellipsis rule. */
 export const MANAGER_DAY_LOAD_FAILURE_TEXT = {
   message:
-    "This is a load failure, not an empty day. The page tries once more by itself a few seconds after it fails. If you still see this, reload the page in a minute.",
+    "The day could not be read just now; it is not an empty day. The page tries once more by itself after a few seconds. If you still see this, reload the page in a minute.",
   title: "Phoenix CRM could not load this day",
 } as const;
 

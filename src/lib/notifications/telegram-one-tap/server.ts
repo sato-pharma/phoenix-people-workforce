@@ -4,7 +4,9 @@
  * as the person who pressed: their account, role and scope; never a system scope, never the override.
  */
 import { assertPermission, createAccessContext, type AccessContext } from "@/lib/auth/permissions";
+import { isEmploymentAccessRevoked } from "@/lib/auth/session-lifecycle";
 import { hrIdLookupKeys } from "@/lib/hr-id";
+import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import {
   answerTelegramCallback,
   editTelegramButtons,
@@ -43,12 +45,34 @@ async function chatHrIds(chatId: string): Promise<string[]> {
   return Array.from(new Set(((data ?? []) as Row[]).map((row) => String(row.hr_id ?? "").trim()).filter(Boolean)));
 }
 
+/**
+ * Has this person's employment ended? The session's own rule (isEmploymentAccessRevoked): a login row
+ * can stay active after the exit is on file, and the website already refuses that session, so a tap
+ * must too. No employee row is an unlinked account, which the session allows as well.
+ */
+export function oneTapEmploymentEnded(employees: ReadonlyArray<Row>, todayCairo: string): boolean {
+  return employees.some((row) =>
+    isEmploymentAccessRevoked({
+      employmentStatus: typeof row.employment_status === "string" ? row.employment_status : null,
+      lastWorkingDate: typeof row.last_working_date === "string" ? row.last_working_date : null,
+      todayCairo,
+    }),
+  );
+}
+
 async function accessFor(hrId: string): Promise<AccessContext | null> {
   const keys = hrIdLookupKeys(hrId);
   if (keys.length === 0) return null;
-  const { data, error } = await getSupabaseAdmin().from("app_auth_users").select(ONE_TAP_ACCOUNT_COLUMNS).in("hr_id", keys);
-  if (error) throw error;
-  return oneTapAccountFrom((data ?? []) as Row[], hrId);
+  const db = getSupabaseAdmin();
+  const [accounts, employees] = await Promise.all([
+    db.from("app_auth_users").select(ONE_TAP_ACCOUNT_COLUMNS).in("hr_id", keys),
+    db.from("employees").select("employment_status,last_working_date").in("hr_id", keys),
+  ]);
+  if (accounts.error) throw accounts.error;
+  // An unreadable employee record is no verdict: the tap is refused, never decided on a guess.
+  if (employees.error) throw employees.error;
+  if (oneTapEmploymentEnded((employees.data ?? []) as Row[], currentCairoDateOnlyIso())) return null;
+  return oneTapAccountFrom((accounts.data ?? []) as Row[], hrId);
 }
 
 async function earlierWaiting(leaveRequestId: string): Promise<string | null> {
@@ -57,10 +81,13 @@ async function earlierWaiting(leaveRequestId: string): Promise<string | null> {
     .select("id,employee_hr_id,start_date,status,vacation_type")
     .eq("id", leaveRequestId)
     .maybeSingle();
-  if (error || !data) return null;
+  // Here an earlier waiting request BLOCKS the approval, so a check that could not be read is a refusal,
+  // never "nothing earlier is waiting" — hence the read that throws, not the page's advisory one.
+  if (error) throw error;
+  if (!data) return null;
   const row = data as Row;
-  const { loadEarlierWaitingRequest } = await import("@/lib/vacation/earlier-waiting");
-  const earlier = await loadEarlierWaitingRequest({
+  const { readEarlierWaitingRequest } = await import("@/lib/vacation/earlier-waiting");
+  const earlier = await readEarlierWaitingRequest({
     employeeHrId: String(row.employee_hr_id ?? ""),
     id: String(row.id),
     startDate: String(row.start_date ?? ""),
@@ -72,7 +99,11 @@ async function earlierWaiting(leaveRequestId: string): Promise<string | null> {
   return `An earlier leave request (${code}${earlier.startDate} to ${earlier.endDate}) is still waiting. Approve that one first in Phoenix: the one approved first takes the paid balance.`;
 }
 
-/** A row's live version, for the decisions whose service asks for one the button does not carry. */
+/**
+ * A row's live version, for a button that carries none: one sent before the version was signed in, or
+ * whose version could not be read. A button that carries one is held to it, so a request that moved on
+ * after the notice is refused by the service's own stale-copy check.
+ */
 async function liveVersion(table: string, idColumn: string, id: string): Promise<number> {
   const { data, error } = await getSupabaseAdmin().from(table).select("version").eq(idColumn, id).maybeSingle();
   if (error) throw error;
@@ -114,13 +145,13 @@ const decide: OneTapDeps["decide"] = async ({ kind, access, id, decision, reason
     }
     case "off_plan_visit": {
       const { decideUnplannedVisit } = await import("@/lib/phoenix-crm/server/unplanned");
-      const expectedVersion = await liveVersion("phoenix_crm_unplanned_visits", "visit_id", id);
+      const expectedVersion = version > 0 ? version : await liveVersion("phoenix_crm_unplanned_visits", "visit_id", id);
       await decideUnplannedVisit(viewer, { decision: approve ? "approve" : "refuse", expectedVersion, note: reason, visitId: id });
       return;
     }
     case "plan_edit": {
       const { decidePlanEdit } = await import("@/lib/phoenix-crm/server/plan-edits");
-      const expectedVersion = await liveVersion("phoenix_crm_plan_edit_requests", "id", id);
+      const expectedVersion = version > 0 ? version : await liveVersion("phoenix_crm_plan_edit_requests", "id", id);
       await decidePlanEdit(viewer, { decision: approve ? "approve" : "refuse", expectedVersion, note: reason, requestId: id });
       return;
     }

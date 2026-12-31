@@ -6,7 +6,8 @@
  * For each pharmacy it
  *  1. fills a MISSING location from another part of Phoenix that holds the same Ibn Sina or POS code
  *     (`pharmacy-location-on-file.ts`): a verified Direct Orders pharmacy, a pharmacy on a rep's Phoenix
- *     CRM list, or, when neither knows it, the point its address in the distributor sheet leads to;
+ *     CRM list, or, when neither knows it, the point its address in the distributor sheet leads to. The row
+ *     says where it was copied from (`location_source`), so a copy is never taken for a visit;
  *  2. marks it validated once it has both a location and a recognised code;
  *  3. releases the customers' links that waited only for it, and the customer with them.
  *
@@ -19,6 +20,7 @@
 
 import { writeAuditLog } from "@/lib/admin/audit";
 import {
+  capturedAddressOf,
   hasUsableLocation,
   MARKETING_PHARMACY_ON_RECORD_NOTE,
   MARKETING_PHARMACY_SHEET_LOCATION_NOTE,
@@ -43,7 +45,7 @@ import { isCertainWholesalerVenue } from "@/lib/venues/wholesaler-venue-guard";
 type Row = Record<string, unknown>;
 
 const PHARMACY_COLUMNS =
-  "id, pharmacy_code, display_name, owner_hr_id, active, merged_into_pharmacy_id, validation_status, validation_notes, evidence_status, captured_latitude, captured_longitude, captured_address, captured_at";
+  "id, pharmacy_code, display_name, owner_hr_id, active, merged_into_pharmacy_id, validation_status, validation_notes, evidence_status, captured_latitude, captured_longitude, captured_address, captured_at, location_source";
 const CODE_COLUMNS =
   "id, pharmacy_id, distributor_id, normalized_pharmacy_code, reference_id, reference_status, master_match_kind, active";
 const LINK_COLUMNS = "id, customer_id, pharmacy_id, distributor_code_id, active, validation_status, validation_notes";
@@ -84,7 +86,7 @@ export function planOnRecordReleases(input: {
     if (marketingCustomerHalf(customer as never) !== "complete") return [];
     const reference = references.get(Number(code.reference_id ?? 0));
     const governorate = checkCapturedGovernorate({
-      capturedAddress: textOrNull(input.pharmacy.captured_address),
+      capturedAddress: capturedAddressOf(textOrNull(input.pharmacy.captured_address), input.pharmacy.location_source),
       registeredAddress: textOrNull(reference?.raw_pharmacy_address),
       registeredRegion: textOrNull(reference?.raw_region),
     });
@@ -116,20 +118,25 @@ async function readIn(table: string, columns: string, column: string, ids: reado
   return rows;
 }
 
-/** The pharmacies with something waiting: their own validation, or a customer's link to them. */
+/** The pharmacies with something waiting: their own validation, a customer's link to them, or the place of a copied point that was removed. */
 async function loadWaitingPharmacyIds(): Promise<string[]> {
   const supabase = getSupabaseAdmin();
-  const [pharmacies, links] = await Promise.all([
+  const [pharmacies, links, emptied] = await Promise.all([
     supabase.from("marketing_pharmacies").select("id").eq("active", true).eq("validation_status", "pending")
       .not("owner_hr_id", "is", null).is("merged_into_pharmacy_id", null).order("created_at").limit(900),
     supabase.from("marketing_customer_pharmacies").select("pharmacy_id").eq("active", true).eq("validation_status", "pending")
       .order("created_at").limit(900),
+    // Google dropped the listing it stood on, so the point went with it and the mark stayed.
+    supabase.from("marketing_pharmacies").select("id").eq("active", true).not("location_source", "is", null)
+      .is("captured_latitude", null).is("merged_into_pharmacy_id", null).order("created_at").limit(900),
   ]);
   if (pharmacies.error) throw pharmacies.error;
   if (links.error) throw links.error;
+  if (emptied.error) throw emptied.error;
   return dedupeIds([
     ...((pharmacies.data ?? []) as Row[]).map((row) => textOrNull(row.id)),
     ...((links.data ?? []) as Row[]).map((row) => textOrNull(row.pharmacy_id)),
+    ...((emptied.data ?? []) as Row[]).map((row) => textOrNull(row.id)),
   ]);
 }
 
@@ -186,12 +193,12 @@ export async function validatePharmaciesOnRecord(options: {
     if (Date.now() >= stopAt) break;
     const now = new Date().toISOString();
     const found = hasUsableLocation(stored.captured_latitude, stored.captured_longitude) ? null : locations.found.get(String(stored.id)) ?? null;
-    const fromSheet = found?.source === "distributor_address";
+    const fromSheet = found?.source === "distributor_address" || found?.source === "shop_point";
     const notes = fromSheet && !String(stored.validation_notes ?? "").includes(MARKETING_PHARMACY_SHEET_LOCATION_NOTE)
       ? [textOrNull(stored.validation_notes), MARKETING_PHARMACY_SHEET_LOCATION_NOTE].filter(Boolean).join(" ")
       : stored.validation_notes;
     let pharmacy: Row = found
-      ? { ...stored, captured_address: found.address ?? stored.captured_address, captured_latitude: found.latitude, captured_longitude: found.longitude }
+      ? { ...stored, captured_address: found.address ?? stored.captured_address, captured_latitude: found.latitude, captured_longitude: found.longitude, location_source: found.source }
       : stored;
     if (!marketingPharmacyRecord(pharmacy, codesOf(stored.id) as never).onRecord) continue;
     const isWaiting = stored.validation_status === "pending";
@@ -219,6 +226,7 @@ export async function validatePharmaciesOnRecord(options: {
           captured_at: fromSheet ? null : found.capturedAt ?? now,
           captured_latitude: found.latitude,
           captured_longitude: found.longitude,
+          location_source: found.source,
           ...(found.address ? { captured_address: found.address } : {}),
           ...(fromSheet ? { validation_notes: notes } : {}),
           // A location without a photo of its own: never "complete".

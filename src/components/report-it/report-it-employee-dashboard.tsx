@@ -3,7 +3,7 @@
 import { useState, useCallback } from "react";
 import { AlertTriangle, ChevronDown, ChevronUp, ClipboardList, Plus, RefreshCw, X } from "lucide-react";
 import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
-import { cairoDate } from "@/lib/format/cairo-datetime";
+import { cairoDate, cairoDateTime, cairoDateTimeSortable } from "@/lib/format/cairo-datetime";
 import { ReportItForm } from "@/components/report-it/report-it-form";
 import { reportItStatusLabel, type ReportItReportRow } from "@/lib/report-it/types";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -18,6 +18,9 @@ import {
   phxFieldClassName,
   phxLabelClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { countryInBoth } from "@/lib/i18n/names";
 
 
 // ─── Premium design language (square corners, slate-900/orange) ──────────────
@@ -112,7 +115,7 @@ function rowToFullExport(r: ReportItReportRow) {
 
   return {
     report_number: r.report_number,
-    submitted_at: new Date(r.created_at).toLocaleString(),
+    submitted_at: cairoDateTimeSortable(r.created_at),
     submitted_by_hr_id: r.submitted_by_hr_id ?? "",
     submitted_by_name: r.submitted_by_name ?? "",
     submitted_by_role: r.submitted_by_role ?? "",
@@ -204,7 +207,7 @@ function ReportDetailDrawer({ report, onClose }: { report: ReportItReportRow; on
             <DetailRow label="Department" value={report.department} />
             <DetailRow label="Line" value={report.line} />
             <DetailRow label="Area" value={report.area} />
-            <DetailRow label="Submitted" value={new Date(report.created_at).toLocaleString()} />
+            <DetailRow label="Submitted" value={cairoDateTime(report.created_at)} />
           </div>
 
           {/* Patient */}
@@ -220,7 +223,7 @@ function ReportDetailDrawer({ report, onClose }: { report: ReportItReportRow; on
               label="Age at Reaction"
               value={p.ageAtReaction && p.ageUnit ? `${p.ageAtReaction} ${p.ageUnit}` : p.ageAtReaction}
             />
-            <DetailRow label="Country" value={p.country} />
+            <DetailRow label="Country" value={countryInBoth(p.country)} />
           </div>
 
           {/* Reactions */}
@@ -240,7 +243,7 @@ function ReportDetailDrawer({ report, onClose }: { report: ReportItReportRow; on
                 <DetailRow label="Serious" value={rx.isSerious} />
                 {rx.seriousnessReasons.length > 0 && (
                   <div className="flex gap-3 text-sm">
-                    <span className="w-40 shrink-0 text-phx-xs font-black uppercase tracking-wide text-slate-400">
+                    <span className="w-40 shrink-0 text-phx-xs font-black uppercase tracking-wide text-slate-500">
                       Reasons
                     </span>
                     <div className="flex flex-1 flex-wrap gap-1">
@@ -350,12 +353,12 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
       if (f.department) params.set("department", f.department);
       const res = await fetch(`/api/report-it/list?${params.toString()}`);
       const data = (await res.json()) as { rows?: ReportItReportRow[]; total?: number; error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Failed to load.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load."));
       setRows(data.rows ?? []);
       setTotal(data.total ?? 0);
       setOffset(off);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load reports.");
+      setError(readFailureMessage(e, "Failed to load reports."));
     } finally {
       setLoading(false);
     }
@@ -399,7 +402,7 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
         >
           <span className="flex items-center gap-1.5">
             <ClipboardList className="h-3.5 w-3.5" />
-            All Reports {total > 0 && `(${total})`}
+            All reports {total > 0 && `(${total})`}
           </span>
         </button>
         <button
@@ -414,7 +417,7 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
         >
           <span className="flex items-center gap-1.5">
             <Plus className="h-3.5 w-3.5" />
-            New Report
+            New report
           </span>
         </button>
       </div>
@@ -424,7 +427,7 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
         <div>
           <div className="mb-4">
             <button type="button" className={btnGhost} onClick={() => setTab("reports")}>
-              ← Back to All Reports
+              Back to all reports
             </button>
           </div>
           <ReportItForm onSubmitSuccess={handleSubmitSuccess} />
@@ -452,7 +455,7 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
                   <input
                     value={filters.submittedBy}
                     onChange={(e) => setFilters((f) => ({ ...f, submittedBy: e.target.value }))}
-                    placeholder="Search…"
+                    placeholder="Search"
                     className={fieldClass}
                   />
                 </div>
@@ -511,7 +514,7 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
           {/* Toolbar */}
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-semibold text-slate-600">
-              {loading ? "Loading…" : `${total.toLocaleString()} report${total !== 1 ? "s" : ""}`}
+              {loading ? "Loading…" : `${total.toLocaleString("en-US")} report${total !== 1 ? "s" : ""}`}
             </p>
             <ExportXlsxButton
               title="Pharmacovigilance Reports"
@@ -553,7 +556,7 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
                   title={row.report_number}
                   meta={
                     <>
-                      {new Date(row.created_at).toLocaleDateString()}
+                      {cairoDate(row.created_at)}
                       {" · "}
                       {row.submitted_by_name ?? "—"}
                     </>
@@ -587,11 +590,11 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
                     <colgroup>
                       <col className="w-[12%]" />
                       <col className="w-[12%]" />
-                      <col className="w-[18%]" />
-                      <col className="w-[10%]" />
-                      <col className="w-[24%]" />
-                      <col className="w-[8%]" />
-                      <col className="w-[16%]" />
+                      <col className="w-[16.5%]" />
+                      <col className="w-[10.5%]" />
+                      <col className="w-[23%]" />
+                      <col className="w-[10.5%]" />
+                      <col className="w-[15.5%]" />
                     </colgroup>
                   }
                 >
@@ -617,7 +620,7 @@ export function ReportItEmployeeDashboard({ initialRows, initialTotal }: Props) 
                           {row.report_number}
                         </td>
                         <td className="break-words px-3 py-2 text-xs text-slate-500">
-                          {new Date(row.created_at).toLocaleDateString()}
+                          {cairoDate(row.created_at)}
                         </td>
                         <td className="px-3 py-2">
                           <span className="text-sm font-bold text-slate-900">{row.submitted_by_name ?? "—"}</span>

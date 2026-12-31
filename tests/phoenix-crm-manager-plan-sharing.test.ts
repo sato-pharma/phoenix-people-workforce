@@ -20,6 +20,7 @@ import {
   planBrowseReach,
   planBrowseTerritories,
   planBrowseWeeks,
+  browsedManagerWeek,
   browsedManagerWeekShown,
   repWeekShown,
   sameDaySamePerson,
@@ -34,7 +35,7 @@ import {
 import type { OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 
 /**
- * Managers' plans (owner, 2026-12-13: "implement this", on Hossam Reda's email "Plan alignment"): the senior
+ * Managers' plans (owner, 2026-12-13: "implement this", on A-9's email "Plan alignment"): the senior
  * managers see one another's APPROVED weeks and send a Conflict Request when they have the same person on the same
  * day; the sales manager's plan comes first. Pure rules first, then the source pins that keep the doors shut.
  */
@@ -140,6 +141,13 @@ export async function runPhoenixCrmManagerPlanSharingTests(): Promise<void> {
   assert.equal(browsedManagerWeekShown("dm", "draft"), false);
   assert.equal(browsedManagerWeekShown("rsm", "submitted"), false, "a regional manager's, like the circle's, once approved");
   assert.equal(browsedManagerWeekShown("rsm", "approved"), true);
+  // A test account reads two worlds, real first (code review, 23 Dec 2026).
+  const realDraft = { status: "draft" as const, world: "real" };
+  const testApproved = { status: "approved" as const, world: "test" };
+  assert.equal(browsedManagerWeek("dm", [realDraft, testApproved]), testApproved, "a real draft never hides an approved test week");
+  assert.equal(browsedManagerWeek("dm", [{ status: "submitted" as const, world: "real" }, testApproved])?.world, "real", "the real week first, once it may be shown");
+  assert.equal(browsedManagerWeek("rsm", [realDraft]), realDraft, "with none to show, the week there is says why");
+  assert.equal(browsedManagerWeek("rsm", []), undefined);
 
   // ── 1. The circle ────────────────────────────────────────────────────────────────────────────────
   assert.deepEqual([...SHARED_PLANNER_KINDS], ["rsm", "nsm", "pm", "tm"], "regional and national sales managers, product managers, the Training Manager");
@@ -196,17 +204,17 @@ export async function runPhoenixCrmManagerPlanSharingTests(): Promise<void> {
     "one manager's halves never meet each other, however his HR ID is spelled",
   );
 
-  // Preview of PR 1090 (2026-12-13): Salma Labib's morning read "Same person that day: Ali Mohamed" twice, once per
+  // Preview of PR 1090 (2026-12-13): OF-0006's morning read "Same person that day: Adly Mohamed" twice, once per
   // half of his — one line per manager and plan, naming both halves.
   assert.deepEqual(
     overlapLines([
-      { name: "Ali Mohamed", half: "AM", text: "With Osama Mohamed (district manager) · Assuit 2" },
-      { name: "Ali Mohamed", half: "PM", text: "With Osama Mohamed (district manager) · Assuit 2" },
-      { name: "Hany Saad", half: "PM", text: "With Yara Youssef · Dakahlia 3" },
+      { name: "Adly Mohamed", half: "AM", text: "With Osama Mahmoud (district manager) · Assuit 2" },
+      { name: "Adly Mohamed", half: "PM", text: "With Osama Mahmoud (district manager) · Assuit 2" },
+      { name: "Hafez Shehata", half: "PM", text: "With Yasmeen Yacob · Dakahlia 3" },
     ]),
     [
-      { name: "Ali Mohamed", halves: "AM and PM", text: "With Osama Mohamed (district manager) · Assuit 2" },
-      { name: "Hany Saad", halves: "PM", text: "With Yara Youssef · Dakahlia 3" },
+      { name: "Adly Mohamed", halves: "AM and PM", text: "With Osama Mahmoud (district manager) · Assuit 2" },
+      { name: "Hafez Shehata", halves: "PM", text: "With Yasmeen Yacob · Dakahlia 3" },
     ],
     "one manager's two halves with the same person are ONE line naming both, never the same line twice",
   );
@@ -235,7 +243,7 @@ export async function runPhoenixCrmManagerPlanSharingTests(): Promise<void> {
   // ── 6. Source pins ─────────────────────────────────────────────────────────────────────────────
   const service = source("src/lib/phoenix-crm/server/manager-plan-sharing.ts");
   assert.doesNotMatch(service.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""), /phoenix_crm_manager_visits/, "the view never reads or writes a visit");
-  assert.match(service, /plan\.status === "approved" \|\| personKey\(plan\.managerHrId\) === me/, "others are shown only once approved; his own week in any state");
+  assert.match(service, /if \(owner === me \? plan\.isTest !== isTest : plan\.status !== "approved"\) return false;/, "others are shown only once approved; his own week, of his own world, in any state");
   assert.match(service, /if \(access !== "planner" \|\| !kind \|\| !isSharedPlannerKind\(kind\)\)/, "only a planner of the circle sends a request");
   assert.match(service, /plan\.status !== "approved"/, "a request is only about an approved week");
   assert.match(service, /conflictAnswerChoices\(row\.toKind, row\.fromKind\)\.includes\(raw\.answer\)/, "the server refuses \"My plan stays\" against a sales manager");
@@ -263,8 +271,8 @@ export async function runPhoenixCrmManagerPlanSharingTests(): Promise<void> {
   assert.doesNotMatch(screen, /rose-|red-|amber-|AlertTriangle|rounded/, "never a warning colour, never a round corner");
 
   // An area half-day names the rep on that area (owner, 13 Dec 2026: "show the rep name, not an area … رنا عادل أسيوط 2").
-  assert.equal(withAreaText("Assuit 2", ["Rana Adel"]), "With Rana Adel · Assuit 2");
-  assert.equal(withAreaText("Gharbia 1 (Tanta)", ["Rana Adel", "Omar Ali"]), "With Rana Adel and Omar Ali · Gharbia 1 (Tanta)");
+  assert.equal(withAreaText("Assuit 2", ["Rabo Abdelazim"]), "With Rabo Abdelazim · Assuit 2");
+  assert.equal(withAreaText("Gharbia 1 (Tanta)", ["Rabo Abdelazim", "Omar Ali"]), "With Rabo Abdelazim and Omar Ali · Gharbia 1 (Tanta)");
   assert.equal(withAreaText("Assuit 2", []), "An area · Assuit 2", "a vacant area keeps \"An area\"");
   assert.match(service, /seat\?\.tier === TERRITORY_TIER \? seatOccupants\(seat\) : \[\]/, "only a rep's own area names its rep");
   assert.match(service, /slot\.areaSeatId \? seatOccupants\(/, "the area's rep is in the one names read");
@@ -290,4 +298,14 @@ export async function runPhoenixCrmManagerPlanSharingTests(): Promise<void> {
   const migration = source("supabase/migrations/20261213160611_phoenix_crm_manager_plan_conflicts.sql");
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /revoke all on (table )?public\.phoenix_crm_manager_plan_conflicts from anon, authenticated/i);
+
+  // A test account reads the real managers' approved weeks and keeps its own week test (owner, 2026-11-09, "Real data
+  // everywhere", then "Own screens stay test"). Read in the test world alone, the circle listed test weeks only.
+  assert.match(
+    service,
+    /regionalReportWorlds\(viewer\)\.map\(\(world\) =>\s*loadManagerPlansInRange\(\{ from: weekStart, to: addDaysIso\(weekStart, 6\), isTest: world, plannerKinds: \[\.\.\.SHARED_PLANNER_KINDS\] \}\),/,
+    "the circle reads the real world, and the test one beside it for a test account",
+  );
+  assert.match(service, /canRequest: access === "planner" && !isViewer && plan\.isTest === isTest && plan\.status === "approved"/, "a Conflict Request is offered only on a week of his own world");
+  assert.match(service, /const worlds = personKey\(viewer\.hrId\) === hrId \? \[viewer\.isTestPersona\] : regionalReportWorlds\(viewer\);/, "the browser reads a manager's real week too");
 }

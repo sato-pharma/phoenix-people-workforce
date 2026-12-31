@@ -24,6 +24,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { crmPost, messageOf, useCrmGet } from "@/components/phoenix-crm/api";
+import { CrmLockSwitch, crmLockChanged, crmLockSavedText, type CrmLockDraft } from "@/components/phoenix-crm/crm-lock-switch";
 import { countText, dayLabel, dayLabelWithYear, plural } from "@/components/phoenix-crm/format";
 import {
   CrmBlock,
@@ -346,7 +347,7 @@ function checkRamadan(ramadan: SettingsRamadan, draft: RamadanDraft): RamadanChe
   return { calendar, days, error: null, unchanged, warning };
 }
 
-/** A save's answer, shown where it was pressed: `numbers`, `line:<code>`, `ramadan` or `ramadan:<year>`. */
+/** A save's answer, shown where it was pressed: `numbers`, `lock`, `line:<code>`, `ramadan` or `ramadan:<year>`. */
 type Notice = { key: string; tone: "good" | "bad"; title: string; message?: string };
 
 function withoutKey(record: Readonly<Record<string, string>>, key: string): Record<string, string> {
@@ -374,6 +375,7 @@ export function SettingsTab({
   const [lineDays, setLineDays] = useState<Readonly<Record<string, string>>>({});
   const [closingLine, setClosingLine] = useState<string | null>(null);
   const [ramadanDraft, setRamadanDraft] = useState<RamadanDraft | null>(null);
+  const [lockDraft, setLockDraft] = useState<CrmLockDraft | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const numbersRef = useRef<HTMLDivElement>(null);
@@ -385,6 +387,7 @@ export function SettingsTab({
   const editedRamadan = view && ramadanDraft ? (view.ramadans.find((ramadan) => ramadan.hijriYear === ramadanDraft.hijriYear) ?? null) : null;
   const dirty =
     changedFields.length > 0 ||
+    (view !== null && crmLockChanged(view.lock, lockDraft)) ||
     (view !== null && view.lines.some((line) => (lineDays[line.lineCode] ?? line.opensOn ?? "") !== (line.opensOn ?? ""))) ||
     (editedRamadan !== null &&
       ramadanDraft !== null &&
@@ -495,6 +498,29 @@ export function SettingsTab({
       });
     } catch (error) {
       setNotice({ key: "visit-resend", tone: "bad", title: "The switch did not change", message: messageOf(error) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // ── The fingerprint's switch (owner, 26 Dec 2026) ──
+
+  const editLock = (next: CrmLockDraft | null) => {
+    setLockDraft(next);
+    clearNotice("lock");
+  };
+
+  const saveLock = async (next: CrmLockDraft) => {
+    if (locked) return;
+    setBusy("lock");
+    setNotice(null);
+    try {
+      const saved = await crmPost<PhoenixCrmSettingsView>(SETTINGS_PATH, { kind: "lock", ...next }, "settings");
+      resource.replace(saved);
+      setLockDraft(null);
+      setNotice({ key: "lock", tone: "good", ...crmLockSavedText(saved.lock) });
+    } catch (error) {
+      setNotice({ key: "lock", tone: "bad", title: "The switch did not change", message: messageOf(error) });
     } finally {
       setBusy(null);
     }
@@ -901,7 +927,9 @@ export function SettingsTab({
         </div>
       ) : null}
 
-      <div className="scroll-mt-24" ref={numbersRef}>
+      <CrmLockSwitch busy={busy === "lock"} draft={lockDraft} locked={locked} notice={noticeNote("lock", "mb-3")} onChange={editLock} onSave={(next) => void saveLock(next)} view={view.lock} />
+
+      <div className="scroll-mt-24 border-t border-slate-100" ref={numbersRef}>
         <CrmBlock
           actions={
             <CrmButton disabled={locked || atStartingNumbers} onClick={fillStartingNumbers} size="sm" variant="ghost">

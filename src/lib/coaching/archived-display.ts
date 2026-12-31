@@ -20,7 +20,7 @@ function placeOnly(text: string | null | undefined) {
 export function archivedRepName(row: Pick<ArchivedRow, "rep_name" | "source_name">): string | null {
   const raw = row.rep_name?.trim() || row.source_name?.trim() || "";
   if (!raw || placeOnly(raw)) return null;
-  // The sheets write "Aya.Abdelwahab"; the dot is the sheet's separator, not part of the name.
+  // The sheets write "B-99"; the dot is the sheet's separator, not part of the name.
   return raw.replace(/\.(?=\S)/g, " ");
 }
 

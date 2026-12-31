@@ -166,7 +166,7 @@ export function runDirectOrdersArabicSearchTests() {
 
   // ── Whitespace must be folded, not just letter forms (2026-08-07) ─────────
   // A real, active, 42-invoice customer (PS/0001556836) was unreachable through this exact search
-  // because the stored name is one word ("ابوالفتوح") and a rep typed it as two ("ابو الفتوح").
+  // because the stored name is one word ("ابوالفتوح") and a rep typed it as two ("ابو الفضول").
   // Proven live against production before this migration: the OLD normalizer left both sides with a
   // surviving space mismatch, so the ILIKE substring check returned false — a real customer,
   // findable by nothing, is indistinguishable on screen from a customer that was never in the

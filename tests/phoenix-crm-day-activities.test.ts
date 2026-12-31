@@ -7,9 +7,12 @@ import {
   DAY_ACTIVITY_NOTE_MAX,
   PHOENIX_CRM_DAY_ACTIVITIES,
   dayActivityLabel,
+  dayActivityOf,
   isDayActivity,
   parseDayActivityDraft,
 } from "../src/lib/phoenix-crm/day-activities.ts";
+import { seatHeldBy, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
+import { buildTeamCalendar } from "../src/lib/phoenix-crm/team-calendar.ts";
 
 /**
  * Phoenix CRM — a DAY ACTIVITY: a working day that was not a call.
@@ -191,6 +194,55 @@ export function runPhoenixCrmDayActivitiesTests(): void {
     assert.ok(service.includes("activity_date: viewer.visitDay"), "the date is the server's, not the phone's");
     assert.equal(service.includes("activity_date: viewer.cairoToday"), false, "and it is the visit day, not the calendar day");
     assert.equal(/activity_date:\s*raw\./.test(service), false, "and never comes from the request body");
+  }
+
+  // ── Two people on one territory each keep their own day ─────────────────────────────────────────
+  //
+  // Owner, 23 Dec 2026, "Fix the missed day": two reps can hold one territory (a handover), and their days
+  // shared one row, so the missed day entered for the second replaced the one entered for the first.
+  {
+    const first = { repHrId: "CN-0013", kind: "meeting" };
+    const second = { repHrId: "PD-0010", kind: "training" };
+    assert.equal(dayActivityOf([first, second], "pd-0010", false), second, "each reads their own, whatever the letter case");
+    assert.equal(dayActivityOf([first], "PD-0010", false), null, "one who recorded nothing is never shown the other's");
+    assert.equal(dayActivityOf([first], "PD-0010", true), first, "a seat one person holds still shows a past day of whoever held it before");
+    assert.equal(dayActivityOf([], "PD-0010", true), null);
+
+    const seat = { seatId: "S1", occupantHrId: "PD-0010", occupants: ["CN-0013", "PD-0010"] } as unknown as OrgSeat;
+    assert.equal(seatHeldBy(seat, "cn-0013").occupantHrId, "CN-0013", "a day a rep writes is filed under that rep");
+    assert.equal(seatHeldBy(seat, "B-10").occupantHrId, "PD-0010", "somebody not on the seat never becomes its rep");
+
+    const [row] = buildTeamCalendar("2026-12", [{ seatId: "S1", person: "A", territory: "T", manager: null }], {
+      activities: [
+        { seatId: "S1", day: "2026-12-22", activity: "meeting" },
+        { seatId: "S1", day: "2026-12-22", activity: "training" },
+      ],
+    });
+    const cell = row.days.find((day) => day.day === "2026-12-22");
+    assert.equal(cell?.activity, "meeting");
+    assert.deepEqual(cell?.otherActivities, ["training"], "the calendar's square says both");
+
+    const migration = sql("supabase/migrations/20261223225612_phoenix_crm_day_activity_one_per_person_a_day.sql");
+    const person = "(upper(btrim(coalesce(rep_hr_id, ''))))";
+    assert.ok(migration.includes(`on public.phoenix_crm_day_activities (seat_id, activity_date, is_test, ${person})`), "one row a person a day");
+    assert.ok(migration.includes(`on conflict (seat_id, activity_date, is_test, ${person}) do update`), "a second save replaces that person's own row alone");
+    assert.match(migration, /drop constraint if exists phoenix_crm_day_activities_one_a_day;/);
+    assert.ok(migration.includes("and (v_rep is null or upper(btrim(coalesce(rep_hr_id, ''))) = upper(v_rep))"), "and clearing takes that person's alone");
+    assert.match(migration, /revoke execute on function public\.phoenix_crm_save_day_activity\(jsonb\) from public, anon, authenticated;/);
+
+    // Every save and every clear names the person, so none of them can reach the other's record.
+    for (const [path, calls] of [
+      ["src/lib/phoenix-crm/server/day-activities.ts", 2],
+      ["src/lib/phoenix-crm/server/missed-records.ts", 2],
+      ["src/lib/phoenix-crm/server/manager-missed-records.ts", 2],
+    ] as const) {
+      const writes = source(path).split('"phoenix_crm_save_day_activity"').slice(1).map((after) => after.slice(0, after.indexOf("});")));
+      assert.equal(writes.length, calls, `${path} writes a day in ${calls} places`);
+      for (const write of writes) assert.match(write, /rep_hr_id: /, `${path}: a day is saved and cleared for a named person`);
+    }
+    const panel = source("src/components/phoenix-crm/missed-record-panel.tsx");
+    assert.ok(panel.includes("form.dayActivities.find((row) => row.repHrId === repHrId)"), "the form opens on the chosen rep's record");
+    assert.ok(source("src/components/phoenix-crm/day-detail-view.tsx").includes("dayActivities.map((dayActivity, index) =>"), "the day page shows every person's record");
   }
 
   // ── The rep's own day to describe ───────────────────────────────────────────────────────────────

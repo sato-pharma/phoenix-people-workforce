@@ -65,8 +65,7 @@ export type PhoenixCrmDayDetail = VisitDayView &
     adminDeletes: boolean;
     /**
      * Every visit of the day as the record a manager's day carries — customer, type, half, clock, brick, area,
-     * address, single or double, who came along (owner, 2026-10-21: "everyone's visits in details … exactly as Mina
-     * Farouk"). Drawn as the same plan-against-actual table his day page draws. Read from the countable view, like
+     * address, single or double, who came along (owner, 2026-10-21: "everyone's visits in details … exactly as B-116"). Drawn as the same plan-against-actual table his day page draws. Read from the countable view, like
      * the calendar cell; empty when `visitsInFullUnread`.
      */
     visitsInFull: ManagerDayVisit[];
@@ -103,7 +102,7 @@ export async function loadPhoenixCrmDayDetail(
   // 🔴 THE SAME BASIS AS THE CALENDAR CELL THAT OPENED THIS PAGE. `countsAsVisit` is the row's own answer
   // (`visitCountsAsVisit`: a visit to a customer still waiting for validation counts as a visit, owner 2026-11-27),
   // so the headline here equals the grid's figure; `countsInKpi` says why a visit is in no KPI, in words.
-  const { archiveHistory, awaitingApproval, awaitingValidation, counts, heldForValidation, pharmacies } = dayDetailCounts(
+  const { archiveHistory, awaitingApproval, awaitingValidation, counts, heldForValidation, pharmacies, recordingRefused, recordingWaiting, rejectedAtSave } = dayDetailCounts(
     day.visits.map((visit) => ({
       archiveHistory: visit.archiveHistory,
       capturedAt: visit.capturedAt,
@@ -115,12 +114,14 @@ export async function loadPhoenixCrmDayDetail(
       customerValidated: visit.customerValidated,
       listType: visit.listType,
       pharmacyName: visit.pharmacyName,
+      recordingReview: visit.recordingReview,
+      rejectedAtSave: visit.farVisitRejection !== undefined,
     })),
   );
 
   const [{ onLeave, leaveUnread }, { visitsInFull, visitsInFullUnread }, privateCalendar] = await Promise.all([leaveRead, visitsInFullRead, privateCalendarRead]);
   const privateCalendarEntries = privateCalendar.entries.filter(
-    (entry) => !(onLeave && entry.source === "vacation") && !(day.dayActivity?.activityType === "interviews" && entry.source === "interview"),
+    (entry) => !(onLeave && entry.source === "vacation") && !(day.dayActivities.some((row) => row.activityType === "interviews") && entry.source === "interview"),
   );
 
   const seat = viewer.org.seats.get(day.territory.seatId);
@@ -140,6 +141,9 @@ export async function loadPhoenixCrmDayDetail(
     missedRecords,
     onLeave,
     pharmacies,
+    recordingRefused,
+    recordingWaiting,
+    rejectedAtSave,
     editsVisits: canEnterMissedRecords(viewer),
     privateCalendarEntries,
     privateCalendarUnread: privateCalendar.unread,

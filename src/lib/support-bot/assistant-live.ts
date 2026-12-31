@@ -11,7 +11,7 @@
 import { logError } from "@/lib/observability/log";
 import type { SupportAssistantPorts } from "@/lib/support-bot/assistant";
 import { supportClosingLines } from "@/lib/support-bot/assistant-closing";
-import { supportCustomerFact, supportMatchCustomers, type SupportListCustomer } from "@/lib/support-bot/assistant-customers";
+import { supportCustomerFact, supportMatchCustomers, supportOwnListCustomers, type SupportListCustomer } from "@/lib/support-bot/assistant-customers";
 import { writeSupportAssistantReply } from "@/lib/support-bot/assistant-reader";
 import { supportLoggable } from "@/lib/support-bot/loggable";
 import { loadSupportAccessContext } from "@/lib/support-bot/self-service-live";
@@ -104,8 +104,10 @@ export function liveSupportAssistant(): SupportAssistantPorts {
         if (!access) return { matches: [], readable: false };
         const [{ resolvePhoenixCrmViewer }, { loadTerritoryList }] = await Promise.all([import("@/lib/phoenix-crm/server/access"), import("@/lib/phoenix-crm/server/list")]);
         // The List exactly as the rep's own screen reads it — blinded for a rep by the List itself.
-        const view = await loadTerritoryList(await resolvePhoenixCrmViewer(access), null, false);
-        const customers = view.customers.map(listCustomerOf);
+        const viewer = await resolvePhoenixCrmViewer(access);
+        const own = await supportOwnListCustomers(viewer, (seatId) => loadTerritoryList(viewer, seatId, false));
+        if (!own) return { matches: [], readable: false };
+        const customers = own.map(listCustomerOf);
         const named = message ? supportMatchCustomers(message, customers) : [];
         const current = currentCustomerId ? customers.find((customer) => customer.customerId === currentCustomerId) : undefined;
         const found = current && !named.some((customer) => customer.customerId === current.customerId) ? [...named, current] : named;

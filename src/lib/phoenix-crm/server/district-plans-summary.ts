@@ -613,7 +613,14 @@ export function districtRepLeaveLine(rep: Pick<DistrictTeamRep, "leaveDays">, we
   return `On leave ${days.map(districtPlanShortDay).join(", ")}`;
 }
 
-/** The managers with a rep this week, in words: "With Sahar El Gallad, Hany Saad" or "No manager this week". */
+/** The rep's own week in words, naming the day that went back: "Sent", "Sent · Mon 21 back with the rep". */
+export function districtRepWeekLine(rep: Pick<DistrictTeamRep, "weekState" | "notSentDays">): string {
+  const label = DISTRICT_PLAN_REP_WEEK_LABEL[rep.weekState];
+  const back = rep.weekState === "sent" ? (rep.notSentDays ?? []) : [];
+  return back.length > 0 ? `${label} · ${back.map(districtPlanShortDay).join(", ")} back with the rep` : label;
+}
+
+/** The managers with a rep this week, in words: "With PD-0028, PD-0001" or "No manager this week". */
 export function districtRepManagersLine(rep: Pick<DistrictTeamRep, "managers" | "vacant">): string {
   if (rep.vacant) return "Seat is vacant";
   return rep.managers.length ? `With ${rep.managers.join(", ")}` : "No manager this week";
@@ -704,7 +711,7 @@ export function districtPlanListedSeats(weeks: readonly DistrictManagerWeek[], s
 // ── Whom they will visit ─────────────────────────────────────────────────────────────────────────
 
 /**
- * The customers the district managers ticked, read closely (owner, 2026-11-08, Dr. Hany Saad's sixth need: "know who
+ * The customers the district managers ticked, read closely (owner, 2026-11-08, PD-0001's sixth need: "know who
  * he goes with and whom he will visit"). A customer ticked on two half-days is ticked twice but is ONE customer: the
  * grades and specialities count customers, never ticks. A customer no longer on file is counted and named as such.
  */

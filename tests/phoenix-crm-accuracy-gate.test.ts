@@ -243,9 +243,14 @@ export function runPhoenixCrmAccuracyGateTests() {
     reader.includes("withinAccuracy(fix.accuracyMeters, VISIT_MAX_ACCURACY_METERS)"),
     "Log visit judges the kept reading by the server's own line, never a copy of it",
   );
-  assert.ok(reader.includes("if (goodEnough(bestRef.current)) return Promise.resolve(bestRef.current);"), "a reading inside the line is sent at once");
+  // Only "I started working" names a `withinMs`; without one, as on every visit, a reading inside the line is enough by itself.
   assert.ok(
-    reader.includes("if (goodEnough(bestRef.current) || watchRef.current === null) finish();"),
+    reader.includes("const enough = () => goodEnough(bestRef.current) && (withinMs === undefined || heardWithin(bestRef.current, withinMs));"),
+    "a reading inside the line is enough, whatever its age, unless the caller asks how old it is",
+  );
+  assert.ok(reader.includes("if (enough()) return Promise.resolve(bestRef.current);"), "a reading inside the line is sent at once");
+  assert.ok(
+    reader.includes("if (enough() || watchRef.current === null) finish();"),
     "a rough first reading waits for a sharper one, and a refusal still answers at once",
   );
 }

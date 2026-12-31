@@ -13,8 +13,10 @@ import {
   XCircle,
 } from "lucide-react";
 
+import { DailyDisputeCard } from "@/components/admin/deductions-daily-dispute-card";
 import { PicturePicker, PictureStrip } from "@/components/deductions/dispute-pictures";
 import { DisputeDecisionPanel } from "@/components/disputes/dispute-decision-panel";
+import { dailyDisputeInInbox, disputeWaitsOnReviewer } from "@/lib/dispute-center/state.ts";
 import type { AcceptedDeductionDispute, DisputeCase } from "@/lib/dispute-center/types.ts";
 import { compactDeductionsHrId } from "@/lib/deductions/candidate-key.ts";
 import { deductionsCategoryLabel } from "@/lib/deductions/calculations.ts";
@@ -35,7 +37,10 @@ import {
   phxLabelClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 /**
  * The Disputes inbox — every employee comment on a deduction that is still on a payslip, and
@@ -65,11 +70,25 @@ import { cn } from "@/lib/utils";
  * accepted, month-end and released daily: the employee, the day, the deduction, what they said, what
  * it was worth and when it was accepted. It is READ ONLY — the case itself opens in the Dispute
  * Center, where a decision is made and reopened. A table when the tab is wide, cards when it is not.
+ *
+ * RELEASED DAILY DEDUCTIONS (owner, 2026-12-26: "Why I can't find this dispute?"). A dispute on a daily
+ * deduction released during the month keeps its own table, and until that day it was listed here only
+ * once accepted; three open ones waited in the Dispute Center alone. They are cards in this same inbox
+ * now, counted in the same tiles, answered and decided through the Dispute Center's own routes.
  */
 
 type ReplyNotice = { tone: "success" | "error"; text: string };
 type Filter = "waiting" | "answered" | "all" | "accepted";
-type DisputesPayload = { accepted?: AcceptedDeductionDispute[] | null; threads: AdminDeductionCommentThread[] };
+type DisputesPayload = {
+  accepted?: AcceptedDeductionDispute[] | null;
+  /** Every dispute on a released daily deduction; null when that read failed. */
+  daily?: DisputeCase[] | null;
+  threads: AdminDeductionCommentThread[];
+};
+/** One card of the inbox: a month deduction's thread, or a released daily deduction's case. */
+type InboxItem =
+  | { at: string; daily: DisputeCase; thread: null }
+  | { at: string; daily: null; thread: AdminDeductionCommentThread };
 
 const REPLY_LIMIT = 2000;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -78,7 +97,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.error || payload?.message || `Request failed (${response.status})`);
+    throw new Error(replyMessage(payload, `Request failed (${response.status})`));
   }
   return payload as T;
 }
@@ -254,7 +273,7 @@ function CaseFile({ basis, thread }: { basis: DeductionDisputeBasis | null | und
                 <li
                   className={cn(
                     "border px-2 py-1 text-xs font-bold",
-                    charged ? "border-slate-300 bg-white text-slate-800" : "border-slate-200 bg-slate-50 text-slate-400 line-through",
+                    charged ? "border-slate-300 bg-white text-slate-800" : "border-slate-200 bg-slate-50 text-slate-500 line-through",
                   )}
                   key={day}
                 >
@@ -274,25 +293,25 @@ function CaseFile({ basis, thread }: { basis: DeductionDisputeBasis | null | und
       <Section title="How the amount is worked out">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @min-[460px]:grid-cols-4">
           <div className="min-w-0">
-            <dt className="text-phx-xs font-bold text-slate-400">Found</dt>
+            <dt className="text-phx-xs font-bold text-slate-500">Found</dt>
             <dd className="text-sm font-black text-slate-900">
               {basis.unit === "days" ? formatDays(basis.detectedValue) : formatMoney(basis.detectedValue)}
             </dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-phx-xs font-bold text-slate-400">{basis.ratePerUnit !== null ? "Rate per day" : "Rate"}</dt>
+            <dt className="text-phx-xs font-bold text-slate-500">{basis.ratePerUnit !== null ? "Rate per day" : "Rate"}</dt>
             <dd className="text-sm font-black text-slate-900">
               {basis.ratePerUnit !== null ? formatMoney(basis.ratePerUnit) : "Not per day"}
             </dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-phx-xs font-bold text-slate-400">Calculated</dt>
+            <dt className="text-phx-xs font-bold text-slate-500">Calculated</dt>
             <dd className="text-sm font-black text-slate-900">
               {basis.estimatedAmount !== null ? formatMoney(basis.estimatedAmount) : "Not calculated"}
             </dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-phx-xs font-bold text-slate-400">On the payslip</dt>
+            <dt className="text-phx-xs font-bold text-slate-500">On the payslip</dt>
             <dd className="text-sm font-black text-orange-600">{formatMoney(basis.chargedAmount)}</dd>
           </div>
         </dl>
@@ -434,7 +453,7 @@ function CaseDecision({ candidateId, onDecided }: { candidateId: string; onDecid
         setDispute(payload.case);
       })
       .catch((caught: unknown) => {
-        if (!cancelled) setError(caught instanceof Error ? caught.message : "The decision could not be loaded.");
+        if (!cancelled) setError(readFailureMessage(caught, "The decision could not be loaded."));
       });
     return () => {
       cancelled = true;
@@ -449,7 +468,7 @@ function CaseDecision({ candidateId, onDecided }: { candidateId: string; onDecid
     );
   }
   if (!dispute) {
-    return <p className="mt-4 border-t border-slate-200 pt-3 text-xs font-semibold text-slate-500">Loading the decision</p>;
+    return <LoadingLine className="mt-4 border-t border-slate-200 pt-3 text-xs font-semibold text-slate-500">Loading the decision…</LoadingLine>;
   }
   if (!dispute.viewer.isReviewer) return null;
   return (
@@ -607,9 +626,9 @@ function AcceptedDisputes({ query, rows }: { query: string; rows: AcceptedDeduct
         <table className="w-full table-fixed border-collapse">
           <colgroup>
             <col className="w-[18%]" />
+            <col className="w-[26.5%]" />
             <col className="w-[27%]" />
-            <col className="w-[27%]" />
-            <col className="w-[13%]" />
+            <col className="w-[13.5%]" />
             <col className="w-[15%]" />
           </colgroup>
           <thead>
@@ -685,6 +704,8 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
   const [threads, setThreads] = useState<AdminDeductionCommentThread[] | null>(null);
   // null: the accepted list could not be read. It arrives with the threads, in the same answer.
   const [accepted, setAccepted] = useState<AcceptedDeductionDispute[] | null>(null);
+  // null: the daily disputes could not be read, which the screen says in words.
+  const [daily, setDaily] = useState<DisputeCase[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter | null>(null);
   const [query, setQuery] = useState("");
@@ -708,10 +729,11 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
       .then((payload) => {
         if (cancelled) return;
         setAccepted(payload.accepted ?? null);
+        setDaily(payload.daily ?? null);
         setThreads(payload.threads ?? []);
       })
       .catch((caught: unknown) => {
-        if (!cancelled) setError(caught instanceof Error ? caught.message : "Could not load disputes.");
+        if (!cancelled) setError(readFailureMessage(caught, "Could not load disputes."));
       });
     return () => {
       cancelled = true;
@@ -739,6 +761,19 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
     }
   }
 
+  // A daily card was answered or decided: it stays on screen until a view button is pressed, and the
+  // counts and the Accepted view are read again behind it.
+  async function refreshAfterDailyChange(ref: string) {
+    setJustDecided((current) => ({ ...current, [ref]: true }));
+    try {
+      const payload = await fetchJson<DisputesPayload>("/api/admin/deductions/comments");
+      setAccepted(payload.accepted ?? null);
+      if (payload.daily) setDaily(payload.daily);
+    } catch {
+      // The change itself saved and the card said so; a failed re-read leaves the list as it was.
+    }
+  }
+
   // Once the threads are in and the deep-linked one is on screen, bring it into view.
   useEffect(() => {
     if (!highlightCandidateId || !threads) return;
@@ -748,14 +783,24 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
   const counts = useMemo(() => {
     const list = threads ?? [];
     const waiting = list.filter(isWaiting);
+    const dailyList = (daily ?? []).filter(dailyDisputeInInbox);
+    const dailyWaiting = dailyList.filter((dispute) => disputeWaitsOnReviewer(dispute.state));
+    const all = list.length + dailyList.length;
+    const waitingCount = waiting.length + dailyWaiting.length;
     return {
-      all: list.length,
-      answered: list.length - waiting.length,
-      contested: waiting.reduce((sum, thread) => sum + (thread.line?.appliedAmount ?? 0), 0),
-      longestWait: waiting.reduce((max, thread) => Math.max(max, wholeDaysSince(thread.latestCommentAt)), 0),
-      waiting: waiting.length,
+      all,
+      answered: all - waitingCount,
+      contested:
+        waiting.reduce((sum, thread) => sum + (thread.line?.appliedAmount ?? 0), 0) +
+        dailyWaiting.reduce((sum, dispute) => sum + (dispute.dailyLine?.amount ?? 0), 0),
+      longestWait: Math.max(
+        0,
+        ...waiting.map((thread) => wholeDaysSince(thread.latestCommentAt)),
+        ...dailyWaiting.map((dispute) => wholeDaysSince(dispute.lastActivityAt)),
+      ),
+      waiting: waitingCount,
     };
-  }, [threads]);
+  }, [threads, daily]);
 
   // The default view is the work: what is waiting — and only that, so a dispute he has answered or
   // decided is not the first thing he meets again (owner, 2026-12-09). The answered ones are one press
@@ -763,11 +808,11 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
   // answered in the meantime.
   const activeFilter: Filter = filter ?? (highlightCandidateId ? "all" : "waiting");
 
-  const visible = useMemo(() => {
+  const visible = useMemo<InboxItem[]>(() => {
+    // The Accepted view is its own list; none of the inbox cards belong under it.
+    if (activeFilter === "accepted") return [];
     const needle = query.trim().toLowerCase();
-    return (threads ?? []).filter((thread) => {
-      // The Accepted view is its own list; none of the inbox cards belong under it.
-      if (activeFilter === "accepted") return false;
+    const shownThreads = (threads ?? []).filter((thread) => {
       if (!justDecided[thread.candidateId]) {
         if (activeFilter === "waiting" && !isWaiting(thread)) return false;
         if (activeFilter === "answered" && isWaiting(thread)) return false;
@@ -775,7 +820,20 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
       if (!needle) return true;
       return String(thread.line?.employeeName ?? "").toLowerCase().includes(needle);
     });
-  }, [threads, activeFilter, query, justDecided]);
+    const shownDaily = (daily ?? []).filter((dispute) => {
+      if (!justDecided[dispute.ref]) {
+        if (!dailyDisputeInInbox(dispute)) return false;
+        if (activeFilter === "waiting" && !disputeWaitsOnReviewer(dispute.state)) return false;
+        if (activeFilter === "answered" && disputeWaitsOnReviewer(dispute.state)) return false;
+      }
+      return !needle || dispute.employeeName.toLowerCase().includes(needle);
+    });
+    // One list, the newest word first, whichever kind of deduction it is about.
+    return [
+      ...shownDaily.map((dispute): InboxItem => ({ at: dispute.lastActivityAt, daily: dispute, thread: null })),
+      ...shownThreads.map((thread): InboxItem => ({ at: thread.latestCommentAt, daily: null, thread })),
+    ].sort((left, right) => (Date.parse(right.at) || 0) - (Date.parse(left.at) || 0));
+  }, [threads, daily, activeFilter, query, justDecided]);
 
   const visibleAccepted = useMemo(() => {
     if (accepted === null) return null;
@@ -842,7 +900,7 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
     } catch (caught) {
       setNotice((current) => ({
         ...current,
-        [candidateId]: { text: caught instanceof Error ? caught.message : "Reply could not be sent.", tone: "error" },
+        [candidateId]: { text: saveFailureMessage(caught, "Reply could not be sent."), tone: "error" },
       }));
     } finally {
       setSavingId(null);
@@ -859,7 +917,7 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
   }
 
   if (!threads) {
-    return <p className="px-1 py-6 text-sm font-semibold text-slate-500">Loading disputes</p>;
+    return <LoadingLine className="px-1 py-6 text-sm font-semibold text-slate-500">Loading disputes…</LoadingLine>;
   }
 
   // An empty inbox still leaves the Accepted view to read, so the filters stay on screen whenever
@@ -869,12 +927,12 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
       <MessageSquare aria-hidden className="mx-auto h-8 w-8 text-slate-300" />
       <p className="mt-3 text-sm font-black text-slate-900">No disputes</p>
       <p className="mx-auto mt-1 max-w-md text-sm font-semibold text-slate-500">
-        When an employee comments on a deduction that is on their payslip, their message appears here with the
-        full reason behind the deduction{canReply ? " and you can reply." : "."}
+        When an employee disputes a deduction, on their payslip or released during the month, it appears here with
+        the full reason behind the deduction{canReply ? " and you can reply." : "."}
       </p>
     </div>
   );
-  if (threads.length === 0 && accepted !== null && accepted.length === 0) return emptyInbox;
+  if (threads.length === 0 && daily !== null && daily.length === 0 && accepted !== null && accepted.length === 0) return emptyInbox;
 
   // A count that could not be read is left off the button, never printed as 0.
   const filterButtons: Array<{ key: Filter; label: string; count: number | null }> = [
@@ -949,9 +1007,16 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
         </label>
       </div>
 
+      {daily === null ? (
+        <div className="flex items-center gap-2 border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800" role="alert">
+          <XCircle aria-hidden className="h-4 w-4 shrink-0" />
+          The disputes on released daily deductions could not be loaded, so they are missing here. Reload the page to read them again.
+        </div>
+      ) : null}
+
       {activeFilter === "accepted" ? (
         <AcceptedDisputes query={query.trim()} rows={visibleAccepted} />
-      ) : threads.length === 0 ? (
+      ) : counts.all === 0 && visible.length === 0 ? (
         emptyInbox
       ) : visible.length === 0 ? (
         <div className="border border-slate-200 bg-white px-4 py-8 text-center">
@@ -966,7 +1031,19 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
         </div>
       ) : null}
 
-      {visible.map((thread) => {
+      {visible.map((item) => {
+        if (item.daily) {
+          const dispute = item.daily;
+          return (
+            <DailyDisputeCard
+              canReply={canReply}
+              key={`daily:${dispute.ref}`}
+              listed={dispute}
+              onChanged={() => refreshAfterDailyChange(dispute.ref)}
+            />
+          );
+        }
+        const thread = item.thread;
         const line = thread.line;
         const isHighlighted = Boolean(highlightCandidateId && thread.candidateId === highlightCandidateId);
         const waiting = isWaiting(thread);
@@ -1070,7 +1147,7 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
                             {author.name}
                             {author.isEmployee ? "" : " · HR"}
                           </span>
-                          <span className="font-semibold normal-case tracking-normal text-slate-400">
+                          <span className="font-semibold normal-case tracking-normal text-slate-500">
                             {cairoDateTime(comment.createdAt)}
                           </span>
                         </p>
@@ -1105,8 +1182,8 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
                       value={draft}
                     />
                     <div className="mt-1 flex items-center justify-between gap-3">
-                      <span className="text-xs font-semibold text-slate-400">Ctrl + Enter sends</span>
-                      <span className="text-xs font-semibold text-slate-400">
+                      <span className="text-xs font-semibold text-slate-500">Ctrl + Enter sends</span>
+                      <span className="text-xs font-semibold text-slate-500">
                         {draft.length} / {REPLY_LIMIT}
                       </span>
                     </div>

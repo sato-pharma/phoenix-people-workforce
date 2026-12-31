@@ -14,9 +14,17 @@
  * WHY MEMORY AND NOT `unstable_cache`. The rows are about 2.7 MB as JSON — over the data cache's 2 MB an entry — and
  * the website runs as one replica (docs/deployment.md), so a clear here reaches every reader.
  *
- * This module holds only the clock and the clear. It imports nothing, so `customer-potential.ts` can clear it without
- * importing the Potential vs sales reader (and that reader's imports) into the write path.
+ * This module holds only the clock and the clear. It imports the shared memory and nothing else, so `customer-potential.ts`
+ * can clear it without importing the Potential vs sales reader (and that reader's imports) into the write path.
+ *
+ * ONE CLEAR FOR BOTH PAGES: the Potential summary holds the same saved potentials (`heldRangeCustomers`), so a rep's save
+ * drops its copy here too, and no write has two things to remember.
  */
+
+import { bumpSharedReadGeneration } from "@/lib/cache/shared-read";
+
+/** The Potential summary's held customers, in the shared memory (owner, 27 Dec 2026: "make it more faster"). */
+export const POTENTIAL_RANGE_CUSTOMERS_SHARED = "phoenix-crm-potential-range-customers";
 
 /** How long one copy is served before it is read again. */
 export const POTENTIAL_SALES_BASIS_TTL_MS = 5 * 60 * 1000;
@@ -26,10 +34,11 @@ type Held<T> = { at: number; generation: number; value: Promise<T> };
 let generation = 0;
 let held: Held<unknown> | null = null;
 
-/** Drop the copy: the next reader reads the company again. Called after every potential or link write. */
+/** Drop both copies: the next reader reads the company again. Called after every potential or link write. */
 export function forgetPotentialSalesBasis(): void {
   generation += 1;
   held = null;
+  bumpSharedReadGeneration(POTENTIAL_RANGE_CUSTOMERS_SHARED, "a potential or a pharmacy link was saved");
 }
 
 /**

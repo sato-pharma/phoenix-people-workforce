@@ -165,12 +165,15 @@ function MissedVisitForm({
   isTest,
   onCancel,
   onSaved,
+  repHrId,
   seatId,
 }: {
   form: MissedRecordForm;
   isTest: boolean;
   onCancel: () => void;
   onSaved: (entry: SavedEntry) => void;
+  /** The rep he chose on a seat two people hold; null until he does, and on every other seat. */
+  repHrId: string | null;
   seatId: string;
 }) {
   const action = useCrmAction();
@@ -195,6 +198,7 @@ function MissedVisitForm({
   // 🔴 Products and comment are OPTIONAL on his entry, and only on his (owner, 2026-10-24).
   const ready =
     customer !== null &&
+    (form.reps.length === 0 || repHrId !== null) &&
     planned !== null &&
     peopleReady &&
     (planned === "planned" || (reasonLength >= UNPLANNED_REASON_MIN && reasonLength <= UNPLANNED_REASON_MAX));
@@ -219,6 +223,7 @@ function MissedVisitForm({
       seatId,
       test: isTest,
       id: idRef.current,
+      repHrId,
       customerId: customer.customerId,
       visitDate: form.date,
       visitTime: time,
@@ -391,16 +396,20 @@ function MissedActivityForm({
   isTest,
   onCancel,
   onSaved,
+  repHrId,
   seatId,
 }: {
   form: MissedRecordForm;
   isTest: boolean;
   onCancel: () => void;
   onSaved: (entry: SavedEntry) => void;
+  /** The rep he chose on a seat two people hold; null until he does, and on every other seat. */
+  repHrId: string | null;
   seatId: string;
 }) {
   const action = useCrmAction();
-  const current = form.dayActivity;
+  // On a territory two people hold, the chosen rep's own record; the panel asks who before it opens this form.
+  const current = form.reps.length > 0 ? (form.dayActivities.find((row) => row.repHrId === repHrId) ?? null) : form.dayActivity;
   const [activity, setActivity] = useState<PhoenixCrmDayActivity | null>(current?.activityType ?? null);
   const [halfDay, setHalfDay] = useState(current?.halfDay ?? false);
   const [note, setNote] = useState(current?.note ?? "");
@@ -408,7 +417,7 @@ function MissedActivityForm({
 
   // 🔴 The rep's own record stays his: only a day he left empty, or one the Super Admin entered, is
   // offered here. The server refuses the rest anyway.
-  if (current && form.activityIsRepsOwn) {
+  if (current && !current.enteredByAdmin) {
     return (
       <div className="grid min-w-0 gap-3">
         <CrmNote title="Recorded by the rep" tone="info">
@@ -423,7 +432,7 @@ function MissedActivityForm({
 
   async function save() {
     if (activity === null) return;
-    const body = { record: "activity", seatId, test: isTest, activityDate: form.date, activityType: activity, halfDay, note: note.trim() || null };
+    const body = { record: "activity", seatId, test: isTest, repHrId, activityDate: form.date, activityType: activity, halfDay, note: note.trim() || null };
     await action.run(
       "activity",
       () => crmPost<ActivitySaved>("/api/phoenix-crm/missed-records", body, "saved"),
@@ -432,7 +441,7 @@ function MissedActivityForm({
   }
 
   async function clear() {
-    const body = { record: "activity", seatId, test: isTest, activityDate: form.date, clear: true };
+    const body = { record: "activity", seatId, test: isTest, repHrId, activityDate: form.date, clear: true };
     await action.run(
       "clear",
       () => crmPost<ActivitySaved>("/api/phoenix-crm/missed-records", body, "saved"),
@@ -500,12 +509,14 @@ export function MissedRecordPanel({
   const [mode, setMode] = useState<Mode | null>(null);
   const [opened, setOpened] = useState(false);
   const [saved, setSaved] = useState<SavedEntry | null>(null);
+  const [repHrId, setRepHrId] = useState<string | null>(null);
   // Read once the panel is first opened, and again after every save — the customers already visited
   // that day change with each visit entered.
   const form = useCrmGet<MissedRecordForm>(opened ? crmUrl("/api/phoenix-crm/missed-records", { date, seatId, test: isTest }) : null, "form");
 
   function open(next: Mode) {
     setSaved(null);
+    setRepHrId(null);
     setMode(next);
     if (opened) form.reload();
     else setOpened(true);
@@ -541,17 +552,35 @@ export function MissedRecordPanel({
           <>
             {form.error ? <CrmLoadError message={form.error} onRetry={form.reload} /> : null}
             {!form.data && !form.error ? <CrmLoading label="Reading the day" /> : null}
-            {form.data && mode === "visit" ? (
-              <MissedVisitForm form={form.data} isTest={isTest} onCancel={() => setMode(null)} onSaved={done} seatId={seatId} />
+            {form.data && form.data.reps.length > 0 ? (
+              // Two people hold this territory (a handover), so he says whose record it is.
+              <CrmField label="The rep this record is for">
+                <CrmChoice
+                  columns={2}
+                  label="The rep this record is for"
+                  onChange={(next) => setRepHrId(next)}
+                  options={form.data.reps.map((person) => ({ label: <bdi>{person.name}</bdi>, value: person.hrId }))}
+                  value={repHrId}
+                />
+              </CrmField>
             ) : null}
-            {form.data && mode === "activity" ? (
+            {form.data && mode === "visit" ? (
+              <MissedVisitForm form={form.data} isTest={isTest} onCancel={() => setMode(null)} onSaved={done} repHrId={repHrId} seatId={seatId} />
+            ) : null}
+            {form.data && mode === "activity" && form.data.reps.length > 0 && repHrId === null ? (
+              <div>
+                <CrmButton onClick={() => setMode(null)}>Back</CrmButton>
+              </div>
+            ) : null}
+            {form.data && mode === "activity" && (form.data.reps.length === 0 || repHrId !== null) ? (
               <MissedActivityForm
-                // A fresh form for each read, so it starts from what the day holds now.
+                // A fresh form for each read and each rep, so it starts from what that person's day holds now.
                 form={form.data}
                 isTest={isTest}
-                key={`${form.data.dayActivity?.activityType ?? "none"}|${form.data.dayActivity?.enteredByAdmin ?? false}`}
+                key={`${repHrId ?? ""}|${[form.data.dayActivity, ...form.data.dayActivities].map((row) => `${row?.activityType ?? "none"}|${row?.enteredByAdmin ?? false}`).join("|")}`}
                 onCancel={() => setMode(null)}
                 onSaved={done}
+                repHrId={repHrId}
                 seatId={seatId}
               />
             ) : null}

@@ -94,7 +94,9 @@ export async function runPhoenixCrmUnplannedVisitTests(): Promise<void> {
       assert.ok(file, `a migration matches ${needle}`);
       return readFileSync(new URL(file, dir), "utf8");
     };
-    const save = latest(/create or replace function public\.phoenix_crm_save_visit\(/);
+    // The rep's save alone: the same file may redefine the missed-visit entry, which keeps its floor.
+    const saveFile = latest(/create or replace function public\.phoenix_crm_save_visit\(/);
+    const save = saveFile.slice(saveFile.indexOf("create or replace function public.phoenix_crm_save_visit(")).split(/\n\$\$;/)[0];
     assert.match(save, /if v_clarification is not null and char_length\(v_clarification\) > 500 then\s+raise exception 'phoenix_crm:clarification_required'/, "the rep's save refuses only a reason over the ceiling");
     assert.doesNotMatch(save, /v_clarification is null or char_length\(v_clarification\) < /, "and never a blank or short one");
     const column = latest(/add constraint phoenix_crm_unplanned_visits_clarification/);
@@ -354,8 +356,8 @@ export async function runPhoenixCrmUnplannedVisitTests(): Promise<void> {
     assert.match(unplanned, /\.\.\.companionHrIds\(row\)/, "unplannedPeople must ask for the companions' names");
 
     const names = new Map([
-      ["AI0001", "Khaled Saied"],
-      ["AI0002", "Nermeen Salah"],
+      ["AI0001", "Kareem Sobeih"],
+      ["AI0002", "Nabil Shaaban"],
       ["AI0003", "Mahmoud Fathy"],
     ]);
     const row: Record<string, unknown> = {
@@ -386,7 +388,7 @@ export async function runPhoenixCrmUnplannedVisitTests(): Promise<void> {
     assert.deepEqual(
       view.companions,
       [
-        { role: "Manager", name: "Nermeen Salah" },
+        { role: "Manager", name: "Nabil Shaaban" },
         { role: "Product or training manager", name: "Mahmoud Fathy" },
       ],
       "the companions are NAMED, in role order, and a null column drops out rather than printing a blank",

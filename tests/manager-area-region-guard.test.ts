@@ -194,8 +194,8 @@ export async function runManagerAreaRegionGuardTests() {
   // ---------------------------------------------------------------------------------------
   assert.equal(describeManagerAreaDrift([]), null, "a clean run must log nothing at all");
   const summary = describeManagerAreaDrift([...drifted, ...missing]);
-  assert.match(String(summary), /1 manager\(s\)/);
-  assert.match(String(summary), /1 region\(s\)/);
+  assert.match(String(summary), /\b1 manager\b/);
+  assert.match(String(summary), /\b1 region\b/);
 
   // ---------------------------------------------------------------------------------------
   // The same drift, one table over: the TEAM.

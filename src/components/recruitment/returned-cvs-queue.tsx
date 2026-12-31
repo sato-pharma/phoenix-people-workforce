@@ -211,7 +211,7 @@ export function ReturnedCvsQueue({ groups: initialGroups }: { groups: ReturnedCv
               <div className="px-4 pt-3 sm:px-5" key={reason.reasonCode}>
                 <div className="flex flex-wrap items-center gap-2">
                   <RecruitmentPill tone="amber">{reason.reasonLabel}</RecruitmentPill>
-                  <span className="text-xs font-semibold tabular-nums text-slate-400">
+                  <span className="text-xs font-semibold tabular-nums text-slate-500">
                     {reason.items.length === 1 ? "1 CV" : `${reason.items.length} CVs`}
                   </span>
                 </div>

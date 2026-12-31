@@ -34,7 +34,7 @@ export function EvidenceTable({ columns, rows, title }: { columns: ReadonlyArray
                 </span>
               ) : column.role === "time" ? (
                 <span className="shrink-0 text-right leading-tight" key={column.label}>
-                  <span className="block text-phx-xs font-black uppercase tracking-[0.12em] text-slate-400">{column.label}</span>
+                  <span className="block text-phx-xs font-black uppercase tracking-[0.12em] text-slate-500">{column.label}</span>
                   <span className="tabular-nums font-bold text-slate-900">{row[column.role]}</span>
                 </span>
               ) : (

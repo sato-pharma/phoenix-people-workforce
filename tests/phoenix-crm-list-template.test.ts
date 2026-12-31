@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { checkWorkbook } from "../scripts/check-workbook-integrity.mjs";
+import { parseListSheetHours } from "../src/lib/phoenix-crm/list-sheet-hours.ts";
+import type { PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
+import { importListTemplate } from "../src/lib/phoenix-crm/server/list-template.ts";
 import { buildPhoenixCrmListTemplate } from "../src/lib/phoenix-crm/server/list-template-workbook.ts";
 import { excelCellText, loadExcelWorkbook } from "../src/lib/uploads/exceljs-rows.ts";
 
 import {
   foldHeader,
+  HOURS_CLOSED_VALIDATED,
+  hoursClosedNote,
   isTemplateHintRow,
   locateTemplateColumns,
   parseTemplateRow,
@@ -16,13 +21,14 @@ import {
   readTemplateRows,
   TEMPLATE_COLUMNS,
   TEMPLATE_EXISTING_REQUIRED_KEYS,
+  TEMPLATE_OLD_SHEET_MESSAGE,
   TEMPLATE_REQUIRED_KEYS,
   TEMPLATE_SEAT_LABEL,
   TEMPLATE_SHEET,
   type TemplateColumnKey,
   type TemplateExistingColumnKey,
 } from "../src/lib/phoenix-crm/list-template-rules.ts";
-import { territoryName, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
+import { TERRITORY_TIER, territoryName, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
@@ -44,7 +50,7 @@ function read(path: string): string {
 const MIGRATION = "supabase/migrations/20261003000753_phoenix_crm_list_template_bulk_add.sql";
 const MIGRATION_HOURS = "supabase/migrations/20261005221500_phoenix_crm_list_sheet_days_and_hours.sql";
 /** The LAST definer of phoenix_crm_load_list_customers — the body production runs. */
-const MIGRATION_LIVE_LOADER = "supabase/migrations/20261222211439_phoenix_crm_sheet_hours_for_a_sent_back_customer.sql";
+const MIGRATION_LIVE_LOADER = "supabase/migrations/20261223225134_phoenix_crm_sheet_hours_by_customer_id.sql";
 
 function cells(overrides: Partial<Record<TemplateColumnKey, unknown>> = {}): Partial<Record<TemplateColumnKey, unknown>> {
   return { grade: "A", listType: "PM", name: "Dr Ahmed Shalaby", potentialGrade: "AB", ...overrides };
@@ -99,6 +105,9 @@ function checkRow(): void {
   const international = parseTemplateRow(3, cells({ phone: "0020 100 123 4567" }));
   assert.equal(international.kind === "row" ? international.value.phone : null, "+201001234567", "and a 00 prefix becomes a +");
   assert.equal(parseTemplateRow(3, cells({ phone: "12" })).kind, "refused", "a phone too short to be one is refused");
+  assert.equal(parseTemplateRow(3, cells({ phone: "0100000000" })).kind, "refused", "and so is one digit repeated (owner, 2026-12-26)");
+  const zeroLost = parseTemplateRow(3, cells({ phone: "1001234567" }));
+  assert.equal(zeroLost.kind === "row" ? zeroLost.value.phone : null, "01001234567", "the first 0 Excel dropped is put back");
   assert.equal(good.value.whereToFind, "Above the pharmacy");
 
   assert.equal(parseTemplateRow(2, {}).kind, "blank", "the sheet's spare rows are skipped in silence");
@@ -167,6 +176,26 @@ function checkSheet(): void {
     "only the second PM Dr One is refused — the ungraded doctor now loads, not refused",
   );
   assert.match(refused[0]!.reason, /row 7/, "and a duplicate names the row it duplicates, so the SFE can see both");
+
+  // 🔴 THE SHEET KNOWS A CUSTOMER BY THE LOADER'S OWN NAME FOLD (code review, 23 Dec 2026). Keyed on lower case
+  // alone, two spellings of one doctor both passed the sheet; the loader folded them to one, loaded the first
+  // and answered the second "already on this territory's list", sending the SFE to a list he was never on.
+  const twoSpellings = readTemplateRows([
+    { cells: cells({ name: "د. أحمد علي" }), row: 7 },
+    { cells: cells({ name: "احمد على" }), row: 8 },
+  ]);
+  assert.deepEqual(twoSpellings.customers.map((customer) => customer.row), [7], "one doctor written two ways is one row of the sheet");
+  assert.match(twoSpellings.refused[0]?.reason ?? "", /row 7/, "and the second spelling is pointed at the sheet's own earlier row");
+
+  // 🔴 A CLOSED HOURS CELL SAYS WHERE THE CUSTOMER REALLY STANDS. Every closed row read "Already validated",
+  // which told the SFE that a customer waiting to be added, or one in the Archive, was validated.
+  assert.equal(hoursClosedNote("active", true), HOURS_CLOSED_VALIDATED, "only a customer on the list is already validated");
+  assert.match(hoursClosedNote("pending", true), /^Place already captured/, "one waiting with a place in use says so");
+  assert.match(hoursClosedNote("outside", true), /^Waiting to be added/, "one waiting to be added is never called validated");
+  assert.match(hoursClosedNote("dropped", false), /^In the Archive/, "nor is one in the Archive");
+  for (const status of ["pending", "outside", "dropped"]) {
+    assert.equal(readTemplateHoursRows([{ cells: { daysAndHours: hoursClosedNote(status, true), listType: "PM", name: "Dr Closed Cell" }, row: 3 }]).length, 0, `and the ${status} sentence is never read back as hours`);
+  }
 }
 
 // ── The sheet names its own territory ────────────────────────────────────────────────────────────
@@ -363,6 +392,8 @@ async function checkBuildsAndReadsBack(): Promise<void> {
     existing: [
       // One already validated: his hours are the rep's, and the sheet must not invite them to be retyped.
       { acceptsHours: false, daysAndHours: "Sat 5:00 PM – 8:00 PM", grade: "A", listType: "PM", name: "Dr Already There", speciality: "Pediatrics", status: "On the list" },
+      // One still waiting whose hours came from an earlier sheet: they are printed, and still his to change.
+      { acceptsHours: true, daysAndHours: "Sat 5:00 PM – 8:00 PM", grade: "A", listType: "PM", name: "Dr Waiting With Hours", speciality: "Pediatrics", status: "Waiting to be validated" },
       // One still waiting, with nothing known: this is the row the SFE writes the hours on.
       { acceptsHours: true, daysAndHours: null, grade: "B", listType: "AM", name: "Dr Waiting To Be Seen", speciality: "Internal medicine", status: "Waiting to be validated" },
       // Validated with no hours recorded: the cell must say it will do nothing, or the sheet invites
@@ -371,7 +402,7 @@ async function checkBuildsAndReadsBack(): Promise<void> {
     ],
     generatedAtIso: "2026-10-03T06:00:00.000Z",
     lineName: "Pedia",
-    preparedFor: "Omar Gawish",
+    preparedFor: "Omayma Gaweesh",
     repName: "A Rep",
     seatId: "SEAT-PED-REP-AB1",
     territoryName: "Alex / Beheira 1 · Pedia",
@@ -472,16 +503,23 @@ async function checkBuildsAndReadsBack(): Promise<void> {
     existingRows.push({ cells: line, row: rowNumber });
   }
 
-  // The customer who already HAS hours: they are printed, and they survive the trip through Excel. If
+  // The waiting customer who already HAS hours: they are printed, and they survive the trip through Excel. If
   // this drifts, re-uploading an untouched sheet rewrites a clinic's evening and nothing notices.
   const hoursAsRead = readTemplateHoursRows(existingRows);
-  const alreadyThere = hoursAsRead.find((entry) => entry.name === "Dr Already There");
-  assert.ok(alreadyThere, "the hours printed for a customer who has them read back off the emitted sheet");
+  const withHours = hoursAsRead.find((entry) => entry.name === "Dr Waiting With Hours");
+  assert.ok(withHours, "the hours printed for a waiting customer read back off the emitted sheet");
   assert.deepEqual(
-    alreadyThere?.timings.map((timing) => `${timing.weekday}:${timing.startMinute}-${timing.endMinute}`),
+    withHours?.timings.map((timing) => `${timing.weekday}:${timing.startMinute}-${timing.endMinute}`),
     ["6:1020-1200"],
     "as the same Saturday evening, not as a date Excel invented",
   );
+  // The same hours printed for a validated customer are the rep's, so they are never sent (23 Dec 2026).
+  assert.match(
+    String(existingRows.find((entry) => String(entry.cells.name ?? "") === "Dr Already There")?.cells.daysAndHours ?? ""),
+    /5:00 PM/,
+    "a validated customer's hours are still printed",
+  );
+  assert.ok(!hoursAsRead.some((entry) => entry.name === "Dr Already There"), "and never read back");
   assert.ok(
     !hoursAsRead.some((entry) => entry.name === "Dr Waiting To Be Seen"),
     "and the one with an empty cell yields nothing at all — the sheet prints every customer, few get hours",
@@ -596,7 +634,7 @@ function checkDaysAndHours(): void {
   }
 
   // The second sheet is an INPUT for this one column, and silent about everything else.
-  assert.deepEqual([...TEMPLATE_EXISTING_REQUIRED_KEYS], ["name", "daysAndHours"], "the second sheet is read when it names a customer and his hours");
+  assert.deepEqual([...TEMPLATE_EXISTING_REQUIRED_KEYS], ["name", "daysAndHours", "customerId"], "the second sheet names a customer, his hours and his id, or it is an old one");
   const readBack = readTemplateHoursRows([
     { cells: { daysAndHours: "Sat 17:00-20:00", listType: "PM", name: "Dr Already There" }, row: 3 },
     // Every one of these is an ordinary line on a real sheet, and every one must produce NOTHING rather
@@ -634,6 +672,17 @@ function checkDaysAndHours(): void {
   // in use; the loader refused anyone who had EVER had one, so a rejected customer's hours were skipped.
   assert.match(liveLoader, /where pl\.customer_id = c\.id and pl\.status = 'active'\)/, "🔴 the hours pass asks for a place in use, as the sheet does");
   assert.doesNotMatch(liveLoader, /where pl\.customer_id = c\.id\)/, "never for any place he ever had");
+  // 🔴 THE HOURS HE ALREADY HOLDS ARE NOT A LOAD (23 Dec 2026). The sheet prints a waiting customer's draft
+  // hours, so an untouched cell came back on every upload and was written, logged and counted as "filled in".
+  const hoursPass = liveLoader.slice(liveLoader.indexOf("if jsonb_typeof(p -> 'hours') = 'array' then"));
+  assert.match(hoursPass, /select c\.id, c\.intake_timings into v_target, v_held/, "the hours pass reads the hours the customer already holds");
+  const unchanged = hoursPass.indexOf("if v_held is not distinct from v_timings then");
+  assert.ok(
+    unchanged > 0 && unchanged < hoursPass.indexOf("update public.phoenix_crm_customers"),
+    "🔴 and passes an unchanged row over BEFORE the write, the event and the count",
+  );
+  // Two waiting customers can share a folded name, so a line that carries an id is given to that customer alone.
+  assert.match(hoursPass, /and \(v_customer_id is null or c\.id = v_customer_id\)\s+and c\.list_type = v_list_type\s+and public\.phoenix_crm_fold_name\(c\.name\) =/, "🔴 the id picks between namesakes, and the name still has to agree");
   const customerLoop = liveLoader.slice(
     liveLoader.indexOf("create or replace function public.phoenix_crm_load_list_customers"),
     liveLoader.indexOf("if jsonb_typeof(p -> 'hours') = 'array' then"),
@@ -643,12 +692,6 @@ function checkDaysAndHours(): void {
     customerLoop.includes(`v_row -> '${hoursKey}'`),
     `the payload sends the hours as "${hoursKey}", which the loader's new-customer loop must read — it reads v_row -> 'timings'`,
   );
-  // A sheet downloaded before this column existed has no such sheet, or has it with no hours column.
-  // Neither may throw: the upload it belongs to must still load its customers.
-  const reader = service.slice(service.indexOf("function readExistingHours("));
-  assert.match(reader, /if \(!sheet\) return \[\];/, "a workbook without that sheet reads as no hours");
-  assert.match(reader, /if \(!header\) return \[\];/, "and one without its header row too");
-
   const migration = read(MIGRATION_HOURS);
   // 🔴 THE SECOND PASS WRITES ONE COLUMN. It inserts no customer, so the same-name guard above keeps its
   // whole job; it is the only way hours reach the ~8,700 customers minted from iReports360 rather than
@@ -709,7 +752,7 @@ async function checkTerritoryLineNamesTheLineOnce(): Promise<void> {
       existing: [],
       generatedAtIso: "2026-10-19T06:00:00.000Z",
       lineName: seat.lineName ?? "No line",
-      preparedFor: "Omar Gawish",
+      preparedFor: "Omayma Gaweesh",
       repName,
       seatId: seat.seatId,
       territoryName: territoryName(seat),
@@ -725,6 +768,78 @@ async function checkTerritoryLineNamesTheLineOnce(): Promise<void> {
   }
 }
 
+/**
+ * An old sheet is refused, through the real upload (owner, 24 Dec 2026: "block him next time and show him this
+ * message"). No database is reached: an untouched sheet offers no row and no hours, so the import answers first.
+ */
+async function checkOldSheetRefused(): Promise<void> {
+  const seat = { areaName: "Suez", lineCode: "AI", lineName: "Anti Infective", occupantHrId: null, seatId: "TEST-SEAT-OLD", tier: TERRITORY_TIER } as unknown as OrgSeat;
+  const viewer = {
+    access: { role: "Super Admin" },
+    basis: "all",
+    canApprove: true,
+    hrId: "TEST-SFE",
+    isSuperAdmin: true,
+    isTestPersona: false,
+    org: { seats: new Map([[seat.seatId, seat]]) },
+    scopeTerritories: [seat],
+    waitingTerritories: [],
+  } as unknown as PhoenixCrmViewer;
+
+  type Workbook = Awaited<ReturnType<typeof loadExcelWorkbook>>;
+  const upload = async (existing: Parameters<typeof buildPhoenixCrmListTemplate>[0]["existing"], change: (workbook: Workbook) => void) => {
+    const bytes = await buildPhoenixCrmListTemplate({
+      existing,
+      generatedAtIso: "2026-12-24T00:00:00.000Z",
+      lineName: "Anti Infective",
+      preparedFor: "SFE Manager",
+      repName: null,
+      seatId: seat.seatId,
+      territoryName: "Suez · Anti Infective",
+    });
+    const workbook = await loadExcelWorkbook(new Uint8Array(bytes).buffer);
+    change(workbook);
+    const form = new FormData();
+    form.set("seatId", seat.seatId);
+    form.set("file", new File([new Uint8Array(await workbook.xlsx.writeBuffer())], "list.xlsx", { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    return importListTemplate(viewer, form);
+  };
+  const dropIdColumn = (workbook: Workbook) => {
+    const sheet = workbook.getWorksheet("Already on the list");
+    assert.ok(sheet);
+    sheet.eachRow((row) => {
+      if (/phoenix id/i.test(excelCellText(row.getCell(7).value))) row.getCell(7).value = null;
+    });
+  };
+  const waiting = [
+    { acceptsHours: true, customerId: "11111111-1111-4111-8111-111111111111", daysAndHours: null, grade: null, listType: "PM", name: "Dr Waiting", speciality: null, status: "Waiting to be validated" },
+  ];
+  const isOldSheet = (error: unknown) => error instanceof Error && error.message === TEMPLATE_OLD_SHEET_MESSAGE;
+
+  assert.equal((await upload(waiting, () => {})).loaded, 0, "today's download is taken");
+  assert.equal((await upload([], () => {})).loaded, 0, "and so is an empty territory's");
+  await assert.rejects(upload(waiting, dropIdColumn), isOldSheet, "🔴 a sheet without the Phoenix id column is refused with the owner's message");
+  await assert.rejects(
+    upload(waiting, (workbook) => workbook.removeWorksheet("Already on the list")),
+    isOldSheet,
+    "and so is one with no second sheet at all",
+  );
+
+  // The message teaches the hours cell, so what it says is held to what the cell really reads.
+  const days = (cell: string) => parseListSheetHours(cell)?.map((timing) => timing.weekday).sort();
+  assert.deepEqual(parseListSheetHours("Sat 11 AM - 1 PM")?.map((timing) => [timing.startMinute, timing.endMinute]), [[660, 780]]);
+  assert.equal(parseListSheetHours("Sat 11-1 PM"), null, "the wording it warns against loads nothing");
+  assert.deepEqual(days("Sat to Tue 5-8 PM"), [0, 1, 2, 6], "Sat to Tue is every day between");
+  assert.deepEqual(days("Sat - Tue 5-8 PM"), [2, 6], "Sat - Tue is two days");
+  assert.deepEqual(days("Daily 5-8 PM, Fri off"), [0, 1, 2, 3, 4, 6], "and Fri off closes Friday");
+
+  assert.match(
+    read("src/components/phoenix-crm/list-template-workspace.tsx"),
+    /<span className="[^"]*whitespace-pre-line[^"]*">\{problem\}<\/span>/,
+    "the screen keeps the message's line breaks",
+  );
+}
+
 export async function runPhoenixCrmListTemplateTests() {
   checkColumns();
   checkListCell();
@@ -738,4 +853,5 @@ export async function runPhoenixCrmListTemplateTests() {
   checkDaysAndHours();
   await checkBuildsAndReadsBack();
   await checkTerritoryLineNamesTheLineOnce();
+  await checkOldSheetRefused();
 }

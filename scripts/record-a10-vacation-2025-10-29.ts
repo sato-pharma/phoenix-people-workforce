@@ -1,5 +1,5 @@
 /**
- * ONE-OFF OPS SCRIPT — records Nahed Hattab's (A-10) missing annual vacation day of 29 Oct 2025.
+ * ONE-OFF OPS SCRIPT — records A-10's (A-10) missing annual vacation day of 29 Oct 2025.
  *
  * Owner instruction, 2026-09-17: of her emailed leave requests, the ones worded "instead of
  * Friday" are COMPENSATORY days (a day worked at a conference, taken back later) and must NOT
@@ -9,13 +9,13 @@
  * Her mailbox (omar.anwar@satopharma.com, read-only IMAP) holds exactly three leave requests from
  * her, all with him on copy:
  *   28 Oct 2025 23:51  "Vacation request"                          -> a vacation day the next day,
- *                      approved by Khaled Salah at 23:53.             i.e. Wednesday 29 Oct 2025.
+ *                      approved by A-11 at 23:53.             i.e. Wednesday 29 Oct 2025.
  *                      The same mail also asks to move her weekly day off from Friday to Thursday
  *                      that week — a weekly-off SWAP, not leave, so nothing is charged for it.
  *   12 Feb 2026 12:58  "Request for Day Off in stead of Friday"    -> COMPENSATORY (conference in
- *                      approved by Hossam Reda at 13:00.              Ismailia). Not charged.
+ *                      approved by A-9 at 13:00.              Ismailia). Not charged.
  *   01 Mar 2026 14:12  "Request for Day Off in stead of Friday      -> COMPENSATORY (conference in
- *                      13th Feb", Hossam Reda replied "ok" 15:44.     El Mahalla). Not charged.
+ *                      13th Feb", A-9 replied "ok" 15:44.     El Mahalla). Not charged.
  *
  * So exactly one day is written here: 29 Oct 2025, annual, full day, approved.
  *
@@ -81,7 +81,7 @@ const MARKER = "A10_MAILBOX_BACKFILL_2026-09-17";
 const EMPLOYEE_HR_ID = "A-10";
 const START_DATE = "2025-10-29";
 
-const note = `[${MARKER}] Annual vacation day taken on Wednesday 29 October 2025. Requested by email on 28 October 2025 at 23:51 Cairo ("I would like to request a vacation day tomorrow") and approved by Khaled Salah at 23:53 the same evening. Backfilled into Phoenix on 2026-09-17 on the owner's instruction, which also ruled that her two "day off in stead of Friday" requests (12 February 2026 and 1 March 2026) are compensatory days for conference attendance and must not consume balance.`;
+const note = `[${MARKER}] Annual vacation day taken on Wednesday 29 October 2025. Requested by email on 28 October 2025 at 23:51 Cairo ("I would like to request a vacation day tomorrow") and approved by A-11 at 23:53 the same evening. Backfilled into Phoenix on 2026-09-17 on the owner's instruction, which also ruled that her two "day off in stead of Friday" requests (12 February 2026 and 1 March 2026) are compensatory days for conference attendance and must not consume balance.`;
 
 async function snapshot(label: string) {
   const { data, error } = await getSupabaseAdmin()

@@ -74,7 +74,7 @@ export type OfficeRespreadRow = RespreadRow;
 
 /**
  * 🔴 FROM THE NOVEMBER 2026 CLOSING AN EVEN-SPLIT CUSTOMER WEIGHS ON ITS ROSTER'S AREAS, NOT ON ITS
- * INVOICE'S ONE AREA (owner, 2026-12-10: "fix Ali Hassan and Mahmoud").
+ * INVOICE'S ONE AREA (owner, 2026-12-10: "fix B-146 and Mahmoud").
  *
  * The weights are each area's share of the line's non-Office VALUE, read from the closing detail
  * rows — the RAW invoice. An even-split customer (sos_even_split_customers: EZ 1011654, the Railways

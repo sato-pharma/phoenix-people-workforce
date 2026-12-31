@@ -189,7 +189,7 @@ export type HalfDayCover = {
 
 /**
  * A contracted working pattern. 🔴 This is NOT `LeavePart`: that is one day's approved half-day
- * VACATION, this is the shape of every working day the person has. Ahmed Farag works PM only, and
+ * VACATION, this is the shape of every working day the person has. AI-0020 works PM only, and
  * on 2026-10-12 the owner said so after the trace report listed five of his afternoons as mornings
  * he had failed to record — `judgeHalfDay` had no way to tell a contract from an absence, and its
  * own reason line read "Worked the afternoon only" as an accusation.

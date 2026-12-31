@@ -287,9 +287,9 @@ coming undone. Fixed by mapping the whole list in one pass (PR #3541).
   **unreferenced object** — recoverable by SHA, so keep the SHA the delete prints, and only until
   `git gc` prunes unreachable objects (default ~2 weeks). To archive a tip deliberately, write the
   ref yourself *before* deleting: `git update-ref refs/deleted-branches/<name> <sha>`. **And
-  `refs/deleted-*` is not the only archive — `refs/backups/*` lives ON ORIGIN**, written by
-  `scripts/prune-stale-branches.ps1`, pushed, and therefore the only copy that survives losing this
-  laptop: `git ls-remote origin 'refs/backups/*'`. Check both before calling a tip lost.
+  `refs/deleted-*` is not the only archive — `refs/backups/*` lives in the PRIVATE repository**
+  (`ARCHIVE_REMOTE` in `scripts/repo-doctor-archive-refs.mjs`; never origin, which is public), written by
+  `scripts/prune-stale-branches.ps1`, and that copy survives losing this laptop. Check both before calling a tip lost.
   `deleted-branch-tips-live-in-refs-deleted-branches`
 - **An empty `git log <branch> --not --remotes=origin` is NOT proof a branch is safe to delete.** A
   squash merge deletes the remote branch, but `git fetch` never prunes — so `refs/remotes/origin/<branch>`
@@ -2440,9 +2440,12 @@ session that had read the rule that morning. The check is one command, and it be
 delete as well as before it:
 
 ```
-git push origin <tip>:refs/backups/<name>-<YYYYMMDD>
-git ls-remote origin 'refs/backups/<name>-<YYYYMMDD>'   # must print the sha
+git push https://github.com/sato-pharma/phoenix-engineering-hub.git <tip>:refs/backups/<name>-<YYYYMMDD>
+git ls-remote https://github.com/sato-pharma/phoenix-engineering-hub.git 'refs/backups/<name>-<YYYYMMDD>'   # must print the sha
 ```
+
+🔴 **An archive goes to that private repository, never to `origin`, which is public** (owner, 31 December 2026: the
+1,992 saved copies on origin were removed that day). One from before the 31 December 2026 rewrite is pushed nowhere.
 
 `git-branch-d-is-not-a-safety-gate-after-a-squash-merge` ·
 `a-squash-merge-makes-a-stacked-branch-rebuild-not-merge`

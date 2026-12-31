@@ -31,6 +31,7 @@ import { awaitingBrickSub } from "@/lib/crm/reps-list-labels";
 import type { RepsListBoard, RepsListRep } from "@/lib/crm/reps-list-board";
 import { groupRepsByTeam, listMix, listMonthMix, listValidationMix, teamHeading } from "@/lib/crm/reps-list-groups";
 import type { RepsListActivityStatus } from "@/lib/crm/reps-list-activity";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 // Server half of Reps List. The Section/Tile vocabulary comes from reps-list-chrome.tsx, shared by all
 // three tabs — flat borders, slate-900 header bar with its orange keyline, KPI tiles with a tone rule,
@@ -388,7 +389,7 @@ export function RepsListListBody({
         />
         <p className="max-w-[80ch] pb-2 text-phx-sm font-semibold leading-relaxed text-slate-500">
           {board.activityAvailable
-            ? `Visits and plan counted from ${board.activityMonth}-01 to ${board.activityAsOf} Cairo.`
+            ? `Visits and plan counted from ${cairoDate(`${board.activityMonth}-01`)} to ${cairoDate(board.activityAsOf)}, Cairo time.`
             : (activityUnavailableNote ??
               "The plan and visits for this month could not be read, so no activity is shown beside the contacts. The list below is complete and unaffected by that.")}
         </p>

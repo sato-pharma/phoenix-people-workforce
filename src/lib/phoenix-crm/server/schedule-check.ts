@@ -49,7 +49,7 @@ const PHOENIX_CRM_SCHEDULE_TIMEOUT_MS = 8_000;
  * median and 6.2 s at p95 — inside the door's 8 s. Never move it back to nano to save money without
  * replaying those photos first.
  */
-const PHOENIX_CRM_SCHEDULE_MODEL = "gpt-5.4-mini";
+export const PHOENIX_CRM_SCHEDULE_MODEL = "gpt-5.4-mini";
 
 /**
  * 🔴 CLAUDE READS THE TIMETABLE FIRST SINCE 2026-10-19 (`preferProvider: "anthropic"`), AND BY NAME.
@@ -91,6 +91,15 @@ const INSTRUCTIONS =
   "names are too small to read, \"blurred\", " +
   "\"glare\" when a reflection covers it, \"cut_off\" when part of the schedule is outside the frame, " +
   "and \"none\" when nothing is wrong.\n\n" +
+  "Say in handwritten_page whether the schedule is a PAGE WRITTEN WHOLLY BY HAND. First look for print: if " +
+  "the clinic's table, its headings, its day names or any of its people's names are printed or typed, the " +
+  "answer is false, however much was then filled in, crossed out, corrected or added on it with a pen. It is " +
+  "also false for an engraved or painted board and for a whiteboard written with markers. The answer is true " +
+  "only when everything the schedule says — names, days, hours, headings and any ruled lines — was written " +
+  "with a pen, pencil or marker on paper: a notebook or notepad page, a slip, a prescription, a loose sheet, " +
+  "a grid drawn by hand, or a photocopy of one, whoever wrote it and whether it is held in a hand, lying " +
+  "down or fixed to a wall. A notepad's own print is not the schedule: a drug company's logo, a date box or " +
+  "ruled lines on the paper leave the answer true. Null when you cannot tell.\n\n" +
   "Set schedule_present to false only when you are sure no schedule or timetable of any kind is in the " +
   "photograph; set it to null when you cannot tell. If a part is unreadable, report what you did read " +
   "and say \"partial\" — never guess a name. A confident wrong answer is worse than none, because a real " +
@@ -108,9 +117,10 @@ const TEXT_FORMAT = {
         hours_read: { type: ["string", "null"] as const },
         legibility: { enum: ["clear", "partial", "unreadable"] as const, type: "string" as const },
         problem: { enum: ["none", "not_a_timetable", "on_a_screen", "too_far", "blurred", "glare", "cut_off"] as const, type: "string" as const },
+        handwritten_page: { type: ["boolean", "null"] as const },
         note: { type: ["string", "null"] as const },
       },
-      required: ["schedule_present", "schedule_text", "person_names", "hours_read", "legibility", "problem", "note"],
+      required: ["schedule_present", "schedule_text", "person_names", "hours_read", "legibility", "problem", "handwritten_page", "note"],
       strict: true as const,
       type: "object" as const,
     },
@@ -177,6 +187,8 @@ export type ScheduleBoardReading =
       problem: ScheduleProblem | null;
       schedulePresent: boolean | null;
       scheduleText: string | null;
+      /** A page written by hand. Null: the reader could not tell. Absent: a stored reading from before it was asked. */
+      handwritten?: boolean | null;
       /** A stored reading of a board that was uploaded: the mark travels to everybody seated behind it. */
       uploaded?: boolean;
     };
@@ -188,6 +200,7 @@ export function judgeScheduleBoard(board: ScheduleBoardReading, customerName: st
     const judged = judgeSchedule({
       croppedFraction: board.croppedFraction,
       customerName,
+      handwritten: board.handwritten,
       hoursRead: board.hoursRead,
       legibility: board.legibility,
       note: board.note,
@@ -214,6 +227,10 @@ export function judgeScheduleBoard(board: ScheduleBoardReading, customerName: st
  * carry 48 of production's seatings. A reused board is judged against the reading already stored on a
  * place seated behind it, when that reading could see the board (`clear` or `partial`); one photograph,
  * one reading. A board nobody could read is read again, because that reading is exactly what is in doubt.
+ *
+ * 🔴 A READING FROM BEFORE 27 DEC 2026 WAS NEVER ASKED WHETHER THE PAGE IS HANDWRITTEN, SO IT IS ASKED ONCE.
+ * Otherwise the next customer seated behind a handwritten page already on file would be validated off it, the
+ * very thing the owner stopped. When the new read gets no answer the old one stands, as it did before.
  */
 export async function readScheduleBoard(input: {
   photoPath: string;
@@ -224,10 +241,32 @@ export async function readScheduleBoard(input: {
   /** Only the night's re-read sets it: nobody is waiting, so the reader gets longer than the door's 8 s. */
   timeoutMs?: number;
 }): Promise<ScheduleBoardReading> {
-  if (input.reusedTimetable) {
-    const stored = await storedBoardReading(input.photoPath, input.isTest);
-    if (stored) return stored;
-  }
+  const stored = input.reusedTimetable ? await storedBoardReading(input.photoPath, input.isTest) : null;
+  if (stored && askedAboutHandwriting(stored)) return stored;
+  return readAgainOver(stored, await readBoardPhoto(input));
+}
+
+/** A fresh reading over an old one: no answer leaves the old one standing, and an uploaded photo stays marked. */
+function readAgainOver(stored: ScheduleBoardReading | null | undefined, read: ScheduleBoardReading): ScheduleBoardReading {
+  if (!stored) return read;
+  if (read.kind === "unread") return stored;
+  return stored.kind === "read" && stored.uploaded ? { ...read, uploaded: true } : read;
+}
+
+/** Whether a stored reading was ever asked if the page is written by hand (`handwritten` absent means never). */
+export function askedAboutHandwriting(board: ScheduleBoardReading): boolean {
+  return board.kind === "read" && board.handwritten !== undefined;
+}
+
+/** The scoped download, the crop and the one model call, for a photograph nothing stored can answer for. */
+async function readBoardPhoto(input: {
+  photoPath: string;
+  seatId: string;
+  repHrId: string;
+  isTest: boolean;
+  reusedTimetable?: boolean;
+  timeoutMs?: number;
+}): Promise<ScheduleBoardReading> {
   if (!hasAiApiKey()) return { kind: "unread", check: unjudged("no_api_key") };
 
   const bytes = await (input.reusedTimetable
@@ -303,6 +342,7 @@ export async function readScheduleBytes(
       personNames: names(parsed.person_names),
       // "none" is the schema's way of saying nothing is wrong; it is not a problem.
       problem: parseScheduleProblem(parsed.problem),
+      handwritten: typeof parsed.handwritten_page === "boolean" ? parsed.handwritten_page : null,
       schedulePresent: typeof parsed.schedule_present === "boolean" ? parsed.schedule_present : null,
       scheduleText: text(parsed.schedule_text),
     };
@@ -320,6 +360,7 @@ export async function readScheduleBytes(
  */
 async function storedBoardReading(photoPath: string, isTest: boolean): Promise<ScheduleBoardReading | null> {
   if (!photoPath) return null;
+  let beforeTheQuestion: ScheduleBoardReading | null = null;
   try {
     const { data, error } = await getSupabaseAdmin()
       .from("phoenix_crm_places")
@@ -339,7 +380,7 @@ async function storedBoardReading(photoPath: string, isTest: boolean): Promise<S
       const personNames = names(check.personNames);
       const scheduleText = text(check.scheduleText);
       if (personNames.length === 0 && !scheduleText) continue;
-      return {
+      const reading: ScheduleBoardReading = {
         kind: "read",
         croppedFraction: typeof check.croppedFraction === "number" ? check.croppedFraction : 0,
         hoursRead: text(check.hoursRead),
@@ -352,8 +393,13 @@ async function storedBoardReading(photoPath: string, isTest: boolean): Promise<S
         scheduleText,
         uploaded: check.uploaded === true,
       };
+      // A verdict read on several photos carries every photo's names under the first one's path, and its
+      // `handwritten` is about the photo that decided it. It cannot say whose hand wrote THIS photo.
+      const onePhoto = check.pages === undefined || check.pages === null || check.pages === 1;
+      if (onePhoto && (typeof check.handwritten === "boolean" || check.handwritten === null)) return { ...reading, handwritten: check.handwritten };
+      beforeTheQuestion ??= reading;
     }
-    return null;
+    return beforeTheQuestion;
   } catch {
     return null;
   }
@@ -413,14 +459,8 @@ export async function readTimetableBoards(input: {
   const stored = input.reusedTimetable ? await storedExtraReadings(input.photoPath, input.isTest) : new Map<string, ScheduleBoardReading>();
   const extras = input.extraPhotoPaths.map(async (path): Promise<ScheduleBoardReading> => {
     const kept = stored.get(path);
-    if (kept) return kept;
-    if (!hasAiApiKey()) return { kind: "unread", check: unjudged("no_api_key") };
-    const bytes = await (input.reusedTimetable
-      ? downloadVenueTimetablePhoto({ isTest: input.isTest, path, seatId: input.seatId })
-      : downloadIssuedPlacePhoto({ hrId: input.repHrId, isTest: input.isTest, path, seatId: input.seatId })
-    ).catch(() => null);
-    if (!bytes) return { kind: "unread", check: unjudged("no_bytes") };
-    return readScheduleBytes(bytes, input.timeoutMs ? { timeoutMs: input.timeoutMs } : {});
+    if (kept && askedAboutHandwriting(kept)) return kept;
+    return readAgainOver(kept, await readBoardPhoto({ ...input, photoPath: path }));
   });
   return Promise.all([first, ...extras, ...added]);
 }

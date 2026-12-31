@@ -95,18 +95,21 @@ export function parseExtraPhotoPaths(raw: unknown, firstPath: string | null): { 
 /**
  * How strongly one page's verdict speaks for the customer — lower wins.
  *
- * A match beats everything. A page nobody could get an answer about comes next, because the one-photo door
+ * A match beats everything. A HANDWRITTEN page that names him comes straight after it (owner, 27 Dec 2026):
+ * the printed board that names him validates him, and with no such board he waits for the administrator, never
+ * saved because another photo's reading was lost. A page nobody could get an answer about comes next, because the one-photo door
  * already saves on a lost call (`scheduleDoorAction`) and the night reads it again: his name may be on that
  * page. A clear board without his name, then a board too hard to read, then a timetable on a screen, then a
  * photo with no timetable at all.
  */
 function rank(check: PhoenixCrmScheduleCheck): number {
   if (check.verdict === "match") return 0;
-  if (check.verdict === "unjudged" && check.reason !== null && (SCHEDULE_REREAD_REASONS as readonly string[]).includes(check.reason)) return 1;
-  if (check.verdict === "other_name") return 2;
-  if (check.verdict === "unjudged") return 3;
-  if (check.problem === "on_a_screen") return 4;
-  return 5;
+  if (check.reason === "schedule_handwritten") return 1;
+  if (check.verdict === "unjudged" && check.reason !== null && (SCHEDULE_REREAD_REASONS as readonly string[]).includes(check.reason)) return 2;
+  if (check.verdict === "other_name") return 3;
+  if (check.verdict === "unjudged") return 4;
+  if (check.problem === "on_a_screen") return 5;
+  return 6;
 }
 
 /**

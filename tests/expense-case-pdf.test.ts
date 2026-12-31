@@ -175,8 +175,8 @@ export function runExpenseCasePdfTests() {
   }
   assert.deepEqual(
     casePdfReads(TRIP),
-    ["/api/admin/outstation/approvals", "/api/admin/outstation/approvals/341", "/api/outstation/visit-workload"],
-    "an open case makes three reads (measured on three cases, 23 Nov 2026), and the list holds no fourth",
+    ["/api/admin/outstation/approvals", "/api/admin/outstation/approvals/341", "/api/admin/outstation/approvals/341/roads", "/api/outstation/visit-workload"],
+    "an open case makes three reads (measured on three cases, 23 Nov 2026) and the roads of its day maps (26 Dec 2026), and the list holds no fifth",
   );
   assert.equal(allowed("HEAD", `${ORIGIN}/api/admin/outstation/approvals/341`), true, "HEAD is a read");
   assert.equal(allowed("POST", MAP_CALL), true, "the map's own viewport call reaches Google");
@@ -291,13 +291,13 @@ export function runExpenseCasePdfTests() {
 
   // The file's name.
   assert.equal(
-    casePdfFilename({ employeeName: "Ghada Mohamed", requestId: 341, tripEnd: "2026-09-04", tripStart: "2026-09-02" }),
-    "Expense-trip-Ghada-Mohamed-2026-09-02-to-2026-09-04-341.pdf",
+    casePdfFilename({ employeeName: "Ghoneim Merna", requestId: 341, tripEnd: "2026-09-04", tripStart: "2026-09-02" }),
+    "Expense-trip-Ghoneim-Merna-2026-09-02-to-2026-09-04-341.pdf",
   );
-  assert.equal(casePdfFilename({ employeeName: "Salim Gomaa", requestId: 334, tripEnd: "2026-11-01", tripStart: "2026-11-01" }), "Expense-trip-Salim-Gomaa-2026-11-01-334.pdf", "a one-day trip names its day once");
+  assert.equal(casePdfFilename({ employeeName: "Sadek Gamal", requestId: 334, tripEnd: "2026-11-01", tripStart: "2026-11-01" }), "Expense-trip-Sadek-Gamal-2026-11-01-334.pdf", "a one-day trip names its day once");
   assert.equal(casePdfFilename({ employeeName: "غادة محمد", requestId: 7, tripEnd: null, tripStart: null }), "Expense-trip-Employee-7.pdf", "a name with no Latin letter still makes a plain file name");
   assert.equal(/^[A-Za-z0-9._-]+$/.test(casePdfFilename({ employeeName: 'A "quoted"; name\r\n', requestId: 9, tripEnd: "x", tripStart: "2026-01-02T00:00:00Z" })), true, "nothing a header could be broken with");
-  assert.equal(casePdfFilenameFromHeader('attachment; filename="Expense-trip-Salim-Gomaa-2026-11-01-334.pdf"', 334), "Expense-trip-Salim-Gomaa-2026-11-01-334.pdf");
+  assert.equal(casePdfFilenameFromHeader('attachment; filename="Expense-trip-Sadek-Gamal-2026-11-01-334.pdf"', 334), "Expense-trip-Sadek-Gamal-2026-11-01-334.pdf");
   assert.equal(casePdfFilenameFromHeader('attachment; filename="../../x.pdf"', 334), "Expense-trip-334.pdf", "a name with a path in it is not used");
   assert.equal(casePdfFilenameFromHeader(null, 334), "Expense-trip-334.pdf");
 

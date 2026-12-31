@@ -17,7 +17,9 @@ export async function POST(request: Request) {
     const csrf = assertSameOriginMutation(request);
     if (csrf) return csrf;
     const access = await resolveAccessContext(request);
-    await assertPermission(access, "phoenix_crm", "create");
+    // `read` opens the door and the writer rule decides (territoryForDayWrite), as on every manager-plan route: a
+    // regional manager records his own day and holds no `create`. Anyone else without it is refused there.
+    await assertPermission(access, "phoenix_crm", "read");
     const viewer = await resolvePhoenixCrmViewer(access);
     const body = (await request.json()) as Parameters<typeof removeDayInterview>[1];
     const removed = await removeDayInterview(viewer, body);

@@ -167,11 +167,39 @@ function testANoticeNeverArms(sandbox: Sandbox) {
       why: "every hyphenated envelope is dropped as a class, so one the harness has not invented yet cannot arm a "
         + "session either",
     },
+    // 23 Dec 2026: a paste is not typed text, and §6.1's own restatement is a report of an arming, never one.
+    {
+      session: "pasted-report",
+      prompt: '<pasted_content id="k3f9">\nAUTORUN finish the closing plan\n</pasted_content id="k3f9">\nwhat is left here?',
+      why: "another session's report pasted into the message is not the owner typing the word",
+    },
+    {
+      session: "pasted-never-closed",
+      prompt: "what is left here?\n<pasted_content>\nAUTORUN finish the closing plan",
+      why: "a paste that never closes is still a paste, to the end of the prompt",
+    },
+    {
+      session: "restatement-bare",
+      prompt: "AUTORUN ARMED — closing fix\nwhat is left here?",
+      why: "the line every armed session restates reports an arming; pasted bare, it must not make one",
+    },
+    {
+      session: "restatement-is-armed",
+      prompt: "AUTORUN IS ARMED for this session, the other window says. carry on with the review",
+      why: "the hook's own re-statement, copied into a message, must not arm a second session",
+    },
   ];
   for (const c of envelopes) {
     submit(sandbox, c.session, c.prompt);
     assert.equal(isArmed(sandbox, c.session), false, c.why);
   }
+
+  submit(sandbox, "paste-then-typed", "<pasted_content>\nthe plan, phases 1 to 5\n</pasted_content>\nAUTORUN that plan");
+  assert.equal(
+    isArmed(sandbox, "paste-then-typed"),
+    true,
+    "the owner's AUTORUN typed beside a paste must still arm — cutting the paste must never swallow his own words",
+  );
 }
 
 function testAFileNameOrPathNeverArms(sandbox: Sandbox) {
@@ -393,6 +421,19 @@ function testStandDown(sandbox: Sandbox) {
     false,
     "standing down is the safe direction, so the owner's lower-case 'autorun off' counts",
   );
+
+  // 23 Dec 2026: "end to end" asks for the whole run. It used to be read as the stand-down word `end`,
+  // tested before arming, so the session was never armed and nothing said why.
+  for (const [session, prompt] of [
+    ["end-to-end", "AUTORUN end to end, the whole closing plan"],
+    ["end-to-end-hyphens", "AUTORUN end-to-end on phases 1-5"],
+  ] as const) {
+    submit(sandbox, session, prompt);
+    assert.equal(isArmed(sandbox, session), true, `"${prompt}" arms a run; it is not a stand-down`);
+  }
+  submit(sandbox, "end-alone", "AUTORUN finish the plan");
+  submit(sandbox, "end-alone", "AUTORUN end");
+  assert.equal(isArmed(sandbox, "end-alone"), false, "a bare `AUTORUN end` still stands the session down");
 
   submit(sandbox, "notice-says-off", "AUTORUN finish the plan");
   submit(sandbox, "notice-says-off", taskNotification("To stand it down, the owner types AUTORUN OFF."));

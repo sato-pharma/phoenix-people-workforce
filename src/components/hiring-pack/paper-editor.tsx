@@ -99,7 +99,10 @@ import {
   type HiringPackData,
   type HiringPackDocument,
 } from "@/lib/hiring-pack/types";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { askConfirm } from "@/components/ui/ask";
+import { putHiringPackRecord } from "@/components/hiring-pack/save-employee-facts";
 
 /**
  * Turn "type anywhere" on or off inside the framed document.
@@ -822,7 +825,7 @@ export function HiringPackPaperEditor({
         // still printed the old one, which is precisely the disagreement this screen exists to end.
         setReloadToken((token) => token + 1);
       } catch (error) {
-        setSignatureError(error instanceof Error ? error.message : "The signature could not be saved.");
+        setSignatureError(saveFailureMessage(error, "The signature could not be saved."));
       } finally {
         setSignatureBusy(false);
         if (signatureInputRef.current) signatureInputRef.current.value = "";
@@ -845,7 +848,7 @@ export function HiringPackPaperEditor({
       await reloadSignature();
       setReloadToken((token) => token + 1);
     } catch (error) {
-      setSignatureError(error instanceof Error ? error.message : "The signature could not be removed.");
+      setSignatureError(saveFailureMessage(error, "The signature could not be removed."));
     } finally {
       setSignatureBusy(false);
     }
@@ -920,11 +923,11 @@ export function HiringPackPaperEditor({
       setNotice(null);
       element?.setAttribute("data-hp-saving", "true");
       try {
-        const response = await fetch(paperStoreUrl(patch.store, hrId), {
-          body: JSON.stringify(patch.body),
-          headers: { "Content-Type": "application/json" },
-          method: "PUT",
-        });
+        const response = await putHiringPackRecord(paperStoreUrl(patch.store, hrId), patch.body);
+        if (!response) {
+          setNotice("Nothing was saved. The salary stays as it was.");
+          return;
+        }
         if (!response.ok) {
           let message = `Could not save (${response.status}).`;
           try {
@@ -953,7 +956,7 @@ export function HiringPackPaperEditor({
         );
         setSelection(null);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "Could not save.");
+        setError(saveFailureMessage(cause, "Could not save."));
       } finally {
         setSaving(false);
         element?.removeAttribute("data-hp-saving");
@@ -983,7 +986,7 @@ export function HiringPackPaperEditor({
       setCarryOffer(payload.carryForward);
       setChanged(payload.changed);
     } catch (cause) {
-      setFieldsError(cause instanceof Error ? cause.message : "Could not load the layout.");
+      setFieldsError(readFailureMessage(cause, "Could not load the layout."));
     } finally {
       setFieldsLoading(false);
     }
@@ -1017,7 +1020,7 @@ export function HiringPackPaperEditor({
       },
       (cause: unknown) => {
         if (!live) return;
-        setFieldsError(cause instanceof Error ? cause.message : "Could not load the layout.");
+        setFieldsError(readFailureMessage(cause, "Could not load the layout."));
         setFieldsLoading(false);
       },
     );
@@ -1064,7 +1067,7 @@ export function HiringPackPaperEditor({
         }
         return body?.field ?? null;
       } catch (cause) {
-        setFieldsError(cause instanceof Error ? cause.message : "Could not save the field.");
+        setFieldsError(saveFailureMessage(cause, "Could not save the field."));
         return null;
       } finally {
         setLayoutBusy(false);
@@ -1091,7 +1094,7 @@ export function HiringPackPaperEditor({
         await loadFields();
         setReloadToken((token) => token + 1);
       } catch (cause) {
-        setFieldsError(cause instanceof Error ? cause.message : "Could not delete the field.");
+        setFieldsError(saveFailureMessage(cause, "Could not delete the field."));
       } finally {
         setLayoutBusy(false);
       }
@@ -1101,8 +1104,9 @@ export function HiringPackPaperEditor({
 
   /** Delete every row for this document and version, back to exactly what the source measures. */
   const resetLayout = useCallback(async () => {
-    const sure = window.confirm(
+    const sure = await askConfirm(
       `Reset ${documentLabel} to its default layout? Every moved, hidden or added field on this document is removed.`,
+      { title: "Reset layout", confirmLabel: "Reset", tone: "danger" },
     );
     if (!sure) return;
     setLayoutBusy(true);
@@ -1126,7 +1130,7 @@ export function HiringPackPaperEditor({
       await loadFields();
       setReloadToken((token) => token + 1);
     } catch (cause) {
-      setFieldsError(cause instanceof Error ? cause.message : "Could not reset the layout.");
+      setFieldsError(saveFailureMessage(cause, "Could not reset the layout."));
     } finally {
       setLayoutBusy(false);
     }
@@ -1144,13 +1148,14 @@ export function HiringPackPaperEditor({
   const carryLayoutForward = useCallback(async () => {
     const offer = carryOffer;
     if (!offer) return;
-    const sure = window.confirm(
+    const sure = await askConfirm(
       `Bring ${offer.fields} field${offer.fields === 1 ? "" : "s"} from ${offer.fromLabelEn} onto this version?
 
 ` +
         "Positions come across exactly as they were. If the artwork changed between the two " +
         "versions, check every box on the page afterwards — a coordinate that was right on the old " +
         "page can land somewhere else on the new one.",
+      { title: "Bring the layout forward", confirmLabel: "Bring it forward" },
     );
     if (!sure) return;
     setLayoutBusy(true);
@@ -1177,7 +1182,7 @@ export function HiringPackPaperEditor({
       await loadFields();
       setReloadToken((token) => token + 1);
     } catch (cause) {
-      setFieldsError(cause instanceof Error ? cause.message : "Could not carry the layout forward.");
+      setFieldsError(saveFailureMessage(cause, "Could not carry the layout forward."));
     } finally {
       setLayoutBusy(false);
     }
@@ -1210,7 +1215,7 @@ export function HiringPackPaperEditor({
       }
       setHistory({ entries: body?.history ?? [], fieldId: row.id });
     } catch (cause) {
-      setHistoryError(cause instanceof Error ? cause.message : "Could not read the history.");
+      setHistoryError(readFailureMessage(cause, "Could not read the history."));
     }
   }, []);
 
@@ -1238,7 +1243,7 @@ export function HiringPackPaperEditor({
       },
       (cause: unknown) => {
         if (!live) return;
-        setFieldsError(cause instanceof Error ? cause.message : "Could not read this template's fields.");
+        setFieldsError(readFailureMessage(cause, "Could not read this template's fields."));
         setInventoryLoading(false);
       },
     );
@@ -2283,7 +2288,7 @@ export function HiringPackPaperEditor({
                   className={cn(
                     "flex-1 rounded-lg px-3 py-1.5 text-phx-2xs font-semibold",
                     layoutTab === tab
-                      ? "bg-phx-accent text-white"
+                      ? "bg-orange-600 text-white"
                       : "text-phx-ink-soft hover:bg-phx-accent/10",
                   )}
                   key={tab}
@@ -2322,11 +2327,12 @@ export function HiringPackPaperEditor({
                 loading={inventoryLoading}
                 onAddBox={armAddBox}
                 onDryRun={applyDryRun}
-                onDeleteRow={(row) => {
-                  const sure = window.confirm(
+                onDeleteRow={async (row) => {
+                  const sure = await askConfirm(
                     row.defaultKey
                       ? "Remove this override? It returns to its default position."
                       : "Delete this field?",
+                    { title: "Remove field", confirmLabel: "Remove", tone: "danger" },
                   );
                   if (sure) void deleteLayoutField(row.id);
                 }}
@@ -2503,10 +2509,11 @@ export function HiringPackPaperEditor({
                     <Button
                       className="ml-auto gap-1.5 text-red-600 hover:text-red-700"
                       disabled={layoutBusy}
-                      onClick={() => {
-                        const sure = window.confirm(
+                      onClick={async () => {
+                        const sure = await askConfirm(
                           `Remove the ${DOCUMENT_MARK_LABELS[row.source.mark].toLowerCase()} position? ` +
                             "The print dialog will stop offering it on this paper.",
+                          { title: "Remove position", confirmLabel: "Remove", tone: "danger" },
                         );
                         if (sure) void deleteLayoutField(row.id);
                       }}
@@ -2575,12 +2582,13 @@ export function HiringPackPaperEditor({
                     <Button
                       className="gap-2 text-red-600 hover:text-red-700"
                       disabled={signatureBusy}
-                      onClick={() => {
+                      onClick={async () => {
                         // Asked for by name, because this is not only a stored file: every paper
                         // that already carries the signature prints unsigned from here on, and
                         // nothing on those papers says so.
-                        const sure = window.confirm(
+                        const sure = await askConfirm(
                           "Remove the stored signature? Every paper it has been placed on will print unsigned.",
+                          { title: "Remove signature", confirmLabel: "Remove", tone: "danger" },
                         );
                         if (sure) void removeSignature();
                       }}
@@ -2646,11 +2654,12 @@ export function HiringPackPaperEditor({
                 onCancel={() => setLayoutSelection(null)}
                 onDelete={
                   layoutSelection.id
-                    ? () => {
-                        const sure = window.confirm(
+                    ? async () => {
+                        const sure = await askConfirm(
                           layoutSelection.defaultKey
                             ? "Remove this override? It returns to its default position."
                             : "Delete this field?",
+                          { title: "Remove field", confirmLabel: "Remove", tone: "danger" },
                         );
                         if (sure) void deleteLayoutField(layoutSelection.id!);
                       }
@@ -3009,7 +3018,7 @@ function LayoutFieldEditor({
             className="h-9 border-phx-line bg-white text-sm"
             list="hp-layout-value-keys"
             onChange={(event) => setSource({ kind: "value", key: event.target.value })}
-            placeholder="e.g. insuredName — the same key another document already prints"
+            placeholder="e.g. insuredName"
             value={draft.source.key}
           />
           <datalist id="hp-layout-value-keys">
@@ -3078,7 +3087,7 @@ function LayoutFieldEditor({
         // owner's rule bans that outright. `break-all` because the path is one unbroken token: a
         // normal word wrap has nowhere to break it and would push the panel sideways instead, which
         // is the horizontal scroll the fits-the-screen rule bans.
-        <p className="break-all text-phx-2xs text-phx-ink-faint">
+        <p className="[overflow-wrap:anywhere] text-phx-2xs text-phx-ink-faint">
           Anchored to: <code>{draft.anchor.selector}</code>
         </p>
       ) : null}

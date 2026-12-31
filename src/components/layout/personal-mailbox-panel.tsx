@@ -45,6 +45,8 @@ import {
   phxFieldClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /** What the person names the app password in Turbify — distinct from the monitor's `imap` entry, so
  *  deleting one can never be mistaken for the other. */
@@ -127,10 +129,10 @@ function palette(isAdminMode: boolean) {
     input: isAdminMode
       ? "border-[#333333] bg-[#0B0B0B] text-white focus:border-phx-accent"
       : "border-phx-line bg-white text-phx-ink focus:border-phx-accent-line",
-    label: isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft",
-    muted: isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft",
+    label: isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft",
+    muted: isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft",
     rowHover: isAdminMode ? "hover:bg-[#0B0B0B]" : "hover:bg-phx-paper",
-    tabOff: isAdminMode ? "text-phx-ink-faint hover:bg-[#111111]" : "text-phx-ink-soft hover:bg-phx-paper",
+    tabOff: isAdminMode ? "text-[color:var(--phx-pale-on-dark)] hover:bg-[#111111]" : "text-phx-ink-soft hover:bg-phx-paper",
   };
 }
 
@@ -179,7 +181,7 @@ export function PersonalMailboxPanel({
       const next = await readJson<PersonalMailboxState>(response, "Could not load your email.");
       setState(next);
     } catch (error) {
-      setStateError(error instanceof Error ? error.message : "Could not load your email.");
+      setStateError(readFailureMessage(error, "Could not load your email."));
     }
   }, [setState]);
 
@@ -210,7 +212,7 @@ export function PersonalMailboxPanel({
   if (!state) {
     return (
       <div className={cn("flex items-center gap-2 px-4 py-8 text-sm", colors.muted)}>
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading your email...
+        <Loader2 className="h-4 w-4 animate-spin" /> Loading your email…
       </div>
     );
   }
@@ -285,7 +287,7 @@ function ConnectCard({
       setPassword("");
       onConnected(next);
     } catch (connectError) {
-      setError(connectError instanceof Error ? connectError.message : "Could not connect your email.");
+      setError(saveFailureMessage(connectError, "Could not connect your email."));
     } finally {
       setBusy(false);
     }
@@ -297,8 +299,8 @@ function ConnectCard({
         <p className={cn("text-sm font-black", colors.heading)}>{reconnect ? "Reconnect your email" : "Connect your email"}</p>
         <p className={cn("mt-1 text-xs leading-5", colors.muted)}>
           Read and send your company email right here, as{" "}
-          <span className={cn("font-black break-all", colors.heading)} dir="ltr">
-            {emailAddress}
+          <span className={cn("font-black [overflow-wrap:anywhere]", colors.heading)} dir="ltr">
+            <BreakableCode value={emailAddress} />
           </span>
           . You do this once.
         </p>
@@ -349,7 +351,7 @@ function ConnectCard({
           </div>
         </label>
         <button
-          className="inline-flex h-10 w-full items-center justify-center bg-phx-accent px-4 text-sm font-black text-white transition hover:bg-phx-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-10 w-full items-center justify-center bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
           disabled={busy || !password.trim()}
           type="submit"
         >
@@ -387,7 +389,7 @@ function DisconnectButton({
       const response = await fetch("/api/messages/mailbox", { method: "DELETE" });
       onDisconnected(await readJson<PersonalMailboxState>(response, "Could not disconnect your email."));
     } catch (disconnectError) {
-      setError(disconnectError instanceof Error ? disconnectError.message : "Could not disconnect your email.");
+      setError(saveFailureMessage(disconnectError, "Could not disconnect your email."));
       setBusy(false);
     }
   }
@@ -492,12 +494,12 @@ function Mailbox({
   );
 
   const fail = useCallback(
-    (failure: unknown, fallback: string) => {
+    (failure: unknown, message: string) => {
       if (failure instanceof RequestError && failure.status === 409) {
         onNeedsReconnect();
         return;
       }
-      setError(failure instanceof Error ? failure.message : fallback);
+      setError(message);
     },
     [onNeedsReconnect],
   );
@@ -517,7 +519,7 @@ function Mailbox({
         setNextBefore(page.nextBefore);
         setLoaded(true);
       } catch (loadError) {
-        fail(loadError, "Could not load your email.");
+        fail(loadError, readFailureMessage(loadError, "Could not load your email."));
       } finally {
         setLoading(false);
       }
@@ -578,7 +580,7 @@ function Mailbox({
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-1">
           <button
-            className="inline-flex h-8 items-center gap-1.5 bg-phx-accent px-3 text-xs font-black text-white hover:bg-phx-accent-hover"
+            className="inline-flex h-8 items-center gap-1.5 bg-orange-600 px-3 text-xs font-black text-white hover:bg-orange-700"
             onClick={() => {
               setNotice(null);
               setView({ back: { kind: "list" }, draft: emptyDraft, kind: "compose" });
@@ -660,8 +662,8 @@ function Mailbox({
       </div>
 
       <div className={cn("flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2", colors.border)}>
-        <p className={cn("min-w-0 text-xs break-all", colors.muted)} dir="ltr">
-          {emailAddress}
+        <p className={cn("min-w-0 text-xs [overflow-wrap:anywhere]", colors.muted)} dir="ltr">
+          <BreakableCode value={emailAddress} />
         </p>
         <DisconnectButton colors={colors} onDisconnected={onDisconnected} />
       </div>
@@ -691,7 +693,7 @@ function MessageList({
   if (messages.length === 0) {
     return (
       <div className={cn("px-4 py-8 text-center text-sm", colors.muted)}>
-        {loading || !loaded ? "Loading your email..." : folder === "inbox" ? "Your inbox is empty." : "Nothing in Sent yet."}
+        {loading || !loaded ? "Loading your email…" : folder === "inbox" ? "Your inbox is empty." : "Nothing in Sent yet."}
       </div>
     );
   }
@@ -758,7 +760,7 @@ function Reader({
   colors: Palette;
   folder: PersonalMailboxFolder;
   onBack: () => void;
-  onFailure: (failure: unknown, fallback: string) => void;
+  onFailure: (failure: unknown, message: string) => void;
   onOpened: (uid: number) => void;
   onReply: (message: PersonalMailboxMessage, all: boolean) => void;
   uid: number;
@@ -781,7 +783,7 @@ function Reader({
       } catch (openError) {
         if (!active) return;
         setFailed(true);
-        onFailure(openError, "Could not open that email.");
+        onFailure(openError, readFailureMessage(openError, "Could not open that email."));
       }
     }, 0);
     return () => {
@@ -805,7 +807,7 @@ function Reader({
         {backButton}
         {failed ? null : (
           <div className={cn("flex items-center gap-2 px-1 py-6 text-sm", colors.muted)}>
-            <Loader2 className="h-4 w-4 animate-spin" /> Opening...
+            <Loader2 className="h-4 w-4 animate-spin" /> Opening…
           </div>
         )}
       </div>
@@ -847,12 +849,12 @@ function Reader({
           </div>
           <div className="flex gap-2">
             <dt className={cn("w-10 shrink-0 font-black", colors.muted)}>To</dt>
-            <dd className="min-w-0 break-all">{message.toAddresses.join(", ")}</dd>
+            <dd className="min-w-0 [overflow-wrap:anywhere]">{message.toAddresses.join(", ")}</dd>
           </div>
           {message.ccAddresses.length > 0 ? (
             <div className="flex gap-2">
               <dt className={cn("w-10 shrink-0 font-black", colors.muted)}>Cc</dt>
-              <dd className="min-w-0 break-all">{message.ccAddresses.join(", ")}</dd>
+              <dd className="min-w-0 [overflow-wrap:anywhere]">{message.ccAddresses.join(", ")}</dd>
             </div>
           ) : null}
           <div className="flex gap-2">
@@ -874,7 +876,7 @@ function Reader({
                   href={`/api/messages/mailbox/attachment?${query.toString()}`}
                 >
                   <Paperclip className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span className="min-w-0 break-all" dir="auto">
+                  <span className="min-w-0 [overflow-wrap:anywhere]" dir="auto">
                     {attachment.filename || "attachment"}
                     {attachment.sizeBytes !== null ? <span className={cn("ml-1 font-semibold", colors.muted)}>{formatSize(attachment.sizeBytes)}</span> : null}
                   </span>
@@ -916,7 +918,7 @@ function Composer({
   draft: Draft;
   fromAddress: string;
   onCancel: () => void;
-  onFailure: (failure: unknown, fallback: string) => void;
+  onFailure: (failure: unknown, message: string) => void;
   onSent: (message: string) => void;
 }) {
   const [draft, setDraft] = useState<Draft>(initial);
@@ -963,10 +965,10 @@ function Composer({
       onSent(parts.join(" "));
     } catch (sendError) {
       if (sendError instanceof RequestError && sendError.status === 409) {
-        onFailure(sendError, "The email was not sent.");
+        onFailure(sendError, saveFailureMessage(sendError, "The email was not sent."));
         return;
       }
-      setError(sendError instanceof Error ? sendError.message : "The email was not sent.");
+      setError(saveFailureMessage(sendError, "The email was not sent."));
     } finally {
       setSending(false);
     }
@@ -989,7 +991,7 @@ function Composer({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={cn("text-sm font-black", colors.heading)}>{draft.inReplyTo ? "Reply" : "New email"}</p>
-        <p className={cn("min-w-0 text-xs break-all", colors.muted)} dir="ltr">
+        <p className={cn("min-w-0 text-xs [overflow-wrap:anywhere]", colors.muted)} dir="ltr">
           From {fromAddress}
         </p>
       </div>
@@ -1000,7 +1002,7 @@ function Composer({
           className={cn(phxFieldClassName, "w-full", colors.input)}
           dir="ltr"
           onChange={(event) => setDraft((current) => ({ ...current, to: event.target.value }))}
-          placeholder="name@example.com, another@example.com"
+          placeholder="Emails, with commas between"
           value={draft.to}
         />,
       )}
@@ -1049,7 +1051,7 @@ function Composer({
           <ul className="space-y-1">
             {draft.files.map((file, index) => (
               <li className={cn("flex items-start gap-2 text-xs", colors.body)} key={`${file.name}:${index}`}>
-                <span className="min-w-0 flex-1 break-all" dir="auto">
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]" dir="auto">
                   {file.name} <span className={colors.muted}>{formatSize(file.size)}</span>
                 </span>
                 <button
@@ -1070,12 +1072,12 @@ function Composer({
 
       <div className="flex flex-wrap gap-2">
         <button
-          className="inline-flex h-10 flex-1 items-center justify-center bg-phx-accent px-4 text-sm font-black text-white transition hover:bg-phx-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-10 flex-1 items-center justify-center bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
           disabled={sending}
           type="submit"
         >
           {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-          {sending ? "Sending..." : "Send"}
+          {sending ? "Sending…" : "Send"}
         </button>
         <button
           className={cn("inline-flex h-10 items-center justify-center border px-4 text-sm font-bold", colors.border, colors.ghost)}

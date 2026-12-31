@@ -5,10 +5,10 @@ import { readFileSync } from "node:fs";
 import { CRM_RESIGNED_AGENT_CRM_IDS, isDepartedFromCrm, resolveLiveDepartedExclusion } from "../src/lib/crm/reads.ts";
 
 /**
- * Production incident, 2026-08-05: CRM slot 1399 belonged to B-97 (Nada Elsharkawy) from
+ * Production incident, 2026-08-05: CRM slot 1399 belonged to B-97 from
  * 2026-01-01 until her resignation (last working date 2026-06-28). Per the resignation flow's own
  * rule, her `employees.crm_id` was cleared so the slot could be inherited — and it was: AI-0006
- * (Mohamed Yasser, hired 2026-08-02) now holds crm_id 1399 and is actively logging visits under it.
+ * (AI-0006, hired 2026-08-02) now holds crm_id 1399 and is actively logging visits under it.
  *
  * But the live departed-agent exclusion scans `ireports360_visits.agent_hr_id` ALL-TIME, unscoped
  * by date, for any row that ever belonged to a now-departed employee. B-97's 1,229 historical rows
@@ -39,13 +39,13 @@ export function runCrmDepartedExclusionHandoverTests() {
   );
 
   // ── The STATIC list outranks employment status, so a handed-over slot left on it stays hidden ─
-  // ── no matter what the roster says. 1166 carries AI-0018 (Samah Ashraf, active) since ────────
+  // ── no matter what the roster says. 1166 carries AI-0018 (active) since ────────
   // ── 2026-09-05 (owner decision 2026-09-13); the CEO's owner exclusion must survive. ─────────
   assert.ok(
     !CRM_RESIGNED_AGENT_CRM_IDS.includes(1166),
     "crm_id 1166 is an active rep's handed-over slot and must not sit on the static resigned list, or her visits stay invisible to Field Workforce Compliance and the no-activity detector",
   );
-  // 1437 (AI-0023, Mariam Younan) and 1303 (AI-0025, Norhan Gamal) — both reseated on 2026-10-01
+  // 1437 (AI-0023, AI-0023) and 1303 (AI-0025, AI-0025) — both reseated on 2026-10-01
   // hires; left here, her visits and her District Manager's double visits with her vanished.
   for (const reseated of [1437, 1303]) {
     assert.ok(
@@ -87,7 +87,7 @@ export function runCrmDepartedExclusionHandoverTests() {
     "nothing was scanned as departed, so there is nothing to carve an exception out of",
   );
 
-  // ── Re-audit, 2026-10-22: a resignation is recorded weeks before the last day. Hana Abdelaziz was ──
+  // ── Re-audit, 2026-10-22: a resignation is recorded weeks before the last day. B-110 was ──
   // ── set to "resigned" on 18 Oct with a last working day of 31 Oct, and status alone hid her whole ──
   // ── CRM account — 41 October visits, 20 double visits with her managers — while she was working. ─
   const today = "2026-10-22";

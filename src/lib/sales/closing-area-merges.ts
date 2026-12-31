@@ -27,7 +27,7 @@ import type {
 // Qena 1 (UE7) + Qena 2 (UE8) are the same shape on CNS and nowhere else — owner, 2026-10-13: "in
 // cns consider qena 1 and qena 2 as 1 area called qena". One CNS rep holds both (his 2026-10-12
 // ruling points `cns / UE8` at `SEAT-CNS-REP-UE7`) and only Qena 1 ever carries a target, so the two
-// rows graded Snagik Ayman's own September at 24% and "no target" where the one row reads
+// rows graded CN-0008's own September at 24% and "no target" where the one row reads
 // 257,633 / 337,470 = 76%. Anti Infective and Pedia keep two Qenas: two real seats, two targets.
 //
 // Following the owner's rule, the Pedia merge is applied EVERYWHERE the areas surface — the Closing
@@ -138,7 +138,7 @@ const CLOSING_AREA_MERGES: Record<string, ClosingAreaMergeRule[]> = {
  *
  * The FORMATTER is built once; only the date is read live. Building an Intl.DateTimeFormat costs
  * about 0.1 ms, and the canonical sales dashboard asks this once per row through
- * getMergedAreaName (no period), so a new one per call held the server for 1.3 s in one SFE
+ * getMergedAreaName (with no period, until 23 Dec 2026), so a new one per call held the server for 1.3 s in one SFE
  * Manager overview build, with every other request waiting behind it (13 Nov 2026, 12:33 Cairo).
  */
 const CAIRO_MONTH_FORMAT = new Intl.DateTimeFormat("en-CA", {
@@ -251,6 +251,22 @@ export function getMergedAreaName(
   const rules = rulesFor(lineCode, period);
   const match = rules.find((r) => up(r.keepAreaCode) === up(areaCode));
   return match ? match.mergedAreaName : null;
+}
+
+/**
+ * The merged name for an area shown as ONE row over several months: the newest of those months in
+ * which a rule names it. With no month to judge by, nothing is merged.
+ */
+export function getMergedAreaNameAcross(
+  lineCode: string | null | undefined,
+  areaCode: string,
+  periods: readonly string[],
+): string | null {
+  for (const period of [...periods].filter(Boolean).sort().reverse()) {
+    const name = getMergedAreaName(lineCode, areaCode, period);
+    if (name) return name;
+  }
+  return null;
 }
 
 /**

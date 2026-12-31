@@ -67,6 +67,13 @@ import {
   sharedPlanCapRefusal,
 } from "@/lib/phoenix-crm/shared-place-cap";
 
+/**
+ * `trusted_basis.kind` of the place a hospital is given when the building photographed as that hospital is
+ * approved (`phoenix_crm_validate_building_own_customer`, 23 Dec 2026). Not a seat: `shared_place_id` is null
+ * and the building is named in the basis, because a seat's photograph is a timetable and this one is the door.
+ */
+export const APPROVED_BUILDING_BASIS = "approved_building";
+
 // The cap, its sentences and the three kinds live in the light file the plan board reads; every one is
 // still answered from here.
 export { countSharedPlaceDays, SHARED_PLACE_KINDS, SHARED_PLACE_TITLE, sharedPlanCapRefusal };
@@ -259,7 +266,7 @@ export type SeatingReading = { lat: number; lon: number; accuracyMeters: number 
 
 /**
  * 🔴 A REP SEATS A CUSTOMER ONLY WHILE STANDING IN THAT BUILDING (owner, 3 Nov 2026, chose "Refuse at
- * seating", amending his own 2026-10-09 "no location"). Hadeer Abdelnaser Osman Hassan's Dr Farid Shawky
+ * seating", amending his own 2026-10-09 "no location"). B-95's Dr Fouad Shakir
  * was seated in a look-alike building 3.9 km from the door they stood at, the far-visit rule then
  * refused every visit at the real door, and only the Super Admin could undo it.
  *
@@ -304,6 +311,8 @@ export function seatingAwayFromBuilding(input: {
   return visitAwayFromValidatedPlace({ fix: input.standingAt, places: [input.building], farMeters: input.farMeters });
 }
 
+/** The building just chosen is still answering whether it is this customer (`own-building-rules.ts`). */
+export const SEATED_PLACE_LOADING = "Loading the building. One moment.";
 export const SEATED_PLACE_NO_SESSION = "Choose whether this customer receives in the AM or the PM.";
 export const SEATED_PLACE_NO_VENUE = "Choose the polyclinic or centre this customer receives in.";
 /**
@@ -316,6 +325,12 @@ export const SEATED_PLACE_PHOTO_HINT =
   "Photograph the schedule on the wall. One photo covers everybody who receives in this building — you will not be asked for it again.";
 /** The note that stands in place of the camera once the building's board is on file. */
 export const SEATED_PLACE_PHOTO_ON_FILE = "The timetable of this building is already on file.";
+/**
+ * In place of the camera when the building IS the customer (`own-building-rules.ts`, owner, 25 Dec 2026): the
+ * photo of its sign, taken when the building was added, is all that is needed.
+ */
+export const OWN_BUILDING_TITLE = "The photo of its sign is enough";
+export const OWN_BUILDING_NOTE = "This building is the customer itself, and its sign is already photographed, so no timetable is needed. Enter the days and hours next.";
 /** The way back to the camera when the board on the wall has been replaced: the old photos stop counting. */
 export const SEATED_PLACE_PHOTO_REPLACE = "Replace the timetable — photograph it again";
 

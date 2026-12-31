@@ -13,7 +13,7 @@ import { placeCheckSplitSource } from "./support/place-check-split-source.ts";
  * in the admin account to be able validate approve and refuse").
  *
  * The Super Admin was the only decider since 2026-10-03. The SFE Manager sees the same page — and since
- * 2026-11-19 he RECOMMENDS on it and decides nothing (owner: "in place checks make Khaled Bedair only able
+ * 2026-11-19 he RECOMMENDS on it and decides nothing (owner: "in place checks make A-2 only able
  * to recommend validation or not recommend, never able to take a decision, and the recommended by him goes
  * separately in a separate page for admin decision"). The rulings this must leave alone are pinned here
  * beside it, because each is a one-line edit away from being widened by accident:

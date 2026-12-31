@@ -3,8 +3,9 @@
  *
  * The Approve / Reject buttons on a Telegram notice (telegram-one-tap/) decide one request from the
  * message. This is the same decision with the whole request in front of the decider: the Phoenix bot's
- * "Approvals" menu button opens a small Phoenix screen listing every leave and excuse request waiting for
- * THEM, with its dates, days, balance and note, and the earlier-leave warning where there is one.
+ * "Requests" menu button opens a small Phoenix screen listing every leave and excuse request waiting for
+ * THEM, with its dates, days, balance and note, and the earlier-leave warning where there is one. The same
+ * screen lets any connected employee ask for their own leave or excuse (24 Dec 2026): ask.ts.
  *
  * THE RULES — the one-tap rules, because it is the one-tap decision with more on screen.
  * 1. WHO IS DECIDING is proven by Telegram's signature on the Mini App's initData (init-data.ts), and
@@ -54,6 +55,8 @@ export type MiniAppItem = {
   balance: { before: number; after: number } | null;
   /** Leave only: the earlier waiting request this one must not be approved over. */
   earlierWaiting: string | null;
+  /** Leave only: Quality needs this person on one of these days. Shown, and it blocks nothing. */
+  aegisDays: string | null;
   /** The request's own Phoenix page, for anything the Mini App does not show. */
   openUrl: string | null;
 };
@@ -87,21 +90,21 @@ export async function resolveMiniAppViewer(
   const hrIds = await deps.chatHrIds(verified.telegramUserId);
   if (hrIds.length === 0) {
     return {
-      message: "This Telegram account is not connected to Phoenix. Connect it from your Phoenix home page, then open Approvals again.",
+      message: "This Telegram account is not connected to Phoenix. Connect it from your Phoenix home page, then press Requests again.",
       ok: false,
       status: 403,
     };
   }
   if (hrIds.length > 1) {
     return {
-      message: "This Telegram account is connected to more than one Phoenix account, so nothing can be decided here. Decide in Phoenix.",
+      message: "This Telegram account is connected to more than one Phoenix account, so nothing can be sent or decided here. Use Phoenix.",
       ok: false,
       status: 409,
     };
   }
   const hrId = hrIds[0];
   const access = await deps.accessFor(hrId);
-  if (!access) return { message: "Your Phoenix account is not active. Decide in Phoenix.", ok: false, status: 403 };
+  if (!access) return { message: "Your Phoenix account is not active. Ask HR.", ok: false, status: 403 };
   return { ok: true, viewer: { access, hrId } };
 }
 
@@ -125,7 +128,7 @@ export async function decideMiniAppItem(
   const kind = MINI_APP_KINDS.find((candidate) => candidate === input.kind);
   if (!kind) return { message: "Only leave and excuse requests are decided here. Decide anything else in Phoenix.", ok: false, status: 400 };
   const id = typeof input.id === "string" ? input.id.trim() : "";
-  if (!isUuid(id)) return { message: "This request could not be read. Close the window and open Approvals again.", ok: false, status: 400 };
+  if (!isUuid(id)) return { message: "This request could not be read. Close the window and press Requests again.", ok: false, status: 400 };
   const decision = input.decision === "approve" || input.decision === "reject" ? input.decision : null;
   if (!decision) return { message: "Choose Approve or Reject.", ok: false, status: 400 };
   const reason = typeof input.reason === "string" ? input.reason.trim().replace(/\s+/g, " ").slice(0, MINI_APP_REASON_MAX) : "";
@@ -133,7 +136,13 @@ export async function decideMiniAppItem(
     return { message: "Write the reason first. The employee reads it.", ok: false, status: 400 };
   }
   if (decision === "approve" && kind === "leave") {
-    const earlier = await deps.earlierWaiting(id).catch(() => null);
+    let earlier: string | null;
+    try {
+      earlier = await deps.earlierWaiting(id);
+    } catch {
+      // A check that could not be read is never "nothing earlier is waiting": the approval takes the paid balance.
+      return { message: "This could not be checked just now. Decide it in Phoenix.", ok: false, status: 503 };
+    }
     if (earlier) return { message: earlier, ok: false, status: 409 };
   }
   try {

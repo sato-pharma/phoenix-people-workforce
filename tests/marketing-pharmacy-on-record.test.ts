@@ -35,7 +35,7 @@ const code = (over: Row = {}): Row => ({
   master_match_kind: null, reference_id: null, reference_status: "matched", ...over,
 });
 const customer = (over: Row = {}): Row => ({
-  id: CUSTOMER_ID, customer_code: "MKT-HCP-1", display_name: "عمرو درويش محمد", customer_type: "clinic", active: true, area_id: 5, line_id: 1, owner_hr_id: "REP-1",
+  id: CUSTOMER_ID, customer_code: "MKT-HCP-1", display_name: "عمرو دربيل محمد", customer_type: "clinic", active: true, area_id: 5, line_id: 1, owner_hr_id: "REP-1",
   manager_hr_id: "DM-1", evidence_status: "complete", evidence_photo_name: "phoenix-crm-place-place-1.jpg", validation_status: "pending", validated_by_hr_id: null,
   captured_latitude: 31.2156, captured_longitude: 29.9553, merged_into_customer_id: null, phoenix_crm_customer_id: null, created_at: "2026-12-01T10:00:00+00:00", ...over,
 });
@@ -150,6 +150,7 @@ export async function runMarketingPharmacyOnRecordTests() {
     assert.equal(outcomes[0]?.locationFrom, "direct_orders");
     assert.equal(tables.marketing_pharmacies[0].captured_latitude, SHOP.lat);
     assert.equal(tables.marketing_pharmacies[0].evidence_status, "pending", "a location alone is never complete evidence");
+    assert.equal(tables.marketing_pharmacies[0].location_source, "direct_orders", "🔴 a copied location says where it was copied from");
     assert.equal(tables.marketing_customer_pharmacies[0].validation_status, "system_validated");
     assert.equal(seen.filter((entry) => entry.kind === "write" && /^(direct_order|phoenix_crm)/.test(entry.table ?? "")).length, 0, "the other modules are only read");
   });
@@ -179,6 +180,43 @@ export async function runMarketingPharmacyOnRecordTests() {
   await pass({ ...sheet, ...directOrders(31.2159), marketing_pharmacies: [unplaced()] }, ({ outcomes }) =>
     assert.equal(outcomes[0]?.locationFrom, "direct_orders", "a location somebody took always comes first"));
 
+  // What Customer potential knows counts too (owner, 24 Dec 2026: "if the location of the ph is here and the code then
+  // its validated no need to validate it again"): the point it offers the distributor's shop at.
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const point = (over: Row = {}): Row => ({ book: "ibn_sina", code_key: "4471", customer_code: "0000004471", google_place_id: "g-1", latitude: SHOP.lat, located_at: daysAgo(3), longitude: SHOP.lon, sheet_address: "12 شارع بورسعيد", sheet_name: "شوكت", verdict: "located", ...over });
+  await pass({ distributor_shop_locations: [point()], marketing_pharmacies: [unplaced()] }, ({ outcomes, tables }) => {
+    assert.deepEqual([outcomes[0]?.locationFrom, outcomes[0]?.markedValidated, tables.marketing_pharmacies[0].location_source], ["shop_point", true, "shop_point"], "🔴 the shop Customer potential offers is validated as it stands");
+    const [row] = tables.marketing_pharmacies;
+    assert.deepEqual([row.captured_latitude, row.captured_at, row.evidence_status], [SHOP.lat, null, "pending"], "nobody stood there, and the record never says one did");
+    assert.ok(String(row.validation_notes).includes(MARKETING_PHARMACY_SHEET_LOCATION_NOTE));
+  });
+  await pass({ distributor_shop_locations: [point({ latitude: 31.3 })], ...directOrders(SHOP.lat), marketing_pharmacies: [unplaced()] }, ({ outcomes, tables }) => {
+    assert.equal(outcomes[0]?.locationFrom, "direct_orders", "🔴 a place a person stood at always comes first");
+    assert.equal(tables.marketing_pharmacies[0].captured_latitude, SHOP.lat);
+  });
+  const byHand = (over: Row = {}): Row => ({ captured_at: daysAgo(5), customer_id: "doctor-1", ibn_sina_code: "4471", id: "link-crm", is_test: false, lat: SHOP.lat, lon: SHOP.lon, pharma_overseas_code: null, removed_at: null, source_kind: "manual", ...over });
+  await pass({ marketing_pharmacies: [unplaced()], phoenix_crm_customer_pharmacy_links: [byHand()] }, ({ outcomes }) =>
+    assert.equal(outcomes[0]?.locationFrom, "customer_potential", "the place a rep captured when he added the pharmacy to a customer by hand"));
+  await pass({
+    marketing_pharmacies: [unplaced()],
+    phoenix_crm_customers: [{ id: "crm-1", is_test: false, pharmacy_pin_address: "الإسكندرية", pharmacy_pin_lat: SHOP.lat, pharmacy_pin_lon: SHOP.lon, status: "active" }],
+    phoenix_crm_pharmacy_distributor_links: [{ active: true, crm_customer_id: "crm-1", customer_code: "0000004471", distributor_code: "IS" }],
+  }, ({ outcomes }) => assert.equal(outcomes[0]?.locationFrom, "customer_potential", "and a pharmacy whose code Phoenix matched, nobody having typed one"));
+  // 🔴 A place its own code led to is never set against the code: a street called after another governorate held it.
+  const byItsStreet: Tables = {
+    marketing_pharmacy_code_references: [{ id: 9, raw_pharmacy_address: "ش مساكن العبور ش البحيرة", raw_region: "الإسكندرية" }],
+    marketing_pharmacy_distributor_codes: [code({ reference_id: 9 })],
+  };
+  await pass({ ...byItsStreet, distributor_shop_locations: [point({ sheet_address: "ش مساكن العبور ش البحيرة" })], marketing_pharmacies: [unplaced()] }, ({ outcomes }) =>
+    assert.deepEqual(outcomes[0]?.releasedLinkIds, ["link-1"]));
+  await pass({ ...byItsStreet, marketing_pharmacies: [shop({ captured_address: "دمنهور، البحيرة" })] }, ({ outcomes }) =>
+    assert.deepEqual(outcomes[0]?.releasedLinkIds, [], "🔴 a capture in another governorate still holds the link for a person"));
+  // Google dropped the listing a validated pharmacy stood on: the hourly pass places it again and touches nothing else.
+  const emptied = { location_source: "shop_point", validation_status: "system_validated" };
+  await pass({ distributor_shop_locations: [point({ latitude: 31.2166 })], marketing_customer_pharmacies: [], marketing_pharmacies: [{ ...unplaced(), ...emptied }] }, ({ outcomes, tables }) => {
+    assert.deepEqual([outcomes[0]?.markedValidated, tables.marketing_pharmacies[0].captured_latitude], [false, 31.2166], "a copied place that was removed is looked for again");
+  });
+
   // ---- what keeps waiting, with nothing written --------------------------------------------------------
   const waits = async (label: string, over: Tables) =>
     pass(over, ({ outcomes, seen }) => {
@@ -186,6 +224,9 @@ export async function runMarketingPharmacyOnRecordTests() {
       assert.equal(dataWrites(seen).length, 0, `${label}: nothing is written`);
     });
   await waits("no location anywhere", { marketing_pharmacies: [unplaced()] });
+  await waits("a shop's point past Google's 30 days", { distributor_shop_locations: [point({ located_at: daysAgo(31) })], marketing_pharmacies: [unplaced()] });
+  await waits("a spot Google gave to two branches", { distributor_shop_locations: [point(), point({ code_key: "9902", customer_code: "9902", sheet_address: "ش الجيش", sheet_name: "النور" })], marketing_pharmacies: [unplaced()] });
+  await waits("a link a rep removed", { marketing_pharmacies: [unplaced()], phoenix_crm_customer_pharmacy_links: [byHand({ removed_at: daysAgo(1) })] });
   await waits("no code", { marketing_pharmacy_distributor_codes: [] });
   await waits("a code Phoenix does not recognise", { marketing_pharmacy_distributor_codes: [code({ reference_status: "not_found" })] });
   await waits("a pharmacy a person rejected", { marketing_pharmacies: [shop({ validation_status: "rejected" })] });
@@ -222,7 +263,7 @@ export async function runMarketingPharmacyOnRecordTests() {
     const world = standIn({ marketing_customer_pharmacies: [], marketing_customers: [customer({ evidence_photo_name: null, evidence_status: "missing" })], ...over });
     let statuses: string[] = [];
     await withPostgrestStandIn(world, async () => {
-      const input = { customers: [{ ...capture, customerType: "clinic", displayName: "عمرو درويش محمد", existingCustomerId: CUSTOMER_ID, pharmacies: [{ existingPharmacyId: "pharmacy-1", ...pharmacy }] }] };
+      const input = { customers: [{ ...capture, customerType: "clinic", displayName: "عمرو دربيل محمد", existingCustomerId: CUSTOMER_ID, pharmacies: [{ existingPharmacyId: "pharmacy-1", ...pharmacy }] }] };
       statuses = (await createMarketingValidationRecord(input as unknown as MarketingValidationInput, REP, { employeeRows })).map((row) => row.validationStatus);
     });
     return { pharmacy: world.tables.marketing_pharmacies[0], statuses };
@@ -247,7 +288,7 @@ export async function runMarketingPharmacyOnRecordTests() {
     marketing_pharmacy_distributor_codes: [code(), code({ id: "code-2", normalized_pharmacy_code: "9902", pharmacy_id: "pharmacy-2" })],
   });
   await withPostgrestStandIn(alreadyLinkedFar, async () => {
-    await createMarketingValidationRecord({ customers: [{ ...capture, customerType: "clinic", displayName: "عمرو درويش محمد", existingCustomerId: CUSTOMER_ID, pharmacies: [{ existingPharmacyId: "pharmacy-1" }] }] } as unknown as MarketingValidationInput, REP, { employeeRows });
+    await createMarketingValidationRecord({ customers: [{ ...capture, customerType: "clinic", displayName: "عمرو دربيل محمد", existingCustomerId: CUSTOMER_ID, pharmacies: [{ existingPharmacyId: "pharmacy-1" }] }] } as unknown as MarketingValidationInput, REP, { employeeRows });
     const far = alreadyLinkedFar.tables.marketing_customer_pharmacies.find((row) => row.id === "link-2");
     assert.equal(far?.validation_status, "pending", "a far pharmacy he was already linked to is not released by his photo");
     assert.equal(far?.validation_notes, MARKETING_PAST_LIMIT_NOTE);
@@ -260,7 +301,7 @@ export async function runMarketingPharmacyOnRecordTests() {
     const world = standIn(over);
     for (const row of world.tables.marketing_customers) row.owner_hr_id = "DM-1";
     await withPostgrestStandIn(world, async () => {
-      const input = { onBehalfOfHrId: "DM-1", customers: [{ capturedAt: capture.capturedAt, capturedLatitude: capture.capturedLatitude, capturedLongitude: capture.capturedLongitude, customerType: "clinic", displayName: "عمرو درويش محمد", existingCustomerId: CUSTOMER_ID, pharmacies: [{ existingPharmacyId: "pharmacy-1", ...pharmacy }] }] };
+      const input = { onBehalfOfHrId: "DM-1", customers: [{ capturedAt: capture.capturedAt, capturedLatitude: capture.capturedLatitude, capturedLongitude: capture.capturedLongitude, customerType: "clinic", displayName: "عمرو دربيل محمد", existingCustomerId: CUSTOMER_ID, pharmacies: [{ existingPharmacyId: "pharmacy-1", ...pharmacy }] }] };
       await createMarketingValidationRecord(input as unknown as MarketingValidationInput, DESK, { employeeRows });
     });
     return (id: string) => world.tables.marketing_customer_pharmacies.find((row) => row.id === id)?.validation_status;

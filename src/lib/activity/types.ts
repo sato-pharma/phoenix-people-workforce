@@ -245,4 +245,6 @@ export type RecordPageViewInput = {
   durationMs: number;
   enteredAtIso: string | null;
   userAgent: string | null;
+  /** Read by the server from the request, never from the browser's own words. No screen reads it. */
+  networkAddress: string | null;
 };

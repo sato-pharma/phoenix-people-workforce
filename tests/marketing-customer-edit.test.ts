@@ -15,7 +15,7 @@ import { distributorCodeMatchKey, isDeskAttachEntry } from "../src/lib/marketing
 // The Super Admin edits a customer already on file (owner, 2026-11-25: "make the super admin able
 // to open the customer and edit"), and Save Validation finds before it creates.
 //
-// 25 Nov 2026 23:12: saving Dr Othman El Shewehy a second time, to add one pharmacy, copied him AND
+// 25 Nov 2026 23:12: saving Dr Osman El Sherify a second time, to add one pharmacy, copied him AND
 // his four Damietta pharmacies. These pin the pieces that stop that: who may edit, what an edit may
 // save, how an "add pharmacy" becomes the one entry the shared save receives, and the key two
 // distributor codes are matched under.
@@ -39,8 +39,8 @@ export function runMarketingCustomerEditTests() {
 
   // What the details form may save.
   assert.deepEqual(
-    normalizeCustomerDetailsEdit({ displayName: "  Dr  Othman   El Shewehy ", mobileNumber: " 010 1234 5678 ", speciality: "cardiology" }),
-    { displayName: "Dr Othman El Shewehy", mobileNumber: "010 1234 5678", speciality: "Cardiology" },
+    normalizeCustomerDetailsEdit({ displayName: "  Dr  Osman   El Sherify ", mobileNumber: " 010 1234 5678 ", speciality: "cardiology" }),
+    { displayName: "Dr Osman El Sherify", mobileNumber: "010 1234 5678", speciality: "Cardiology" },
     "spacing is tidied and the speciality is matched to the list's own spelling",
   );
   assert.deepEqual(
@@ -97,7 +97,7 @@ export function runMarketingCustomerEditTests() {
 
   // A desk save that NAMES the doctor on file and brings no capture of him only adds pharmacies.
   // 26 Nov 2026 00:06: linking Salah El Hol this way took the "complete the customer" branch,
-  // re-stamped Dr Othman El Shewehy's validation and added a third copy of his contact.
+  // re-stamped Dr Osman El Sherify's validation and added a third copy of his contact.
   const othman = "2911d0e4-9a97-4017-ae48-415ccca258a9";
   assert.equal(isDeskAttachEntry({ evidenceStatus: "missing", existingCustomerId: othman, isOnBehalf: true }), true,
     "a desk save naming the doctor on file, with no capture of him, leaves his row and contacts alone");
@@ -144,8 +144,8 @@ export function runMarketingCustomerEditTests() {
   {
     const othman = {
       onFile: [
-        { customerId: "c-1", customerCode: "MKT-CUS-1", ownerHrId: "B-10", ownerName: "Omar Gawish" },
-        { customerId: "c-2", customerCode: "MKT-CUS-2", ownerHrId: "S-5", ownerName: "Sahar ElGallad" },
+        { customerId: "c-1", customerCode: "MKT-CUS-1", ownerHrId: "B-10", ownerName: "Omayma Gaweesh" },
+        { customerId: "c-2", customerCode: "MKT-CUS-2", ownerHrId: "S-5", ownerName: "Shawky ElGallad" },
       ],
     };
     const nobody = { onFile: [] };
@@ -153,9 +153,9 @@ export function runMarketingCustomerEditTests() {
     assert.equal(doctorOnFileFor(othman, "X-1"), null);
     assert.equal(doctorOnFileFor(othman, null), null);
     assert.equal(doctorOnFileMark(othman, "S-5"), "already on file", "the employee's own copy reads as already on file; Validated now means Phoenix CRM");
-    assert.equal(doctorOnFileMark(othman, "X-1"), "on file for Omar Gawish", "someone else's copy names who holds him");
+    assert.equal(doctorOnFileMark(othman, "X-1"), "on file for Omayma Gaweesh", "someone else's copy names who holds him");
     assert.equal(doctorOnFileMark(nobody, "S-5"), null, "a doctor nobody validated carries no mark");
-    assert.equal(doctorOnFileNotice(othman, { ownerHrId: "S-5", ownerName: "Sahar ElGallad", isDeskMode: true })?.tone, "ok",
+    assert.equal(doctorOnFileNotice(othman, { ownerHrId: "S-5", ownerName: "Shawky ElGallad", isDeskMode: true })?.tone, "ok",
       "the desk joins the copy on file: only his pharmacies are written");
     assert.equal(doctorOnFileNotice(othman, { ownerHrId: "S-5", ownerName: null, isDeskMode: false })?.tone, "warn",
       "a rep saving a doctor he already holds is warned: his own save makes a second copy");
@@ -163,7 +163,7 @@ export function runMarketingCustomerEditTests() {
       "a doctor on another rep's file is normal: the rep gets his own copy");
     assert.equal(doctorOnFileNotice(nobody, { ownerHrId: "S-5", ownerName: null, isDeskMode: true }), null);
     for (const isDeskMode of [true, false]) {
-      const text = doctorOnFileNotice(othman, { ownerHrId: "S-5", ownerName: "Sahar ElGallad", isDeskMode })?.text ?? "";
+      const text = doctorOnFileNotice(othman, { ownerHrId: "S-5", ownerName: "Shawky ElGallad", isDeskMode })?.text ?? "";
       assert.ok(!text.includes("MKT-CUS-"), "the notice names people, never a customer code");
     }
     const card = readFileSync(new URL("../src/components/employee-portal/marketing-validation-workspace.tsx", import.meta.url), "utf8");

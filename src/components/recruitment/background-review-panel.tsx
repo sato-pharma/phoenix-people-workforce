@@ -22,6 +22,7 @@ import {
   phxButtonDangerClassName,
   phxButtonGhostClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 /**
  * The admin's queue for CVs the eligibility rule will not decide by itself.
@@ -153,7 +154,7 @@ function ReviewGroup({
       await patchJson(`/api/recruitment/candidates/${candidateId}/background`, { outcome });
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Failed to record that answer.");
+      setError(saveFailureMessage(cause, "Failed to record that answer."));
     } finally {
       setBusyId(null);
     }

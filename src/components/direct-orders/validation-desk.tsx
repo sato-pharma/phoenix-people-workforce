@@ -19,6 +19,8 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { adminPanelClassName, adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 
 type Props = { rows: DirectOrderValidationRow[] };
 
@@ -93,7 +95,7 @@ export function ValidationDesk({ rows }: Props) {
       setOpenId(null);
       router.refresh();
     } catch (decideError) {
-      setError(decideError instanceof Error ? decideError.message : "Something went wrong.");
+      setError(saveFailureMessage(decideError, "Something went wrong."));
     } finally {
       setBusy(null);
     }
@@ -103,7 +105,7 @@ export function ValidationDesk({ rows }: Props) {
     return (
       <section className={`border border-phx-line bg-white px-4 py-8 text-center ${adminSoftDepthClassName}`}>
         <p className="text-sm font-bold text-slate-600">No venue validations waiting.</p>
-        <p className="mt-1 text-phx-sm text-slate-400">Every submitted order is on a venue the master database recognises.</p>
+        <p className="mt-1 text-phx-sm text-slate-500">Every submitted order is on a venue the master database recognises.</p>
       </section>
     );
   }
@@ -297,19 +299,19 @@ export function ValidationDesk({ rows }: Props) {
               </div>
 
               <div className="space-y-2 text-phx-sm">
-                <p><span className="font-black uppercase tracking-wider text-slate-400">Reason: </span><span dir="auto">{row.claimedReason ?? "—"}</span></p>
-                <p><span className="font-black uppercase tracking-wider text-slate-400">Address: </span><span dir="auto">{row.claimedAddress ?? "—"}</span></p>
-                <p><span className="font-black uppercase tracking-wider text-slate-400">Doctor: </span><span dir="auto">{row.claimedDoctorName ?? "—"}</span></p>
-                <p><span className="font-black uppercase tracking-wider text-slate-400">Their area: </span>{row.requesterAreaCode ?? "—"}</p>
+                <p><span className="font-black uppercase tracking-wider text-slate-500">Reason: </span><span dir="auto">{row.claimedReason ?? "—"}</span></p>
+                <p><span className="font-black uppercase tracking-wider text-slate-500">Address: </span><span dir="auto">{row.claimedAddress ?? "—"}</span></p>
+                <p><span className="font-black uppercase tracking-wider text-slate-500">Doctor: </span><span dir="auto">{row.claimedDoctorName ?? "—"}</span></p>
+                <p><span className="font-black uppercase tracking-wider text-slate-500">Their area: </span>{row.requesterAreaCode ?? "—"}</p>
                 {isInvoiceRoute ? (
                   <>
-                    <p><span className="font-black uppercase tracking-wider text-slate-400">Invoice attached: </span>{cairo(row.invoiceUploadedAt)}</p>
+                    <p><span className="font-black uppercase tracking-wider text-slate-500">Invoice attached: </span>{cairo(row.invoiceUploadedAt)}</p>
                     {row.requesterInvoiceSlots ? (
-                      <p><span className="font-black uppercase tracking-wider text-slate-400">Requester: </span>{directOrderInvoiceSlotLabel(row.requesterInvoiceSlots)}</p>
+                      <p><span className="font-black uppercase tracking-wider text-slate-500">Requester: </span>{directOrderInvoiceSlotLabel(row.requesterInvoiceSlots)}</p>
                     ) : null}
                   </>
                 ) : (
-                  <p><span className="font-black uppercase tracking-wider text-slate-400">Photo taken: </span>{cairo(row.capturedAt)}</p>
+                  <p><span className="font-black uppercase tracking-wider text-slate-500">Photo taken: </span>{cairo(row.capturedAt)}</p>
                 )}
                 {row.upgradesInvoiceValidation ? (
                   <p className="border border-violet-200 bg-violet-50 px-2 py-1.5 font-semibold text-violet-900">
@@ -335,7 +337,7 @@ export function ValidationDesk({ rows }: Props) {
                             <span className="text-phx-sm font-bold text-slate-800" dir="auto">
                               {match[row.id]?.customerName ?? match[row.id]?.customerCode}
                               <span className="ml-1 font-normal text-slate-500">
-                                {match[row.id]?.distributorCode} · {match[row.id]?.customerCode}
+                                {distributorFileLabel(match[row.id]?.distributorCode)} · {match[row.id]?.customerCode}
                               </span>
                             </span>
                             <button type="button" className="text-phx-xs font-bold text-orange-600" onClick={() => setMatch((p) => ({ ...p, [row.id]: null }))}>
@@ -390,7 +392,7 @@ export function ValidationDesk({ rows }: Props) {
                               </button>
                             );
                           })}
-                          <span className="self-center text-phx-xs font-medium text-slate-400">
+                          <span className="self-center text-phx-xs font-medium text-slate-500">
                             {licenseVerdict[row.id] === undefined ? "Not answered — optional" : "Recorded with your decision"}
                           </span>
                         </div>

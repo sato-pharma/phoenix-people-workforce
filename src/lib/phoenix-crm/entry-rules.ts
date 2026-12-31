@@ -138,8 +138,8 @@ export type CapturedFix = {
    * Android's own mark on a fix that came from a mock provider — a "Fake GPS" app — as
    * `expo-location` reports it. Null where the question cannot be asked: the web, and iOS.
    *
-   * NOTHING IS REFUSED ON THIS (owner, 2026-09-25). It is recorded silently and read only by the
-   * Super Admin's integrity board; the rep's save behaves exactly as it always did. A build could of
+   * A TRUE ANSWER IS REFUSED since 25 Dec 2026 (owner; fake-location-rules.ts), and the rep is not told why.
+   * Until then it was recorded in silence and read only on the Super Admin's integrity board. A build could of
    * course be patched to stop sending it, which is why it is one signal among several and the others
    * are computed on the server — see src/lib/phoenix-crm/location-integrity.ts.
    */
@@ -158,8 +158,8 @@ export type CapturedFix = {
   /**
    * Whether the BROWSER's own location reader was still its own when this was sent — the question
    * the web can ask where `deviceMocked` cannot (owner, 2026-10-16; location-reader-probe.ts). Null is
-   * NOT ASKED: an older bundle, or a page that could not be read. Recorded for the Super Admin's
-   * board and refused to nobody, exactly as `deviceMocked` is.
+   * NOT ASKED: an older bundle, or a page that could not be read. A true answer is refused since 25 Dec 2026,
+   * exactly as `deviceMocked` is (fake-location-rules.ts).
    *
    * Optional on the type so a hand-built fix need not name it; `parseCapturedFix` always sets both.
    */
@@ -321,7 +321,7 @@ export function validatedPlaceAnchor(place: ValidatedPlaceReading): { lat: numbe
  * reading counted once, and the pin the owner named was never measured at all. Measured on production
  * 2026-10-22: 9 active places carry a photograph 300 m or more from their pin with the point settled on
  * the photograph, and on three of them every later visit stood at the PIN — Linda Iskandar 56 m from it
- * and 2,822 m from the photograph, Ashmoun Fever Hospital 12-38 m and 831-859 m, Ahmed Sabry Mashaal 7 m
+ * and 2,822 m from the photograph, Ashmoun Fever Hospital 12-38 m and 831-859 m, Ahmed Sabry Mesfer 7 m
  * and 446 m. Each is a rep this door would refuse at the clinic, as it refused one at Sehet Behteem.
  *
  * A MOVED place answers with its moved point and never its old pin: the Super Admin's move is where the
@@ -433,11 +433,11 @@ export function visitAwayFromValidatedPlace(input: {
 }
 
 /**
- * 🔴 TWO VISITS TO A CUSTOMER NOBODY HAS VALIDATED YET ARE SAVED; THE THIRD IS REFUSED (owner,
- * 2026-10-28: "he can log a visit without validation and a second one but the third time if the
- * customer/account is not validated do not accept or pass the visit").
+ * 🔴 ONE VISIT TO A CUSTOMER NOBODY HAS VALIDATED YET IS SAVED; THE SECOND IS REFUSED (owner,
+ * 2026-12-28: "the second visit must be validated to be able to log"). From 2026-10-28 until that day two
+ * were saved and the third was refused.
  *
- * Until that day an unvalidated customer could take any number of visits: they saved and scored
+ * Before 2026-10-28 an unvalidated customer could take any number of visits: they saved and scored
  * nothing, and the validation that would put the customer on the map never came. Measured on production
  * 2026-10-28: 203 doctors and accounts already held two or more visits while still unvalidated (PM 161,
  * AM 42), 25 of them three or more and one ten.
@@ -447,11 +447,25 @@ export function visitAwayFromValidatedPlace(input: {
  * good. The earlier visits are the seat's own visits to the customer in the same test world, the visit
  * being saved left out so a retried save is never refused by itself.
  */
-export const UNVALIDATED_VISIT_LIMIT = 2;
+export const UNVALIDATED_VISIT_LIMIT = 1;
 
 /** What the rep reads: his own work and the way out, never a count or a check. */
 export const UNVALIDATED_CUSTOMER_VISIT_REFUSED =
-  "You have already logged two visits to this customer before it was validated. Validate the customer first, then log this visit.";
+  "You have already logged a visit to this customer before it was validated. Validate the customer first, then log this visit.";
+
+/**
+ * The same refusal for a customer met OUTSIDE his list (owner, 2026-12-28: "refuse the second visit too").
+ * The rep validated the place at the door, so "validate first" would send him to a step he has done: what is
+ * missing is the add, his to ask for and his district manager's, then SFE's, to approve. Whoever holds that step
+ * is told every morning that it stops the visits (approval-nudge-rules.ts).
+ */
+export const UNLISTED_CUSTOMER_VISIT_REFUSED =
+  "You have already logged a visit to this customer, and it is not on your list yet. Open your List, then Outside the list, and press Ask to add if you have not. You can log the next visit once the add is approved.";
+
+/** The one sentence for a refused visit, on Add visit and at the save alike. */
+export function unvalidatedVisitRefusal(outside: boolean): string {
+  return outside ? UNLISTED_CUSTOMER_VISIT_REFUSED : UNVALIDATED_CUSTOMER_VISIT_REFUSED;
+}
 
 export function unvalidatedVisitRefused(input: { listType: unknown; validated: boolean; earlierVisits: number }): boolean {
   if (isPharmacyListType(input.listType)) return false;
@@ -879,6 +893,12 @@ export const CUSTOMER_PHONE_PATTERN = /^\+?[0-9]{7,15}$/;
 /** What the box accepts while he types — room for the spaces and dashes people write a number with. */
 export const CUSTOMER_PHONE_INPUT_MAX = 24;
 export const CUSTOMER_PHONE_ERROR = "Write the phone as digits — 7 to 15 of them — or leave it empty.";
+/** The three ways a number has the right shape and still cannot be dialled (owner, 2026-12-26). */
+export const CUSTOMER_MOBILE_ERROR =
+  "A mobile number has 11 digits and starts with 010, 011, 012 or 015. Check it, or leave the phone empty.";
+export const CUSTOMER_LANDLINE_ERROR =
+  "A landline is its area code and its number, like 02 2345 6789 or 03 543 2109. Check it, or leave the phone empty.";
+export const CUSTOMER_PHONE_REPEATED_ERROR = "That is one digit repeated, not a phone number. Write the real one, or leave the phone empty.";
 
 const ARABIC_INDIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
@@ -891,7 +911,7 @@ const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
  * are dropped with them; "00" before a country code is the "+" it stands for. Empty is no phone at all,
  * never a refusal: it is optional.
  */
-export function parseCustomerPhone(value: unknown): EntryRuleResult<string | null> {
+function readPhoneDigits(value: unknown): EntryRuleResult<string | null> {
   if (value === undefined || value === null) return { ok: true, value: null };
   if (typeof value !== "string") return { ok: false, error: CUSTOMER_PHONE_ERROR };
   let digits = "";
@@ -904,6 +924,59 @@ export function parseCustomerPhone(value: unknown): EntryRuleResult<string | nul
   if (phone === "") return { ok: true, value: null };
   if (phone.startsWith("00")) phone = `+${phone.slice(2)}`;
   return CUSTOMER_PHONE_PATTERN.test(phone) ? { ok: true, value: phone } : { ok: false, error: CUSTOMER_PHONE_ERROR };
+}
+
+const EGYPT_MOBILE = /^01[0125][0-9]{8}$/;
+/** Cairo and Giza take 8 digits after 02; Alexandria 7 after 03; everywhere else 7 after a three-digit code (013 is Qalyubia). */
+const EGYPT_LANDLINE = /^(?:02[0-9]{8}|03[0-9]{7}|0[4-9][0-9]{8}|013[0-9]{7})$/;
+/** Written without its area code, as people of the same governorate do. */
+const EGYPT_LANDLINE_NO_CODE = /^[2-9][0-9]{6,7}$/;
+/** A hospital's or a bank's five-digit hotline behind an area code (0216781), and a free 0800 line. */
+const EGYPT_HOTLINE = /^(?:0(?:2|3|[4-9][0-9])1[5-9][0-9]{3}|0800[0-9]{7})$/;
+
+/** What is wrong with a number that has a phone's shape, or null when somebody could answer it. */
+function undiallablePhoneError(phone: string): string | null {
+  const national = phone.startsWith("+20") ? `0${phone.slice(3)}` : phone;
+  // 01000000000, 0222222222: everything after the prefix is one digit. A network could sell such a
+  // number, but every one the lists ever held was typed to fill the box. An "easy" number such as
+  // 0100 111 1111 passes: it still changes digit after its prefix.
+  if (/^\+?[0-9]{0,3}?([0-9])\1{6,}$/.test(national)) return CUSTOMER_PHONE_REPEATED_ERROR;
+  // Another country's number is left to that country's rules.
+  if (national.startsWith("+")) return null;
+  if (EGYPT_MOBILE.test(national) || EGYPT_LANDLINE.test(national)) return null;
+  if (EGYPT_LANDLINE_NO_CODE.test(national) || EGYPT_HOTLINE.test(national)) return null;
+  return /^0?1/.test(national) ? CUSTOMER_MOBILE_ERROR : CUSTOMER_LANDLINE_ERROR;
+}
+
+/**
+ * The customer's phone, as every box and every sheet reads it: the digits he typed, refused when nobody
+ * could ever answer them (owner, 2026-12-26: "Refuse fake phones"). 39 doctors carried a number like
+ * 0100000000 or a mobile with a digit missing, typed only to fill a box that was always optional; of the
+ * 3,407 numbers saved that day the rule refuses 13, all of them wrong.
+ *
+ * Three slips are put right instead of refused, because only one number can be meant: a mobile or a
+ * landline that lost its first 0 (Excel drops it, and 55 mobiles had arrived so), a country code that
+ * lost its "+", and 0 written again after +20. An Alexandria number without its 0 (35613187) is also a
+ * Cairo number without its code, so it is kept as typed.
+ */
+export function parseCustomerPhone(value: unknown): EntryRuleResult<string | null> {
+  const read = readPhoneDigits(value);
+  if (!read.ok || read.value === null) return read;
+  const phone = read.value
+    .replace(/^\+200(?=[1-9])/, "+20")
+    .replace(/^20(?=(?:1[0125][0-9]{8}|2[0-9]{8}|3[0-9]{7}|[4-9][0-9]{8}|13[0-9]{7})$)/, "+20")
+    .replace(/^(?=(?:1[0125][0-9]{8}|[24-9][0-9]{8}|13[0-9]{7})$)/, "0");
+  const error = undiallablePhoneError(phone);
+  return error ? { ok: false, error } : { ok: true, value: phone };
+}
+
+/**
+ * Whether the box still holds the number already on file. A number saved before the rule above must never
+ * stop him changing something else on the same screen, so a phone he did not touch is let through as it is.
+ */
+export function isSavedCustomerPhone(typed: unknown, saved: string | null | undefined): saved is string {
+  const read = readPhoneDigits(typed);
+  return Boolean(saved) && read.ok && read.value === saved;
 }
 
 // ── A pharmacy's own location (owner, 2026-10-09) ───────────────────────────────────────────────
@@ -1008,6 +1081,11 @@ export type VisitDraft = CapturedFix & {
   kind: PhoenixCrmVisitKind;
   managerHrId: string | null;
   seniorHrId: string | null;
+  /**
+   * A manager's double or chain visit on a seat two people hold: the rep he says he went with. Null from
+   * every other form. Whether that person holds the seat is the server's check (scope.ts).
+   */
+  repHrId: string | null;
   /**
    * The line's product manager who came along — on a `product_manager` visit, or as the second person
    * of a chain. Whether he IS one of the line's is not decided here — he holds no seat, so only the
@@ -1282,6 +1360,7 @@ export function parseVisitDraft(raw: unknown, options: { anyAccuracy?: boolean }
       // visit; a single visit carries nobody.
       managerHrId: kind === "single" || kind === "product_manager" ? null : managerHrId,
       seniorHrId: kind === "chain" ? seniorHrId : null,
+      repHrId: kind === "double" || kind === "chain" ? cleanText(body.repHrId, 40) : null,
       productManagerHrId: kind === "product_manager" || kind === "chain" ? productManagerHrId : null,
       companions: kind === "single" ? [] : companions,
       products,

@@ -8,6 +8,7 @@ import {
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { getMedicalRepPortalData } from "@/lib/employee-portal/service";
+import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { isMedicalRepExpenseViewer } from "@/lib/outstation/medical-rep-expense-viewer";
 import {
   getOwnOutstationTicketCounts,
@@ -83,9 +84,13 @@ export default async function EmployeePortalExpenseDashboardPage() {
   }
 
   const [pendingReviewRequests, ticketCountsByRequestId, pendingActions] = await Promise.all([
-    getOwnPendingOutstationReviewRequests(access).catch(() => []),
+    // null = the read failed. The card says so; an empty list would read as "nothing is held".
+    getOwnPendingOutstationReviewRequests(access).catch((error: unknown) => {
+      logPortalFailure({ hrId: access.hrId, module: "expenses", role: access.role, route: "/employee-portals/expense-dashboard" }, error);
+      return null;
+    }),
     getOwnOutstationTicketCounts(access).catch(() => ({})),
-    getOwnOutstationPendingActions(access).catch(() => ({ departurePhotoDue: [], missingTicket: [] })),
+    getOwnOutstationPendingActions(access).catch(() => ({ departurePhotoDue: null, missingTicket: null })),
   ]);
   const { departurePhotoDue, missingTicket } = pendingActions;
   const hasWorkloadRows = Boolean(data.workload?.expenseRows?.length);
@@ -96,8 +101,12 @@ export default async function EmployeePortalExpenseDashboardPage() {
   // photo, or attach the ticket, that releases his own money.
   if (
     !hasWorkloadRows &&
+    pendingReviewRequests !== null &&
     pendingReviewRequests.length === 0 &&
+    // null = could not be read. The page stays open and says so, never "no records".
+    departurePhotoDue !== null &&
     departurePhotoDue.length === 0 &&
+    missingTicket !== null &&
     missingTicket.length === 0
   ) {
     return (

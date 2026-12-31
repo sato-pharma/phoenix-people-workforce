@@ -51,6 +51,8 @@ export type NotificationTypeEntry = {
 const AEGIS_MESSAGES = "src/lib/aegis/messages.ts";
 const ATTENDANCE_DIGEST = "src/lib/attendance/digest-notify.ts";
 const AUTOMATED_PAYROLL = "src/lib/automated-payroll/notify.ts";
+const CLINICAL_TRIALS = "src/lib/clinical-trials/notify.ts";
+const MARKET_WATCH = "src/lib/market-watch/notify.ts";
 const DIRECT_ORDERS = "src/lib/direct-orders/service.ts";
 const DISPUTE_CENTER = "src/lib/dispute-center/notify.ts";
 const DISPUTE_EXPLANATIONS = "src/lib/dispute-center/explanations.ts";
@@ -82,6 +84,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
 
   // ── Attendance ──────────────────────────────────────────────────────────────────────────────
   { module: "attendance", eventType: "attendance_agent_ingestion_stalled", label: "The attendance machines have stopped sending punches", sentFrom: ["src/lib/attendance/ingestion-health.ts"] },
+  { module: "attendance", eventType: "attendance_day_disputed", label: "An attendance dispute is waiting for your decision", sentFrom: ["src/lib/attendance/exception-notify.ts"] },
+  { module: "attendance", eventType: "attendance_day_dispute_decided", label: "Your attendance dispute has been decided", sentFrom: ["src/lib/attendance/exception-notify.ts"] },
   { module: "attendance_digest", eventType: "week_released", label: "Your attendance week has been released for review", sentFrom: [ATTENDANCE_DIGEST] },
   { module: "attendance_digest", eventType: "dispute_filed", label: "An employee disputed a day of their attendance week", sentFrom: [ATTENDANCE_DIGEST] },
   { module: "attendance_digest", eventType: "dispute_decided", label: "Your attendance dispute has been decided", sentFrom: [ATTENDANCE_DIGEST] },
@@ -111,7 +115,13 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "rep_development", eventType: "appraisal_signed", label: "A Performance Appraisal was signed by HR / L&D", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "rep_development", eventType: "weekly_waiting_list", label: "The weekly list of Rep Development steps waiting on you", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "rep_development", eventType: "coaching_report_owed", label: "The Field Coaching Reports you owe before your next weekly plan", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
+  // ── Training courses (src/lib/training-courses): the pharmacovigilance video and its assessment ──
+  { module: "training", eventType: "video_completed", label: "A new joiner completed the training video and is ready for the assessment", sentFrom: ["src/lib/training-courses/notices.ts"] },
+  { module: "training", eventType: "quiz_result", label: "The score of a training assessment", sentFrom: ["src/lib/training-courses/notices.ts"] },
+  { module: "training", eventType: "reminder", label: "The training of the first month is waiting for you, or for somebody in your team", sentFrom: ["src/lib/training-courses/notices.ts"] },
+  { module: "training", eventType: "month_over", label: "A first month ended with the training unfinished: a written warning to start", sentFrom: ["src/lib/training-courses/notices.ts"] },
   { module: "business_card_requests", eventType: "business_card_request_created", label: "A new business card request", sentFrom: ["src/lib/business-cards/request-service.ts"] },
+  { module: "module_launch", eventType: "module_live", label: "A new page on your sidebar is now live", sentFrom: ["src/lib/navigation/module-launch-store.ts"] },
   { module: "support_requests", eventType: "support_request_created", label: "A new support request", sentFrom: ["src/lib/support-requests/service.ts"] },
   // Phoenix Support, the Telegram support bot (docs/phoenix-support.md): to the Super Admin alone, on the bell,
   // Telegram and push — never email (operator-watch-channel-guard.ts).
@@ -143,7 +153,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   // ── Deductions ──────────────────────────────────────────────────────────────────────────────
   { module: "deductions", eventType: "deduction_pushed", label: "A payroll deduction was recorded against you", sentFrom: ["src/lib/deductions/notify-deduction.ts"] },
   { module: "deductions", eventType: "deduction_pushed_cc", label: "A payroll deduction was recorded for your team member", sentFrom: ["src/lib/deductions/notify-deduction.ts"] },
-  // Owner, 2026-11-19: Hany Saad is emailed the rep's deduction detail for every rep under him.
+  // Owner, 2026-11-19: PD-0001 is emailed the rep's deduction detail for every rep under him.
   { module: "deductions", eventType: "deduction_pushed_manager_copy", label: "A payroll deduction was recorded for a rep on your team (email copy)", sentFrom: ["src/lib/deductions/notify-deduction.ts"] },
   { module: "deductions", eventType: "deductions_comment", label: "A new comment on a deduction", sentFrom: ["src/lib/deductions/comments.ts"] },
   { module: "deductions", eventType: "dispute_center_opened", label: "An employee disputed a daily deduction", sentFrom: [DISPUTE_CENTER] },
@@ -167,6 +177,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "direct_orders", eventType: "revived", label: "A held direct order came back into approval", sentFrom: [DIRECT_ORDERS] },
   { module: "direct_orders", eventType: "expired", label: "A held direct order expired because its pharmacy was never validated", sentFrom: [DIRECT_ORDERS] },
   { module: "direct_orders", eventType: "cancelled", label: "A direct order was cancelled", sentFrom: [DIRECT_ORDERS] },
+  { module: "direct_orders", eventType: "request_on_hold", label: "A direct order is on hold for you: a fake location was used on its customer", sentFrom: ["src/lib/approvals/fake-location-holds.ts"] },
   { module: "direct_orders", eventType: "reversal_submitted", label: "A direct order reversal is waiting for your approval", sentFrom: [DIRECT_ORDERS] },
   { module: "direct_orders", eventType: "approval_rung_repaired", label: "A direct order is now waiting on you after its approver changed", sentFrom: [DIRECT_ORDERS] },
   { module: "direct_orders", eventType: "direct_order_comment", label: "A new comment on a direct order", sentFrom: [DIRECT_ORDERS] },
@@ -236,6 +247,13 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "market_awareness", eventType: "market_awareness_comment", label: "A new comment on a Market Awareness activity", sentFrom: ["src/lib/market-awareness/service.ts"] },
 
   // ── Marketing ───────────────────────────────────────────────────────────────────────────────
+  { module: "clinical_trials", eventType: "trial_news", label: "A trial of our own ingredient is new or has begun in Egypt, has stopped, or has published results", sentFrom: [CLINICAL_TRIALS] },
+  { module: "clinical_trials", eventType: "confirm_names", label: "Check the names Phoenix looks up on ClinicalTrials.gov for our products", sentFrom: [CLINICAL_TRIALS] },
+  { module: "market_watch", eventType: "our_product", label: "A Drug Authority notice recalls our product, or warns of fake packs of it", sentFrom: [MARKET_WATCH] },
+  { module: "market_watch", eventType: "competitor_product", label: "A Drug Authority notice names a competitor of one of our products", sentFrom: [MARKET_WATCH] },
+  { module: "market_watch", eventType: "price_change", label: "The price of our product, or of a competitor's, went up or down", sentFrom: [MARKET_WATCH] },
+  { module: "market_watch", eventType: "new_competitor", label: "A new medicine with our ingredient is on the Egyptian price list", sentFrom: [MARKET_WATCH] },
+  { module: "market_watch", eventType: "weekly_news", label: "Last week's news on medicine prices, shortages, recalls and other companies in Egypt", sentFrom: [MARKET_WATCH] },
   { module: "marketing_functions", eventType: "marketing_functions.month_submitted", label: "A monthly Marketing Functions sheet is waiting for your review", sentFrom: [MARKETING_FUNCTIONS] },
   { module: "marketing_functions", eventType: "marketing_functions.month_reviewed", label: "Your monthly Marketing Functions sheet was reviewed", sentFrom: [MARKETING_FUNCTIONS] },
   { module: "marketing_functions", eventType: "marketing_functions.month_reopened", label: "Your monthly Marketing Functions sheet was reopened", sentFrom: [MARKETING_FUNCTIONS] },
@@ -247,6 +265,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "marketing_requests", eventType: "request_approved", label: "A marketing request was approved", sentFrom: [MARKETING_REQUESTS] },
   { module: "marketing_requests", eventType: "request_rejected", label: "Your marketing request was rejected", sentFrom: [MARKETING_REQUESTS] },
   { module: "marketing_requests", eventType: "request_returned", label: "Your marketing request was sent back for changes", sentFrom: [MARKETING_REQUESTS] },
+  { module: "marketing_requests", eventType: "request_on_hold", label: "A marketing request is on hold for you: a fake location was used on its customer", sentFrom: ["src/lib/approvals/fake-location-holds.ts"] },
+  { module: "marketing_requests", eventType: "request_cancelled", label: "Your marketing request was cancelled by the administrator", sentFrom: ["src/lib/approvals/fake-location-hold-decision.ts"] },
   // The daily SLA pass sends the more urgent of the two for each request (mostUrgentMarketingSla).
   { module: "marketing_requests", eventType: "due_date_reminder", label: "A marketing request is close to its due date without a decision", sentFrom: [MARKETING_REQUESTS] },
   { module: "marketing_requests", eventType: "overdue_reminder", label: "A marketing request is overdue for a decision", sentFrom: [MARKETING_REQUESTS] },
@@ -360,6 +380,12 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "phoenix_crm", eventType: "crm_visit_rollup", label: "The hourly roundup of routine planned visits", sentFrom: ["src/lib/phoenix-crm/server/visit-rollup.ts"] },
   { module: "phoenix_crm", eventType: "crm_daily_digest", label: "The morning Phoenix CRM digest", sentFrom: ["src/lib/phoenix-crm/server/daily-digest.ts"] },
   { module: "phoenix_crm", eventType: "approval_nudge", label: "Phoenix CRM items are waiting for your approval", sentFrom: ["src/lib/phoenix-crm/server/approval-nudge.ts"] },
+  { module: "phoenix_crm", eventType: "approval_nudge_copy", label: "Reps cannot log visits because a manager under you has not answered", sentFrom: ["src/lib/phoenix-crm/server/approval-nudge.ts"] },
+  { module: "phoenix_crm", eventType: "fake_location_refused", label: "A visit was refused for a fake location", sentFrom: ["src/lib/phoenix-crm/server/fake-location.ts"] },
+  { module: "phoenix_crm", eventType: "suspicious_visit", label: "A rep tried again to log a visit with a fake location", sentFrom: ["src/lib/phoenix-crm/server/fake-location.ts"] },
+  { module: "phoenix_crm", eventType: "location_pattern", label: "Several visits of one person say their locations cannot all be true", sentFrom: ["src/lib/phoenix-crm/server/location-patterns.ts"] },
+  { module: "phoenix_crm", eventType: "visit_other_phone", label: "A visit was saved from a phone that is not on the person's list", sentFrom: ["src/lib/phoenix-crm/server/visit-phones.ts"] },
+  { module: "phoenix_crm", eventType: "crm_lock_asked", label: "A phone waits for your word to open Phoenix CRM", sentFrom: ["src/lib/phoenix-crm/server/crm-lock.ts"] },
   { module: "phoenix_crm", eventType: "far_visit_stuck", label: "A rep has been stuck at one spot", sentFrom: ["src/lib/phoenix-crm/server/far-visit-safeguards.ts"] },
   { module: "phoenix_crm", eventType: "crm_fraud_scan", label: "Visits the integrity scan flagged", sentFrom: ["src/lib/phoenix-crm/server/fraud-scan.ts"] },
 
@@ -384,9 +410,12 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "recruitment", eventType: "recruitment_cv_intake_digest_6h", label: "The CVs received in the last six hours", sentFrom: ["src/lib/recruitment/inbound/cv-intake-digest-6h.ts"], delivery: "direct_email" },
   { module: "recruitment", eventType: "recruitment_inbound_intake_dead_letter", label: "An incoming CV needs manual review", sentFrom: [RECRUITMENT_INBOUND] },
   { module: "recruitment", eventType: "recruitment_inbound_intake_spike", label: "Incoming CVs are failing more than usual", sentFrom: [RECRUITMENT_INBOUND] },
+  { module: "recruitment", eventType: "recruitment_facebook_leads_unhealthy", label: "The Facebook hiring forms cannot be read", sentFrom: [RECRUITMENT_INBOUND] },
   { module: "recruitment", eventType: "recruitment_whatsapp_intake_unhealthy", label: "The WhatsApp CV line is not receiving", sentFrom: [RECRUITMENT_INBOUND] },
   { module: "recruitment", eventType: "recruitment_whatsapp_text_only", label: "A WhatsApp applicant sent text but no CV", sentFrom: [RECRUITMENT_INBOUND] },
   { module: "recruitment", eventType: "recruitment_whatsapp_unreadable_cv", label: "A WhatsApp CV could not be read", sentFrom: [RECRUITMENT_INBOUND] },
+  { module: "recruitment", eventType: "recruitment_whatsapp_buyer", label: "A customer wrote to the hiring WhatsApp", sentFrom: [RECRUITMENT_INBOUND] },
+  { module: "recruitment", eventType: "recruitment_linkedin_payment_failed", label: "A LinkedIn payment failed", sentFrom: ["src/lib/recruitment/inbound/linkedin-payment-alert.ts"] },
   { module: "recruitment", eventType: "whatsapp_handset_echoes_off", label: "The WhatsApp handset stopped copying messages", sentFrom: ["src/lib/recruitment/inbound/whatsapp-handset-reminder.ts"] },
   { module: "recruitment", eventType: "whatsapp_handset_open_reminder", label: "Open the WhatsApp handset to keep it connected", sentFrom: ["src/lib/recruitment/inbound/whatsapp-handset-reminder.ts"] },
   { module: "recruitment", eventType: "candidate_assigned", label: "A candidate was sent to you to review", sentFrom: ["src/lib/recruitment/hiring-manager-notify.ts", "src/lib/recruitment/manager-cv-reminders.ts"] },
@@ -398,6 +427,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "recruitment", eventType: "interview_request_created", label: "A new interview request", sentFrom: ["src/lib/recruitment/interview-request-notifications.ts"] },
   { module: "recruitment", eventType: "interview_request_scheduled", label: "An interview was booked", sentFrom: ["src/lib/recruitment/interview-request-notifications.ts"] },
   { module: "recruitment", eventType: "interview_assigned", label: "A new interview for you to conduct", sentFrom: ["src/lib/recruitment/interview-request-notifications.ts"] },
+  { module: "recruitment", eventType: "interview_candidate_moved", label: "A candidate moved an interview you conduct", sentFrom: ["src/lib/recruitment/interview-request-notifications.ts"] },
+  { module: "recruitment", eventType: "interview_candidate_cancelled", label: "A candidate cancelled an interview you conduct", sentFrom: ["src/lib/recruitment/interview-request-notifications.ts"] },
   { module: "recruitment", eventType: "interview_email", label: "An interview was scheduled, changed or cancelled (email)", sentFrom: ["src/lib/recruitment/interview-notifications.ts"] },
   { module: "recruitment", eventType: "interview_notification", label: "An interview was scheduled, changed or cancelled", sentFrom: ["src/lib/recruitment/interview-notifications.ts"] },
   { module: "recruitment", eventType: "interview_reminder", label: "Interview reminder", sentFrom: ["src/lib/recruitment/notifications.ts"] },
@@ -416,6 +447,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   // To the report's owner (whoever holds report_it_dashboard_access) only: an in-app notice and one
   // durable email, neither carrying patient data (REC-033).
   { module: "report_it", eventType: "report_it_new_report", label: "A new safety report is waiting on your Report It desk", sentFrom: ["src/lib/report-it/notify.ts"], delivery: "both" },
+  // To the same owner: the bell, Telegram and the phone, never email. A count and the desk's link, nothing else.
+  { module: "report_it", eventType: "report_it_comment_finds", label: "Visit comments that may describe a side effect are waiting on your Report It desk", sentFrom: ["src/lib/report-it/notify.ts"] },
 
   // ── Sales ───────────────────────────────────────────────────────────────────────────────────
   { module: "sales", eventType: "closing_published", label: "A monthly closing was published", sentFrom: ["src/lib/sales/closing-publish-notification.ts"], delivery: "both" },
@@ -427,6 +460,10 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   // ── Satoslim online orders ──────────────────────────────────────────────────────────────────
   // The 09:00 daily email to the CEO, copied to the Finance and Admin Manager and the Marketing Manager (owner, 6 Dec 2026).
   { module: "satoslim", eventType: "satoslim_daily_report", label: "Satoslim online orders and returns: daily, weekly (Saturdays) and monthly (the 1st)", sentFrom: ["src/lib/satoslim-orders/daily-report.ts"], delivery: "direct_email" },
+  // The daily 11:00 reminder to OF-0001, copied to the Finance and Admin Manager (owner, 22 Dec 2026).
+  { module: "satoslim", eventType: "satoslim_returns_reminder", label: "Satoslim returns: the daily 11:00 reminder to upload them", sentFrom: ["src/lib/satoslim-orders/returns-reminder.ts"], delivery: "direct_email" },
+  // In the bell of A-9 alone, at most once an hour (owner, 23 Dec 2026).
+  { module: "satoslim", eventType: "satoslim_comments_waiting", label: "Comments under Satoslim's posts are waiting for a person", sentFrom: ["src/lib/satoslim-orders/comments/team-bell.ts"] },
 
   // ── System and operations ───────────────────────────────────────────────────────────────────
   { module: "system", eventType: "daily_hr_digest", label: "The daily HR digest", sentFrom: ["src/lib/notifications/telegram-operations.ts"] },
@@ -439,8 +476,13 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "system", eventType: "database_host_low_root_disk", label: "The database server is low on disk space", sentFrom: ["src/lib/observability/db-host-alert.ts"] },
   { module: "system", eventType: "database_restarted", label: "The database restarted", sentFrom: ["src/lib/observability/database-restart-alert.ts"] },
   { module: "system", eventType: "new_app_error", label: "A new error in Phoenix, the first time it appears", sentFrom: ["src/lib/error-monitor/new-error-alert.ts"] },
+  { module: "system", eventType: "saved_key_in_use", label: "A key you saved is in use on the website and the background worker", sentFrom: ["src/lib/observability/saved-key-notice.ts"] },
   { module: "system", eventType: "github_workflow_overdue", label: "A scheduled build job has not run on time", sentFrom: ["src/lib/observability/github-workflow-watch-alert.ts"] },
   { module: "system", eventType: "search_console_not_indexed", label: "A careers page is not on Google, or Search Console has not let Phoenix in", sentFrom: ["src/lib/observability/search-console-index-watch-alert.ts"] },
+  { module: "system", eventType: "fuel_price_changed", label: "Petrol prices changed, with what the per-km rate would become", sentFrom: ["src/lib/outstation/fuel-price-watch.ts"] },
+  { module: "system", eventType: "lookalike_domain_found", label: "A new web address that looks like satopharma.com", sentFrom: ["src/lib/security/lookalike-watch.ts"] },
+  { module: "system", eventType: "employee_mailbox_missing", label: "A current employee has no working company mailbox", sentFrom: ["src/lib/turbify/missing-mailboxes.ts"] },
+  { module: "system", eventType: "mailboxes_due_for_deletion", label: "Leavers' mailboxes due for deletion", sentFrom: ["src/lib/turbify/mailboxes-due-for-deletion.ts"] },
   { module: "system", eventType: "scheduled_job_stranded", label: "A scheduled job has stopped running", sentFrom: ["src/lib/observability/job-heartbeat-alert.ts"] },
   { module: "system", eventType: "notification_drain_stranded", label: "Notifications are stuck in the send queue", sentFrom: ["src/lib/notifications/drain-health-alert.ts"] },
   { module: "system", eventType: "notification_held_for_review", label: "An automated email is held for your review", sentFrom: ["src/lib/notifications/held-notification-alert.ts"] },
@@ -498,14 +540,18 @@ export const UNTYPED_SENDS: ReadonlyArray<{ channel: "email" | "telegram"; file:
   { channel: "email", file: "src/lib/ceo-email/service.ts", label: "A letter written in the CEO Email Composer" },
   { channel: "email", file: "src/lib/sato-email/service.ts", label: "An email written in the Sato Email Composer" },
   { channel: "email", file: "src/lib/email-templates/service.ts", label: "A test send of an email template" },
+  { channel: "email", file: "src/lib/recruitment/interview-feedback-send.ts", label: "Interview feedback to a rejected candidate" },
   { channel: "email", file: "src/lib/recruitment/interview-invitations.ts", label: "An interview invitation to a candidate" },
   { channel: "email", file: "src/lib/recruitment/interview-notifications.ts", label: "An interview email to the candidate, built from its email template" },
   { channel: "telegram", file: "app/api/integrations/telegram/webhook/route.ts", label: "The Telegram bot's reply to a person who messages it" },
   { channel: "telegram", file: "src/lib/auth/password-setup.ts", label: "A temporary password sent to the person's own Telegram" },
   { channel: "telegram", file: "src/lib/email/admin-telegram-mirror.ts", label: "The Super Admin's Telegram copy of every automated email" },
   { channel: "telegram", file: "src/lib/recruitment/inbound/whatsapp-conversation-mirror.ts", label: "A copy of a candidate's WhatsApp conversation" },
+  { channel: "telegram", file: "src/lib/satoslim-orders/comments/run.ts", label: "The Super Admin's alert when Meta refuses the private replies to Satoslim's comments" },
   { channel: "telegram", file: "src/lib/satoslim-orders/meta/health.ts", label: "The Super Admin's alert when Meta changes a Satoslim ad account or rejects an ad" },
+  { channel: "telegram", file: "src/lib/satoslim-orders/meta/ad-spend.ts", label: "The Super Admin's alert when a Satoslim campaign costs far more than usual for each confirmed order, or Meta stops saying what an ad account spent" },
   { channel: "telegram", file: "src/lib/satoslim-orders/whatsapp/delivery.ts", label: "The Super Admin's alert when Meta refuses Satoslim order confirmations (no payment method, numbers off WhatsApp)" },
+  { channel: "telegram", file: "src/lib/whatsapp-inbox/number-warning.ts", label: "The Super Admin's alert when Meta lowers a company WhatsApp number's quality, holds it back or changes its daily limit, or that limit is near" },
 ];
 
 // ── Readable names ────────────────────────────────────────────────────────────────────────────
@@ -516,6 +562,8 @@ const NOTIFICATION_MODULE_LABELS: Readonly<Record<string, string>> = {
   attendance_digest: "Weekly attendance review",
   birthday: "Birthdays",
   business_card_requests: "Business cards",
+  clinical_trials: "Clinical trials",
+  market_watch: "Market Watch",
   coaching: "Coaching",
   contract_renewal: "Contract renewals",
   deductions: "Deductions",
@@ -531,6 +579,7 @@ const NOTIFICATION_MODULE_LABELS: Readonly<Record<string, string>> = {
   market_awareness: "Market Awareness",
   marketing_functions: "Marketing functions",
   marketing_requests: "Marketing requests",
+  module_launch: "New pages",
   needs_you: "What needs you",
   new_hire_mailbox: "New hire mailboxes",
   offers: "Job offers",

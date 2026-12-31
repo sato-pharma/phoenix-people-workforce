@@ -95,6 +95,12 @@ export type TargetsScopeBound = {
   /** Sales line codes ("cns" | "pedia" | "anti_infective"); null = every line. */
   lineCodes: Set<string> | null;
   /**
+   * True only for a viewer whose sales scope IS a line (National Sales Manager, the product managers):
+   * every area of his lines is his. 🔴 Never read "no areas" as this — a medical rep's bound is also
+   * { areaCodes: null, one line }, and he must not open his colleagues' areas.
+   */
+  wholeLine?: boolean;
+  /**
    * True for a District-Manager-class viewer (TEAM / HIERARCHY sales scope) whose organogram seat gave
    * no areas — unseated, a seat with no mapped areas, or a seat map that could not be read. The bound
    * is then an EMPTY area set (no rows) and the page says so in words; it is never his whole line.
@@ -208,6 +214,7 @@ export function targetsBoundFromSalesScope(scope: SalesAccessScope): TargetsScop
     // An empty line set means "no line resolved" -> keep it as an empty Set (matches nothing) rather
     // than null (matches everything). filterAchievementForScope then returns [] unless areas bound.
     lineCodes,
+    ...(scope.businessScope === "LINE" && !areaCodes && lineCodes && lineCodes.size > 0 ? { wholeLine: true } : {}),
   };
 }
 
@@ -243,7 +250,10 @@ export function assertTargetsAreaInBound(
   if (bound.canViewAllTargets) return;
   const requested = normalizeAreaCode(areaCode);
   if (!requested) throw new Error("Forbidden: an area is required.");
-  if (!bound.areaCodes || !areaInBoundForMonth(requested, period, bound.areaCodes, bound.earlierMonthAreas)) {
+  const holdsArea = bound.areaCodes
+    ? areaInBoundForMonth(requested, period, bound.areaCodes, bound.earlierMonthAreas)
+    : bound.wholeLine === true;
+  if (!holdsArea) {
     throw new Error("Forbidden: that area is outside your territory.");
   }
   if (bound.lineCodes) {

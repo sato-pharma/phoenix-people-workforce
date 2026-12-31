@@ -1,6 +1,6 @@
 "use client";
 
-// THE FIELD COACHING BOARD (owner, 13 Dec 2026, part D — Salma Labib follows every District Manager's
+// THE FIELD COACHING BOARD (owner, 13 Dec 2026, part D — OF-0006 follows every District Manager's
 // coaching). A tab beside the Rep Development list for the Training Manager and the managers above the
 // District Managers (access.ts, canOpenFieldCoachingBoard). One month at a time, narrowed by line and
 // by region:
@@ -95,13 +95,13 @@ function ManagersTable({ rows }: { rows: readonly FieldCoachingBoardRow[] }) {
     <div className="@container min-w-0">
       <table className="hidden w-full table-fixed border-collapse text-xs @min-[860px]:table">
         <colgroup>
-          <col className="w-[26%]" />
-          <col className="w-[9%]" />
-          <col className="w-[17%]" />
+          <col className="w-[24%]" />
+          <col className="w-[9.8%]" />
+          <col className="w-[16%]" />
           <col className="w-[8%]" />
-          <col className="w-[22%]" />
-          <col className="w-[9%]" />
-          <col className="w-[9%]" />
+          <col className="w-[21%]" />
+          <col className="w-[11.7%]" />
+          <col className="w-[9.5%]" />
         </colgroup>
         <thead>
           <tr className={surveyHeadRow}>

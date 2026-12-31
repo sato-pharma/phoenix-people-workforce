@@ -13,6 +13,7 @@ import { fetchAllRows, fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin, rpcAll, toQueryError } from "@/lib/supabase/server";
 import { getEmployeeDirectoryRows, isActiveLifecycleStatus } from "@/lib/employees/employee-directory";
 import { indexCheckinsByAgentContactDay, pickCheckinForVisit } from "@/lib/crm/checkin-match";
+import { readDoubleVisitRows, readPeopleCheckinRows, readPeopleCrmIds, readPeopleVisitRows, type PeopleIds } from "@/lib/crm/people-rows";
 // The doors read the UNIFIED VIEWS: iReports360 rows, and — for a team that works in Phoenix CRM, from
 // its start — that team's own Phoenix visits instead of its reps' vendor rows (phoenix-team-starts.ts).
 // CRM_VISITS_TABLE stays for the two IDENTITY reads only — who a CRM id belonged to is a fact about the
@@ -29,8 +30,8 @@ import { IREPORTS360_VISIT_SOURCE, isPhoenixNativeVisitRow } from "@/lib/crm/pho
 import { isCrmSchemaMissingError, isCrmVisitsSchemaReady } from "@/lib/crm/schema";
 import { CRM_VISIT_TYPE_FILTER_CODES, CRM_VISIT_TYPE_OPTIONS, resolveVisitTypeLabel } from "@/lib/crm/visit-types";
 import { getLatestVisitsSyncRuns } from "@/lib/crm/admin";
-import { addDaysIso, hasRealVendorTime, todayIso } from "@/lib/crm/dates";
-import { canonicalHrIdKey, hrIdLookupKeys } from "@/lib/hr-id";
+import { addDaysIso, cairoTodayIso, hasRealVendorTime } from "@/lib/crm/dates";
+import { canonicalHrIdKey, hrIdAliasSources, hrIdLookupKeys } from "@/lib/hr-id";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import { logError } from "@/lib/observability/log";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
@@ -92,29 +93,27 @@ export const CRM_RESIGNED_AGENT_CRM_IDS: readonly number[] = [
   1354, 1357, 1368, 1369, 1370, 1371, 1372, 1373, 1374, 1376, 1377, 1378, 1381, 1382, 1389,
   1396, 1402, 1407, 1409, 1476, 1478, 1486, 1492, 1493, 1504, 1508, 1510, 1511,
   1512, 1514, 1515, 1516, 1518, 1519, 1522, 1524, 1528,
-  // Owner-excluded 2026-07-17 (not necessarily resigned): Ahmed Amer 667, Adel.Sayed 1436,
-  // CEO 1474, George.Rafaat (Sharkia 1/C) 1500. (Mahmoud.Gamal 1272 already listed above.)
+  // Owner-excluded 2026-07-17 (not necessarily resigned): Ahmed Amer 667, OF-0002 1436,
+  // CEO 1474, one rep (Sharkia 1/C) 1500. (AI-0005 1272 already listed above.)
   667, 1436, 1474, 1500,
   // 2026-07-18: crm_id 1477 REMOVED — it is a reused CRM agent slot now resolving to ACTIVE
   // employee B-164 (Nasr City / P); keeping it here was hiding an active rep's data. The live
   // status union will not re-hide an active employee.
   // 2026-08-04: crm_id 1102 REMOVED (owner decision, mapping sheet) — reused slot now carrying
-  // Gannatallah Amer (B-165, Imbaba); keeping it here hid a working rep's visits since April.
+  // B-165 (Imbaba); keeping it here hid a working rep's visits since April.
   // Same failure class as 1477. NOTE: she stays hidden by the LIVE departed-agent union until her
   // roster row leaves employment_status "historical_payroll_record".
-  // 2026-08-04: crm_id 1395 (Mohamed.Raafat, Helwan-Maadi) and 1521 (Adel.Srour, Down-town)
+  // 2026-08-04: crm_id 1395 (AI-0011, Helwan-Maadi) and 1521 (CN-0006, Down-town)
   // REMOVED — both are reused slots now carrying a working rep the owner confirmed is real. This
   // list is a HARD FLOOR: it outranks employment status, so leaving an id here keeps that person's
   // fieldwork invisible no matter what the roster says. Removing them is what lets the roster row
   // the owner is about to add actually take effect; until it exists their visits show as unmapped,
   // which is the honest state and what the unmapped-agent alert reports.
-  // 2026-08-05: crm_id 1247 REMOVED (owner confirmed) — reused slot now carrying AI-0005 (Mahmoud
-  // Abdelreheem, Medical Representative, Cairo West / A, hired 2026-08-01); keeping it here hid 22
+  // 2026-08-05: crm_id 1247 REMOVED (owner confirmed) — reused slot now carrying AI-0005 (Medical Representative, Cairo West / A, hired 2026-08-01); keeping it here hid 22
   // of his visits logged the same day this was found. Same failure class as 1477/1102/1395/1521 —
   // found by auditing the rest of this list for active employees after fixing the live-tier
   // equivalent of this bug (see resolveLiveDepartedExclusion below).
-  // 2026-08-21: crm_id 1523 REMOVED (owner confirmed) — reused slot now carrying AI-0011 (Mohamed
-  // Khaled, Medical Representative, ACTIVE). It sat in the RESIGNED block above, not the
+  // 2026-08-21: crm_id 1523 REMOVED (owner confirmed) — reused slot now carrying AI-0011 (Medical Representative, ACTIVE). It sat in the RESIGNED block above, not the
   // owner-excluded block, so it was a leaver's id rather than a deliberate carve-out. Production
   // the day it was found: 113 August visits (112 of them campaign, type -8) and 21 planned
   // contacts, all invisible — including to the Field Workforce Compliance matrix that feeds
@@ -124,11 +123,11 @@ export const CRM_RESIGNED_AGENT_CRM_IDS: readonly number[] = [
   // drops the scanned id because employees.crm_id '1523' now belongs to an active employee —
   // exactly the 1399/AI-0006 case its test pins. Found via the Rep Doctor Lists board (#2260),
   // which showed him at 0% adherence; the audit that followed re-checked EVERY id in this list
-  // against live employment status and this was the only wrong one. 1436 (Adel El Sayed,
+  // against live employment status and this was the only wrong one. 1436 (OF-0002,
   // Financial Advisor, 0 visits) is a deliberate owner exclusion and deliberately stays.
   // 2026-09-03: crm_id 1367 REMOVED (owner confirmed) — a dormant placeholder slot (only
   // auto-generated holiday markers, 2026-01-06 to 2026-08-27, under the vendor's own bucket label
-  // "Others ( Eagles DM )") that started carrying B-1's (Nosiba Salah Hussenin Moussa, ACTIVE
+  // "Others ( Eagles DM )") that started carrying B-1's (ACTIVE
   // Medical Representative, Minia 1) real fieldwork from 2026-08-29 — the exact day her own
   // long-standing account (crm_id 1147) logged its last activity. Confirmed, not just inferred
   // from timing: 6 of the individual doctor/pharmacy contact_crm_ids visited under 1367 are the
@@ -138,22 +137,21 @@ export const CRM_RESIGNED_AGENT_CRM_IDS: readonly number[] = [
   // employees.crm_id (that column already holds her own 1147) — it needed a manual identity
   // mapping too (ireports360_crm_identity_resolutions, crm_id 1367 -> B-1), applied alongside
   // this removal. Since this id was a genuinely dormant slot rather than a leaver's, its entire
-  // history (including the pre-08-29 holiday markers, retroactively relabeled "Nosiba.Salah" by
+  // history (including the pre-08-29 holiday markers, retroactively relabeled "B-1" by
   // the vendor) is real — there is no other occupant's work to protect from misattribution here,
   // unlike the label-scoped multi-occupant handovers (1102/1395/1399). Seventh of this failure
   // class after 1477/1102/1395/1521/1247/1523.
   // 2026-09-13: crm_id 1166 REMOVED (owner decision, CRM decisions workbook) — a leaver's Qalyubia
-  // slot (manual resolution "( Qal / E )", status resigned) now carrying AI-0018 (Samah Ashraf,
+  // slot (manual resolution "( Qal / E )", status resigned) now carrying AI-0018 (AI-0018,
   // Medical Representative, ACTIVE, hired 2026-09-02), whose employees.crm_id is 1166. From 5 Sep
   // to 12 Sep she logged 39 visits there, all invisible — to Field Workforce Compliance and the
   // no-activity deduction detector as well. The previous occupant's rows stay unattributed: the
   // pre-hire guard refuses every row dated before her hire. Eighth of this failure class.
   // 2026-10-22: crm_ids 1437 and 1303 REMOVED — two leavers' slots reseated on 2026-10-01 hires,
-  // each now the employees.crm_id of an ACTIVE Medical Representative: 1437 = AI-0023 (Mariam
-  // Younan, Sohag 2 / A) and 1303 = AI-0025 (Norhan Gamal). Every visit either logged since her
+  // each now the employees.crm_id of an ACTIVE Medical Representative: 1437 = AI-0023 (Sohag 2 / A) and 1303 = AI-0025. Every visit either logged since her
   // hire — 142 and 110 rows, Phoenix CRM visits included, since the unified view's exclusion key is
   // the account — was invisible: her own KPIs and visits, and her District Manager's double visits
-  // with her (Weaam Mahmoud reported 21 of them missing on 14, 17 and 20 Oct). Ninth and tenth of
+  // with her (AI-0013 reported 21 of them missing on 14, 17 and 20 Oct). Ninth and tenth of
   // this failure class; the previous holders' pre-hire rows stay unattributed by the pre-hire guard.
 ];
 
@@ -321,7 +319,7 @@ export function resolveLiveDepartedExclusion(input: {
  * Whether a person has LEFT, for the CRM: their employment status is no longer active or on leave
  * AND their last working day is behind them (Cairo). Pure; exported for its unit test.
  *
- * HR records a resignation the day it is accepted, weeks before the person stops — Hana Abdelaziz was
+ * HR records a resignation the day it is accepted, weeks before the person stops — B-110 was
  * set to "resigned" on 18 Oct 2026 with a last working day of 31 Oct, and status alone hid her whole
  * CRM account from every company-wide read while she was still in the field: 41 October visits, 20 of
  * them double visits with her own managers (re-audit, 2026-10-22). Until the last working day passes
@@ -907,7 +905,7 @@ export function applyVisitFilter(
   if (filter.agentHrIdILike) result = result.ilike("agent_hr_id", filter.agentHrIdILike);
   // EITHER slot, because "the double visits this manager was on" means every visit he was on. A senior
   // manager or a product manager on a chain stands in slot 2, and matching slot 1 alone hid him —
-  // which is why Rasha Sabry Khalifa and Hany Saad Omar read as zero October visits before 2026-10-07.
+  // which is why A-8 and PD-0001 read as zero October visits before 2026-10-07.
   if (filter.doubleHrIds && filter.doubleHrIds.length > 0) {
     // …and a third or later companion stands in neither slot, only in `companion_hr_ids` (2026-10-27).
     const partnerValues = expandHrIdFilterValues(filter.doubleHrIds);
@@ -1064,6 +1062,78 @@ async function resolvePhoenixAgentHrIds(
   return rows ? phoenixAgentHrIdsOfCrmIds(rows, crmIds) : undefined;
 }
 
+/** The people of an `agentCrmOrHrIds` read as the one-statement functions take them. */
+function peopleIdsOf(ids: { crmIds?: readonly number[]; hrIds?: readonly string[] }): PeopleIds {
+  return {
+    crmIds: Array.from(new Set((ids.crmIds ?? []).map((id) => Number(id)).filter((id) => Number.isFinite(id)))),
+    hrIds: usableHrIdFilterValues(ids.hrIds ?? []),
+  };
+}
+
+/** What a one-statement visit read may carry beside its people and its days. Any other filter walks the pages. */
+const ONE_STATEMENT_VISIT_FILTERS: ReadonlySet<string> = new Set([
+  "agentCrmOrHrIds",
+  "dateFrom",
+  "dateTo",
+  "visitTypes",
+  "kpiOnly",
+  "keepAwaitingValidation",
+  "columns",
+  "pageSize",
+  "collapseDoubleVisits",
+  "reuseRecentWindow",
+  "inOneStatement",
+]);
+
+/** The check-in twin of {@link ONE_STATEMENT_VISIT_FILTERS}. */
+const ONE_STATEMENT_CHECKIN_FILTERS: ReadonlySet<string> = new Set([
+  "agentCrmOrHrIds",
+  "dateFrom",
+  "dateTo",
+  "columns",
+  "pageSize",
+  "reuseRecentWindow",
+  "inOneStatement",
+]);
+
+/** True when a read asked for one statement and every option it carries is one the function applies. A filter the
+ * function does not know must never be dropped in silence. Pure, exported for its unit test. */
+export function fitsOneStatement(options: Record<string, unknown>, door: "visits" | "checkins"): boolean {
+  if (options.inOneStatement !== true || !options.agentCrmOrHrIds || !options.dateFrom || !options.dateTo) return false;
+  const known = door === "visits" ? ONE_STATEMENT_VISIT_FILTERS : ONE_STATEMENT_CHECKIN_FILTERS;
+  return Object.entries(options).every(([name, value]) => value === undefined || value === false || known.has(name));
+}
+
+/** What a one-statement read of the company's double visits may carry. Any other filter walks the pages. */
+const ONE_STATEMENT_DOUBLE_VISIT_FILTERS: ReadonlySet<string> = new Set([
+  "dateFrom",
+  "dateTo",
+  "doubleOnly",
+  "visitTypes",
+  "kpiOnly",
+  "columns",
+  "pageSize",
+  "sliceDays",
+  "inOneStatement",
+]);
+
+/** The company twin of {@link fitsOneStatement}: a window of double visits naming nobody. Pure, exported for its unit test. */
+export function fitsOneDoubleVisitStatement(options: Record<string, unknown>): boolean {
+  if (options.inOneStatement !== true || options.doubleOnly !== true || !options.dateFrom || !options.dateTo) return false;
+  if (!Array.isArray(options.visitTypes) || options.visitTypes.length === 0) return false;
+  return Object.entries(options).every(([name, value]) => value === undefined || value === false || ONE_STATEMENT_DOUBLE_VISIT_FILTERS.has(name));
+}
+
+/**
+ * Every CRM id these people's own visits and plans carry between two days, ascending, in one request. `null` when the
+ * database has not got the function yet. Departed agents are left out of the visits, as in every read here.
+ */
+export async function queryPeopleCrmIds(hrIds: readonly string[], window: { from: string; to: string }): Promise<number[] | null> {
+  const values = usableHrIdFilterValues(hrIds);
+  if (values.length === 0) return [];
+  return readPeopleCrmIds({ from: window.from, to: window.to, hrIds: values, excludedCrmIds: await getEffectiveExcludedAgentCrmIds() });
+}
+
 /** Ensure the `id` column is present in a projection (needed for keyset pagination). */
 export function withIdColumn(columns: string): string {
   if (columns.trim() === "*") return columns;
@@ -1189,7 +1259,7 @@ export function hasDoublePartner(row: DuplicateVisitDetectionRow): boolean {
  * rows and is 100% contact_name-populated, while EVERY other type (campaign -8, meeting -11,
  * vacation -4, …) shares one single sentinel contact id and is 0% named. So for a non-regular row
  * `contact_crm_id` identifies nothing, and keying the collapse on it would fold a whole day into
- * one row. Real example: rep Hayam.Eladel's 2026-07-30 prospection campaign visited six different
+ * one row. Real example: rep B-25's 2026-07-30 prospection campaign visited six different
  * pharmacies — ص الهادي, ص القاضي, ص الملكه والامير, ص نانسي, ص محمود فوزي, ص هدي — each named in
  * the COMMENT, all sharing the sentinel contact. Collapsing those would repeat the very mistake
  * the comment-based rule made, mirrored.
@@ -1357,6 +1427,11 @@ export async function queryVisits<T = CrmVisitRow>(
      * old (see "A dashboard may reuse a company window" above). Never for a read that decides money, a
      * deduction, an approval or a notification. A read that names people is unaffected. */
     reuseRecentWindow?: boolean;
+    /** Opt-in, for an `agentCrmOrHrIds` read of a window: the people travel as a parameter and every row comes back
+     * in one request (people-rows.ts), so a whole line can be named. The same rows in the same order; a filter or a
+     * column the function does not carry, or a database without it, walks the pages. A `doubleOnly` window that
+     * names nobody comes back the same way. */
+    inOneStatement?: boolean;
   },
 ): Promise<T[]> {
   if (options.agentCrmIds && options.agentCrmIds.length === 0) return [];
@@ -1366,6 +1441,34 @@ export async function queryVisits<T = CrmVisitRow>(
   if (options.visitDates && options.visitDates.length === 0) return [];
   if (participantFilterMatchesNobody(options)) return [];
   if (options.agentCrmOrHrIds && buildAgentCrmOrHrIdOrFilter(options.agentCrmOrHrIds) === null) return [];
+  if (options.agentCrmOrHrIds && fitsOneStatement(options, "visits")) {
+    const rows = await readPeopleVisitRows<T>({
+      excludedCrmIds: await getEffectiveExcludedAgentCrmIds(),
+      from: options.dateFrom as string,
+      keepAwaitingValidation: options.keepAwaitingValidation === true,
+      kpiOnly: options.kpiOnly === true,
+      people: peopleIdsOf(options.agentCrmOrHrIds),
+      projection: withIdColumn((options.collapseDoubleVisits ? withDuplicateDetectionColumns(options.columns) : options.columns) ?? "*"),
+      to: options.dateTo as string,
+      visitTypes: options.visitTypes && options.visitTypes.length > 0 ? options.visitTypes : null,
+    });
+    if (rows) {
+      return options.collapseDoubleVisits
+        ? (collapseDuplicateVisitSubmissions(rows as unknown as DuplicateVisitDetectionRow[]) as unknown as T[])
+        : rows;
+    }
+  }
+  if (fitsOneDoubleVisitStatement(options)) {
+    const rows = await readDoubleVisitRows<T>({
+      excludedCrmIds: await getEffectiveExcludedAgentCrmIds(),
+      from: options.dateFrom as string,
+      kpiOnly: options.kpiOnly === true,
+      projection: withIdColumn(options.columns ?? "*"),
+      to: options.dateTo as string,
+      visitTypes: options.visitTypes ?? [],
+    });
+    if (rows) return rows;
+  }
   const supabase = getSupabaseAdmin();
   // Started beside the exclusion reads below, so it adds no wait of its own.
   const phoenixAgentHrIds = resolvePhoenixAgentHrIds(options.agentCrmOrHrIds);
@@ -1541,10 +1644,11 @@ export const DOUBLE_VISIT_SLICE_DAYS = 7;
  * same contact-day stop counts once here everywhere this door is used, instead of each consumer
  * re-deriving its own dedup rule.
  *
- * A company window is read a WEEK per request ({@link DOUBLE_VISIT_SLICE_DAYS}), not a day.
+ * A company window is read a WEEK per request ({@link DOUBLE_VISIT_SLICE_DAYS}), not a day, or whole in one
+ * (`inOneStatement`).
  */
 export async function getDoubleVisitRows<T = CrmVisitRow>(
-  options: Omit<CrmVisitFilter, "doubleOnly"> & { columns?: string; includeResignedAgents?: boolean; pageSize?: number; sliceDays?: number },
+  options: Omit<CrmVisitFilter, "doubleOnly"> & { columns?: string; includeResignedAgents?: boolean; inOneStatement?: boolean; pageSize?: number; sliceDays?: number },
 ): Promise<T[]> {
   const rows = await queryVisits<T & DuplicateVisitDetectionRow>({
     ...options,
@@ -1682,11 +1786,23 @@ export async function queryCheckins<T = CrmCheckinRow>(
     includePhoenixVisits?: boolean;
     /** Opt-in, DISPLAY readers only — the check-in twin of the {@link queryVisits} option. */
     reuseRecentWindow?: boolean;
+    /** Opt-in — the check-in twin of the {@link queryVisits} option. */
+    inOneStatement?: boolean;
   },
 ): Promise<T[]> {
   if (options.agentCrmIds && options.agentCrmIds.length === 0) return [];
   if (options.agentHrIds && options.agentHrIds.length === 0) return [];
   if (options.agentCrmOrHrIds && buildAgentCrmOrHrIdOrFilter(options.agentCrmOrHrIds) === null) return [];
+  if (options.agentCrmOrHrIds && fitsOneStatement(options, "checkins")) {
+    const rows = await readPeopleCheckinRows<T>({
+      excludedCrmIds: await getEffectiveExcludedAgentCrmIds(),
+      from: options.dateFrom as string,
+      people: peopleIdsOf(options.agentCrmOrHrIds),
+      projection: withIdColumn(withCheckDateColumn(options.columns ?? "*")),
+      to: options.dateTo as string,
+    });
+    if (rows) return rows;
+  }
   const supabase = getSupabaseAdmin();
   const excludedInList = options.includeResignedAgents ? "" : await getEffectiveExcludedInList();
 
@@ -2040,7 +2156,7 @@ const VISITS_REPORT_TYPE_OPTIONS: string[] = [...CRM_VISIT_TYPE_OPTIONS];
 export async function getVisitsReportData(
   input: VisitsReportFilterInput & { page?: number; pageSize?: number },
 ): Promise<VisitsReportData> {
-  const today = todayIso();
+  const today = cairoTodayIso();
   const dateFrom = input.dateFrom || addDaysIso(today, -30);
   const dateTo = input.dateTo || today;
   const page = Math.max(1, input.page ?? 1);
@@ -2099,7 +2215,7 @@ export async function getVisitsReportData(
 /** Same filter logic as getVisitsReportData but unpaginated, capped at MAX_EXPORT_ROWS —
  * never silently drops data past the cap without saying so via `truncated`. */
 export async function getVisitsReportExportRows(input: VisitsReportFilterInput): Promise<VisitsReportExportResult> {
-  const today = todayIso();
+  const today = cairoTodayIso();
   const dateFrom = input.dateFrom || addDaysIso(today, -30);
   const dateTo = input.dateTo || today;
 
@@ -2263,6 +2379,27 @@ export async function queryVisitsPage<T = CrmVisitRow>(options: {
   return { rows: (data ?? []) as unknown as T[], count: count ?? 0 };
 }
 
+/** The people a range scan is about: their hr ids, and the CRM ids their old rows may carry alone. */
+export type VisitScanPeople = { hrIds: readonly string[]; crmIds: readonly number[] };
+
+/** Days per request when a scan names people: a sales line logs about 200 visits a day, so a run fits a page. */
+const PEOPLE_SCAN_RUN_DAYS = 4;
+
+/**
+ * PostgREST `or` for {@link VisitScanPeople}: every visit one of them logged or joined, in either partner slot.
+ * `null` = nobody. An old-CRM row can name its person by CRM id alone (922 of July 2026's), so those ids are asked
+ * too, held to `raw_payload IS NOT NULL` for the reason {@link buildVisitAgentCrmOrHrIdOrFilter} gives: a Phoenix
+ * row always carries the hr id. Pure, exported for its unit test.
+ */
+export function buildVisitScanPeopleOrFilter(people: VisitScanPeople): string | null {
+  const hrIds = quotedInList(expandHrIdFilterValues(people.hrIds.flatMap((hrId) => [hrId, ...hrIdAliasSources(hrId)])));
+  if (!hrIds) return null;
+  const parts = ["agent_hr_id", "double_hr_id", "double2_hr_id"].map((column) => `${column}.in.(${hrIds})`);
+  const crmIds = [...new Set(people.crmIds)].filter((id) => Number.isInteger(id) && id > 0).join(",");
+  if (crmIds) parts.push(`and(raw_payload.not.is.null,or(agent_crm_id.in.(${crmIds}),double_crm_id.in.(${crmIds})))`);
+  return parts.join(",");
+}
+
 /**
  * Shared keyset-by-`id` full scan for the two range scanners below (with / without the resigned
  * exclusion). Keyset — NOT OFFSET — pagination: each page is a small bounded
@@ -2285,7 +2422,12 @@ async function keysetScanVisitsForRange<T>(options: {
   onlyExcludedCrmIds?: readonly number[] | null;
   /** Keep only rows carrying a real double-visit partner ({@link REAL_DOUBLE_PARTNER_OR_FILTER}). */
   requireRealDoublePartner?: boolean;
+  /** Only the visits these people logged or joined; unset = the whole company. */
+  people?: VisitScanPeople;
 }): Promise<T[]> {
+  const peopleOr = options.people ? buildVisitScanPeopleOrFilter(options.people) : null;
+  // Fail CLOSED: a list that names nobody is nobody's visits, never the company's.
+  if (options.people && !peopleOr) return [];
   const supabase = getSupabaseAdmin();
   const projection = withIdColumn(options.columns);
   type Row = T & { id: string };
@@ -2294,16 +2436,19 @@ async function keysetScanVisitsForRange<T>(options: {
     if (options.excludedInList) query = query.not("exclusion_crm_id", "in", options.excludedInList);
     if (options.onlyExcludedCrmIds) query = query.in("exclusion_crm_id", [...options.onlyExcludedCrmIds]);
     if (options.requireRealDoublePartner) query = query.or(REAL_DOUBLE_PARTNER_OR_FILTER);
+    // A second `or` beside the one above: PostgREST requires both.
+    if (peopleOr) query = query.or(peopleOr);
     return query.gte("visit_date", options.dateFrom).lte("visit_date", options.dateTo);
   };
-  /** One keyset scan of the window, narrowed to one `visit_date` when `day` is set. `null` when the
-   * mirror schema is missing. */
-  const scan = async (day: string | null): Promise<Row[] | null> => {
+  /** One keyset scan of the window, narrowed to one `visit_date`, or to a run of them, when `day` is set.
+   * `null` when the mirror schema is missing. */
+  const scan = async (day: string | readonly string[] | null): Promise<Row[] | null> => {
     const scanned: Row[] = [];
     let cursor: string | null = null;
     for (;;) {
       let query = windowed();
-      if (day) query = query.eq("visit_date", day);
+      if (typeof day === "string") query = query.eq("visit_date", day);
+      else if (day) query = query.gte("visit_date", day[0]).lte("visit_date", day[day.length - 1]);
       query = query.order("id", { ascending: true }).limit(DEFAULT_PAGE_SIZE);
       if (cursor) query = query.gt("id", cursor);
       const { data, error } = await query;
@@ -2320,6 +2465,11 @@ async function keysetScanVisitsForRange<T>(options: {
   };
   try {
     const days = dayScanSlices(options.dateFrom, options.dateTo);
+    if (days && peopleOr) {
+      // Named people: no probe of the company, just their days in runs, put back in id order.
+      const runs = await readDaySlices(dayScanRuns(days, PEOPLE_SCAN_RUN_DAYS), scan);
+      return runs.some((run) => run === null) ? [] : ((runs as Row[][]).flat().sort((a, b) => compareUuidText(a.id, b.id)) as unknown as T[]);
+    }
     const rows: Row[] | null = days
       ? await readCompanyWindow<Row>({
           days,
@@ -2387,9 +2537,8 @@ export async function scanVisitsForRangeIncludingDeparted<T = CrmVisitRow>(optio
  * visit his manager did with him disappeared from the Field Workforce Compliance matrix, and the
  * manager's own working day read as "no CRM activity" — a deduction. It is RETROACTIVE: the day was
  * correct until the resignation, which then rewrote it. Measured on production: 213 manager-days
- * since June lost their only evidence this way, and 37 of them were charged — among them Salim Salim
- * Abdo Ibrahim Gomaa, deducted for 7 and 13 September, each a day he spent on 9 double visits with
- * Aml Mohamed Mohamed Eid elmashad, whose last working day was 17 September: she was still employed
+ * since June lost their only evidence this way, and 37 of them were charged — among them B-76, deducted for 7 and 13 September, each a day he spent on 9 double visits with
+ * B-15 elmashad, whose last working day was 17 September: she was still employed
  * on both days and her later resignation erased his evidence.
  *
  * WHAT IT DOES. Two scans: the normal excluded one, plus a narrow rescue of rows whose agent IS
@@ -2410,20 +2559,27 @@ export async function scanVisitsForRangeCreditingPartners<T = CrmVisitRow>(optio
   dateFrom: string;
   dateTo: string;
   columns: string;
+  /** Only the visits these people logged or joined; unset = the whole company. */
+  people?: VisitScanPeople;
 }): Promise<Array<T & PartnerCreditOnlyRow>> {
   const [excludedInList, excludedCrmIds] = await Promise.all([
     getEffectiveExcludedInList(),
     getEffectiveExcludedAgentCrmIds(),
   ]);
-  const visible = await keysetScanVisitsForRange<T & PartnerCreditOnlyRow>({ ...options, excludedInList });
-  if (excludedCrmIds.length === 0) return visible;
-  const rescued = await keysetScanVisitsForRange<T & PartnerCreditOnlyRow>({
-    ...options,
-    columns: withExclusionCrmIdColumn(options.columns),
-    excludedInList: null,
-    onlyExcludedCrmIds: excludedCrmIds,
-    requireRealDoublePartner: true,
-  });
+  const readVisible = () => keysetScanVisitsForRange<T & PartnerCreditOnlyRow>({ ...options, excludedInList });
+  if (excludedCrmIds.length === 0) return readVisible();
+  const readRescued = () =>
+    keysetScanVisitsForRange<T & PartnerCreditOnlyRow>({
+      ...options,
+      columns: withExclusionCrmIdColumn(options.columns),
+      excludedInList: null,
+      onlyExcludedCrmIds: excludedCrmIds,
+      requireRealDoublePartner: true,
+    });
+  // Named people's two scans are small, so they run side by side; the company's stay one after the other.
+  const [visible, rescued] = options.people
+    ? await Promise.all([readVisible(), readRescued()])
+    : [await readVisible(), await readRescued()];
   markPartnerCreditOnlyRows(rescued, excludedCrmIds);
   if (rescued.length === 0) return visible;
   // Merged back into the single scan's `id` order. Both halves are already id-ascending, and every
@@ -2445,7 +2601,7 @@ export async function scanVisitsForRangeCreditingPartners<T = CrmVisitRow>(optio
  * visit they logged, on every day of the period, from the minute HR records it. A reader that is
  * JUDGING that person's day must not lose them: the fingerprint report keeps a leaver in scope up to
  * the last working day, and a CRM field visit is what cancels that day's charge. Measured on
- * production the same day: Hana Abdelaziz Samir Abdelaziz (last working day 31 Oct, recorded 18 Oct)
+ * production the same day: B-110 (last working day 31 Oct, recorded 18 Oct)
  * read 0 of her 14 October visit days.
  *
  * Every live board keeps the exclusion exactly as it is — only the person being judged gets their

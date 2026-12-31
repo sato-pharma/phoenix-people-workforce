@@ -1,6 +1,6 @@
 /**
  * Phoenix CRM — WHICH district managers plan their week here instead of on the legacy Weekly/Monthly form
- * (owner, 2026-10-16: "replace the old DM plan"; "Mohamed Alaa stays on the old plan until his team
+ * (owner, 2026-10-16: "replace the old DM plan"; "PD-0012 stays on the old plan until his team
  * starts").
  *
  * The rule is `dmPlansInPhoenixCrmFor` (manager-plan-rules.ts): he holds a DM or acting DM seat AND that
@@ -104,7 +104,7 @@ export async function plansManagerWeekHere(
 
 /**
  * 🔴 THE OLD "MY OWN VISIT" CLOSES ONLY FOR A DISTRICT MANAGER WHO PLANS HERE — the seat test
- * (`managerOwnVisitClosed`) AND this switch. One still on the legacy form (Mohamed Alaa Eleiwa until his
+ * (`managerOwnVisitClosed`) AND this switch. One still on the legacy form (PD-0012 until his
  * team starts) has no "My single visits" to log in instead, so closing it there would leave a visit he
  * made alone nowhere to go. An unreadable answer keeps the option open: a refused save loses a real visit.
  */

@@ -317,8 +317,8 @@ export async function runDirectOrdersAndMarketingAtomicTests() {
       p_event: {
         actor_hr_id: "B-10",
         event_type: "collection_recorded",
-        message: "Collected 500 EGP on 2026-11-02 — paid in full.",
-        message_outstanding: "Collected 500 EGP on 2026-11-02; {remaining} EGP still outstanding.",
+        message: "Collected 500 EGP on 02 Nov 2026 — paid in full.",
+        message_outstanding: "Collected 500 EGP on 02 Nov 2026; {remaining} EGP still outstanding.",
       },
       p_expected_paid_amount: 200,
       p_expected_payment_date: "2026-11-01",
@@ -464,7 +464,7 @@ export async function runDirectOrdersAndMarketingAtomicTests() {
   assert.equal(addedRpc.p_expected_paid_amount, 200, "compared against the total the screen showed");
   assert.equal(
     (addedRpc.p_event as Record<string, unknown>).message_outstanding,
-    "Payment of 300 EGP received on 2026-11-02; 500 EGP collected in total, {remaining} EGP still outstanding.",
+    "Payment of 300 EGP received on 02 Nov 2026; 500 EGP collected in total, {remaining} EGP still outstanding.",
     "the order's timeline names the payment and the new total",
   );
   // A payment above what is still owed is refused before the call, in words, and nothing is asked of the database.

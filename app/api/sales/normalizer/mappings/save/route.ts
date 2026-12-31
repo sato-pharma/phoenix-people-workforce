@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
-import { assertPermission } from "@/lib/auth/permissions";
+import { assertPermission, resolveEmployeeIdentityId } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { hrIdForStorage } from "@/lib/hr-id";
 import { saveMappings, type MappingInput } from "@/lib/sales/normalizer/mapping";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
     const result = await saveMappings(mappings, {
       backfill: body.backfill === true,
       mappedBy: access.loginId ?? undefined,
+      matchEgdListsFor: hrIdForStorage(access.hrId) ?? resolveEmployeeIdentityId(access) ?? access.loginId ?? "system",
       // The one caller allowed to overwrite an owner ruling. This route is Super-Admin-only and the
       // mapping it carries was typed by a person on the mapping screen, so it IS the owner changing
       // his mind — the single case the guard must not stand in the way of. Every automated path

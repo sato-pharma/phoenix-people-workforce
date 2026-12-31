@@ -8,7 +8,7 @@ export default function TermsOfServicePage() {
   return (
     <main className="mx-auto max-w-2xl px-6 py-16">
       <h1 className="text-2xl font-semibold text-text">Terms of Service — Sato Pharma / Phoenix HR Workforce</h1>
-      <p className="mt-1 text-sm text-muted">Last updated: August 2026</p>
+      <p className="mt-1 text-sm text-muted-foreground">Last updated: August 2026</p>
 
       <p className="mt-6 text-text">
         These terms govern use of Phoenix HR Workforce (the &quot;Platform&quot;), the human-resources system

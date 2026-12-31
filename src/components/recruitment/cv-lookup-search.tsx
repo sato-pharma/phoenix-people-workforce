@@ -19,10 +19,12 @@ import {
   RecruitmentPanel,
   RecruitmentPill,
 } from "@/components/recruitment/recruitment-premium";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Button } from "@/components/ui/button";
 import { phxButtonAccentClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import type { CvLookupHit } from "@/lib/recruitment/cv-lookup";
 import { fetchCvLookupApplication, saveBytesAsPdf } from "@/lib/recruitment/whatsapp-application-client";
 
@@ -228,7 +230,7 @@ export function CvLookupSearch() {
       const file = await fetchCvLookupApplication(hit.candidateId);
       saveBytesAsPdf(file.bytes, file.fileName);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "That file could not be opened right now.");
+      setError(readFailureMessage(cause, "That file could not be opened right now."));
     } finally {
       setOpeningId("");
     }
@@ -318,7 +320,7 @@ export function CvLookupSearch() {
           </form>
 
           <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Match by">
-            <span className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-400">Match by</span>
+            <span className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">Match by</span>
             <div className="flex">
               {SEARCH_MODES.map((option) => (
                 <button
@@ -349,7 +351,7 @@ export function CvLookupSearch() {
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-400">Searches</span>
+            <span className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">Searches</span>
             {SEARCHABLE_FIELDS.map((field) => (
               <span
                 className={`border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-phx-2xs font-bold text-slate-600 ${adminChipDepthClassName}`}
@@ -507,7 +509,7 @@ export function CvLookupResultsView({
                     {/* Contact, merged in 15 Dec 2026 so the CV column has room — see CV_LOOKUP_ACTION_CLASS. */}
                     <div className="mt-1.5 space-y-0.5 text-xs font-semibold text-slate-600">
                       <p>{dash(hit.phone)}</p>
-                      {hit.email.trim() !== "" ? <p className="text-slate-500">{hit.email}</p> : null}
+                      {hit.email.trim() !== "" ? <p className="break-words text-slate-500"><BreakableCode value={hit.email} /></p> : null}
                     </div>
                   </td>
                   <td className="px-4 py-3">

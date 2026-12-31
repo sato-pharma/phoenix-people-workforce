@@ -128,7 +128,7 @@ export function runMarketingVendorAndCustomerMergeTests() {
     "one test of 'the same pharmacy' at every place the merge compares links: revive (three times), carry, move (twice) and the record",
   );
   // A switched-off survivor copy comes back on only when the survivor holds that pharmacy live nowhere,
-  // and only one copy per pharmacy (26 Nov 2026: merging د.سيد البلاصي into سيد البلاصي would have
+  // and only one copy per pharmacy (26 Nov 2026: merging د.سيد البلاطي into سيد البلاطي would have
   // switched back on the ريهام duplicate folded off that night, listing ريهام twice again).
   assert.match(
     MERGE_FUNCTION_SQL,

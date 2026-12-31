@@ -13,6 +13,7 @@ import {
   type ScannedTrainTicket,
 } from "@/components/outstation/train-ticket-scan";
 import { phxButtonPrimaryClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { formatPhoenixLongDate } from "@/lib/i18n/format";
 import type { LegOnClaim } from "@/lib/outstation/return-ticket";
 import { checkTicketAttachmentFile } from "@/lib/outstation/ticket-attachment-limits";
@@ -143,7 +144,7 @@ function MissingTicketRow({ request }: { request: MissingTicketRequest }) {
       setState({ kind: "idle" });
     } catch (error) {
       setFiles([]);
-      setState({ kind: "error", message: error instanceof Error ? error.message : "The ticket could not be read." });
+      setState({ kind: "error", message: readFailureMessage(error, "The ticket could not be read.") });
     }
   }
 
@@ -182,7 +183,7 @@ function MissingTicketRow({ request }: { request: MissingTicketRequest }) {
     } catch (error) {
       setState({
         kind: "error",
-        message: error instanceof Error ? error.message : "The ticket could not be attached.",
+        message: saveFailureMessage(error, "The ticket could not be attached."),
       });
     }
   }

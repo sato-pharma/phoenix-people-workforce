@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Send } from "lucide-react";
+import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 type ApiResponse<T> = {
   data?: T;
@@ -13,10 +15,10 @@ type ApiResponse<T> = {
 async function parseApiResponse<T>(response: Response): Promise<T> {
   const payload = (await response.json().catch(() => ({}))) as ApiResponse<T>;
   if (!response.ok) {
-    throw new Error(payload.message || payload.error || "Failed to submit coaching report.");
+    throw new Error(replyMessage(payload, "Failed to submit coaching report."));
   }
   if (!payload.data) {
-    throw new Error("Coaching API returned no data.");
+    throw new Error("The report came back empty. Try again.");
   }
   return payload.data;
 }
@@ -38,7 +40,7 @@ export function CoachingReportSubmitAction({ reportId }: { reportId: string }) {
       await parseApiResponse(response);
       router.refresh();
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Failed to submit coaching report.");
+      setError(saveFailureMessage(submitError, "Failed to submit coaching report."));
     } finally {
       setIsSubmitting(false);
     }
@@ -47,7 +49,7 @@ export function CoachingReportSubmitAction({ reportId }: { reportId: string }) {
   return (
     <div className="flex flex-col items-end gap-1.5">
       <button
-        className="inline-flex items-center justify-center gap-2 rounded-full bg-phx-accent px-5 py-2.5 text-sm font-black text-white shadow-[0_18px_42px_rgba(249,115,22,0.22)] transition hover:bg-phx-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex items-center justify-center gap-2 rounded-full bg-orange-600 px-5 py-2.5 text-sm font-black text-white shadow-[0_18px_42px_rgba(249,115,22,0.22)] transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
         disabled={isSubmitting}
         onClick={() => void handleSubmit()}
         type="button"

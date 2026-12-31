@@ -112,12 +112,12 @@ function runRegisterBeforeDriverCases(): void {
 
   // The match itself: exact and lowered, never a substring.
   const rows = [
-    { employee_name: "Adel Sayed", id: "t-1", work_email: "adel.sayed@satopharma.com" },
+    { employee_name: "Abdelazim Sadiq", id: "t-1", work_email: "abdelazim.sadiq@satopharma.com" },
     { employee_name: "Leaver One", id: "t-2", work_email: " Leaver.One@SatoPharma.com " },
   ];
   assert.equal(
-    matchLeaverOnRegister(rows, "el.sayed@satopharma.com"), null,
-    "`el.sayed@` must NOT match `adel.sayed@` — the console's own substring trap, kept out of the gate",
+    matchLeaverOnRegister(rows, "el.sadiq@satopharma.com"), null,
+    "`el.sadiq@` must NOT match `abdelazim.sadiq@` — the console's own substring trap, kept out of the gate",
   );
   assert.deepEqual(
     matchLeaverOnRegister(rows, "leaver.one@satopharma.com"),

@@ -102,6 +102,11 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // emails. runAttendanceIngestionAlert passes these channels explicitly too; both are kept in
   // step so a future caller relying on policy resolution cannot reintroduce the email.
   "attendance.attendance_agent_ingestion_stalled": { channels: ["in_app", "push"], permissionResource: "admin", priority: "high", recipientStrategy: ["permission_based"] },
+  // "Dispute this day" on the attendance page (owner, 25 Dec 2026: "Fix silent disputes"): HR is told of the dispute
+  // and the employee of the answer, on the bell and Telegram. Never email, on any path: both are in
+  // operator-watch-channel-guard.ts. src/lib/attendance/exception-notify.ts names the person itself, hence "cc".
+  "attendance.attendance_day_disputed": { actionUrlRequired: true, channels: ["in_app", "telegram"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
+  "attendance.attendance_day_dispute_decided": { actionUrlRequired: true, channels: ["in_app", "telegram"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   "attendance.*": { channels: ["in_app", "email", "push"], recipientStrategy: ["employee"] },
   // AEGIS, the separate quality system (owner, 22 Dec 2026: its messages are read inside Phoenix). The bell and
   // the phone, never email or Telegram: src/lib/aegis/messages.ts names the person and passes the two channels
@@ -109,6 +114,9 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   "aegis.message_urgent": { actionUrlRequired: true, bypassQuietHours: true, channels: ["in_app", "push"], priority: "high", recipientStrategy: ["cc"] },
   "aegis.message_unreached": { actionUrlRequired: true, bypassQuietHours: true, channels: ["in_app", "push"], priority: "high", recipientStrategy: ["cc"] },
   "aegis.*": { actionUrlRequired: true, channels: ["in_app", "push"], recipientStrategy: ["cc"] },
+  // Comments under Satoslim's posts that wait for a person (owner, 23 Dec 2026: "Phoenix bell"): the bell alone, never
+  // email, Telegram or the phone. src/lib/satoslim-orders/comments/team-bell.ts names the person itself.
+  "satoslim.satoslim_comments_waiting": { actionUrlRequired: true, channels: ["in_app"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"] },
   // Weekly attendance review (owner rule 2026-09-17, replacing 2026-09-15's "never email"): once the
   // Super Admin releases a week, and when a disputed day is decided, the employee is told by email to
   // their own work address, by Telegram and in-app. Recipients are passed explicitly (the employee
@@ -146,6 +154,15 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // Marketing Functions (owner, 2026-11-10): a Product Manager's month submitted to his manager, and
   // the reviewer's stamp or reopen back to him. The bell only — no email, no Telegram.
   "marketing_functions.*": { actionUrlRequired: true, channels: ["in_app", "email"], permissionResource: null, priority: "normal", recipientStrategy: ["direct_manager", "request_owner"] },
+  // Clinical Trials (owner, 2026-12-23: "bell for product manager group product manager and marketing manager").
+  // The bell only: no email, no Telegram, no push. clinical-trials/notify.ts names each person and passes the channel.
+  "clinical_trials.*": { actionUrlRequired: true, channels: ["in_app"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"] },
+  // Market Watch (owner, 2026-12-24): the bell only, for the same three roles; our own product also reaches the Super
+  // Admin. market-watch/notify.ts names each person and passes the channel.
+  "market_watch.*": { actionUrlRequired: true, channels: ["in_app"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"] },
+  // A new page is live (owner, 2026-12-25: "a notification in the bell"): the bell only. The person's own shell raises it
+  // for the rows on his own sidebar, in src/lib/navigation/module-launch-store.ts.
+  "module_launch.*": { actionUrlRequired: true, channels: ["in_app"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"] },
   "hr_ops_reports.*": { actionUrlRequired: true, channels: ["in_app", "telegram"], permissionResource: null, priority: "normal", recipientStrategy: ["role_based"], telegramAllowed: true },
   "employee_import.*": { channels: ["in_app", "email", "push"], permissionAction: "import", permissionResource: "imports", recipientStrategy: ["permission_based"] },
   "expenses.*": { channels: ["in_app", "email", "push"], recipientStrategy: ["direct_manager"] },
@@ -185,6 +202,11 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   "marketing_requests.request_assigned": { channels: ["in_app", "email", "telegram", "push"], priority: "high", recipientStrategy: ["assigned_approver", "cc"], telegramAllowed: true },
   "marketing_requests.request_completed": { channels: ["in_app", "email", "telegram", "push"], recipientStrategy: ["request_owner", "workflow_step_approver"], telegramAllowed: true },
   "marketing_requests.request_rejected": { channels: ["in_app", "email", "telegram", "push"], priority: "high", recipientStrategy: ["request_owner"], telegramAllowed: true },
+  // On hold for a fake location on its customer (owner, 26 Dec 2026): to the Super Admin alone, who releases or cancels it.
+  // The requester is told only that it was cancelled. Neither by email.
+  "direct_orders.request_on_hold": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
+  "marketing_requests.request_on_hold": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
+  "marketing_requests.request_cancelled": { channels: ["in_app", "telegram", "push"], priority: "high", recipientStrategy: ["request_owner"], telegramAllowed: true },
   "marketing_requests.request_returned": { channels: ["in_app", "email", "telegram", "push"], priority: "high", recipientStrategy: ["request_owner"], telegramAllowed: true },
   // Goes to the REQUESTER as a submission confirmation, not the approver. createMarketingRequestDraft
   // emits request_assigned (recipientStrategy: assigned_approver + cc) immediately before this one,
@@ -251,6 +273,21 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // only, no email" for it. So this row names those two and the guard enforces both halves
   // (PHOENIX_CRM_PUSH_BLOCKED_EVENT_TYPES), exactly as his 06:55 digest ruling is enforced.
   "phoenix_crm.plan_edit_expired": { actionUrlRequired: true, channels: ["in_app", "telegram"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
+  // A capture refused for a fake location (owner, 25 Dec 2026: "SENT ME A NOTIFICATION AND EMAIL AND IN APP ALL
+  // DETAILS"): to the Super Admin alone, and the one notice of this module that emails
+  // (PHOENIX_CRM_EMAIL_EVENT_TYPES).
+  "phoenix_crm.fake_location_refused": { actionUrlRequired: true, bypassQuietHours: true, channels: ["in_app", "telegram", "push", "email"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
+  // The same refusal, to the managers above (owner, 26 Dec 2026): the direct manager from the second try, the National
+  // Sales Manager from the third. Never by email.
+  "phoenix_crm.suspicious_visit": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
+  // Several saves of one person say together that a position is false (owner, 26 Dec 2026: "enhance detecting"): to the
+  // Super Admin alone, once a pattern, never by email.
+  "phoenix_crm.location_pattern": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
+  // A phone that asks to open Phoenix CRM for somebody (owner, 26 Dec 2026), once a day a phone; and a visit saved from a
+  // phone that is not on the account's list, how often by what says so (visit-phone-rules.ts). Both to the Super Admin
+  // alone, never by email.
+  "phoenix_crm.crm_lock_asked": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
+  "phoenix_crm.visit_other_phone": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["cc"], telegramAllowed: true },
   // The FIRST visit a rep ever submits on Phoenix CRM (owner, 2026-10-03): his district manager, his
   // national sales manager and the SFE Manager, by email — with the owner on the BCC, which
   // `sendPhoenixEmail` adds to every email the system sends. One per rep, ever; nothing to decide.
@@ -282,6 +319,8 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   "phoenix_crm.validation_not_confirmed": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   "phoenix_crm.plan_reminder": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   "phoenix_crm.approval_nudge": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
+  // The manager above an approver whose unanswered adds stop a rep's visits (owner, 2026-12-28): the same three.
+  "phoenix_crm.approval_nudge_copy": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   "phoenix_crm.plan_resent": { actionUrlRequired: true, channels: ["in_app", "telegram"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   // The hourly routine-visit rollup (owner, 2026-10-05): the batched half of the mirror — routine
   // planned visits gathered into one message an hour to the NSM and the SFE Managers. In-app and
@@ -362,6 +401,8 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // The sender names its own recipients, one person a notice, and its own channels from the Settings
   // tab's three switches (src/lib/coaching/rep-development/notify.ts), hence "cc". This row is the
   // widest it may ever go; a switch that is off takes its channel out, and all three off sends nothing.
+  // Training courses (owner, 27 Dec 2026: "in app, Telegram, email"). src/lib/training-courses/notices.ts names every person.
+  "training.*": { actionUrlRequired: true, channels: ["in_app", "telegram", "email"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   "rep_development.*": { actionUrlRequired: true, channels: ["in_app", "telegram", "email"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   "probation.reminder_due": { actionUrlRequired: true, channels: ["in_app", "email", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["direct_manager", "workflow_step_approver"], telegramAllowed: true },
   "probation.*": { channels: ["in_app", "email", "telegram", "push"], permissionResource: "probation", priority: "high", recipientStrategy: ["direct_manager", "permission_based"], telegramAllowed: true },
@@ -473,10 +514,10 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
   "telegram": { eventTypes: ["telegram_onboarding_link"], why: "a direct email; the engine's policy is never read" },
   "production_planning": { eventTypes: ["production_expiry_alarm", "production_reorder_alarm"], why: "direct emails to the recipients named on the production planning screen; no policy is read" },
   "recruitment.website-apply": { eventTypes: ["careers_application_confirmation"], why: "a direct email to the applicant; no policy is read" },
-  "satoslim": { eventTypes: ["satoslim_daily_report"], why: "a direct email to the three people the owner named (6 Dec 2026), addressed by the sender; no policy is read" },
+  "satoslim": { eventTypes: ["satoslim_daily_report", "satoslim_returns_reminder"], why: "direct emails to the people the owner named (6, 10 and 22 Dec 2026), addressed by the sender; no policy is read" },
   "sales": { eventTypes: ["weekly_sales_uploaded", "targets_uploaded", "sos_monthly_closing_report"], why: "direct emails built and addressed by the sales module; no policy is read" },
   // ── Engine notices that name their own recipients and channels and take the default row for the rest ──
-  "report_it": { eventTypes: ["report_it_new_report"], why: "in-app to the report's owners, who are named by the sender; its email is a durable direct email" },
+  "report_it": { eventTypes: ["report_it_new_report", "report_it_comment_finds"], why: "to the report's owners, who are named by the sender: a new report in-app, its email a durable direct email; visit comments by the bell, Telegram and push, never email" },
   "holiday_confirmation": { eventTypes: ["holiday_confirmation_reminder"], why: "today's behaviour: the default row" },
   "coaching": { eventTypes: ["report_submitted"], why: "today's behaviour: the default row" },
   "business_card_requests": { eventTypes: ["business_card_request_created"], why: "today's behaviour: the default row; the sender names the seat it addresses" },
@@ -523,8 +564,13 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
       "database_host_low_root_disk",
       "database_restarted",
       "new_app_error",
+      "saved_key_in_use",
       "github_workflow_overdue",
       "search_console_not_indexed",
+      "fuel_price_changed",
+      "lookalike_domain_found",
+      "employee_mailbox_missing",
+      "mailboxes_due_for_deletion",
       "scheduled_job_stranded",
       "notification_drain_stranded",
       "notification_held_for_review",

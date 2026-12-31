@@ -17,13 +17,16 @@ export const maxDuration = 60;
  * builds, to Libano-Suisse's policy administration, copying their account manager and the owner (owner,
  * 27 Nov 2026). The recipients are fixed in src/lib/medical-insurance/libano-movement-email.ts and never read
  * from the request. A same-origin mutation, asserted before anything is read; the register does not change.
+ *
+ * Held to the money seat (medical_insurance_invoices, the Super Admin): the email leaves under the owner's
+ * name, and the module's rule keeps its emails with him. Exporting the same file stays with both HR seats.
  */
 export async function POST(request: Request) {
   try {
     const csrfError = assertSameOriginMutation(request);
     if (csrfError) return csrfError;
     const access = await resolveAccessContext(request);
-    await assertPermission(access, "medical_insurance", "export");
+    await assertPermission(access, "medical_insurance_invoices", "export");
     await assertExportRateLimit({ actor: access.loginId ?? access.hrId, request, scope: "export:medical-insurance-movement-send" });
     const outcome = await sendLibanoMovementEmail(access, await readJsonBody(request));
     return NextResponse.json({ outcome });

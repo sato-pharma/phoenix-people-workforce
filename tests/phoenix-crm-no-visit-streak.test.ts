@@ -147,7 +147,7 @@ export function runPhoenixCrmNoVisitStreakTests(): void {
   assert.deepEqual(board.summary.byKind, [{ kind: "no_visit", label: "No visit on the last working day", count: 2 }]);
 
   // ── The 06:55 message says the same words ─────────────────────────────────────────────────────
-  const digests = planPhoenixCrmDigest(board.rows, [{ hrId: "B-200", name: "Amgad Ibrahim", seatIds: ["SEAT-1", "SEAT-2"] }], "2026-11-11", "Wednesday 11 November 2026");
+  const digests = planPhoenixCrmDigest(board.rows, [{ hrId: "B-200", name: "Asmaa Ismaiel", seatIds: ["SEAT-1", "SEAT-2"] }], "2026-11-11", "Wednesday 11 November 2026");
   assert.equal(digests.length, 1);
   assert.ok(digests[0].message.includes("• Cairo 1 · Ahmed Samir: No visit for 8 working days in a row"), "🔴 the morning message carries the run");
   assert.ok(digests[0].message.includes("• Cairo 2 · Ahmed Samir: No visit on the last working day"), "and a single day reads as before");

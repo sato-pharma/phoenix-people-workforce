@@ -19,8 +19,7 @@ import { AdminHeroFrame } from "@/components/admin/admin-design-system";
 import { AreaSparkline, SectionShell } from "@/components/admin/ceo-command-center";
 import { CeoHeroIdentity } from "@/components/admin/ceo-hero-identity";
 import { APPROVALS_SLA_THRESHOLDS, slaTone } from "@/components/approvals-hub/sla-thresholds";
-import { PushOptInNudge } from "@/components/notifications/push-opt-in-nudge";
-import { TelegramHomeCard } from "@/components/notifications/telegram-home-card";
+import { HomeNoticeCards } from "@/components/notifications/home-notice-cards";
 import { financeDownloadScope } from "@/lib/automated-payroll/finance-links";
 import type {
   FinanceCommandCenterData,
@@ -184,7 +183,7 @@ function MetricTile({
         {label}
       </div>
       <p className={`mt-4 text-3xl font-black leading-none tabular-nums ${toneClass}`}>{value}</p>
-      <p className="mt-2 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">{sub}</p>
+      <p className="mt-2 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">{sub}</p>
     </div>
   );
 }
@@ -262,14 +261,14 @@ function PipelineStat({
   tone?: "slate" | "emerald" | "amber" | "rose";
 }) {
   const toneClass = muted
-    ? "text-slate-300"
+    ? "text-slate-400"
     : { amber: "text-amber-700", emerald: "text-emerald-700", rose: "text-rose-700", slate: "text-slate-900" }[tone];
 
   return (
     <div className="min-w-0 border border-slate-200 bg-white px-4 py-3.5 text-center">
       <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">{label}</p>
       <p className={`mt-2 text-xl font-black leading-none tabular-nums ${toneClass}`}>{value}</p>
-      {sub ? <p className="mt-1.5 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">{sub}</p> : null}
+      {sub ? <p className="mt-1.5 text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">{sub}</p> : null}
     </div>
   );
 }
@@ -535,7 +534,7 @@ function PayrollCycle({ view }: { view: FinanceCommandCenterView }) {
               </div>
               <div className="hidden shrink-0 text-right sm:block">
                 <p
-                  className={`text-sm font-black tabular-nums ${run.on_hold_count > 0 ? "text-amber-700" : "text-slate-300"}`}
+                  className={`text-sm font-black tabular-nums ${run.on_hold_count > 0 ? "text-amber-700" : "text-slate-400"}`}
                 >
                   {n(run.on_hold_count)}
                 </p>
@@ -607,7 +606,7 @@ function PayrollCycle({ view }: { view: FinanceCommandCenterView }) {
  * Overview counts the identical set - two surfaces quoting a different "waiting" number for the
  * same backlog is how a queue gets argued about instead of worked.
  */
-function financeActionTotal(data: FinanceCommandCenterData) {
+export function financeActionTotal(data: FinanceCommandCenterData) {
   return (
     data.directOrders.awaitingCount +
     data.marketing.awaitingMyStep +
@@ -826,8 +825,7 @@ export function FinanceCommandCenter({
         </div>
       </AdminHeroFrame>
 
-      <PushOptInNudge />
-      <TelegramHomeCard />
+      <HomeNoticeCards />
 
       <UnavailableNotice sources={view.unavailable} />
 

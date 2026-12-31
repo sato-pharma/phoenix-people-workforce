@@ -6,9 +6,11 @@ import {
   isRuleOnlyExtractionModel,
   OCR_EXTRACTION_MODEL,
   RULE_ONLY_EXTRACTION_MODEL,
+  recordAppliedExtractionFields,
 } from "../src/lib/recruitment/cv-extraction.ts";
 import type { StoredCvExtraction } from "../src/lib/recruitment/cv-extraction-fields.ts";
 import { stripSqlComments } from "./support/comment-strip.ts";
+import { withPostgrestStandIn } from "./support/postgrest-stand-in.ts";
 
 function read(relativePath: string): string {
   return readFileSync(path.join(process.cwd(), relativePath), "utf8");
@@ -26,7 +28,7 @@ function read(relativePath: string): string {
 //   2. it is read as FAIL-OPEN — only an explicit false blocks anything.
 // Drop (1) and the hole reopens silently. Drop (2) and every extraction written before the column
 // existed reads as "not a CV", which would throw away real applicants — much worse than the bug.
-export function runRecruitmentExtractionRecordsIsCvTests() {
+export async function runRecruitmentExtractionRecordsIsCvTests() {
   const engine = read("src/lib/recruitment/cv-extraction.ts");
 
   // --- 1. the judgement is written down -------------------------------------
@@ -160,4 +162,26 @@ export function runRecruitmentExtractionRecordsIsCvTests() {
     false,
     "the `<model>+rules` form means the model DID answer — do not match on the substring 'rules'",
   );
+
+  // What a reviewer kept is recorded on THAT candidate's reading only. The reading's id arrives in the
+  // request body, so the write is filtered by the candidate in the address as well: an id that belongs
+  // to another candidate matches no row and changes nothing.
+  const readings = {
+    tables: {
+      ats_candidate_cv_extractions: [
+        { applied_fields: null, candidate_id: "candidate-a", id: "reading-a" },
+        { applied_fields: { fullName: "B kept this" }, candidate_id: "candidate-b", id: "reading-b" },
+      ] as Array<Record<string, unknown>>,
+    },
+  };
+  await withPostgrestStandIn(readings, async () => {
+    await recordAppliedExtractionFields("reading-b", "candidate-a", { fullName: "A saved this" });
+    assert.deepEqual(
+      readings.tables.ats_candidate_cv_extractions[1].applied_fields,
+      { fullName: "B kept this" },
+      "a save on one candidate never rewrites another candidate's reading",
+    );
+    await recordAppliedExtractionFields("reading-a", "candidate-a", { fullName: "A saved this" });
+    assert.deepEqual(readings.tables.ats_candidate_cv_extractions[0].applied_fields, { fullName: "A saved this" });
+  });
 }

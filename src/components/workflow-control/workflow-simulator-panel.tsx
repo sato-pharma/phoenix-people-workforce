@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, Play } from "lucide-react";
 
+import { humanizeCode } from "@/lib/format/code-label";
 import type { WorkflowSubflow } from "@/lib/workflow-control/definitions";
 import { simulateWorkflow, type WorkflowSimulationResult } from "@/lib/workflow-control/simulator";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -81,11 +82,11 @@ export function WorkflowSimulatorPanel({
           </SearchableSelect>
         </label>
         <label className="block">
-          <span className={labelClass}>Employee HR_ID</span>
+          <span className={labelClass}>Employee HR ID</span>
           <input className={inputClass} value={employeeHrId} onChange={(e) => setEmployeeHrId(e.target.value)} placeholder="e.g. B-52" />
         </label>
         <label className="block">
-          <span className={labelClass}>Direct manager HR_ID</span>
+          <span className={labelClass}>Direct manager HR ID</span>
           <input className={inputClass} value={managerHrId} onChange={(e) => setManagerHrId(e.target.value)} placeholder="blank = test missing manager" />
         </label>
         <label className="block">
@@ -107,7 +108,7 @@ export function WorkflowSimulatorPanel({
       </div>
 
       <button
-        className="mt-4 inline-flex items-center gap-2 rounded-lg bg-phx-accent px-4 py-2 text-sm font-black text-white transition hover:bg-phx-accent-hover"
+        className="mt-4 inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-black text-white transition hover:bg-orange-700"
         onClick={run}
         type="button"
       >
@@ -151,7 +152,7 @@ export function WorkflowSimulatorPanel({
                   Step {step.index + 1}: {step.name}{" "}
                   <span className="font-semibold text-phx-ink-soft">→ routes to {step.routesTo}</span>
                 </p>
-                <p className="text-phx-sm text-phx-ink-2">Status produced: {step.statusProduced}</p>
+                <p className="text-phx-sm text-phx-ink-2">Status produced: {humanizeCode(step.statusProduced)}</p>
                 {step.actionRequiredRecipients.length ? (
                   <p className="text-phx-sm text-[#B91C1C]">Action required: {step.actionRequiredRecipients.join(", ")}</p>
                 ) : null}

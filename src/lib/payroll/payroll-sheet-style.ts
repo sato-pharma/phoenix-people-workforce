@@ -199,10 +199,33 @@ export function payrollBodyCell(cell: ExcelJS.Cell, options: PayrollBodyOptions)
  * Attached to the row's identifying cell as a note so the fact travels with the row rather than
  * living only in a legend the reader has to go and find.
  */
-export const HELD_ROW_NOTE =
+const HELD_ROW_OPENING =
   "HELD — this person is NOT paid by this run. A held row is dropped at publish: no salary record " +
-  "is written and nothing here records a payment made outside the system. Held means the SECOND " +
-  "part is owed, not the whole month — paying full net would pay part one twice.";
+  "is written and nothing here records a payment made outside the system. ";
+
+export const HELD_ROW_NOTE =
+  HELD_ROW_OPENING +
+  "Held means the SECOND part is owed, not the whole month — paying full net would pay part one twice.";
+
+/**
+ * The same note for someone held when Part 1 was confirmed: the Part 1 bank files left them out, so
+ * "part one was already paid" is false and the whole month is owed (30 Dec 2026).
+ */
+export const HELD_WHOLE_MONTH_ROW_NOTE =
+  HELD_ROW_OPENING +
+  "They were held at Part 1 too, so nothing has been paid and the WHOLE month is owed.";
+
+/** Only the recorded stamp counts, the rule the Held tab and the publish record already follow. */
+export function heldRowNote(part1Withheld: boolean | null | undefined): string {
+  return part1Withheld === true ? HELD_WHOLE_MONTH_ROW_NOTE : HELD_ROW_NOTE;
+}
+
+/** The cover's sentence for one held person: what is owed, after "NOT paid by this run." */
+export function heldOwedSentence(part1Withheld: boolean | null | undefined): string {
+  return part1Withheld === true
+    ? "The first part was held too, so nothing has been paid and the WHOLE month is owed."
+    : "The SECOND part is what is owed; part one was already paid.";
+}
 
 /** Totals row: heavier type under a double rule, no fill. */
 export function payrollTotalsCell(cell: ExcelJS.Cell, options: { numeric?: boolean } = {}) {

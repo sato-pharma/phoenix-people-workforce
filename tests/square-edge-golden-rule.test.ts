@@ -323,6 +323,12 @@ const REMAINING_ROUNDING: Record<string, number> = {
   // still fails until someone updates this number deliberately.
   "public/marketing-guide.html": 37,
 
+  // 🔒 SETTLED — THE SIGN-IN FORM IS ROUND BECAUSE THE OWNER DREW IT ROUND. 25 Dec 2026, with his own picture of the login
+  // box, the biometrics box and the whole form: "where I write the credentials make it like this". It is the sign-in page and
+  // the password pages alone, all from one stylesheet: six boxes share `--round`, and the tick has a smaller one. Never
+  // square them back, and never carry them into the app. tests/login-page-mobile-fit.test.ts, section 5, holds the other side.
+  "src/components/auth/auth-poster.module.css": 7,
+
   // NOTHING ELSE ROUNDS. The signature card's portrait frame, its inner image and its 5px separator
   // dot, and the offer letter's 34px `.lede-mark`, were all squared on 2026-09-05 under "never
   // rounded corners always shredded". The offer letter is worth a note: its PRINT stylesheet already

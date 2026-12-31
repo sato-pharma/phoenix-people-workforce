@@ -135,12 +135,14 @@ import {
   type NearbyPharmacy,
 } from "@/lib/marketing-requests/nearby-pharmacies";
 import { NearbyPharmaciesPanel } from "@/components/marketing-requests/nearby-pharmacies-panel";
+import { PharmacyOnRecordCard, PharmacyOnRecordNote } from "@/components/marketing-requests/pharmacy-on-record-card";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { isOwnedByViewer, normalizeOwnerHrId } from "@/lib/browser-storage/owner-scoped";
 import { adminChipDepthClassName, adminControlDepthClassName, adminPanelDepthClassName, adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 
 /* --------------------------------------------------------------------- Focus Trap Hook --------------------------------------------------------------------- */
@@ -438,6 +440,13 @@ type PharmacyLine = {
    * nobody visited could reach `system_validated` on a forwarded file.
    */
   license: PharmacyLicenseAttachment | null;
+  /**
+   * Added from the doctor's pharmacies, or found by its name or code, with its location AND its code on file: the save
+   * validates it as it stands (owner, 24 Dec 2026: "if the location of the ph is here and the code then its validated
+   * no need to validate it again"), so the form asks nothing more of it. Off again once he opens its details to change
+   * them. Only what the FORM asks: the server decides from its own records and is never sent this.
+   */
+  onRecord?: boolean;
   /**
    * What kind of venue this is. A nursery has no distributor account, so it carries no vendor codes
    * at all — which is why the codes block below disappears when this is set. Before this existed
@@ -1040,13 +1049,14 @@ function MetricCard({
   const iconStyles = {
     green: "text-emerald-600",
     amber: "text-amber-600",
-    blue: "text-sky-600",
+    blue: "text-sky-700",
     red: "text-rose-600",
   };
 
   return (
     <div className={`min-w-0 rounded-none border border-slate-200 border-l-[3px] px-3.5 py-3 ${accentStyles[accent]} ${className ?? ""}`}>
-      <div className="flex min-w-0 items-center gap-2">
+      {/* On a phone the icon sits above: beside it the label had 76px and broke inside "VALIDATED". */}
+      <div className="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
         <Icon className={`h-3.5 w-3.5 shrink-0 ${iconStyles[accent]}`} />
         {/* Wraps, never runs past the card: "SYSTEM VALIDATED" in tracked capitals is wider than
             a card on a narrow row. */}
@@ -1134,7 +1144,7 @@ function ReusablePharmacyPicker({
         <SearchableSelect
           className="w-full text-phx-md"
           onValueChange={onSelect}
-          placeholder="Search by venue name, code, or area"
+          placeholder="Venue name, code or area"
           value={selectedId}
           wrapValue
         >
@@ -1415,13 +1425,13 @@ function PharmacyLicensePanel({
           <Paperclip className="h-3.5 w-3.5" />
           Choose file
         </Button>
-        <span className="text-phx-xs font-medium text-slate-400">JPEG, PNG or PDF · up to 5 MB</span>
+        <span className="text-phx-xs font-medium text-slate-500">JPEG, PNG or PDF · up to 5 MB</span>
       </div>
       {license ? (
         <div className="mt-2 rounded-none border border-emerald-200 bg-emerald-50 px-3 py-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="min-w-0 break-all text-phx-sm font-bold leading-snug text-emerald-900" dir="auto">
-              {license.fileName}
+            <span className="min-w-0 [overflow-wrap:anywhere] text-phx-sm font-bold leading-snug text-emerald-900" dir="auto">
+              <BreakableCode value={license.fileName} />
             </span>
             <button
               className="shrink-0 text-phx-xs font-bold text-orange-600"
@@ -1922,7 +1932,7 @@ function LiveCameraModal({
     setIsStarting(true);
     setCameraReady(false);
     setPendingPhoto(null);
-    setMessage("Waiting for camera permission...");
+    setMessage("Waiting for camera permission…");
     try {
       streamRef.current?.getTracks().forEach((track) => track.stop());
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -2110,7 +2120,7 @@ function LiveCameraModal({
                   onClick={confirmPhoto}
                   type="button"
                 >
-                  Confirm Photo
+                  Confirm photo
                 </Button>
               </>
             ) : (
@@ -2122,7 +2132,7 @@ function LiveCameraModal({
                   type="button"
                 >
                   {isStarting ? <LoadingSpinner /> : <Camera className="h-3.5 w-3.5" />}
-                  {cameraReady ? "Restart" : "Start Camera"}
+                  {cameraReady ? "Restart" : "Start camera"}
                 </Button>
                 <Button
                   className={`${CAPTURE_BUTTON_SIZE} gap-1.5 rounded-none bg-orange-500 px-3 text-phx-sm font-bold text-white hover:bg-orange-600`}
@@ -2995,6 +3005,7 @@ export function MarketingValidationWorkspace() {
    * A pharmacy near the picked doctor goes onto the form: into the venue line he has not used yet, or a
    * new one. One on file is attached by its id. Any other fills its name and codes as if he had typed
    * them, and at the desk its place; a code already on file attaches that record instead of a second copy.
+   * One the save will validate as it stands asks for nothing else (`onRecord`).
    */
   function addNearbyPharmacy(customer: CustomerLine, nearby: NearbyPharmacy) {
     const onFileId = nearbyOnFileId(nearby);
@@ -3004,9 +3015,11 @@ export function MarketingValidationWorkspace() {
       ...newVendorCodeLine(String(code.distributorId)),
       distributorCode: code.code,
     }));
+    // 🔴 Attached to a record on file, it stands on that record's own location and code, not on another list's.
+    const onRecord = nearby.validated && (nearby.source === "on_file" || !onFileId);
     const filled: PharmacyLine = onFileId
-      ? { ...line, existingPharmacyId: onFileId, source: "existing" }
-      : { ...line, name: nearby.name, source: "new", vendorCodes: codeLines.length > 0 ? codeLines : line.vendorCodes };
+      ? { ...line, existingPharmacyId: onFileId, onRecord, source: "existing" }
+      : { ...line, name: nearby.name, onRecord, source: "new", vendorCodes: codeLines.length > 0 ? codeLines : line.vendorCodes };
     updateCustomer(customer.key, {
       pharmacies: free
         ? customer.pharmacies.map((entry) => (entry.key === free.key ? filled : entry))
@@ -3432,7 +3445,7 @@ export function MarketingValidationWorkspace() {
             {isLoading ? <LoadingSpinner /> : <RefreshCcw className="h-3.5 w-3.5" />}
           </button>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="phx-tiles-5 gap-2 sm:[--tile-min:11rem]">
           {isLoading ? (
             <>
               <MetricSkeleton />
@@ -3875,17 +3888,17 @@ export function MarketingValidationWorkspace() {
                           type="button"
                         >
                           <Plus className="h-3.5 w-3.5" />
-                          Add Venue
+                          Add venue
                         </Button>
                       </div>
-                      {customer.crmCustomerId && !customer.notOnCrmList && !customer.existingCustomerId ? (
+                      {customer.crmAreaSeatId && !customer.existingCustomerId && (customer.crmCustomerId || customer.notOnCrmList) ? (
                         <div className="mt-3">
                           <NearbyPharmaciesPanel
                             areaSeatId={customer.crmAreaSeatId}
-                            crmCustomerId={customer.crmCustomerId}
+                            crmCustomerId={customer.notOnCrmList ? null : customer.crmCustomerId}
                             distributorName={(id) => workspace.distributors.find((entry) => Number(entry.id) === id)?.displayName ?? null}
                             isOnForm={(nearby) => nearbyPharmacyIsOnForm(nearby, customer.pharmacies, nearbyOnFileId(nearby))}
-                            key={customer.crmCustomerId}
+                            key={customer.notOnCrmList ? `typed:${customer.crmAreaSeatId}` : customer.crmCustomerId}
                             mayAttach={(nearby) =>
                               nearby.source !== "on_file" || workspace.reusablePharmacies.some((option) => option.id === nearby.id)}
                             onAdd={(nearby) => addNearbyPharmacy(customer, nearby)}
@@ -3933,17 +3946,26 @@ export function MarketingValidationWorkspace() {
                               the original capture flow, unchanged. "My Pharmacies" attaches a shop
                               already validated — by this rep or by a colleague in his area — so one
                               physical pharmacy stays one record however many customers it serves. */}
+                          {pharmacy.onRecord && pharmacy.source === "new" ? (
+                            <PharmacyOnRecordCard
+                              codes={pharmacy.vendorCodes.map((line) =>
+                                `${workspace.distributors.find((entry) => String(entry.id) === line.distributorId)?.displayName ?? "Code"} ${line.distributorCode}`)}
+                              name={pharmacy.name}
+                              onEdit={() => updatePharmacy(customer.key, pharmacy.key, { onRecord: false })}
+                            />
+                          ) : (
+                          <>
                           <div className="mb-3 grid grid-cols-2 gap-2">
                             <PharmacySourceTab
                               active={pharmacy.source === "new"}
-                              onClick={() => updatePharmacy(customer.key, pharmacy.key, { source: "new" })}
+                              onClick={() => updatePharmacy(customer.key, pharmacy.key, { onRecord: false, source: "new" })}
                             >
                               Validate New Venue
                             </PharmacySourceTab>
                             <PharmacySourceTab
                               active={pharmacy.source === "existing"}
                               disabled={workspace.reusablePharmacies.length === 0}
-                              onClick={() => updatePharmacy(customer.key, pharmacy.key, { source: "existing" })}
+                              onClick={() => updatePharmacy(customer.key, pharmacy.key, { onRecord: false, source: "existing" })}
                             >
                               My Venues ({workspace.reusablePharmacies.length})
                             </PharmacySourceTab>
@@ -3953,7 +3975,7 @@ export function MarketingValidationWorkspace() {
                           <div className="space-y-3">
                             <ReusablePharmacyPicker
                               onSelect={(pharmacyId) =>
-                                updatePharmacy(customer.key, pharmacy.key, { existingPharmacyId: pharmacyId })
+                                updatePharmacy(customer.key, pharmacy.key, { existingPharmacyId: pharmacyId, onRecord: false })
                               }
                               options={workspace.reusablePharmacies}
                               selectedId={pharmacy.existingPharmacyId}
@@ -3963,7 +3985,7 @@ export function MarketingValidationWorkspace() {
                                 not refuse (owner's standing rule). Taking it is what finally lets a
                                 venue that has been short of proof since the day it was recorded
                                 become complete, and with it every customer waiting on it. */}
-                            {reusableNeedingEvidence(
+                            {pharmacy.onRecord ? <PharmacyOnRecordNote /> : reusableNeedingEvidence(
                               workspace.reusablePharmacies,
                               pharmacy.existingPharmacyId,
                               isDeskMode,
@@ -3989,7 +4011,7 @@ export function MarketingValidationWorkspace() {
                                 />
                               </div>
                             ) : null}
-                            {isDeskMode && reusableNeedingLocation(workspace.reusablePharmacies, pharmacy.existingPharmacyId) ? (
+                            {isDeskMode && !pharmacy.onRecord && reusableNeedingLocation(workspace.reusablePharmacies, pharmacy.existingPharmacyId) ? (
                               <PlaceSearchPanel
                                 capture={pharmacy.capture}
                                 label={`Pharmacy ${index + 1} location`}
@@ -4157,7 +4179,7 @@ export function MarketingValidationWorkspace() {
                                                   ? "text-emerald-700"
                                                   : suggestion.proximity === "same_governorate"
                                                     ? "text-slate-600"
-                                                    : "text-slate-400"
+                                                    : "text-slate-500"
                                               }`}
                                             >
                                               {proximityLabel(suggestion.proximity)}
@@ -4332,6 +4354,8 @@ export function MarketingValidationWorkspace() {
                             </div>
                           </div>
                           )}
+                          </>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -4345,7 +4369,7 @@ export function MarketingValidationWorkspace() {
                 type="button"
               >
                 <Plus className="h-4 w-4" />
-                Add Another Customer
+                Add another customer
               </Button>
 
               {duplicateCustomerName ? (
@@ -4373,7 +4397,7 @@ export function MarketingValidationWorkspace() {
                   type="submit"
                 >
                   {isSaving ? <LoadingSpinner className="text-white" /> : <Save className="h-3.5 w-3.5" />}
-                  Save Validation
+                  Save validation
                 </Button>
               </div>
             </div>
@@ -4401,7 +4425,7 @@ export function MarketingValidationWorkspace() {
                   is about the CODE. Same split the save-path message already makes. */}
               {hasGovernorateHold(pendingGroups.flatMap((group) => group.rows))
                 ? "Saved, but not yet usable in marketing requests. Check the distributor code is the right one for that shop, then ask a Super Admin or the CEO to release it."
-                : "Saved, but not yet usable in marketing requests. Blocked By says what is missing. Tap Capture Evidence to add it."}
+                : "Saved, but not yet usable in marketing requests. Blocked By says what is missing. Tap Capture evidence to add it."}
             </p>
           </div>
 
@@ -4452,8 +4476,8 @@ export function MarketingValidationWorkspace() {
                             type="button"
                           >
                             {pendingNeedsOnlySave(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))
-                              ? <><ShieldCheck className="h-3.5 w-3.5" />Open and Save</>
-                              : <><Camera className="h-3.5 w-3.5" />Capture Evidence</>}
+                              ? <><ShieldCheck className="h-3.5 w-3.5" />Open and save</>
+                              : <><Camera className="h-3.5 w-3.5" />Capture evidence</>}
                           </button>
                         ) : null}
                       </div>
@@ -4523,11 +4547,11 @@ export function MarketingValidationWorkspace() {
                                   type="button"
                                 >
                                   {pendingNeedsOnlySave(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))
-                                    ? <><ShieldCheck className="h-3.5 w-3.5" />Open and Save</>
-                                    : <><Camera className="h-3.5 w-3.5" />Capture Evidence</>}
+                                    ? <><ShieldCheck className="h-3.5 w-3.5" />Open and save</>
+                                    : <><Camera className="h-3.5 w-3.5" />Capture evidence</>}
                                 </button>
                               ) : (
-                                <span className="text-phx-sm font-medium text-slate-400">Awaiting release</span>
+                                <span className="text-phx-sm font-medium text-slate-500">Awaiting release</span>
                               )}
                             </td>
                           </tr>

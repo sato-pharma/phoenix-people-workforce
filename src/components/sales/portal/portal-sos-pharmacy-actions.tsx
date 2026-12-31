@@ -63,7 +63,7 @@ const TABS: { key: TabKey; label: string; hint: (earlier: number) => string }[] 
     key: "stopped",
     label: "Stopped buying",
     hint: (earlier) =>
-      `Bought in ${earlier === 1 ? "" : "at least one of "}${earlierClosings(earlier)}, and nothing in the latest. Biggest monthly average first.`,
+      `Bought in ${earlier === 1 ? "" : "at least one of "}${earlierClosings(earlier)}, and nothing in the latest from any distributor it is linked to. Biggest monthly average first.`,
   },
   {
     key: "dropping",
@@ -812,7 +812,7 @@ export function PortalSosPharmacyActions({ subtitle }: { subtitle: string }) {
                 })}
               </p>
 
-              <div className="mb-4 grid grid-cols-1 gap-3 border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="mb-4 phx-tiles-5 [--tile-min:11rem] [--tile-gap:0.75rem] gap-3 border border-slate-200 bg-slate-50/60 p-3">
                 {monthsChoices.length > 0 ? (
                   <label className="min-w-0">
                     <span className={FILTER_LABEL}>Compare with</span>

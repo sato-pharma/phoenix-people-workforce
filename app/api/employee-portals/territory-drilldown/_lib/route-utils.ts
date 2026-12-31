@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { TerritoryAccessError } from "@/lib/sales/territory/service";
 
 // Re-exported for route.ts convenience — the role gate itself lives with the domain service
@@ -10,7 +11,7 @@ export function jsonError(error: unknown, fallbackMessage: string) {
   if (error instanceof TerritoryAccessError) {
     return NextResponse.json({ success: false, error: "forbidden", message: error.message }, { status: 403 });
   }
-  const message = error instanceof Error ? error.message : fallbackMessage;
+  const message = clientSafeErrorMessage(error, fallbackMessage);
   if (message.toLowerCase().startsWith("forbidden:")) {
     return NextResponse.json({ success: false, error: "forbidden", message }, { status: 403 });
   }

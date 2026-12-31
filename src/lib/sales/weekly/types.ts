@@ -477,7 +477,10 @@ export type WeeklyDashboard = {
    * distributors routinely share one, and computeWeekGroups() merges near dates into one group.
    */
   availableUploads: WeeklyDistributorOption[];
+  /** One option per COMPANY (distributor-company.ts); `code` is the company's own code. */
   distributors: WeeklyDistributorOption[];
+  /** The files those companies send, by file code, for the screen that shows which one is late. */
+  distributorFiles: WeeklyDistributorOption[];
   appliedFilters: {
     weekStart: string | null;
     weekStarts: string[];
@@ -594,6 +597,12 @@ export type WeeklyDashboard = {
    * present when `includeFactRows` is requested.
    */
   factRowDepotWeekGaps?: import("./decumulate").DepotWeekGap[];
+  /**
+   * Sales this selection counts that are gone from the distributor's later sheets of the same month, largest
+   * first (vanished-depot-sales.ts). In the viewer's own scope. Named, never taken out of a figure (owner,
+   * 23 Dec 2026). Only present when `includeVanishedDepotSales` is requested.
+   */
+  vanishedDepotSales?: import("./vanished-depot-sales").VanishedDepotSale[];
   /**
    * ONE product's units, for every unit figure above that would add products (owner, 2026-09-19): units of
    * different products are never added, so a selection holding several products shows its tiles, its

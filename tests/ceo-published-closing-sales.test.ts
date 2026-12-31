@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import {
   aggregatePublishedClosingSales,
+  closingProducts,
   companyPublishedPeriods,
   managerLinkageByMonth,
   type LinkagePerson,
   type PublishedClosingSales,
 } from "../src/lib/ceo/published-closing-sales.ts";
+import { productOwnerOf } from "../src/lib/sales/product-owner.ts";
 import type { SalesRecordInput } from "../src/lib/sales/types.ts";
 import type { AchievementRow } from "../src/lib/sales/monthly-targets.ts";
 
@@ -106,9 +108,92 @@ function testManagerLinkageByMonth() {
   assert.deepEqual(managerLinkageByMonth([], people), { linked: 0, total: 0, notLinked: [] });
 }
 
+/**
+ * Sato's own products and the outsource ones, apart (owner, 24 Dec 2026). Whose a product is comes from the product
+ * master's source, never from the line, because Pedia sells both; and the sides always add up to the closing.
+ */
+function testSides() {
+  assert.deepEqual(
+    ["Sato", "Marcyl", "Marcyrl", " lacto ", "pre_launch", "system", "", null].map(productOwnerOf),
+    ["sato", "outsource", "outsource", "outsource", null, null, null, null],
+    "a source that names neither is nobody's, never a side by default",
+  );
+  const products = closingProducts([
+    { family: "Tebofortin", product_code: "te001", source: "Marcyl" },
+    { family: "Tebofortin", product_code: "TE002", source: "Marcyl" },
+    { family: "Lacto Advanced", product_code: "LA001", source: "Lacto" },
+    { family: "Guamusin", product_code: "GU001", source: "Sato" },
+    { family: "Saginko", product_code: "SA001", source: "Sato" },
+    { family: "Tigogrow", product_code: "TG001", source: "pre_launch" },
+  ]);
+  const month = { hasTarget: true, period: "2026-10" };
+  const rows = [
+    row({ ...month, lineCode: "cns", regionCode: "D1", productCode: "TE001", actualValue: 600, targetValue: 700 }),
+    row({ ...month, lineCode: "cns", regionCode: "D1", productCode: "TE002", actualValue: 100, targetValue: 200 }),
+    row({ ...month, lineCode: "pedia", regionCode: "D1", productCode: "LA001", actualValue: 90, targetValue: 400 }),
+    row({ ...month, lineCode: "pedia", regionCode: "D1", productCode: "GU001", actualValue: 30, targetValue: 600 }),
+    row({ ...month, lineCode: "pedia", regionCode: "D3", productCode: "TG001", actualValue: 5 }),
+    row({ ...month, lineCode: "anti_infective", regionCode: "D3", productCode: "SA001", actualValue: 70, targetValue: 100 }),
+    row({ period: "2026-08", lineCode: "anti_infective", productCode: "SA001", actualValue: 11, targetValue: 22, hasTarget: true }),
+    row({ ...month, lineCode: null, productCode: "SA001", actualValue: 1_000_000 }),
+  ];
+  const publishedKeys = new Set(keysFor(["cns", "pedia", "anti_infective"], ["2026-08", "2026-10"]));
+  const result = aggregatePublishedClosingSales({ rows, products, publishedKeys, now: NOW });
+  assert.ok(result?.bySide);
+  const [sato, outsource, neither] = result.bySide;
+  assert.deepEqual(result.bySide.map((side) => side.owner), ["sato", "outsource", null]);
+  assert.deepEqual([sato.value, sato.target, outsource.value, outsource.target, neither.value], [100, 700, 790, 1300, 5], "Pedia is on both sides, and Head Office is on none");
+  assert.equal(result.bySide.reduce((sum, side) => sum + side.value, 0), result.totalValue, "the sides add up to the closing");
+  assert.deepEqual(sato.products, [{ name: "Saginkgo", target: 100, value: 70 }, { name: "Guamusin", target: 600, value: 30 }], "best seller first whatever the target, as the packs spell them");
+  assert.deepEqual(outsource.products.map((one) => [one.name, one.value]), [["Tebofortin", 700], ["Lacto Advanced", 90]], "a family is one row by value, its packs never counted");
+  assert.deepEqual(sato.monthly, [{ period: "2026-08", target: 22, value: 11 }, { period: "2026-10", target: 700, value: 100 }]);
+  assert.deepEqual(outsource.monthly[0], { period: "2026-08", target: 0, value: 0 }, "every side carries the same months");
+  assert.deepEqual(result.regionsByLine.map((line) => line.regions.map((region) => region.sato)), [[0], [30, 0], [70]], "each line's region carries its own Sato part");
+
+  const unread = aggregatePublishedClosingSales({ rows, products: null, publishedKeys, now: NOW });
+  assert.equal(unread?.bySide, null, "an unreadable product list is a null, never two empty sides");
+  assert.equal(unread?.regionsByLine[0].regions[0].sato, undefined);
+  assert.equal(unread?.totalValue, result.totalValue, "and the closing itself still reads");
+}
+
+/**
+ * "100% means 100%" (owner, 24 Dec 2026). A region is read inside its own line: the lines cut the country differently,
+ * and a line's sales where it has no target must never lift another line's percentage of target.
+ */
+function testRegionsStayInsideTheirLine() {
+  const publishedKeys = new Set(keysFor(["cns", "pedia", "anti_infective"], ["2026-10"]));
+  const month = { hasTarget: true, period: "2026-10" };
+  const names: Record<string, string> = { D1: "Delta (1)", OT: "Others", UE: "Upper Egypt", "UE-1": "Upper Egypt 1" };
+  const result = aggregatePublishedClosingSales({
+    rows: [
+      row({ ...month, lineCode: "cns", regionCode: "UE", actualValue: 700, targetValue: 1000 }),
+      row({ ...month, lineCode: "cns", regionCode: "D1", actualValue: 200, targetValue: 400 }),
+      row({ ...month, lineCode: "cns", regionCode: "OT", actualValue: 50 }),
+      row({ ...month, lineCode: "pedia", regionCode: "UE-1", actualValue: 170, targetValue: 0 }),
+      row({ ...month, lineCode: "pedia", regionCode: "D1", actualValue: 60, targetValue: 120 }),
+      row({ ...month, lineCode: "anti_infective", regionCode: "UE-1", actualValue: 130, targetValue: 230 }),
+    ],
+    publishedKeys,
+    regionNameOf: (code) => names[code],
+    now: NOW,
+  });
+  assert.ok(result);
+  assert.deepEqual(result.regionsByLine, [
+    { name: "CNS", target: 1400, value: 950, regions: [
+      { name: "Upper Egypt", others: false, target: 1000, value: 700 }, { name: "Delta (1)", others: false, target: 400, value: 200 }, { name: "Others", others: true, target: 0, value: 50 }] },
+    { name: "Pedia", target: 120, value: 230, regions: [{ name: "Upper Egypt 1", others: false, target: 0, value: 170 }, { name: "Delta (1)", others: false, target: 120, value: 60 }] },
+    { name: "Anti Infective", target: 230, value: 130, regions: [{ name: "Upper Egypt 1", others: false, target: 230, value: 130 }] },
+  ], "130 of 230 is Anti Infective's Upper Egypt 1; Pedia's 170 without a target stays on Pedia");
+  for (const line of result.regionsByLine) {
+    assert.equal(line.regions.reduce((sum, region) => sum + region.value, 0), line.value, `${line.name}'s regions add up to the line`);
+  }
+}
+
 export function runCeoPublishedClosingSalesTests() {
   assert.equal(noUnitKeyOnTheType, true);
   testManagerLinkageByMonth();
+  testSides();
+  testRegionsStayInsideTheirLine();
 
   // Published: Jul–Oct on all three lines; November on CNS only (and it is the running month);
   // Head Office keyed too, as a hostile publication row would be.

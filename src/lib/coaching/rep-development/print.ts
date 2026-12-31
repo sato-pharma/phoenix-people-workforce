@@ -1,4 +1,4 @@
-// THE FIELD COACHING REPORT ON PAPER (owner, 13 Dec 2026, part D): Salma Labib's own three pages, in the
+// THE FIELD COACHING REPORT ON PAPER (owner, 13 Dec 2026, part D): OF-0006's own three pages, in the
 // house document identity SATO-DIS-2026-01 (src/lib/hiring-pack/house-identity.ts) — the mark, the
 // engine-turned band, lines and type, no filled area but the 6% zebra row.
 //

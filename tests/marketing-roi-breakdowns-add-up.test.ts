@@ -96,7 +96,7 @@ function shortSnapshot(): SalesMarketingDashboardSnapshot {
   return {
     customerImpact: [customerRow("Dr A", 36_000), customerRow("Dr B", 12_200)],
     distributorRoi: [comparisonRow("overseas", 37_000, 5), comparisonRow("Ibn sina", 11_200, 1)],
-    limits: { rawRowsReturned: 0, tableLimit: 100 },
+    limits: { tableLimit: 100 },
     regionRoi: [comparisonRow("Delta (1)", 36_000, 4), comparisonRow("Giza", 12_200, 2)],
     summary: { paidRequestCount: 7, totalMarketingCost: 51_800 },
   } as unknown as SalesMarketingDashboardSnapshot;

@@ -21,6 +21,7 @@ import {
   offerIsAnswered,
   offerUpdateNote,
   offerVersionLabel,
+  pendingJoiningStandsFor,
 } from "../src/lib/offers/revision-rules.ts";
 import type { OfferFields } from "../src/lib/offers/types.ts";
 
@@ -36,15 +37,15 @@ import type { OfferFields } from "../src/lib/offers/types.ts";
  */
 
 const FIELDS: OfferFields = {
-  candidateEmail: "samaa@example.com",
-  candidateName: "SAMAA SHALABY",
+  candidateEmail: "sanaa@example.com",
+  candidateName: "SANAA SHOKEIR",
   contractTerm: "One year, renewable",
   costOfLiving: 3500,
   dateOfIssue: "10 November 2026",
   reference: "SP-HR-MR-2026-090",
   reportsTo: "District Manager",
   roleSummary: "",
-  salutationName: "Dr SAMAA SHALABY",
+  salutationName: "Dr SANAA SHOKEIR",
   startDate: "1 December 2026",
   territory: "Delta 3",
   title: "Medical Representative",
@@ -54,8 +55,8 @@ const FIELDS: OfferFields = {
 
 export async function runOfferEmailMessageAndUpdateTests() {
   // ── 1. The message is plain text, tidied, capped ───────────────────────────────────────────────
-  assert.deepEqual(normalizeOfferEmailMessage("  \r\n Hello Samaa,\r\n\r\n\r\n\r\nWelcome aboard.  \r\n "), {
-    message: "Hello Samaa,\n\nWelcome aboard.",
+  assert.deepEqual(normalizeOfferEmailMessage("  \r\n Hello Sanaa,\r\n\r\n\r\n\r\nWelcome aboard.  \r\n "), {
+    message: "Hello Sanaa,\n\nWelcome aboard.",
     problem: null,
   });
   assert.deepEqual(normalizeOfferEmailMessage("   "), { message: null, problem: null }, "blank is no message");
@@ -65,17 +66,17 @@ export async function runOfferEmailMessageAndUpdateTests() {
 
   // ── 2. It prints at the TOP of the email body, escaped, and in the text part ──────────────────
   const blocks = defaultOfferBlocks();
-  const message = "Dear Samaa,\n\nWe are delighted. <script>alert(1)</script>\nSee you soon & welcome.";
+  const message = "Dear Sanaa,\n\nWe are delighted. <script>alert(1)</script>\nSee you soon & welcome.";
   const email = renderOfferEmail({ blocks, theme: {} }, FIELDS, { message });
   assert.ok(email.html.includes("We are delighted. &lt;script&gt;alert(1)&lt;/script&gt;<br>See you soon &amp; welcome."), "typed text prints as typed, never as markup");
   assert.ok(!email.html.includes("<script>"), "nothing HR types becomes a tag in a stranger's inbox");
   // Measured inside <body>: the document's own <title> also reads "Offer of Employment".
   const body = email.html.slice(email.html.indexOf("<body"));
-  const at = body.indexOf("Dear Samaa,");
+  const at = body.indexOf("Dear Sanaa,");
   const titleWords = String((blocks.find((block) => block.type === "title")?.props as { h1?: string } | undefined)?.h1 ?? "");
   assert.ok(at > -1 && titleWords && body.indexOf(titleWords) > at, "the message sits above the letter's first words");
-  assert.ok(email.text.includes("Dear Samaa,\n\nWe are delighted."), "the plain-text part carries the same words");
-  assert.ok(email.text.indexOf("Dear Samaa,") < email.text.indexOf(titleWords.toUpperCase()), "and in the same place");
+  assert.ok(email.text.includes("Dear Sanaa,\n\nWe are delighted."), "the plain-text part carries the same words");
+  assert.ok(email.text.indexOf("Dear Sanaa,") < email.text.indexOf(titleWords.toUpperCase()), "and in the same place");
   const plain = renderOfferEmail({ blocks, theme: {} }, FIELDS);
   assert.ok(!plain.html.includes("border-bottom:1px solid") || plain.html.length < email.html.length, "no message, no cover note");
 
@@ -145,6 +146,19 @@ export async function runOfferEmailMessageAndUpdateTests() {
   assert.equal(joiningFormState({ ...base, revision: 1, status: "pending_approval" }), "being_updated");
   assert.equal(joiningFormState({ ...base, revision: 0, status: "draft" }), "not_sent", "a never-sent draft is unchanged");
   assert.equal(joiningFormState({ ...base, revision: 1, status: "sent" }), "open", "once the update goes, the same link opens it");
+  // A joining form kept for its hiring documents BEFORE the update was sent answered the old letter:
+  // it no longer holds the link on the documents page, so the new terms are accepted by a new submit.
+  const keptAt = "2026-12-10T09:00:00.000Z";
+  assert.equal(pendingJoiningStandsFor(keptAt, "2026-12-01T08:00:00.000Z"), true, "kept after the letter went out: it stands");
+  assert.equal(pendingJoiningStandsFor(keptAt, "2026-12-12T08:00:00.000Z"), false, "an update was sent since: the kept form is for an older letter");
+  assert.equal(pendingJoiningStandsFor(keptAt, keptAt), true);
+  assert.equal(pendingJoiningStandsFor(null, "2026-12-12T08:00:00.000Z"), true, "an unreadable date never drops a kept form");
+  assert.equal(pendingJoiningStandsFor(keptAt, null), true);
+  assert.match(
+    stripComments(readFileSync("src/lib/offers/joining-form-service.ts", "utf8")),
+    /const pending = kept && pendingJoiningStandsFor\(kept\.submittedAt, offer\.sentAt\) \? kept : null;/,
+    "the candidate's link reads the kept form through that rule",
+  );
   const notice = JOINING_FORM_STATE_MESSAGE.being_updated;
   assert.ok(AR_MESSAGES[notice.title] && AR_MESSAGES[notice.body], "the notice has its Arabic line");
   assert.match(stripComments(readFileSync("src/lib/offers/joining-form-service.ts", "utf8")), /revision: offer\.revision \?\? 0/);

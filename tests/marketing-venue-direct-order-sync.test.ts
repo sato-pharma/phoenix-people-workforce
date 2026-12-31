@@ -145,7 +145,7 @@ export async function runMarketingVenueDirectOrderSyncTests() {
   );
   assert.match(
     directOrderService,
-    /const \[venueValidationPhotos, samePharmacyMarketingRequests\] = await Promise\.all\(\[\s+loadDirectOrderVenueValidationPhotos\(request\.pharmacyId\)/,
+    /venueValidationPhotos,\s[\s\S]*?\] = await Promise\.all\(\[[\s\S]*?\sloadDirectOrderVenueValidationPhotos\(request\.pharmacyId, marketingPharmacyIds\),/,
     "the approval detail must load every validation photo of the venue",
   );
   const detail = stripComments(readFileSync("src/components/approvals-hub/direct-order-request-detail.tsx", "utf8"));

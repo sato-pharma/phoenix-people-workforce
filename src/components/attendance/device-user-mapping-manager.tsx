@@ -26,7 +26,8 @@ import type {
 } from "@/lib/attendance/device-user-mapping";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
-import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { WrappingInput } from "@/components/ui/wrapping-input";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 
 // Called directly from the BROWSER, not proxied through the Next.js server - the server only
@@ -213,14 +214,13 @@ function MappingRow({
           ))}
         </SearchableSelect>
         {nonEmployee ? (
-          <input
-            className={cn(phxFieldClassName, "mt-2")}
+          <WrappingInput
+            className="mt-2"
             disabled={!canUpdate || saving}
             maxLength={80}
-            placeholder="Driver, guard, cleaner"
-            type="text"
-            value={nonEmployeeLabel}
             onChange={(event) => setNonEmployeeLabel(event.target.value)}
+            placeholder="Driver, guard, cleaner"
+            value={nonEmployeeLabel}
           />
         ) : null}
       </PortalStackingCell>
@@ -304,7 +304,7 @@ export function DeviceUserMappingManager({
       setData(payload);
       await loadAgentHealth();
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Device user mappings failed to load.");
+      setError(readFailureMessage(loadError, "Device user mappings failed to load."));
     } finally {
       setRefreshing(false);
     }
@@ -383,7 +383,7 @@ export function DeviceUserMappingManager({
             "Make sure you're viewing this page on the machine running the agent.",
         );
       } else {
-        setError(syncError instanceof Error ? syncError.message : "Attendance sync failed.");
+        setError(saveFailureMessage(syncError, "Attendance sync failed."));
       }
     } finally {
       setSyncing(false);
@@ -409,7 +409,7 @@ export function DeviceUserMappingManager({
       setAgentHealth(payload.health ?? null);
       setNotice(payload.alreadyRunning ? "Local attendance agent is already running." : "Local attendance agent start requested.");
     } catch (startError) {
-      setError(startError instanceof Error ? startError.message : "Attendance agent failed to start.");
+      setError(saveFailureMessage(startError, "Attendance agent failed to start."));
     } finally {
       setStartingAgent(false);
     }
@@ -443,7 +443,7 @@ export function DeviceUserMappingManager({
       });
       setNotice(`Template upload complete: ${payload.imported ?? 0} imported, ${payload.failed ?? 0} failed.`);
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "Attendance device mapping upload failed.");
+      setError(saveFailureMessage(uploadError, "Attendance device mapping upload failed."));
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -461,7 +461,7 @@ export function DeviceUserMappingManager({
             <AdminInsightChip tone="slate">{data?.summary.active ?? 0} active mappings</AdminInsightChip>
           </>
         )}
-        description="Map numeric fingerprint device users to Phoenix employee HR_IDs. Only active mappings are used during raw punch ingestion."
+        description="Map numeric fingerprint device users to Phoenix employee HR IDs. Only active mappings are used during raw punch ingestion."
         eyebrow="Attendance"
         icon={<Fingerprint className="h-3.5 w-3.5" />}
         title="Device User Mapping"
@@ -470,7 +470,7 @@ export function DeviceUserMappingManager({
             {canRunLocalAgentSpawn ? (
               <Button disabled={!canUpdate || startingAgent} variant="secondary" type="button" onClick={() => void startAgent()}>
                 <RefreshCw className={`h-4 w-4 ${startingAgent ? "animate-spin" : ""}`} />
-                {startingAgent ? "Starting Agent" : "Run Local Agent"}
+                {startingAgent ? "Starting agent" : "Run local agent"}
               </Button>
             ) : null}
             {agentHealth?.reachable ? (

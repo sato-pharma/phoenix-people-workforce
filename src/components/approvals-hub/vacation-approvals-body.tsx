@@ -14,6 +14,7 @@ export function VacationApprovalsBody({ data }: { data: VacationWorkspaceData })
   ];
   return (
     <ApprovalsWorkspace
+      approvalChart="vacation"
       sections={sections}
       history={data.history}
       pendingCount={data.pendingCount}

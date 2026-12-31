@@ -179,7 +179,6 @@ export type SalesMarketingDashboardSnapshot = {
   };
   generatedAt: string | null;
   limits: {
-    rawRowsReturned: number;
     tableLimit: number;
   };
   lineRoi: SalesMarketingRoiComparisonRow[];

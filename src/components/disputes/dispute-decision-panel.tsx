@@ -12,6 +12,8 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import type { DisputeCase } from "@/lib/dispute-center/types.ts";
+import { plural } from "@/lib/format/plural";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 // THE DECISION, and the reopen — the reviewer's half of a case.
 //
@@ -86,7 +88,7 @@ export function DisputeDecisionPanel({ dispute, onDone }: { dispute: DisputeCase
       setReducedValue("");
       await onDone();
     } catch (postError) {
-      setError(postError instanceof Error ? postError.message : "That did not save.");
+      setError(saveFailureMessage(postError, "That did not save."));
     } finally {
       setBusy(false);
     }
@@ -182,7 +184,7 @@ export function DisputeDecisionPanel({ dispute, onDone }: { dispute: DisputeCase
                   onChange={(event) => setReducedValue(event.target.value)}
                   placeholder={
                     dispute.deduction
-                      ? `Less than ${dispute.deduction.chargedValue}${unit === "days" ? " day(s)" : " EGP"} charged now`
+                      ? `Less than ${dispute.deduction.chargedValue}${unit === "days" ? ` ${plural(dispute.deduction.chargedValue, "day")}` : " EGP"} charged now`
                       : undefined
                   }
                   value={reducedValue}

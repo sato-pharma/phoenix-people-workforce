@@ -50,8 +50,8 @@ export async function runPageChangeFewerWavesTests(): Promise<void> {
     const day = functionBody(source("src/lib/phoenix-crm/server/visits.ts"), "export async function loadVisitDay(");
     assert.match(day, /const rowsRead = loadVisitRows\(seat\.seatId, isTest, date\);/, "the visit rows start without being awaited on the spot");
     for (const early of [
-      "loadDayActivityOn(seat.seatId, isTest, date)",
-      "loadDayActivityOn(ownSeat.seatId, isTest, date)",
+      "loadDayActivitiesOn(seat.seatId, isTest, date)",
+      "loadDayActivityOn(ownSeat, isTest, date, viewer.hrId)",
       "productManagerRolesFor(viewer.org, seat.seatId)",
       "loadDayStartOn(seat.seatId, isTest, date)",
     ]) {

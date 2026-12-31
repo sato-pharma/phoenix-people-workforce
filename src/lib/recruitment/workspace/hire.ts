@@ -27,7 +27,7 @@
 // database.
 
 import { canAccess, type AccessContext } from "@/lib/auth/permissions";
-import { getOpenWorkforceVacancies, type VacancyLookupRow } from "@/lib/employees/vacancy-closer";
+import { getOpenWorkforceVacanciesOrThrow, type VacancyLookupRow } from "@/lib/employees/vacancy-closer";
 import { buildSeatHireHref, formatVacancySeatLabel } from "@/lib/employees/vacancy-hire-link";
 import { getCandidate } from "@/lib/recruitment/candidates";
 import { candidateRoleFamily } from "@/lib/recruitment/candidate-role-family";
@@ -42,6 +42,8 @@ import { roleTabForFamily, type WorkspaceRoleTab } from "@/lib/recruitment/works
 /** Shown on the greyed button to anyone without the employees grant. */
 const HIRE_NEEDS_EMPLOYEE_MASTER = "Only Employee Master can complete a hire";
 const HIRE_ALREADY_HIRED = "This candidate is already hired.";
+/** A failed read of the open seats is said as that, never as a seat somebody took. */
+const HIRE_SEATS_UNREAD = "The open seats could not be checked just now. Try again in a few minutes.";
 
 /** Employee Master's own page — the admin shell's Add Employee lives here. */
 const EMPLOYEES_PATH = "/employees";
@@ -142,7 +144,14 @@ function seatLabel(row: VacancyLookupRow): string {
 
 /** Every open vacancy, joined to its chair on the org tree. */
 async function loadHireSeats(): Promise<{ seats: HireSeatCandidate[]; rows: Map<string, VacancyLookupRow> }> {
-  const vacancies = await getOpenWorkforceVacancies();
+  // The strict reader (REC-034): the cached one answers a timeout with an empty list, which read here as
+  // "no open seats" in the dialog and "that seat is no longer open" on the press.
+  let vacancies: VacancyLookupRow[];
+  try {
+    vacancies = await getOpenWorkforceVacanciesOrThrow();
+  } catch (error) {
+    throw new Error(HIRE_SEATS_UNREAD, { cause: error });
+  }
   const rows = new Map(vacancies.map((row) => [String(row.vacancyId), row]));
   const supabase = recruitmentDb();
 

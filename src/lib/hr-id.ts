@@ -1,5 +1,5 @@
 const hrIdAliases: Record<string, string> = {
-  // Legacy uploads sometimes used AAA for Dr Anwar; the live employee master uses AA.
+  // Legacy uploads sometimes used AAA for the CEO; the live employee master uses AA.
   aaa: "aa",
 };
 

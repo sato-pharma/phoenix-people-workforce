@@ -13,6 +13,7 @@ import {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 
 type StatusFilter = SupportRequestStatus | "all";
@@ -85,7 +86,7 @@ export function SupportRequestsWorkspace({
       }
     } catch (caught) {
       setItems(previous); // roll back
-      setError(caught instanceof Error ? caught.message : "Failed to update the ticket status.");
+      setError(saveFailureMessage(caught, "Failed to update the ticket status."));
     } finally {
       setSavingId(null);
     }
@@ -144,7 +145,7 @@ export function SupportRequestsWorkspace({
                     <Badge variant={STATUS_VARIANT[item.status]}>{item.status}</Badge>
                   </div>
                   <p className="mt-0.5 text-phx-sm text-slate-500">
-                    {item.employeeName} ({item.hrId}) · {item.category}
+                    {item.employeeName} · {item.category}
                     {item.subcategory ? ` / ${item.subcategory}` : ""} · {formatDate(item.createdAt)}
                   </p>
                 </div>

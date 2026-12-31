@@ -12,6 +12,7 @@
  * agrees. What it misses, he can still link by hand; what it wrongly offers, he has to notice.
  */
 
+import { distributorNumberingName } from "@/lib/sales/distributor-company";
 import { normalizeContactName } from "@/lib/crm/campaign-contact-match";
 import { metresBetween } from "@/lib/crm/location-confidence";
 import { placeNameKey } from "@/lib/geo/arabic-name-key";
@@ -277,7 +278,7 @@ export function judgePair(left: IdentityCandidate, right: IdentityCandidate): Pa
   // one name at a time, so its code is a reason to look and never the proof. See the constant above.
   const shared = left.kind === "pharmacy" ? sharedProvingDistributorPair(left, right) : null;
   if (shared) {
-    return { band: "fact", caution, reason: `Both carry customer code ${shared.code} at ${shared.distributorId}.` };
+    return { band: "fact", caution, reason: `Both carry customer code ${shared.code} at ${distributorNumberingName(shared.distributorId)}.` };
   }
 
   const nameKey = identityNameKey(left.name);
@@ -319,7 +320,7 @@ export function judgePair(left: IdentityCandidate, right: IdentityCandidate): Pa
  * match. Two of them do not: a shared iReports360 contact id and a shared distributor code are
  * `fact`, and they hold WHATEVER the two rows are called — which is exactly when a link is worth
  * most, because nothing else would ever find it. Measured on the real engine before this fix:
- * `judgePair` returned `fact` for two rows carrying contact 4321 under "احمد الهضيمي" and
+ * `judgePair` returned `fact` for two rows carrying contact 4321 under "احمد الحليمي" and
  * "Ahmed El Hodeimy Clinic", and `suggestIdentityPairs` over the same two rows returned **zero
  * pairs**. The rule and the sweep disagreed, silently, in the sweep's favour.
  *

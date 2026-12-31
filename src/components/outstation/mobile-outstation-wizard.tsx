@@ -97,6 +97,8 @@ import { photoFileTimeCaption, readPhotoFileTakenAt } from "@/lib/evidence/photo
 import { blankFrameRefusal } from "@/lib/outstation/blank-frame";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 
 type MedicalTripOption = {
@@ -1133,7 +1135,7 @@ export function MobileOutstationWizard({
         if (submittedCalculationKey === lastCalculationKeyRef.current) {
           lastCalculationKeyRef.current = "";
         }
-        setMessage(payload.message ?? payload.error ?? "Unable to calculate the request.");
+        setMessage(replyMessage(payload, "Unable to calculate the request."));
         return;
       }
       // A newer recalculation can start (and overwrite the ref) while this fetch is still in
@@ -1210,7 +1212,7 @@ export function MobileOutstationWizard({
           distanceFromResidenceKm: null,
           durationMinutes: null,
           eligibilityReason:
-            "Location was captured offline. Distance, fraud checks, and approval intelligence will run when the request syncs to the server.",
+            "Location was captured offline. Distance, fraud checks, and approval checks will run when the request syncs to the server.",
           eligibilityStatus: "needs_review",
           employeeArea: null,
           employeeHrId: "",
@@ -1254,7 +1256,7 @@ export function MobileOutstationWizard({
       });
       const payload = await response.json();
       if (!response.ok) {
-        setMessage(payload.message ?? payload.error ?? "Unable to capture your location.");
+        setMessage(replyMessage(payload, "Unable to capture your location."));
         return;
       }
 
@@ -1266,9 +1268,7 @@ export function MobileOutstationWizard({
       } else {
         const geoError = error as Error;
         setMessage(
-          geoError instanceof Error
-            ? geoError.message
-            : "Unable to capture your current location.",
+          saveFailureMessage(geoError, "Unable to capture your current location."),
         );
       }
     } finally {
@@ -1318,7 +1318,7 @@ export function MobileOutstationWizard({
         return;
       }
       setMessage(
-        typedError instanceof Error ? typedError.message : "Unable to open the camera.",
+        readFailureMessage(typedError, "Unable to open the camera."),
       );
     } finally {
       setIsCapturingCarEvidence(false);
@@ -1415,7 +1415,7 @@ export function MobileOutstationWizard({
         return;
       }
       setMessage(
-        typedError instanceof Error ? typedError.message : "Unable to capture the live car photo.",
+        saveFailureMessage(typedError, "Unable to capture the live car photo."),
       );
     } finally {
       setIsCapturingCarEvidence(false);
@@ -1509,7 +1509,7 @@ export function MobileOutstationWizard({
       confirmToHim("Arrival photo uploaded. It is marked as uploaded, not captured live.");
     } catch (error) {
       setMessage(
-        error instanceof Error ? error.message : "Unable to upload the arrival photo.",
+        saveFailureMessage(error, "Unable to upload the arrival photo."),
       );
     } finally {
       URL.revokeObjectURL(objectUrl);
@@ -1547,7 +1547,7 @@ export function MobileOutstationWizard({
     } catch (error) {
       if (sequence === ticketPickSequenceRef.current) {
         setPickedTicketFiles([]);
-        setMessage(error instanceof Error ? error.message : "Unable to read the attached ticket. Attach it again.");
+        setMessage(readFailureMessage(error, "Unable to read the attached ticket. Attach it again."));
       }
     } finally {
       if (sequence === ticketPickSequenceRef.current) setIsReadingTickets(false);
@@ -1611,7 +1611,7 @@ export function MobileOutstationWizard({
             : await Promise.all(ticketFiles.map(prepareTicketAttachment));
         } catch (error) {
           setMessage(
-            error instanceof Error ? error.message : "Unable to read the attached ticket. Attach it again.",
+            readFailureMessage(error, "Unable to read the attached ticket. Attach it again."),
           );
           return;
         }
@@ -1630,7 +1630,7 @@ export function MobileOutstationWizard({
       // src/lib/outstation/service.ts) — so posting 0 makes the server's own fresh total the one
       // that is ever paid, rather than this wizard's `calculation`, which the guard above narrows
       // but can never fully guarantee is current (a response can still land between the check and
-      // the fetch below). That gap is exactly how request 99 (Dina Fadel, 2026-08-25) was paid 200
+      // the fetch below). That gap is exactly how request 99 (B-12, 2026-08-25) was paid 200
       // EGP short of its own expected total.
       const response = await fetch(endpoint, {
         body: JSON.stringify({
@@ -1654,7 +1654,7 @@ export function MobileOutstationWizard({
         );
       }
       if (!response.ok) {
-        setMessage(payload.message ?? payload.error ?? "Unable to submit the request.");
+        setMessage(replyMessage(payload, "Unable to submit the request."));
         return;
       }
 
@@ -2595,7 +2595,7 @@ function NextSteps({ items }: { items: ReadonlyArray<AfterSubmitItem> }) {
                   ? "bg-orange-600 text-white"
                   : item.state === "if-needed"
                     ? "border border-dashed border-orange-400 bg-white text-orange-700"
-                    : "border border-slate-300 bg-white text-slate-400",
+                    : "border border-slate-300 bg-white text-slate-500",
             )}
           >
             {item.state === "done" ? <Check className="h-4 w-4" /> : index + 1}

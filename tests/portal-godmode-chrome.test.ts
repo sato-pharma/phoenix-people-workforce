@@ -21,6 +21,7 @@ import {
   waitingQueues,
   type PortalChromeSection,
 } from "../src/lib/employee-portal/portal-chrome.ts";
+import { PORTAL_MENU_COOKIE, portalMenuCookie, portalMenuOpenFrom } from "../src/lib/employee-portal/portal-menu-cookie.ts";
 import { shownDefaultBottomNavHrefs } from "../src/components/employee-portal/employee-portal-nav-registry.ts";
 import { resolveEmployeePortalNavVisibility } from "../src/lib/employee-portal/navigation.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -203,9 +204,16 @@ export function runPortalGodmodeChromeTests() {
   assert.equal(new Set(PORTAL_GO_SHORTCUTS.map((shortcut) => shortcut.key)).size, PORTAL_GO_SHORTCUTS.length, "every G letter is unique");
 
   // Identity.
-  assert.equal(initialsFor("Samaa Mosaad Said Khalil"), "SK");
+  assert.equal(initialsFor("Snagik Mai Said Khalifa"), "SK");
   assert.equal(initialsFor("dev.preview"), "D");
   assert.equal(initialsFor("   "), "?");
+  // The identity banner hands its photo box "First M. Last". The box took the first TWO words, so it read
+  // the middle initial while the top bar beside it read the last name (24 Dec 2026).
+  assert.equal(initialsFor("Sara M. Wells"), "SW", "the banner's short name gives the same letters as the full one");
+  assert.equal(initialsFor("Sara Mohamed Wells"), "SW");
+  const portrait = stripComments(readFileSync("src/components/phoenix-signature-card/EmployeePortrait.tsx", "utf8"));
+  assert.match(portrait, /import \{ initialsFor \} from "@\/lib\/employee-portal\/portal-chrome"/, "the photo box and the top bar share one initials rule");
+  assert.doesNotMatch(portrait, /function initialsFor/, "never a second copy of the rule in the photo box");
   // Cairo is UTC+3 in September: 22:06 UTC on the 28th is 01:06 on the 29th in Cairo.
   assert.equal(cairoHour(new Date("2026-09-28T22:06:00Z")), 1);
   assert.equal(cairoHour(new Date("2026-09-29T06:00:00Z")), 9);
@@ -269,7 +277,34 @@ export function runPortalGodmodeChromeTests() {
   //
   // Both are pinned: each is a one-line default a later edit could flip in passing, and neither
   // failure shows up in a test that only renders the markup.
-  assert.match(layout, /function getEmployeeSidebarCollapsedServerSnapshot\(\) \{\s*return true;/, "the rail is collapsed by default");
+  assert.equal(portalMenuOpenFrom(undefined), false, "the rail is collapsed by default");
+  assert.equal(portalMenuOpenFrom("anything else"), false, "and for a cookie nobody here wrote");
+  assert.match(layout, /menuOpen = false,/, "a page that says nothing draws it collapsed");
+
+  // THE MENU ARRIVES AS THIS BROWSER LEFT IT (owner, 25 Dec 2026: "fix the side menu"). Its state lives in the
+  // browser's storage, so the server drew every page folded and the menu opened a second later, narrowing the
+  // page and moving everything on it. The browser repeats it in a cookie, and the server draws it that way.
+  assert.match(
+    layout,
+    /useSyncExternalStore\(\s*subscribeToEmployeeSidebarCollapsed,\s*getEmployeeSidebarCollapsedSnapshot,\s*\(\) => !menuOpen,\s*\);/,
+    "the first drawing is the server's: the state the cookie gave, never a fixed one",
+  );
+  assert.match(layout, /useEffect\(\(\) => tellServerAboutEmployeeSidebar\(collapsed\), \[collapsed\]\);/, "every page and every fold tells the server, so an old choice reaches it on the first visit");
+  assert.match(layout, /document\.cookie = portalMenuCookie\(!collapsed, window\.location\.protocol === "https:"\);/, "in the one cookie, written the one way");
+  assert.match(layout, /<EmployeePortalSidebar activePathOverride=\{activePathOverride\} menuOpen=\{menuOpen\} visibility=\{visibility\} \/>/, "the frame hands the menu what the server read");
+  for (const [page, read] of [
+    ["../src/components/employee-portal/employee-portal-server-shell.tsx", "menuOpen={portalMenuOpenFrom(cookieStore.get(PORTAL_MENU_COOKIE)?.value)}"],
+    ["../app/payslips/page.tsx", "portalMenuOpenFrom((await cookies()).get(PORTAL_MENU_COOKIE)?.value)"],
+  ] as const) {
+    assert.ok(stripComments(readFileSync(new URL(page, import.meta.url), "utf8")).includes(read), `${page} draws the frame with the menu as it was left`);
+  }
+  for (const open of [true, false]) {
+    const [pair = "", ...attributes] = portalMenuCookie(open, true).split("; ");
+    assert.equal(pair.split("=")[0], PORTAL_MENU_COOKIE);
+    assert.equal(portalMenuOpenFrom(pair.split("=")[1]), open, "what the browser writes is what the server reads");
+    assert.deepEqual(attributes, ["path=/", "max-age=31536000", "samesite=lax", "secure"], "on every page, for a year, on this site only");
+  }
+  assert.ok(!portalMenuCookie(true, false).includes("secure"), "a local copy of the app, without https, keeps it too");
   assert.match(layout, /return stored === null \? true : stored === "true";/, "a device with no stored fold opens the rail collapsed");
   assert.match(menu, /const collapsedSections = collapsePreferenceSet \? storedCollapsedSections : defaultCollapsedSections;/, "the default fold set applies only until this device chooses");
   assert.match(
@@ -288,9 +323,20 @@ export function runPortalGodmodeChromeTests() {
     "the retired 2026-09-29 default (everything folded but My Workspace) must not come back",
   );
 
-  // The collapsed rail wears the transparent phoenix mark (the expanded panel keeps the bird-icon
-  // lockup, whose white tile is invisible on the white panel — only the navy rail needed transparency).
-  assert.match(sidebar, /src="\/brand\/phoenix-notification-icon\.png"/, "the collapsed rail wears the transparent phoenix mark");
+  // The collapsed rail wears his wings on a transparent ground, the opened panel the logo drawn for
+  // white (owner, 2026-12-25), and dark mode swaps that one for its gold twin by its exact src.
+  assert.match(sidebar, /src="\/brand\/phoenix-wings-mark\.webp"/, "the collapsed rail wears the owner's wings");
+  assert.doesNotMatch(sidebar, /phoenix-flame-clear/, "the flame face left the collapsed rail (owner, 2026-12-25)");
+  assert.match(
+    sidebar,
+    /src="\/brand\/phoenix-portal-logo\.webp"\s+unoptimized/,
+    "the opened panel wears the owner's logo for white, unoptimized, or the dark-mode swap cannot find it",
+  );
+  assert.match(
+    readFileSync("src/styles/portal-dark-design.css", "utf8"),
+    /html\.dark \.employee-portal-shell img\[src="\/brand\/phoenix-portal-logo\.webp"\] \{\s*content: url\("\/brand\/phoenix-portal-logo-dark\.webp"\);/,
+    "in dark mode the crimson letters sink into the ground, so the gold twin takes their place",
+  );
 
   const chrome = componentBody(layout, "EmployeePortalChrome");
   assert.match(

@@ -8,6 +8,7 @@ import { SortableTh, TableSearchInput } from "@/components/ui/sortable-table";
 import { useSortableTable, visibleMax } from "@/components/ui/use-sortable-table";
 import type { CeoDvManagerRow } from "@/lib/ceo/command-center";
 import { codeOrWords } from "@/lib/format/code-label";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 function pct(v: number | null) {
   if (v == null || !Number.isFinite(v)) return "—";
@@ -64,17 +65,17 @@ export function CeoDvTable({
     <div className="space-y-3 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <TableSearchInput
-          placeholder="Search manager, role, line…"
+          placeholder="Search manager, role, line"
           value={table.query}
           onChange={table.setQuery}
           onClear={table.clearQuery}
         />
         <div className="flex items-center gap-2">
-          <span className="text-phx-sm text-slate-400">{dateFrom} → {dateTo}</span>
+          <span className="text-phx-sm text-slate-500">{cairoDate(dateFrom)} to {cairoDate(dateTo)}</span>
           <ExportXlsxButton
-            title="Double-Visit Intelligence"
-            subtitle={`${dateFrom} to ${dateTo}`}
-            sheetName="DV Intelligence"
+            title="Double-Visit Analytics"
+            subtitle={`${cairoDate(dateFrom)} to ${cairoDate(dateTo)}`}
+            sheetName="DV Analytics"
             columns={[
               { key: "manager",       label: "Manager" },
               { key: "role",          label: "Role" },
@@ -100,12 +101,12 @@ export function CeoDvTable({
       <div className="hidden md:block">
         <table className="w-full table-fixed border-collapse text-xs">
           <colgroup>
-            <col className="w-[22%]" />
+            <col className="w-[21.5%]" />
             <col className="w-[14%]" />
             <col className="w-[16%]" />
             <col className="w-[22%]" />
             <col className="w-[12%]" />
-            <col className="w-[14%]" />
+            <col className="w-[14.5%]" />
           </colgroup>
           <thead>
             <tr className="bg-slate-900 text-left">
@@ -141,7 +142,7 @@ export function CeoDvTable({
                         <div className="h-1 w-full bg-slate-100">
                           <div className="h-full bg-amber-400" style={{ width: `${Math.max(2, overPct)}%` }} />
                         </div>
-                        <span className={`font-bold ${row.overFocusedMrCount > 0 ? "text-amber-700" : "text-slate-400"}`}>
+                        <span className={`font-bold ${row.overFocusedMrCount > 0 ? "text-amber-700" : "text-slate-500"}`}>
                           {row.overFocusedMrCount}
                         </span>
                       </div>

@@ -90,7 +90,7 @@ the identical 14 / 9 / 1 lanes.
 `phoenix-crm-decisions` · `orphaned-requests` ·
 `uncollected-leaver-deductions` · `calendar-review-requests` · `closing-publication-drift` ·
 `office-allocation-drift` · `organogram-seat-drift` · `hire-handoff-gaps` · `deduction-disputes` ·
-`stopped-approval-emails` · `vendor-github` · `vendor-whatsapp` · `vendor-telegram`
+`stopped-approval-emails` · `typed-pharmacy-codes` · `vendor-github` · `vendor-whatsapp` · `vendor-telegram`
 
 `vendor-github`, `vendor-whatsapp` and `vendor-telegram` joined on 2026-11-03, after GitHub suspended the account on
 2 Nov and Supabase showed outstanding invoices, and neither reached any board. **Three sources, not one**, so one failed
@@ -171,6 +171,21 @@ the tempting shape is a fast band plus a `<Suspense>` band that fills in later. 
 exact hole this module closes: a deferred band that fails renders *nothing*, and a missing source
 becomes invisible again — the under-report, dressed as a performance win. The page is
 `force-dynamic` and a reload is the refresh. There is no polling.
+
+### `typed-pharmacy-codes` — joined 2026-12-26
+
+A pharmacy code a rep typed in Marketing that no distributor's list holds, for which Phoenix found the pharmacy it was
+probably meant for ("Build the suggestion"). From 21 October to that night 30 of the 222 codes typed were such. Phoenix
+accepts and flags them (his ruling of 12 August), so nothing told him, and what those pharmacies sold counted in no
+campaign's ROI until each was looked for by hand.
+
+One row, however many codes, linked to Marketing Control, whose first panel shows each code beside the pharmacy, its
+address and why it fits. **Only a code with a pharmacy to confirm is counted**: one that fits none is named on that panel
+and is not a decision. The board never corrects anything; the press there does, in Marketing and in Direct Orders.
+
+It is declared `heavy`: 2,748 ms alone against production with 10 codes open, measured from the owner's laptop on 26
+December 2026. With no open code it is one read beside the shared brick map. The rule is `src/lib/marketing-requests/code-suggestion-rules.ts`,
+pinned by `tests/marketing-code-suggestions.test.ts`.
 
 ### `office-allocation-drift` — joined 2026-10-09
 

@@ -1,5 +1,6 @@
+import { AuthPoster } from "@/components/auth/auth-poster";
+import styles from "@/components/auth/auth-poster.module.css";
 import { PasswordSetupForm } from "@/components/auth/password-setup-form";
-import { systemIdentity } from "@/config/system-settings";
 import { getPasswordSetupPreview } from "@/lib/auth/password-setup";
 import {
   PASSWORD_SETUP_ERROR_PARAM,
@@ -34,34 +35,25 @@ export default async function PasswordSetupPage(
     // `saved` is believed only once the link is spent: a crafted ?saved=1 on a live link shows the form.
     if (saved) {
       return (
-        <main className="min-h-screen bg-[#020202] px-4 py-10 text-white">
-          <section className="mx-auto max-w-xl border border-white/10 bg-[linear-gradient(145deg,rgba(19,22,27,0.92),rgba(5,6,8,0.98))] p-8 shadow-[0_30px_70px_rgba(0,0,0,0.55)]">
-            <p className="text-sm font-black uppercase tracking-[0.24em] text-[#ff7900]">{systemIdentity.appName}</p>
-            <h1 className="mt-5 text-3xl font-black text-white">Password saved</h1>
-            <p className="mt-3 text-base leading-7 text-white/72">
-              Your password is ready. Sign in with your username and the password you just created.
-            </p>
-            <a
-              className="mt-8 inline-flex h-12 items-center justify-center bg-gradient-to-b from-[#ff8a00] to-[#ff4d00] px-5 text-sm font-black text-white"
-              href="/login"
-            >
-              Go to sign in
-            </a>
-          </section>
-        </main>
+        <AuthPoster title="Password saved" words={<p>Your password is ready. Sign in with your username and the password you just created.</p>}>
+          <a className={`${styles.go} ${styles.goLink}`} href="/login">
+            Go to sign in
+          </a>
+        </AuthPoster>
       );
     }
     const message = error instanceof Error ? error.message : "This password setup link is unavailable.";
 
     return (
-      <main className="min-h-screen bg-[#020202] px-4 py-10 text-white">
-        <section className="mx-auto max-w-xl border border-white/10 bg-[linear-gradient(145deg,rgba(19,22,27,0.92),rgba(5,6,8,0.98))] p-8 shadow-[0_30px_70px_rgba(0,0,0,0.55)]">
-          <p className="text-sm font-black uppercase tracking-[0.24em] text-[#ff7900]">{systemIdentity.appName}</p>
-          <h1 className="mt-5 text-3xl font-black text-white">Link unavailable</h1>
-          <p className="mt-3 text-base leading-7 text-white/72">{message}</p>
-          <p className="mt-4 text-sm text-white/55">Ask your admin to generate a new password setup link.</p>
-        </section>
-      </main>
+      <AuthPoster
+        title="Link unavailable"
+        words={
+          <>
+            <p>{message}</p>
+            <p>Ask your admin to generate a new password setup link.</p>
+          </>
+        }
+      />
     );
   }
 

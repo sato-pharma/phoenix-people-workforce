@@ -73,13 +73,15 @@ export async function loadSamePharmacyFlagForDirectOrder(params: {
   pharmacyName: string | null | undefined;
   requesterHrId: string | null | undefined;
   requesterName: string | null | undefined;
+  /** The venue's marketing pharmacies when the caller already asked for them — never searched twice. */
+  marketingPharmacyIds?: Promise<string[]>;
 }): Promise<SamePharmacyCrossUseFlag | null> {
   if (!params.pharmacyId || !params.requesterHrId) return null;
   const thisOrderExtraDeals = extraDealsOnOrder(params.lines);
   if (thisOrderExtraDeals.length === 0) return null;
   try {
     const supabase = getSupabaseAdmin();
-    const marketingPharmacyIds = await findMarketingPharmacyIds(String(params.pharmacyId));
+    const marketingPharmacyIds = await (params.marketingPharmacyIds ?? findMarketingPharmacyIds(String(params.pharmacyId)));
     if (marketingPharmacyIds.length === 0) return null;
 
     const { data: links, error: linksError } = await supabase

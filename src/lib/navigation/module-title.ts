@@ -89,13 +89,13 @@ function looksLikeIdentifier(rawSegment: string): boolean {
   if (isUuid(segment)) return true;
   if (/^[a-z]{1,3}-\d+$/i.test(segment)) return true;
   // A `kind:value` composite key. `repKeyOf` in crm/reps-plans.ts emits three of them — `crm:1468`,
-  // `hr:b-141` and `name:Bishoy Bahaa` — and the Call rate drill-down under Reps List (the Reps Plans
+  // `hr:b-141` and `name:B-141` — and the Call rate drill-down under Reps List (the Reps Plans
   // one until the 2026-09-21 merge) carries one as its whole path segment, in both shells. None of the shapes above matches, so the key was falling through
-  // to the humanizer and naming the tab `Crm%3A1468` on a page whose body reads "Bishoy Bahaa".
+  // to the humanizer and naming the tab `Crm%3A1468` on a page whose body reads "B-141".
   //
   // The COLON alone is the test, and the value half is deliberately unconstrained: no module in
   // either shell has a colon in its name, while `name:` carries whatever the CRM holds — a rule
-  // written against `crm`/`hr` would keep titling a tab "Name:bishoy Bahaa", which is the same
+  // written against `crm`/`hr` would keep titling a tab "Name:first last", which is the same
   // defect with a friendlier face.
   if (segment.includes(":")) return true;
   // A long unbroken token is a token, not a phrase — share links carry one.
@@ -191,7 +191,7 @@ function nameUnderNavRow(remainder: readonly string[], rowLabel: string): string
  * Which of several rows sharing one href this viewer actually sees, and what THEY call it.
  *
  * Two rows can legitimately name the same address under mutually exclusive role gates —
- * `/employee-portals/coaching` is "My Coaching Reports" to a Medical Rep and "Team Coaching
+ * `/employee-portals/coaching` is "Earlier Coaching Reports" to a Medical Rep and "Team Coaching
  * Reports" to their District Manager. Taking the first match would put the rep's wording on
  * the manager's tab, which is not merely untidy: the tab would contradict the rail beside it.
  *

@@ -17,7 +17,7 @@ import type { EmployeeDirectoryRow } from "../src/lib/employees/employee-directo
  * THE DUPLICATE-CLAIM HOLD: the same trip claimed twice in one payout run is held out of the
  * proposed figure, with a written reason, until a human decides.
  *
- * WHAT HAPPENED. Ahmed Mohamed Ahmed Mohamed Heikal was reimbursed 351.00 twice for one trip to
+ * WHAT HAPPENED. B-5 was reimbursed 351.00 twice for one trip to
  * As Satamuni on 23 May 2026. TRP-00261 and TRP-00262 are the same person, the same day, the same
  * destination and the same amount; both arrived `hr_approved` from one import, both were tagged to
  * payout month 6, and the step summed both. Nobody approved it twice — the uploaded sheet carried
@@ -88,40 +88,40 @@ function heldIds(trips: PayoutExpenseTrip[]): string[] {
 export function runDuplicateExpenseHoldTests() {
   // ── 1. THE HEADLINE: the live 351.00 pair is proposed ONCE ─────────────────────────────────
   // The exact production rows, with the real trip ids. Before this rule the step proposed 702.00.
-  const heikal = [
+  const helal = [
     trip({ tripId: "TRP-00261" }),
     trip({ tripId: "TRP-00262" }),
   ];
-  const [heikalRow] = buildExpenseStepRows(
-    [member("B-154", "Ahmed Mohamed Ahmed Mohamed Heikal")],
-    tripsFor("B-154", heikal),
+  const [helalRow] = buildExpenseStepRows(
+    [member("B-154", "Abdelnaser Merna Abdelnaser Merna Helal")],
+    tripsFor("B-154", helal),
     noDrafts,
   );
 
   assert.equal(
-    heikalRow.recommended.expenses,
+    helalRow.recommended.expenses,
     351,
     "HEADLINE: one trip claimed twice is proposed once — 351.00, never the 702.00 that summing both produces",
   );
   assert.equal(
-    heikalRow.context["On Hold — Duplicate"],
+    helalRow.context["On Hold — Duplicate"],
     351,
     "and the held copy's value is SHOWN, not discarded — this is what stops the hold reading as a refusal",
   );
   assert.equal(
-    heikalRow.context["Awaiting Decision"],
+    helalRow.context["Awaiting Decision"],
     0,
     "a held copy is not ALSO counted as awaiting a decision: the hold is the decision it waits for",
   );
-  assert.equal(heikalRow.context.Trips, 2, "the trip COUNT still covers both copies");
+  assert.equal(helalRow.context.Trips, 2, "the trip COUNT still covers both copies");
   assert.equal(
-    (heikalRow.details ?? []).length,
+    (helalRow.details ?? []).length,
     2,
     "both copies stay in the breakdown: HR cannot compare two trips it cannot see",
   );
 
-  const kept = (heikalRow.details ?? []).find((line) => line["Trip ID"] === "TRP-00261");
-  const held = (heikalRow.details ?? []).find((line) => line["Trip ID"] === "TRP-00262");
+  const kept = (helalRow.details ?? []).find((line) => line["Trip ID"] === "TRP-00261");
+  const held = (helalRow.details ?? []).find((line) => line["Trip ID"] === "TRP-00262");
   assert.equal(kept?.["On Hold"], "—", "the copy that IS proposed says so by carrying no hold");
   assert.match(
     String(held?.["On Hold"] ?? ""),
@@ -186,7 +186,7 @@ export function runDuplicateExpenseHoldTests() {
     ["b155", [trip({ tripId: "D-2" })]],
   ]);
   const shared = buildExpenseStepRows(
-    [member("B-154", "Ahmed Mohamed Ahmed Mohamed Heikal"), member("B-155", "Mahmoud Sayed Ali")],
+    [member("B-154", "Abdelnaser Merna Abdelnaser Merna Helal"), member("B-155", "Mahmoud Sayed Ali")],
     together,
     noDrafts,
   );
@@ -213,7 +213,7 @@ export function runDuplicateExpenseHoldTests() {
     "which is said out loud once there is more than one extra",
   );
   assert.doesNotMatch(
-    findDuplicateExpenseHolds(heikal).get("TRP-00262")?.reason ?? "",
+    findDuplicateExpenseHolds(helal).get("TRP-00262")?.reason ?? "",
     /copies in this run/,
     "but a plain pair does not pad its reason with a count of two",
   );
@@ -223,7 +223,7 @@ export function runDuplicateExpenseHoldTests() {
     trip({ tripId: "F-1", hrApproved: false }),
     trip({ tripId: "F-2", hrApproved: false }),
   ];
-  const [undecidedRow] = buildExpenseStepRows([member("B-154", "Ahmed Heikal")], tripsFor("B-154", undecided), noDrafts);
+  const [undecidedRow] = buildExpenseStepRows([member("B-154", "Abdelnaser Helal")], tripsFor("B-154", undecided), noDrafts);
   assert.equal(undecidedRow.recommended.expenses, 0, "nothing approved means nothing proposed");
   assert.equal(
     undecidedRow.context["Awaiting Decision"],

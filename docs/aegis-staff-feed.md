@@ -68,6 +68,11 @@ itself does not select those columns (data protection: the payload is kept minim
 **Setting the token in production is the owner's decision.** Until it is set, the feed answers 401 to
 everyone.
 
+## The second feed on this token
+
+`GET /api/integrations/aegis/training` answers who passed a training course, for the quality system's own training record. It
+goes through the same door (`answerAegisFeed`), with the same limits and refusals: `docs/training-courses.md`, "AEGIS".
+
 ## Where it lives
 
 - Route: `app/api/integrations/aegis/staff/route.ts`

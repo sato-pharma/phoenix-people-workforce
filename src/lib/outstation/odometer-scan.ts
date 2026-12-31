@@ -52,7 +52,7 @@ const TEXT_FORMAT = {
       additionalProperties: false,
       properties: {
         // A counting aid, never checked against the reading: rollers show leading zeros (057108 is 57,108 in six
-        // digits), so a shorter number is no misread. Asked for it, the reader stopped dropping Dina Hamdy's last
+        // digits), so a shorter number is no misread. Asked for it, the reader stopped dropping B-12's last
         // digit (48,144 for 481,442 on 5 reads of 8 before, 0 of 16 after).
         digit_count: { type: ["integer", "null"] as const },
         is_dashboard: { type: "boolean" as const },

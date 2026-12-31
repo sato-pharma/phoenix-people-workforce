@@ -34,6 +34,12 @@ export function isPeriodKey(value: unknown): value is PeriodKey {
   return typeof value === "string" && PERIOD_PATTERN.test(value);
 }
 
+/** The last day of a `YYYY-MM` month — the day a seat's holder is read on (seat-tenure-credit.ts). */
+export function lastDayOfPeriod(period: string): string {
+  const [year, month] = period.split("-").map(Number);
+  return `${period}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`;
+}
+
 /** `{ year, month }` in Africa/Cairo. The only impure function in this file. */
 export function cairoToday(): { year: number; month: number; day: number } {
   const parts = currentCairoDateParts();

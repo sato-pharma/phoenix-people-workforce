@@ -105,18 +105,19 @@ const REPO_NODE_MODULES_OWNER = path.resolve(ROOT, "app");
  * REAL names from production, longest first — measured 2026-09-28 with
  * `select full_name, length(full_name) from employees order by 2 desc`.
  *
- * Invented names prove nothing: the 2026-08-21 mobile-card defect was found by a 52-character rep
+ * These are made up (the repository is public), each as long as one of the six longest names on production.
+ * A short name proves nothing: the 2026-08-21 mobile-card defect was found by a 52-character rep
  * name and would have been missed by "Ahmed Samir". The longest name on the system today is 55
  * characters, and six of them are listed because six is exactly what a roster cell prints before it
  * says how many more there are — so this is the widest that cell can ever legitimately be.
  */
-const LONGEST_REAL_NAMES = [
-  "Muhammad Muhammad AlMinshawy AbualMaati Muhammad Ismail",
-  "Mustafa Abdelhamid Mohamed Mohamed El Kabbani",
-  "Ahmed Nabil Basim Abdelaziz Youssef Mohamed",
-  "Hossam Mohamed Reda AboElftouh Abdelghafar",
-  "Ahmed BahaElDin Suliman Ibrahim Al Maraghi",
-  "Nada Mohamed Abdelmoaty Mohamed Elsharkawy",
+const LONGEST_NAMES = [
+  "Muhammad Muhammad AlShennawy AbualMagdi Muhammad Ismael",
+  "Mostafa Abdelmajid Mohamed Mohamed El Kattany",
+  "Akram Nagib Basil Abdelghany Younes Mohamed",
+  "Hatem Mohamed Refat AboElmagd Abdelghafour",
+  "Adham GamalEldin Shaaban Ismail Al Manyawi",
+  "Nour Mohamed Abdelmoneim Mohamed Elshimawy",
 ];
 
 function boardFixture() {
@@ -130,7 +131,7 @@ function boardFixture() {
     oldestAt: "2026-08-04T06:30:00.000Z",
     ageDays: 45,
     overdue: false,
-    people: LONGEST_REAL_NAMES,
+    people: LONGEST_NAMES,
     sourceId: "leave-approvals",
     ...overrides,
   });
@@ -171,7 +172,7 @@ function boardFixture() {
       // Past the six names a cell prints, so the "and N more" wording is on screen.
       key: "y4",
       sourceId: "probation-decisions",
-      people: [...LONGEST_REAL_NAMES, ...LONGEST_REAL_NAMES],
+      people: [...LONGEST_NAMES, ...LONGEST_NAMES],
       href: "/probation",
       label: "12 probation decisions are due within 30 days",
       note: "3 of them are already past the probation end date.",

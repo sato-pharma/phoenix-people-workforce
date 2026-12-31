@@ -33,6 +33,8 @@ import { MY_MAP_LAYER_COLOUR, MY_MAP_LAYERS, myMapPerListText, type MyMapSnapsho
 
 const WIDTH = 320;
 const HEIGHT = 200;
+/** The drawn picture's own ground, and the halo that lifts a name off the pins. */
+const GROUND = "#f8fafc";
 
 export type MyMapCardFrame = "manager" | "rep";
 
@@ -85,6 +87,21 @@ function OpenLink() {
   );
 }
 
+/**
+ * The credit the free map tiles are given on, in words under the legend (owner, 25 Dec 2026: "صلح النقطه اللي في
+ * النهايه" — the round "i" button that carried it sat on the picture's corner).
+ */
+function MapCredit() {
+  return (
+    <p className="mt-2 text-phx-xs text-slate-500">
+      Map:{" "}
+      <a className="hover:underline" href="https://openfreemap.org" rel="noreferrer" target="_blank">OpenFreeMap</a>{" "}
+      <a className="hover:underline" href="https://www.openmaptiles.org/" rel="noreferrer" target="_blank">© OpenMapTiles</a>, data from{" "}
+      <a className="hover:underline" href="https://www.openstreetmap.org/copyright" rel="noreferrer" target="_blank">OpenStreetMap</a>
+    </p>
+  );
+}
+
 /** PM first, so the fewer AM and pharmacy pins are drawn on top of it and never buried. */
 const DRAW_ORDER: Record<MyMapSnapshot["points"][number]["layer"], number> = { PM: 0, AM: 1, Pharmacy: 2 };
 /** About how wide one letter of a 9px bold label is, and how tall the label is, to keep two from overlapping. */
@@ -117,8 +134,9 @@ function Picture({ snapshot }: { snapshot: MyMapSnapshot }) {
   const place = snapshotFrame(snapshot.points, WIDTH, HEIGHT, 14);
   const points = [...snapshot.points].sort((left, right) => DRAW_ORDER[left.layer] - DRAW_ORDER[right.layer]);
   return (
-    <svg aria-label="Where the validated customers are" className="block h-auto w-full border border-slate-200" role="img" viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
-      <rect fill="#f8fafc" height={HEIGHT} width={WIDTH} x={0} y={0} />
+    // The box grows past the drawing's own shape (the figures beside it are taller), so the ground is the box's: painted
+    // as a WIDTH by HEIGHT square inside it, it was a pale band across a white box until the streets were in.
+    <svg aria-label="Where the validated customers are" className="phx-light-island block h-auto w-full grow border border-slate-200" role="img" style={{ backgroundColor: GROUND }} viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
       {points.map((point, index) => {
         const spot = place(point);
         return <rect fill={MY_MAP_LAYER_COLOUR[point.layer]} height={5} key={index} stroke="#ffffff" strokeWidth={0.75} width={5} x={spot.x - 2.5} y={spot.y - 2.5} />;
@@ -131,7 +149,7 @@ function Picture({ snapshot }: { snapshot: MyMapSnapshot }) {
           fontWeight={700}
           key={label.name}
           paintOrder="stroke"
-          stroke="#f8fafc"
+          stroke={GROUND}
           strokeWidth={3}
           textAnchor="middle"
           x={label.x}
@@ -183,21 +201,23 @@ export function MyMapSnapshotView({
     <Shell frame={frame}>
       <div className="@container">
         <div className="grid min-w-0 gap-px bg-slate-200 @xl:grid-cols-2">
-          <div className="min-w-0 bg-white p-3">
+          {/* The map grows to the height of the figures beside it, which are the taller half on a tablet. */}
+          <div className="flex min-w-0 flex-col bg-white p-3">
             <MyMapCardMap points={snapshot.points}>
               <Picture snapshot={snapshot} />
             </MyMapCardMap>
             <ul aria-label="What the colours mean" className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
               {(["AM", "PM", "Pharmacy"] as const).map((layer) => (
                 <li className="flex items-center gap-1.5 text-phx-xs font-semibold text-slate-600" key={layer}>
-                  <span aria-hidden className="inline-block h-2.5 w-2.5" style={{ backgroundColor: MY_MAP_LAYER_COLOUR[layer] }} />
+                  <span aria-hidden className="phx-light-island inline-block h-2.5 w-2.5" style={{ backgroundColor: MY_MAP_LAYER_COLOUR[layer] }} />
                   {layer === "Pharmacy" ? "Pharmacies" : layer}
                 </li>
               ))}
             </ul>
+            <MapCredit />
           </div>
           <div className="grid min-w-0 content-start gap-px bg-slate-200">
-            <div className="grid grid-cols-3 gap-px bg-slate-200">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)] gap-px bg-slate-200">
               <Stat label="AM" sub={plural(counts.places.AM, "pin", "pins")} value={countText(counts.customers.AM)} />
               <Stat label="PM" sub={plural(counts.places.PM, "pin", "pins")} value={countText(counts.customers.PM)} />
               <Stat label="Pharmacies" sub={plural(counts.places.Pharmacy, "pin", "pins")} value={countText(counts.customers.Pharmacy)} />

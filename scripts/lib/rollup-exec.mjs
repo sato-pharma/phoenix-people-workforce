@@ -49,14 +49,21 @@ export function gh(argv, { allowFail = false } = {}) {
   }
 }
 
+/** What git itself said about a failure, on one line. A merge names its conflicts on stdout, not stderr. */
+function gitReason(err) {
+  const said = [err?.stderr, err?.stdout, err?.message].map((text) => String(text ?? '').trim()).find((text) => text !== '');
+  return (said ?? 'git gave no reason').split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join(' · ');
+}
+
 /**
- * Run `git`, trimmed unless `raw`. A failure throws, unless `allowFail` asks for `null`.
+ * Run `git`, trimmed unless `raw`. A failure throws, unless `allowFail` asks for `null`; `onFail` is then
+ * told what git said, so a caller can report the real reason and not the one it expected.
  *
  * @param {string[]} argv
- * @param {{ cwd?: string, allowFail?: boolean, env?: Record<string, string>, input?: string, raw?: boolean }} [options]
+ * @param {{ cwd?: string, allowFail?: boolean, env?: Record<string, string>, input?: string, raw?: boolean, onFail?: (reason: string) => void }} [options]
  * @returns {string | null}
  */
-export function git(argv, { cwd = process.cwd(), allowFail = false, env, input, raw = false } = {}) {
+export function git(argv, { cwd = process.cwd(), allowFail = false, env, input, raw = false, onFail } = {}) {
   try {
     const out = capture('git', argv, {
       cwd,
@@ -68,7 +75,10 @@ export function git(argv, { cwd = process.cwd(), allowFail = false, env, input, 
     // A patch must keep its trailing newline or `git apply` refuses it, so `raw` skips the trim.
     return raw ? out : out.trim();
   } catch (err) {
-    if (allowFail) return null;
+    if (allowFail) {
+      if (onFail) onFail(gitReason(err));
+      return null;
+    }
     throw err;
   }
 }

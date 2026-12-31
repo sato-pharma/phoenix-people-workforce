@@ -208,7 +208,7 @@ const pillToneClass: Record<PillTone, string> = {
   warn: recruitmentPillToneClassName.amber,
 };
 
-/** A square status chip, with the kit's contact shadow. Foreground, background and border agree. */
+/** A square status chip, with the kit's contact shadow. Foreground, background and border agree. A label longer than its column wraps inside the chip: it never widens the column. */
 export function Pill({
   children,
   className,
@@ -223,7 +223,7 @@ export function Pill({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 border px-1.5 py-0.5 text-[10px] font-bold uppercase leading-[1.4] tracking-[0.08em]",
+        "inline-flex max-w-full shrink-0 items-center gap-1 border px-1.5 py-0.5 text-[10px] font-bold uppercase leading-[1.4] tracking-[0.08em] [&>svg]:shrink-0",
         pillToneClass[tone],
         adminChipDepthClassName,
         className,

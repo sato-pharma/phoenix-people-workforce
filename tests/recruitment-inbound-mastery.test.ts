@@ -9,6 +9,7 @@ import {
   normalizeCvDownloadUrl,
 } from "../src/lib/recruitment/inbound/cv-link.ts";
 import { shouldAlertIntakeSpike, summarizeInboundIntake } from "../src/lib/recruitment/inbound/intake-analytics.ts";
+import { intakeChannelName, intakeSourceName } from "../src/lib/recruitment/inbound/intake-channel-names.ts";
 
 export async function runRecruitmentInboundMasteryTests() {
   // --- summarizeInboundIntake ------------------------------------------------------------------
@@ -37,6 +38,27 @@ export async function runRecruitmentInboundMasteryTests() {
   assert.equal(email?.ignoredNoAttachment, 1);
   assert.equal(a.byOutcome[0].count >= a.byOutcome[a.byOutcome.length - 1].count, true, "outcomes are sorted by count desc");
   assert.equal(summarizeInboundIntake([], 0, 30).successRatePct, null, "no CV-bearing messages -> null rate, not a divide-by-zero");
+
+  // --- every channel is counted and shown by its own name (owner, 23 Dec 2026: "Name the website") ---
+  const at = "2026-12-22T15:18:13Z";
+  const byName = summarizeInboundIntake(
+    ["website", "website", "email", "whatsapp", "facebook", "fax", null].map((channel) => ({
+      channel,
+      created_at: at,
+      outcome: "candidate_created",
+    })),
+    0,
+    30,
+  ).byChannel;
+  assert.deepEqual(
+    Object.fromEntries(byName.map((c) => [intakeChannelName(c.channel), c.candidates])),
+    { "Careers website": 2, Email: 1, Facebook: 1, Other: 2, WhatsApp: 1 },
+    "the careers website is its own channel; Other holds only a value the intake service never writes",
+  );
+  assert.equal(intakeSourceName("website", null), "Careers website", "a held back website file never says Email");
+  assert.equal(intakeSourceName("email", "Careers"), "Careers inbox", "an email still names its own mailbox");
+  assert.equal(intakeSourceName("email", null), "Email");
+  assert.equal(intakeSourceName("whatsapp", "Careers"), "WhatsApp");
 
   // --- shouldAlertIntakeSpike ------------------------------------------------------------------
   assert.equal(shouldAlertIntakeSpike({ deadLettered: 0, errors: 7, threshold: 8 }), false);

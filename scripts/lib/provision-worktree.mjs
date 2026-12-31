@@ -52,14 +52,15 @@ import { linkNodeModules } from "./link-node-modules.mjs";
  * @param {string} primaryRoot  absolute path to the primary clone (the link/junction source)
  * @param {string[]} candidates env filenames found gitignored in the primary root
  * @param {{ force?: boolean, dryRun?: boolean }} [options]
- * @returns {{ dir: string, present: boolean, linked: string[], skipped: string[], removed: string[], modulesStatus: string }}
+ * @returns {{ dir: string, present: boolean, linked: string[], skipped: string[], removed: string[], setAside: string[], modulesStatus: string }}
  *   `present` is false when the registered worktree's folder is gone (a husk) — nothing done.
  *   `linked` names each env file linked (or, where a link cannot be made, copied); `skipped` each
  *   one already linked or kept because it differs; `removed` each stale duplicate deleted.
  *   In dryRun, `linked`/`removed` list what WOULD change and modulesStatus is the would-* form.
  */
 export function provisionDir(dir, primaryRoot, candidates, { force = false, dryRun = false } = {}) {
-  const result = { dir, present: true, linked: [], skipped: [], removed: [], modulesStatus: "skipped" };
+  // `setAside` names each dated copy kept of a file a link replaced while its bytes differed.
+  const result = { dir, present: true, linked: [], skipped: [], removed: [], setAside: [], modulesStatus: "skipped" };
 
   // A registered worktree whose folder is gone (a husk), or a path that is not a
   // directory — nothing to provision. Copying into it would throw.
@@ -75,7 +76,11 @@ export function provisionDir(dir, primaryRoot, candidates, { force = false, dryR
   }
 
   for (const name of candidates) {
-    const status = provisionEnvFile(path.join(primaryRoot, name), path.join(dir, name), { force, dryRun });
+    const status = provisionEnvFile(path.join(primaryRoot, name), path.join(dir, name), {
+      force,
+      dryRun,
+      onSetAside: (aside) => result.setAside.push(path.basename(aside)),
+    });
     if (status === "absent") continue; // the primary no longer has it
     if (envFileChanged(status)) result.linked.push(name);
     else result.skipped.push(name);
@@ -98,7 +103,7 @@ export function provisionDir(dir, primaryRoot, candidates, { force = false, dryR
  * @param {string[]} worktreeDirs absolute worktree paths (e.g. from `git worktree list`)
  * @param {string[]} candidates  env filenames found gitignored in the primary root
  * @param {{ force?: boolean, dryRun?: boolean, skip?: string[] }} [options]
- * @returns {ReturnType<typeof provisionDir>[]}
+ * @returns {(ReturnType<typeof provisionDir> & { error?: string })[]} `error` when that folder could not be provisioned
  */
 export function sweepWorktrees(
   primaryRoot,
@@ -110,7 +115,15 @@ export function sweepWorktrees(
   const results = [];
   for (const dir of worktreeDirs) {
     if (skipSet.has(path.resolve(dir))) continue;
-    results.push(provisionDir(dir, primaryRoot, candidates, { force, dryRun }));
+    try {
+      results.push(provisionDir(dir, primaryRoot, candidates, { force, dryRun }));
+    } catch (e) {
+      // One locked or unwritable folder must not leave every later one unprovisioned.
+      results.push({
+        dir, present: true, linked: [], skipped: [], removed: [], setAside: [], modulesStatus: "skipped",
+        error: String(e?.message ?? e),
+      });
+    }
   }
   return results;
 }

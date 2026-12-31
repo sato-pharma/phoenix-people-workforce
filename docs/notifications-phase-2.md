@@ -19,6 +19,7 @@ out. They are on it now:
 | The offer letter resent | `src/lib/offers/send.ts` | writes the audit row (a resend changes nothing on the offer) |
 | The offer expiry notice | `src/lib/offers/send.ts` | withdraws the offer, still only if it is out with the candidate |
 | The Interview Calendar invitation | `src/lib/recruitment/interview-invitations.ts` | adds the "sent" line to the invitation log |
+| Interview feedback to a rejected candidate | `src/lib/recruitment/interview-feedback-send.ts` | adds the "sent" line, still only if they are rejected |
 | The marketing "Approved requests" email (Phoenix route) | `src/lib/marketing-requests/ceo-approvals-email-service.ts` | nothing — the email is the whole act |
 | The careers form's confirmation | `src/lib/recruitment/inbound/website-apply-confirmation-email.ts` | nothing |
 
@@ -62,6 +63,11 @@ press, so two presses are never the same message and the dedupe key alone cannot
 email names the email it is (`supersedeKey`, e.g. the offer and its revision); a new press closes any
 older row for it that is still waiting (`pending` or `failed`, never `processing`) as superseded, so the
 first attempt is never retried behind the second.
+
+**The Production Planner's two morning alerts** (24 Dec 2026) use the same path, with nobody pressing: the
+06:11 sweep writes the row and sends. `followUp.kind` is `production_alarm`. Before a retry the alert must
+still be switched on and still be today's; after a late send its rows and its last-sent date are marked
+(`src/lib/production-planning/alarm-email-retry.ts`). The next morning's alert closes one still waiting.
 
 Proof: `tests/durable-button-emails.test.ts` runs the real outbox code against an in-memory stand-in for
 the database. A forced provider failure at the press leaves a `failed` row with one attempt spent and

@@ -27,6 +27,12 @@ export const SAME_SCREEN_GAP_MS = 2 * 60 * 1000;
 /** And one tab sends at most this many pictures in any rolling hour. */
 export const MAX_SCREENS_PER_TAB_PER_HOUR = 12;
 const HOUR_MS = 60 * 60 * 1000;
+/**
+ * A refusal kept on record names its row in this header (a blocked fake location; owner, 26 Dec 2026: "screenshot to be
+ * taken and saved in the admin account of his screen"). Its picture is outside the two limits above,
+ * because a second try inside two minutes is exactly the one that matters, and it is filed with that row.
+ */
+export const REFUSAL_ID_HEADER = "x-phoenix-refusal";
 /** How long after the refusal arrives the picture is taken, so the page has drawn it. */
 export const CAPTURE_DELAY_MS = 900;
 /** The words read off a refused response, as the browser keeps them. The server keeps up to 1,000. */
@@ -357,7 +363,7 @@ export function sameOriginApiPath(url: string, origin: string): string | null {
  * Until 23 Oct 2026 an off-screen element was dropped whole. Its space went with it, so everything
  * after it moved up by its height, and THEN the picture moved the page up by the scroll position: a
  * person scrolled down a long list was photographed with the page shifted up twice, out of the
- * picture. Khaled Mohamed Ali Bedair's refusal on Phoenix CRM at 18:51 Cairo, the first real one, was
+ * picture. A-2's refusal on Phoenix CRM at 18:51 Cairo, the first real one, was
  * a white card with nothing on it but the sidebar and the top bar around it (System Audit,
  * 84aae968-c5ea-4a1a-afbd-b7abf25938d7).
  *
@@ -407,3 +413,39 @@ export function createPictureFilter<N extends { parentElement: E | null }, E ext
     return !empty;
   };
 }
+
+/**
+ * WHICH STYLES THE PICTURE COPIES. html-to-image writes the page's whole list of style values onto every
+ * node it copies, and builds the picture out of that text, on the main thread. On 26 Dec 2026 a browser
+ * listed 934 of them: 454 are the app's own `--names`, which the browser has already turned into real
+ * colours and sizes in the other 480, and 110 more either say a physical value again (`inline-size` beside
+ * `width`) or describe movement, scrolling and touch, which a still picture has none of.
+ *
+ * Measured on the reps' visit page at 412x892 on a laptop, 781 nodes, one run after the other: 10.4 seconds
+ * and 21 MB of text with all of them, 3.3 seconds and 6.4 MB without these, and not one of the picture's
+ * 826,884 pixels different. A phone is slower than a laptop, so the draw ran past its limit and the picture
+ * was dropped: of 750 visits refused for their distance in 30 days, 77 left one, and none of the four fake
+ * locations refused that morning did.
+ *
+ * Only what cannot change a still picture is named here, so a style a browser adds later is copied.
+ */
+const NOT_IN_A_STILL_PICTURE: readonly RegExp[] = [
+  /^--/,
+  // Said again by the physical property beside it: width, margin-left, border-top-width, top, …
+  /(^|-)(block|inline)-size$/,
+  /-(block|inline)(-(start|end|color|style|width))*$/,
+  /^border-(start|end)-(start|end)-radius$/,
+  // Movement, scrolling, touch and printing.
+  /^(animation|transition|scroll|overscroll|view-timeline|timeline)-/,
+  /^(cursor|pointer-events|touch-action|user-select|page|orphans|widows|speak|interactivity)$/,
+  /^-webkit-(user-|tap-)/,
+  /^break-/,
+];
+
+/** Does this style belong in the picture? */
+export function isPictureStyle(name: string): boolean {
+  return !NOT_IN_A_STILL_PICTURE.some((skip) => skip.test(name));
+}
+
+/** What a decoration laid over every page carries (the falling snow), so that the picture leaves it out. */
+export const NOT_IN_PICTURES_ATTRIBUTE = "data-not-in-pictures";

@@ -14,14 +14,14 @@ function employee(overrides: Partial<EmployeeDirectoryRow> & { hrId: string }): 
  * THE SHAPE THIS EXISTS FOR (production slot 1391, resolved with the owner 2026-08-28). One CRM
  * account, two holders in sequence:
  *
- *   Tayseer Khaled  hired 2025-10-11, last working day 2026-06-02  -> 1,136 calls  2026-01-01..06-01
- *   Soad Atef       hired 2026-06-20                               ->    28 calls  2026-07-20..08-27
+ *   B-85  hired 2025-10-11, last working day 2026-06-02  -> 1,136 calls  2026-01-01..06-01
+ *   AI-0003       hired 2026-06-20                               ->    28 calls  2026-07-20..08-27
  *
- * Every one of those 1,164 rows carries the SAME label, "Soad.Atef ( Cairo East 1 / A )", because
+ * Every one of those 1,164 rows carries the SAME label, "AI-0003 ( Cairo East 1 / A )", because
  * iReports360 rewrites the whole history with the current holder's name when an account changes
  * hands. A mapping carries no time dimension, so mapping that slot to either person unconditionally
- * miscredits the other's work — to Soad it hands 1,136 calls she could not have made, and to
- * Tayseer it hands 28 dated after she had already left.
+ * miscredits the other's work — to AI-0003 it hands 1,136 calls she could not have made, and to
+ * B-85 it hands 28 dated after she had already left.
  *
  * Scoping the override to the mapped person's employment resolves BOTH halves from a single
  * mapping. The dates inside their tenure are theirs; the dates outside stand aside and let the
@@ -53,11 +53,11 @@ function employee(overrides: Partial<EmployeeDirectoryRow> & { hrId: string }): 
  * Measured across every mapped override in production on 2026-08-28, agent and double side: this
  * change moves 9 rows across 7 retired slots, every one a public-holiday or meeting marker on a
  * name-stripped account, and 0 real doctor visits. The two large groups are untouched because an
- * automatic tier already answers them — slot 1391's 28 rows resolve to Soad Atef by her own label,
- * and slot 1399's 24 (19 of them real calls) to Mohamed Yasser by his.
+ * automatic tier already answers them — slot 1391's 28 rows resolve to AI-0003 by her own label,
+ * and slot 1399's 24 (19 of them real calls) to AI-0006 by his.
  */
 export function runCrmOverrideEmploymentScopeTests() {
-  const LABEL = "Soad.Atef ( Cairo East 1 / A )";
+  const LABEL = "Salaheldeen.Abdelfattah ( Cairo East 1 / A )";
 
   // The real roster: the leaver carries no CRM identity of her own (hers was handed over), the
   // joiner is findable only by the label the vendor stamped across the whole account.
@@ -194,11 +194,11 @@ export function runCrmOverrideEmploymentScopeTests() {
   // isAttributableOn allows it. An override onto such a person must therefore still apply there —
   // the scoping delegates to that same rule rather than inventing a stricter one.
   const trailing = buildCrmIdentityMaps(
-    [employee({ hrId: "B-162", crmUsername: "Veronica.Ashraf ( Alex Center / A )", lastWorkingDate: "2026-05-31" })],
+    [employee({ hrId: "B-162", crmUsername: "Veronica.Abdelaziz ( Alex Center / A )", lastWorkingDate: "2026-05-31" })],
     [{ crmId: 1500, mappedHrId: "B-162", status: "mapped" }],
   );
   assert.equal(
-    resolveEmployeeHrId(1500, "Veronica.Ashraf ( Alex Center / A )", trailing, "2026-06-05"),
+    resolveEmployeeHrId(1500, "Veronica.Abdelaziz ( Alex Center / A )", trailing, "2026-06-05"),
     "B-162",
     "trailing work under the person's OWN label stays theirs, mapped or not",
   );

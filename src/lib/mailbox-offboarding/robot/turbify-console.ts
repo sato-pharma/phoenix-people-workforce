@@ -7,22 +7,16 @@
  * app whose form is a plain `input[type=email]` + `input[type=password]` with a submit button
  * reading "Log in to My Account", and there is NO CAPTCHA on it. Those are real.
  *
- * The MAILBOX selectors are PARTLY real. The per-mailbox action LABELS were read from the live
- * Email Control Panel on 2026-09-24 — Reset password, More actions, Delete user — but the INSIDES
- * of the reset dialog and the delete-confirmation dialog were not, because reading them means
- * clicking a live admin over 288 real mailboxes. So `MAILBOX_SELECTORS` below is still a CALIBRATION
- * SURFACE, not a working set, and the driver REFUSES to run until every value is real and
- * `TURBIFY_SELECTORS_CALIBRATED` is flipped. It fails closed, loudly, with the reason.
+ * The RESET selectors were read from the live Email Control Panel on 2026-09-25 and proven by the first
+ * live run on 2026-12-24. The driver REFUSES to run while any of them is a placeholder
+ * (`TURBIFY_RESET_CALIBRATED`). It fails closed, loudly, with the reason.
  *
  * That refusal is the whole point. The alternative — plausible-looking guessed selectors — would
- * produce a driver that clicks nothing, finds nothing, and reports a clean run over live mailboxes;
- * or worse, one whose guessed delete-confirmation selector confirms the wrong thing. A robot that
- * silently does nothing is indistinguishable from one that worked, and the register would fill with
- * `revoked` rows for mailboxes that are still open. There is no API to catch it.
+ * produce a driver that clicks nothing, finds nothing, and reports a clean run over live mailboxes. A
+ * robot that silently does nothing is indistinguishable from one that worked, and the register would
+ * fill with resets of mailboxes that are still open. There is no API to catch it.
  *
- * HOW TO CALIBRATE. Capture the reset dialog and the delete-confirmation dialog (two screenshots,
- * or an inspection session that is permitted to click the live console), copy the real selectors
- * in, set TURBIFY_SELECTORS_CALIBRATED to true, and run once with PHOENIX_TURBIFY_ROBOT_DRY_RUN=true.
+ * 🔴 IT HOLDS NO CONTROL THAT DELETES A MAILBOX, and none is to be added: driver.ts says why.
  *
  * WHY puppeteer AND NOT playwright. Playwright is a devDependency here and is not in the
  * production image; `puppeteer-core` plus system Chromium is what the Dockerfile already
@@ -33,18 +27,20 @@
 import { loadPuppeteer, resolveChromiumPath, type ChromiumPage } from "@/lib/pdf/chromium";
 import { assertRobotDriverAllowedHere } from "@/lib/platform/robot-service";
 import { CONSOLE_VIEWPORT } from "@/lib/turbify/click-delivery";
+import { MAILBOX_LIST_URL, readAllMailboxes } from "@/lib/turbify/mailbox-list";
 // The exactly-one-row rule is stated ONCE for the whole Turbify console, in the shared resolver,
 // so the revocation driver and the provisioning driver cannot drift into two different ideas of
 // when it is safe to click a row action.
 import {
   dialogNamesAddress,
   MAILBOX_ROW_QUERY,
+  readExistenceFromRows,
   readMailboxRowCells,
   rowIdentityRefusal,
   type ConsoleMailboxRow,
 } from "@/lib/turbify/resolve";
 
-import type { RobotStepResult, TurbifyConsoleDriver } from "./driver";
+import { NothingToResetError, type RobotStepResult, type TurbifyListingDriver } from "./driver";
 
 /** The console's own sign-in page. Confirmed to redirect here from ecp.turbify.com. */
 const LOGIN_URL = "https://login.turbify.com/login?.done=https%3A%2F%2Fecp.turbify.com%2F";
@@ -73,22 +69,12 @@ const LOGIN_SELECTORS = {
  */
 const TWO_STEP_CHALLENGE_PATH = "/tfavalidate";
 
-/** Whether Delete opens a confirm dialog is unknown until the first supervised live deletion. */
-export const TURBIFY_DELETE_CONFIRMATION_BEHAVIOUR = "unverified" as const;
-
 const MAILBOX_SELECTORS = {
   /** Confirmed live 2026-09-25: the account filter. Typing an address filters the list to its row. */
   searchBox: { label: "Search users...", selector: 'input[placeholder="Search users..."]' },
   /** The filtered row for the searched address. Not needed by the reset flow — it matches on the
    * OTP dialog's address instead — so it stays an uncalibrated placeholder and gates nothing. */
   mailboxRow: { label: "<the row for the searched address>", selector: "__UNCALIBRATED__" },
-  /**
-   * Confirmed live 2026-09-25: `button[aria-label="More actions"]` (aria-haspopup="menu",
-   * bi-three-dots-vertical icon) opens the row menu holding Delete. The RESET flow does NOT use it —
-   * the row has a direct reset button (below) — so this is here for the DELETE flow, which stays
-   * gated by `TURBIFY_DELETE_CALIBRATED` until that flow is observed live.
-   */
-  moreActions: { label: "More actions", selector: 'button[aria-label="More actions"]' },
   /**
    * Confirmed live 2026-09-25: the filtered row carries a DIRECT reset button
    * `button[aria-label="Reset password"]` (title "Reset password", bi-key icon) — no need to open
@@ -105,12 +91,6 @@ const MAILBOX_SELECTORS = {
   resetConfirmation: { label: "One-time password", selector: "div.modal-container" },
   /** Confirmed live 2026-09-25: `button[aria-label="Close modal"]` dismisses the OTP dialog quietly. */
   closeModal: { label: "Close modal", selector: 'button[aria-label="Close modal"]' },
-  /** Confirmed label "Delete" (inside the More actions menu, carries `text-text-error`); clicked by text. */
-  deleteUser: { label: "Delete", selector: "__TEXT__" },
-  /** UNVERIFIED — the confirm control, IF the delete flow has one. Capture on the first live delete. */
-  deleteConfirm: { label: "<delete confirm control — unverified>", selector: "__UNCALIBRATED__" },
-  /** The real success signal for a delete: the address is GONE from the list on a re-read. */
-  deleteConfirmation: { label: "<address absent from the list after delete>", selector: "__UNCALIBRATED__" },
 } as const;
 
 /** The reset-flow selectors that must ALL be real before `TURBIFY_RESET_CALIBRATED` may be true. */
@@ -122,12 +102,9 @@ const RESET_FLOW_SELECTORS: Record<string, string> = {
 };
 
 /**
- * Two flags, one per irreversibility tier, because reset can be proven and armed long before delete
- * can. Reset is reversible and its whole flow was captured live 2026-09-25 (only the "More actions"
- * trigger selector is still outstanding — see `moreActions` above); delete is permanent, has no
- * restore and no backup, and its confirmation behaviour has never once been observed.
+ * The whole reset flow was captured live on 2026-09-25.
  *
- * Booleans rather than env vars on purpose: this is a property of the CODE being correct (the
+ * A boolean rather than an env var on purpose: this is a property of the CODE being correct (the
  * selectors are real), not of the environment being configured — an env var would let a
  * misconfigured deploy arm an uncalibrated robot. The environment only decides whether the robot
  * runs at all (`PHOENIX_TURBIFY_ROBOT_ENABLED`) and whether it is live or dry
@@ -151,17 +128,10 @@ export class TurbifyConsoleNotCalibratedError extends Error {
   }
 }
 
-class TurbifyDeleteNotCalibratedError extends Error {
-  constructor() {
-    super(
-      "The Turbify console driver has not been calibrated for DELETE: the delete-confirmation "
-      + "behaviour has never been observed and TURBIFY_DELETE_CALIBRATED is false. Delete is "
-      + "permanent with no restore and no backup, so it refuses rather than guess a confirmation "
-      + "click. The task stays pending and the daily sweep keeps alerting on it — the safe failure.",
-    );
-    this.name = "TurbifyDeleteNotCalibratedError";
-  }
-}
+/** One "Reset password" button. `evaluate` is the only form that binds the element (click-delivery.ts). */
+type RowButtonHandle = {
+  evaluate: <T>(fn: (element: Element, address: string) => T, address: string) => Promise<T>;
+};
 
 /** The page methods this driver needs, which the PDF-shaped `ChromiumPage` does not declare. */
 type ConsolePage = ChromiumPage & {
@@ -174,14 +144,15 @@ type ConsolePage = ChromiumPage & {
     options?: Record<string, unknown>,
     ...args: unknown[]
   ) => Promise<unknown>;
-  /** Counts matches in the page, for the exactly-one-row guard before a reset click. */
+  $$: (selector: string) => Promise<RowButtonHandle[]>;
+  /** Reads the rows on screen, to prove this mailbox is among them before anything is pressed. */
   $$eval: <T>(selector: string, fn: (elements: Element[]) => T) => Promise<T>;
   /**
    * Reads a value out of the page. Typed to take a REAL FUNCTION and nothing else: a string crosses
    * the template-literal layers and arrives changed — one lost backslash turned `/\s+/g` into
    * `/s+/g` and made the console's "Email user" button read "Email u er" for an hour.
    */
-  evaluate: <T>(fn: () => T) => Promise<T>;
+  evaluate: <T, A extends unknown[] = []>(fn: (...args: A) => T, ...args: A) => Promise<T>;
   url: () => string;
 };
 
@@ -209,12 +180,129 @@ function readTurbifyCredentials(
 }
 
 /**
+ * Press this "Reset password" button if, and only if, its OWN row carries the address.
+ *
+ * 🔴 THE CHECK AND THE PRESS ARE ONE STEP, RUN IN THE PAGE (24 Dec 2026, before the first live run).
+ * Until then the driver proved that the leaver's row was SOMEWHERE on the page and then clicked the
+ * first "Reset password" in the document. Every one of the ~290 rows carries that button, one press
+ * resets with no confirm step, and the row check passes on the unfiltered list too. So a filter that
+ * was late, or a second address the substring search also matched, would have locked a working
+ * employee out of their mail, and the dialog check would have found out afterwards. Nothing can come
+ * between a check and a press that happen in the same call, and no cookie banner can take the press.
+ *
+ * A real function handed to `handle.evaluate`, so it closes over nothing.
+ */
+function pressIfOwnRowInPage(element: Element, address: string): "pressed" | "another_row" {
+  const row = element.closest("tr, [role=row]");
+  const cells = row ? Array.from(row.querySelectorAll("td, th, [role=cell], [role=gridcell]")) : [];
+  if (!cells.some((cell) => (cell.textContent ?? "").trim().toLowerCase() === address)) return "another_row";
+  (element as HTMLElement).click();
+  return "pressed";
+}
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** How long the list gets to show this mailbox after the search, and how often it is read again. */
+const ROW_WAIT = { reads: 8, everyMs: 1_500 } as const;
+
+/**
+ * Reset ONE mailbox, on a page already signed in. Anything it cannot prove is a throw with nothing
+ * pressed, and the caller records nothing. Outside the driver so a test can run it against a page.
+ */
+export async function resetMailboxPassword(
+  page: ConsolePage,
+  address: string,
+  pause: (ms: number) => Promise<void> = wait,
+): Promise<RobotStepResult> {
+  const email = address.trim().toLowerCase();
+
+  // 1. A FRESH LOAD, then the search. Only the first search after a page load filters: a second one
+  //    on the same page answers from the one before it. It also closes any dialog the last mailbox left.
+  await page.goto(MAILBOX_LIST_URL, { timeout: 60_000, waitUntil: "networkidle2" });
+  await page.waitForSelector(MAILBOX_SELECTORS.searchBox.selector, { timeout: 30_000 });
+  const readRows = () => page.$$eval<ConsoleMailboxRow[]>(MAILBOX_ROW_QUERY, readMailboxRowCells).catch(() => null);
+  // The list must be seen drawn BEFORE the search, or an empty page afterwards would read as "no such mailbox".
+  let drawn = false;
+  for (let read = 0; read < ROW_WAIT.reads && !drawn; read += 1) {
+    if (read > 0) await pause(ROW_WAIT.everyMs);
+    drawn = ((await readRows())?.length ?? 0) > 0;
+  }
+  if (!drawn) throw new Error(`Reset ${email}: Turbify's mailbox list never appeared, so nothing was searched or pressed.`);
+  await page.type(MAILBOX_SELECTORS.searchBox.selector, email, { delay: 15 });
+
+  // 2. This mailbox must be on screen, once, by its own address cell and not Pending. An identity
+  //    check, never a count: the search is a substring match, so `el.sayed@` also shows `adel.sayed@`.
+  let refusal: string | null = null;
+  let nothingToReset: NothingToResetError["why"] | null = null;
+  for (let read = 0; read < ROW_WAIT.reads; read += 1) {
+    await pause(ROW_WAIT.everyMs);
+    const rows = await readRows();
+    refusal = rowIdentityRefusal(rows, email);
+    const reading = readExistenceFromRows(rows, email);
+    if ("refusal" in reading) nothingToReset = null;
+    else if (!reading.exists) nothingToReset = "not_in_turbify";
+    else nothingToReset = reading.status === "pending" ? "never_activated" : null;
+    if (!refusal || nothingToReset === "never_activated") break;
+  }
+  if (refusal) throw nothingToReset ? new NothingToResetError(nothingToReset, refusal) : new Error(refusal);
+
+  // 3. Press the button that sits in that row, and stop at the first press.
+  let pressed = false;
+  for (const button of await page.$$(MAILBOX_SELECTORS.resetPassword.selector)) {
+    if ((await button.evaluate(pressIfOwnRowInPage, email)) !== "pressed") continue;
+    pressed = true;
+    break;
+  }
+  if (!pressed) {
+    throw new Error(`Reset ${email}: no "Reset password" button sits in the row that carries this address. Nothing was pressed.`);
+  }
+
+  // 4. The ONLY success signal: the one-time-password dialog appears NAMING THIS MAILBOX, decided by the
+  //    shared `dialogNamesAddress` and never by a comparison of this file's own. If it names another
+  //    mailbox or never appears, throw: a reset that was not seen on this exact address is not recorded.
+  const confirmed = await page
+    .waitForFunction(
+      (args: unknown) => {
+        const { heading } = args as { heading: string };
+        const dialog = document.querySelector(".modal-container");
+        if (!dialog) return false;
+        // The heading only proves A dialog is open; WHICH mailbox it names is decided in node,
+        // because the in-page function cannot call the shared resolver.
+        return (dialog.textContent ?? "").toLowerCase().includes(heading.toLowerCase());
+      },
+      { timeout: 20_000 },
+      { heading: MAILBOX_SELECTORS.resetConfirmation.label },
+    )
+    .catch(() => null);
+  const dialogText = confirmed
+    ? await page
+      .evaluate<string>(() => {
+        const dialog = document.querySelector(".modal-container");
+        return dialog ? (dialog.textContent ?? "") : "";
+      })
+      .catch(() => "")
+    : "";
+  if (!confirmed || !dialogNamesAddress(dialogText, email)) {
+    throw new Error(
+      `Reset ${email}: clicked "Reset password" but the "One-time password" dialog naming `
+      + `${email} never appeared. Not recording a reset that was not confirmed on this exact `
+      + `mailbox.`,
+    );
+  }
+
+  // 5. Close the dialog without sending an invite or printing: a leaver needs neither.
+  await page.click(MAILBOX_SELECTORS.closeModal.selector).catch(() => {});
+
+  return "done";
+}
+
+/**
  * Build a driver against a real browser.
  *
  * Throws before launching anything when the selectors are uncalibrated or the credential is
  * missing — both are configuration failures, and failing early costs nothing.
  */
-export async function createTurbifyConsoleDriver(): Promise<TurbifyConsoleDriver> {
+export async function createTurbifyConsoleDriver(): Promise<TurbifyListingDriver> {
   // FIRST, before anything else is read or launched (audit REC-075): once PHOENIX_ROBOT_SERVICE_URL is
   // set, a robot browser opens on the robot service and nowhere else. src/lib/platform/robot-service.ts.
   assertRobotDriverAllowedHere();
@@ -289,105 +377,9 @@ export async function createTurbifyConsoleDriver(): Promise<TurbifyConsoleDriver
       });
     },
 
-    async resetPassword(address: string): Promise<RobotStepResult> {
-      const email = address.trim().toLowerCase();
+    listMailboxes: () => readAllMailboxes(page),
 
-      // 1. Filter the list to exactly this mailbox. Triple-click selects any address left from a
-      //    previous mailbox in the same run so the type() below replaces it rather than appends.
-      await page.waitForSelector(MAILBOX_SELECTORS.searchBox.selector, { timeout: 30_000 });
-      await page.click(MAILBOX_SELECTORS.searchBox.selector, { clickCount: 3 });
-      await page.type(MAILBOX_SELECTORS.searchBox.selector, email);
-
-      // 2. Click the row's DIRECT "Reset password" button (bi-key). The filtered row carries it
-      //    inline — no menu to open — and one click resets immediately with no confirm step. If it
-      //    never appears the mailbox is not in the list as expected: THROW, never assume it is
-      //    already gone (a silent skip would leave a live mailbox open while the register moved on).
-      //    The already-revoked case is handled by the gates in safety.ts upstream, not here.
-      const resetButton = await page
-        .waitForSelector(MAILBOX_SELECTORS.resetPassword.selector, { timeout: 15_000 })
-        .catch(() => null);
-      if (!resetButton) {
-        throw new Error(
-          `Reset ${email}: the row's "Reset password" button never appeared after filtering. `
-          + `Not resetting a mailbox whose row could not be found.`,
-        );
-      }
-      // 🔴 2b. EXACTLY ONE ROW, OR NOTHING. Every one of the 288 rows carries its own
-      //     `aria-label="Reset password"`, so `click()` takes whichever is FIRST in the document —
-      //     and that is this mailbox only if the filter above actually narrowed the list. When it
-      //     did not (an address that is a prefix of another, a filter that silently failed), the
-      //     first button belongs to somebody else and the click resets a WORKING employee out of
-      //     their mail. Step 3 would catch it, but only AFTER the reset had happened: detection is
-      //     not prevention, so refuse here instead. `countMatches` is the shared Turbify resolver's
-      //     rule — exactly one, or stop — applied to the one flow that is already armed.
-      //     🔴 AND IT IS AN IDENTITY CHECK, NOT A COUNT — changed 2026-10-03. The console's search
-      //     is a SUBSTRING match, so the "prefix of another address" case this comment already
-      //     warned about produces exactly ONE row belonging to somebody else:
-      //     `adel.sayed@satopharma.com` matches a search for `el.sayed@satopharma.com` and carries
-      //     its own Reset password button. The count said "safe to act".
-      const rows = await page
-        .$$eval<ConsoleMailboxRow[]>(MAILBOX_ROW_QUERY, readMailboxRowCells)
-        .catch(() => null);
-      const ambiguous = rowIdentityRefusal(rows, email);
-      if (ambiguous) throw new Error(ambiguous);
-
-      await page.click(MAILBOX_SELECTORS.resetPassword.selector);
-
-      // 3. The ONLY success signal: the one-time-password dialog appears NAMING THIS MAILBOX. If it
-      //    names a different mailbox (wrong row) or never appears, THROW — never record a reset that
-      //    was not positively observed on the exact address asked for. Matching the local-part binds
-      //    it to this mailbox without depending on how the dialog renders the full address.
-      // 🔴 THE IDENTITY TEST IS `dialogNamesAddress` AND IS NOT RE-WRITTEN HERE. This block used to
-      // carry its own copy of the tokenisation, and it carried the same defect: it lowercased the
-      // dialog's text BEFORE splitting, so the glue `textContent` leaves between the address and the
-      // next label (`…satopharma.comOne-time password:`) was unbreakable and no token ever equalled
-      // the address. On the joiner that refused a reset Turbify had already performed and told the
-      // owner the dialog "belongs to a different mailbox" about his own mailbox (2026-10-03). The
-      // leaver path would have failed identically on its first live reset. One vocabulary, one fix.
-      const confirmed = await page
-        .waitForFunction(
-          (args: unknown) => {
-            const { heading } = args as { heading: string };
-            const dialog = document.querySelector(".modal-container");
-            if (!dialog) return false;
-            // The heading only proves A dialog is open; WHICH mailbox it names is decided in node,
-            // because the in-page function cannot call the shared resolver.
-            return (dialog.textContent ?? "").toLowerCase().includes(heading.toLowerCase());
-          },
-          { timeout: 20_000 },
-          { heading: MAILBOX_SELECTORS.resetConfirmation.label },
-        )
-        .catch(() => null);
-      const dialogText = confirmed
-        ? await page
-          .evaluate<string>(() => {
-            const dialog = document.querySelector(".modal-container");
-            return dialog ? (dialog.textContent ?? "") : "";
-          })
-          .catch(() => "")
-        : "";
-      if (!confirmed || !dialogNamesAddress(dialogText, email)) {
-        throw new Error(
-          `Reset ${email}: clicked "Reset password" but the "One-time password" dialog naming `
-          + `${email} never appeared. Not recording a reset that was not confirmed on this exact `
-          + `mailbox.`,
-        );
-      }
-
-      // 4. Close the dialog without sending an invite or printing — a leaver needs neither.
-      await page.click(MAILBOX_SELECTORS.closeModal.selector).catch(() => {});
-
-      return "done";
-    },
-
-    async deleteMailbox(): Promise<RobotStepResult> {
-      // Reset can be armed; delete cannot until its confirmation behaviour has been observed on a
-      // supervised live deletion (no selectors are written for it yet). A delete task therefore
-      // fails loudly — a person looks — rather than guessing a confirmation click on a permanent,
-      // unbackuppable action. The flag (exported, gated separately) exists so this refusal is a
-      // deliberate, greppable state rather than a forgotten stub.
-      throw new TurbifyDeleteNotCalibratedError();
-    },
+    resetPassword: (address: string) => resetMailboxPassword(page, address),
 
     async close() {
       await browser.close().catch(() => {});

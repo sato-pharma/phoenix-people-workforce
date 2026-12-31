@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { MessageSquare } from "lucide-react";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 /**
  * Market Awareness — the conversation on an activity, shared by both screens that need it.
@@ -95,7 +97,7 @@ export function Conversation({ activityId }: { activityId: string }) {
       setComments(payload.comments ?? []);
       setError(null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not load the conversation.");
+      setError(readFailureMessage(caught, "Could not load the conversation."));
       setComments([]);
     }
   }, [activityId]);
@@ -125,7 +127,7 @@ export function Conversation({ activityId }: { activityId: string }) {
       setComments(payload.comments ?? []);
       setDraft("");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not post that comment.");
+      setError(saveFailureMessage(caught, "Could not post that comment."));
     } finally {
       setBusy(false);
     }
@@ -156,7 +158,7 @@ export function Conversation({ activityId }: { activityId: string }) {
       ) : null}
 
       {comments === null ? (
-        <p className="mt-2 text-phx-2xs font-bold text-phx-ink-faint">Loading the thread.</p>
+        <LoadingLine className="mt-2 text-phx-2xs font-bold text-phx-ink-faint">Loading the thread…</LoadingLine>
       ) : comments.length === 0 ? (
         <p className="mt-2 break-words text-phx-2xs font-medium text-phx-ink-faint">
           Nothing said yet. Whatever you write is emailed to whoever raised this, copying everyone

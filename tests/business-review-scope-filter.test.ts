@@ -41,6 +41,9 @@ const FILTER = "src/lib/business-review/scope-filter.ts";
 const CONTROL = "src/components/business-review/scope-filter.client.tsx";
 const PAGE = "app/employee-portals/business-review/page.tsx";
 const PORTAL = "src/components/business-review/portal-review.client.tsx";
+/** The portal's one filter line and its one table (rebuilt 25 Dec 2026). CONTROL is the admin page's. */
+const BAR = "src/components/business-review/review-bar.client.tsx";
+const TEAM = "src/components/business-review/team-board.client.tsx";
 
 const area = (
   line: string,
@@ -54,20 +57,20 @@ const area = (
 /** Two lines, two regions, three districts — enough for every narrowing to be distinguishable. */
 const BY_LINE: Partial<Record<ReviewLine, AreaSummary[]>> = {
   cns: [
-    area("cns", "AX1", "Alex Center", "SEAT-CNS-SAAD", "Saad Mohamed Saad Salama", "Alex-BHR"),
-    area("cns", "AX2", "Alex East", "SEAT-CNS-SAAD", "Saad Mohamed Saad Salama", "Alex-BHR"),
-    area("cns", "CA1", "Nasr City", "SEAT-CNS-MINA", "Mina Farouk Nawar Rizkallah", "Cairo"),
+    area("cns", "AX1", "Alex Center", "SEAT-CNS-SHEHATA", "Shehata Merna Shehata Samaa", "Alex-BHR"),
+    area("cns", "AX2", "Alex East", "SEAT-CNS-SHEHATA", "Shehata Merna Shehata Samaa", "Alex-BHR"),
+    area("cns", "CA1", "Nasr City", "SEAT-CNS-MUBARK", "Mubark Farhat Nagy Rafiq", "Cairo"),
   ],
-  pedia: [area("pedia", "AX1", "Alex Center", "SEAT-PED-ALAA", "Mohamed Alaa Eleiwa Abozaid", "Alex-BHR")],
+  pedia: [area("pedia", "AX1", "Alex Center", "SEAT-PED-ABOHUSSIEN", "Merna Abohussien Elall Akram", "Alex-BHR")],
 };
 
 const company: ReviewPortalScope = { kind: "company", label: "Super Admin · all three lines", viewerName: "B-10" };
 const dmScope: ReviewPortalScope = {
-  dmSeatIds: ["SEAT-CNS-SAAD"],
+  dmSeatIds: ["SEAT-CNS-SHEHATA"],
   kind: "seats",
   label: "District Manager · own district",
   line: "cns",
-  viewerName: "Saad",
+  viewerName: "Shehata",
 };
 const repScope: ReviewPortalScope = {
   hrId: "B-500",
@@ -82,9 +85,9 @@ const codes = (t: readonly FilterableTerritory[]) => t.map((x) => `${x.line}:${x
 // ── block 16's month: three reps, and three managers who ride with them and log no visit of their own ──
 const AUG = "2026-08";
 const STOOD: Record<string, { areaCode: string; dmSeatId: string; lineCode: string }> = {
-  "REP-A": { areaCode: "AX1", dmSeatId: "SEAT-CNS-SAAD", lineCode: "cns" },
-  "REP-B": { areaCode: "CA1", dmSeatId: "SEAT-CNS-MINA", lineCode: "cns" },
-  "REP-P": { areaCode: "AX1", dmSeatId: "SEAT-PED-ALAA", lineCode: "pedia" },
+  "REP-A": { areaCode: "AX1", dmSeatId: "SEAT-CNS-SHEHATA", lineCode: "cns" },
+  "REP-B": { areaCode: "CA1", dmSeatId: "SEAT-CNS-MUBARK", lineCode: "cns" },
+  "REP-P": { areaCode: "AX1", dmSeatId: "SEAT-PED-ABOHUSSIEN", lineCode: "pedia" },
 };
 const AUG_ATTRIBUTION: AttributionMap = {
   liveTreeOnlyHrIds: new Set<string>(),
@@ -138,7 +141,7 @@ function augDirectory(): ReviewDirectory {
     ["REP-A", "Rep Alex", "Medical Rep"],
     ["REP-B", "Rep Cairo", "Medical Rep"],
     ["REP-P", "Rep Pedia", "Medical Rep"],
-    ["DM-SAAD", "Saad Mohamed Saad Salama", "District Manager"],
+    ["DM-SHEHATA", "Shehata Merna Shehata Samaa", "District Manager"],
     ["NSM-CNS", "The CNS National Sales Manager", "National Sales Manager"],
     ["SFE-1", "The SFE Manager", "SFE Manager"],
   ];
@@ -174,7 +177,7 @@ function augRoleFacts() {
       excludedAgentRows: 0,
       managers: [
         // The district manager rides with his own rep and logs nothing himself.
-        augRides("DM-SAAD", { "REP-A": 5 }, [1, 2]),
+        augRides("DM-SHEHATA", { "REP-A": 5 }, [1, 2]),
         // The national manager rides in both of his line's districts.
         augRides("NSM-CNS", { "REP-A": 3, "REP-B": 7 }, [1, 4]),
         // The SFE Manager rides on two lines in one month.
@@ -188,10 +191,26 @@ function augRoleFacts() {
   });
 }
 
+/** Section 16: a person's months are counted from the same visits as his total. */
+function runCustomersByMonthTests() {
+  const { people } = augRoleFacts();
+  // Until 25 Dec 2026 a ride's customers were in the total and in no month: a District Manager read 301
+  // customers beside months adding up to 61.
+  const dm = byId(people, "DM-SHEHATA");
+  assert.equal(dm?.customers, 2, "the customers met on his rides are his");
+  assert.equal(dm?.customersByMonth[AUG], 2, "and the month he rode in holds them too");
+  assert.equal(dm?.visitsByMonth?.[AUG], 5, "counted from the rides he led");
+  const rep = byId(people, "REP-A");
+  assert.equal(rep?.customersByMonth[AUG], 3);
+  assert.equal(rep?.visitsByMonth?.[AUG], 10, "a rep's month is his own visits, never the rides given to him again");
+}
+
 const byId = (people: readonly ReviewPersonRow[], hrId: string) => people.find((person) => person.hrId === hrId);
 const ids = (people: readonly ReviewPersonRow[]) => people.map((person) => person.hrId).sort();
 
 export function runBusinessReviewScopeFilterTests() {
+  runCustomersByMonthTests();
+
   // ------------------------------------------------------------------ 1. the scope, before any filter
   {
     assert.deepEqual(
@@ -202,7 +221,7 @@ export function runBusinessReviewScopeFilterTests() {
     assert.deepEqual(
       codes(territoriesInScope(dmScope, BY_LINE)),
       ["cns:AX1", "cns:AX2"],
-      "a district manager sees his own seat's areas, on his own line — never Mina's, never Pedia's",
+      "a district manager sees his own seat's areas, on his own line — never Mubark's, never Pedia's",
     );
     assert.deepEqual(
       codes(territoriesInScope({ kind: "none", reason: "no" }, BY_LINE)),
@@ -219,10 +238,10 @@ export function runBusinessReviewScopeFilterTests() {
     // he does not hold, a region he is not in, and all of them at once.
     const attempts = [
       { line: "pedia" },
-      { dm: "SEAT-CNS-MINA" },
+      { dm: "SEAT-CNS-MUBARK" },
       { area: "CA1" },
       { region: "Cairo" },
-      { area: "CA1", dm: "SEAT-CNS-MINA", line: "pedia", region: "Cairo" },
+      { area: "CA1", dm: "SEAT-CNS-MUBARK", line: "pedia", region: "Cairo" },
       { line: "CNS" }, // his own line, different case — must still narrow, never widen
     ];
 
@@ -243,7 +262,7 @@ export function runBusinessReviewScopeFilterTests() {
     }
 
     // And each refusal is named rather than silent.
-    const crossSeat = resolveReviewFilter(dmScope, scoped, { dm: "SEAT-CNS-MINA" });
+    const crossSeat = resolveReviewFilter(dmScope, scoped, { dm: "SEAT-CNS-MUBARK" });
     assert.match(crossSeat.dropped.join(" "), /not in your scope/, "a dropped filter must say so");
     assert.equal(crossSeat.applied.dmSeatId, null, "an out-of-scope district must not be recorded as applied");
   }
@@ -251,7 +270,7 @@ export function runBusinessReviewScopeFilterTests() {
   // ------------------------------------------------------------------ 3. a rep cannot be widened at all
   {
     const scoped = territoriesInScope(repScope, { cns: [BY_LINE.cns![0]] });
-    const result = resolveReviewFilter(repScope, scoped, { area: "CA1", dm: "SEAT-CNS-MINA", line: "pedia" });
+    const result = resolveReviewFilter(repScope, scoped, { area: "CA1", dm: "SEAT-CNS-MUBARK", line: "pedia" });
     assert.deepEqual(codes(result.territories), ["cns:AX1"], "a rep keeps exactly his own areas");
     assert.equal(result.level, "rep", "and nothing he can pass changes the catalogue he gets");
   }
@@ -315,7 +334,7 @@ export function runBusinessReviewScopeFilterTests() {
     assert.deepEqual(choices.regions, ["Alex-BHR"], "and only his own region");
     assert.deepEqual(
       choices.districts.map((d) => d.seatId),
-      ["SEAT-CNS-SAAD"],
+      ["SEAT-CNS-SHEHATA"],
       "a picker wider than its viewer is the defect the CEO/district rule already names",
     );
   }
@@ -326,7 +345,7 @@ export function runBusinessReviewScopeFilterTests() {
     const result = resolveReviewFilter(company, scoped, { area: "AX1", line: "cns" });
     assert.deepEqual(filterParams(result.applied), { area: "AX1", line: "cns" });
     // Only what was APPLIED travels — a dropped value must never reappear in a shared link.
-    const dropped = resolveReviewFilter(dmScope, territoriesInScope(dmScope, BY_LINE), { dm: "SEAT-CNS-MINA" });
+    const dropped = resolveReviewFilter(dmScope, territoriesInScope(dmScope, BY_LINE), { dm: "SEAT-CNS-MUBARK" });
     assert.deepEqual(filterParams(dropped.applied), {}, "a dropped filter must not be written back into a link");
   }
 
@@ -383,10 +402,26 @@ export function runBusinessReviewScopeFilterTests() {
       `${PAGE}: the export links and the metric picker must carry the applied filter, or applying ` +
         `metrics throws the territory narrowing away.`,
     );
+    // The portal's months and territory are ONE form since 25 Dec 2026, so neither can undo the other: every
+    // name the page reads is submitted by the same press, and there is nothing to carry.
+    const bar = stripComments(readFileSync(BAR, "utf8"));
+    assert.equal((bar.match(/<form\b/g) ?? []).length, 1, `${BAR}: the months and the territory are one form — two would undo each other.`);
+    const form = bar.slice(bar.indexOf("<form"), bar.indexOf("</form>"));
+    for (const name of ["from", "to", "line", "region", "dm", "area"]) {
+      assert.ok(form.includes(`name="${name}"`), `${BAR}: "${name}" must be submitted by the one form, or changing another control drops it.`);
+    }
     assert.ok(
-      page.includes("windowHidden={appliedParams}"),
-      `${PAGE}: the PERIOD filter must carry the narrowing, or changing the month silently widens ` +
-        `the view back to the whole scope.`,
+      /metrics\?\.map\(\(metric\) => <input key=\{metric\} name="m"/.test(form),
+      `${BAR}: the sections he chose must ride along, or a new month resets them.`,
+    );
+    assert.ok(/href=\{action\}/.test(form), `${BAR}: Clear must be a link to the bare page.`);
+    assert.ok(bar.includes("territory.dropped.join("), `${BAR}: a dropped filter must be shown to the viewer.`);
+    for (const literal of ['"Pedia"', '"CNS"', '"Anti-Infective"', '"Cairo"', '"Alex-BHR"']) {
+      assert.ok(!bar.includes(literal), `${BAR}: ${literal} is hard-coded. Every option comes from filterChoices.`);
+    }
+    assert.ok(
+      page.includes("choices: filterChoices(scopedTerritories)") && (page.match(/territory=\{territory\}/g) ?? []).length >= 4,
+      `${PAGE}: every manager view must hand the bar the scoped choices.`,
     );
 
     // A "Clear" that is a submit cannot empty the selects sitting beside it.
@@ -409,90 +444,52 @@ export function runBusinessReviewScopeFilterTests() {
   }
 
   // ------------------------------------------------------------------ 10. the folded long lists
+  //
+  // The 144-row area table was 69% of a 10.1-screen page, so it was folded (26 Sep 2026). Since 25 Dec 2026 the
+  // fold is the table itself: it opens on the districts, and a district's areas stand under it once it is opened.
   {
     const portal = stripComments(readFileSync(PORTAL, "utf8"));
+    const team = stripComments(readFileSync(TEAM, "utf8"));
 
-    assert.ok(portal.includes("function LongList("), `${PORTAL}: the long-list fold is missing.`);
-
-    // The 144-row area table was 69% of a 10.1-screen page. It must be folded.
-    assert.match(
-      portal,
-      /<LongList count=\{visibleAreas\.length\} label="areas">/,
-      `${PORTAL}: the areas list must be folded by default — it was 7,376px of a 10,676px page.`,
-    );
-
-    // Every fold must be closed, or the page renders inside a disclosure that never ends.
-    const opens = (portal.match(/<LongList /g) ?? []).length;
-    const closesCount = (portal.match(/<\/LongList>/g) ?? []).length;
-    assert.equal(opens, closesCount, `${PORTAL}: ${opens} folds opened but ${closesCount} closed.`);
-    assert.ok(opens >= 3, `${PORTAL}: expected the long lists to be folded, found ${opens}.`);
-
-    // 🔴 FOLDING IS NOT CAPPING. The fold must render its children whole — a slice here would drop
-    // rows silently, and a reader would quote a total that is not the total. That is strictly worse
-    // than the scrolling it replaced.
-    const body = /function LongList\([\s\S]*?\n\}/.exec(portal);
-    assert.ok(body, `${PORTAL}: could not read the LongList body.`);
-    // A POSITIVE check, not a blacklist.
-    //
-    // 🔴 The first draft of this forbade `.slice(` and was SATISFIED by
-    // `[].slice.call(children, 0, 10)` — found by breaking the fold into a cap and watching
-    // nothing fire. A blacklist only ever bans the spellings you thought of.
-    //
-    // What must be TRUE is that both paths render the children whole: the short-list early
-    // return, and the folded body.
-    const whole = (body[0].match(/\{children\}/g) ?? []).length;
     assert.ok(
-      whole >= 2,
-      `${PORTAL}: both the unfolded and the folded path must render {children} whole — found ` +
-        `${whole}. Folding hides rows behind one click; capping removes them, and nothing on the ` +
-        `page would say so, so a reader would quote a total that is not the total.`,
+      portal.includes('useState<TeamView>(dms.length > 1 ? "districts" : "areas")'),
+      `${PORTAL}: a scope of several districts must open on the districts, never on every area.`,
     );
     assert.ok(
-      !/children\s*[.[(]/.test(body[0]),
-      `${PORTAL}: the children must not be indexed, called or sliced on their way to the page.`,
-    );
-    assert.ok(
-      body[0].includes("{num(count)}"),
-      `${PORTAL}: the summary must carry the REAL row count, so a folded list still says how big it is.`,
-    );
-    assert.ok(
-      /count <= LONG_LIST_ROWS/.test(body[0]),
-      `${PORTAL}: a short list must not be folded — a disclosure around five rows is furniture.`,
+      team.includes("useState<ReadonlySet<string>>(() => new Set())") &&
+        team.includes("opened.has(key) ? visibleAreas.filter((area) => holds(dm, area)) : []"),
+      `${TEAM}: every district must start closed, and its areas be drawn once it is opened.`,
     );
 
-    // The square-edge golden rule reaches a disclosure too. Measured on production: every control
-    // on this page computes to a 0px radius.
-    assert.ok(
-      !/rounded(-[a-z0-9]+)?["'\s]/.test(body[0]),
-      `${PORTAL}: the fold must not introduce a rounded corner.`,
-    );
+    // 🔴 FOLDING IS NOT CAPPING. Dropping rows silently would have a reader quote a total that is not the total.
+    // A POSITIVE check first: every list is the whole list it names, and its button carries that list's real count.
+    assert.ok(team.includes("...own.map((area): Row => (") && team.includes("list.map((area): Row => ("), `${TEAM}: a list must map every row it was given.`);
+    for (const [view, list] of [["areas", "visibleAreas"], ["earning", "earning"], ["vacant", "vacantAreas"]]) {
+      assert.ok(team.includes(`if (view === "${view}") return flat(${list});`), `${TEAM}: the "${view}" list must be drawn whole.`);
+      assert.ok(team.includes(`{ count: ${list}.length, id: "${view}"`), `${TEAM}: the "${view}" button must carry the REAL row count.`);
+    }
+    assert.ok(team.includes("items={rows}"), `${TEAM}: both the phone and the desktop list must be handed every row.`);
+    assert.ok(!/\.s(p)?lice\(|\.length = /.test(team), `${TEAM}: nothing here may cut a list short.`);
+    assert.ok(!/rounded(-[a-z0-9]+)?["'\s]/.test(team), `${TEAM}: the square-edge rule reaches a disclosure too.`);
   }
 
   // ------------------------------------------------------------------ 11. the three stay separate
   {
-    const portal = stripComments(readFileSync(PORTAL, "utf8"));
+    const team = stripComments(readFileSync(TEAM, "utf8"));
 
     // 🔒 OWNER DECISION, 2026-09-26. Achievement, Band and Payout were merged into one column that
     // day on his instruction, and he reversed it the same day: "no leave separated".
     //
-    // This pin exists because the measurement that argued for the merge is STILL TRUE — 1,129 cells
-    // on this page wrap onto three or more lines, these three among the worst. Any later session
-    // that measures the page will reach the same conclusion and merge them again, which is
-    // re-litigating a decision already made. The page's length is handled by folding instead.
-    assert.equal(
-      (portal.match(/>Band<\/th>/g) ?? []).length,
-      2,
-      `${PORTAL}: Band stays its own column in both tables — owner decision 2026-09-26, do not merge.`,
-    );
-    assert.equal(
-      (portal.match(/>Payout<\/th>/g) ?? []).length,
-      2,
-      `${PORTAL}: Payout stays its own column in both tables — owner decision 2026-09-26, do not merge.`,
-    );
-    assert.ok(
-      !portal.includes("Achievement · band · payout"),
-      `${PORTAL}: the merged column was reversed by the owner on 2026-09-26 ("no leave separated").`,
-    );
+    // The measurement that argued for the merge will be made again by a later session, which would then
+    // re-litigate a decision already made. The page's length is handled by folding instead. The districts and
+    // the areas are one table since 25 Dec 2026, so the three headings stand once.
+    for (const heading of ["Achievement", "Band", "Payout"]) {
+      assert.equal(
+        (team.match(new RegExp(`>${heading}</th>`, "g")) ?? []).length,
+        1,
+        `${TEAM}: ${heading} stays its own column — owner decision 2026-09-26, do not merge.`,
+      );
+    }
   }
 
   // ------------------------------------------------------------------ 12. multiple regions and areas
@@ -603,16 +600,16 @@ export function runBusinessReviewScopeFilterTests() {
     const peopleByLine = { cns, pedia };
 
     // The builder records WHERE each ride happened — the rep's seat and area, not the manager's own.
-    const dm = byId(cns, "DM-SAAD");
+    const dm = byId(cns, "DM-SHEHATA");
     assert.equal(dm?.dmSeatId, null, "the riding-only district manager has no seat of his own visits");
-    assert.deepEqual(dm?.ridesBySeat, { "SEAT-CNS-SAAD": { reps: 1, rides: 5 } }, "his rides are filed under the seat his rep stood in");
+    assert.deepEqual(dm?.ridesBySeat, { "SEAT-CNS-SHEHATA": { reps: 1, rides: 5 } }, "his rides are filed under the seat his rep stood in");
     assert.deepEqual(
       byId(cns, "NSM-CNS")?.ridesBySeat,
-      { "SEAT-CNS-MINA": { reps: 1, rides: 7 }, "SEAT-CNS-SAAD": { reps: 1, rides: 3 } },
+      { "SEAT-CNS-MUBARK": { reps: 1, rides: 7 }, "SEAT-CNS-SHEHATA": { reps: 1, rides: 3 } },
       "a national manager's rides are split across the districts he rode in",
     );
     assert.deepEqual(byId(cns, "NSM-CNS")?.ridesByArea, { AX1: { reps: 1, rides: 3 }, CA1: { reps: 1, rides: 7 } });
-    assert.deepEqual(byId(pedia, "SFE-1")?.ridesBySeat, { "SEAT-PED-ALAA": { reps: 1, rides: 4 } }, "each line's list holds its own rides");
+    assert.deepEqual(byId(pedia, "SFE-1")?.ridesBySeat, { "SEAT-PED-ABOHUSSIEN": { reps: 1, rides: 4 } }, "each line's list holds its own rides");
     assert.equal(byId(cns, "REP-A")?.ridesBySeat, undefined, "a rep rides with nobody and carries no ride tally");
 
     // A district manager's own district: his reps AND every manager who rode there.
@@ -620,7 +617,7 @@ export function runBusinessReviewScopeFilterTests() {
     const district = peopleForReviewFilter({ companyPeople: facts.people, filter: dmFilter, peopleByLine, scope: dmScope });
     assert.deepEqual(
       ids(district),
-      ["DM-SAAD", "NSM-CNS", "REP-A", "SFE-1"],
+      ["DM-SHEHATA", "NSM-CNS", "REP-A", "SFE-1"],
       "A MANAGER WHO RODE IN THIS DISTRICT MUST BE IN ITS PEOPLE. Keeping only the seat of his own visits drops every manager who rides and logs nothing himself — the district manager, the national manager and the SFE Manager here.",
     );
     assert.ok(!byId(district, "REP-B"), "a rep standing in another district is still not in this one");
@@ -639,13 +636,13 @@ export function runBusinessReviewScopeFilterTests() {
       [undefined, undefined],
       "a ride-only row never carries where he rode in other districts",
     );
-    const own = byId(district, "DM-SAAD");
+    const own = byId(district, "DM-SHEHATA");
     assert.deepEqual([own?.ridesLed, own?.customers], [5, 2], "everything the district manager did lies here, so his row stands whole");
 
     // The same rule on the district seat page, which reads the seats straight off the scope.
     assert.deepEqual(
-      ids(peopleInReviewView([{ people: cns, view: { kind: "seats", seatIds: new Set(["SEAT-CNS-SAAD"]) } }])),
-      ["DM-SAAD", "NSM-CNS", "REP-A", "SFE-1"],
+      ids(peopleInReviewView([{ people: cns, view: { kind: "seats", seatIds: new Set(["SEAT-CNS-SHEHATA"]) } }])),
+      ["DM-SHEHATA", "NSM-CNS", "REP-A", "SFE-1"],
     );
 
     // Chosen AREAS keep the managers who rode in them, and nobody from the district's other areas.
@@ -658,7 +655,7 @@ export function runBusinessReviewScopeFilterTests() {
     const lineFilter = resolveReviewFilter(company, territoriesInScope(company, BY_LINE), { line: "cns" });
     assert.equal(lineFilter.level, "line");
     const line = peopleForReviewFilter({ companyPeople: facts.people, filter: lineFilter, peopleByLine, scope: company });
-    assert.deepEqual(ids(line), ["DM-SAAD", "NSM-CNS", "REP-A", "REP-B", "SFE-1"], "every manager who rode on the line is in the line");
+    assert.deepEqual(ids(line), ["DM-SHEHATA", "NSM-CNS", "REP-A", "REP-B", "SFE-1"], "every manager who rode on the line is in the line");
     assert.equal(byId(line, "NSM-CNS")?.ridesLed, 10, "at line level nothing is cut");
 
     // The whole company is the company's own list: one row per person, never once per line.

@@ -140,8 +140,8 @@ export function runOutstationExpenseApprovalExportTests() {
   // --- filtering: the SAME shared functions the screen uses, so export can't disagree with it ---
 
   const rows = [
-    trip({ date: "2026-04-10T00:00:00.000Z", specialist: "Ahmed Nashaat", tripId: "april-ahmed" }),
-    trip({ date: "2026-05-11T00:00:00.000Z", specialist: "Ahmed Nashaat", tripId: "may-ahmed" }),
+    trip({ date: "2026-04-10T00:00:00.000Z", specialist: "Abdelnaser Nesma", tripId: "april-abdelnaser" }),
+    trip({ date: "2026-05-11T00:00:00.000Z", specialist: "Abdelnaser Nesma", tripId: "may-abdelnaser" }),
     trip({ date: "2026-04-12T00:00:00.000Z", specialist: "Mona Khaled", tripId: "april-mona" }),
   ];
 
@@ -152,7 +152,7 @@ export function runOutstationExpenseApprovalExportTests() {
     "the month filter narrows the export exactly like it narrows the queue",
   );
   assert.equal(
-    buildExpenseApprovalExportRows(rows, { employee: expenseEmployeeKey({ specialist: "Ahmed Nashaat" }), month: "" }, "")
+    buildExpenseApprovalExportRows(rows, { employee: expenseEmployeeKey({ specialist: "Abdelnaser Nesma" }), month: "" }, "")
       .length,
     2,
     "the employee filter narrows the export exactly like it narrows the queue",
@@ -160,7 +160,7 @@ export function runOutstationExpenseApprovalExportTests() {
   assert.equal(
     buildExpenseApprovalExportRows(
       rows,
-      { employee: expenseEmployeeKey({ specialist: "Ahmed Nashaat" }), month: "2026-04" },
+      { employee: expenseEmployeeKey({ specialist: "Abdelnaser Nesma" }), month: "2026-04" },
       "",
     ).length,
     1,
@@ -174,13 +174,13 @@ export function runOutstationExpenseApprovalExportTests() {
 
   // Export spans ALL THREE decision states for the scope, unlike a single queue tab.
   const mixedStates = [
-    trip({ hrApproved: true, tripId: "a", specialist: "Ahmed Nashaat" }),
-    trip({ hrApproved: false, status: "Rejected", tripId: "b", specialist: "Ahmed Nashaat" }),
-    trip({ tripId: "c", specialist: "Ahmed Nashaat" }),
+    trip({ hrApproved: true, tripId: "a", specialist: "Abdelnaser Nesma" }),
+    trip({ hrApproved: false, status: "Rejected", tripId: "b", specialist: "Abdelnaser Nesma" }),
+    trip({ tripId: "c", specialist: "Abdelnaser Nesma" }),
   ];
   const mixedExport = buildExpenseApprovalExportRows(
     mixedStates,
-    { employee: expenseEmployeeKey({ specialist: "Ahmed Nashaat" }), month: "" },
+    { employee: expenseEmployeeKey({ specialist: "Abdelnaser Nesma" }), month: "" },
     "",
   );
   assert.deepEqual(
@@ -194,8 +194,8 @@ export function runOutstationExpenseApprovalExportTests() {
   const sorted = buildExpenseApprovalExportRows(rows, NO_FILTERS, "");
   assert.deepEqual(
     sorted.map((row) => row.tripId),
-    ["may-ahmed", "april-ahmed", "april-mona"],
-    "Ahmed sorts before Mona, and within Ahmed the May trip (newer) comes before the April one",
+    ["may-abdelnaser", "april-abdelnaser", "april-mona"],
+    "Abdelnaser sorts before Mona, and within Abdelnaser the May trip (newer) comes before the April one",
   );
 
   // --- empty input ---
@@ -204,10 +204,10 @@ export function runOutstationExpenseApprovalExportTests() {
 
   // --- employee label resolution for the filename/subtitle ---
 
-  const labelPool = [trip({ specialist: "Ahmed.Nashaat", tripId: "handle" })];
+  const labelPool = [trip({ specialist: "Abdelnaser.Nesma", tripId: "handle" })];
   assert.equal(
-    expenseApprovalExportEmployeeLabel(labelPool, expenseEmployeeKey({ specialist: "Ahmed.Nashaat" })),
-    "Ahmed.Nashaat",
+    expenseApprovalExportEmployeeLabel(labelPool, expenseEmployeeKey({ specialist: "Abdelnaser.Nesma" })),
+    "Abdelnaser.Nesma",
     "resolves the display name behind a given employee key",
   );
   assert.equal(expenseApprovalExportEmployeeLabel(labelPool, ""), "", "an unset employee key resolves to no label");
@@ -225,8 +225,8 @@ export function runOutstationExpenseApprovalExportTests() {
     "no filters gives the plain default filename",
   );
   assert.equal(
-    expenseApprovalExportFilename({ employee: "x", month: "2026-04" }, "Ahmed Nashaat"),
-    "expense-approvals-april-2026-ahmed-nashaat.xlsx",
+    expenseApprovalExportFilename({ employee: "x", month: "2026-04" }, "Abdelnaser Nesma"),
+    "expense-approvals-april-2026-abdelnaser-nesma.xlsx",
     "a filtered export names the month and person in the filename",
   );
 
@@ -236,8 +236,8 @@ export function runOutstationExpenseApprovalExportTests() {
     "an unfiltered export's subtitle says so plainly, and states the row count",
   );
   assert.match(
-    expenseApprovalExportSubtitle({ employee: "x", month: "2026-04" }, "Ahmed Nashaat", 3),
-    /^April 2026 · Ahmed Nashaat · 3 rows/,
+    expenseApprovalExportSubtitle({ employee: "x", month: "2026-04" }, "Abdelnaser Nesma", 3),
+    /^April 2026 · Abdelnaser Nesma · 3 rows/,
     "a filtered export's subtitle names the exact scope it covers",
   );
 }

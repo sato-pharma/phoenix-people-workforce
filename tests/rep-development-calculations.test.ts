@@ -35,7 +35,7 @@ import {
   competencies,
 } from "../src/lib/coaching/rep-development/vocabulary.ts";
 
-// EVERY FIGURE OF THE THREE REP DEVELOPMENT FORMS IS THE PAPER'S OWN RULE (Salma Labib's three
+// EVERY FIGURE OF THE THREE REP DEVELOPMENT FORMS IS THE PAPER'S OWN RULE (OF-0006's three
 // forms, owner 9 Dec 2026): the Field Coaching Report's averages, the Competency Survey's gap,
 // priority, discussion point and Team TNA, and the appraisal's bands, 60/40 weighting and compliance
 // cap. The appraisal's Rating Guide prints a worked example; it is replayed here to the digit.

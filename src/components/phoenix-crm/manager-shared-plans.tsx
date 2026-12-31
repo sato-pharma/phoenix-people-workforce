@@ -29,7 +29,7 @@ import {
 } from "@/lib/phoenix-crm/manager-plan-sharing-rules";
 
 /**
- * Managers' plans (owner, 2026-12-13, Hossam Reda's "Plan alignment"): the sales, product and training managers' approved weeks side by
+ * Managers' plans (owner, 2026-12-13, A-9's "Plan alignment"): the sales, product and training managers' approved weeks side by
  * side, one section a person, each day's morning and afternoon under it. Two managers with the same person the same
  * day is a sky line with the people icon — never red, never a warning (owner, 2026-10-24). A Conflict Request is
  * sent from a half-day, and answered in the requests panel on top.
@@ -151,7 +151,7 @@ function PersonWeek({ person, days, today }: { person: SharedPlanPerson; days: s
           return (
             <div className={`grid content-start gap-2 p-4 ${isToday ? "border-t-2 border-t-orange-500 bg-orange-50/40" : "bg-white"}`} key={date}>
               <p className={isToday ? `${LABEL} text-orange-700` : LABEL}>{isToday ? `Today · ${sharedDayHeading(date)}` : sharedDayHeading(date)}</p>
-              {halves.length === 0 ? <p className="text-phx-sm text-slate-400">Nothing planned</p> : null}
+              {halves.length === 0 ? <p className="text-phx-sm text-slate-500">Nothing planned</p> : null}
               {halves.map((half) => (
                 <Half half={half} key={half.slotId} ownerName={person.name} />
               ))}
@@ -278,7 +278,7 @@ function BrowseSelect({
   );
 }
 
-/** The names of what is picked, line first: "Pedia › Hany Saad › Nermeen Salah · Delta (1)". */
+/** The names of what is picked, line first: "Pedia › PD-0001 › B-154 · Delta (1)". */
 function pickedPath(view: SharedPlansView): string[] {
   const { browse } = view;
   const labelOf = (options: PlanBrowseOption[], value: string | null) => (value ? (options.find((option) => option.value === value)?.label ?? null) : null);

@@ -1,5 +1,6 @@
 import { isCountryLevelGeocode } from "@/lib/google-maps/geocode-precision";
 import { describeRoutesFailure } from "@/lib/google-maps/routes-error";
+import { readOutsideJson } from "@/lib/http/outside-reply";
 import { logWarning } from "@/lib/observability/log";
 
 type LatLng = { lat: number; lng: number };
@@ -282,7 +283,7 @@ async function computeRoutes(
   }
   if (!response) throw firstError;
 
-  const payload = (await response.json()) as {
+  const payload = (await readOutsideJson(response, "Google Maps")) as {
     routes?: GoogleRoutesApiRoute[];
   };
 
@@ -325,7 +326,7 @@ export async function googleGeocodeAddress(address: string): Promise<LatLng | nu
     throw new Error(`Google Geocoding API failed with ${response.status}.`);
   }
 
-  const payload = (await response.json()) as {
+  const payload = (await readOutsideJson(response, "Google Maps")) as {
     results?: Array<{
       formatted_address?: string;
       geometry?: { location?: { lat?: number; lng?: number } };
@@ -474,6 +475,16 @@ export async function googlePharmacyIdSearch(words: string, centre: LatLng, km: 
 }
 
 /**
+ * The place ids Google gives for a written address, five at most, the first the one it takes the address for. It asks for
+ * the ids alone, the search Google gives free without a monthly limit (see {@link googlePharmacyIdSearch}). `null` means
+ * "could not ask", and an empty list that Google knows no such address. Never throws.
+ */
+export async function googleAddressIds(address: string): Promise<string[] | null> {
+  const payload = (await postToPlaces("searchText", { pageSize: 5, textQuery: address }, { "X-Goog-FieldMask": "places.id" })) as { places?: Array<{ id?: string }> } | null;
+  return payload && (payload.places ?? []).flatMap(({ id }) => (id ? [id] : []));
+}
+
+/**
  * The pharmacies within `km` of a point that Google's search box offers for a name, each with its id and its own
  * name: the free way to learn a listing's name (10,000 a month). `null` means "could not ask". Never throws.
  */
@@ -585,7 +596,7 @@ export async function googlePlacesTextSearch(searchText: string): Promise<PlaceM
   });
   if (!response.ok) return null;
 
-  const payload = (await response.json()) as {
+  const payload = (await readOutsideJson(response, "Google Maps")) as {
     places?: Array<{
       displayName?: { text?: string };
       formattedAddress?: string;
@@ -661,7 +672,7 @@ export async function googlePlacesAutocomplete(input: string): Promise<PlaceSugg
   });
   if (!response.ok) return [];
 
-  const payload = (await response.json()) as {
+  const payload = (await readOutsideJson(response, "Google Maps")) as {
     suggestions?: Array<{
       placePrediction?: {
         placeId?: string;
@@ -806,7 +817,7 @@ export async function googlePlacesNearbySearch(options: {
   });
   if (!response.ok) return [];
 
-  const payload = (await response.json()) as {
+  const payload = (await readOutsideJson(response, "Google Maps")) as {
     places?: Array<{
       displayName?: { text?: string };
       formattedAddress?: string;
@@ -871,7 +882,7 @@ export async function googlePlaceDetails(placeId: string): Promise<PlaceLocation
   });
   if (!response.ok) return null;
 
-  const payload = (await response.json()) as {
+  const payload = (await readOutsideJson(response, "Google Maps")) as {
     addressComponents?: Array<{ longText?: string; shortText?: string; types?: string[] }>;
     displayName?: { text?: string };
     formattedAddress?: string;
@@ -916,7 +927,7 @@ export async function googleGeocodeComponents(searchText: string): Promise<Geoco
   });
   if (!response.ok) return null;
 
-  const payload = (await response.json()) as {
+  const payload = (await readOutsideJson(response, "Google Maps")) as {
     results?: Array<{
       address_components?: Array<{ long_name?: string; short_name?: string; types?: string[] }>;
       geometry?: { location?: { lat?: number; lng?: number } };
@@ -957,7 +968,7 @@ export async function googleReverseGeocode(
     throw new Error(`Google Reverse Geocoding API failed with ${response.status}.`);
   }
 
-  const payload = (await response.json()) as {
+  const payload = (await readOutsideJson(response, "Google Maps")) as {
     results?: Array<{
       address_components?: Array<{ long_name?: string; short_name?: string; types?: string[] }>;
       formatted_address?: string;

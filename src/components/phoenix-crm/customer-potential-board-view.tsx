@@ -70,7 +70,7 @@ export function CustomerPotentialBoardView({ dashboard, exportHref }: { dashboar
           <a
             className="inline-flex min-h-11 items-center gap-2 rounded-none border border-white bg-white px-3.5 py-1.5 text-xs font-black text-slate-900 transition-colors hover:border-orange-200 hover:bg-orange-50 md:min-h-9"
             download
-            href={`${exportHref}${potentialQueryString(days)}`}
+            href={`${exportHref}${potentialQueryString({ ...asked, page: 1 })}`}
           >
             <Download aria-hidden className="h-4 w-4" />
             <span>

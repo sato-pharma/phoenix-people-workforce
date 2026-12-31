@@ -5,6 +5,7 @@ import { Mic, Sparkles, Square } from "lucide-react";
 
 import { postJson } from "@/components/recruitment/recruitment-fetch";
 import { phxButtonGhostClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { appendDictated, isDictationSupported, isSilentRecognitionError, startDictation, type DictationHandle } from "@/lib/phoenix-crm/dictation";
 import {
   MR_DICTATE_KEEP_OWN,
@@ -92,7 +93,7 @@ export function MrDictate({
       onChange(polishedValue);
       setUndo({ polishedValue, spokenValue });
     } catch (failure) {
-      setNotice(failure instanceof Error && failure.message ? failure.message : MR_DICTATE_KEPT);
+      setNotice(readFailureMessage(failure, MR_DICTATE_KEPT));
     } finally {
       setPolishing(false);
     }

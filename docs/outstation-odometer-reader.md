@@ -19,7 +19,7 @@ pure). Desk check: `approvals/checks.ts` (`odometerCheck`, chained by `findOdome
 
 ## Why it is built this way (25 Nov 2026)
 
-Dina Hamdy (District Manager, Delta) drove to Kafr El-Sheikh on 25 Nov (claim 422). Her car shows the kilometres
+B-12 (District Manager, Delta) drove to Kafr El-Sheikh on 25 Nov (claim 422). Her car shows the kilometres
 on a narrow green strip whose digits stand on their side in a phone photo.
 
 - Her arrival photo was refused 22 times between 10:54 and 11:51 Cairo. It was kept at 11:52 only because the
@@ -43,7 +43,6 @@ Re-running the reader on her two stored photos with production's keys:
   text, not by the odometer digits.
 - **`digit_count` is a counting aid, never a check.** Rollers show leading zeros (057108 is 57,108 in six digits),
   so a reading shorter than the count is not a misread.
-- The same final reader on seven other stored photos, three reads each, gave the same answer every time: Saad
-  Mohamed's 56,955 → 56,960 and 57,108 right, a second sideways display (claim 412) read 151,894, a street photo
+- The same final reader on seven other stored photos, three reads each, gave the same answer every time: one claim's 56,955 → 56,960 and 57,108 right, a second sideways display (claim 412) read 151,894, a street photo
   answered "not a dashboard". His 25 Nov departure photo (tiny digits, 57,109) is now refused instead of being
   misread as 51,109; with PR 781 the next photo is kept for the approver.

@@ -7,11 +7,14 @@ import { utcTaggedWallClock } from "@/lib/format/cairo-zone";
 import { dayRouteLine } from "@/lib/outstation/day-route-line";
 import {
   importGoogleLibrary,
+  type GoogleMapHandle,
   type GoogleMapsApi,
   type GoogleMarkerHandle,
   type GooglePolylineHandle,
 } from "@/lib/google-maps/browser";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { loadOpenMap } from "@/lib/maps/open-map";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 export type RouteCheckin = {
   address: string | null;
@@ -155,6 +158,7 @@ const NO_MARKERS: RouteMarker[] = [];
 export function FieldWorkforceRouteMap({
   checkins,
   copy = CHECKIN_COPY,
+  dayRoad = null,
   destination = null,
   frame = "card",
   markers = NO_MARKERS,
@@ -163,6 +167,12 @@ export function FieldWorkforceRouteMap({
 }: {
   checkins: RouteCheckin[];
   copy?: RouteMapCopy;
+  /**
+   * The road through this day's own points (encoded polyline), in the day line's own slate, so it is
+   * never read as the orange route the claim was priced on. It arrives after the map and takes the
+   * straight line's place on the map already drawn; absent, the straight line stays.
+   */
+  dayRoad?: string | null;
   destination?: RouteDestination | null;
   /**
    * "card" is the report card this map was built as: a heading, the description and the numbered
@@ -181,6 +191,12 @@ export function FieldWorkforceRouteMap({
   const mapRef = useRef<HTMLDivElement | null>(null);
   const markersRef = useRef<GoogleMarkerHandle[]>([]);
   const polylinesRef = useRef<GooglePolylineHandle[]>([]);
+  /** The map as last drawn, with its day line, for the road that arrives after it. */
+  const [drawn, setDrawn] = useState<{
+    dayLine: GooglePolylineHandle | null;
+    map: GoogleMapHandle;
+    Polyline: NonNullable<GoogleMapsApi["Polyline"]>;
+  } | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [googleMaps, setGoogleMaps] = useState<GoogleMapsApi | null>(null);
@@ -317,16 +333,19 @@ export function FieldWorkforceRouteMap({
           }));
         }
 
+        let dayLine: GooglePolylineHandle | null = null;
         if (PolylineCtor && linePath.length > 1) {
-          polylinesRef.current.push(new PolylineCtor({
+          dayLine = new PolylineCtor({
             map,
             path: linePath,
             strokeColor: isRealRoute ? "#f97316" : itinerary ? "#334155" : "#94a3b8",
             strokeOpacity: isRealRoute ? 0.9 : itinerary ? 0.85 : 0.5,
             strokeWeight: isRealRoute ? 4 : 3,
             zIndex: 2,
-          }));
+          });
+          polylinesRef.current.push(dayLine);
         }
+        setDrawn(PolylineCtor ? { Polyline: PolylineCtor, dayLine, map } : null);
 
         const bounds = LatLngBoundsCtor ? new LatLngBoundsCtor() : null;
         linePath.forEach((point) => bounds?.extend(point));
@@ -336,7 +355,7 @@ export function FieldWorkforceRouteMap({
         if (bounds && linePath.length + path.length + extraPins.length + tripPath.length > 1) map.fitBounds(bounds, 64);
         setError(null);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The map could not draw the route.");
+        setError(readFailureMessage(cause, "The map could not draw the route."));
       }
     };
 
@@ -345,6 +364,14 @@ export function FieldWorkforceRouteMap({
       cancelled = true;
     };
   }, [destination, googleMaps, markers, pinCount, points, ready, route, tripRoute]);
+
+  useEffect(() => {
+    const road = drawn && dayRoad ? decodePolyline(dayRoad) : [];
+    if (!drawn || road.length < 2) return;
+    drawn.dayLine?.setMap(null);
+    const line = new drawn.Polyline({ map: drawn.map, path: road, strokeColor: "#334155", strokeOpacity: 0.85, strokeWeight: 4, zIndex: 2 });
+    return () => line.setMap(null);
+  }, [dayRoad, drawn]);
 
   if (frame === "bare") {
     // The box alone. Square, like everything on the admin shell; the words around it are the
@@ -357,7 +384,7 @@ export function FieldWorkforceRouteMap({
         ) : (
           <>
             <div className="h-[360px] border border-slate-200 bg-slate-50 sm:h-[420px]" ref={mapRef} />
-            {!ready ? <p className="mt-1 text-xs text-slate-500">Loading the map&hellip;</p> : null}
+            {!ready ? <LoadingLine className="mt-1 text-xs text-slate-500">Loading the map…</LoadingLine> : null}
             {error ? <p className="mt-1 text-xs text-amber-700">{error}</p> : null}
           </>
         )}
@@ -386,7 +413,7 @@ export function FieldWorkforceRouteMap({
       ) : (
         <div className="space-y-3">
           <div className="h-[360px] rounded-md border border-slate-100 bg-slate-50 sm:h-[420px]" ref={mapRef} />
-          {!ready ? <p className="text-phx-md text-slate-500">Loading the map&hellip;</p> : null}
+          {!ready ? <LoadingLine className="text-phx-md text-slate-500">Loading the map…</LoadingLine> : null}
           {error ? <p className="text-phx-md text-amber-700">{error}</p> : null}
           {/*
             This line used to read "once the Maps key is allowed to use the Routes API", which named

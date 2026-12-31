@@ -20,7 +20,7 @@ export default async function AdminPrivateCalendarDayRecordsPage() {
   return (
     <div className="space-y-5">
       <AdminPageHero
-        description="A day someone worked that their Private Calendar cannot see — a meeting, a training, a conference. Phoenix asks you about a line's training days and about the people a rep names on a conference; you tick the days. You can also record one day for a whole group in one step. Only what you save covers a day."
+        description="A day someone worked that their Private Calendar cannot see — a meeting, a training, a conference. Phoenix asks you about a line's training days, about the people a rep names on a conference, and about a manager with an empty day whom a colleague's own record names; you tick the days. You can also record one day for a whole group in one step. Only what you save covers a day."
         eyebrow="Private Calendar"
         icon={<CalendarCheck className="h-3.5 w-3.5" />}
         title="Day Records"

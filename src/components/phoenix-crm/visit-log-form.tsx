@@ -58,8 +58,10 @@ import type { CapturedPin } from "@/components/phoenix-crm/capture-location";
 import { dayLabel } from "@/components/phoenix-crm/format";
 import { NO_PHARMACY_CODES, PharmacyCodeAndLocation, pharmacyCodesPayload, type PharmacyCodesTyped } from "@/components/phoenix-crm/pharmacy-code-location";
 import { customerMetaText, monthVisitsText, PENDING_COUNTS_NOTE, PENDING_PILL, pendingVisitsText } from "@/components/phoenix-crm/labels";
+import { SignPhotoOnVisit } from "@/components/phoenix-crm/sign-photo-ask";
 import { CrmSpeak, type VoiceNoteValue } from "@/components/phoenix-crm/speak";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
+import { hasTouchScreen } from "@/components/phoenix-crm/use-on-computer";
 import { silentFixPayload, useSilentFix } from "@/components/phoenix-crm/use-silent-fix";
 import { testAccountStandInPoint } from "@/lib/phoenix-crm/test-persona-rules";
 import { crmStepBackClassName, crmStepNextClassName } from "@/components/phoenix-crm/step-form";
@@ -111,6 +113,7 @@ import {
   type VoiceNoteLeaveWarning,
 } from "@/lib/phoenix-crm/unsaved-voice-note";
 import { isFollowUp, OBJECTION_NOTE_MAX, VISIT_NEXT_STEPS, VISIT_OBJECTIONS, type VisitNextStep, type VisitObjection } from "@/lib/phoenix-crm/visit-outcome";
+import { CHOOSE_THE_REP } from "@/lib/phoenix-crm/scope";
 import {
   CHOOSE_MANAGER_ABOVE,
   CHOOSE_VISIT_TYPE,
@@ -124,6 +127,7 @@ import type { SavedVisit, VisitCustomerOption, VisitFormView, VisitPerson } from
 import { isVisitRecordingRefusal } from "@/lib/phoenix-crm/visit-recording-rules";
 import { browserLocalStorage } from "@/lib/browser-storage/owner-scoped";
 import { findHeldVisit, readQueuedVisits } from "@/lib/phoenix-crm/visit-outbox";
+import { CRM_LOCKED_CODE } from "@/lib/phoenix-crm/lock-rules";
 import { loggedAgainStart, VISIT_SAVE_TIMEOUT_MS, type QueuedVisit } from "@/lib/phoenix-crm/visit-resend-rules";
 import { cn } from "@/lib/utils";
 import { decidersText, logVisitTypeLabel, type LogVisitType } from "@/components/phoenix-crm/visit-type-label";
@@ -255,7 +259,9 @@ function participantsOf(form: VisitFormView, seniorHrIds: ReadonlyArray<string>)
   const people = form.managers;
   if (form.enteredAs === "manager") {
     const me = people.find((person) => person.position === form.viewerPosition) ?? null;
-    const rep = enteringManagerHasRep(form) ? form.territory.repName : null;
+    // Two people on the seat (a handover): the note names both, and he picks one under the choice.
+    const seatReps = form.seatReps ?? [];
+    const rep = !enteringManagerHasRep(form) ? null : seatReps.length > 1 ? seatReps.map((person) => person.name).join(" or ") : form.territory.repName;
     const seniorOptions = me ? people.filter((person) => person.position > me.position) : [];
     return {
       options: [
@@ -434,10 +440,11 @@ export function VisitLogForm({
   const [reasonOpen, setReasonOpen] = useState(initialVisitType === "out_of_plan" && !initialReason?.trim());
   // A district manager entering starts on Double visit: his "My own visit" is closed (owner, 2026-10-16).
   // Not on a territory with no rep, where Double visit is closed too — the step then says where his
-  // visit goes instead of pre-picking one the save would refuse.
+  // visit goes instead of pre-picking one the save would refuse. Nor where the rep has LEFT
+  // (`ownVisitVacant`): a Double picked for him would credit somebody who is gone.
   // 🔒 A REP STARTS ON NOTHING (owner, 17 Dec 2026): a Single picked for him was a Single nobody chose.
   const [kind, setKind] = useState<PhoenixCrmVisitKind | null>(
-    form.enteredAs === "rep" ? null : form.ownVisitClosed && enteringManagerHasRep(form) ? "double" : "single",
+    form.enteredAs === "rep" ? null : form.ownVisitClosed && enteringManagerHasRep(form) && !form.ownVisitVacant ? "double" : "single",
   );
   // 🔒 HE IS ASKED WHEN HE PRESSES NEXT, BEFORE HE LEAVES THE STEP (owner, 17 Dec 2026). His yes is kept until he
   // changes the type or the people, so coming back through "Change something" does not ask him twice.
@@ -451,6 +458,8 @@ export function VisitLogForm({
   // A manager entering a chain ticks ONE OR MORE managers above himself (owner, 2026-11-17: a Pedia
   // district manager with his regional AND his national manager on one visit).
   const [seniorHrIds, setSeniorHrIds] = useState<string[]>([]);
+  // A manager entering a double or chain visit on a seat two people hold: the rep he went with.
+  const [repHrId, setRepHrId] = useState<string | null>(null);
   const [products, setProducts] = useState<string[]>(() => {
     const again = loggedAgainStart(retryOf)?.products ?? [];
     return again.length > 0 ? again : carriedProducts(customer);
@@ -558,13 +567,20 @@ export function VisitLogForm({
     form.enteredAs === "manager" && kind === "chain" && who.manager
       ? managerChainToStorage({ managerHrId: who.manager.hrId, above: who.seniorOptions, picked: who.seniors.map((person) => person.hrId) })
       : null;
+  // 🔴 A SEAT TWO PEOPLE HOLD (a handover: the rep serving notice and the new hire). The organogram's one
+  // "rep" is only the last of them it read, so a manager's double or chain visit says which he went with;
+  // the server checks the answer against the seat's own people (scope.ts `resolveVisitParticipants`).
+  const seatReps = form.enteredAs === "manager" ? (form.seatReps ?? []) : [];
+  const asksRep = seatReps.length > 1 && (kind === "double" || kind === "chain");
+  const chosenRep = asksRep ? (seatReps.find((person) => person.hrId === repHrId) ?? null) : null;
   const commentLength = comment.trim().length;
 
   // Each required step, answered or not — the same tests `draft` applies, in the same order, so the
   // header marks and the bar's jump agree with what Log visit would refuse.
   const reasonDone = visitType !== "out_of_plan" || unplannedReason.trim().length <= UNPLANNED_REASON_MAX;
+  const repAnswered = !asksRep || chosenRep !== null;
   const whoDone =
-    form.enteredAs === "rep" ? typeProblem === null : kind === "single" || (who.manager !== null && (kind !== "chain" || managerChain?.ok === true));
+    form.enteredAs === "rep" ? typeProblem === null : kind === "single" || (who.manager !== null && (kind !== "chain" || managerChain?.ok === true) && repAnswered);
   const productsDone = products.length > 0;
   const commentDone = commentLength > 0;
   // The last question is asked of an AM or PM customer when the rep records his own visit, and only
@@ -769,6 +785,7 @@ export function VisitLogForm({
       slots = company.value;
     } else {
       if (kind !== "single" && !who.manager) return { ok: false, problem: "You are not a manager of this territory. Reload the page." };
+      if (asksRep && chosenRep === null) return { ok: false, problem: CHOOSE_THE_REP };
       if (kind === "chain") {
         if (!managerChain) return { ok: false, problem: CHOOSE_MANAGER_ABOVE };
         if (!managerChain.ok) return { ok: false, problem: managerChain.error };
@@ -810,6 +827,8 @@ export function VisitLogForm({
         kind: slots.kind,
         managerHrId: slots.managerHrId,
         seniorHrId: slots.seniorHrId,
+        // Only a manager on a seat two people hold sends it: which of them the visit was with.
+        repHrId: chosenRep?.hrId ?? null,
         productManagerHrId: slots.productManagerHrId,
         // Everyone ticked, managers nearest first, then the product side (2026-10-27).
         companions: slots.companions,
@@ -891,7 +910,7 @@ export function VisitLogForm({
     // 🔴 SILENT, and read HERE for the same reason the stopwatch is: `draft` runs where React will
     // not allow an impure call, and reading this one writes to browser storage the first time. It
     // answers null wherever there is no storage to keep it in, and the save is identical either way.
-    const body = { ...next.payload, ...silentFixPayload(fix, savedAt), deviceInstallId: deviceInstallId() };
+    const body = { ...next.payload, ...silentFixPayload(fix, savedAt), deviceInstallId: deviceInstallId(), touchScreen: hasTouchScreen() };
     // 🔴 THE PRESS IS KEPT BEFORE THE REQUEST GOES (owner, 3 Nov 2026), so a reload or a dead battery cannot lose
     // it, and it is the one record that he pressed at all. Not kept, the save behaves as it always did: he is
     // never told a visit is safe on this phone when it is not.
@@ -933,8 +952,9 @@ export function VisitLogForm({
       onSaved(saved, next.customerName);
     } catch (error) {
       if (kept) {
-        // Only no signal is held. A refusal is an answer, and it is shown here as it always was.
-        if (isRetryableFailure(error)) {
+        // Only no signal is held, and a Phoenix CRM that is not open: the lock comes up over the page, and the phone sends the
+        // visit once it is. A refusal is an answer, and it is shown here as it always was.
+        if (isRetryableFailure(error) || errorCodeOf(error) === CRM_LOCKED_CODE) {
           leaveVisitWaiting(queueOwner, visitId);
           // Log it again across 02:00 is a new visit under a new id, and the phone now holds that one, so the old
           // row goes here. The pass walks only waiting rows, so nothing else would ever clear it.
@@ -992,7 +1012,7 @@ export function VisitLogForm({
   // The people, in the order they were ticked (a rep) or as the manager entering reads them.
   const whoNames = company
     ? picked.map((hrId) => who.offers.find((person) => person.hrId === hrId)?.name)
-    : [kind === "double" || kind === "chain" ? who.manager?.name : null, ...(kind === "chain" ? who.seniors.map((person) => person.name) : [])];
+    : [chosenRep?.name, kind === "double" || kind === "chain" ? who.manager?.name : null, ...(kind === "chain" ? who.seniors.map((person) => person.name) : [])];
   const whoLine = [kindLabel, ...whoNames].filter(Boolean).join(" · ");
   const companyLine = kind === "single" ? "On your own" : `With ${whoNames.filter(Boolean).join(", ")}`;
   const objectionLabel = objection ? (VISIT_OBJECTIONS.find((entry) => entry.key === objection)?.label ?? null) : null;
@@ -1077,6 +1097,8 @@ export function VisitLogForm({
             {customer.lastNextStep.dueOn ? `, by ${dayLabel(customer.lastNextStep.dueOn)}` : ""}.
           </CrmNote>
         ) : null}
+        {/* The clinic waits on a new photo of its sign, and he is at its door (owner, 25 Dec 2026). */}
+        <SignPhotoOnVisit places={customer.places} />
         {/* Never a warning and never a gate: he logs this visit exactly as he would any other. The one
             thing worth saying is what validating buys him. */}
         {customer.pending ? (
@@ -1159,7 +1181,7 @@ export function VisitLogForm({
             options={who.options.map((option) => ({ ...option, disabled: option.disabled || saving }))}
             value={kind}
           />
-          {form.enteredAs === "manager" && form.ownVisitClosed && !enteringManagerHasRep(form) ? (
+          {form.enteredAs === "manager" && form.ownVisitClosed && (form.ownVisitVacant || !enteringManagerHasRep(form)) ? (
             <p className="text-xs font-semibold leading-5 text-amber-800">
               {/* A vacant seat is not a dead end any more (owner, 2026-10-19): the line says where this
                   visit goes and what it keeps, instead of sending him to another screen. */}
@@ -1214,6 +1236,22 @@ export function VisitLogForm({
               ) : (
                 <p className="text-sm font-semibold text-slate-500">No manager sits above you in this territory.</p>
               )}
+            </div>
+          ) : null}
+          {asksRep ? (
+            // Two people hold this territory, so he says which of them the visit was with.
+            <div className="grid min-w-0 gap-2 border border-slate-200 p-3">
+              <p className="text-sm font-black text-slate-900">The rep who was on the visit</p>
+              <CrmChoice
+                columns={2}
+                label="The rep who was on the visit"
+                onChange={(next) => {
+                  setProblem(null);
+                  setRepHrId(next);
+                }}
+                options={seatReps.map((person) => ({ value: person.hrId, label: <span dir="auto">{person.name}</span>, disabled: saving }))}
+                value={repHrId}
+              />
             </div>
           ) : null}
         </div>
@@ -1510,7 +1548,7 @@ export function VisitLogForm({
               id="phoenix-crm-visit-objection-note"
               maxLength={OBJECTION_NOTE_MAX}
               onChange={(event) => setObjectionNote(event.target.value)}
-              placeholder="e.g. the 30-tablet pack is too big for most patients"
+              placeholder="e.g. the 30 pack is too big"
               value={objectionNote}
             />
           </CrmField>
@@ -1593,7 +1631,9 @@ export function VisitLogForm({
               {problem ? (
                 <p className="flex min-w-0 items-start gap-2 text-sm font-black text-rose-700">
                   <CircleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span className="min-w-0 break-words">{browserNamed(problem)}</span>
+                  <span className="min-w-0 flex-1 whitespace-pre-line break-words [unicode-bidi:plaintext]">
+                    {browserNamed(problem)}
+                  </span>
                 </p>
               ) : check.ok ? (
                 <p className="flex min-w-0 items-start gap-2">

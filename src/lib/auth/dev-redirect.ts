@@ -24,6 +24,29 @@ import { NextResponse } from "next/server";
  * (audit point 17, 2026-10-26): a 307 would replay the POST onto the next hop, and only a 303 turns
  * the browser's next request into a plain GET.
  */
+/**
+ * The `next` a dev sign-in may land on: a path on THIS site, or the fallback.
+ *
+ * One leading slash is not enough to prove that. `/.//other.example` and `/x/..//other.example` both
+ * start with one, and URL resolution folds each into the path `//other.example` — which, sent as the
+ * relative `Location` below, a browser reads as ANOTHER site (23 Dec 2026). A backslash is refused
+ * too: browsers read it as a slash. So the path is judged AFTER it is resolved, the way it is sent.
+ */
+export function normalizeNextPath(value: string | null, fallback: string) {
+  const next = value?.trim();
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) {
+    return fallback;
+  }
+  try {
+    const resolved = new URL(next, "http://localhost");
+    if (resolved.host !== "localhost" || resolved.pathname.startsWith("//")) return fallback;
+  } catch {
+    return fallback;
+  }
+
+  return next;
+}
+
 export function devRelativeRedirect(target: URL, status: 303 | 307 = 307) {
   return new NextResponse(null, {
     headers: { Location: `${target.pathname}${target.search}` },

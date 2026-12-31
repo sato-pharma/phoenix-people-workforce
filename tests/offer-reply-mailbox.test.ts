@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { resolveOfferSender } from "../src/lib/offers/identity.ts";
 import { JOB_OFFER_SENDER_ADDRESSES } from "../src/lib/email/job-offer-sender.ts";
-import { applySenderOverride, resolveEmailProviders, senderOverrideRefusal } from "../src/lib/email/email-providers.ts";
+import { applySenderOverride, brevoReplyToAddress, resolveEmailProviders, senderOverrideRefusal } from "../src/lib/email/email-providers.ts";
 import {
   receivingDomain,
   resolveReplyToAddress,
@@ -245,10 +245,27 @@ export async function runOfferReplyMailboxTests() {
     "an offer is never re-addressed to another account's own mailbox",
   );
   assert.equal(
-    senderOverrideRefusal(offerEmail(offerFrom), notificationFrom, "Brevo")?.outcome,
-    "failover",
-    "an offer is never re-branded as Phoenix Workforce",
+    senderOverrideRefusal(offerEmail(offerFrom), notificationFrom, "Brevo"),
+    null,
+    "Brevo holds send.satopharma.com, so it takes the offer (owner, 2026-12-24)",
   );
+  assert.equal(
+    applySenderOverride(offerFrom, notificationFrom),
+    "Sato Pharma <hr@send.satopharma.com>",
+    "and the offer leaves as HR on that domain, never as phoenix@ and never named Phoenix Workforce",
+  );
+  assert.equal(applySenderOverride("hr@satopharma.com", notificationFrom), "hr@send.satopharma.com", "an offer with no name never borrows Phoenix's");
+  assert.equal(
+    senderOverrideRefusal(offerEmail(offerFrom), "Phoenix Workforce <phoenix@send.satopharma.com.example.net>", "Brevo")?.outcome,
+    "failover",
+    "a look-alike domain is not one of the owner's two",
+  );
+  // Brevo carries ONE Reply-To: on an offer it is the owner's (his 2026-10-13 rule), wherever he
+  // stands in the list; every other email keeps the first.
+  const bothReplies = "hr@satopharma.com, omar.anwar@satopharma.com";
+  assert.equal(brevoReplyToAddress({ from: offerFrom, replyTo: bothReplies }), adminMailbox, "a candidate's reply reaches the owner through the backup too");
+  assert.equal(brevoReplyToAddress({ from: offerFrom, replyTo: "hr@satopharma.com" }), "hr@satopharma.com", "never an address the message did not name");
+  assert.equal(brevoReplyToAddress({ from: notificationFrom, replyTo: bothReplies }), "hr@satopharma.com", "every other email keeps the first");
   assert.equal(
     senderOverrideRefusal(offerEmail(offerFrom), "hr@send.satopharma.com", "Resend account 2"),
     null,
@@ -265,13 +282,13 @@ export async function runOfferReplyMailboxTests() {
     "the override itself is unchanged for everything that is not an offer",
   );
 
-  // And the same decision made by the REAL provider objects, with the real production values: the
-  // account declines the offer before it reaches the network, so `fetch` is never called.
+  // And the same decision made by the REAL provider objects, with the real production values: Brevo
+  // puts the offer on the wire as hr@send, and on a domain of its own it never reaches the network.
   const savedFetch = globalThis.fetch;
-  let fetchCalls = 0;
-  globalThis.fetch = (() => {
-    fetchCalls += 1;
-    throw new Error("a provider must not reach the network for an offer it cannot send as HR");
+  const sentBodies: Array<{ replyTo?: { email: string }; sender: { email: string; name?: string } }> = [];
+  globalThis.fetch = (async (_url: unknown, init?: { body?: unknown }) => {
+    sentBodies.push(JSON.parse(String(init?.body)));
+    return new Response(JSON.stringify({ messageId: "brevo-offer-1" }), { status: 201 });
   }) as typeof globalThis.fetch;
   try {
     await withEnvAsync(
@@ -281,15 +298,18 @@ export async function runOfferReplyMailboxTests() {
         EMAIL_FAILOVER_ENABLED: undefined,
       },
       async () => {
-        const providers = resolveEmailProviders();
         // The only backup since 2026-11-06 is Brevo (one Resend, one Brevo — email-providers.ts).
-        for (const name of ["brevo"]) {
-          const provider = providers.find((candidate) => candidate.name === name);
-          assert.ok(provider, `${name} must be in the chain for this assertion to mean anything`);
-          const result = await provider.send(offerEmail(offerFrom));
-          assert.equal(result.outcome, "failover", `${name} must decline a job offer it would have to re-address`);
-        }
-        assert.equal(fetchCalls, 0, "no backup account may put an offer on the wire under its own address");
+        const brevo = resolveEmailProviders().find((candidate) => candidate.name === "brevo");
+        assert.ok(brevo, "brevo must be in the chain for this assertion to mean anything");
+        const result = await brevo.send({ ...offerEmail(offerFrom), replyTo: bothReplies });
+        assert.equal(result.outcome, "sent", "an offer leaves through Brevo when Resend cannot take it");
+        assert.deepEqual(sentBodies[0].sender, { email: "hr@send.satopharma.com", name: "Sato Pharma" });
+        assert.deepEqual(sentBodies[0].replyTo, { email: adminMailbox });
+
+        process.env.BREVO_EMAIL_FROM = "Phoenix Workforce <phoenix@send2.satopharma.com>";
+        const refused = await brevo.send(offerEmail(offerFrom));
+        assert.equal(refused.outcome, "failover", "on a domain with no allowed offer address the account declines");
+        assert.equal(sentBodies.length, 1, "no backup account may put an offer on the wire under its own address");
       },
     );
   } finally {

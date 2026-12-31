@@ -1,7 +1,7 @@
 // Phoenix Support — finding the customer a rep names, in the rep's OWN List. Pure: no I/O (the read is
 // assistant-live.ts).
 //
-// Owner, 9 Dec 2026: "I cannot validate Dr. Muhammad Morsi" → the bot finds that doctor and walks the rep
+// Owner, 9 Dec 2026: "I cannot validate Dr. Muhammad Borsi" → the bot finds that doctor and walks the rep
 // through, "with links". His pick the same day: "Yes, his own list only" — the bot reads only what the rep's own
 // List screen already shows him (`loadTerritoryList`, which is blinded for a rep by `blindTerritoryList`), and
 // from that only the name, AM or PM, where the customer stands in the List's own words, the reason on a Validate
@@ -81,6 +81,25 @@ export function supportCustomerFact(customer: SupportListCustomer, url: (path: s
     status,
     where: where || null,
   };
+}
+
+// ── Whose List is read ──
+
+/**
+ * Every customer of the territories the person holds THEMSELF, or null when they hold none in an open line (a
+ * manager's own List does not exist: "could not be read", never "not on your List").
+ *
+ * The territory is always named. The List screen sends its own and `loadTerritoryList` has no default, so a
+ * read without one is refused for everybody ("This territory is not in the organogram"). Never
+ * `scopeTerritories`: that is a manager's whole team, and the owner's pick is "his own list only".
+ */
+export async function supportOwnListCustomers<Customer>(
+  viewer: { ownTerritories: ReadonlyArray<{ seatId: string }> },
+  loadList: (seatId: string) => Promise<{ customers: readonly Customer[] }>,
+): Promise<Customer[] | null> {
+  if (viewer.ownTerritories.length === 0) return null;
+  const lists = await Promise.all(viewer.ownTerritories.map((seat) => loadList(seat.seatId)));
+  return lists.flatMap((list) => [...list.customers]);
 }
 
 // ── Matching what the rep wrote to a name on the List ──

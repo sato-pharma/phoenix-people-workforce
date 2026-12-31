@@ -425,7 +425,7 @@ export function resolveDoubleVisitAccessScope(
   // the line. Without this a GPM saw only their direct chain (≈30 of ≈1,900 line visits).
   //
   // A line OVERRIDE wins when one exists, read exactly as doctor coverage reads it (its `line`
-  // basis): some managers cover more than one line — Ahmed Sharaf (B-155) is recorded on Pedia and
+  // basis): some managers cover more than one line — B-155 is recorded on Pedia and
   // owns brands on Anti Infective too (owner, 2026-08-09) — and the employee record alone lost every
   // rep on his second line from this board (owner, 2026-10-20). The ladder above already runs over
   // the whole directory, so a second line's DSMs and RSMs are cut exactly like the first's.
@@ -576,7 +576,13 @@ function extractNameAreaLine(value: string | null | undefined) {
 async function paginateLiveMirrorVisits(
   dateFrom: string,
   dateTo: string,
-  options?: { includeResignedAgents?: boolean; kpiOnly?: boolean; shareSettledWeeks?: boolean; visitDates?: readonly string[]; withoutVisitDetail?: boolean },
+  options?: {
+    includeResignedAgents?: boolean;
+    kpiOnly?: boolean;
+    shareSettledWeeks?: boolean;
+    visitDates?: readonly string[];
+    withoutVisitDetail?: boolean;
+  },
 ): Promise<MirrorVisitRow[]> {
   // Reads through the CRM single-door double-visit loader (keyset-paginated past the PostgREST
   // row cap, resigned/excluded agents removed by default). The canonical double-visit predicate —
@@ -591,6 +597,8 @@ async function paginateLiveMirrorVisits(
   const read = (filter: { dateFrom: string; dateTo: string; visitDates?: readonly string[] }) =>
     getDoubleVisitRows<MirrorVisitRow>({
       ...filter,
+      // The focus panel's older weeks: a stretch of them comes back in one request.
+      inOneStatement: options?.shareSettledWeeks === true && !filter.visitDates,
       includeResignedAgents: options?.includeResignedAgents,
       // Counts visits: only the rows that count (counts_in_kpi — never a campaign, archived or uncounted copied old visit).
       // Outstation trip evidence passes kpiOnly: false — money is decided on it, so it reads every worked row.
@@ -608,11 +616,11 @@ async function paginateLiveMirrorVisits(
         // request's bytes on every manager's landing (494 KB against 219 KB, one week, 2 Nov 2026).
         (options?.withoutVisitDetail ? "" : `, ${PHOENIX_VISIT_DETAIL_COLUMNS}`),
     });
-  // Whole days only (see findDoubleVisitCalendarDays): every row of each listed day, whoever it names.
-  if (options?.visitDates && options.shareSettledWeeks) {
+  if (options?.shareSettledWeeks) {
     const sharedKey = sharedReadKey({ includeResignedAgents: options.includeResignedAgents, withoutVisitDetail: options.withoutVisitDetail });
-    return readListedDaysSharingSettledWeeks(options.visitDates, { end: dateTo, start: dateFrom }, read, sharedKey);
+    return readWindowSharingSettledWeeks({ end: dateTo, start: dateFrom }, read, sharedKey);
   }
+  // Whole days only (see findDoubleVisitCalendarDays): every row of each listed day, whoever it names.
   if (options?.visitDates) return readListedDayRuns(options.visitDates, { end: dateTo, start: dateFrom }, read);
   return read({ dateFrom, dateTo });
 }
@@ -652,61 +660,118 @@ const SETTLED_DOUBLE_VISIT_WEEKS = "double-visit-settled-weeks";
 /** A whole week is settled once its last day is more than this many days old. */
 const SETTLED_WEEK_AFTER_DAYS = 7;
 
-/** One hour is the owner's word (2026-11-03). The budget holds about two years of weeks: 17,897 rows in the 44 weeks to 3 Nov 2026. */
-export const SETTLED_WEEK_READ_LIMITS = { maxEntries: 120, maxRowsTotal: 40_000, ttlMs: 60 * 60 * 1000 };
+/** One hour is the owner's word (2026-11-03). The panel needs every week since January 2026 at once, so the budget is the
+ * 120 weeks' own, to spring 2028: about 22,000 rows in the 51 weeks to 26 Dec 2026, 430 a week. Past it each open would
+ * drop a week and read it again. */
+export const SETTLED_WEEK_READ_LIMITS = { frozen: true, maxEntries: 120, maxRowsTotal: 60_000, ttlMs: 60 * 60 * 1000 };
+
+/** The most weeks one request brings: a quarter of double visits is 0.1 to 0.4 s of the database. */
+const SETTLED_WEEKS_PER_READ = 13;
+
+/** The Mondays of these weeks, cut into stretches one request each can bring. Pure, exported for its unit test. */
+export function settledWeekStretches(weeks: readonly string[]): string[][] {
+  const stretches: string[][] = [];
+  for (const week of [...weeks].sort()) {
+    const open = stretches.at(-1);
+    if (open && week < addDaysIso(open[0], SETTLED_WEEKS_PER_READ * 7)) open.push(week);
+    else stretches.push([week]);
+  }
+  return stretches;
+}
 
 /**
- * A read of listed whole days that takes its settled weeks from one copy every manager shares.
+ * Reads one settled week, together with every other week asked for in the same moment (25 Dec 2026, "Fix Training
+ * Manager"). The panel's weeks went to the database one request each, four at a time: about 24 of them, 2.4 s, on a
+ * first open. Each week is still kept, and shared, on its own.
+ *
+ * A week with no visit in it answers `[]`, which may be kept, only when the request that brought it brought visits for
+ * another week. A request that brought nothing at all answers null, which never is: the door answers `[]` for a missing
+ * view, and an hour of that would read as nobody having visited.
+ */
+function settledWeekReader<Row extends { id: string; visit_date: string }>(
+  read: (filter: { dateFrom: string; dateTo: string }) => Promise<Row[]>,
+): (week: string) => Promise<Row[] | null> {
+  let asked: string[] = [];
+  let together: Promise<Map<string, Row[] | null>> | null = null;
+  const readAsked = async () => {
+    const weeks = asked;
+    asked = [];
+    together = null;
+    const byWeek = new Map<string, Row[] | null>();
+    await mapWithConcurrency(settledWeekStretches(weeks), LISTED_DAY_RUN_CONCURRENCY, async (stretch) => {
+      const rows = await read({ dateFrom: stretch[0], dateTo: addDaysIso(stretch[stretch.length - 1], 6) });
+      for (const week of stretch) byWeek.set(week, rows.length > 0 ? [] : null);
+      // A week between two asked-for ones comes along unasked, and is left out. The rows are put in id order here, once an
+      // hour, because a chain visit is resolved from its day's rows in that order (readListedDayRuns).
+      for (const row of [...rows].sort((left, right) => compareUuidText(left.id, right.id))) byWeek.get(isoWeekStart(row.visit_date))?.push(row);
+    });
+    return byWeek;
+  };
+  return async (week) => {
+    asked.push(week);
+    together ??= Promise.resolve().then(readAsked);
+    return (await together).get(week) ?? null;
+  };
+}
+
+/** The last day a settled week may end on, for a window ending `windowEnd`. */
+const newestSettledDayOf = (windowEnd: string) => addDaysIso(windowEnd, -SETTLED_WEEK_AFTER_DAYS - 1);
+
+/** Every day of the window that no settled week holds: the 8 to 14 newest days, which are always read live. Exported
+ * for its unit test. */
+export function recentDoubleVisitDays(window: { end: string; start: string }): string[] {
+  const days: string[] = [];
+  const first = isoWeekStart(addDaysIso(newestSettledDayOf(window.end), 1));
+  for (let day = first < window.start ? window.start : first; day <= window.end; day = addDaysIso(day, 1)) days.push(day);
+  return days;
+}
+
+/** The Mondays of the window's settled weeks, oldest first: every week before {@link recentDoubleVisitDays}. */
+function settledWeeksOf(window: { end: string; start: string }): string[] {
+  const weeks: string[] = [];
+  const firstRecent = isoWeekStart(addDaysIso(newestSettledDayOf(window.end), 1));
+  for (let week = isoWeekStart(window.start); week < firstRecent; week = addDaysIso(week, 7)) weeks.push(week);
+  return weeks;
+}
+
+/**
+ * Every double visit of a window, its settled weeks from one copy every manager shares. The rows of each day are in id
+ * order; the days are not in any order of their own.
  *
  * WHY (2026-11-03, "fix the manager's double-visit panel on the home"). The portal focus panel was the
- * slowest card on a manager's home: about 5.8 s and 28 requests in a typical minute on 3 Nov 2026. The typical
- * manager had double-visited on 62 days since January, so each open read those whole days again, about 6,200
- * rows with no probationer's days on top, and so did every other manager. A week more than 7 days old hardly
- * changes, and the owner chose how late it may be: a correction to one may reach the panel up to an hour late.
- * So each settled week is read whole, once an hour, and everyone filters it to their own days. The last 7 days
- * are always read live.
+ * slowest card on a manager's home: about 5.8 s and 28 requests in a typical minute on 3 Nov 2026. Every manager read
+ * his own days again on every open, about 6,200 rows, and most of them were the same rows. A week more than 7 days old
+ * hardly changes, and the owner chose how late it may be: a correction to one may reach the panel up to an hour late.
+ * So each settled week is read whole, once an hour, for everyone. The last 7 days are always read live.
  *
- * WHY THE SAME ROWS. The door's duplicate collapse works inside one day and the rows are cut to the listed
- * days after it, so each listed day holds exactly what readListedDayRuns gives it; the sort puts them back in
- * the same id order. Credit is decided from these rows on every open (liveDoubleVisitRowsFromMirror), with
- * that open's identity overrides and directory, so only the visits themselves can be an hour old.
+ * WHY THE WHOLE WINDOW, AND NOT ONE PERSON'S DAYS OF IT (26 Dec 2026, "speed up manager cards"). The panel asked the
+ * database which days its people had, a search of the year of about 1 s on every open, waited, and only then asked for
+ * the weeks. A first open already brought nearly every week, so the copy now holds them all from the start, the search
+ * is answered from the copy itself ({@link visitsCountedFor}), and nothing here waits for anybody's name. Every manager
+ * looks at the same frozen rows: copying a year for each of them held the server up for everybody else.
  *
- * An empty week is never kept: this door answers [] for a missing view, and an hour of that would read as
- * nobody having visited. A failed read keeps nothing either. Exported for its unit test.
+ * WHY THE SAME ROWS. The door's duplicate collapse works inside one day, so a week read whole holds exactly the rows a
+ * read of the window has for it. Credit is decided from these rows on every open (liveDoubleVisitRowsFromMirror), with
+ * that open's identity overrides and directory, so only the visits themselves can be an hour old. A read that brought
+ * nothing keeps nothing (`settledWeekReader`), and neither does a failed one. Exported for its unit test.
  */
-export async function readListedDaysSharingSettledWeeks<Row extends { id: string; visit_date: string }>(
-  days: readonly string[],
+export async function readWindowSharingSettledWeeks<Row extends { id: string; visit_date: string }>(
   window: { end: string; start: string },
   read: (filter: { dateFrom: string; dateTo: string; visitDates?: string[] }) => Promise<Row[]>,
   sharedKey: string,
   now: () => number = Date.now,
 ): Promise<Row[]> {
-  const listed = new Set(days.filter((day) => day >= window.start && day <= window.end));
-  const newestSettledDay = addDaysIso(window.end, -SETTLED_WEEK_AFTER_DAYS - 1);
-  const recentDays: string[] = [];
-  const settledWeeks = new Set<string>();
-  for (const day of listed) {
-    const week = isoWeekStart(day);
-    if (addDaysIso(week, 6) <= newestSettledDay) settledWeeks.add(week);
-    else recentDays.push(day);
-  }
+  const readWeek = settledWeekReader(read);
   const [recent, settled] = await Promise.all([
-    readListedDayRuns(recentDays, window, read),
-    mapWithConcurrency([...settledWeeks], LISTED_DAY_RUN_CONCURRENCY, async (week) => {
-      const { rows } = await getOrLoadShared(
-        SETTLED_DOUBLE_VISIT_WEEKS,
-        `${sharedKey}|${week}`,
-        async () => {
-          const weekRows = await read({ dateFrom: week, dateTo: addDaysIso(week, 6) });
-          return weekRows.length > 0 ? weekRows : null;
-        },
-        SETTLED_WEEK_READ_LIMITS,
-        now,
-      );
-      return (rows ?? []).filter((row) => listed.has(row.visit_date));
-    }),
+    readListedDayRuns(recentDoubleVisitDays(window), window, read),
+    Promise.all(
+      settledWeeksOf(window).map((week) =>
+        getOrLoadShared(SETTLED_DOUBLE_VISIT_WEEKS, `${sharedKey}|${week}`, () => readWeek(week), SETTLED_WEEK_READ_LIMITS, now),
+      ),
+    ),
   ]);
-  return [...recent, ...settled.flat()].sort((left, right) => compareUuidText(left.id, right.id));
+  // The window may open in the middle of a week, which is kept whole.
+  return [...settled.flatMap(({ rows }) => (rows ?? []).filter((row) => row.visit_date >= window.start)), ...recent];
 }
 
 // RETIRED 2026-08-01: a hardcoded agent_crm_id -> hr_id corrections map used to live here, with two
@@ -727,8 +792,8 @@ export async function readListedDaysSharingSettledWeeks<Row extends { id: string
 // 🔴 BUT ONLY THROUGH THE SHARED WATERFALL, NEVER AS A BARE crm_id → hr_id LOOKUP (2026-10-26). A
 // mapping names who a CRM account belonged to, not who holds it today, and an account passes from a
 // leaver to the next hire on the same territory. Applied bare, the 2026-08-28 mapping of account
-// 1437 ("( Sohag 2 / A )") to Mostafa Khaled, who left on 30 Apr, kept crediting every double visit
-// with Mariam Younan, who has held that account since her 1 Oct hire, to him. So her District
+// 1437 ("( Sohag 2 / A )") to B-150, who left on 30 Apr, kept crediting every double visit
+// with AI-0023, who has held that account since her 1 Oct hire, to him. So her District
 // Manager's coverage card listed her as never double-visited while the probation watchlist beside it
 // read DV DONE from the same three visits. The waterfall (resolveEmployeeAttribution) scopes the
 // mapping to the label it was saved against and to the mapped person's own employment, so a reseated
@@ -856,13 +921,26 @@ export function resolveDoubleVisitChains(
   isManagerKey: (key: string) => boolean,
   isMedicalRepKey: (key: string) => boolean,
 ): Map<string, DoubleVisitChainResolution> {
+  // A chain only ever walks through a manager who was himself visited that day, and there are few of them, so they are
+  // found first and nobody else's visits are gathered (26 Dec 2026: gathering everybody's was most of this step's time).
+  const visitedManagersByDate = new Map<string, Set<string>>();
+  for (const row of mirrorRows) {
+    const key = canonicalHrIdKey(row.agent_hr_id);
+    if (!key || !isManagerKey(key)) continue;
+    const managers = visitedManagersByDate.get(row.visit_date);
+    if (managers) managers.add(key);
+    else visitedManagersByDate.set(row.visit_date, new Set([key]));
+  }
+
   // Per date: a hinge (double-visitor) key -> everyone that person double-visited that day.
   const adjacencyByDate = new Map<string, Map<string, Map<string, MirrorAdjacencyNode>>>();
   for (const row of mirrorRows) {
-    if (!row.agent_hr_id) continue;
-    const agentKey = canonicalHrIdKey(row.agent_hr_id);
+    const visitedManagers = visitedManagersByDate.get(row.visit_date);
+    if (!visitedManagers || !row.agent_hr_id) continue;
     const hingeKey = canonicalHrIdKey(row.double_hr_id);
-    if (!agentKey || !hingeKey) continue;
+    if (!hingeKey || !visitedManagers.has(hingeKey)) continue;
+    const agentKey = canonicalHrIdKey(row.agent_hr_id);
+    if (!agentKey) continue;
     const byHinge = adjacencyByDate.get(row.visit_date) ?? new Map<string, Map<string, MirrorAdjacencyNode>>();
     const nodes = byHinge.get(hingeKey) ?? new Map<string, MirrorAdjacencyNode>();
     const node = nodes.get(agentKey) ?? {
@@ -913,6 +991,7 @@ export function resolveDoubleVisitChains(
 
   const resolutions = new Map<string, DoubleVisitChainResolution>();
   for (const row of mirrorRows) {
+    if (!visitedManagersByDate.has(row.visit_date)) continue;
     const hingeKey = canonicalHrIdKey(row.agent_hr_id); // the (manager) VISITED party = the hinge
     if (!hingeKey || !isManagerKey(hingeKey)) continue;
     const period = periodFromAmpm(row.ampm);
@@ -947,8 +1026,6 @@ export async function getLiveDoubleVisitRows(
     visitDates?: readonly string[];
     /** Leave the Phoenix field set out of the read, for a caller that prints no visit (the focus panel). */
     withoutVisitDetail?: boolean;
-    /** The focus panel only: listed days of a settled week come from a copy up to an hour old (readListedDaysSharingSettledWeeks). */
-    shareSettledWeeks?: boolean;
     /** The identity overrides the caller already read, so ONE snapshot decides both which days were
      * read and who each visit is credited to. */
     crmIdentityResolutions?: readonly CrmResolutionRow[];
@@ -968,15 +1045,23 @@ export async function getLiveDoubleVisitRows(
   );
 }
 
-/** The attribution half of {@link getLiveDoubleVisitRows}: a window's mirror rows, credited to the
- * right people and enriched from the directory. Each day is resolved from its own rows alone (the
- * chain note below), so a read of whole days gives each of those days exactly the rows a read of
- * the whole window gives it. Pure, exported for its unit test. */
-export function liveDoubleVisitRowsFromMirror(
-  mirrorRows: MirrorVisitRow[],
-  employees: EmployeeDirectoryRow[],
-  crmIdentityResolutions: readonly CrmResolutionRow[],
-): DoubleVisitDbRow[] {
+/** Every double visit the focus panel can count, the settled weeks from the shared copy. It alone may read that copy. */
+function readFocusRows(window: { end: string; start: string }): Promise<MirrorVisitRow[]> {
+  return paginateLiveMirrorVisits(window.start, window.end, { shareSettledWeeks: true, ...FOCUS_READ_SHAPE });
+}
+
+/** The panel's window today: the trend's first month to Cairo's today. */
+function focusWindowOf(buckets: readonly { month: string }[]) {
+  return { end: todayIso(), start: `${buckets[0].month}-01` };
+}
+
+/** Fills the shared copy of the settled weeks, for a server that has just started (warm-weeks.ts). Keeps nothing else. */
+export async function readFocusWeeksIntoMemory(): Promise<void> {
+  await readFocusRows(focusWindowOf(focusMonthBuckets(FOCUS_TREND_START_MONTH)));
+}
+
+/** Who each visit is credited to, for one directory and one snapshot of the identity overrides. */
+function visitCreditor(employees: EmployeeDirectoryRow[], crmIdentityResolutions: readonly CrmResolutionRow[]) {
   // Only an account an admin mapped is re-resolved here; every other row keeps the hr id the sync
   // stamped with this same waterfall. A mapped account is answered as the sync answers it on that
   // row's date — the mapped person inside their own employment, otherwise whoever the account's
@@ -1003,18 +1088,88 @@ export function liveDoubleVisitRowsFromMirror(
       .map((employee) => canonicalHrIdKey(employee.hrId))
       .filter((key): key is string => Boolean(key)),
   );
-  // Recover senior-manager double visits that the CRM split into a manager→manager record plus a
-  // separate manager→MR record on the same day (see resolveDoubleVisitChains). Both halves are
-  // always inside [dateFrom, dateTo] because they share a date, so any range the callers request
-  // is self-sufficient for resolution.
-  const chainResolutions = resolveDoubleVisitChains(
-    mirrorRows,
-    (key) => managerHrIdKeys.has(key),
-    (key) => medicalRepHrIdKeys.has(key),
-  );
-  return mirrorRows.map((visit) =>
-    dbRowFromMirrorVisit(visit, employeeByHrKey, managerHrIdKeys, chainResolutions.get(visit.id) ?? null, resolveOverriddenHrId),
-  );
+  return {
+    /** The rows of whole days, credited. `counts` leaves out the visits its caller has no use for. */
+    credit: (
+      mirrorRows: MirrorVisitRow[],
+      counts?: (visit: MirrorVisitRow, chain: DoubleVisitChainResolution | null) => boolean,
+    ): DoubleVisitDbRow[] => {
+      // Recover senior-manager double visits that the CRM split into a manager→manager record plus a
+      // separate manager→MR record on the same day (see resolveDoubleVisitChains). Both halves are
+      // always inside [dateFrom, dateTo] because they share a date, so any range the callers request
+      // is self-sufficient for resolution.
+      const chains = resolveDoubleVisitChains(
+        mirrorRows,
+        (key) => managerHrIdKeys.has(key),
+        (key) => medicalRepHrIdKeys.has(key),
+      );
+      const credited: DoubleVisitDbRow[] = [];
+      for (const visit of mirrorRows) {
+        const chain = chains.get(visit.id) ?? null;
+        if (counts && !counts(visit, chain)) continue;
+        credited.push(dbRowFromMirrorVisit(visit, employeeByHrKey, managerHrIdKeys, chain, resolveOverriddenHrId));
+      }
+      return credited;
+    },
+    /** Who a mapped CRM account's visit belongs to on its own date; undefined for every other visit. */
+    overriddenHrId: resolveOverriddenHrId,
+  };
+}
+
+/** The attribution half of {@link getLiveDoubleVisitRows}: a window's mirror rows, credited to the
+ * right people and enriched from the directory. Each day is resolved from its own rows alone (the
+ * chain note above), so a read of whole days gives each of those days exactly the rows a read of
+ * the whole window gives it. Pure, exported for its unit test. */
+export function liveDoubleVisitRowsFromMirror(
+  mirrorRows: MirrorVisitRow[],
+  employees: EmployeeDirectoryRow[],
+  crmIdentityResolutions: readonly CrmResolutionRow[],
+): DoubleVisitDbRow[] {
+  return visitCreditor(employees, crmIdentityResolutions).credit(mirrorRows);
+}
+
+/**
+ * A window's visits, credited, cut to the ones that name one of these people: all the focus panel counts from.
+ *
+ * WHY THE CUT (26 Dec 2026, "speed up manager cards"). Crediting every visit of a district manager's days, 6,454 of them
+ * for one who had visited on 111 days, was 0.3 s in which the server answered nobody, on every open, for the counts of
+ * at most nine people.
+ *
+ * WHY THE FIGURES ARE THE WHOLE WINDOW'S. A visit reaches a person's figure as its agent, as anybody beside him, as the
+ * rep a chain visit resolves to, or as the person a mapped CRM account belongs to on that date. A chain is resolved from
+ * its day's other visits, and the rep it finds is the agent of one of them, so every day naming one of these people is
+ * resolved whole, its rows in the id order they came in, then only their visits are credited. Another rep's count is not
+ * in the answer and is never shown. Pure, exported for its unit test.
+ */
+export function visitsCountedFor(
+  hrIds: readonly string[],
+  windowRows: readonly MirrorVisitRow[],
+  employees: EmployeeDirectoryRow[],
+  crmIdentityResolutions: readonly CrmResolutionRow[],
+): DoubleVisitDbRow[] {
+  const people = new Set(hrIds.map((hrId) => canonicalHrIdKey(hrId)).filter((key): key is string => Boolean(key)));
+  const creditor = visitCreditor(employees, crmIdentityResolutions);
+  // A year holds a few hundred spellings of an hr id on thousands of visits, so each spelling is read once.
+  const known = new Map<string, boolean>();
+  const isOne = (hrId: string | null | undefined): boolean => {
+    if (!hrId) return false;
+    let answer = known.get(hrId);
+    if (answer === undefined) known.set(hrId, (answer = people.has(canonicalHrIdKey(hrId) ?? "")));
+    return answer;
+  };
+  const theirs = new Set<string>();
+  const days = new Set<string>();
+  for (const visit of windowRows) {
+    if (
+      isOne(visit.agent_hr_id) || isOne(visit.double_hr_id) || isOne(visit.double2_hr_id) ||
+      visit.companion_hr_ids?.some(isOne) || isOne(creditor.overriddenHrId(visit))
+    ) {
+      theirs.add(visit.id);
+      days.add(visit.visit_date);
+    }
+  }
+  const theirDays = windowRows.filter((visit) => days.has(visit.visit_date));
+  return creditor.credit(theirDays, (visit, chain) => theirs.has(visit.id) || isOne(chain?.mrHrId));
 }
 
 function isoWeekStart(dateIso: string): string {
@@ -1702,7 +1857,7 @@ export function buildExecutiveSummary(
 }
 
 // Per (double-visitor × MR) pair: visits + DISTINCT DAYS + span. Answers
-// "Saad Salama × Ahmed Ashraf = 29 visits in how many days?". Server analogue of the
+// "B-119 × B-143 = 29 visits in how many days?". Server analogue of the
 // client buildManagerProfile pair computation, used by the Excel export.
 export function buildManagerMrPairs(visitLog: DoubleVisitLogEntry[]): DoubleVisitManagerMrPair[] {
   type Acc = {
@@ -2118,6 +2273,9 @@ function buildScopeSummarySentence(total: number, covered: number, neglected: Do
     : `${base} — ${overdue} ${overdue === 1 ? "is" : "are"} overdue (hired ${NEVER_VISITED_FLAG_DAYS}+ days ago).`;
 }
 
+/** What the panel asks the door for: it only counts, so it leaves the Phoenix field set behind. */
+const FOCUS_READ_SHAPE = { withoutVisitDetail: true } as const;
+
 export async function getDoubleVisitPortalFocus(access: AccessContext): Promise<DoubleVisitPortalFocus | null> {
   const role = access.role ?? "";
   if (!DV_ROLE_CODES[role]) return null;
@@ -2133,6 +2291,19 @@ export async function getDoubleVisitPortalFocus(access: AccessContext): Promise<
   const probationDvProgressRead = loadProbationDvProgress();
   // A directory read that fails after a "not ready" probe answers nobody, so it must not surface unhandled.
   employeesRead.catch(() => undefined);
+
+  // 🔴 AND SO DO THE VISITS (25 Dec 2026, "fix the double visit card"; 26 Dec 2026, "speed up manager cards"). The panel
+  // first learned who is on probation, then asked which days its people visited, then read those days, each step waiting
+  // for the slowest answer of the one before. Whose days they are is now picked out of the rows, so the visits and the
+  // identity overrides that credit them wait for nobody.
+  const buckets = focusMonthBuckets(FOCUS_TREND_START_MONTH);
+  const focusWindow = focusWindowOf(buckets);
+  const { end: periodTo, start: trendStart } = focusWindow;
+  const visitRowsRead = readFocusRows(focusWindow);
+  const resolutionsRead = getCrmIdentityResolutions();
+  visitRowsRead.catch(() => undefined);
+  resolutionsRead.catch(() => undefined);
+
   if (!(await isDoubleVisitSchemaReady())) return null;
 
   const employees = await employeesRead;
@@ -2141,10 +2312,6 @@ export async function getDoubleVisitPortalFocus(access: AccessContext): Promise<
   // Canonical (alias-table + symbol-stripped) key — NOT a raw .toUpperCase() equality check,
   // matching every other reader in this file (filterRowsForAccess, buildManagerSummariesDetailed).
   const viewerCanonicalKey = canonicalHrIdKey(viewer?.hrId ?? access.hrId ?? null);
-
-  const buckets = focusMonthBuckets(FOCUS_TREND_START_MONTH);
-  const trendStart = `${buckets[0].month}-01`;
-  const periodTo = todayIso();
 
   const probationRows = await probationRowsRead;
   // The probation watchlist must live inside the SAME double-visit scope as the coverage roster
@@ -2166,25 +2333,18 @@ export async function getDoubleVisitPortalFocus(access: AccessContext): Promise<
   const probationOrdered = [...medicalRepProbationRows].sort((a, b) => a.days_remaining - b.days_remaining);
   const probationShown = probationOrdered.slice(0, FOCUS_PROBATION_DISPLAY_LIMIT);
 
-  // 🔴 THE PANEL READS ITS PEOPLE'S DAYS, NOT THE COMPANY'S YEAR (2026-10-28, "now fix the
-  // double-visit read"). It read every double visit since January — 17,535 rows in 44 requests on
-  // every District Manager's and NSM's portal landing — to keep the viewer's own visits and up to eight
-  // probationers' counts. Every figure on it comes from a row naming one of those people, or from the
-  // rest of that row's day (a chain visit), so those whole days give every figure the whole-window
-  // read gives it (see findDoubleVisitCalendarDays for why whole days are enough). Nobody to show →
-  // no read; a lookup that fails → the whole window, as before.
+  // 🔴 THE PANEL COUNTS ITS PEOPLE'S DAYS, NOT THE COMPANY'S YEAR (2026-10-28, "now fix the double-visit read"). Every
+  // figure on it comes from a row naming the viewer or one of the probationers shown, or from the rest of that row's day
+  // (a chain visit), so those whole days give every figure the whole window gives it. Since 26 Dec 2026 they are picked
+  // from the shared copy instead of searched for in the database. Nobody to show → nothing to count. A failed read of
+  // the visits or of the overrides fails the panel: it never prints a short count or a wrong credit.
   const viewerHrId = viewer?.hrId ?? access.hrId ?? null;
   const focusHrIds = [...(viewerCanonicalKey && viewerHrId ? [viewerHrId] : []), ...probationShown.map((row) => row.hr_id)];
-  const focusWindow = { end: periodTo, start: trendStart };
-  const focusDays = focusHrIds.length > 0 ? await findDoubleVisitFocusDays(focusHrIds, focusWindow) : null;
-  const allDvRows =
-    focusHrIds.length === 0
-      ? []
-      : await getLiveDoubleVisitRows(trendStart, periodTo, employees, {
-          shareSettledWeeks: true,
-          withoutVisitDetail: true,
-          ...(focusDays ? { crmIdentityResolutions: focusDays.resolutions, visitDates: focusDays.days } : {}),
-        });
+  let allDvRows: DoubleVisitDbRow[] = [];
+  if (focusHrIds.length > 0) {
+    const [visitRows, resolutions] = await Promise.all([visitRowsRead, resolutionsRead]);
+    allDvRows = visitsCountedFor(focusHrIds, visitRows, employees, resolutions);
+  }
   const { dvCountByHrId, ownRows } = doubleVisitFocusTallies(allDvRows, viewerCanonicalKey);
 
   // Block 1 — viewer's own monthly DV trend (own performed visits only, per owner decision).
@@ -2271,8 +2431,8 @@ export async function getDoubleVisitPortalFocus(access: AccessContext): Promise<
 
 /** What the focus panel reads off its double visits: the viewer's own visits (one row per visit he
  * was a double-visitor on, matched by his canonical key) and each visited rep's double-visit count.
- * Over the days read for these people, both are what the whole window gives them; another rep's
- * count may be partial and is never shown. Pure, exported for its unit test. */
+ * Over the visits counted for these people, both are what the whole window gives them; another rep's
+ * count is partial and is never shown. Pure, exported for its unit test. */
 export function doubleVisitFocusTallies(rows: DoubleVisitDbRow[], viewerCanonicalKey: string | null) {
   const ownRows = viewerCanonicalKey
     ? perDoubleVisitorRows(rows).filter((row) => canonicalHrIdKey(row.double_visitor_hr_id) === viewerCanonicalKey)
@@ -2845,12 +3005,7 @@ export async function findDoubleVisitCalendarDays(
   readers: DoubleVisitDayReaders = DOOR_DAY_READERS,
 ): Promise<{ days: string[]; resolutions: readonly CrmResolutionRow[] } | null> {
   try {
-    return await findDoubleVisitDays(
-      employeeHrIds,
-      window,
-      { maxDays: DOUBLE_VISIT_DAYS_MAX_LISTED, maxPeople: DOUBLE_VISIT_DAYS_MAX_PEOPLE },
-      readers,
-    );
+    return await findDoubleVisitDays(employeeHrIds, window, readers);
   } catch (error) {
     logWarning("Private calendar could not find its double-visit days; reading the whole window", {
       labels: { event: "private_calendar_double_visit_days_failed" },
@@ -2860,49 +3015,16 @@ export async function findDoubleVisitCalendarDays(
   }
 }
 
-/** The portal focus panel's people: its viewer and the probationers it shows a count for. Each hr id
- * travels in up to five spellings (`hrIdLookupKeys`), so nine keep the lookup's `in` lists at 45
- * values, inside the 50-value house limit. */
-export const DOUBLE_VISIT_FOCUS_MAX_PEOPLE = 1 + FOCUS_PROBATION_DISPLAY_LIMIT;
-
-/**
- * The days of the window the portal focus panel must read for its viewer and the probationers it
- * shows (see getDoubleVisitPortalFocus), and the override snapshot that decided them — or `null`,
- * meaning read the whole window. The calendar's lookup with no cap on days: the read takes any number
- * of them a week per request (readListedDayRuns). A lookup that fails reads the whole window.
- */
-export async function findDoubleVisitFocusDays(
-  employeeHrIds: readonly string[],
-  window: { end: string; start: string },
-  readers: DoubleVisitDayReaders = DOOR_DAY_READERS,
-): Promise<{ days: string[]; resolutions: readonly CrmResolutionRow[] } | null> {
-  try {
-    return await findDoubleVisitDays(
-      employeeHrIds,
-      window,
-      { maxDays: Number.POSITIVE_INFINITY, maxPeople: DOUBLE_VISIT_FOCUS_MAX_PEOPLE },
-      readers,
-    );
-  } catch (error) {
-    logWarning("Portal double-visit focus could not find its days; reading the whole window", {
-      labels: { event: "portal_focus_double_visit_days_failed" },
-      error,
-    });
-    return null;
-  }
-}
-
-/** The lookup both wrappers above share (the reasoning is on findDoubleVisitCalendarDays). `null`
- * past either limit, before anything is read; a failed read throws to the wrapper. */
+/** The calendar's lookup itself. `null` past either limit, before anything is read; a failed read throws to the
+ * wrapper above. */
 async function findDoubleVisitDays(
   employeeHrIds: readonly string[],
   window: { end: string; start: string },
-  limits: { maxDays: number; maxPeople: number },
   readers: DoubleVisitDayReaders,
 ): Promise<{ days: string[]; resolutions: readonly CrmResolutionRow[] } | null> {
   const hrIds = Array.from(new Set(employeeHrIds.map((hrId) => String(hrId ?? "").trim()).filter(Boolean)));
   const selected = new Set(hrIds.map(normalizedHrKey).filter((key): key is string => Boolean(key)));
-  if (selected.size === 0 || hrIds.length > limits.maxPeople) return null;
+  if (selected.size === 0 || hrIds.length > DOUBLE_VISIT_DAYS_MAX_PEOPLE) return null;
   const [resolutions, hrDays] = await Promise.all([
     readers.resolutions(),
     readers.days({ dateFrom: window.start, dateTo: window.end, participantHrIds: hrIds }),
@@ -2913,7 +3035,7 @@ async function findDoubleVisitDays(
       ? await readers.days({ dateFrom: window.start, dateTo: window.end, participantCrmIds: overridden })
       : [];
   const days = Array.from(new Set([...hrDays, ...crmDays])).sort();
-  if (days.length > limits.maxDays) return null;
+  if (days.length > DOUBLE_VISIT_DAYS_MAX_LISTED) return null;
   return { days, resolutions };
 }
 

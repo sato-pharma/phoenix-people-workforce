@@ -91,7 +91,7 @@ export function managerSeatLabel(seat: {
   /**
    * Fallback territory. The organogram scopes a District Manager seat by REGION and carries no area
    * at all, and three of the seventeen DMs carry no `area_name` in the directory either — so
-   * area-only rendering left "Ahmed Elsayed · District Sales Manager" with no territory whatsoever,
+   * area-only rendering left "PD-0010 · District Sales Manager" with no territory whatsoever,
    * sorted to the very top of the picker where the three least identifiable entries did the most
    * damage. Optional so every existing caller is unchanged.
    */

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Production evidence this file pins against, in the owner's data (2026-08-25, production
-// ozucdzovmcqvepbozvqf, outstation_expense_requests id 99, Dina Fadel, area B-12): the trip end
+// ozucdzovmcqvepbozvqf, outstation_expense_requests id 99, B-12, area B-12): the trip end
 // date was edited from a same-day return to an overnight stay AFTER the wizard had already priced
 // the same-day version (fuel 216.90 + a same-day allowance of 125 = 341.90). Submit was pressed
 // before the debounced recalculation for the new dates landed, and the wizard posted the stale

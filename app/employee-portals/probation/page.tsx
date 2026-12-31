@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { EmployeeProbationDashboard } from "@/components/employee-portal/employee-probation-dashboard";
 import {
   ProbationFeedbackTasksPanel,
@@ -52,13 +53,13 @@ export const dynamic = "force-dynamic";
 
 function probationPageError(error: unknown) {
   if (isEmployeeDirectoryTimeout(error))
-    return "Supabase request timed out. Check your connection and try again.";
+    return "This took too long to load. Refresh the page; if it stays like this, try again in a few minutes.";
   if (isEmployeeDirectoryEnvMissing(error))
-    return "Supabase environment variables are missing.";
+    return "Phoenix could not reach its data. Try again in a few minutes; if it stays like this, tell the system administrator.";
   if (isEmployeeDirectorySchemaMissing(error))
-    return "Supabase schema is not ready. Run supabase/phoenix-schema.sql in Supabase SQL editor.";
+    return "This page is not set up yet. Tell the system administrator.";
   if (isProbationSchemaMissing(error))
-    return "Probation review schema is not ready.";
+    return "This page is not set up yet. Tell the system administrator.";
   return (
     probationErrorMessage(error) || employeeDirectoryErrorMessage(error)
   );
@@ -225,27 +226,29 @@ export default async function EmployeePortalProbationPage() {
       <div className="flex flex-wrap items-center gap-2">
         <ScopeBadge scope={access.scope} />
       </div>
-      <ProbationFeedbackTasksPanel tasks={feedbackTasks} />
-      <ProbationScorecardLauncher probationers={scorableProbationers} />
-      {hasTracker ? (
-        <EmployeeProbationDashboard
-          canExport={canExportProbation(access)}
-          initialData={initialData!}
-        />
-      ) : (
-        <p className="rounded-lg border border-slate-200 bg-white px-4 py-6 text-sm text-slate-500">
-          No probationers are currently in your scoped team.
-        </p>
-      )}
-      {showAnalytics && analyticsData && (
-        <section className="rounded-lg border border-slate-200 bg-white p-4">
-          <h2 className="text-sm font-semibold text-slate-800">Probation — Historical Outcomes</h2>
-          <p className="mb-3 mt-1 text-xs text-slate-500">
-            Decided cases only — pass/terminate rates and average score by line, manager, and month.
+      <ApprovalTabs chart="probation" className="space-y-5" label="My team">
+        <ProbationFeedbackTasksPanel tasks={feedbackTasks} />
+        <ProbationScorecardLauncher probationers={scorableProbationers} />
+        {hasTracker ? (
+          <EmployeeProbationDashboard
+            canExport={canExportProbation(access)}
+            initialData={initialData!}
+          />
+        ) : (
+          <p className="rounded-lg border border-slate-200 bg-white px-4 py-6 text-sm text-slate-500">
+            No probationers are currently in your scoped team.
           </p>
-          <ProbationAnalyticsView data={analyticsData} />
-        </section>
-      )}
+        )}
+        {showAnalytics && analyticsData && (
+          <section className="rounded-lg border border-slate-200 bg-white p-4">
+            <h2 className="text-sm font-semibold text-slate-800">Probation — Historical Outcomes</h2>
+            <p className="mb-3 mt-1 text-xs text-slate-500">
+              Decided cases only — pass/terminate rates and average score by line, manager, and month.
+            </p>
+            <ProbationAnalyticsView data={analyticsData} />
+          </section>
+        )}
+      </ApprovalTabs>
     </EmployeePortalPageShell>
   );
 }

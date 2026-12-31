@@ -12,6 +12,7 @@ import { AlertTriangle, ArrowLeft, Check, CheckCheck, Clock3, Download, FileText
 
 import { Action, ActionLink, Band, BandSays } from "@/components/recruitment/workstation/workstation-look";
 import { patchJson, postJson } from "@/components/recruitment/recruitment-fetch";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import type { InboxMessageView, InboxPersonOption, InboxThread } from "@/lib/whatsapp-inbox/store";
 import { cn } from "@/lib/utils";
 
@@ -172,7 +173,7 @@ function MessageBubble({
         ) : null}
         <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-[11px] text-slate-500">
           {message.historical ? (
-            <span className="inline-flex items-center gap-1 text-slate-400">
+            <span className="inline-flex items-center gap-1 text-slate-500">
               <History aria-hidden className="h-3 w-3" />
               From the phone&apos;s history
             </span>
@@ -241,7 +242,7 @@ export function InboxThreadView({
       setNotice({ text: success, tone: "accent" });
       await onChanged();
     } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : "That did not work.", tone: "warn" });
+      setNotice({ text: saveFailureMessage(error, "That did not work."), tone: "warn" });
     } finally {
       setBusy(false);
     }

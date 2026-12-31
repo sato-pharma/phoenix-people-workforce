@@ -474,7 +474,7 @@ export type HiringPackProfileInput = {
   contractObjectiveReasonCode?: string | null;
   /**
    * THE ONE HOSPITAL A تفويض IS ADDRESSED TO — the hospital authorisation letter (owner, 2026-11-24:
-   * Rania Alaa's letter is "only Kafr El Sheikh University Hospital"). Typed by HR on the paper, per
+   * CN-0016's letter is "only Kafr El Sheikh University Hospital"). Typed by HR on the paper, per
    * person, because Phoenix holds no register of which hospital a representative carries a letter to.
    * Null prints the dotted rule: a letter naming the wrong hospital is the one error on it that matters.
    */
@@ -503,6 +503,11 @@ export type HiringPackEmployeeFactsInput = {
   socialInsuranceNumber?: string | null;
   /** «الأجر الأساسي» — the figure the contract prints and the insurance wage is derived from. */
   baseSalary?: number | null;
+  /**
+   * The monthly pay the person saving has been shown and agreed to. Required only when `baseSalary`
+   * differs from the record, because that changes what payroll pays (`pay-change.ts`).
+   */
+  confirmedMonthlyPay?: number | null;
   birthDate?: string | null;
   hireDate?: string | null;
   jobTitle?: string | null;

@@ -5,6 +5,8 @@
 // the addresses a browser opens by itself — a CV in the preview frame, a file download — which
 // cannot carry a header. Inside Phoenix there is no token and these are the plain requests.
 
+import { readFailureMessage } from "@/lib/http/connection-words";
+
 export const INTERVIEW_CALENDAR_API = "/api/recruitment/interview-calendar";
 const LINK_HEADER = "x-interview-calendar-link";
 
@@ -52,7 +54,7 @@ function pauseUntilOnline(ms: number): Promise<void> {
   });
 }
 
-// 11 Nov 2026: Youmna's drawer for Merna Sobhy Abdelatty showed "Failed to fetch
+// 11 Nov 2026: HR-011's drawer for Marwa Samy Abdelaty showed "Failed to fetch
 // (phoenix-hr.satopharma.com)" under the invitation and the polls. The server was up and answered every
 // request it received; her laptop was off the internet for about two minutes (11:23-11:25 Cairo), and the
 // panels never asked again, so the data stayed missing until the page was reloaded — at 11:29 the same
@@ -97,7 +99,7 @@ export function calendarApi(
   };
 }
 
-/** The reason a request failed, as a sentence. */
+/** The reason a request failed, as a sentence. A dropped connection already carries this file's own two sentences. */
 export function reasonText(reason: unknown, fallback: string): string {
-  return reason instanceof Error && reason.message ? reason.message : fallback;
+  return readFailureMessage(reason, fallback);
 }

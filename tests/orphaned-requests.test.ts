@@ -35,9 +35,9 @@ import {
  */
 export function runOrphanedRequestsTests() {
   const actors = new Map<string, OrphanedActorRecord>([
-    ["B-23", { name: "Yehya Mohamed", employmentStatus: "resigned" }],
+    ["B-23", { name: "Youns Merna", employmentStatus: "resigned" }],
     ["B-99", { name: "Active Rep", employmentStatus: "active" }],
-    ["A-2", { name: "Khaled Bedair", employmentStatus: "active" }],
+    ["A-2", { name: "Kareem Bahaa", employmentStatus: "active" }],
   ]);
 
   const candidates: OrphanedRequestCandidate[] = [
@@ -67,7 +67,7 @@ export function runOrphanedRequestsTests() {
       "is not needed.",
   );
   for (const orphan of orphans) {
-    assert.equal(orphan.actorName, "Yehya Mohamed", "The orphan must carry the actor's NAME, never an id — the board prints names.");
+    assert.equal(orphan.actorName, "Youns Merna", "The orphan must carry the actor's NAME, never an id — the board prints names.");
     assert.equal(orphan.employmentStatus, "resigned");
   }
 
@@ -77,7 +77,7 @@ export function runOrphanedRequestsTests() {
 
   const direct = groups.find((group) => group.module === "direct-order");
   assert.equal(direct?.count, 2);
-  assert.deepEqual(direct?.people, ["Yehya Mohamed"], "One resigned rep behind both direct orders — named once, not twice.");
+  assert.deepEqual(direct?.people, ["Youns Merna"], "One resigned rep behind both direct orders — named once, not twice.");
   assert.equal(
     direct?.oldestAt,
     "2026-08-12T00:00:00.000Z",

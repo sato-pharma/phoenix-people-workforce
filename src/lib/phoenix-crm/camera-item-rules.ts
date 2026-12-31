@@ -30,7 +30,7 @@ export const CAMERA_REVIEWS_PATH = "/admin/field-crm/camera-reviews";
 /**
  * The name a camera item shows for whoever sent it. A test account files under the HR id of the person it
  * mirrors, so a test item would otherwise read exactly like that person's own work. It is named the way the
- * test login itself is named, "Test · Aya Ibrahim" (owner, 23 Nov 2026: "if a record is done by test account,
+ * test login itself is named, "Test · B-7" (owner, 23 Nov 2026: "if a record is done by test account,
  * show that this is the test Ibrahim").
  */
 export const TEST_ACCOUNT_NAME_PREFIX = "Test · ";

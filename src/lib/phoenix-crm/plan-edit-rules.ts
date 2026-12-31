@@ -8,7 +8,7 @@
  *
  * and SFE's approval opens the week again for him to change the days from today on and send it again.
  * 🔴 NOTHING WAITS FOR THE ADMINISTRATOR (owner, 2026-10-08: HR was taken out of the approvals). He is
- * Omar Gawish himself (`PHOENIX_CRM_ADMINISTRATOR_HR_ID`) and may DECLINE a request waiting at either
+ * The owner himself (`PHOENIX_CRM_ADMINISTRATOR_HR_ID`) and may DECLINE a request waiting at either
  * step, with a note the rep reads — never "HR", never an "override". One refusal, at the manager's step,
  * SFE's or the Administrator's, ends it. A territory whose manager chain is vacant
  * starts at SFE, exactly as an off-plan visit does (unplanned-rules.ts). A request whose week has
@@ -19,9 +19,10 @@
  * whatever became of it — a refused one included — because what is capped is the asking
  * (`PLAN_EDIT_ASKS_PER_WEEK`, refused on the server in plan-edits.ts `raisePlanEdit`).
  *
- * Every step tells the next person to act, the rep, the district manager and the SFE Manager — by
- * email, in-app and Telegram (his ruling; the one Phoenix CRM notice that emails, see
- * phoenix-crm-channel-guard.ts).
+ * Every step tells the next person to act, the rep, the district manager and the SFE Manager —
+ * in-app, by Telegram and on the phone, NEVER by email. His 2026-10-01 ruling had these steps email;
+ * Phoenix CRM has sent no email at all since 2026-11-06 (`PHOENIX_CRM_EMAIL_EVENT_TYPES` is empty and
+ * pinned empty, phoenix-crm-channel-guard.ts), and nothing here may add one back.
  */
 
 /** Where a request to edit a week has got to. */
@@ -30,7 +31,7 @@ export type PlanEditStatus = "manager_pending" | "sfe_pending" | "reopened" | "r
 /** Which of the two steps a request waits at. */
 export type PlanEditStage = "manager" | "sfe";
 
-/** The Administrator is Omar Gawish (owner, 2026-10-01; no longer a step since 2026-10-08). */
+/** The Administrator is the owner (owner, 2026-10-01; no longer a step since 2026-10-08). */
 export const PHOENIX_CRM_ADMINISTRATOR_HR_ID = "B-10";
 
 /**
@@ -56,7 +57,7 @@ export const PLAN_EDIT_ASKS_PER_WEEK = 2;
  * standing allowance. Each entry is the extra asks that ONE week gets on top of the two, and it lapses
  * with the week itself (a passed week has no days left to ask about). Only the owner grants one.
  *
- * - Salma Sabry, Menoufia 1, the week of Saturday 14 November 2026 — both asks spent on 15 and 16
+ * - AI-0032, Menoufia 1, the week of Saturday 14 November 2026 — both asks spent on 15 and 16
  *   November; the owner granted one more on 19 November 2026.
  */
 export const PLAN_EDIT_EXTRA_ASKS: Readonly<Record<string, number>> = {

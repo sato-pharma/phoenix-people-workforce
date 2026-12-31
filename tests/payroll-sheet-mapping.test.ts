@@ -47,7 +47,7 @@ export async function runPayrollSheetMappingTests() {
   ]);
   sheet.addRow([
     "B-167",
-    "محمود محمد حسن الطنانى",
+    "محمود محمد حسن الشناوى",
     "Mahmoud Mohamed Hassan Eltanany",
     "Pedia",
     "Medical Representative",
@@ -84,7 +84,7 @@ export async function runPayrollSheetMappingTests() {
 
   assert.equal(row.hrId, "B-167");
   assert.equal(row.fullName, "Mahmoud Mohamed Hassan Eltanany");
-  assert.equal(row.nameAr, "محمود محمد حسن الطنانى");
+  assert.equal(row.nameAr, "محمود محمد حسن الشناوى");
   assert.equal(row.hireDate, "2026-03-14");
   assert.equal(row.grossSalary, 21506);
   assert.equal(row.netSalary, 19000);

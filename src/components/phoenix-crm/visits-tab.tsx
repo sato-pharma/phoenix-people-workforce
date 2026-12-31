@@ -61,25 +61,30 @@ import { VisitDetailEdit, visitDetailEditedText } from "@/components/phoenix-crm
 import { markVisitsCanBeHeld } from "@/components/phoenix-crm/visit-hold-signal";
 import { preloadVisitOutboxEngine, useHeldVisits } from "@/components/phoenix-crm/visit-outbox-client";
 import { VisitOutboxNote } from "@/components/phoenix-crm/visit-outbox-note";
+import type { ListNotice } from "@/components/phoenix-crm/list-screen-kit";
+import { SignPhotoAfterVisit } from "@/components/phoenix-crm/sign-photo-ask";
 import type { CrmStep } from "@/components/phoenix-crm/step-form";
 import { loadVisitFlowScreens, preloadVisitFlowScreens, useVisitFlowScreens } from "@/components/phoenix-crm/visit-flow-load";
 import type { VisitFormPart } from "@/components/phoenix-crm/visit-log-form";
 import type { DayActivityChoice } from "@/components/phoenix-crm/visit-start";
 import { decidersText, logVisitTypeLabel, type LogVisitType } from "@/components/phoenix-crm/visit-type-label";
+import { useOnComputer } from "@/components/phoenix-crm/use-on-computer";
 import { useSentVisitRecording } from "@/components/phoenix-crm/visit-recording-store";
 import { isIsoDay } from "@/lib/phoenix-crm/calendar";
 import { isDayActivity, PHOENIX_CRM_DAY_ACTIVITIES } from "@/lib/phoenix-crm/day-activities";
 import { bidiIsolate } from "@/emails/bidi";
 import { FULL_NAME_WRITE_BUTTON, FULL_NAME_WRITE_SENTENCE } from "@/lib/phoenix-crm/pm-name-rules";
-import { UNVALIDATED_CUSTOMER_VISIT_REFUSED, type ProductAvailability } from "@/lib/phoenix-crm/entry-rules";
+import { unvalidatedVisitRefusal, type ProductAvailability } from "@/lib/phoenix-crm/entry-rules";
 import { MANAGER_OWN_VISIT_ON_VACANT_SAVED } from "@/lib/phoenix-crm/manager-plan-rules";
 import { MISSED_RECORD_MARK } from "@/lib/phoenix-crm/missed-records";
 import { movedDayReason } from "@/lib/phoenix-crm/offplan-day";
 import { isPharmacyListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import type { PhoenixCrmListType } from "@/lib/phoenix-crm/types";
 import { offPlanBlock } from "@/lib/phoenix-crm/offplan-cap-rules";
+import { SIGN_PHOTO_BUTTON, signPhotosAfterVisit, type SignPhotoRequest } from "@/lib/phoenix-crm/sign-photo-request";
 import { outOfListVisitNote, unplannedKindLabel } from "@/lib/phoenix-crm/unplanned-rules";
 import type { DayActivityRow, SavedVisit, VisitCustomerOption, VisitDayView, VisitFormView, VisitRow } from "@/lib/phoenix-crm/view-types";
+import { COMPUTER_VISIT_REFUSED, COMPUTER_VISIT_TITLE } from "@/lib/phoenix-crm/visit-device-rules";
 import { recordingReviewRepLabel } from "@/lib/phoenix-crm/visit-recording-rules";
 import { waitingCustomerIds } from "@/lib/phoenix-crm/visit-outbox";
 import { isManagerSingleVisit, VISIT_WAITING_LINE, type QueuedVisit } from "@/lib/phoenix-crm/visit-resend-rules";
@@ -423,7 +428,7 @@ function VisitCard({ detail, visit }: { detail: DetailDoor; visit: VisitRow }) {
 /** Five columns totalling 100%. No location column: nobody reads a distance on this tab. */
 function VisitTable({ detail, visits }: { detail: DetailDoor; visits: ReadonlyArray<VisitRow> }) {
   return (
-    <CrmTable columns={["12%", "22%", "20%", "30%", "16%"]}>
+    <CrmTable columns={["12%", "20%", "17%", "28%", "23%"]}>
       <thead>
         <tr>
           <th className={crmThClassName} scope="col">
@@ -556,13 +561,54 @@ function VisitTable({ detail, visits }: { detail: DetailDoor; visits: ReadonlyAr
 }
 
 /** What the day screen says after a save. */
-type SavedState = { kind: "visit"; visit: SavedVisit; customerName: string } | { kind: "activity"; label: string; halfDay: boolean };
+type SavedState =
+  | { kind: "visit"; visit: SavedVisit; customerName: string; signPhotos: SignPhotoRequest[] }
+  | { kind: "activity"; label: string; halfDay: boolean }
+  /** The new signboard photo he took right after the visit. */
+  | { kind: "sign_photo"; notice: ListNotice };
+
+/** The new signboard photo being taken, over the day screen. */
+type SignPhotoStep = SignPhotoRequest & { customerName: string };
+
+/** The camera for it, from Add visit's own download (visit-flow-load.ts): never part of the day list's. */
+function SignPhotoRetake({ onBack, onDone, seatId, step, test }: { onBack: () => void; onDone: (notice: ListNotice) => void; seatId: string; step: SignPhotoStep; test: boolean }) {
+  const flow = useVisitFlowScreens();
+  if (!flow.screens) {
+    return (
+      <CrmPanel>
+        <CrmBackBar backLabel="Visits" onBack={onBack} title={SIGN_PHOTO_BUTTON} />
+        {flow.failed ? <CrmLoadError message="The camera could not open on this signal. Try again." onRetry={flow.retry} /> : <CrmLoading label="Opening the camera" />}
+      </CrmPanel>
+    );
+  }
+  const { SignboardRetakeForm } = flow.screens;
+  return (
+    <SignboardRetakeForm
+      address={step.where}
+      advice={step.advice}
+      backLabel="Visits"
+      customerName={step.customerName}
+      onBack={onBack}
+      onDone={onDone}
+      placeId={step.placeId}
+      seatId={seatId}
+      test={test}
+    />
+  );
+}
 
 function SavedNote({ onOpenList, saved }: { onOpenList?: () => void; saved: SavedState }) {
   if (saved.kind === "activity") {
     return (
       <CrmNote title={`Recorded: ${saved.label}${saved.halfDay ? " · half day" : ""}`} tone="good">
         Your manager can see the day. It changes none of your figures.
+      </CrmNote>
+    );
+  }
+  if (saved.kind === "sign_photo") {
+    return (
+      <CrmNote title={saved.notice.title} tone={saved.notice.tone}>
+        {saved.notice.message}
       </CrmNote>
     );
   }
@@ -629,7 +675,7 @@ function DayActivityBlock({ onChanged, view }: { onChanged: () => void; view: Vi
     await action.run("day-activity", () => saveDayActivity(view.territory.seatId, view.isTest, choice), () => onChanged());
   }
 
-  const details = current ? (
+  const detailsOf = (current: DayActivityRow) => (
     <>
       {current.halfDay ? <p className="mt-1 text-xs font-semibold text-slate-500">Half day</p> : null}
       {current.note ? (
@@ -646,13 +692,23 @@ function DayActivityBlock({ onChanged, view }: { onChanged: () => void; view: Vi
         </div>
       ) : null}
     </>
-  ) : null;
+  );
 
   if (!view.canSetDayActivity) {
-    return current ? (
+    // One record a person: a territory two people hold shows both, each by name.
+    return view.dayActivities.length > 0 ? (
       <CrmBlock className="border-t border-slate-100" title="This day">
-        <p className="text-sm font-semibold text-slate-700">{current.activityLabel}</p>
-        {details}
+        <div className="grid min-w-0 gap-3">
+          {view.dayActivities.map((row, index) => (
+            <div className="min-w-0" key={row.id ?? index}>
+              <p className="break-words text-sm font-semibold text-slate-700">
+                {row.repName ? <><bdi>{row.repName}</bdi>: </> : null}
+                {row.activityLabel}
+              </p>
+              {detailsOf(row)}
+            </div>
+          ))}
+        </div>
       </CrmBlock>
     ) : null;
   }
@@ -672,7 +728,7 @@ function DayActivityBlock({ onChanged, view }: { onChanged: () => void; view: Vi
           </option>
         ))}
       </CrmSelect>
-      {details}
+      {current ? detailsOf(current) : null}
       <p className="mt-2 text-xs font-semibold text-slate-500">Recorded so your manager can see the day. It changes none of your figures.</p>
       {action.error ? <CrmSaveError message={action.error} onRetry={action.retry} tone="warn" /> : null}
     </CrmBlock>
@@ -788,12 +844,14 @@ function filledReason(customer: Pick<VisitCustomerOption, "plannedOtherDays"> | 
 function AddFlow({
   canSetDayActivity,
   dayActivity,
+  dayOnly,
   onActivitySaved,
   onClose,
   onQueued,
   onSaved,
   onStep,
   onWriteFullName,
+  phoneOnly,
   resource,
   retryOf,
   seatId,
@@ -804,6 +862,8 @@ function AddFlow({
   /** Null while the day is still loading (see VisitStart). */
   canSetDayActivity: boolean | null;
   dayActivity: DayActivityRow | null;
+  /** A regional manager's: he records his own day here and logs no visit, so there are no steps and no visit form. */
+  dayOnly: boolean;
   onActivitySaved: (activity: DayActivityRow | null, label: string) => void;
   onClose: () => void;
   /** The signal failed on the save and the phone kept the visit. */
@@ -812,6 +872,8 @@ function AddFlow({
   onStep: (next: AddStep) => void;
   /** A clinic customer with one or two names: open his Change the details screen on the List. */
   onWriteFullName?: (customerId: string) => void;
+  /** On a computer: whatever road led here, no visit is logged from it. The day's tiles stay. */
+  phoneOnly: boolean;
   /** The form's read — the Visits tab's, which starts it before Add visit is pressed (see `formWanted`). */
   resource: CrmResource<VisitFormView>;
   /** The held visit he pressed Log it again on, whose words the form starts from. */
@@ -833,12 +895,11 @@ function AddFlow({
   if (!flow.screens) {
     return (
       <CrmPanel>
-        <CrmBackBar backLabel="Visits" onBack={onClose} title="Add visit" />
-        {flow.failed ? (
-          <CrmLoadError message="Add visit could not open on this signal. Try again." onRetry={flow.retry} />
-        ) : (
-          <CrmLoading label="Opening Add visit" />
-        )}
+        <CrmBackBar backLabel="Visits" onBack={onClose} title={dayOnly ? "Record my day" : "Add visit"} />
+        {flow.failed && !dayOnly ? <CrmLoadError message="Add visit could not open on this signal. Try again." onRetry={flow.retry} /> : null}
+        {flow.failed && dayOnly ? <CrmLoadError message="Record my day could not open on this signal. Try again." onRetry={flow.retry} /> : null}
+        {!flow.failed && !dayOnly ? <CrmLoading label="Opening Add visit" /> : null}
+        {!flow.failed && dayOnly ? <CrmLoading label="Opening your day" /> : null}
       </CrmPanel>
     );
   }
@@ -858,6 +919,20 @@ function AddFlow({
     VisitRecordingGate,
     VisitStart,
   } = flow.screens;
+
+  // 🔴 NO VISIT IS LOGGED FROM A COMPUTER (owner, 26 Dec 2026), so he reads it before he fills anything in, never after it.
+  if (phoneOnly && (step.name !== "start" || canSetDayActivity === false)) {
+    return (
+      <CrmPanel>
+        <CrmBackBar backLabel="Visits" onBack={onClose} title="Add visit" />
+        <CrmBlock>
+          <CrmNote title={COMPUTER_VISIT_TITLE} tone="info">
+            {COMPUTER_VISIT_REFUSED}
+          </CrmNote>
+        </CrmBlock>
+      </CrmPanel>
+    );
+  }
 
   /**
    * One screen of Add visit inside the step form. Steps 1 and 2 take the form's own foot (Back — a tap
@@ -887,8 +962,7 @@ function AddFlow({
   }
 
   if (step.name === "start") {
-    return shell(
-      step,
+    const start = (
       <VisitStart
         canSetDayActivity={canSetDayActivity}
         dayActivity={dayActivity}
@@ -898,13 +972,17 @@ function AddFlow({
         onPlanned={() => onStep({ name: "planned" })}
         onUnplanned={() => onStep({ name: "unplanned" })}
         pharmacyCount={form ? customersFor("pharmacy", form.customers).length : null}
+        phoneOnly={phoneOnly}
         planToday={form ? form.planToday : null}
         plannedCount={form ? customersFor("planned", form.customers).length : null}
         seatId={seatId}
         test={test}
-      />,
-      onClose,
+        visitsOpen={!dayOnly && !phoneOnly}
+      />
     );
+    // Recording a day has no steps after it, so a regional manager's screen carries no step rail, nor a computer's.
+    if (dayOnly || phoneOnly) return start;
+    return shell(step, start, onClose);
   }
 
   const back = <CrmBackBar backLabel="Visits" onBack={onClose} title="Add visit" />;
@@ -957,7 +1035,7 @@ function AddFlow({
       {back}
       <CrmBlock>
         <CrmNote title={customer.name} tone="warn">
-          {UNVALIDATED_CUSTOMER_VISIT_REFUSED}
+          {unvalidatedVisitRefusal(customer.outside)}
         </CrmNote>
       </CrmBlock>
     </CrmPanel>
@@ -1281,6 +1359,9 @@ export function VisitsTab({
   const [visitDay, setVisitDay] = useState<string | null>(null);
   const [step, setStep] = useState<AddStep | null>(null);
   const [saved, setSaved] = useState<SavedState | null>(null);
+  const [signPhoto, setSignPhoto] = useState<SignPhotoStep | null>(null);
+  // A test account logs from anything (test-persona-rules.ts), and the server asks it nothing either.
+  const phoneOnly = useOnComputer() && !test;
   const day = useCrmGet<VisitDayView>(crmUrl("/api/phoenix-crm/visits", { date, seatId, test }), "day");
   const view = day.data;
   // What this phone is holding for this territory (visit-resend-rules.ts), and the one he chose to log again.
@@ -1339,7 +1420,10 @@ export function VisitsTab({
   // 1,034 ms on production, 24 Oct, every time the button was pressed). Opening Add visit still reads
   // it AGAIN when it was read ahead (`form.reload()` beside each `setStep` below), because the form is
   // what he picks today's customers from and it must be the one as of now, not as of the tab opening.
-  const formWanted = step !== null || (date === null && (view ? view.canAdd : guessOwn));
+  // A regional manager records his own day here and enters no visit (24 Dec 2026), so the visit form, which would
+  // refuse him, is never read for him.
+  const dayOnly = view != null && !view.canAdd && view.canSetOwnDayActivity;
+  const formWanted = !phoneOnly && ((step !== null && !dayOnly) || (date === null && (view ? view.canAdd : guessOwn)));
   const form = useCrmGet<VisitFormView>(formWanted ? crmUrl("/api/phoenix-crm/visits/form", { seatId, test }) : null, "form");
 
   // The visit day, learned from the server's own answer rather than from the phone's clock.
@@ -1352,6 +1436,7 @@ export function VisitsTab({
     setHandoffSeen(handoff);
     if (handoff && !holdsWork(step)) {
       setSaved(null);
+      setSignPhoto(null);
       setDate(null);
       setStep({ name: "open", customerId: handoff.customerId, customerName: handoff.customerName });
       if (form.data) form.reload();
@@ -1366,6 +1451,7 @@ export function VisitsTab({
     setSeenNonce(nonce);
     if (nonce > 0 && step === null) {
       setSaved(null);
+      setSignPhoto(null);
       setDate(null);
       setStep({ name: "start" });
       if (form.data) form.reload();
@@ -1375,7 +1461,7 @@ export function VisitsTab({
     if (seenNonce > 0) onAddHandled?.();
   }, [onAddHandled, seenNonce]);
 
-  const working = step !== null;
+  const working = step !== null || signPhoto !== null;
   useEffect(() => {
     onWorkChange?.(working);
   }, [onWorkChange, working]);
@@ -1395,6 +1481,7 @@ export function VisitsTab({
     return (
       <AddFlow
         canSetDayActivity={date !== null ? false : view ? view.canSetDayActivity || view.canSetOwnDayActivity : null}
+        dayOnly={dayOnly}
         dayActivity={date === null && view ? (view.canSetOwnDayActivity ? view.ownDayActivity : view.dayActivity) : null}
         onActivitySaved={(activity, label) => {
           closeFlow();
@@ -1420,16 +1507,35 @@ export function VisitsTab({
         waitingIds={waitingCustomerIds(held, seatId)}
         onSaved={(visit, customerName) => {
           closeFlow();
-          setSaved({ kind: "visit", visit, customerName });
+          const places = form.data?.customers.find((customer) => customer.customerId === visit.customerId)?.places ?? [];
+          setSaved({ kind: "visit", visit, customerName, signPhotos: signPhotosAfterVisit(visit, places) });
           setDate(null);
           day.reload();
           // It is not on this day at all — it is in My single visits, which is a sibling panel.
           if (visit.filedAsOwnSingleVisit) onOwnSingleVisitSaved?.();
         }}
         onStep={setStep}
+        phoneOnly={phoneOnly}
         resource={form}
         seatId={seatId}
         step={step}
+        test={test}
+      />
+    );
+  }
+
+  if (signPhoto) {
+    return (
+      <SignPhotoRetake
+        onBack={() => setSignPhoto(null)}
+        onDone={(notice) => {
+          setSignPhoto(null);
+          setSaved({ kind: "sign_photo", notice });
+          // The form still holds the request he has just answered.
+          form.reload();
+        }}
+        seatId={seatId}
+        step={signPhoto}
         test={test}
       />
     );
@@ -1453,11 +1559,14 @@ export function VisitsTab({
     if (form.data) form.reload();
   }
 
+  // On a computer the button opens what is left there, the day's own tiles, and the panel says where a visit is logged.
+  const recordsDay = view?.canSetDayActivity === true || view?.canSetOwnDayActivity === true;
+  const visitsElsewhere = isToday && phoneOnly && view?.canAdd === true;
   const addButton =
-    isToday && view?.canAdd ? (
+    isToday && (phoneOnly ? recordsDay : view?.canAdd || dayOnly) ? (
       <CrmButton onClick={openAdd} variant="primary">
         <Plus aria-hidden className="h-4 w-4" />
-        Add visit
+        {dayOnly || phoneOnly ? "Record my day" : "Add visit"}
       </CrmButton>
     ) : null;
 
@@ -1522,9 +1631,24 @@ export function VisitsTab({
           )}
         </CrmBlock>
 
+        {visitsElsewhere ? (
+          <div className="px-4 pt-4 sm:px-5">
+            <CrmNote title={COMPUTER_VISIT_TITLE} tone="info">
+              {COMPUTER_VISIT_REFUSED}
+            </CrmNote>
+          </div>
+        ) : null}
+
         {saved ? (
           <div className="px-4 pt-4 sm:px-5">
             <SavedNote onOpenList={onOpenList} saved={saved} />
+            {saved.kind === "visit" ? (
+              <SignPhotoAfterVisit
+                customerName={saved.customerName}
+                onTake={(request) => setSignPhoto({ ...request, customerName: saved.customerName })}
+                requests={saved.signPhotos}
+              />
+            ) : null}
           </div>
         ) : null}
 
@@ -1574,7 +1698,7 @@ export function VisitsTab({
             {visits.length === 0 ? (
               <CrmEmpty
                 action={addButton}
-                message={isToday && view.canAdd ? "Log each visit at the customer — one tap on Log visit." : null}
+                message={isToday && view.canAdd && !phoneOnly ? "Log each visit at the customer — one tap on Log visit." : null}
                 title={isToday ? "No visits yet today" : "No visits this day"}
               />
             ) : (

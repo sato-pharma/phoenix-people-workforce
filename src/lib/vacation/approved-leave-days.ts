@@ -35,7 +35,8 @@ export type ApprovedLeaveDay = {
    * The whole day. An "AM only" or "PM only" request leaves the other half of the day at work, which
    * matters to a reader that plans the day (the Phoenix CRM plan, owner 2026-10-02) and to none that
    * only asks whether the person was away. A row with no day part is a full day, the vacation
-   * module's own default (service.ts reads it the same way).
+   * module's own default (service.ts reads it the same way). Two requests that take the two halves of
+   * one day off make it a whole day: both rows then say so.
    */
   fullDay: boolean;
 };
@@ -72,14 +73,24 @@ export function leaveDaysCovered(from: string, to: string, within: { from: strin
  */
 export function spreadApprovedLeave(rows: ReadonlyArray<Record<string, unknown>>, range: { from: string; to: string }): ApprovedLeaveDay[] {
   const out: ApprovedLeaveDay[] = [];
+  const halvesByDay = new Map<string, Set<string>>();
   for (const row of rows) {
     const from = cleanDay(row.start_date);
     const to = cleanDay(row.end_date) ?? from;
     const hrId = String(row.employee_hr_id ?? "").trim();
     if (!from || !to || !hrId) continue;
     const typeLabel = vacationTypeLabel(normalizeVacationType(row.vacation_type));
-    const fullDay = (normalizeVacationDayPart(row.day_part) ?? "full_day") === "full_day";
-    for (const day of leaveDaysCovered(from, to, range)) out.push({ day, hrId, typeLabel, fullDay });
+    const part = normalizeVacationDayPart(row.day_part) ?? "full_day";
+    const fullDay = part === "full_day";
+    for (const day of leaveDaysCovered(from, to, range)) {
+      out.push({ day, hrId, typeLabel, fullDay });
+      if (fullDay) continue;
+      const key = `${hrId.toUpperCase()}|${day}`;
+      halvesByDay.set(key, (halvesByDay.get(key) ?? new Set<string>()).add(part));
+    }
+  }
+  for (const row of out) {
+    if (halvesByDay.get(`${row.hrId.toUpperCase()}|${row.day}`)?.size === 2) row.fullDay = true;
   }
   return out;
 }

@@ -161,6 +161,21 @@ const JOBS = {
     schedule: { hours: [8], minutes: [30], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
+  "satoslim-returns-reminder": {
+    title: "Phoenix — Satoslim returns reminder",
+    path: "/api/cron/satoslim-returns-reminder",
+    // 11:00 Cairo every day, Fridays included (owner, 22 Dec 2026), matching JOB_SCHEDULES. One short email.
+    schedule: { hours: [11], minutes: [0], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
+  "training-reminders": {
+    title: "Phoenix — training reminders",
+    path: "/api/cron/training-reminders",
+    // 10:00, 14:00 and 18:00 Cairo every day, Fridays included (owner, 27 Dec 2026), matching JOB_SCHEDULES. Only the
+    // 10:00 run speaks on an ordinary day; the other two are for the last three days of a new joiner's month.
+    schedule: { hours: [10, 14, 18], minutes: [6], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
   "satoslim-meta-health": {
     title: "Phoenix — Satoslim Meta account health",
     path: "/api/cron/satoslim-meta-health",
@@ -169,6 +184,23 @@ const JOBS = {
     // the page and its Instagram account), answered in a few seconds. With no META_MARKETING_ACCESS_TOKEN the
     // run answers { ran: false } and reads nothing.
     schedule: { hours: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23], minutes: [57], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
+  "satoslim-ad-spend": {
+    title: "Phoenix — Satoslim Meta ad spend",
+    path: "/api/cron/satoslim-ad-spend",
+    // Every hour at :25 (owner, 22 Dec 2026), matching JOB_SCHEDULES. Read-only: what each Meta campaign spent over the
+    // last ten Cairo days, about a dozen GETs answered in some four seconds. With no META_MARKETING_ACCESS_TOKEN the
+    // run answers { ran: false } and reads nothing. The same run reads TikTok's campaigns once their key is set.
+    schedule: { hours: [-1], minutes: [25], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
+  "satoslim-comment-replies": {
+    title: "Phoenix — Satoslim comment replies",
+    path: "/api/cron/satoslim-comment-replies",
+    // Every five minutes on minutes ending 3 and 8 (owner, 22 Dec 2026), matching JOB_SCHEDULES. Off by default:
+    // with the switch off the run reads nothing on Meta and sends nothing.
+    schedule: { hours: [-1], minutes: [3, 8, 13, 18, 23, 28, 33, 38, 43, 48, 53, 58], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
   "brick-move-drain": {
@@ -296,6 +328,15 @@ const JOBS = {
     // refuses to run if it would retire too many codes. Matches JOB_SCHEDULES exactly.
     schedule: { hours: [2], minutes: [47], mdays: [-1], months: [-1], wdays: [-1] },
     // One function call over about 100,000 candidate rows, plus two read-only counts.
+    requestTimeout: 300,
+  },
+  "pharmacy-register": {
+    base: WORKER,
+    title: "Phoenix — pharmacy register",
+    path: "/api/cron/pharmacy-register",
+    // 03:17 Cairo nightly (owner, 24 Dec 2026), on the worker: it compares about 95,000 distributor customers for some 15
+    // seconds. After the 02:47 pharmacy-code sync. Matches JOB_SCHEDULES exactly.
+    schedule: { hours: [3], minutes: [17], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
   "code-backup-verify": {
@@ -482,6 +523,41 @@ const JOBS = {
     // 15 seconds, and at most one message.
     requestTimeout: 300,
   },
+  "clinical-trials-refresh": {
+    title: "Phoenix — clinical trials weekly read",
+    path: "/api/cron/clinical-trials-refresh",
+    // 08:53 Cairo on Sunday (owner, 22 Dec 2026): reads ClinicalTrials.gov, free and with no key, for every
+    // product on the Clinical Trials list. On wday 0 (Sunday — cron-job.org counts 0=Sunday, matching the
+    // `53 8 * * 0` in JOB_SCHEDULES and docs/observability.md). Two products at a time, and no message.
+    schedule: { hours: [8], minutes: [53], mdays: [-1], months: [-1], wdays: [0] },
+    requestTimeout: 300,
+  },
+  "market-watch": {
+    title: "Phoenix — market watch",
+    path: "/api/cron/market-watch",
+    // 08:10 and 16:10 Cairo, every day (owner, 24 Dec 2026): the Drug Authority's notices page and GDELT's open
+    // news files, both free and with no key. Matches `10 8,16 * * *` in JOB_SCHEDULES and docs/observability.md.
+    // Half a day of news is about fifty files and a minute's work.
+    schedule: { hours: [8, 16], minutes: [10], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
+  "fuel-price-watch": {
+    title: "Phoenix — fuel price watch",
+    path: "/api/cron/fuel-price-watch",
+    // 09:13 Cairo daily (owner, 23 Dec 2026): two public pages read, 20 seconds each at most, and one notice
+    // to the Super Admin when petrol changes. Matches JOB_SCHEDULES exactly.
+    schedule: { hours: [9], minutes: [13], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 60,
+  },
+  "lookalike-domains": {
+    title: "Phoenix — lookalike web addresses",
+    path: "/api/cron/lookalike-domains",
+    // 09:29 Cairo on Sunday (owner, 26 Dec 2026): about 180 short questions to a public name service, twelve at
+    // a time, some six seconds in all, and one notice to the Super Admin when an address is new. On wday 0
+    // (Sunday), matching the `29 9 * * 0` in JOB_SCHEDULES and docs/observability.md.
+    schedule: { hours: [9], minutes: [29], mdays: [-1], months: [-1], wdays: [0] },
+    requestTimeout: 300,
+  },
   "job-heartbeat-sweep": {
     title: "Phoenix — job heartbeat sweep",
     path: "/api/cron/job-heartbeat-sweep",
@@ -538,6 +614,16 @@ const JOBS = {
     schedule: { hours: [4], minutes: [17], mdays: [-1], months: [-1], wdays: [-1] },
     // A handful of KPIs boards plus every district's day facts: past the 30 s platform cut, so
     // cron-job.org logs a timeout while the server finishes and the dead-man's switch is the witness.
+    requestTimeout: 300,
+  },
+  "deductions-found-days": {
+    title: "Phoenix — deduction checks, every morning",
+    path: "/api/cron/deductions-found-days",
+    // 08:33 Cairo (owner, 28 Dec 2026). Works out the days the Daily Deductions checks list and HR has not decided, for
+    // Fino. After the night's Phoenix CRM and leave jobs, and on :33, a minute nothing else holds.
+    schedule: { hours: [8], minutes: [33], mdays: [-1], months: [-1], wdays: [-1] },
+    // Six company-wide checks, one after the other: past the 30 s platform cut, so cron-job.org logs a timeout while
+    // the server finishes and the dead-man's switch is the witness.
     requestTimeout: 300,
   },
   "reconciliation-check": {

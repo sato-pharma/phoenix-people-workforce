@@ -34,6 +34,7 @@ import { mergeRefusalText, planMerge, type MergeCandidate, type MergePlan } from
 import { territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { groupSameRepDuplicates } from "@/lib/phoenix-crm/server/duplicate-customers";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
+import { customerKindForMatching } from "@/lib/phoenix-crm/speciality-list";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -134,7 +135,7 @@ type GroupPlan = { seatId: string; plan: MergePlan };
 async function buildPlans(): Promise<GroupPlan[]> {
   const customers = await readAll(
     "phoenix_crm_customers",
-    "id, name, speciality, grade, potential_grade, phone, primary_pharmacy_name, list_type, seat_id, validated_at, created_at",
+    "id, name, speciality, customer_type, grade, potential_grade, phone, primary_pharmacy_name, list_type, seat_id, validated_at, created_at",
     (query) => query.eq("is_test", false).in("status", ["active", "pending", "outside"]),
   );
   const bySeat = new Map<string, Array<{ kind: "AM" | "PM" | "pharmacy"; name: string; source: "phoenix_crm"; sourceId: string; speciality: string | null }>>();
@@ -151,7 +152,7 @@ async function buildPlans(): Promise<GroupPlan[]> {
       name,
       source: "phoenix_crm",
       sourceId: String(row.id),
-      speciality: text(row.speciality),
+      speciality: customerKindForMatching(text(row.customer_type), text(row.speciality)),
     });
     bySeat.set(seatId, held);
   }

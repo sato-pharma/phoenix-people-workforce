@@ -54,7 +54,7 @@ type ProbationReminderEventDbRow = {
 };
 
 // Governance: probation pass/terminate/evaluation authority is reserved for Super Admin
-// (Admin-HR) and the HR Manager B-10 (Omar Anwar Gawish), who holds the Super Admin role.
+// (Admin-HR) and the HR Manager B-10 (the owner), who holds the Super Admin role.
 // The retired broad HR access role and Talent Acquisition must NOT administer or approve probation.
 const hrProbationRoles = new Set(["Super Admin"]);
 async function resolveActiveHrApproverHrIds(): Promise<string[]> {
@@ -214,7 +214,7 @@ function canReadProbationEmployee(
     access.role === "Product Manager" ||
     access.role === "Group Product Manager"
   ) {
-    // When a per-user line override is set (e.g. Ahmed Sharaf spanning two lines),
+    // When a per-user line override is set (e.g. B-155 spanning two lines),
     // check against the override list instead of the viewer's own single line.
     if (viewerAllowedLines && viewerAllowedLines.length > 0) {
       const employeeLine = (employee.lineName ?? "").trim().toLowerCase();
@@ -245,7 +245,7 @@ function canReadProbationEmployee(
  *    not only their own line.
  *
  *    A per-user `line_scope_override` still wins. That column is how the owner deliberately pins
- *    a manager to named lines (Ahmed Sharaf spans Pedia + Anti Infective), so an NSM who has one
+ *    a manager to named lines (B-155 spans Pedia + Anti Infective), so an NSM who has one
  *    keeps exactly the lines it lists — setting an override is how to narrow an NSM back down,
  *    with no code change.
  *
@@ -586,23 +586,21 @@ async function loadProbationTrackerRows(access: AccessContext): Promise<Probatio
 }
 
 async function buildProbationRows(access: AccessContext): Promise<ProbationRow[]> {
-  const [{ employees }, viewerAllowedLines] = await Promise.all([
+  // All together: neither probation read needs the staff list or the viewer's lines (26 Dec 2026).
+  const [{ employees }, viewerAllowedLines, probationReads] = await Promise.all([
     getEmployeeDirectory(),
     resolveViewerAllowedLines(access),
+    Promise.all([loadProbationByHrId(), loadCaseWorkflowsByHrId()]).catch((error: unknown) => {
+      if (!isProbationSchemaMissing(error)) throw error;
+      return null;
+    }),
   ]);
   const viewerHrId = normalizeHrId(access.hrId);
   const viewer = employees.find((employee) => normalizeHrId(employee.hrId) === viewerHrId) ?? null;
-  let probationByHrId = new Map<string, ProbationDbRow>();
-  let caseWorkflowsByHrId = new Map<string, ProbationWorkflowRecord>();
-
-  try {
-    [probationByHrId, caseWorkflowsByHrId] = await Promise.all([
-      loadProbationByHrId(),
-      loadCaseWorkflowsByHrId(),
-    ]);
-  } catch (error) {
-    if (!isProbationSchemaMissing(error)) throw error;
-  }
+  const [probationByHrId, caseWorkflowsByHrId] = probationReads ?? [
+    new Map<string, ProbationDbRow>(),
+    new Map<string, ProbationWorkflowRecord>(),
+  ];
 
   return employees
     // FIELD ROLES ONLY (owner, 13-14 Nov 2026, replacing the 2026-07-17 Medical-Reps-only rule): a Medical

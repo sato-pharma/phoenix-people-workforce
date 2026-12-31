@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { maskAdminSosDashboard } from "@/lib/sales/closing-source-mask";
 import { getSosDashboard, type SosDashboardFilters, type SosDashboardOptions } from "@/lib/sales/sos-dashboard";
 import { isPortalSosRole, resolvePortalSosScope } from "@/lib/sales/portal-sos-dashboard";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
@@ -67,7 +68,7 @@ export async function GET(request: Request) {
       if (scope.regionOverride !== undefined) options.allowedRegionCodes = scope.regionOverride;
     }
 
-    const data = await getSosDashboard(filters, access, options);
+    const data = maskAdminSosDashboard(await getSosDashboard(filters, access, options), access);
     return NextResponse.json({ success: true, data });
   } catch (error) {
     if (isForbiddenError(error)) {

@@ -65,8 +65,8 @@ export function runPhoenixCrmSweepTests(): void {
       ["مستشفي مصطفى محمود", "مستشفي مصطفي محمود"],
       ["مستشفى مصطفي محمود", "مستشفي مصطفي محمود"],
       ["Dr. Ahmed  Ali", "ahmed ali"],
-      ["محمد الحسينى", "محمد الحسيني"],
-      ["محمد الحسيني", "محمد الحسيني"],
+      ["محمد الحفناوى", "محمد الحفناوي"],
+      ["محمد الحفناوي", "محمد الحفناوي"],
       ["أميره السيد", "اميره السيد"],
       ["أميرة السيد", "اميره السيد"],
       ["دكتور هشام مدين", "هشام مدين"],
@@ -145,13 +145,17 @@ export function runPhoenixCrmSweepTests(): void {
     // 🔴 The owner's ruling, 11 Nov 2026: a manager's double visit with a rep who has since left is SHOWN and
     // credited as entered, and the Visit Report marks her "Resigned on <date>" — never refused.
     const visits = source("src/lib/phoenix-crm/server/visits.ts");
-    assert.match(visits, /departedBy\(\[seat\.occupantHrId\], viewer\.visitDay\)/, "the visit save still asks whether the seat's rep had left by the visit day");
+    // A seat two people share is left only when EVERYONE on it has left (23 Dec 2026): reading the one kept occupant
+    // filed a manager's single visit as his own while the other rep still worked the seat.
+    assert.match(visits, /everyOccupantLeft\(seatOccupants\(seat\), viewer\.visitDay\)/, "the visit save still asks whether the seat's people had left by the visit day");
+    assert.match(visits, /occupants\.every\(\(hrId\) => departed\.has\(personKey\(hrId\) \?\? ""\)\)/, "and one occupant still on the seat means it is not left");
+    assert.doesNotMatch(visits, /departedBy\(\[seat\.occupantHrId\]/, "never the one kept occupant alone");
     assert.match(visits, /isVacantTerritory\(seat\) \|\| occupantLeft/, "his own SINGLE visit on a leaver's seat is filed as his own, exactly as on a vacant one");
     assert.doesNotMatch(visits, /occupantLeft,\s*\}\);/, "the answer is never handed to the participant check");
     assert.doesNotMatch(source("src/lib/phoenix-crm/scope.ts"), /occupantLeft/, "the participant check never refuses a double visit for a leaver");
 
     const omaima = { statusEnded: true, lastWorkingDate: "2026-10-31", employmentStatus: "resigned" };
-    assert.equal(leftLabel(omaima, "2026-11-03"), "Resigned on 31 Oct 2026", "Omaima Wael on Mahmoud Badawy's double visit of 3 Nov");
+    assert.equal(leftLabel(omaima, "2026-11-03"), "Resigned on 31 Oct 2026", "one rep on another's double visit of 3 Nov");
     assert.equal(leftLabel(omaima, "2026-10-31"), null, "on her last working day she carries no mark");
     assert.equal(leftLabel({ statusEnded: true, lastWorkingDate: "2026-09-30", employmentStatus: "terminated" }, "2026-10-03"), "Left on 30 Sep 2026");
     assert.equal(leftLabel({ statusEnded: true, lastWorkingDate: null, employmentStatus: "Resigned" }, "2026-10-03"), "Resigned", "no date on the record: the word alone");

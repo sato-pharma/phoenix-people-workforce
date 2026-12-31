@@ -71,7 +71,7 @@ export default async function AdminPrivateCalendarsPage({ searchParams }: PagePr
   const year = rawYear ? parseInt(rawYear, 10) : currentYear;
 
   // 🔴 The directory read WITH leavers. `getEmployeeDirectory()` is active-only, so reading it here
-  // left "Left the company" empty and Esraa Awad unfindable (owner, 2026-11-24).
+  // left "Left the company" empty and PD-0017 unfindable (owner, 2026-11-24).
   const allEmployees = await getEmployeeDirectoryRows({ includeInactive: true }).catch(() => []);
 
   // The pool is the whole company. Only the employment-status choice narrows it, and the
@@ -159,7 +159,7 @@ export default async function AdminPrivateCalendarsPage({ searchParams }: PagePr
               className={phxFieldClassName}
               defaultValue={nameFilter}
               name="name"
-              placeholder="Search name, nickname or HR ID..."
+              placeholder="Name or nickname"
               type="text"
             />
           </div>
@@ -216,7 +216,7 @@ export default async function AdminPrivateCalendarsPage({ searchParams }: PagePr
               className={phxFieldClassName}
               defaultValue={titleFilter}
               name="title"
-              placeholder="Filter by title..."
+              placeholder="Filter by title"
               type="text"
             />
           </div>
@@ -388,17 +388,17 @@ export default async function AdminPrivateCalendarsPage({ searchParams }: PagePr
         <div className="space-y-4">
           <div className="flex items-center justify-between border border-phx-line bg-phx-ink px-5 py-3 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
             <div>
-              <span className="text-xs font-black uppercase tracking-[0.14em] text-phx-ink-faint">
+              <span className="text-xs font-black uppercase tracking-[0.14em] text-[color:var(--phx-pale-on-dark)]">
                 Private Calendar
               </span>
               <div className="mt-0.5 font-black text-white">{selectedEmployee.displayName}</div>
-              <div className="text-xs text-phx-ink-faint">
+              <div className="text-xs text-[color:var(--phx-pale-on-dark)]">
                 {selectedEmployee.jobTitle ?? "—"} &middot; {selectedEmployee.lineName ?? "Head Office"}
                 {selectedEmployee.areaName ? ` · ${selectedEmployee.areaName}` : ""}
               </div>
             </div>
             <a
-              className="border border-phx-ink-2 px-3 py-1.5 text-xs font-black text-phx-ink-faint transition hover:border-white hover:text-white"
+              className="border border-phx-ink-2 px-3 py-1.5 text-xs font-black text-[color:var(--phx-pale-on-dark)] transition hover:border-white hover:text-white"
               href={backToListHref}
             >
               &larr; Back to list

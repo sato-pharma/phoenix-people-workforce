@@ -13,6 +13,7 @@ import {
   getVacationActionCenterData,
   getVacationAwaitingBadgeSource,
   getSickLeaveTurnsForViewer,
+  type VacationApprovalStepsByRequest,
   getVacationReportData,
   hasAcceptedRequiredVacationEvidence,
   isAllVacationVisibility,
@@ -22,6 +23,8 @@ import {
 } from "@/lib/vacation/service";
 import { vacationTypeLabel } from "@/lib/vacation/calculations";
 import { loadWhoElseIsOff, shouldShowWhoElseIsOff, type WhoElseIsOff } from "@/lib/vacation/who-else-is-off";
+import { readAegisHr } from "@/lib/aegis/hr";
+import { aegisDaysNoteFrom, loadAegisDaysNote } from "@/lib/vacation/aegis-days";
 import { earlierWaitingMessage, loadEarlierWaitingRequest } from "@/lib/vacation/earlier-waiting";
 import { currentCairoDateOnlyIso, formatPhoenixLongDate } from "@/lib/i18n/format";
 import { addDaysIso } from "@/lib/crm/dates";
@@ -82,6 +85,7 @@ import type {
   WeeklyPlanDetail,
 } from "@/components/action-center/types";
 import { APPROVALS_SLA_THRESHOLDS, slaTone } from "@/components/approvals-hub/sla-thresholds";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 /**
  * Approvals Hub — Vacation & Excuse responder service (Phase 1).
@@ -302,6 +306,8 @@ async function partitionVacationApprovals(
   access: AccessContext,
   centerRows: VacationActionCenterRow[],
   reportRows: VacationRequestRecord[],
+  /** The approval steps, when the caller already holds them (the badge); the sick-leave turn reads them otherwise. */
+  stepsByRequest?: VacationApprovalStepsByRequest,
 ): Promise<VacationApprovalsBuckets> {
   const hrId = access.hrId?.trim() ?? "";
   const awaiting: VacationActionCenterRow[] = [];
@@ -321,7 +327,7 @@ async function partitionVacationApprovals(
   const sickCandidates = reportRows.filter(
     (record) => record.vacationType === "sick" && !seen.has(record.id) && !isViewer(record.employeeHrId, hrId),
   );
-  const sickTurns = await getSickLeaveTurnsForViewer(access, sickCandidates).catch((error) => {
+  const sickTurns = await getSickLeaveTurnsForViewer(access, sickCandidates, stepsByRequest).catch((error) => {
     logLoadFailure("Approvals hub sick-leave turn read failed", {
       labels: { event: "approvals_hub_sick_leave_turns_failed", hrId: access.hrId, role: access.role, scope: access.scope },
       error,
@@ -357,9 +363,23 @@ async function getVacationAwaitingForBadge(access: AccessContext): Promise<Vacat
     });
     return null;
   });
-  return (await partitionVacationApprovals(access, source?.centerRows ?? [], source?.scopedRows ?? [])).awaiting.filter((row) =>
-    isVacationViewersTurn(access, row),
+  const { awaiting } = await partitionVacationApprovals(
+    access,
+    source?.centerRows ?? [],
+    source?.scopedRows ?? [],
+    source?.stepsByRequest,
   );
+  return awaiting.filter((row) => isVacationViewersTurn(access, row));
+}
+
+/**
+ * The same rows the badge counts, by name, for a reader that must not mistake a failed read for an empty desk
+ * (Fino, 27 Dec 2026): here it THROWS, where the badge logs it and counts nothing.
+ */
+export async function getVacationRequestsOnMyTurn(access: AccessContext): Promise<VacationActionCenterRow[]> {
+  const source = await getVacationAwaitingBadgeSource(access);
+  const { awaiting } = await partitionVacationApprovals(access, source.centerRows, source.scopedRows, source.stepsByRequest);
+  return awaiting.filter((row) => isVacationViewersTurn(access, row));
 }
 
 /**
@@ -450,6 +470,16 @@ export async function isVacationAwaitingOverdue(access: AccessContext): Promise<
   }
 }
 
+/** One leave request past its waiting limit on the viewer's own turn: who, what, and how many working days it has waited. */
+export type OverdueLeaveRequest = {
+  durationDays: number;
+  employeeHrId: string;
+  employeeName: string;
+  id: string;
+  typeLabel: string;
+  waitingDays: number;
+};
+
 /**
  * Badge count + overdue flag derived from ONE getVacationApprovalsForResponder fetch.
  * countVacationAwaiting and isVacationAwaitingOverdue each fetch the full responder
@@ -468,16 +498,27 @@ export async function isVacationAwaitingOverdue(access: AccessContext): Promise<
  */
 export async function getVacationAwaitingBadge(
   access: AccessContext,
-): Promise<{ count: number; overdue: boolean; overdueCount: number; available: boolean }> {
+): Promise<{ count: number; overdue: boolean; overdueCount: number; overdueRequests: OverdueLeaveRequest[]; available: boolean }> {
   try {
     const awaiting = await getVacationAwaitingForBadge(access);
     // `overdueCount` is additive, for the executive landing's URGENT row (owner, 27 Nov 2026: every
     // approval number counts only the viewer's own turn). The badge itself still reads `overdue`.
-    const overdueCount = awaiting.filter((row) => slaTone(row.slaAgeDays, APPROVALS_SLA_THRESHOLDS.leave) === "overdue").length;
+    const overdueRows = awaiting.filter((row) => slaTone(row.slaAgeDays, APPROVALS_SLA_THRESHOLDS.leave) === "overdue");
+    const overdueCount = overdueRows.length;
     return {
       count: awaiting.length,
       overdue: overdueCount > 0,
       overdueCount,
+      overdueRequests: overdueRows
+        .map((row) => ({
+          durationDays: row.durationDays,
+          employeeHrId: row.employeeHrId,
+          employeeName: row.employeeName,
+          id: row.id,
+          typeLabel: vacationTypeLabel(row.vacationType),
+          waitingDays: row.slaAgeDays,
+        }))
+        .sort((left, right) => right.waitingDays - left.waitingDays),
       available: true,
     };
   } catch (error) {
@@ -485,7 +526,7 @@ export async function getVacationAwaitingBadge(
       labels: { event: "approvals_hub_vacation_awaiting_badge_failed", hrId: access.hrId, role: access.role, scope: access.scope },
       error,
     });
-    return { count: 0, overdue: false, overdueCount: 0, available: false };
+    return { count: 0, overdue: false, overdueCount: 0, overdueRequests: [], available: false };
   }
 }
 
@@ -686,11 +727,13 @@ export type VacationApprovalDetail = {
   canAdminManage: boolean;
 };
 
-function readOnlyReasonForStatus(status: VacationRequestStatus): string {
+function readOnlyReasonForStatus(status: VacationRequestStatus, viewerApproved = false): string {
   if (status === "approved") return "This request is already approved — read-only.";
   if (status === "rejected") return "This request was rejected — read-only.";
   if (status === "returned") return "Returned to the employee — waiting for them to resubmit.";
   if (status === "cancelled") return "This request was closed because the employee left — read-only.";
+  // Sick leave: the managers and HR decide side by side, so the one who approved first still finds it open.
+  if (viewerApproved) return "Your approval is recorded. The leave is still waiting for another approver.";
   return "Not yet your turn — waiting for an earlier approver.";
 }
 
@@ -803,11 +846,14 @@ export async function getVacationApprovalDetail(access: AccessContext, id: strin
     };
   }
   const own = isViewer(record.employeeHrId, hrId);
+  const steps = await fetchVacationStepsDirect(id);
+  // fetchVacationStepsDirect carries each approver's HR ID in approverName.
+  const viewerApproved = steps.some((step) => step.status === "approved" && isViewer(step.approverName, hrId));
   return {
     notFound: false,
     record,
     typeLabel: vacationTypeLabel(record.vacationType),
-    steps: await fetchVacationStepsDirect(id),
+    steps,
     actions: NO_ACTIONS,
     actionReasons: {},
     adminOverride: null,
@@ -815,7 +861,7 @@ export async function getVacationApprovalDetail(access: AccessContext, id: strin
     stageLabel: record.stageLabel ?? null,
     slaAgeDays: record.slaStatus?.businessDaysPending ?? 0,
     readOnly: true,
-    readOnlyReason: own ? "This is your own request — you cannot approve it." : readOnlyReasonForStatus(record.status),
+    readOnlyReason: own ? "This is your own request — you cannot approve it." : readOnlyReasonForStatus(record.status, viewerApproved),
     // Decided/terminal/out-of-turn case: only HR/Super Admin retains attachment access here — the
     // turn-based widening only applies while it's genuinely the viewer's active turn (branch above).
     canReviewAttachments: isAllVacationVisibility(access),
@@ -852,6 +898,20 @@ export async function getEarlierWaitingMessageForApprovalDetail(
   if (isViewer(record.employeeHrId, access.hrId?.trim() ?? "")) return null;
   const earlier = await loadEarlierWaitingRequest(record);
   return earlier ? earlierWaitingMessage(earlier) : null;
+}
+
+/**
+ * "Quality needs this person during this leave" (owner, 24 Dec 2026), for the same people as the warning
+ * above: whoever decides the request now, never the one who asked. Never throws, and never blocks.
+ */
+export async function getAegisDaysNoteForApprovalDetail(
+  access: AccessContext,
+  detail: VacationApprovalDetail,
+): Promise<string | null> {
+  const record = detail.record;
+  if (!record || detail.readOnly) return null;
+  if (isViewer(record.employeeHrId, access.hrId?.trim() ?? "")) return null;
+  return loadAegisDaysNote(record);
 }
 
 export type ExcuseApprovalDetail = {
@@ -893,6 +953,8 @@ export type ApprovalPendingCard = {
   title: string;
   statusLabel: string;
   ageDays?: number | null;
+  /** Leave only: Quality needs this person during it. */
+  warning?: string | null;
 };
 
 function humanizeStatus(status: string): string {
@@ -923,8 +985,10 @@ export type VacationWorkspaceData = {
 export async function getVacationWorkspaceData(access: AccessContext): Promise<VacationWorkspaceData> {
   const showCompanyWide = isAllVacationVisibility(access);
   const showCeoTabs = canSeeCeoApprovalTabs(access);
-  const [buckets, myRequests, history, companyWide, approvalScope, companyRequests] = await Promise.all([
+  const [buckets, aegis, myRequests, history, companyWide, approvalScope, companyRequests] = await Promise.all([
     getVacationApprovalsForResponder(access),
+    // Leave can be approved from this list by ticking it, so what the request's own page warns of is said here too.
+    readAegisHr(),
     getMyVacationRequestItems(access),
     getResponderVacationHistory(access),
     showCompanyWide ? getAllVacationDecisionsCompanyWide(access).catch(() => []) : Promise.resolve(null),
@@ -940,7 +1004,7 @@ export async function getVacationWorkspaceData(access: AccessContext): Promise<V
     ageDays: row.slaAgeDays ?? row.slaStatus?.businessDaysPending ?? null,
   });
   return {
-    awaiting: buckets.awaiting.map(toCard),
+    awaiting: buckets.awaiting.map((row) => ({ ...toCard(row), warning: aegisDaysNoteFrom(aegis, row) })),
     upcoming: buckets.upcoming.map(toCard),
     myRequests,
     history,
@@ -977,7 +1041,7 @@ export async function getExcuseWorkspaceData(access: AccessContext): Promise<Exc
     id: req.id,
     href: excuseApprovalHref(access, req.id),
     employeeName: req.employeeName,
-    title: `${req.excuseType === "morning" ? "Morning" : "Afternoon"} excuse · ${req.excuseDate}`,
+    title: `${req.excuseType === "morning" ? "Morning" : "Afternoon"} excuse · ${cairoDate(req.excuseDate)}`,
     statusLabel: humanizeStatus(req.status),
     ageDays: daysSinceCalendar(req.createdAt),
   });
@@ -1629,7 +1693,11 @@ export function planSourcesUnavailableNotice(unavailable: PlanApprovalsSource[])
  * Authority mirrors resolveApproverPlanStage (the same rule the server decide guards enforce),
  * so a plan only lands in "awaiting" for someone actually allowed to act on it now.
  */
-export async function getPlanApprovalsForResponder(access: AccessContext): Promise<PlanApprovalsBuckets> {
+export async function getPlanApprovalsForResponder(
+  access: AccessContext,
+  /** `names: false` for a caller that only counts: here the staff list gives nothing but the names on the rows. */
+  options: { names?: boolean } = {},
+): Promise<PlanApprovalsBuckets> {
   const hrId = access.hrId?.trim() ?? "";
   const isCeo = access.role === "CEO";
   const hrActor = isPlanHrActor(access);
@@ -1644,7 +1712,7 @@ export async function getPlanApprovalsForResponder(access: AccessContext): Promi
         .order("submitted_at", { ascending: true })
         .order("id", { ascending: true }),
     ),
-    getEmployeeDirectory(),
+    options.names === false ? { employees: [] } : getEmployeeDirectory(),
     // The district manager's weekly plan in Phoenix CRM (owner, 2026-10-16). A failed read costs these
     // items only, logged and named in `unavailable`, never the legacy plans beside them — the same
     // trade the legacy read makes.
@@ -1730,7 +1798,7 @@ export async function getPlanApprovalsForResponder(access: AccessContext): Promi
       upcoming.push({ ...base, stage: "manager" });
       continue;
     }
-    // The second approver of the DMs reporting to Hany Saad sees each plan still with that manager
+    // The second approver of the DMs reporting to PD-0001 sees each plan still with that manager
     // as "coming to you" — the CEO has no turn on these plans, so this is the one place it is theirs.
     if (status === "submitted" && isSecondApproverForManager(hrId, managerHrId) && isDistrictManagerPlanTitle(String(raw.employee_job_title ?? ""))) {
       upcoming.push({ ...base, stage: "manager" });
@@ -1835,7 +1903,7 @@ export async function countPlanAwaiting(access: AccessContext): Promise<{ count:
  */
 export async function getPlanAwaitingBadge(access: AccessContext): Promise<{ count: number; overdue: boolean; available: boolean }> {
   try {
-    const { awaiting, unavailable } = await getPlanApprovalsForResponder(access);
+    const { awaiting, unavailable } = await getPlanApprovalsForResponder(access, { names: false });
     return {
       count: awaiting.length,
       overdue: awaiting.some((item) => slaTone(item.ageDays, APPROVALS_SLA_THRESHOLDS.plan) === "overdue"),
@@ -2359,7 +2427,7 @@ export async function getPlanApprovalDetail(access: AccessContext, id: string): 
   const isSuperAdmin = access.role === "Super Admin" || access.scope === "system";
   const isCeo = access.role === "CEO";
   const isAssignedManager = isViewer(managerHrId, hrId);
-  // The second approver of the DMs reporting to Hany Saad opens every plan of theirs, at any
+  // The second approver of the DMs reporting to PD-0001 opens every plan of theirs, at any
   // status and period — the history he was asked to be able to read (owner 2026-09-20).
   const isSecondApprover = isSecondApproverForManager(hrId, managerHrId);
   if (!isSuperAdmin && !own && !isAssignedManager && !isCeo && !isSecondApprover) return emptyPlanDetail(id);
@@ -2730,7 +2798,7 @@ export type PlanWorkspaceData = {
 
 function planStageStatusLabel(stage: PlanApprovalStage, viewerIsCeo = true): string {
   if (stage === "manager") return "Needs manager review";
-  // The second approver of the DMs reporting to Hany Saad holds this stage, not the CEO.
+  // The second approver of the DMs reporting to PD-0001 holds this stage, not the CEO.
   if (stage === "ceo") return viewerIsCeo ? "Needs CEO approval" : "Needs your approval";
   if (stage === "edit_request") return "Edit request — decide";
   if (stage === "list_removal") return "Customer removal — decide";

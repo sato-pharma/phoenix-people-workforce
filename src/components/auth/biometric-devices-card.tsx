@@ -209,7 +209,7 @@ export function BiometricDevicesCard() {
         <span className="inline-flex rounded border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-phx-xs font-semibold uppercase tracking-wider text-orange-600">
           Security
         </span>
-        <span className="text-phx-xs font-medium text-slate-400">Biometric sign-in</span>
+        <span className="text-phx-xs font-medium text-slate-500">Biometric sign-in</span>
       </div>
 
       <p className="text-sm text-slate-600">

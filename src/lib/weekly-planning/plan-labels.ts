@@ -1,5 +1,5 @@
 import { utcDate } from "@/lib/format/cairo-datetime";
-import { planKindLabel, planSlotLabel } from "@/lib/weekly-planning/calendar";
+import { planKindLabel, planSlotLabel, planStatusLabel } from "@/lib/weekly-planning/calendar";
 import { weekStartDateFromWeekKey } from "@/lib/weekly-planning/week";
 
 // Plain wording for the Weekly / Monthly Plan screens, notifications and emails.
@@ -12,6 +12,18 @@ import { weekStartDateFromWeekKey } from "@/lib/weekly-planning/week";
 // DATES. A plan period is two DATE-ONLY values (`period_start_date`, `period_end_date`), which
 // `utcDate` renders in UTC on purpose: UTC is what stops the calendar day shifting. Nothing here is
 // an instant, so nothing here belongs in Cairo.
+
+const RETURNED_STATUS_LABELS: Record<string, string> = { ceo_returned: "CEO returned", manager_returned: "Manager returned" };
+
+/** A plan's stored status in words (`manager_returned` → "Manager returned") — a notification never prints the stored value. */
+export function planStatusWords(status: string | null | undefined): string {
+  const key = String(status ?? "").trim();
+  if (!key) return "Status not recorded";
+  const label = RETURNED_STATUS_LABELS[key] ?? planStatusLabel(key);
+  if (label !== key) return label;
+  const spaced = key.replace(/_/g, " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
 
 function dateOrEmpty(value: string | null | undefined): string {
   const label = utcDate(value);

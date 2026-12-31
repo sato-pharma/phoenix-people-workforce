@@ -4,7 +4,7 @@
  * Phoenix CRM — a rep's request for a double visit (owner, 2026-10-16), on the two screens it lives on.
  *
  *   CustomerDoubleVisitRequests  the customer's page: the rep's own requests for this customer, each with
- *                                the answer of every person he asked — "Waiting for Dina Hamdy",
+ *                                the answer of every person he asked — "Waiting for B-12",
  *                                "Mona Adel: accepted, Tue 6 Oct", "Sara Fathy: declined" — and one
  *                                action, "Change the days". THERE IS NO CANCEL: the owner's rule is that
  *                                he edits the days and never takes the request back.

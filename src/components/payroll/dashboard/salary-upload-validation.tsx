@@ -148,26 +148,26 @@ export function SalaryUploadActions({
         <Button asChild variant="secondary">
           <a href={`/api/payroll/template?upload=1&month=${encodeURIComponent(payrollMonth)}&year=${encodeURIComponent(payrollYear)}`}>
             <Download className="mr-2 h-4 w-4" />
-            Download Upload Template
+            Download upload template
           </a>
         </Button>
       ) : (
         <Button disabled variant="secondary">
           <Download className="mr-2 h-4 w-4" />
-          Download Upload Template
+          Download upload template
         </Button>
       )}
       {hasPayrollPeriod ? (
         <Button asChild variant="secondary">
           <a href={`/api/payroll/template?ready=1&month=${encodeURIComponent(payrollMonth)}&year=${encodeURIComponent(payrollYear)}`}>
             <Download className="mr-2 h-4 w-4" />
-            Download Ready Payroll
+            Download ready payroll
           </a>
         </Button>
       ) : (
         <Button disabled variant="secondary">
           <Download className="mr-2 h-4 w-4" />
-          Download Ready Payroll
+          Download ready payroll
         </Button>
       )}
       <Button
@@ -179,7 +179,7 @@ export function SalaryUploadActions({
         ) : (
           <Upload className="mr-2 h-4 w-4" />
         )}
-        Upload & Validate
+        Upload and check
       </Button>
       <Button
         disabled={!canConfirmSalaryUpload || confirmingSalary}
@@ -191,7 +191,7 @@ export function SalaryUploadActions({
         ) : (
           <FileCheck2 className="mr-2 h-4 w-4" />
         )}
-        Confirm Upload
+        Confirm upload
       </Button>
     </div>
   );

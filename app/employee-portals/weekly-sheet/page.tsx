@@ -17,7 +17,7 @@ type PageProps = {
 };
 
 /**
- * Weekly Sheet (owner, 2026-11-08 — Dr. Hany Saad's seventh need, the Regional Sales Manager account; a District
+ * Weekly Sheet (owner, 2026-11-08 — PD-0001's seventh need, the Regional Sales Manager account; a District
  * Manager over their own district since 2026-11-09): every
  * rep's PM and AM against the working-day targets for the field week, and the doctors of each speciality inside
  * every AM account, read from the visit comments. `readsRegionOrDistrictReports` gates the page and the loader.

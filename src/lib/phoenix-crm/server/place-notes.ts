@@ -14,8 +14,7 @@
  *     and ONE recommendation per subject per manager, replaced when he changes his mind;
  *   · NOTHING decided. The decision is `canDecideValidationReviews` — the Super Admin alone (owner,
  *     2026-10-03) — and no screen a manager opens says who decides or that anything waits on anybody.
- *   · A THIRD recommender since 2026-11-19 — the SFE Manager, on the company board (owner: "make Khaled
- *     Bedair only able to recommend validation or not recommend, never able to take a decision, and the
+ *   · A THIRD recommender since 2026-11-19 — the SFE Manager, on the company board (owner: "make A-2 only able to recommend validation or not recommend, never able to take a decision, and the
  *     recommended by him goes separately in a separate page for admin decision"). His row carries
  *     `writer_role = 'sfe_manager'`, the Super Admin's "SFE recommendations" page reads it, and a district
  *     manager's board never receives it (it names nobody above the manager).

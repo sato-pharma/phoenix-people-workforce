@@ -43,6 +43,9 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-kit";
+import { saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { COUNTRIES } from "@/lib/i18n/names";
 
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -275,12 +278,14 @@ function Step1PatientInfo({
         </div>
         <div>
           <FieldLabel>Country</FieldLabel>
-          <input
+          <SearchableSelect
             value={payload.country}
             onChange={(e) => set({ country: e.target.value })}
-            placeholder="Egypt"
-            className={fieldClass}
-          />
+            className={selectClass}
+            placeholder="Country, in English or Arabic"
+          >
+            {COUNTRIES.map((country) => <option key={country.code} value={country.en}>{`${country.en} · ${country.ar}`}</option>)}
+          </SearchableSelect>
         </div>
         <DateFields
           label="Date of birth"
@@ -817,10 +822,10 @@ export function ReportItForm({ onSubmitSuccess, variant = "employee" }: ReportIt
         body: JSON.stringify({ payload }),
       });
       const data = (await res.json()) as { reportNumber?: string; error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Submission failed.");
+      if (!res.ok) throw new Error(replyMessage(data, "Submission failed."));
       setReportNumber(data.reportNumber ?? "—");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Submission failed. Please try again.");
+      setError(saveFailureMessage(e, "Submission failed. Please try again."));
     } finally {
       setSubmitting(false);
     }

@@ -24,6 +24,20 @@
 //   schema-answer.mjs  the pre-flight: a production query naming a column or table the baseline lacks is
 //                      turned back with the real columns (about 250 of 308 failed queries, 4-19 Dec)
 //
+// And the weekly audit of 26 Dec 2026 (its merge-guard fix is pinned in tests/merge-checks-guard.test.ts):
+//
+//   repeat-guard.mjs   R7 a hand-written script that parses saved chats (643 in 140 sessions), and
+//                      R8 one that writes the memory index's inbox line (96 in 58), each refused once a session
+//   scripts/chat-search.mjs, scripts/module-memory/note-line.mjs   the two commands they name
+//
+// The same day, the four that were not holding (replayed over that week's own commands):
+//
+//   R1, R2   a look inside a command that does other work passes; so does a job whose output says it exited,
+//            and a PR just pushed to
+//   R4       refused once a session, and scripts/run-ts.mjs runs a test, a line of code, one more loader
+//   R6       waits of 10 s or more add up over five minutes, and a wait in quotes for another shell counts
+//   elsewhere   R1, R2 and R6 alone, for sessions outside this repository
+//
 // Each hook runs as a subprocess, the way hook-dispatch runs it, with USERPROFILE pointed at a temp
 // folder so its state never touches the real ~/.claude. The allow half matters as much as the deny
 // half: a first read, a read after the end notification, several files in one command, a log file, a
@@ -31,7 +45,7 @@
 
 import { strict as assert } from "node:assert";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -104,6 +118,19 @@ function repeatGuardTests(home: string): void {
   assert.match(poll.reason, /^R2 — this session read pr 4242's checks/);
   assert.equal(bash("gh pr checks 4343").decision, "allow", "another PR is not a repeat");
   assert.equal(bash("gh pr checks 4444 --watch").decision, "deny", "a foreground watch holds the session");
+  // A command that only MENTIONS a watch runs none, and one number in two repositories is two PRs.
+  for (const mention of [
+    'git commit -m "docs: never run gh pr checks 12 --watch in the foreground"',
+    'grep -rn "gh run watch" docs',
+    "cat > notes.txt <<'EOF'\ngh run watch blocks\nEOF",
+  ]) {
+    assert.equal(bash(mention).decision, "allow", `text is not a watch: ${mention}`);
+  }
+  assert.equal(bash("gh pr checks 4545 --repo someone/aegis").decision, "allow");
+  assert.equal(bash("gh pr checks 4545 -R someone/other").decision, "allow", "the same number in another repository is another PR");
+  assert.equal(bash("gh pr checks 4545").decision, "allow");
+  assert.equal(bash("gh pr checks 4545 --repo sato-pharma/phoenix-people-workforce").decision, "deny", "naming Phoenix itself is the same PR");
+  assert.equal(bash('gh pr view 4545 --repo "someone/aegis" --json "statusCheckRollup"').decision, "deny", "a quoted repository and field are still read");
   assert.equal(bash("gh pr merge 4242 --squash").decision, "allow", "a merge is C21's business, not a poll");
   assert.equal(bash("gh run view 99 --log-failed").decision, "allow");
   assert.equal(bash("gh run view 99 --log-failed").decision, "allow", "reading failure logs twice is reading, not polling");
@@ -129,12 +156,12 @@ function repeatGuardTests(home: string): void {
   assert.equal(ps.decision, "deny");
   assert.match(ps.reason, /offset 1, limit 25\. [\s\S]*\$env:PHX_SHELL_READ_OK=1;/);
 
-  // R4 — a pointer, never a refusal, once a session.
+  // R4 — refused once a session, then let through.
   const long = "node --experimental-strip-types --experimental-specifier-resolution=node --import ./tests/register-alias-loader.mjs scripts/x.ts";
   const first = bash(long);
-  assert.equal(first.decision, "allow");
-  assert.match(first.context, /^R4 — .*node scripts\/run-ts\.mjs/);
-  assert.equal(bash(long).context, "", "the pointer is given once a session");
+  assert.equal(first.decision, "deny");
+  assert.match(first.reason, /^R4 — .*node scripts\/run-ts\.mjs/);
+  assert.equal(bash(long).decision, "allow", "said once a session");
 }
 
 function schemaAnswerTests(home: string): void {
@@ -150,6 +177,11 @@ function schemaAnswerTests(home: string): void {
     "select table_name, string_agg(column_name, ', ' order by ordinal_position) from information_schema.columns where table_schema='public' and table_name in ('employees','source_of_sales_bricks') group by table_name",
   );
   assert.match(two.reason, /public\.employees[\s\S]*public\.source_of_sales_bricks/, "several tables in one lookup");
+  assert.equal(
+    sql("select column_name from information_schema.columns where table_schema='public' and table_name='employees'", "mcp__supabase-staging__execute_sql").decision,
+    "allow",
+    "a staging lookup goes to staging: a migration lands there first, and production's list would call its column missing",
+  );
   for (const [why, q] of [
     ["a pattern", "select column_name from information_schema.columns where table_name='employees' and column_name ilike '%id%'"],
     ["a live read asked for", "select column_name from information_schema.columns where table_name='employees' -- live"],
@@ -345,6 +377,225 @@ async function nextFiveRuleTests(): Promise<void> {
   assert.equal(settings.env?.PYTHONIOENCODING, "utf-8", ".claude/settings.json env.PYTHONIOENCODING must be utf-8");
 }
 
+// ── The weekly audit of 26 Dec 2026 ──────────────────────────────────────────────────────────────
+
+function handScriptTests(home: string): void {
+  const call = (command: string, session = "s-hand", tool = "Bash") =>
+    runHook("repeat-guard.mjs", home, { tool_name: tool, session_id: session, cwd: resolve("."), tool_input: { command } });
+
+  const parse = `node -e 'const fs=require("fs");for(const l of fs.readFileSync("C:/Users/x/.claude/projects/F--A/a0cee446-291c-483e-a16c-6efa2ee11754.jsonl","utf8").split("\\n")){const j=JSON.parse(l)}'`;
+  const refused = call(parse);
+  assert.equal(refused.decision, "deny");
+  assert.match(refused.reason, /^R7 — .*node scripts\/chat-search\.mjs/);
+  assert.equal(call(parse).decision, "allow", "sent again it passes: the search cannot answer everything");
+  assert.equal(call(parse, "s-hand-2").decision, "deny", "another session is told once too");
+  assert.equal(call(`cd ~/.claude/projects/F--A && python - <<'E'\nimport json\nfor l in open("x.jsonl"): json.loads(l)\nE`, "s-py").decision, "deny");
+
+  const inbox = `node -e 'const fs=require("fs");let t=fs.readFileSync("MEMORY.md","utf8");const h="## Inbox";fs.writeFileSync("MEMORY.md",t)'`;
+  const note = call(inbox);
+  assert.equal(note.decision, "deny");
+  assert.match(note.reason, /^R8 — .*node scripts\/module-memory\/note-line\.mjs/);
+  assert.equal(call(inbox).decision, "allow");
+
+  for (const passes of [
+    'node scripts/chat-search.mjs "JSON.parse(" --session a0cee446-291c-483e-a16c-6efa2ee11754.jsonl',
+    "node -e 'JSON.parse(require(\"fs\").readFileSync(\"build/readings.jsonl\",\"utf8\").split(\"\\n\")[0])'",
+    "ls ~/.claude/projects/F--A/*.jsonl",
+    'grep -n "## Inbox" MEMORY.md',
+    'node scripts/module-memory/note-line.mjs a-note.md "A title"',
+  ]) {
+    assert.equal(call(passes, "s-pass").decision, "allow", passes);
+  }
+}
+
+function chatSearchTests(home: string): void {
+  const line = (o: Record<string, unknown>) => JSON.stringify(o);
+  const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60000).toISOString();
+  const typed = (uuid: string, text: string, ago: number, extra = {}) =>
+    line({ parentUuid: null, type: "user", uuid, timestamp: at(ago), message: { role: "user", content: text }, ...extra });
+  const root = join(home, ".claude", "projects");
+  for (const d of ["F--A", "F--B"]) mkdirSync(join(root, d), { recursive: true });
+  // Made up, and masked in the output; built from parts so no secret scanner reads it as a real key.
+  const key = ["sb", "p_"].join("") + "0123456789abcdef0123";
+  const shared = [
+    typed("u1", "Merge 9001 then tell فلان\n<system-reminder>needle inside a reminder</system-reminder>", 50),
+    line({ parentUuid: "u1", type: "assistant", uuid: "a1", timestamp: at(49), message: { content: [{ type: "text", text: "Merged 9001." }, { type: "tool_use", id: "t1", name: "Bash", input: { command: `gh pr merge 9001 # "quoted" C:\\dir ${key}` } }] } }),
+    line({ parentUuid: "a1", type: "user", uuid: "u2", timestamp: at(48), message: { content: [{ type: "tool_result", tool_use_id: "t1", content: [{ type: "text", text: "merged 9001 ok" }] }] } }),
+  ];
+  writeFileSync(join(root, "F--A", "aaaaaaaa-0000.jsonl"), [
+    ...shared,
+    line({ type: "api-request-blob", message: { role: "user", content: "Merge 9001 in the harness's own copy" } }),
+    typed("u3", "Merge 9001 as a summary", 47, { isCompactSummary: true }),
+    line({ type: "custom-title", customTitle: "The old title" }),
+    line({ type: "custom-title", customTitle: "Merging" }),
+    '{"parentUuid":"x","type":"user","message":{"content":"Merge 9001 cut sh',
+  ].join("\n"));
+  writeFileSync(join(root, "F--B", "bbbbbbbb-0000.jsonl"), [...shared, typed("u9", "merge 9001 again", 5)].join("\n") + "\n");
+  const search = (...args: string[]) =>
+    spawnSync(process.execPath, ["scripts/chat-search.mjs", ...args], { encoding: "utf8", env: { ...process.env, CLAUDE_CONFIG_DIR: join(home, ".claude") } });
+
+  const all = search("MERGE", "9001");
+  assert.equal(all.status, 0, all.stderr);
+  assert.match(all.stdout, /^5 found in 2 chats$/m, "every kind, in any case, a forked copy counted once, the harness's own lines never");
+  assert.match(all.stdout, / you {5}\[aaaaaaaa Merging\]\n {4}Merge 9001 then tell فلان$/m, "his words without the reminder, the chat's newest title");
+  assert.ok(!all.stdout.includes(key) && all.stdout.includes("[masked]"), "a key is masked");
+  assert.match(search("merge 9001", "--only", "you").stdout, /^2 found/m);
+  assert.match(search("فلان").stdout, /^1 found/m, "Arabic is found");
+  assert.match(search('"quoted" C:\\dir', "--only=call").stdout, /^1 found/m, "quotes and backslashes are found though the file escapes them");
+  assert.match(search("--session", "bbbbbbbb").stdout, /Merge 9001 then tell[\s\S]*merge 9001 again\n2 found in 1 chats/, "a chat and no words lists what was typed there");
+  assert.match(search("merge 9001", "--max", "1").stdout, /merge 9001 again\nthe newest 1 of 3 found/);
+  assert.equal(search("needle").status, 1, "a reminder is not his words, and nothing found is exit 1");
+  assert.equal(search().status, 2);
+  assert.equal(search("x", "--only", "me").status, 2);
+  assert.equal(search("x", "--dayz", "3").status, 2);
+}
+
+async function linesWithTests(home: string): Promise<void> {
+  const { linesWith } = await import("../scripts/chat-search.mjs");
+  const file = join(home, "lines.jsonl");
+  const lines = Array.from({ length: 40 }, (_, i) => `${i} ${"é".repeat(i * 3)} ${i % 3 ? "other" : "NEEDLE needle"}`);
+  writeFileSync(file, lines.join("\n"));
+  const want = lines.filter((l) => l.includes("needle"));
+  for (const chunk of [7, 64, 1 << 20]) {
+    const got: string[] = [];
+    linesWith(file, /needle/gi, (l: string) => got.push(l), chunk);
+    assert.deepEqual(got, want, `each matching line once and whole, read ${chunk} bytes at a time`);
+  }
+}
+
+function noteLineTests(home: string): void {
+  const memory = join(home, "memory");
+  mkdirSync(memory);
+  const index = join(memory, "MEMORY.md");
+  const start = "# Memory Index\r\n\r\n- [Two](one.md)·[notes](two.md) - on one line\r\n\r\n## Inbox — new notes land here\r\n\r\n- [Older](older.md) - 1 Dec.\r\n";
+  writeFileSync(index, start);
+  for (const n of ["one", "older", "fresh"]) writeFileSync(join(memory, `${n}.md`), "x");
+  const note = (...args: string[]) =>
+    spawnSync(process.execPath, ["scripts/module-memory/note-line.mjs", ...args], { encoding: "utf8", env: { ...process.env, PHX_MEMORY_DIR: memory } });
+  const read = () => readFileSync(index, "utf8");
+
+  for (const [why, args] of [
+    ["a note that is not there", ["gone.md", "Gone"]],
+    ["a second line for one note", ["older.md", "Older again"]],
+    ["a line that carries other notes too", ["one.md", "One", "--replace"]],
+    ["a line that is too long", ["fresh.md", "Fresh", "x".repeat(200)]],
+    ["the index itself", ["MEMORY.md", "Index"]],
+  ] as Array<[string, string[]]>) {
+    assert.equal(note(...args).status, 1, `refused: ${why}`);
+    assert.equal(read(), start, `nothing written: ${why}`);
+  }
+  assert.equal(note("fresh.md").status, 2, "a title is needed");
+
+  const added = note(join(memory, "fresh.md"), "Fresh", "what to know", "--mark", "🔴");
+  assert.equal(added.status, 0, added.stderr);
+  const day = new Date().toLocaleDateString("en-GB", { timeZone: "Africa/Cairo", day: "numeric", month: "short" });
+  assert.equal(read(), start.replace("- [Older]", `- 🔴 [Fresh](fresh.md) - ${day}; what to know\r\n- [Older]`), "the newest first, the rest byte for byte");
+  assert.equal(note("fresh.md", "Fresher", "--replace").status, 0);
+  assert.equal(read(), start.replace("- [Older]", `- [Fresher](fresh.md) - ${day}\r\n- [Older]`));
+  assert.ok(!existsSync(`${index}.lock`), "the lock is let go");
+}
+
+// ── The four that were not holding (26 Dec 2026) ───────────────────────────────────────────────
+
+function notHoldingTests(home: string): void {
+  const transcript = join(home, "nh.jsonl");
+  writeFileSync(transcript, '{"type":"user"}\n');
+  let session = 0;
+  const fresh = (args: string[] = []) => {
+    const id = `s-nh-${++session}`;
+    return (command: string, tool = "Bash", extra: Record<string, unknown> = {}) =>
+      runHook("repeat-guard.mjs", home, { tool_name: tool, session_id: id, cwd: resolve("."), transcript_path: transcript, tool_input: { command, ...extra } }, args);
+  };
+
+  // R1 — a pure look is refused with the job's last line; a look that rides along, and a finished job, pass.
+  const tasks = join(home, "tasks").replace(/\\/g, "/");
+  mkdirSync(tasks);
+  const out = `${tasks}/bz77.output`;
+  writeFileSync(out, "line one\nstill building 4 of 9\n");
+  let call = fresh();
+  assert.equal(call(`tail -5 "${out}"`).decision, "allow");
+  for (const look of [`tail -5 "${out}" | cut -c1-200`, `sleep 2; cat "${out}"`, `T="${out}"; grep -c x "$T"; echo "done"`, `cd "F:/x y" && tail -3 "${out}" 2>/dev/null`]) {
+    const refused = call(look);
+    assert.equal(refused.decision, "deny", `only a look: ${look}`);
+    assert.match(refused.reason, /Its last line now: still building 4 of 9/);
+  }
+  for (const work of [`tail -5 "${out}"; git push`, `cat "${out}"; sed -n 1,9p src/lib/utils.ts lib/utils.ts`, `tail -2 "${out}"; curl -s localhost:3000`, `tail -5 "${out}"; cat "F:/x y/notes.md"`]) {
+    assert.equal(call(work).decision, "allow", `it does other work too: ${work}`);
+  }
+  writeFileSync(out, "all built\n\n[exited with code 1]\n");
+  assert.equal(call(`tail -5 "${out}"`).decision, "allow", "the job is over, whether or not its notice has arrived");
+
+  // R2 — the same, and a push starts the count again.
+  call = fresh();
+  assert.equal(call("gh pr checks 71").decision, "allow");
+  const again = call("cd /f; R=a/b; gh pr view 71 --json state; gh pr checks 71 | cut -f1-3");
+  assert.equal(again.decision, "deny");
+  assert.match(again.reason, /About to merge\? Then merge/);
+  assert.equal(call("gh pr checks 71; git status --short; node scripts/orient.mjs").decision, "allow", "it does other work too");
+  assert.equal(call("git push -q").decision, "allow");
+  assert.equal(call("gh pr checks 71").decision, "allow", "new checks after a push");
+  assert.equal(call("gh pr checks 71").decision, "deny");
+
+  // R6 — waits add up; a loop is judged alone; another shell's wait counts; text in a heredoc does not.
+  call = fresh();
+  assert.equal(call("sleep 27").decision, "allow");
+  const second = call("sleep 27");
+  assert.equal(second.decision, "deny", "27 s twice is 54 s");
+  assert.match(second.reason, /27 s, 54 s with the waits of the last 5 minutes/);
+  assert.equal(call("sleep 5").decision, "allow", "a short wait never counts");
+  assert.equal(call("sleep 27", "Bash", { run_in_background: true }).decision, "allow");
+  assert.equal(fresh()("sleep 27").decision, "allow", "another session's waits are its own");
+  call = fresh();
+  for (let i = 0; i < 3; i++) assert.equal(call("for i in 1 2 3 4 5; do test -f x && break; sleep 5; done").decision, "allow", "a loop may stop early");
+  for (const held of ["ssh phoenix-spare 'sleep 45; date'", 'bash -c "sleep 40"', 'powershell -NoProfile -Command "Start-Sleep 60"', 'timeout 90 ssh -n h "for i in 1 2 3 4; do sleep 10; done"']) {
+    assert.equal(fresh()(held).decision, "deny", `it holds this session: ${held}`);
+  }
+  for (const [command, tool] of [
+    ["cat > w.sh <<'E'\nssh h 'sleep 600'\nE", "Bash"],
+    ['git commit -m "ssh h then sleep 90"', "Bash"],
+    ["$t=1..254 | % { $_ }; Start-Sleep 4; $t | ForEach-Object { $_ }", "PowerShell"],
+    ["for ($i=0; $i -lt 5; $i++) { Start-Sleep 1 }", "PowerShell"],
+  ]) {
+    assert.equal(fresh()(command, tool).decision, "allow", command);
+  }
+  assert.equal(fresh()("foreach ($i in 1..9) { Start-Sleep 5 }", "PowerShell").decision, "deny");
+
+  // elsewhere — R1, R2 and R6 only, and no command of this repository's named.
+  call = fresh(["elsewhere"]);
+  assert.equal(call("sleep 60").decision, "deny");
+  assert.equal(call("gh pr checks 5 --repo a/b").decision, "allow");
+  assert.doesNotMatch(call("gh pr checks 5 --repo a/b").reason, /remote-check/);
+  assert.equal(call("cat src/lib/utils.ts").decision, "allow");
+  assert.equal(call("git status").context, "");
+}
+
+function runTsTests(home: string): void {
+  const run = (...args: string[]) => spawnSync(process.execPath, ["scripts/run-ts.mjs", ...args], { encoding: "utf8" });
+  const good = join(home, "good.test.ts");
+  const bad = join(home, "bad.test.ts");
+  const empty = join(home, "empty.test.ts");
+  // `out` keeps tests/test-wiring-complete.test.ts from reading these samples as tests of this file.
+  const out = "export";
+  writeFileSync(good, `${out} function runGoodTests(): void {}\nsetInterval(() => {}, 1000);\n`);
+  writeFileSync(bad, `${out} async function runBadTests(): Promise<void> { throw new Error("it broke"); }\n`);
+  writeFileSync(empty, "export const nothing = 1;\n");
+  const passed = run(good);
+  assert.equal(passed.status, 0, passed.stderr);
+  assert.match(passed.stdout, /^PASS good\.test\.ts \(runGoodTests\)/);
+  const mixed = run(bad, good);
+  assert.equal(mixed.status, 1, "one failure fails the run");
+  assert.match(mixed.stdout, /^FAIL bad\.test\.ts[\s\S]*^PASS good\.test\.ts/m, "and the others still run");
+  assert.match(mixed.stderr, /it broke/);
+  assert.equal(run(empty).status, 1, "a file that tests nothing never passes");
+  assert.equal(run(good, "--loud").status, 2);
+
+  const code = run("-e", 'const { cn } = await import("@/lib/utils"); console.log(typeof cn, process.argv.slice(1).join())', "a", "b");
+  assert.equal(code.stdout.trim(), "function a,b", code.stderr);
+  const loader = join(home, "first.mjs");
+  writeFileSync(loader, "globalThis.first = 1;\n");
+  assert.equal(run("--import", loader, "-e", "console.log(globalThis.first)").stdout.trim(), "1");
+}
+
 export async function runRepeatGuardsTests(): Promise<void> {
   const home = mkdtempSync(join(tmpdir(), "repeat-guards-"));
   mkdirSync(join(home, ".claude", "relay", "state"), { recursive: true });
@@ -355,6 +606,12 @@ export async function runRepeatGuardsTests(): Promise<void> {
     await commandTests();
     nextFiveHookTests(home);
     await nextFiveRuleTests();
+    handScriptTests(home);
+    chatSearchTests(home);
+    await linesWithTests(home);
+    noteLineTests(home);
+    notHoldingTests(home);
+    runTsTests(home);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

@@ -31,7 +31,7 @@ import { parsePharmacyPin } from "@/lib/phoenix-crm/entry-rules";
 import { linkedPharmaciesNote, linkNamedPharmacies, type ListedPharmacy } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { parsePharmacyCodes, pharmacyDetailsProblem, type PharmacyOnFile } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
-import { narrowSamplesToLine, type SamplesGiven } from "@/lib/phoenix-crm/samples";
+import { isSampleMaterial, narrowSamplesToLine, type SamplesGiven } from "@/lib/phoenix-crm/samples";
 import { readTestFlag, territoryForRepWrite, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { callPhoenixCrm, textOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { loadListedPharmacies, resolvePharmacyPinPayload } from "@/lib/phoenix-crm/server/list";
@@ -39,6 +39,9 @@ import { filePharmacyDetails, loadPharmaciesOnFile, pharmacyDetailsSent, pharmac
 import { lineProductsByFamily, type LineProductFamily } from "@/lib/phoenix-crm/server/products";
 import { loadSeatPharmacies } from "@/lib/phoenix-crm/server/visits";
 import {
+  addedStockAnswers,
+  detailBagSent,
+  detailBagToSave,
   parseVisitDetailEdit,
   pharmacyNameAddable,
   visitDetailEditable,
@@ -215,33 +218,51 @@ export async function saveVisitDetail(viewer: PhoenixCrmViewer, raw: unknown): P
   });
   if (entry.pharmacyName && !pharmacy.addable) throw validationError(pharmacy.reason);
 
-  // 🔴 A PHARMACY HE NAMES HERE NEEDS ITS CODE AND ITS LOCATION, EXACTLY AS AT THE DOOR (owner, 6 Dec
-  // 2026: "if will enter its data must enter all what I said"). Asked only when he ADDS a name: the
-  // stock answers on this screen belong to a visit that may have been named long before the rule, and
-  // an edit of them is never held up. Refused here, before anything is written. Null from a screen with
-  // no such boxes (`pharmacyDetailsSent`), which saves as it did.
-  const pharmacyDetails = entry.pharmacyName ? pharmacyDetailsSent(body) : null;
-  const pharmacyPin = parsePharmacyPin(pharmacyDetails?.pin, { required: true });
-  if (!pharmacyPin.ok) throw validationError(pharmacyPin.error);
-  const pharmaciesOnFile = pharmacyDetails ? await loadPharmaciesOnFile(seat.seatId, isTest) : [];
-  if (pharmacyDetails) {
-    const pharmacyProblem = pharmacyDetailsProblem(
-      { name: entry.pharmacyName, stockAnswers: 0, codes: pharmacyDetails.codes, pinCaptured: pharmacyPin.value !== null },
-      pharmaciesOnFile,
-    );
-    if (pharmacyProblem) throw validationError(pharmacyProblem);
-  }
-
   // Narrowed to the line's own products, exactly as `saveVisit` narrows them, and for the same reason:
   // a product dropped from the line since the panel loaded is quietly left out rather than blocking the
   // save. The stock answers are per PRODUCT (concentration), the samples per product or material.
   const productFamilies = await lineProductsByFamily(seat.lineName);
   const allowedProducts = new Set(productFamilies.flatMap((family) => family.products));
-  const productAvailability: Record<string, ProductAvailability> = {};
+  const editedAvailability: Record<string, ProductAvailability> = {};
   for (const [product, answer] of Object.entries(entry.productAvailability)) {
-    if (allowedProducts.has(product)) productAvailability[product] = answer;
+    if (allowedProducts.has(product)) editedAvailability[product] = answer;
   }
-  const samplesGiven = narrowSamplesToLine(entry.samplesGiven, allowedProducts);
+  const storedAvailability = availabilityOf(visit.product_availability);
+
+  // 🔴 A PHARMACY HE NAMES HERE NEEDS ITS CODE AND ITS LOCATION, EXACTLY AS AT THE DOOR (owner, 6 Dec
+  // 2026: "if will enter its data must enter all what I said"). Asked when he ADDS a name — and when he
+  // adds a STOCK ANSWER to a visit that names no pharmacy, because that answer is the pharmacy's data
+  // and would otherwise belong to nobody. A visit that already names a pharmacy is never held up: its
+  // answers may date from before the rule (`addedStockAnswers`). Refused here, before anything is
+  // written. Null from a screen with no such boxes (`pharmacyDetailsSent`), which saves as it did.
+  const stockAdded = pharmacy.addable ? addedStockAnswers(storedAvailability, editedAvailability) : 0;
+  const pharmacyDetails = entry.pharmacyName || stockAdded > 0 ? pharmacyDetailsSent(body) : null;
+  const pharmacyPin = parsePharmacyPin(pharmacyDetails?.pin, { required: true });
+  if (!pharmacyPin.ok) throw validationError(pharmacyPin.error);
+  const pharmaciesOnFile = pharmacyDetails && entry.pharmacyName ? await loadPharmaciesOnFile(seat.seatId, isTest) : [];
+  if (pharmacyDetails) {
+    const pharmacyProblem = pharmacyDetailsProblem(
+      { name: entry.pharmacyName, stockAnswers: stockAdded, codes: pharmacyDetails.codes, pinCaptured: pharmacyPin.value !== null },
+      pharmaciesOnFile,
+    );
+    if (pharmacyProblem) throw validationError(pharmacyProblem);
+  }
+
+  // 🔴 WHAT THE VISIT ALREADY HOLDS FOR A PRODUCT THE LINE NO LONGER SELLS STAYS, AND A REQUEST WITH NO BAG
+  // CHANGES NOTHING (`detailBagToSave`): the function replaces each bag whole, so narrowing to today's line
+  // erased the retired product's answer and sample the first time he added a comment.
+  const productAvailability = detailBagToSave({
+    sent: detailBagSent(body.productAvailability),
+    edited: editedAvailability,
+    stored: storedAvailability,
+    onLine: (product) => allowedProducts.has(product),
+  });
+  const samplesGiven = detailBagToSave({
+    sent: detailBagSent(body.samplesGiven),
+    edited: narrowSamplesToLine(entry.samplesGiven, allowedProducts),
+    stored: samplesOf(visit.samples_given),
+    onLine: (item) => isSampleMaterial(item) || allowedProducts.has(item),
+  });
 
   // The pharmacy he just named is a visit to that pharmacy too (owner, 2026-10-03): his list's
   // pharmacies decide WHICH, one box can name several, and each is matched on its own and sent in

@@ -7,7 +7,7 @@
  * based on this location we will extract the brick, area and all what we need." He then chose: build it as
  * HIS validation, and visits are measured from that point.
  *
- * Why it exists: a doctor with no signboard (Dr Bahaa Kamal, Pedia, Giza) can never be validated at the
+ * Why it exists: a doctor with no signboard (Dr Bahgat Karim, Pedia, Giza) can never be validated at the
  * door, so he had no `phoenix_crm_places` row and none of his visits was ever measured. The reps who call
  * on him have stood at the same door for months, in Phoenix and in the old CRM — their readings ARE the
  * evidence. This file decides, from those readings alone, whether they agree on one point.
@@ -17,7 +17,7 @@
  *      is worse than the visit's line (`VISIT_MAX_ACCURACY_METERS`). An old-CRM check-in carries no accuracy.
  *      🔴 And an old-CRM check-in whose latitude AND longitude both have at most two decimals: the old CRM
  *      saved some check-ins on that grid (about 1 km), so many of them carry the identical coordinate and
- *      would read as perfect agreement, spread 0 m, on a grid corner (8 Dec 2026, Salma Sabry's list,
+ *      would read as perfect agreement, spread 0 m, on a grid corner (8 Dec 2026, AI-0032's list,
  *      Anti Infective, Menoufia 1: such a point lay about 500 m from the real door). A Phoenix visit or a
  *      captured place reading is never dropped by this test.
  *   2. Seed: the per-axis median of the Phoenix readings when there are any (the module's own, sharper
@@ -124,12 +124,17 @@ function hasAtMostTwoDecimals(value: number): boolean {
   return Math.round(value * 100) / 100 === value;
 }
 
+/** Both axes have at most two decimals: a point rounded to about 1 km. */
+export function onTwoDecimalGrid(lat: number, lon: number): boolean {
+  return hasAtMostTwoDecimals(lat) && hasAtMostTwoDecimals(lon);
+}
+
 /**
  * An old-CRM check-in saved on the two-decimal grid (about 1 km): BOTH axes have at most two decimals.
  * Never a Phoenix reading — a visit or a captured place that happens to sit on the grid is a real fix.
  */
 function isRoundedOldCrmReading(reading: TrustedPointReading): boolean {
-  return reading.source === "old_crm" && hasAtMostTwoDecimals(Number(reading.lat)) && hasAtMostTwoDecimals(Number(reading.lon));
+  return reading.source === "old_crm" && onTwoDecimalGrid(Number(reading.lat), Number(reading.lon));
 }
 
 function plural(count: number, one: string, many: string): string {

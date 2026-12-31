@@ -540,9 +540,9 @@ export function runRepsListActivityTests() {
   }
   // ───────────────────────────────────────────────────────────────────────────
   // THE PHOENIX CRM LIST READS A DOCTOR'S VISITS AGAINST HIS GRADE'S NORM, NOT THE PLAN (owner,
-  // 19 Dec 2026, "Compare with the norm"). Ragaa Mosaad planned grade B Ahmed Fawzy Maagouz on five
+  // 19 Dec 2026, "Compare with the norm"). B-107 planned grade B Ahmed Fawzy Maagouz on five
   // December days and saw him three times; her List read "Below 3 of 5" while her frequency sheet,
-  // and the KPI, ask two visits of a B doctor. Mohamed Abu Samra: four plan days, two visits, "Below
+  // and the KPI, ask two visits of a B doctor. HR-011 Samra: four plan days, two visits, "Below
   // 2 of 4". Both are past the norm and must read At norm.
   // ───────────────────────────────────────────────────────────────────────────
   {

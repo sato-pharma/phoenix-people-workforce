@@ -9,12 +9,11 @@
 //
 // A manager's seat is not the seat he is hiring for, and one manager holds several of the second.
 // Measured in production that morning: 35 open vacancies across 34 areas, all but one of them
-// Medical Representative. Grouping by manager therefore produces piles of the wrong shape — Ahmed
-// Mohamed Nagy alone is the named manager on five open seats in four different areas.
+// Medical Representative. Grouping by manager therefore produces piles of the wrong shape — PD-0006 alone is the named manager on five open seats in four different areas.
 //
 // THE LINE IS PART OF THE IDENTITY, not decoration. Nasr City carries TWO open Medical
-// Representative seats: Anti Infective reporting to Momen Abdelhady Mohamed Shehata, and Pedia
-// reporting to Ahmed Mohamed Nagy. A folder keyed on area and title alone merges two vacancies
+// Representative seats: Anti Infective reporting to AI-0001, and Pedia
+// reporting to PD-0006. A folder keyed on area and title alone merges two vacancies
 // that belong to two different people.
 //
 // KEYED ON THE TEXT, NOT THE VACANCY ID — deliberately, and this is the whole reason the free-typed

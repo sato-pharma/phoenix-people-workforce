@@ -39,7 +39,9 @@ import {
   isOutsideCompanyAddress,
   parseTypedEmailAddresses,
 } from "@/lib/sato-email/typed-recipients";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
 
 export type SatoTemplateView = {
@@ -375,7 +377,7 @@ export function SatoEmailComposer({
         const stored = await uploadOne(file, "inline");
         return stored.url ?? "";
       } catch (uploadError) {
-        setError(uploadError instanceof Error ? uploadError.message : "The picture could not be uploaded.");
+        setError(saveFailureMessage(uploadError, "The picture could not be uploaded."));
         return "";
       } finally {
         setUploading(false);
@@ -410,7 +412,7 @@ export function SatoEmailComposer({
       // The email is a different email now, so the count and the preview beside it are stale.
       invalidate();
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "The file could not be uploaded.");
+      setError(saveFailureMessage(uploadError, "The file could not be uploaded."));
     } finally {
       setUploading(false);
     }
@@ -1272,7 +1274,7 @@ export function SatoEmailComposer({
                                     {[match.jobTitle, match.where].filter(Boolean).join(" · ")}
                                   </span>
                                 ) : null}
-                                <span className="block break-all text-xs text-phx-ink-soft">{match.email}</span>
+                                <span className="block break-words text-xs text-phx-ink-soft"><BreakableCode value={match.email} /></span>
                               </span>
                             </button>
                           </li>
@@ -1584,7 +1586,7 @@ export function SatoEmailComposer({
 function ChoiceTick({ picked }: { picked: boolean }) {
   if (picked) {
     return (
-      <span className="flex h-4 w-4 shrink-0 items-center justify-center bg-phx-accent text-white">
+      <span className="flex h-4 w-4 shrink-0 items-center justify-center bg-orange-600 text-white">
         <Check className="h-3 w-3" strokeWidth={3.5} />
       </span>
     );
@@ -1616,7 +1618,7 @@ function ChosenChip({
       type="button"
     >
       {icon}
-      <span className="min-w-0 break-all">{label}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]"><BreakableCode value={label} /></span>
       {outside ? <span className="shrink-0 text-phx-sm font-black uppercase tracking-wide text-orange-700">Outside</span> : null}
       <X className="h-3 w-3 shrink-0" />
     </button>

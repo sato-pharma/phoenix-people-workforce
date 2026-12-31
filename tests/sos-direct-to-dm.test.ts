@@ -19,7 +19,7 @@ import { stripSqlComments } from "./support/comment-strip.ts";
 //      exact lookup in au.line_area_map (22 of 22 live pairs resolve to exactly one dm_seat_id).
 //
 // Verified against production BEFORE the function was changed, by running the new CTE chain as a
-// read-only query: Momen Abdelhady Shehata (Cairo) = 313 units / 17,444.75 EGP = 113 retail + 200
+// read-only query: AI-0001 (Cairo) = 313 units / 17,444.75 EGP = 113 retail + 200
 // direct. Down town (CA5) contributes 0 to him and 88 to the Others bucket, per the owner's
 // ruling that an Others area is "calculated with others but it laying under cairo".
 //

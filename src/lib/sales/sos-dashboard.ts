@@ -39,7 +39,16 @@ import {
   foldDirectDistributorCode,
   isDirectChannelCode,
 } from "@/lib/sales/direct-channel";
+import {
+  countDistributorCompanies,
+  distributorCompanyCode,
+  distributorCompanyName,
+  distributorCompanyOptions,
+  distributorFileLabel,
+  expandDistributorCompanies,
+} from "@/lib/sales/distributor-company";
 import { loadOperationalRegionResolver } from "@/lib/sales/closing-organogram-regions";
+import { resolveTargetLineCode } from "@/lib/sales/monthly-targets";
 import {
   expandAreaCodesForLine,
   foldAreaCodeForLine,
@@ -61,7 +70,12 @@ import {
   describeSosCoverageGaps,
   type SosCoverageReport,
 } from "@/lib/sales/sos-coverage";
-import { maskSosCoverageReport } from "@/lib/sales/closing-source-mask";
+import {
+  distributorFilterForEngine,
+  maskDistributorBreakdown,
+  maskSosCoverageReport,
+  type SourceMaskViewer,
+} from "@/lib/sales/closing-source-mask";
 import {
   computeContribution,
   computeDelta,
@@ -78,6 +92,7 @@ import {
 } from "@/lib/sales/sos-analytics";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin, rpcAll } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 export type {
   SosContributionRow,
@@ -91,6 +106,8 @@ export type {
 
 const TREND_WINDOW = 6; // most-recent months shown in the trend
 const RESTRICTED_SET = new Set(RESTRICTED_PRODUCT_CODES.map((code) => code.toUpperCase()));
+/** Everyone who may not see the masked distributor reads the same words, so one of them stands for all. */
+const ANY_MASKED_READER: SourceMaskViewer = { role: "CEO", scope: "company" };
 
 /** Hard cap on how many months a single dashboard load may aggregate (each month is one extra
  *  pushed-down detail RPC). Keeps a "select everything" click bounded; newest months win. */
@@ -125,7 +142,8 @@ export type SosFilterOptions = {
 export type SosGroupRow = { code: string; label: string; line: string | null; value: number; units: number; share: number };
 export type SosDistributorRow = SosGroupRow & { regions: number; areas: number; products: number };
 export type SosTrendPoint = { period: string; value: number; units: number };
-export type SosCustomerRow = { code: string; name: string; distributor: string; region: string; area: string; value: number; units: number; share: number };
+/** `distributor` is the name to show; `distributorCode` is what a rule keys on (closing-source-mask.ts). */
+export type SosCustomerRow = { code: string; name: string; distributorCode: string; distributor: string; region: string; area: string; value: number; units: number; share: number };
 export type SosWhiteSpaceRow = { code: string; label: string; region: string | null };
 
 export type SosDashboardData = {
@@ -176,6 +194,8 @@ export type SosDashboardData = {
   customerTop10Share: number;
   whiteSpaceAreas: SosWhiteSpaceRow[];
   insights: { tone: "neutral" | "success" | "warning" | "danger"; text: string }[];
+  /** The same sentences without the masked distributor's name. Only with `includeMaskedInsights`; the mask swaps them in. */
+  maskedInsights?: { tone: "neutral" | "success" | "warning" | "danger"; text: string }[];
   /**
    * Month-over-month intelligence vs the prior validated period. Present only when the caller
    * passes `options.includeMomComparison` (admin dashboard + BI export); `null` means it was
@@ -650,6 +670,17 @@ export type SosDashboardOptions = SosScopeOverrides & {
    * to the field (owner, 2026-10-26). The admin dashboard and exports keep it.
    */
   omitCoverageWarning?: boolean;
+  /**
+   * Merge areas by THIS month's rule instead of the selected month's. A comparison read passes the
+   * month it is compared with, so both sides are split into the same areas.
+   */
+  areaMergePeriod?: string;
+  /**
+   * Also write the Insights for a reader who may not see the masked distributor's name (`maskedInsights`). For a caller
+   * that reads once as the system and hands the answer to several people: the monthly report. One read, so no two of
+   * them can be sent different figures.
+   */
+  includeMaskedInsights?: boolean;
 };
 
 /**
@@ -664,11 +695,85 @@ export function loadSosCoverageFor(
   return load().catch(() => null);
 }
 
+/**
+ * The lists every reading needs before it can ask for a figure: the months this viewer may see, the reference lists,
+ * the viewer's own sales scope and the organogram's regions. None of it depends on the filters.
+ */
+export type SosDashboardSources = {
+  viewer: AccessContext;
+  availablePeriods: string[];
+  references: Awaited<ReturnType<typeof loadSalesReferenceData>>;
+  salesScope: Awaited<ReturnType<typeof resolveSalesAccessScope>>;
+  operationalRegions: Awaited<ReturnType<typeof loadOperationalRegionResolver>>;
+};
+
+/**
+ * Starts those reads together. A caller that reads two months, as the portal does, starts them once and passes the
+ * answer to both. `salesScope` and `references` are also there on their own, for work that needs only those two.
+ */
+export function startSosDashboardSources(accessContext: AccessContext) {
+  const referencesRead = loadSalesReferenceData({ includeCustomerBricks: false });
+  const salesScopeRead = resolveSalesAccessScope(accessContext);
+  const ready = (async (): Promise<SosDashboardSources> => {
+    const [loadedPeriods, references, salesScope, operationalRegions, publishedKeys] = await Promise.all([
+      listMonthlyClosingPeriods(),
+      referencesRead,
+      salesScopeRead,
+      // The organogram's area -> DM-territory map, for every line and every month this page can show.
+      // Fails soft to an unavailable resolver: the dashboard then groups geographically exactly as it
+      // did before, which is wrong-but-unchanged rather than blank. See loadOperationalRegionResolver.
+      loadOperationalRegionResolver(),
+      readsUnpublishedSalesTools(accessContext) ? null : loadSalesReleaseKeys(),
+    ]);
+    // SALES OF AN UNPUBLISHED MONTH APPEAR NOWHERE (owner, 2026-11-04). The picker, the default month,
+    // the trend, the month-on-month and the year-on-year are all drawn from this one list, so a month
+    // left off it cannot be asked for, even by a typed URL. It covers the admin page, the portal's
+    // Source of Sales and both export routes.
+    const availablePeriods = publishedKeys
+      ? loadedPeriods.filter((period) => isSalesPeriodReleasedForLines(period, salesScopeLineCodes(salesScope), publishedKeys))
+      : loadedPeriods;
+    return { availablePeriods, operationalRegions, references, salesScope, viewer: accessContext };
+  })();
+  return { ready, references: referencesRead, salesScope: salesScopeRead };
+}
+
+/**
+ * The months a request reads, newest first. `periods` (multi) takes precedence over the legacy single `period`; when
+ * neither names a month this viewer may see it is the latest one that has STARTED, never the newest uploaded one: a
+ * Direct order collecting next month books into a future period, and defaulting there showed a near-empty page.
+ */
+export function resolveSosSelectedPeriods(
+  filters: Pick<SosDashboardFilters, "period" | "periods">,
+  availablePeriods: string[],
+): string[] {
+  const available = new Set(availablePeriods);
+  const requested = (filters.periods ?? []).filter((period) => available.has(period));
+  const legacySingle = filters.period && available.has(filters.period) ? [filters.period] : [];
+  const selectedPeriods = [...new Set(requested.length > 0 ? requested : legacySingle)]
+    .sort((left, right) => right.localeCompare(left))
+    .slice(0, MAX_SELECTED_PERIODS);
+  const defaultPeriod = latestNonFuturePeriod(availablePeriods) ?? availablePeriods[0];
+  if (selectedPeriods.length === 0 && defaultPeriod) selectedPeriods.push(defaultPeriod);
+  return selectedPeriods;
+}
+
+/**
+ * 🔴 THE ANSWER NAMES EVERY DISTRIBUTOR. It must, for the comparisons and for the portal's own; so whoever hands it to
+ * a person masks it on the way out: `maskAdminSosDashboard` here, `maskPortalSosDashboard` in the portal wrapper.
+ * `tests/admin-sos-source-mask.test.ts` lists every caller and fails on a new one that does neither.
+ */
 export async function getSosDashboard(
-  filters: SosDashboardFilters,
+  requestedFilters: SosDashboardFilters,
   accessContext: AccessContext,
   options?: SosDashboardOptions,
+  /** Lists already read for THIS viewer by `startSosDashboardSources`. Anyone else's are ignored and read again. */
+  sources?: SosDashboardSources,
 ): Promise<SosDashboardData> {
+  const filters: SosDashboardFilters = {
+    ...requestedFilters,
+    distributors: distributorFilterForEngine(requestedFilters.distributors, accessContext),
+  };
+
   // Confidential products are excluded by default even for CEO/Super Admin — revealing them
   // requires an explicit per-request opt-in (the UI toggle), re-validated here against the
   // caller's role so a tampered request can never widen visibility past what the role allows.
@@ -678,31 +783,14 @@ export async function getSosDashboard(
   // from rows, filter options and the trend for every other role (incl. company-scope SFE).
   const canSeeHeadOffice = canViewHeadOfficeLine(accessContext.role);
 
-  const [loadedPeriods, references, salesScope, coverage, operationalRegions, publishedKeys] = await Promise.all([
-    listMonthlyClosingPeriods(),
-    loadSalesReferenceData({ includeCustomerBricks: false }),
-    resolveSalesAccessScope(accessContext),
+  const [{ availablePeriods, references, salesScope, operationalRegions }, coverage] = await Promise.all([
+    sources?.viewer === accessContext ? sources : startSosDashboardSources(accessContext).ready,
     // Which months and which distributors actually landed. Nothing in the pipeline noticed that
     // 2026-05 was never uploaded, and every trend line drew straight through the gap. A failure to
     // read coverage must not take the dashboard down — it degrades to "no gaps reported". The
     // employee portal never shows the banner, so it never runs the read either.
     loadSosCoverageFor(options),
-    // The organogram's area -> DM-territory map, for every line and every month this page can show.
-    // Fails soft to an unavailable resolver: the dashboard then groups geographically exactly as it
-    // did before, which is wrong-but-unchanged rather than blank. See loadOperationalRegionResolver.
-    loadOperationalRegionResolver(),
-    readsUnpublishedSalesTools(accessContext) ? null : loadSalesReleaseKeys(),
   ]);
-
-  // SALES OF AN UNPUBLISHED MONTH APPEAR NOWHERE (owner, 2026-11-04). The picker, the default month,
-  // the trend, the month-on-month and the year-on-year are all drawn from this one list, so a month
-  // left off it cannot be asked for, even by a typed URL. It covers the admin page, the portal's
-  // Source of Sales and both export routes.
-  const availablePeriods = publishedKeys
-    ? loadedPeriods.filter((period) =>
-        isSalesPeriodReleasedForLines(period, salesScopeLineCodes(salesScope), publishedKeys),
-      )
-    : loadedPeriods;
 
   // Per-viewer LINE/REGION lockdown. The SoS RPCs return the WHOLE company; without this any
   // role holding `sales:read` (e.g. Product/Group Product Manager) could fetch every line/region
@@ -748,13 +836,27 @@ export async function getSosDashboard(
       ? null
       : new Set([...options.allowedProductCodes].map((code) => code.trim().toUpperCase()));
 
+  // Multi-month selection: the dashboard sums leaf rows across every selected month, capped so a broad
+  // selection stays bounded. `selectedPeriod` (the newest in scope) remains the anchor for the trend +
+  // single-month month-over-month comparison.
+  const availableSet = new Set(availablePeriods);
+  const selectedPeriods = resolveSosSelectedPeriods(filters, availablePeriods);
+  const selectedPeriodSet = new Set(selectedPeriods);
+  const selectedPeriod = selectedPeriods[0] ?? null;
+  const isSingleMonth = selectedPeriods.length === 1;
+
   // Area-merge fold decision. An area merge (Pedia's Fayoum GZ6 + Beni Suef UE9 → one row) is only
   // coherent when the ENTIRE view resolves to that one line: byArea and coverage aggregate ACROSS
   // lines, so folding one line's areas inside a mixed-line view would misgroup the others. Resolve
   // the sole line in force = the user's line filter intersected with the viewer's scope (null on a
-  // side means "all" from that side, mirroring `intersect` used for the trend below). Both Pedia
-  // halves share one DM seat and one operational region (verified in au_v_line_area_map), so this
-  // fold is display-only — every viewer who can see GZ6 already sees UE9; it never changes scope.
+  // side means "all" from that side, mirroring `intersect` used for the trend below). In every month
+  // a pair is merged, its two halves share one operational region (measured 24 Dec 2026 on all four
+  // pairs), so this fold is display-only and never changes scope.
+  //
+  // 🔴 BY THE MONTH ON SCREEN, NEVER TODAY'S RULE, and by the line's CODE, never its display name: a
+  // past month must show the areas its closing was sent with. One rule per view — the newest selected
+  // month's — so the options, the filter, the labels and every table agree; a comparison month passes
+  // the month it is compared with (`areaMergePeriod`), or a merge that starts or ends reads as growth.
   const foldSoleLine = ((): string | null => {
     const user = filters.lines?.length ? filters.lines : filters.line ? [filters.line] : null;
     const scope = scopeLineKeys ? [...(salesScope.allowedLineNames ?? [])] : null;
@@ -771,7 +873,9 @@ export async function getSosDashboard(
     }
     return effective.length === 1 ? effective[0] : null;
   })();
-  const foldLineCode = foldSoleLine && hasClosingAreaMerges(foldSoleLine) ? foldSoleLine : null;
+  const areaMergePeriod = options?.areaMergePeriod ?? selectedPeriod;
+  const soleLineCode = resolveTargetLineCode(foldSoleLine);
+  const foldLineCode = areaMergePeriod && hasClosingAreaMerges(soleLineCode, areaMergePeriod) ? soleLineCode : null;
 
   // Label + master maps.
   const regionLabel = new Map<string, string>();
@@ -782,11 +886,11 @@ export async function getSosDashboard(
     areaLabel.set(a.areaCode, a.areaName || a.areaCode);
     areaRegion.set(a.areaCode, a.regionCode);
   });
-  // On a folded single-Pedia view, the surviving area (GZ6) shows its combined name; UE9's detail
-  // rows re-key onto GZ6 after keepExec, so they read this same label. Only Pedia has a rule.
+  // On a folded view the surviving area (GZ6) shows its combined name; UE9's detail rows re-key onto
+  // GZ6 after keepExec, so they read this same label.
   if (foldLineCode) {
     for (const a of references.areas ?? []) {
-      const merged = getMergedAreaName(foldLineCode, a.areaCode);
+      const merged = getMergedAreaName(foldLineCode, a.areaCode, areaMergePeriod);
       if (merged) areaLabel.set(a.areaCode, merged);
     }
   }
@@ -809,8 +913,12 @@ export async function getSosDashboard(
   const distributorLabel = new Map<string, string>();
   references.distributors.forEach((d) => distributorLabel.set(canonicalDistributorKey(d.code), d.name || d.code));
   distributorLabel.set(DIRECT_CHANNEL_CODE, DIRECT_CHANNEL_LABEL);
-  const labelForDistributor = (code: string): string =>
-    distributorLabel.get(canonicalDistributorKey(code)) ?? norm(code);
+  const storedDistributorName = (code: string): string => distributorLabel.get(canonicalDistributorKey(code)) ?? norm(code);
+  // One row and one choice per COMPANY (owner, 24 Dec 2026): Ibn Sina's four files are one distributor. A customer
+  // keeps the file it was sold through, because a customer code is unique only inside one file.
+  const distributorKey = (code: string): string => distributorCompanyCode(foldDirectDistributorCode(code));
+  const labelForDistributor = (code: string): string => distributorCompanyName(code, storedDistributorName(code));
+  const labelForDistributorFile = (code: string): string => distributorFileLabel(code, storedDistributorName(code));
   const brickLabel = new Map<string, string>();
   (references.bricks ?? []).forEach((b) => brickLabel.set(b.brickId, b.brickName || b.brickId));
   const productLabel = new Map<string, string>();
@@ -835,7 +943,7 @@ export async function getSosDashboard(
   // Fold the coverage denominator too, or "areas reached / total areas" would divide a folded
   // numerator (one GZ6) by an unfolded denominator (GZ6 + UE9) and UE9 would show as permanent
   // white space. foldAreaOptionsForLine drops UE9 and renames GZ6; a no-rule line is unchanged.
-  const masterAreas = foldLineCode ? foldAreaOptionsForLine(foldLineCode, masterAreasScoped) : masterAreasScoped;
+  const masterAreas = foldLineCode ? foldAreaOptionsForLine(foldLineCode, masterAreasScoped, areaMergePeriod) : masterAreasScoped;
   const totalAreas = masterAreas.length;
   // Brick coverage needs a MASTER denominator, scoped exactly like masterAreas above. It used to be
   // `new Set(brickRows.map(r => r.brickId)).size` — the very same expression as the numerator — so
@@ -848,25 +956,6 @@ export async function getSosDashboard(
   });
   const totalBricks = masterBricks.length;
 
-  // Multi-month selection: the dashboard sums leaf rows across every selected month. `periods`
-  // (multi) takes precedence over the legacy single `period`; when neither is supplied it defaults
-  // to the latest available month. Ordered newest-first and capped so a broad selection stays
-  // bounded. `selectedPeriod` (the newest in scope) remains the anchor for the trend + single-month
-  // month-over-month comparison.
-  const availableSet = new Set(availablePeriods);
-  const requestedPeriods = (filters.periods ?? []).filter((p) => availableSet.has(p));
-  const legacySingle = filters.period && availableSet.has(filters.period) ? [filters.period] : [];
-  const selectedPeriods = [...new Set(requestedPeriods.length > 0 ? requestedPeriods : legacySingle)]
-    .sort((left, right) => right.localeCompare(left))
-    .slice(0, MAX_SELECTED_PERIODS);
-  // The default is the latest month that has STARTED, never the newest uploaded one: a Direct order
-  // collecting next month books into a future period, and defaulting there showed a near-empty page.
-  const defaultPeriod = latestNonFuturePeriod(availablePeriods) ?? availablePeriods[0];
-  if (selectedPeriods.length === 0 && defaultPeriod) selectedPeriods.push(defaultPeriod);
-  const selectedPeriodSet = new Set(selectedPeriods);
-  const selectedPeriod = selectedPeriods[0] ?? null;
-  const isSingleMonth = selectedPeriods.length === 1;
-
   // Filter option lists (stable, from masters — products stripped of confidential codes for non-CEO).
   const filterOptions: SosFilterOptions = {
     periods: availablePeriods,
@@ -877,11 +966,12 @@ export async function getSosDashboard(
     // One Direct option standing for both vintages. The master carries DirectReq active and the
     // retired DIRECT inactive, so an unfolded list offered "Direct Order Requests" (2026-08 on) and
     // no way at all to pick the uploaded months; the selection is widened back to both codes by
-    // expandDirectChannelFilter before it reaches the RPCs.
+    // expandDirectChannelFilter before it reaches the RPCs. A company is one option too, widened back to
+    // its files' codes by expandDistributorCompanies.
     distributors: [
-      ...references.distributors
-        .filter((d) => !isDirectChannelCode(d.code))
-        .map((d) => ({ code: d.code, label: d.name || d.code })),
+      ...distributorCompanyOptions(references.distributors.filter((d) => !isDirectChannelCode(d.code))).map(
+        (company) => ({ code: company.code, label: company.name }),
+      ),
       { code: DIRECT_CHANNEL_CODE, label: DIRECT_CHANNEL_LABEL },
     ],
     // Regions the viewer can PICK are the ones the board can SHOW, so this list is the organogram's
@@ -890,7 +980,7 @@ export async function getSosDashboard(
     // would select a region that line no longer has. Resolved at the selected month, never today —
     // a forward-dated territory move must not add its region to a month it was dated to spare.
     regions: buildRegionOptions(references.regions, operationalRegions, officialLines, selectedPeriod),
-    areas: (foldLineCode ? foldAreaOptionsForLine(foldLineCode, references.areas ?? []) : references.areas ?? [])
+    areas: (foldLineCode ? foldAreaOptionsForLine(foldLineCode, references.areas ?? [], areaMergePeriod) : references.areas ?? [])
       .map((a) => ({ code: a.areaCode, label: a.areaName || a.areaCode, region: a.regionCode })),
     products: references.products
       .filter((p) => p.productCode.toUpperCase() !== "IGNORE")
@@ -927,7 +1017,17 @@ export async function getSosDashboard(
   const userLineNames = filters.lines?.length ? filters.lines : filters.line ? [filters.line] : null;
   const userRegionCodes = filters.regions?.length ? filters.regions.map((c) => c.toUpperCase()) : null;
   const userProductCodes = filters.products?.length ? filters.products.map((c) => c.toUpperCase()) : null;
-  const userAreaCodes = filters.areas?.length ? filters.areas.map((c) => c.toUpperCase()) : null;
+  // A picked merged area stands for both its halves, and a half picked in another month stands for the
+  // merged area. Widened BEFORE the scope intersection below, so it can never reach past the scope.
+  const userAreaCodes = !filters.areas?.length
+    ? null
+    : foldLineCode
+      ? expandAreaCodesForLine(
+          foldLineCode,
+          filters.areas.map((code) => foldAreaCodeForLine(foldLineCode, code, areaMergePeriod)),
+          areaMergePeriod,
+        )
+      : filters.areas.map((c) => c.toUpperCase());
 
   const scopeLineNamesArr = scopeLineKeys ? (salesScope.allowedLineNames ? [...salesScope.allowedLineNames] : []) : null;
   const scopeRegionArr = scopeRegionCodes ? [...scopeRegionCodes] : null;
@@ -990,6 +1090,9 @@ export async function getSosDashboard(
   // would be discarded by keepExec anyway, so this is a pure latency win with no behavior change.
   const canSeeCrossLineGeography = salesScope.canViewAllSales;
 
+  // A picked company as the codes its rows are stored under, both Direct vintages included.
+  const filterDistributorCodes = expandDirectChannelFilter(expandDistributorCompanies(filters.distributors));
+
   // Heavy phx_exec_* fan-out, cached (300s, tag "sos-dashboard"). The key is the fully scope-resolved
   // input set below (scope ∩ user filters, exclude sets, geo gate) — arrays are sorted so the same
   // logical query always maps to the same cache entry. Two callers share an entry ONLY when entitled
@@ -1004,14 +1107,12 @@ export async function getSosDashboard(
       trendRegionCodes: sortedOrNull(trendRegionCodes),
       trendProductCodes: sortedOrNull(trendProductCodes),
       // scope ∩ user selection (null ⇒ no restriction ⇒ [] = "all" to the RPCs).
-      // Expand a folded pick (GZ6) back to its real codes ({GZ6, UE9}) so the RPC pulls Beni Suef's
-      // rows too — they are re-keyed onto GZ6 for display after keepExec. Both are already in scope.
-      filterAreas: [
-        ...(foldLineCode && trendAreaCodes ? expandAreaCodesForLine(foldLineCode, trendAreaCodes) : trendAreaCodes ?? []),
-      ].sort(),
+      // A folded pick (GZ6) is already its real codes ({GZ6, UE9}) in userAreaCodes, so the RPC pulls
+      // Beni Suef's rows too — they are re-keyed onto GZ6 for display after keepExec.
+      filterAreas: [...(trendAreaCodes ?? [])].sort(),
       // Picking the Direct channel must reach both codes: the RPCs match the stored code, so an
       // unexpanded selection silently drops one side of the 2026-07/08 cutover.
-      filterDistributors: expandDirectChannelFilter(filters.distributors).sort(),
+      filterDistributors: [...filterDistributorCodes].sort(),
       excludeCodes: [...excludeCodes].sort(),
       trendExcludeCodes: [...trendExcludeCodes].sort(),
       trendForcedEmpty,
@@ -1019,14 +1120,11 @@ export async function getSosDashboard(
     });
 
   // Shared leaf-row filter (line / distributor / region / area / product + restricted stripping).
-  const distSet = toFilterSet(expandDirectChannelFilter(filters.distributors));
+  const distSet = toFilterSet(filterDistributorCodes);
   const regionSet = toFilterSet(filters.regions);
-  // On a folded single-Pedia view the picker emits only GZ6; expand it back to {GZ6, UE9} so a
-  // filter on the merged area keeps Beni Suef's rows through keepExec (they authorize on the real
-  // area code, then re-key onto GZ6 for display below).
-  const areaSet = toFilterSet(
-    foldLineCode && filters.areas?.length ? expandAreaCodesForLine(foldLineCode, filters.areas) : filters.areas,
-  );
+  // The same widened pick, so a filter on a merged area keeps both halves' rows through keepExec
+  // (they authorize on the real area code, then re-key onto the surviving one for display below).
+  const areaSet = toFilterSet(userAreaCodes ?? undefined);
   const productSet = toFilterSet(filters.products);
   const lineFilter = filters.line ? norm(filters.line).toLowerCase() : null;
   const lineFilterSet =
@@ -1081,22 +1179,20 @@ export async function getSosDashboard(
     };
   };
 
-  // Re-key a merged area onto its surviving code (UE9 → GZ6 on Pedia), or return it unchanged for a
+  // Re-key a merged area onto its surviving code (UE9 → GZ6), or return it unchanged for a
   // non-merge code and every non-fold view. Byte-for-byte identity for anything without a rule.
   const foldAreaForDisplay = (code: string): string => {
     if (!foldLineCode) return code;
-    const folded = foldAreaCodeForLine(foldLineCode, code);
+    const folded = foldAreaCodeForLine(foldLineCode, code, areaMergePeriod);
     return folded === code.toUpperCase() ? code : folded;
   };
   // Apply that AFTER keepExec, so authorization always runs on the real geography (UE9 stays UE9
-  // through the scope/area checks) while every downstream breakdown groups the folded area as one
-  // row. Only Pedia has a rule, and only on a single-Pedia view.
+  // through the scope/area checks) while every downstream breakdown groups the folded area as one row.
   //
   // The fold re-keys the AREA and deliberately leaves `operationalRegionCode` alone, which is only
-  // coherent because the two merged areas share an organogram region on the line that merges them:
-  // on pedia both GZ6 and UE9 resolve to GZ (measured on production 2026-08-31). They do NOT agree
-  // on anti_infective — GZ6 is GZ while UE9 is UE-1 — but that line has no merge rule, so the fold
-  // never runs there. If a merge rule is ever added for a line whose merged areas sit in different
+  // coherent because the two merged areas share an organogram region on the line that merges them, in
+  // the months it merges them (measured on production 24 Dec 2026: Pedia's pair GZ, CNS's pairs OT and
+  // UE, Anti Infective's D3). If a merge rule is ever added for a line whose merged areas sit in different
   // organogram regions, one displayed area would split across two regions on the board, and the
   // fold would have to re-resolve the region for the surviving code as well.
   const foldExecRowArea = (row: ExecRow): ExecRow => {
@@ -1198,11 +1294,11 @@ export async function getSosDashboard(
   // Distributors carry reach counts (distinct regions / real areas / products).
   // Keyed on the canonical code so the two Direct vintages are ONE row: a window covering the
   // 2026-07/08 cutover otherwise reports DIRECT and DirectReq side by side, which reads as one
-  // source that died and another that appeared — and makes the same split in distributorCount and
-  // in every MoM/YoY mover table below.
+  // source that died and another that appeared — and makes the same split in every MoM/YoY mover table
+  // below. A company's files are one row for the same reason. distributorCount leaves the channels out.
   const distAccum = new Map<string, { value: number; units: number; regions: Set<string>; areas: Set<string>; products: Set<string> }>();
   for (const row of detail) {
-    const code = foldDirectDistributorCode(row.distributorCode);
+    const code = distributorKey(row.distributorCode);
     if (!code) continue;
     const current = distAccum.get(code) ?? { value: 0, units: 0, regions: new Set(), areas: new Set(), products: new Set() };
     current.value += row.value;
@@ -1282,8 +1378,9 @@ export async function getSosDashboard(
   const sortedCustomers = [...aggregatedCustomers].sort((a, b) => b.value - a.value);
   const topCustomers: SosCustomerRow[] = sortedCustomers.slice(0, 15).map((row) => ({
     code: row.clientCode,
+    distributorCode: row.distributorCode,
     name: row.clientName || row.clientCode,
-    distributor: labelForDistributor(row.distributorCode),
+    distributor: labelForDistributorFile(row.distributorCode),
     region: regionLabel.get(row.regionCode) ?? row.regionCode,
     area: row.areaCode === "DIRECT" ? "Direct" : areaLabel.get(foldAreaForDisplay(row.areaCode)) ?? row.areaCode,
     value: row.value,
@@ -1307,7 +1404,7 @@ export async function getSosDashboard(
     totalValue,
     totalUnits,
     avgPricePerUnit: totalUnits > 0 ? totalValue / totalUnits : 0,
-    distributorCount: distAccum.size,
+    distributorCount: countDistributorCompanies(distAccum.keys()),
     productCount: new Set(detail.map((row) => row.productCode).filter(Boolean)).size,
     customerCount: aggregatedCustomers.length,
     directValue,
@@ -1340,7 +1437,7 @@ export async function getSosDashboard(
       const priorByArea = groupByArea(priorDetail, priorTotalValue);
       const priorByDistributor = group(
         priorDetail,
-        (row) => foldDirectDistributorCode(row.distributorCode),
+        (row) => distributorKey(row.distributorCode),
         (code) => labelForDistributor(code),
         () => null,
         priorTotalValue,
@@ -1351,9 +1448,7 @@ export async function getSosDashboard(
       const priorAreasReached = new Set(
         priorDetail.map((row) => row.areaCode).filter((code) => code && code !== "DIRECT"),
       ).size;
-      const priorDistributorCount = new Set(
-        priorDetail.map((row) => foldDirectDistributorCode(row.distributorCode)).filter(Boolean),
-      ).size;
+      const priorDistributorCount = countDistributorCompanies(priorByDistributor.map((row) => row.code));
       const priorProductCount = new Set(priorDetail.map((row) => row.productCode).filter(Boolean)).size;
       const isRealArea = (row: { code: string }) => row.code !== "DIRECT";
       const newLostProducts = computeNewAndLost(byProduct, priorByProduct);
@@ -1410,7 +1505,7 @@ export async function getSosDashboard(
       const yoyByArea = groupByArea(yoyDetail, yoyTotalValue);
       const yoyByDistributor = group(
         yoyDetail,
-        (row) => foldDirectDistributorCode(row.distributorCode),
+        (row) => distributorKey(row.distributorCode),
         (code) => labelForDistributor(code),
         () => null,
         yoyTotalValue,
@@ -1421,9 +1516,7 @@ export async function getSosDashboard(
       const yoyAreasReached = new Set(
         yoyDetail.map((row) => row.areaCode).filter((code) => code && code !== "DIRECT"),
       ).size;
-      const yoyDistributorCount = new Set(
-        yoyDetail.map((row) => foldDirectDistributorCode(row.distributorCode)).filter(Boolean),
-      ).size;
+      const yoyDistributorCount = countDistributorCompanies(yoyByDistributor.map((row) => row.code));
       const yoyProductCount = new Set(yoyDetail.map((row) => row.productCode).filter(Boolean)).size;
       const isRealArea = (row: { code: string }) => row.code !== "DIRECT";
       const newLostProductsYoy = computeNewAndLost(byProduct, yoyByProduct);
@@ -1470,7 +1563,8 @@ export async function getSosDashboard(
   const detailLeafRows: SosDetailLeafRow[] | undefined = options?.includeDetailRows
     ? detail.map((row) => ({
         period: row.period,
-        distributorCode: row.distributorCode,
+        // The company, as on the board: the workbook's distributor formulas match this code to byDistributor's.
+        distributorCode: distributorKey(row.distributorCode),
         distributorName: labelForDistributor(row.distributorCode),
         officialLine: row.officialLine,
         // The BI workbook's region tree is built off these two, so they carry the SAME organogram
@@ -1489,6 +1583,31 @@ export async function getSosDashboard(
         value: row.value,
       }))
     : undefined;
+
+  const insightsFor = (viewer: SourceMaskViewer) =>
+    buildInsights({
+      // 🔴 MASKED HERE, BEFORE THE SENTENCE IS WRITTEN. The coverage banner names the costliest gap
+      // by estimated value, and `maskPortalSosDashboard` cannot reach it — it masks structural
+      // fields, while this is free text inside `insights`. El Qema is the costliest remaining gap on
+      // Pedia, so without this the dashboard would name it to every role holding `sales:read`.
+      coverage: coverage ? maskSosCoverageReport(coverage, viewer) : coverage,
+      // Same array that fills `incompleteReason` below. It is surfaced here because that field is
+      // read by no component, so a failed aggregate had no way to reach the screen.
+      incompleteReason: failedRpcs,
+      // Masked for the same reason: the first row's name opens "<name> leads distribution with …".
+      byDistributor: maskDistributorBreakdown(byDistributor, viewer),
+      byRegion,
+      byArea,
+      byProduct,
+      summary,
+      customerTop10Share,
+      whiteSpaceAreas,
+      // A viewer locked to exactly one region (DSM) gets a useless "top region = 100%" line, so swap
+      // it for a "top area" insight. Derived from the engine's own region lockdown so it holds for
+      // any caller, not just the portal wrapper.
+      singleRegion: scopeRegionCodes !== null && scopeRegionCodes.size === 1,
+      mom: momComparison ?? null,
+    });
 
   return {
     period: selectedPeriod,
@@ -1509,28 +1628,8 @@ export async function getSosDashboard(
     topCustomers,
     customerTop10Share,
     whiteSpaceAreas,
-    insights: buildInsights({
-      // 🔴 MASKED HERE, BEFORE THE SENTENCE IS WRITTEN. The coverage banner names the costliest gap
-      // by estimated value, and `maskPortalSosDashboard` cannot reach it — it masks four structural
-      // fields, while this is free text inside `insights`. El Qema is the costliest remaining gap on
-      // Pedia, so without this the dashboard would name it to every role holding `sales:read`.
-      coverage: coverage ? maskSosCoverageReport(coverage, accessContext) : coverage,
-      // Same array that fills `incompleteReason` above. It is surfaced here because that field is
-      // read by no component, so a failed aggregate had no way to reach the screen.
-      incompleteReason: failedRpcs,
-      byDistributor,
-      byRegion,
-      byArea,
-      byProduct,
-      summary,
-      customerTop10Share,
-      whiteSpaceAreas,
-      // A viewer locked to exactly one region (DSM) gets a useless "top region = 100%" line, so swap
-      // it for a "top area" insight. Derived from the engine's own region lockdown so it holds for
-      // any caller, not just the portal wrapper.
-      singleRegion: scopeRegionCodes !== null && scopeRegionCodes.size === 1,
-      mom: momComparison ?? null,
-    }),
+    insights: insightsFor(accessContext),
+    ...(options?.includeMaskedInsights ? { maskedInsights: insightsFor(ANY_MASKED_READER) } : {}),
     momComparison,
     yoyComparison,
     paretoProducts,
@@ -1554,9 +1653,8 @@ async function loadSosCoverageReport(): Promise<SosCoverageReport> {
     () =>
       supabase
         .from("source_of_sales_import_batches")
-        // The NAME comes along because the banner must say "EPDA-BULK", not "EP-BK" (standing rule:
-        // names, never raw codes). It is the name entered on the batch, so a distributor renamed
-        // mid-year reads under the name of its latest file.
+        // The NAME comes along for a code distributor-company.ts cannot name (standing rule: names, never
+        // raw codes). The banner is about a missing FILE, so it says "EPDA (bulk file)", not "EP-BK".
         .select("period,distributor_code,distributor_name,total_value")
         .eq("status", "validated"),
     "id",
@@ -1565,7 +1663,7 @@ async function loadSosCoverageReport(): Promise<SosCoverageReport> {
     rows.map((row) => ({
       period: String(row.period ?? ""),
       distributorCode: String(row.distributor_code ?? ""),
-      distributorName: row.distributor_name,
+      distributorName: distributorFileLabel(row.distributor_code, row.distributor_name),
       totalValue: row.total_value == null ? 0 : Number(row.total_value),
     })),
   );
@@ -1601,7 +1699,7 @@ export function buildInsights(input: {
     const failed = input.incompleteReason.join(", ");
     out.push({
       tone: "danger",
-      text: `This view is INCOMPLETE — ${input.incompleteReason.length} data source(s) failed to load (${failed}). Every figure below is partial: read it as missing data, never as a fall in sales.`,
+      text: `This view is INCOMPLETE — ${input.incompleteReason.length} data ${plural(input.incompleteReason.length, "source")} failed to load (${failed}). Every figure below is partial: read it as missing data, never as a fall in sales.`,
     });
   }
   // Then, before any movement commentary: if a month or a distributor never landed, every "up
@@ -1615,8 +1713,9 @@ export function buildInsights(input: {
       text: `Total value is ${momValue.deltaPct >= 0 ? "up" : "down"} ${pct(Math.abs(momValue.deltaPct))} vs ${input.mom!.priorPeriod}.`,
     });
   }
-  const lead = input.byDistributor[0];
-  if (lead) out.push({ tone: "neutral", text: `${lead.label} leads distribution with ${pct(lead.share)} of value across ${lead.regions} region(s).` });
+  // Direct is our own channel: it never leads distribution, and has its own line below.
+  const lead = input.byDistributor.find((row) => !isDirect(row.code));
+  if (lead) out.push({ tone: "neutral", text: `${lead.label} leads distribution with ${pct(lead.share)} of value across ${lead.regions} ${plural(lead.regions, "region")}.` });
   if (input.singleRegion) {
     // One region only → "top region = 100%" is noise. Surface the strongest area instead
     // (skip the national "Direct" pseudo-area so this stays a real geographic insight).

@@ -189,8 +189,9 @@ export function runOverviewCoachingLeaverTests() {
 const PUBLISHED: PublishedClosingSales = {
   period: "2026-10",
   totalValue: 14_710_556.07,
-  byLine: [{ name: "CNS", value: 8_000_000, share: 0.54 }],
-  byRegion: [{ name: "Delta (1)", value: 3_000_000, share: 0.2 }],
+  byLine: [{ name: "CNS", value: 8_000_000, share: 0.54, target: 10_000_000 }],
+  regionsByLine: [],
+  byRegion: [{ name: "Delta (1)", value: 3_000_000, share: 0.2, target: 4_000_000 }],
   monthly: [
     { period: "2026-08", value: 13_000_000, target: 15_000_000 },
     { period: "2026-09", value: 14_000_000, target: 15_000_000 },
@@ -316,7 +317,7 @@ export function runOverviewHealthTests() {
   const metrics = { ...emptyPlatformMetrics(), workforce };
   const health = buildCeoHealth(metrics, 0.8, PUBLISHED);
   assert.equal(health.salesAchievementRate, 0.9067, "sales achievement is the published closing's");
-  assert.equal(health.salesAchievementWindow, "2026-07 to 2026-10", "and it names the months it covers");
+  assert.equal(health.salesAchievementWindow, "July 2026 to October 2026", "and it names the months it covers");
   assert.equal(health.employeeLinkageRate, 0.5, "the Employee linkage bar has its own figure");
   assert.equal(buildCeoHealth(metrics, 0.8, null).salesAchievementRate, null, "nothing published is unmeasured, never a number");
 

@@ -26,11 +26,7 @@ import { pmOnlyRepKeys } from "@/lib/crm/pm-only-reps";
 import { PHOENIX_CRM_TEAM_STARTS_TABLE, parsePhoenixTeamStart } from "@/lib/crm/phoenix-team-starts";
 import { invalidateRepRanksCache } from "@/lib/dashboard/invalidation";
 import { hrIdLookupKeys, normalizeHrIdForAccess } from "@/lib/hr-id";
-import {
-  judgeLaterSignboardReading,
-  readStoredSignboardVerdict,
-  type StoredSignboardVerdict,
-} from "@/lib/phoenix-crm/location-integrity";
+import { judgeSignboardCase } from "@/lib/phoenix-crm/location-integrity";
 import { leaveDayKey } from "@/lib/phoenix-crm/plan-leave";
 import { groupPlanByTerritory } from "@/lib/phoenix-crm/report-rules";
 import { seatsWithRealActivity } from "@/lib/phoenix-crm/server/daily-digest";
@@ -38,6 +34,7 @@ import { callPhoenixCrm, chunk } from "@/lib/phoenix-crm/server/db";
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
 import { seatOccupants } from "@/lib/phoenix-crm/scope";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
+import { loadSignboardCaseFacts } from "@/lib/phoenix-crm/server/signboard-case-facts";
 import { loadPhoenixCrmConfig, openLineCodes } from "@/lib/phoenix-crm/server/settings";
 import { PHOENIX_CRM_DEFAULT_SETTINGS } from "@/lib/phoenix-crm/types";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
@@ -48,6 +45,7 @@ import { rankCountedFlags, type RankFieldSave, type RankPlaceCase } from "@/lib/
 import {
   factsForWindow,
   indexRankData,
+  teamStartsForSpan,
   type RankListType,
   type RankPlanDay,
   type RankRawCustomer,
@@ -56,7 +54,20 @@ import {
   type RankRosterRep,
 } from "@/lib/rep-ranks/rank-facts";
 import { rankWindow, REP_RANKS_SCORING_VERSION, type RankStanding } from "@/lib/rep-ranks/scoring";
-import { daysBetween, dayWindowOf, monthWindowOf, weekStartOf, weekWindowOf, windowsForAnchor, type RankWindow } from "@/lib/rep-ranks/windows";
+import {
+  daysBetween,
+  dayWindowOf,
+  isWindowClosed,
+  monthWindowOf,
+  quarterWindowOf,
+  semesterWindowOf,
+  weekStartOf,
+  weekWindowOf,
+  windowEndOf,
+  windowsForAnchor,
+  type RankWindow,
+  type RankWindowKind,
+} from "@/lib/rep-ranks/windows";
 
 const UPSERT_CHUNK = 500;
 
@@ -70,11 +81,14 @@ const keyOf = (hrId: string | null | undefined): string | null => normalizeHrIdF
 
 const isList = (value: unknown): value is RankListType => value === "AM" || value === "PM";
 
+/** Kept, not built per call: the nightly rebuild asks it twice for every customer in the company (shared-intl.ts). */
+const CAIRO_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" });
+
 function cairoDayOf(instant: string | null | undefined): string | null {
   if (!instant) return null;
   const at = new Date(instant);
   if (Number.isNaN(at.getTime())) return null;
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+  return CAIRO_DAY.format(at);
 }
 
 async function upsertChunks(table: string, rows: Record<string, unknown>[], onConflict: string): Promise<void> {
@@ -142,6 +156,8 @@ async function readVisits(seatIds: readonly string[], from: string, to: string):
           .in("seat_id", part)
           .eq("is_test", false)
           .eq("customer_validated", true)
+          // Ruled out of the Ranks by the owner (phoenix_crm_visits_left_out, 26 Dec 2026).
+          .eq("left_out_of_ranks", false)
           // A converted old visit that counts IS a visit (owner, 2026-11-07): the countable view admits a copied
           // visit only when ireports360_kpi_counted. It is never "judged" below — its capture_source is admin.
           .in("list_type", ["AM", "PM"])
@@ -261,9 +277,10 @@ async function readIntegrityFlags(seatIds: readonly string[], from: string, to: 
  * his own evidence has overturned, with no click anywhere that could ever clear it: the settlement
  * the pillar honours is unreachable for exactly these cases. Measured on production 2026-10-12, the
  * night the pillar first counted place cases at all: three live cases, three reps, all three already
- * withdrawn on the board (`ابراهيم عبدالشافى` re-read `match` at 13:24 Cairo, 38 minutes after the
- * compound-name fix shipped). `judgeLaterSignboardReading` is the board's own rule, unchanged and
- * pure — an `unjudged` re-read still withdraws nothing, and a case with no later reading stands.
+ * withdrawn on the board (`ابراهيم عبدالوافى` re-read `match` at 13:24 Cairo, 38 minutes after the
+ * compound-name fix shipped). `judgeSignboardCase` is the board's own rule, unchanged and pure: since
+ * 25 Dec 2026 (owner, "Build it") it also drops a case whose reading was judged again to a match, whose
+ * photo was replaced, or whose customer left the list. An `unjudged` re-read still withdraws nothing.
  */
 async function readIntegrityPlaceCases(seatIds: readonly string[], from: string, to: string): Promise<RankPlaceCase[]> {
   const candidates: Array<{ placeId: string; source: string; filedAt: string | null; flags: string[]; case: RankPlaceCase }> = [];
@@ -325,33 +342,25 @@ async function readIntegrityPlaceCases(seatIds: readonly string[], from: string,
 }
 
 /**
- * Drop the cases a later reading of the same signboard has taken the ground out from under.
+ * Drop the signboard cases that need nobody any more, by the board's own rule on the board's own facts.
  *
- * Only the signboard pass keeps a re-readable verdict anywhere (`judgeLaterSignboardReading` returns
- * null for every other source), so this read is the flagged places' own `signboard_check` and nothing
- * else. 🔴 IT FAILS TOWARDS CHARGING THE CASE: a place whose current verdict could not be read keeps
- * its case counted, which is also where the board leaves it, so the two screens still agree.
+ * Only a signboard case can be finished this way (`judgeSignboardCase` returns null for every other
+ * source). 🔴 IT FAILS TOWARDS CHARGING THE CASE: a place that could not be read keeps its case counted,
+ * which is also where the board leaves it, so the two screens still agree. A settled case never gets
+ * this far: `rankCountedFlags` has already dropped it.
  */
 async function dropWithdrawnPlaceCases(
   candidates: ReadonlyArray<{ placeId: string; source: string; filedAt: string | null; flags: string[]; case: RankPlaceCase }>,
 ): Promise<RankPlaceCase[]> {
-  const placeIds = [...new Set(candidates.filter((entry) => entry.source === "signboard").map((entry) => entry.placeId).filter(Boolean))];
-  const verdicts = new Map<string, StoredSignboardVerdict>();
-  for (const part of chunk(placeIds, 50)) {
-    const { data, error } = await db().from("phoenix_crm_places").select("id, signboard_check").in("id", part);
-    if (error) break;
-    for (const place of (data ?? []) as Array<{ id: string; signboard_check: unknown }>) {
-      const stored = readStoredSignboardVerdict(place.signboard_check);
-      if (stored) verdicts.set(String(place.id), stored);
-    }
-  }
+  const facts = await loadSignboardCaseFacts(candidates.filter((entry) => entry.source === "signboard").map((entry) => entry.placeId));
   return candidates
     .filter((entry) => {
-      const later = judgeLaterSignboardReading({
+      const later = judgeSignboardCase({
         source: entry.source,
         flags: entry.flags,
         filedAt: entry.filedAt,
-        stored: verdicts.get(entry.placeId) ?? null,
+        settled: false,
+        facts: facts.get(entry.placeId) ?? null,
       });
       return later === null || !later.withdrawsFlag;
     })
@@ -364,10 +373,70 @@ const finiteOrNull = (value: unknown): number | null => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-/** Every save the reps made in the field — any list, validated customer or not — for the deeper measures. */
-async function readFieldSaves(seatIds: readonly string[], from: string, to: string): Promise<RankFieldSave[]> {
+/**
+ * The flagged saves the countable view leaves out, as cases counted per rep.
+ *
+ * 🔴 A STRONG FLAG ON A SAVE THAT COUNTS IN NOTHING STILL COSTS THE PILLAR (code review, 23 Dec 2026).
+ * `phoenix_crm_countable_visits` drops an out-of-plan visit still waiting or refused, a far visit kept
+ * as refused and a recording not yet approved, so a flag on one of them found no save to join and was
+ * lost in silence — while the same flag on a planned visit cost marks, and the case stood on the
+ * integrity board, strong and unsettled. One live case on production that day: a replayed coordinate
+ * on a far visit kept as refused, 2 Nov 2026.
+ *
+ * 🔴 NUMERATOR ONLY, LIKE A PLACE CASE. The save is in no figure, so it joins no denominator and none
+ * of the other deeper measures: it is one more flagged save against the saves that do count. The
+ * guards are `readFieldSaves`'s own — never a test row, a copied iReports360 visit or an admin-keyed
+ * entry — and an archived visit is left out as the countable view leaves it out.
+ *
+ * A visit missing from `counted` may still be countable, on a seat or a day this run did not read (a seat
+ * corrected after the case was filed). The view is asked by id, and such a visit is not called uncounted.
+ */
+export async function readUncountedFlaggedSaves(
+  flagsByVisit: ReadonlyMap<string, string[]>,
+  counted: ReadonlySet<string>,
+): Promise<RankPlaceCase[]> {
+  const visitIds = [...flagsByVisit.keys()].filter((visitId) => !counted.has(visitId));
+  const out: RankPlaceCase[] = [];
+  for (const part of chunk(visitIds, 50)) {
+    const [{ data, error }, countable] = await Promise.all([
+      db()
+        .from("phoenix_crm_visits")
+        .select("id, rep_hr_id, list_type, visit_date, capture_source")
+        .in("id", part)
+        .eq("is_test", false)
+        .is("imported_from_ireports360_at", null)
+        .is("archived_at", null),
+      // A visit left out of the Ranks is in no figure either, so its flags cost the pillar here (26 Dec 2026).
+      db().from("phoenix_crm_countable_visits").select("id").in("id", part).eq("left_out_of_ranks", false),
+    ]);
+    if (error) throw error;
+    if (countable.error) throw countable.error;
+    const countsElsewhere = new Set(((countable.data ?? []) as Array<{ id: string }>).map((row) => String(row.id)));
+    const rows = (data ?? []) as Array<{ id: string; rep_hr_id: string | null; list_type: string; visit_date: string; capture_source: string | null }>;
+    for (const row of rows) {
+      const repKey = keyOf(row.rep_hr_id);
+      if (!repKey || row.capture_source === "admin" || countsElsewhere.has(String(row.id))) continue;
+      if (row.list_type !== "AM" && row.list_type !== "PM" && row.list_type !== "Pharmacy") continue;
+      const flags = flagsByVisit.get(String(row.id)) ?? [];
+      if (flags.length > 0) out.push({ repKey, day: String(row.visit_date).slice(0, 10), flags, kind: "visit" });
+    }
+  }
+  return out;
+}
+
+/**
+ * Every save the reps made in the field — any list, validated customer or not — for the deeper measures,
+ * and beside them the flagged saves the countable view leaves out (`readUncountedFlaggedSaves`).
+ */
+async function readFieldSaves(
+  seatIds: readonly string[],
+  from: string,
+  to: string,
+): Promise<{ saves: RankFieldSave[]; uncountedCases: RankPlaceCase[] }> {
   const flagsByVisit = await readIntegrityFlags(seatIds, from, to);
   const out: RankFieldSave[] = [];
+  // Every countable row seen, kept below or not: a flag whose visit is not among them has no save to join.
+  const counted = new Set<string>();
   for (const part of chunk([...seatIds], 100)) {
     const rows = await fetchAllRowsKeyset<{
       id: string;
@@ -391,11 +460,13 @@ async function readFieldSaves(seatIds: readonly string[], from: string, to: stri
           .eq("is_test", false)
           // A visit copied from iReports360 history (20261029212200) is the old system's; nothing here judges it.
           .is("imported_from_ireports360_at", null)
+          .eq("left_out_of_ranks", false)
           .gte("visit_date", from)
           .lte("visit_date", to),
       { cursorColumn: "id", cursorOf: (row) => row.id },
     );
     for (const row of rows) {
+      counted.add(String(row.id));
       const repKey = keyOf(row.rep_hr_id);
       const capturedAt = row.captured_at ? new Date(row.captured_at).getTime() : Number.NaN;
       // An admin-keyed entry was not saved in the field: its clock and fix say nothing about the rep.
@@ -416,7 +487,7 @@ async function readFieldSaves(seatIds: readonly string[], from: string, to: stri
       });
     }
   }
-  return out;
+  return { saves: out, uncountedCases: await readUncountedFlaggedSaves(flagsByVisit, counted) };
 }
 
 async function readCustomers(seatIds: readonly string[]): Promise<RankRawCustomer[]> {
@@ -429,11 +500,12 @@ async function readCustomers(seatIds: readonly string[]): Promise<RankRawCustome
       grade: string | null;
       status: string | null;
       status_changed_at: string | null;
+      validated_at: string | null;
     }>(
       () =>
         db()
           .from("phoenix_crm_customers")
-          .select("id, seat_id, list_type, grade, status, status_changed_at")
+          .select("id, seat_id, list_type, grade, status, status_changed_at, validated_at")
           .in("seat_id", part)
           .eq("is_test", false)
           .not("validated_at", "is", null)
@@ -449,6 +521,7 @@ async function readCustomers(seatIds: readonly string[]): Promise<RankRawCustome
         grade: row.grade ? String(row.grade).trim().toUpperCase() : null,
         active: row.status === "active",
         statusChangedDay: cairoDayOf(row.status_changed_at),
+        validatedDay: cairoDayOf(row.validated_at),
       });
     }
   }
@@ -506,15 +579,14 @@ async function readStarts(seatIds: readonly string[], from: string, to: string):
   return out;
 }
 
-async function readTeamStarts(): Promise<Map<string, string>> {
+/** The day each team is counted from, over the days being scored (`teamStartsForSpan`, rank-facts.ts). */
+async function readTeamStarts(from: string, to: string): Promise<Map<string, string>> {
   const { data, error } = await db().from(PHOENIX_CRM_TEAM_STARTS_TABLE).select("*");
   if (error) throw error;
-  const starts = new Map<string, string>();
-  for (const raw of (data ?? []) as Record<string, unknown>[]) {
-    const start = parsePhoenixTeamStart(raw);
-    if (start && !start.stopsOn) starts.set(start.teamSeatId, start.startsOn);
-  }
-  return starts;
+  const rows = ((data ?? []) as Record<string, unknown>[])
+    .map((raw) => parsePhoenixTeamStart(raw))
+    .filter((start) => start !== null);
+  return teamStartsForSpan(rows, from, to);
 }
 
 /**
@@ -572,7 +644,7 @@ export async function loadRankData(from: string, to: string, todayIso: string): 
   const holidayFrom = `${from.slice(0, 7)}-01`;
   const [holidays, teamStarts, employment, names, settingsRow, leaveRows] = await Promise.all([
     loadCallRateHolidays(holidayFrom, monthEnd(to)),
-    readTeamStarts(),
+    readTeamStarts(from, to),
     readEmployment(occupantHrIds),
     loadPeopleNames(occupantHrIds),
     db().from("phoenix_crm_settings").select("grade_targets").eq("id", 1).maybeSingle(),
@@ -627,7 +699,7 @@ export async function loadRankData(from: string, to: string, todayIso: string): 
     }
   }
 
-  const [visits, saves, placeCases, customers, planDays, starts] = await Promise.all([
+  const [visits, fieldSaves, placeCases, customers, planDays, starts] = await Promise.all([
     readVisits(seatIds, from, to),
     readFieldSaves(seatIds, from, to),
     readIntegrityPlaceCases(seatIds, from, to),
@@ -639,8 +711,9 @@ export async function loadRankData(from: string, to: string, todayIso: string): 
   return {
     roster,
     visits,
-    saves,
-    placeCases,
+    saves: fieldSaves.saves,
+    // A flagged save the countable view leaves out rides with the place cases: neither has a save to join.
+    placeCases: [...placeCases, ...fieldSaves.uncountedCases],
     customers,
     planDays,
     starts,
@@ -690,6 +763,8 @@ function metricsOf(standing: RankStanding): Record<string, unknown> {
     // saved somewhere it was not, and a place validated on evidence that did not hold up — and the
     // admin twin says which, so a number on his screen is never a sum of two unlike things.
     flaggedPlaces: facts.quality.integrity.places,
+    // Apart from `flaggedSaves` for the same reason: these visits are not among `fieldSaves`.
+    flaggedUncountedVisits: facts.quality.integrity.uncounted ?? 0,
     integrityFlags: facts.quality.integrity.flags,
   };
 }
@@ -756,21 +831,86 @@ export async function rebuildWindows(windows: readonly RankWindow[], todayIso: s
   return { reps: data.roster.length, windows: written };
 }
 
+type StoredWindowRow = { window_kind: RankWindowKind; window_key: string; window_from: string; window_to: string };
+
+function windowOfKind(kind: RankWindowKind, from: string, yesterday: string): RankWindow {
+  if (kind === "week") return weekWindowOf(from, yesterday);
+  if (kind === "month") return monthWindowOf(from, yesterday);
+  if (kind === "quarter") return quarterWindowOf(from, yesterday);
+  if (kind === "semester") return semesterWindowOf(from, yesterday);
+  return dayWindowOf(from);
+}
+
+/**
+ * Stored weeks, months, quarters and half years that ended on or before the anchor but were never scored
+ * to their own last day: the run of the night after they ended failed or was cut, and no later run holds
+ * them, so they would stay 'running' for ever and their first place would never become a title. Read
+ * through each window's #1 row, one per window that ranked anybody (read.ts windowOptions).
+ */
+async function unfinishedWindows(anchor: string): Promise<RankWindow[]> {
+  const { data, error } = await db()
+    .from("rep_rank_standings")
+    .select("window_kind, window_key, window_from, window_to")
+    .in("window_kind", ["week", "month", "quarter", "semester"])
+    .eq("company_position", 1)
+    .lt("window_to", anchor)
+    .order("window_from", { ascending: false })
+    .limit(400);
+  if (error) throw error;
+  const late = new Map<string, RankWindow>();
+  for (const row of (data ?? []) as StoredWindowRow[]) {
+    const end = windowEndOf(row.window_kind, row.window_from);
+    if (row.window_to >= end || end > anchor) continue;
+    late.set(`${row.window_kind}|${row.window_key}`, windowOfKind(row.window_kind, row.window_from, anchor));
+  }
+  return [...late.values()];
+}
+
 /** Every window that holds YESTERDAY (the call rate's ruling C1) — day, week, month, quarter, semester. */
 export async function runRepRanksNightly(input: { todayIso: string }): Promise<RepRanksRunResult> {
   const anchor = addDaysIso(input.todayIso, -1);
   const holidays = await loadCallRateHolidays(addDaysIso(anchor, -21), anchor);
-  return { anchor, ...(await rebuildWindows(windowsForAnchor(anchor, holidays.dates), input.todayIso)) };
+  const run = await rebuildWindows(windowsForAnchor(anchor, holidays.dates), input.todayIso);
+  // After tonight's windows, so a period that ended yesterday is already finished and is not read back.
+  const late = await unfinishedWindows(anchor);
+  if (late.length === 0) return { anchor, ...run };
+  const finished = await rebuildWindows(late, input.todayIso);
+  return { anchor, reps: run.reps, windows: [...run.windows, ...finished.windows] };
+}
+
+/** A backfill that would rewrite a period whose result is final. The cron route answers it as a refusal, not a failure. */
+export class RepRanksBackfillRefused extends Error {}
+
+/**
+ * A closed window is final: its first place is a title and certificates were printed from it. A rebuild
+ * reads TODAY's roster and `writeWindow` removes everyone who is no longer on it, so reps who left or
+ * moved since would vanish from the old period and its positions change. Refused unless forced.
+ */
+async function refuseClosedWindow(window: RankWindow, force: boolean | undefined): Promise<void> {
+  if (force) return;
+  const { data, error } = await db()
+    .from("rep_rank_standings")
+    .select("window_kind, window_key, window_from, window_to")
+    .eq("window_kind", window.kind)
+    .eq("window_key", window.key)
+    .limit(1);
+  if (error) throw error;
+  const stored = ((data ?? []) as StoredWindowRow[])[0];
+  if (!stored || !isWindowClosed(window.kind, stored.window_from, stored.window_to)) return;
+  throw new RepRanksBackfillRefused(
+    `${window.label} is already closed and its result is final. A rebuild uses today's roster, so reps who left or moved since would be removed from it and its first places recomputed. Add force=1 to rebuild it anyway.`,
+  );
 }
 
 /**
  * Builds a past month in full — every working day, every week that touches it, and the month — so a
  * rep's timeline does not begin on the deploy date. The next nightly run rebuilds the quarter and
- * the semester.
+ * the semester. A month that already closed is refused unless `force` is set.
  */
-export async function backfillRepRanksMonth(input: { month: string; todayIso: string }): Promise<RepRanksRunResult> {
+export async function backfillRepRanksMonth(input: { month: string; todayIso: string; force?: boolean }): Promise<RepRanksRunResult> {
   const yesterday = addDaysIso(input.todayIso, -1);
   const monthWindow = monthWindowOf(`${input.month}-01`, yesterday);
+  await refuseClosedWindow(monthWindow, input.force);
   const holidays = await loadCallRateHolidays(weekStartOf(monthWindow.from), monthWindow.to);
   const windows: RankWindow[] = [monthWindow];
   const weekKeys = new Set<string>();
@@ -783,4 +923,20 @@ export async function backfillRepRanksMonth(input: { month: string; todayIso: st
     }
   }
   return { anchor: monthWindow.to, ...(await rebuildWindows(windows, input.todayIso)) };
+}
+
+/**
+ * Builds one quarter (`2026-Q4`) or half year (`2026-S2`) through yesterday — the two windows a month
+ * backfill never reaches. Null when the key is neither. A closed one is refused unless `force` is set.
+ */
+export async function backfillRepRanksPeriod(input: { key: string; todayIso: string; force?: boolean }): Promise<RepRanksRunResult | null> {
+  const match = /^(\d{4})-(Q[1-4]|S[12])$/.exec(input.key);
+  if (!match) return null;
+  const yesterday = addDaysIso(input.todayIso, -1);
+  const part = Number(match[2].slice(1));
+  const firstMonth = match[2].startsWith("Q") ? (part - 1) * 3 + 1 : part === 1 ? 1 : 7;
+  const firstDay = `${match[1]}-${String(firstMonth).padStart(2, "0")}-01`;
+  const window = match[2].startsWith("Q") ? quarterWindowOf(firstDay, yesterday) : semesterWindowOf(firstDay, yesterday);
+  await refuseClosedWindow(window, input.force);
+  return { anchor: window.to, ...(await rebuildWindows([window], input.todayIso)) };
 }

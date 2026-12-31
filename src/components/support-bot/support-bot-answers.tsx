@@ -15,6 +15,7 @@ import { Loader2 } from "lucide-react";
 import { getJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { Action } from "@/components/recruitment/workstation/workstation-look";
 import { phxFieldClassName, phxLabelClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { SupportAnswerView } from "@/lib/support-bot/owner-admin";
 import { SUPPORT_ADMIN_API, SUPPORT_OWNER_REPLY_MAX } from "@/lib/support-bot/rules";
 import { cn } from "@/lib/utils";
@@ -35,7 +36,7 @@ export function SupportBotAnswers() {
       if (next) setAnswers(next);
       setProblem(next ? null : "The saved answers could not be read just now.");
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : "The saved answers could not be read just now.");
+      setProblem(readFailureMessage(caught, "The saved answers could not be read just now."));
     }
   }, []);
 
@@ -100,7 +101,7 @@ function AnswerRow({ answer, onChanged }: { answer: SupportAnswerView; onChanged
       setEditing(false);
       setConfirming(false);
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : fallback);
+      setProblem(saveFailureMessage(caught, fallback));
     } finally {
       setBusy(false);
     }

@@ -1,17 +1,19 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
 
 import {
   TYPED_CRM_DOCTOR_PREFIX,
   typedCrmDoctorOffer,
 } from "../src/lib/marketing-requests/crm-doctor-pick.ts";
+import { optionWords } from "../src/components/ui/option-words.ts";
 import { filterOptionsByTypedText, isSameTypedText, searchKey } from "../src/lib/text/option-search.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 /**
  * TYPING A NAME INTO A DROPDOWN FINDS THE PERSON, HOWEVER HE WAS SPELLED WHEN HE WAS STORED.
  *
- * Measured on production on 15 Dec 2026, on Customer Validation: the doctor أشرف إسحاق is stored with
+ * Measured on production on 15 Dec 2026, on Customer Validation: the doctor أشرف إدهام is stored with
  * three spaces between his names. Typed with one, the box found nobody and offered to add him as "not on
  * the list" — a second record of a doctor already there. 1,195 of 15,381 active and pending clinic
  * doctors carry a run of spaces, and اشرف never found أشرف.
@@ -23,14 +25,20 @@ const find = (labels: string[], typed: string) => {
 };
 
 export function runOptionSearchTests() {
-  const ashraf = "أشرف   إسحاق · Validated · Chest · PM · Aya Mohamed (Anti Infective)";
+  // What a list shows is what was written: a value inside the words is not a word of its own (24 Dec 2026).
+  assert.equal(optionWords(["All ", "Department", "s"]), "All Departments", "🔴 every filter on the Vacancies Report read \"All Department s\"");
+  assert.equal(optionWords(["Cairo", " (", 12, ")"]), "Cairo (12)", "a count sits inside its brackets");
+  assert.equal(optionWords([createElement("span", null, "Aya"), createElement("span", null, "Pedia")]), "Aya Pedia", "two elements are still held apart");
+  assert.equal(optionWords([null, false, "Open"]), "Open", "nothing drawn adds nothing");
+
+  const ashraf = "أشرف   إدهام · Validated · Chest · PM · Aya Mohamed (Anti Infective)";
   const other = "سمير حسن · Not validated · ENT · PM · Aya Mohamed (Anti Infective)";
 
   // The reported case: one space typed, three stored — then no hamza, then both at once.
-  assert.deepEqual(find([other, ashraf], "أشرف إسحاق"), [ashraf], "one typed space finds a name stored with three");
+  assert.deepEqual(find([other, ashraf], "أشرف إدهام"), [ashraf], "one typed space finds a name stored with three");
   assert.deepEqual(find([other, ashraf], "اشرف"), [ashraf], "a bare alef finds a hamza alef");
-  assert.deepEqual(find([other, ashraf], "اشرف اسحاق"), [ashraf], "no hamza and one space together");
-  assert.deepEqual(find(["اشرف اسحاق"], "أشرف    إسحاق"), ["اشرف اسحاق"], "and the other way round: a careful typist finds a plain row");
+  assert.deepEqual(find([other, ashraf], "اشرف ادهام"), [ashraf], "no hamza and one space together");
+  assert.deepEqual(find(["اشرف ادهام"], "أشرف    إدهام"), ["اشرف ادهام"], "and the other way round: a careful typist finds a plain row");
 
   // Every other way the live names differ, each on its own.
   for (const [stored, typed, why] of [
@@ -54,16 +62,16 @@ export function runOptionSearchTests() {
   assert.deepEqual(find([other, ashraf], "خالد"), [], "a name nobody has finds nobody");
   assert.deepEqual(find(["أحمد ب", "احمد ا", "أحمد ج"], "احمد"), ["أحمد ب", "احمد ا", "أحمد ج"], "rows keep the list's own order: validated doctors stay first");
 
-  assert.equal(isSameTypedText("أشرف   إسحاق", " اشرف اسحاق "), true);
-  assert.equal(isSameTypedText("أشرف إسحاق", "أشرف"), false, "part of a name is not the name");
+  assert.equal(isSameTypedText("أشرف   إدهام", " اشرف ادهام "), true);
+  assert.equal(isSameTypedText("أشرف إدهام", "أشرف"), false, "part of a name is not the name");
   assert.equal(isSameTypedText("", "  "), false, "two blanks are not a name");
 
   // The doctor box never says "not on the list" about a doctor who is on it.
-  const listed = [{ name: "أشرف   إسحاق" }, { name: "سمير حسن" }];
-  assert.equal(typedCrmDoctorOffer("اشرف اسحاق", listed), "", "a listed doctor, spelled another way, is not offered as a new one");
+  const listed = [{ name: "أشرف   إدهام" }, { name: "سمير حسن" }];
+  assert.equal(typedCrmDoctorOffer("اشرف ادهام", listed), "", "a listed doctor, spelled another way, is not offered as a new one");
   assert.equal(typedCrmDoctorOffer("اشرف", listed), `${TYPED_CRM_DOCTOR_PREFIX}اشرف`, "part of a name may still be somebody new");
   assert.equal(typedCrmDoctorOffer("  خالد   علي ", listed), `${TYPED_CRM_DOCTOR_PREFIX}خالد علي`, "a name nobody on the list has is offered, as before");
-  assert.equal(typedCrmDoctorOffer("اشرف اسحاق", []), `${TYPED_CRM_DOCTOR_PREFIX}اشرف اسحاق`, "with no list loaded a typed name is still taken");
+  assert.equal(typedCrmDoctorOffer("اشرف ادهام", []), `${TYPED_CRM_DOCTOR_PREFIX}اشرف ادهام`, "with no list loaded a typed name is still taken");
 
   // The wiring: the shared dropdown searches through this rule, and the doctor box asks its own list.
   const select = stripComments(readFileSync("src/components/ui/searchable-select.tsx", "utf8"));

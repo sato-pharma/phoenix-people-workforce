@@ -166,7 +166,7 @@ const PEDIA_LINE = "Pedia";
 const ANTI_INFECTIVE_LINE = "Anti Infective";
 const CNS_LINE = "CNS";
 
-// B-155 (Ahmed Sharaf Eldeen) is the Product Manager for a named set of cross-line products
+// B-155 is the Product Manager for a named set of cross-line products
 // spanning Pedia + Anti Infective, not a generic "two-line PM" — see
 // PRODUCT_SCOPE_EXCLUSIVE_HR_IDS in marketing-requests/service.ts for the same
 // named-exception pattern applied to this one person's sales/marketing scope. The products
@@ -197,7 +197,7 @@ export type CalendarViewerContext = {
 //   - Marketing Manager: Training Manager's plans + every Product Manager's and
 //     Group Product Manager's plans, company-wide (not line-scoped — Marketing
 //     Manager has no line of their own to scope to).
-//   - B-155 (Ahmed Sharaf): Pedia plans + Anti Infective plans + Training Manager's plans.
+//   - B-155: Pedia plans + Anti Infective plans + Training Manager's plans.
 //   - Group Product Manager on the Pedia line: Training Manager's plans + all Pedia plans.
 //   - National Sales Manager on the Pedia line: the Group Product Manager's plans + all Pedia plans.
 //   - National Sales Manager on the Anti Infective line: Training Manager's plans + all Anti Infective plans.
@@ -484,6 +484,9 @@ async function loadLegacySubmittedPlanItems(start: string, end: string): Promise
  * switches: a half-day "with a rep" books that rep exactly as a legacy Double Visit does, so the
  * same-line conflict check and `getSameLinePlanBookings` see it. Only weeks gone for review or approved.
  *
+ * The calendar never says how many customers a half-day holds, so it asks for no customer: reading the
+ * month's planned customers was more than half of the page's wait.
+ *
  * A database that has not had the plan's tables yet (a staging project mid-migration) contributes
  * nothing rather than failing the month; any other failure throws like the legacy read does.
  */
@@ -491,7 +494,7 @@ type ManagerHalfDays = Awaited<ReturnType<typeof loadManagerPlanHalfDays>>;
 
 async function readManagerPlanHalfDays(start: string, end: string): Promise<ManagerHalfDays> {
   try {
-    return await loadManagerPlanHalfDays({ from: start, to: end });
+    return await loadManagerPlanHalfDays({ customerCounts: false, from: start, to: end });
   } catch (error) {
     const text = error instanceof Error ? error.message : JSON.stringify(error);
     if (/phoenix_crm_manager_plan|PGRST205|42P01/i.test(text)) return [];

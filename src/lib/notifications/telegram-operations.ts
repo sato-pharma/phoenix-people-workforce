@@ -2,6 +2,7 @@ import { writeAuditLog } from "@/lib/admin/audit";
 import { createSystemNotification, type SystemNotificationResult } from "@/lib/notifications/system";
 import { resolveNotificationRoleRecipients } from "@/lib/notifications/role-recipients";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 
 type DigestRecipient = {
@@ -166,7 +167,7 @@ function digestMessage(input: {
   vacationPending: number;
 }) {
   const warnings = input.sourceWarnings.length > 0
-    ? `\nSource warnings: ${input.sourceWarnings.length} unavailable source(s).`
+    ? `\nSource warnings: ${input.sourceWarnings.length} unavailable ${plural(input.sourceWarnings.length, "source")}.`
     : "";
   return [
     `Date: ${input.date}`,

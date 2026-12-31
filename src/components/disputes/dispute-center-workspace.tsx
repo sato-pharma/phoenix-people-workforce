@@ -3,12 +3,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowLeft, Loader2, RefreshCw, RotateCcw } from "lucide-react";
 
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { cn } from "@/lib/utils";
+import { APPROVAL_CHART_TAB } from "@/lib/approval-charts/tabs";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { CaseBriefingPanel } from "@/components/disputes/case-briefing-panel";
 import { DisputeConversation } from "@/components/disputes/dispute-conversation";
 import { DisputeDecisionPanel } from "@/components/disputes/dispute-decision-panel";
+import { DisputeFacts } from "@/components/disputes/dispute-facts";
 import { NamedVisitsPanel } from "@/components/disputes/named-visits-panel";
 import { VisitClaimsCasePanel } from "@/components/disputes/visit-claims-panel";
 import {
@@ -19,6 +24,7 @@ import {
   type DisputeCaseKind,
   type DisputeCaseState,
 } from "@/lib/dispute-center/types.ts";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 // THE DISPUTE CENTER — one screen over the three dispute modules, for both sides.
 //
@@ -85,7 +91,7 @@ function CaseRow({
         type="button"
       >
         <p className="flex flex-wrap items-center gap-1.5">
-          <span className="text-phx-xs font-black uppercase tracking-wide text-slate-400">
+          <span className="text-phx-xs font-black uppercase tracking-wide text-slate-500">
             {DISPUTE_CASE_KIND_LABELS[dispute.kind]}
           </span>
           <span className={`border px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide ${STATE_CHIP[dispute.state]}`}>
@@ -94,49 +100,9 @@ function CaseRow({
         </p>
         <p className="mt-1 break-words text-sm font-bold text-slate-900">{dispute.title}</p>
         {audience === "reviewer" ? <p className="break-words text-xs text-slate-600">{dispute.employeeName}</p> : null}
-        <p className="mt-0.5 text-xs text-slate-400">{cairoDateTime(dispute.lastActivityAt)}</p>
+        <p className="mt-0.5 text-xs text-slate-500">{cairoDateTime(dispute.lastActivityAt)}</p>
       </button>
     </li>
-  );
-}
-
-function Facts({ dispute }: { dispute: DisputeCase }) {
-  if (dispute.facts.length === 0 && !dispute.factsIncomplete) return null;
-  return (
-    <section className="@container border border-slate-200 bg-white">
-      <h3 className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-phx-xs font-black uppercase tracking-wide text-slate-600">
-        What the records show
-      </h3>
-      <dl className="divide-y divide-slate-100">
-        {dispute.facts.map((fact) => (
-          <div
-            className="grid grid-cols-1 gap-0.5 px-4 py-2 @min-[480px]:grid-cols-[minmax(8rem,14rem)_minmax(0,1fr)] @min-[480px]:gap-3"
-            key={`${fact.label}-${fact.value}`}
-          >
-            <dt className="text-phx-xs font-black uppercase tracking-wide text-slate-500">{fact.label}</dt>
-            <dd
-              className={`min-w-0 break-words text-sm ${
-                fact.tone === "danger"
-                  ? "font-bold text-rose-700"
-                  : fact.tone === "warning"
-                    ? "font-bold text-amber-700"
-                    : fact.tone === "success"
-                      ? "font-bold text-emerald-700"
-                      : "text-slate-800"
-              }`}
-            >
-              {fact.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {dispute.factsIncomplete ? (
-        <p className="flex items-start gap-2 border-t border-slate-200 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800">
-          <AlertTriangle aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          Part of the record could not be read. Treat anything missing here as unknown, not as nothing.
-        </p>
-      ) : null}
-    </section>
   );
 }
 
@@ -152,7 +118,7 @@ function History({ dispute }: { dispute: DisputeCase }) {
           <li className="px-4 py-2" key={event.id}>
             <p className="flex flex-wrap items-baseline gap-x-2">
               <span className="text-sm font-bold text-slate-900">{EVENT_WORDS[event.eventType]}</span>
-              <span className="text-xs text-slate-400">{cairoDateTime(event.createdAt)}</span>
+              <span className="text-xs text-slate-500">{cairoDateTime(event.createdAt)}</span>
               {event.actorName ? <span className="text-xs text-slate-500">{event.actorName}</span> : null}
             </p>
             {event.note ? <p className="mt-0.5 whitespace-pre-wrap break-words text-xs text-slate-600">{event.note}</p> : null}
@@ -164,7 +130,7 @@ function History({ dispute }: { dispute: DisputeCase }) {
               <span className="text-sm font-bold text-slate-900">
                 {refund.status === "cancelled" ? "Money back cancelled" : "Money back recommended"}
               </span>
-              <span className="text-xs text-slate-400">{cairoDateTime(refund.createdAt)}</span>
+              <span className="text-xs text-slate-500">{cairoDateTime(refund.createdAt)}</span>
             </p>
             <p className="mt-0.5 break-words text-xs text-slate-600">{refund.reason}</p>
           </li>
@@ -235,7 +201,7 @@ function ReopenRequest({ dispute, onDone }: { dispute: DisputeCase; onDone: () =
                   setNote("");
                   await onDone();
                 } catch (requestError) {
-                  setError(requestError instanceof Error ? requestError.message : "That was not sent.");
+                  setError(saveFailureMessage(requestError, "That was not sent."));
                 } finally {
                   setBusy(false);
                 }
@@ -270,6 +236,8 @@ export function DisputeCenterWorkspace({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<string>("all");
+  // Not one of TABS: those sort the cases by who owes the next move, and this one holds no case.
+  const [chartOpen, setChartOpen] = useState(false);
   const [selected, setSelected] = useState<{ kind: DisputeCaseKind; ref: string } | null>(
     initialKind && initialCaseRef ? { kind: initialKind, ref: initialCaseRef } : null,
   );
@@ -295,7 +263,7 @@ export function DisputeCenterWorkspace({
       setCases(payload.cases ?? []);
       setUnavailable(payload.unavailable ?? []);
     } catch (listError) {
-      setError(listError instanceof Error ? listError.message : "The disputes could not be loaded.");
+      setError(readFailureMessage(listError, "The disputes could not be loaded."));
     } finally {
       setLoading(false);
     }
@@ -311,7 +279,7 @@ export function DisputeCenterWorkspace({
       }
       setOpen(payload.case);
     } catch (caseError) {
-      setError(caseError instanceof Error ? caseError.message : "This dispute could not be opened.");
+      setError(readFailureMessage(caseError, "This dispute could not be opened."));
       setOpen(null);
     } finally {
       setOpenBusy(false);
@@ -348,6 +316,8 @@ export function DisputeCenterWorkspace({
   }, [audience, cases]);
 
   const visible = useMemo(() => cases.filter((dispute) => tabOf(dispute, audience).includes(tab)), [audience, cases, tab]);
+  // Named by the tab, not by the rows: an answer reloads them, and the reader stays on the page they were on.
+  const [visiblePage, markListTop] = usePagedList(visible, 25, tab);
 
   // The case on screen is the one that was PICKED, never the one still in state from the last pick:
   // while a new case loads, the old one must not be read as it, and a reader deciding somebody pay
@@ -360,20 +330,32 @@ export function DisputeCenterWorkspace({
         {TABS.map((entry) => (
           <button
             className={`border px-3 py-1.5 text-xs font-black uppercase tracking-wide transition ${
-              tab === entry.key
+              !chartOpen && tab === entry.key
                 ? "border-slate-900 bg-slate-900 text-white"
                 : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"
             }`}
             key={entry.key}
-            onClick={() => setTab(entry.key)}
+            onClick={() => {
+              setChartOpen(false);
+              setTab(entry.key);
+            }}
             type="button"
           >
             {audience === "reviewer" ? entry.reviewer : entry.employee}
-            <span className={`ml-2 font-bold ${tab === entry.key ? "text-white/70" : "text-slate-400"}`}>
+            <span className={`ml-2 font-bold ${!chartOpen && tab === entry.key ? "text-white/70" : "text-slate-400"}`}>
               {counts.get(entry.key) ?? 0}
             </span>
           </button>
         ))}
+        <button
+          className={`border px-3 py-1.5 text-xs font-black uppercase tracking-wide transition ${
+            chartOpen ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"
+          }`}
+          onClick={() => setChartOpen(true)}
+          type="button"
+        >
+          {APPROVAL_CHART_TAB.disputes}
+        </button>
         <button className={cn(phxButtonGhostClassName, "ml-auto")} disabled={loading} onClick={() => void refreshBoth()} type="button">
           <RefreshCw aria-hidden className="h-4 w-4" />
           Reload
@@ -389,8 +371,10 @@ export function DisputeCenterWorkspace({
       ) : null}
       {error ? <p className="border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">{error}</p> : null}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
-        <div className={`border border-slate-200 bg-white ${selected ? "hidden lg:block" : ""}`}>
+      {chartOpen ? <ApprovalRoutes chart="disputes" /> : null}
+
+      <div className={cn("grid grid-cols-1 gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]", chartOpen && "hidden")}>
+        <div className={`scroll-mt-28 border border-slate-200 bg-white ${selected ? "hidden lg:block" : ""}`} ref={markListTop}>
           {loading ? (
             <p className="flex items-center gap-2 px-4 py-6 text-sm text-slate-500">
               <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
@@ -400,7 +384,7 @@ export function DisputeCenterWorkspace({
             <p className="px-4 py-6 text-sm text-slate-500">Nothing in this tab.</p>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {visible.map((dispute) => (
+              {visiblePage.rows.map((dispute) => (
                 <CaseRow
                   active={selected?.kind === dispute.kind && selected?.ref === dispute.ref}
                   audience={audience}
@@ -411,6 +395,7 @@ export function DisputeCenterWorkspace({
               ))}
             </ul>
           )}
+          {loading ? null : <PaginationControls {...visiblePage.controls} />}
         </div>
 
         <div className="min-w-0 space-y-4">
@@ -438,7 +423,7 @@ export function DisputeCenterWorkspace({
                   Back
                 </button>
                 <div className="min-w-0 basis-full @min-[480px]:flex-1 @min-[480px]:basis-auto">
-                  <p className="text-phx-xs font-black uppercase tracking-wide text-slate-400">
+                  <p className="text-phx-xs font-black uppercase tracking-wide text-slate-500">
                     {DISPUTE_CASE_KIND_LABELS[current.kind]}
                   </p>
                   <h2 className="break-words text-lg font-black text-slate-900">{current.title}</h2>
@@ -451,7 +436,7 @@ export function DisputeCenterWorkspace({
                 </span>
               </div>
 
-              <Facts dispute={current} />
+              <DisputeFacts dispute={current} />
               {canAssist && current.viewer.isReviewer ? <CaseBriefingPanel dispute={current} /> : null}
               {/* The visits a calendar request names — offered to the Super Admin, entered only when he ticks them.
                   Keyed by the state, so a decision reads the list again (Accept is what opens the ticks). */}

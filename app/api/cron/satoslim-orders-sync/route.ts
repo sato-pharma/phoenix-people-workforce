@@ -8,6 +8,7 @@ import { SYNC_READS_PER_RUN } from "@/lib/satoslim-orders/sync-plan";
 import { flagUndeliveredSatoslimConfirmations } from "@/lib/satoslim-orders/whatsapp/delivery";
 import { writeSatoslimChatsToEasyOrders } from "@/lib/satoslim-orders/whatsapp/easy-orders-writes";
 import { remindSilentSatoslimBuyers } from "@/lib/satoslim-orders/whatsapp/reminder";
+import { sendSatoslimToSecondPhones } from "@/lib/satoslim-orders/whatsapp/second-phone";
 import { startSatoslimConfirmations } from "@/lib/satoslim-orders/whatsapp/start";
 import { ungreetedRecentSatoslimOrders } from "@/lib/satoslim-orders/whatsapp/store";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
@@ -66,7 +67,14 @@ export async function GET(request: Request) {
     // delivered" and the Super Admin is told by Telegram (whatsapp/delivery.ts). Until 19 Dec 2026 those chats read
     // "sent" and "No reply" for three days while 96 buyers got nothing. Never throws.
     const undelivered = await flagUndeliveredSatoslimConfirmations();
-    return NextResponse.json({ success: true, ...summary, easyOrders, freshOrders: freshOrders.length, reminders, undelivered, whatsapp });
+    // 🔴 A buyer whose first number cannot take WhatsApp is tried ONCE on the second phone they typed at checkout
+    // (whatsapp/second-phone.ts, 23 Dec 2026): right after the mark, so it is before the next run writes the note
+    // asking the store's team to phone them. Never fails the sync.
+    const secondPhones = await sendSatoslimToSecondPhones().catch((error: unknown) => {
+      logError("Satoslim second-phone confirmations failed", { labels: { event: "satoslim_whatsapp_second_phone_failed" }, error });
+      return null;
+    });
+    return NextResponse.json({ success: true, ...summary, easyOrders, freshOrders: freshOrders.length, reminders, secondPhones, undelivered, whatsapp });
   } catch (error) {
     logError("Satoslim orders sync failed", { labels: { event: "cron_failed", job: "satoslim-orders-sync" }, error });
     return NextResponse.json({ success: false, error: clientSafeErrorMessage(error, "Satoslim orders sync failed.") }, { status: 500 });

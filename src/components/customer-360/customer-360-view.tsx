@@ -1,9 +1,11 @@
 import { Ban, Building2, Eye, Info, Landmark, Link2, MapPin, Receipt, ShoppingCart, Sparkles, User } from "lucide-react";
 
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import { validationStatusLabel, venueTypeLabel } from "@/lib/customer-360/labels";
 import { identitySourceLabel } from "@/lib/customer-identity/labels";
 import type { Customer360Profile } from "@/lib/customer-360/service";
 import { customerRegisterLabel } from "@/lib/customer-360/subject";
+import { humanizeCode } from "@/lib/format/code-label";
 
 const money = new Intl.NumberFormat("en-EG", { maximumFractionDigits: 0 });
 const whole = new Intl.NumberFormat("en-EG", { maximumFractionDigits: 0 });
@@ -22,7 +24,7 @@ function Section({
   return (
     <section className="border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <div className="mb-3 flex items-start gap-2">
-        <span aria-hidden className="mt-0.5 text-slate-400">
+        <span aria-hidden className="mt-0.5 text-slate-500">
           {icon}
         </span>
         <div className="min-w-0">
@@ -240,7 +242,7 @@ export function Customer360View({ profile }: { profile: Customer360Profile }) {
                 <tr key={`${code.distributorCode}-${code.customerCode}`} className="border-b border-slate-100 last:border-0">
                   <td className="py-2 align-top">
                     <span className="block break-words text-[13px] font-bold text-slate-900">
-                      {code.distributorName || code.distributorCode}
+                      {distributorFileLabel(code.distributorCode, code.distributorName)}
                     </span>
                     <span className="block break-words text-[12px] font-semibold tabular-nums text-slate-500">
                       {code.customerCode}
@@ -289,7 +291,7 @@ export function Customer360View({ profile }: { profile: Customer360Profile }) {
                     </span>
                     {request.status ? (
                       <span className="bg-slate-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-slate-600">
-                        {request.status}
+                        {humanizeCode(request.status)}
                       </span>
                     ) : null}
                   </div>
@@ -325,7 +327,7 @@ export function Customer360View({ profile }: { profile: Customer360Profile }) {
                     </span>
                     {order.status ? (
                       <span className="bg-slate-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-slate-600">
-                        {order.status}
+                        {humanizeCode(order.status)}
                       </span>
                     ) : null}
                   </div>

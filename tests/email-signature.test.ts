@@ -73,10 +73,10 @@ export async function runEmailSignatureTests() {
     process.env.PHOENIX_AUTH_SECRET = "test-secret-for-the-email-signature-address-0123456789abcdef";
 
     // ── THE WORDS: only characters the picture's font can print ────────────────────────────────
-    assert.deepEqual(printableLine("  Omar   Gawish "), { dropped: false, text: "Omar Gawish" });
+    assert.deepEqual(printableLine("  Omayma   Gaweesh "), { dropped: false, text: "Omayma Gaweesh" });
     assert.deepEqual(printableLine("O’Brien"), { dropped: false, text: "O’Brien" }, "a typographic apostrophe prints");
-    const arabic = printableLine("Omar عمر Gawish");
-    assert.equal(arabic.text, "Omar Gawish", "letters the font cannot draw are left out, never printed as boxes");
+    const arabic = printableLine("Omayma عمر Gaweesh");
+    assert.equal(arabic.text, "Omayma Gaweesh", "letters the font cannot draw are left out, never printed as boxes");
     assert.equal(arabic.dropped, true, "and the page is told something was left out");
 
     const { dropped, lines } = signatureLinesFor({
@@ -112,7 +112,7 @@ export async function runEmailSignatureTests() {
     assert.ok(SIGNATURE_SHOWN_HEIGHT <= 180, "the signature stays short — the old one was too tall (owner, 2026-10-17)");
 
     // A long name or address shrinks to fit; it is never allowed to run off the picture, nor to vanish.
-    assert.equal(fittedSize("Omar Gawish", 308, 18, 11.5), 18, "a short name keeps the design size");
+    assert.equal(fittedSize("Omayma Gaweesh", 308, 18, 11.5), 18, "a short name keeps the design size");
     const long = fittedSize("A".repeat(40), 308, 18, 11.5);
     assert.ok(long < 18 && long >= 11.5, `a long name is set smaller, not cut (got ${long})`);
     assert.equal(fittedSize("A".repeat(400), 308, 18, 11.5), 11.5, "even an absurd one is never set below the readable floor");

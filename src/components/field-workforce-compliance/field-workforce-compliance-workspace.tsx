@@ -57,6 +57,11 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { HeadOfficeAttendancePanel } from "@/components/field-workforce-compliance/head-office-attendance-panel";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 import { complianceLabel } from "@/lib/field-workforce-compliance/compliance-label";
+import { plural } from "@/lib/format/plural";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { cairoDate, cairoDateTime12h, formatStableEnGb } from "@/lib/format/cairo-datetime";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 
 type LiveMonthsListResponse = {
@@ -192,24 +197,14 @@ function formatRawValue(value: unknown) {
 function displayDate(value: string | null) {
   if (!value) return "-";
   const date = new Date(`${value}T00:00:00Z`);
-  return new Intl.DateTimeFormat("en-US", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(date);
+  return formatStableEnGb(date, { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
 function displayDateTime(value: string | null) {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("en-US", {
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(date);
+  return cairoDateTime12h(value);
 }
 
 /** Human "N ago" for a mirror-sync age in hours (e.g. 0.5 -> "just now", 3 -> "3h ago"). */
@@ -547,7 +542,7 @@ function TimelineDayCell({ cell }: { cell: FieldWorkforceDayCell }) {
   if (cell.status === "VISITS" || cell.status === "CP" || cell.attendanceCrossCheck === "punch_no_visits") {
     return (
       <Link
-        aria-label={`${cell.employeeName} ${cell.dateIso}: ${tooltip} (open visits)`}
+        aria-label={`${cell.employeeName} ${cairoDate(cell.dateIso)}: ${tooltip} (open visits)`}
         className={cn(baseClass, "transition hover:ring-2 hover:ring-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-300")}
         href={`/admin/field-workforce-compliance/visits/${encodeURIComponent(cell.hrId)}/${cell.dateIso}`}
         rel="noopener noreferrer"
@@ -559,7 +554,7 @@ function TimelineDayCell({ cell }: { cell: FieldWorkforceDayCell }) {
     );
   }
   return (
-    <div aria-label={`${cell.employeeName} ${cell.dateIso}: ${tooltip}`} className={baseClass} title={tooltip}>
+    <div aria-label={`${cell.employeeName} ${cairoDate(cell.dateIso)}: ${tooltip}`} className={baseClass} title={tooltip}>
       {content}
     </div>
   );
@@ -651,7 +646,7 @@ function ValidationIssues({
               {issue.rowNumber ? `Row ${issue.rowNumber}: ` : ""}{issue.message}
             </p>
           ))}
-          {issues.length > 4 ? <p>{issues.length - 4} more issue(s) in Diagnostics.</p> : null}
+          {issues.length > 4 ? <p>{issues.length - 4} more {plural(issues.length - 4, "issue")} in Diagnostics.</p> : null}
         </div>
       </div>
     </AdminCallout>
@@ -788,9 +783,9 @@ function EmployeeComplianceCard({ employee }: { employee: FieldWorkforceEmployee
     <Card className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_14px_34px_rgba(15,23,42,0.06)]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-phx-2xs font-black uppercase tracking-[0.16em] text-slate-400">Employee Monthly Compliance</p>
+          <p className="text-phx-2xs font-black uppercase tracking-[0.16em] text-slate-500">Employee Monthly Compliance</p>
           <h3 className="mt-1 text-lg font-black text-slate-950">{employee.employeeName}</h3>
-          <p className="mt-1 text-xs font-bold text-slate-500">Hire date {employee.hiringDateIso ?? "—"}</p>
+          <p className="mt-1 text-xs font-bold text-slate-500">Hire date {cairoDate(employee.hiringDateIso)}</p>
           <p className="mt-2 text-xs font-semibold text-slate-500">
             {[employee.managerName, employee.lineName, employee.areaName, employee.teamName, employee.roleName, employee.employmentStatus].filter(Boolean).join(" / ") || "Employee hierarchy unavailable"}
           </p>
@@ -844,7 +839,7 @@ function SingleEmployeeTimeline({ employee }: { employee: FieldWorkforceEmployee
     <Card className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-100 bg-slate-50 px-4 py-3">
         <p className="text-sm font-black text-slate-950">{employee.employeeName}</p>
-        <p className="mt-1 text-xs font-bold text-slate-500">Hire date {employee.hiringDateIso ?? "—"}</p>
+        <p className="mt-1 text-xs font-bold text-slate-500">Hire date {cairoDate(employee.hiringDateIso)}</p>
       </div>
       {/* Full month fits the width — no horizontal scroll. */}
       <div className="p-3">
@@ -942,7 +937,7 @@ function EmployeeTrendStrip({ hrId }: { hrId: string }) {
         setTrend(payload.data as FieldWorkforceEmployeeTrend);
       })
       .catch((fetchError: unknown) => {
-        if (!cancelled) setError(fetchError instanceof Error ? fetchError.message : "Trend unavailable.");
+        if (!cancelled) setError(readFailureMessage(fetchError, "Trend unavailable."));
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -982,7 +977,7 @@ function EmployeeTrendStrip({ hrId }: { hrId: string }) {
                 point.highSeverityCount > 0 ? "bg-rose-400" : point.compliancePercent >= 75 ? "bg-emerald-400" : point.compliancePercent >= 50 ? "bg-amber-400" : "bg-rose-300",
               )}
               style={{ height: `${Math.max(6, Math.round(point.compliancePercent))}px` }}
-              title={`${point.monthKey}: ${point.compliancePercent}% compliance, ${point.noActivityCandidates} no-activity day(s)${point.highSeverityCount > 0 ? ", High severity" : ""}`}
+              title={`${periodProseLabel(point.monthKey)}: ${point.compliancePercent}% compliance, ${point.noActivityCandidates} no-activity ${plural(point.noActivityCandidates, "day")}${point.highSeverityCount > 0 ? ", High severity" : ""}`}
             />
             <span className="text-phx-2xs font-bold text-slate-500">{point.monthKey.slice(5)}</span>
           </div>
@@ -1241,10 +1236,10 @@ function ReviewQueue({
             <col className="w-[14%]" />
             <col className="w-[9%]" />
             <col className="w-[12%]" />
-            <col className="w-[9%]" />
+            <col className="w-[12%]" />
             <col className="w-[19%]" />
             <col className="w-[14%]" />
-            <col className="w-[23%]" />
+            <col className="w-[20%]" />
           </colgroup>
           <thead className="sticky top-0 z-10 bg-slate-50 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">
             <tr>
@@ -1437,13 +1432,13 @@ function MonthlySummaryTable({
             <PortalDesktopTable
               cols={
                 <colgroup>
-                  <col className="w-[18%]" />
-                  <col className="w-[13%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[17%]" />
+                  <col className="w-[16%]" />
                   <col className="w-[12%]" />
-                  <col className="w-[14%]" />
-                  <col className="w-[18%]" />
+                  <col className="w-[15%]" />
+                  <col className="w-[14.5%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[13.5%]" />
+                  <col className="w-[16%]" />
                 </colgroup>
               }
             >
@@ -1468,7 +1463,7 @@ function MonthlySummaryTable({
                       </p>
                     </td>
                     <td className="break-words px-3 py-3">
-                      <p>Hired {employee.hiringDateIso ?? "—"}</p>
+                      <p>Hired {cairoDate(employee.hiringDateIso)}</p>
                       <p className="text-xs text-slate-500">Eligible {formatNumber(employee.eligibleWorkingDays)}</p>
                       <p className="text-xs text-slate-500">Worked {formatNumber(employee.workedDays)}</p>
                     </td>
@@ -1576,8 +1571,8 @@ function ScorecardTable({ scorecards, title }: { scorecards: FieldWorkforceGroup
         */}
         <table className="w-full table-fixed text-left text-sm">
           <colgroup>
-            <col className="w-[22%]" />
-            <col className="w-[13%]" />
+            <col className="w-[21.5%]" />
+            <col className="w-[13.5%]" />
             <col className="w-[16%]" />
             <col className="w-[17%]" />
             <col className="w-[17%]" />
@@ -1889,7 +1884,7 @@ function RecommendationRows({
         onClick={() => onSaveDecision(recommendation, status, note, reason)}
       >
         {isSavingDecisionKey === recommendation.recommendationKey ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-        Save Decision
+        Save decision
       </Button>
     );
   }
@@ -1979,7 +1974,7 @@ function RecommendationRows({
               meta={
                 <span>
                   <span className="font-mono">{recommendation.employeeCode}</span> ·{" "}
-                  {recommendation.monthKey} · {recommendation.sourceLabel}
+                  {periodProseLabel(recommendation.monthKey)} · {recommendation.sourceLabel}
                 </span>
               }
               status={severityBadge(recommendation.severity)}
@@ -2013,8 +2008,10 @@ function RecommendationRows({
           decision select rightwards, which is the entire point of this screen, was off the
           right edge; an HR reviewer had to scroll to reach the control she came here to use.
 
-          Merged, not shrunk. Eleven columns become seven, and nothing is dropped:
+          Merged, not shrunk. Eleven columns become six, and nothing is dropped:
             * Days is the count of the dates beside it -> folded into the Dates cell.
+            * Severity is how strong the recommendation is -> a badge above its sentence. As a
+              column of its own at 8% its heading broke inside the word ("SEVERI / TY").
             * Decision, Reason, HR Note and Save are one act, not four -> one "HR decision"
               cell with the three controls stacked and the Save button under them.
           Those three controls were a fixed `w-64` (256px each, 768px between them) and are
@@ -2024,13 +2021,12 @@ function RecommendationRows({
         */}
         <table className="w-full table-fixed text-left text-sm">
           <colgroup>
-            <col className="w-[13%]" />
+            <col className="w-[15%]" />
             <col className="w-[14%]" />
-            <col className="w-[10%]" />
-            <col className="w-[14%]" />
-            <col className="w-[17%]" />
-            <col className="w-[8%]" />
-            <col className="w-[24%]" />
+            <col className="w-[12.5%]" />
+            <col className="w-[14.5%]" />
+            <col className="w-[21%]" />
+            <col className="w-[23%]" />
           </colgroup>
           <thead className="sticky top-0 z-10 bg-slate-50 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">
             <tr>
@@ -2039,7 +2035,6 @@ function RecommendationRows({
               <th className="break-words px-4 py-3">Source</th>
               <th className="break-words px-4 py-3">Coverage / Amount</th>
               <th className="break-words px-4 py-3">Recommendation</th>
-              <th className="break-words px-4 py-3">Severity</th>
               <th className="break-words px-4 py-3">HR decision</th>
             </tr>
           </thead>
@@ -2053,7 +2048,7 @@ function RecommendationRows({
                   </td>
                   <td className="break-words px-4 py-3">
                     <p className="break-words font-semibold text-slate-900">{formatDates(recommendation.dates)}</p>
-                    <p className="mt-1 text-xs text-slate-500">{recommendation.monthKey}</p>
+                    <p className="mt-1 text-xs text-slate-500">{periodProseLabel(recommendation.monthKey)}</p>
                     <p className="mt-1 text-xs font-semibold text-slate-500">
                       {formatNumber(recommendation.daysCount)} days
                     </p>
@@ -2063,8 +2058,10 @@ function RecommendationRows({
                     <p className="break-words">{coverageLabel(recommendation.existingCoverageStatus)}</p>
                     <p className="mt-1 break-words text-xs text-slate-500">Amount: {recommendation.estimatedAmount === null ? "Requires payroll calculation" : formatNumber(recommendation.estimatedAmount)}</p>
                   </td>
-                  <td className="break-words px-4 py-3 leading-6">{recommendation.recommendation}</td>
-                  <td className="px-4 py-3">{severityBadge(recommendation.severity)}</td>
+                  <td className="break-words px-4 py-3 leading-6">
+                    <div className="mb-1">{severityBadge(recommendation.severity)}</div>
+                    {recommendation.recommendation}
+                  </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-col gap-2">
                       {decisionSelect(recommendation, "w-full")}
@@ -2158,14 +2155,14 @@ function FinalActionsTable({
         */}
         <table className="w-full table-fixed text-left text-sm">
           <colgroup>
-            <col className="w-[15%]" />
+            <col className="w-[14.5%]" />
             <col className="w-[11%]" />
-            <col className="w-[15%]" />
-            <col className="w-[10%]" />
             <col className="w-[14%]" />
+            <col className="w-[11.5%]" />
+            <col className="w-[12.5%]" />
             <col className="w-[14%]" />
-            <col className="w-[12%]" />
-            <col className="w-[9%]" />
+            <col className="w-[11.5%]" />
+            <col className="w-[11%]" />
           </colgroup>
           <thead className="sticky top-0 z-10 bg-slate-50 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">
             <tr>
@@ -2243,7 +2240,7 @@ function RecommendationsPanel({
           <p>Load recommendations for this archived month.</p>
           <Button className="gap-2" disabled={isLoading} type="button" variant="secondary" onClick={() => onRefresh(false)}>
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            Load Recommendations
+            Load recommendations
           </Button>
         </div>
       </Card>
@@ -2356,10 +2353,10 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
       if (payload.success && payload.data) {
         setRecommendationsReport(payload.data);
       } else {
-        setRecommendationsError(payload.message ?? payload.error ?? "Recommendations could not be loaded.");
+        setRecommendationsError(replyMessage(payload, "Recommendations could not be loaded."));
       }
     } catch (error) {
-      setRecommendationsError(error instanceof Error ? error.message : "Recommendations could not be loaded.");
+      setRecommendationsError(readFailureMessage(error, "Recommendations could not be loaded."));
     } finally {
       setIsLoadingRecommendations(false);
     }
@@ -2381,10 +2378,10 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
         if (payload.success && payload.data) {
           setRecentMonths(payload.data);
         } else {
-          setMonthOptionsError(payload.message ?? payload.error ?? "Recent months could not be loaded.");
+          setMonthOptionsError(replyMessage(payload, "Recent months could not be loaded."));
         }
       } catch (error) {
-        if (!cancelled) setMonthOptionsError(error instanceof Error ? error.message : "Recent months could not be loaded.");
+        if (!cancelled) setMonthOptionsError(readFailureMessage(error, "Recent months could not be loaded."));
       } finally {
         if (!cancelled) setIsLoadingMonthOptions(false);
       }
@@ -2429,10 +2426,10 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
         setActiveTab("timeline");
       } else {
         setActiveTab("overview");
-        setMessage(payload.message ?? payload.error ?? "This month's compliance data could not be computed.");
+        setMessage(replyMessage(payload, "This month's compliance data could not be computed."));
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "This month's compliance data could not be computed.");
+      setMessage(readFailureMessage(error, "This month's compliance data could not be computed."));
     } finally {
       setIsLoadingLiveView(false);
     }
@@ -2472,10 +2469,10 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
         setRecommendationsReport(payload.data);
         setRecommendationsMessage("HR decision saved for the recommendation report only. No payroll or leave action was executed.");
       } else {
-        setRecommendationsError(payload.message ?? payload.error ?? "Decision update failed.");
+        setRecommendationsError(replyMessage(payload, "Decision update failed."));
       }
     } catch (error) {
-      setRecommendationsError(error instanceof Error ? error.message : "Decision update failed.");
+      setRecommendationsError(saveFailureMessage(error, "Decision update failed."));
     } finally {
       setIsSavingDecisionKey(null);
     }
@@ -2506,7 +2503,7 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
                 >
                   {recentMonths.map((option) => (
                     <option key={option.monthKey} value={option.monthKey}>
-                      {option.monthKey}
+                      {periodProseLabel(option.monthKey)}
                     </option>
                   ))}
                 </SearchableSelect>
@@ -2518,9 +2515,9 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
             )}
             {isLoadingLiveView ? (
               <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin" /> Computing live from the visits mirror…
+                <Loader2 className="h-4 w-4 animate-spin" /> Computing live from the CRM visits…
               </span>
-            ) : mirrorFreshness?.ageHours != null ? (
+            ) : mirrorFreshness?.ageHours != null && !mirrorFreshness.syncRetired ? (
               <span className="text-xs font-semibold text-slate-500">
                 Visits mirror synced {formatSyncAge(mirrorFreshness.ageHours)}
               </span>
@@ -2540,7 +2537,7 @@ export function FieldWorkforceComplianceWorkspace({ showPayrollRecommendations =
                 <AlertTriangle className="mt-0.5 h-4 w-4" />
                 <p>
                   {mirrorFreshness.isStale
-                    ? `The visits mirror hasn't synced successfully in ${mirrorFreshness.ageHours != null ? formatSyncAge(mirrorFreshness.ageHours) : "over a day"}${mirrorFreshness.latestStatus === "failed" ? " (last sync failed)" : ""}. This month's latest days may be incomplete — verify before approving any leave or deduction.`
+                    ? `The visits copy has not been refreshed in ${mirrorFreshness.ageHours != null ? formatSyncAge(mirrorFreshness.ageHours) : "over a day"}${mirrorFreshness.latestStatus === "failed" ? " (last sync failed)" : ""}. This month's latest days may be incomplete — verify before approving any leave or deduction.`
                     : "This month is still in progress. Its most recent days are still filling in, so treat late “N” days as provisional and confirm before approving any leave or deduction."}
                 </p>
               </AdminCallout>

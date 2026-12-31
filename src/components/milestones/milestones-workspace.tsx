@@ -30,6 +30,8 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 /**
  * Milestones — the workspace.
@@ -173,7 +175,7 @@ function groupPictureCheck(rows: readonly MilestoneDueEntry[]): GroupCheck {
       dates: resolved.map((row) => row.on),
     };
   } catch (cause) {
-    return no(cause instanceof Error ? cause.message : "Those rows cannot share one picture.");
+    return no(readFailureMessage(cause, "Those rows cannot share one picture."));
   }
 }
 
@@ -318,8 +320,8 @@ export function MilestonesWorkspace({
   // correction — the selected person's — and `resetFields` clears it the moment he clicks the next
   // name, which is exactly what he must do to correct five of them. So a group picture built from
   // `nameEdit` would carry at most the last name he touched and print the other four off the record:
-  // HR-009's record reads "Yasmeena Khaled Ahmed Hussein Elsafory" where the card he approved says
-  // "Yasmeen Khaled Elsafory" (owner, 2026-09-30 — "carry the edited name … into the group picture").
+  // HR-009's record reads "HR-009" where the card he approved says
+  // "Yasmeen HR-009" (owner, 2026-09-30 — "carry the edited name … into the group picture").
   //
   // Keyed by HR id, so it survives moving between people; a correction he clears goes back to the
   // record rather than printing an empty name. It lives in the page and dies with it — nothing here
@@ -493,7 +495,7 @@ export function MilestonesWorkspace({
 
   // ── And the sentence follows both ─────────────────────────────────────────────────────────
   // The citation names the person and the day, so correcting either has to reach it. HR-009's
-  // record reads "Yasmeena"; the card the owner approved says "Yasmeen". Without this the script
+  // record reads "HR-009"; the card the owner approved says "Yasmeen". Without this the script
   // name would be corrected and the sentence underneath would still say the other one.
   const citationValue = useMemo(() => {
     if (citationEdit !== null) return citationEdit;
@@ -554,10 +556,10 @@ export function MilestonesWorkspace({
     try {
       const response = await fetch(`/api/milestones/due?from=${from}&to=${to}`, { cache: "no-store" });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error ?? "The milestone list could not be read.");
+      if (!response.ok) throw new Error(replyMessage(payload, "The milestone list could not be read."));
       setEntries(payload.entries as MilestoneDueEntry[]);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The milestone list could not be read.");
+      setError(readFailureMessage(cause, "The milestone list could not be read."));
     } finally {
       setLoadingList(false);
     }
@@ -807,7 +809,7 @@ export function MilestonesWorkspace({
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error ?? "The preview could not be built.");
+        throw new Error(replyMessage(payload, "The preview could not be built."));
       }
       const html = await response.text();
       // A blob: document inherits the page policy, so the card's layout script runs only with the nonce
@@ -820,7 +822,7 @@ export function MilestonesWorkspace({
         return url;
       });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The preview could not be built.");
+      setError(readFailureMessage(cause, "The preview could not be built."));
     } finally {
       setBusy(null);
     }
@@ -838,7 +840,7 @@ export function MilestonesWorkspace({
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error ?? "The card could not be produced.");
+        throw new Error(replyMessage(payload, "The card could not be produced."));
       }
       const disposition = response.headers.get("Content-Disposition") ?? "";
       const match = /filename="([^"]+)"/.exec(disposition);
@@ -850,7 +852,7 @@ export function MilestonesWorkspace({
       link.click();
       URL.revokeObjectURL(url);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The card could not be produced.");
+      setError(readFailureMessage(cause, "The card could not be produced."));
     } finally {
       setBusy(null);
     }
@@ -918,7 +920,7 @@ export function MilestonesWorkspace({
         });
         if (!response.ok) {
           const payload = await response.json().catch(() => null);
-          throw new Error(payload?.error ?? "The batch could not be produced.");
+          throw new Error(replyMessage(payload, "The batch could not be produced."));
         }
         const disposition = response.headers.get("Content-Disposition") ?? "";
         const match = /filename="([^"]+)"/.exec(disposition);
@@ -932,7 +934,7 @@ export function MilestonesWorkspace({
         setTicked(new Set());
         await refreshList();
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The batch could not be produced.");
+        setError(readFailureMessage(cause, "The batch could not be produced."));
       } finally {
         setBusy(null);
       }
@@ -1005,7 +1007,7 @@ export function MilestonesWorkspace({
         });
         if (!response.ok) {
           const payload = await response.json().catch(() => null);
-          throw new Error(payload?.error ?? "The picture could not be produced.");
+          throw new Error(replyMessage(payload, "The picture could not be produced."));
         }
         const disposition = response.headers.get("Content-Disposition") ?? "";
         const match = /filename="([^"]+)"/.exec(disposition);
@@ -1021,7 +1023,7 @@ export function MilestonesWorkspace({
         setGroupCitationEdit(null);
         await refreshList();
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The picture could not be produced.");
+        setError(readFailureMessage(cause, "The picture could not be produced."));
       } finally {
         setBusy(null);
       }
@@ -1042,7 +1044,7 @@ export function MilestonesWorkspace({
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error ?? "The preview could not be built.");
+        throw new Error(replyMessage(payload, "The preview could not be built."));
       }
       const html = await response.text();
       // As above: the group picture's layout script needs the page nonce.
@@ -1053,7 +1055,7 @@ export function MilestonesWorkspace({
         return url;
       });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The preview could not be built.");
+      setError(readFailureMessage(cause, "The preview could not be built."));
     } finally {
       setBusy(null);
     }
@@ -1151,11 +1153,11 @@ export function MilestonesWorkspace({
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(payload?.message ?? payload?.error ?? "The photo could not be saved.");
+        throw new Error(replyMessage(payload, "The photo could not be saved."));
       }
       setSavedPhotoFor(selectedHrId);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The photo could not be saved.");
+      setError(saveFailureMessage(cause, "The photo could not be saved."));
     } finally {
       setSavingPhoto(false);
     }
@@ -1339,8 +1341,8 @@ export function MilestonesWorkspace({
             {/* Desktop: a fixed table. Mobile: cards. */}
             <table className="hidden w-full table-fixed border-collapse sm:table">
               <colgroup>
-                <col style={{ width: "7%" }} />
-                <col style={{ width: "43%" }} />
+                <col style={{ width: "8%" }} />
+                <col style={{ width: "42%" }} />
                 <col style={{ width: "22%" }} />
                 <col style={{ width: "28%" }} />
               </colgroup>

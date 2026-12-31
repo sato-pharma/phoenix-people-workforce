@@ -14,6 +14,7 @@ import {
   UNDATED_COMMITMENT_WINDOW_DAYS,
   type CommitmentVisitRow,
 } from "../src/lib/phoenix-crm/commitments.ts";
+import { ownVisitsOf } from "../src/lib/phoenix-crm/visit-outcome.ts";
 
 /**
  * The rep's own open commitments — the four next steps that had no home at all.
@@ -309,6 +310,54 @@ export function runPhoenixCrmCommitmentsTests(): void {
         `${managerFacing} reads a manager's team and must never read a rep's own commitments`,
       );
     }
+  }
+
+  // ── 8. HIS OWN visits, never the seat's ───────────────────────────────────────────────────────
+  {
+    // A seat can hold two people (a handover) and changes hands, and a manager's own single visit sits on
+    // it with no rep at all. Read seat-wide, a new rep was shown the last rep's promise as his own, and
+    // somebody else's later visit to the same customer closed his.
+    const onSeat = [
+      // His own promise to c1, two days ago.
+      { ...visit({ customerId: "c1", visitDate: "2026-10-03", nextStep: "send_data" }), repHrId: "T-101" },
+      // The other person on the seat sees c1 later and has nothing to follow.
+      { ...visit({ customerId: "c1", visitDate: "2026-10-04", nextStep: "none" }), repHrId: "T-201" },
+      // A manager's own single visit to c1, later still: no rep on it.
+      { ...visit({ customerId: "c1", visitDate: "2026-10-05" }), repHrId: null },
+      // The other person's own promise to c2.
+      { ...visit({ customerId: "c2", visitDate: "2026-10-04", nextStep: "invite_event" }), repHrId: "T-201" },
+    ];
+    const seatWide = flat(onSeat).map((entry) => `${entry.customerId}:${entry.nextStep}`);
+    assert.deepEqual(seatWide, ["c2:invite_event"], "read seat-wide (the defect), he loses his own promise and is handed another person's");
+
+    const mine = ownVisitsOf(onSeat, "t-101");
+    assert.deepEqual(
+      flat(mine).map((entry) => `${entry.customerId}:${entry.nextStep}`),
+      ["c1:send_data"],
+      "🔴 only his own visit makes a promise his, and only his own later visit answers it — however his id is cased",
+    );
+    assert.deepEqual(
+      flat(ownVisitsOf(onSeat, "T-201")).map((entry) => `${entry.customerId}:${entry.nextStep}`),
+      ["c2:invite_event"],
+      "and the other person reads only theirs: their own later `none` closed nothing of his",
+    );
+    assert.deepEqual(ownVisitsOf(onSeat, "T-999"), [], "somebody with no visit on the seat reads nothing");
+    assert.deepEqual(ownVisitsOf(onSeat, "   "), [], "and an unreadable reader owns nothing, never every row with no rep");
+
+    const server = source("src/lib/phoenix-crm/server/commitments.ts");
+    assert.match(server, /const ownRows = ownVisitsOf\(/, "the read narrows the seat's visits to the reader's own");
+    assert.match(server, /rep_hr_id, customer:phoenix_crm_customers/, "and reads who the rep on each visit was");
+    assert.equal(server.split("ownRows.map(").length - 1, 2, "both lists on the screen are built from his own rows");
+    assert.ok(!/visits: rows\.map\(/.test(server), "the comment follow-ups are his own visits' too");
+
+    // The same narrowing where Add visit reads back "what you said last time" — the rep's own form only.
+    const visits = source("src/lib/phoenix-crm/server/visits.ts");
+    assert.match(
+      visits,
+      /nextSteps: pickLastNextStep\(ownRepHrId === null \? nextStepRows : ownVisitsOf\(nextStepRows, ownRepHrId\)\),/,
+      "Add visit's last next step is his own on his own form",
+    );
+    assert.match(visits, /loadLastVisits\(seat\.seatId, isTest, today, lineProductsRead, enteredAs === "rep" \? viewer\.hrId : null\)/, "and a manager's form reads the seat's, as before");
   }
 
   console.log("phoenix-crm rep commitments: OK");

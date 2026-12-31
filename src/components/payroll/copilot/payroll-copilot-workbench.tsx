@@ -20,13 +20,16 @@ type IconType = typeof Users;
 import { ExpensesTab } from "./tabs/expenses-tab";
 import { HolidayBridgingTab } from "./tabs/holiday-bridging-tab";
 import { UnpaidVacationTab } from "./tabs/unpaid-vacation-tab";
+import { humanizeCode } from "@/lib/format/code-label";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 import {
   phxFieldClassName,
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { plural } from "@/lib/format/plural";
 
 /**
  * KPI-card accent recipe: gradient bg, glow, icon badge, hover lift.
@@ -208,7 +211,7 @@ function describeAction(action: ProposedAction): string {
     case "loan":
       return `Loan for ${action.hrId}: ${egp(action.monthlyAmount ?? 0)}/month × ${action.installments ?? 0}`;
     case "prorate":
-      return `Prorate ${action.hrId} to ${action.workedDays ?? 0} worked day(s)`;
+      return `Prorate ${action.hrId} to ${action.workedDays ?? 0} worked ${plural(action.workedDays ?? 0, "day")}`;
     case "override":
       return `Set ${action.field} = ${egp(action.value ?? 0)} for ${action.hrId}`;
     case "include":
@@ -284,7 +287,7 @@ export function PayrollCopilotWorkbench() {
     try {
       return await fn();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setError(saveFailureMessage(err, "Something went wrong."));
       return undefined;
     } finally {
       setBusy(false);
@@ -436,7 +439,7 @@ export function PayrollCopilotWorkbench() {
     <div className="min-h-screen bg-slate-50 p-6">
       <div className="w-full space-y-6">
         <PremiumHero
-          kicker="AI-Assisted Payroll"
+          kicker="Payroll Assembly"
           title="Payroll Copilot"
           subtitle="Assembles the monthly payroll from your modules, asks about anyone who isn't clean, and builds an editable draft you can lock. Restricted to CEO & Super Admin."
         />
@@ -621,7 +624,7 @@ function RunWorkspace(props: {
         {highRecommendationCount > 0 ? (
           <div className="flex flex-wrap items-center justify-between gap-3 border border-emerald-300 bg-emerald-50 px-4 py-3">
             <p className="text-sm text-emerald-900">
-              <span className="font-semibold">{highRecommendationCount}</span> flagged employee(s) have a
+              <span className="font-semibold">{highRecommendationCount}</span> flagged {plural(highRecommendationCount, "employee has", "employees have")} a
               safe, ready-to-apply recommendation (partial-month settlements, org-only changes, pending-governance
               items). Review below, or accept them all at once.
             </p>
@@ -639,7 +642,7 @@ function RunWorkspace(props: {
 
         {questionGroups.length > 0 ? (
           <div className="border border-slate-200 bg-white">
-            <SectionHeaderBar>Same question, {questionGroups.length} group(s) — bulk resolve</SectionHeaderBar>
+            <SectionHeaderBar>Same question, {questionGroups.length} {plural(questionGroups.length, "group")} — bulk resolve</SectionHeaderBar>
             <div className="divide-y divide-slate-100">
               {questionGroups.map((group) => (
                 <GroupedQuestionRow
@@ -750,7 +753,7 @@ function RunWorkspace(props: {
               {draft.recurringApplied.map((item, index) => (
                 <li key={`${item.hrId}-${index}`} className="flex justify-between px-4 py-2">
                   <span className="text-slate-700">
-                    {item.hrId} · {item.kind}
+                    {draft.employees.find((employee) => employee.hrId === item.hrId)?.fullName ?? item.hrId} · {humanizeCode(item.kind)}
                   </span>
                   <span className="font-medium text-slate-900">{egp(item.amount)}</span>
                 </li>
@@ -768,7 +771,7 @@ function RunWorkspace(props: {
           ) : (
             <>
               {draft.openBlockCount > 0
-                ? `${draft.openBlockCount} blocking question(s) must be answered. `
+                ? `${draft.openBlockCount} blocking ${plural(draft.openBlockCount, "question")} must be answered. `
                 : null}
               {draft.otherTabsBlocking.length > 0
                 ? `Still has open items: ${draft.otherTabsBlocking
@@ -823,7 +826,7 @@ function Stat({
       <div aria-hidden="true" className={`pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full blur-2xl ${style.glow}`} />
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="overflow-hidden whitespace-nowrap text-phx-2xs font-bold uppercase tracking-[0.16em] text-slate-500">
+          <p className="min-w-0 break-words text-phx-2xs font-bold uppercase tracking-[0.16em] text-slate-500">
             {label}
           </p>
           <p className={`mt-2 text-2xl font-black tracking-[-0.02em] ${style.text}`}>{value}</p>
@@ -1020,7 +1023,7 @@ function PayrollSheetTable({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search name or HR ID…"
+            placeholder="Search name or HR ID"
             className={cn(phxFieldClassName, "w-48")}
           />
           <div className="flex overflow-hidden border border-slate-600 text-xs font-semibold">

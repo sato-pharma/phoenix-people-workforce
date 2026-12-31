@@ -83,6 +83,7 @@ export function sampleDashboard(empty = false): WeeklyDashboard {
     availableLines: ["Anti infective"], availableRegions: [], availableProducts: [], availableMonths: [], availableWeekNumbers: [],
     availableUploads: [],
     distributors: dists.map((d) => ({ code: d.code, name: d.name })),
+    distributorFiles: dists.map((d) => ({ code: d.code, name: d.name })),
     appliedFilters: {
       weekStart: null, weekStarts: [], allWeeks: true,
       distributorCode: null, regionCode: null, productCode: null, lineCode: null,

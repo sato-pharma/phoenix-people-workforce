@@ -42,9 +42,9 @@ export async function runMarketingRequestHistoryTests() {
 
   const commented = marketingHistoryHeadline(
     { from_status: null, kind: "step_commented", step_name: "SFE Validation", to_status: null },
-    "Ahmed Fathy",
+    "Abdelnaser Farag",
   );
-  assert.match(commented, /Ahmed Fathy/, "the commenter must be named");
+  assert.match(commented, /Abdelnaser Farag/, "the commenter must be named");
   assert.match(commented, /commented/, "the entry must say what happened, in words");
   assert.match(commented, /SFE Validation/, "the rung the comment sits on must be named");
   assert.ok(
@@ -70,9 +70,9 @@ export async function runMarketingRequestHistoryTests() {
   // A decision names the person and what they decided.
   const decided = marketingHistoryHeadline(
     { from_status: "current", kind: "step_decided", step_name: "CEO Approval", to_status: "approved" },
-    "Omar Gawish",
+    "Omayma Gaweesh",
   );
-  assert.match(decided, /Omar Gawish/, "the decider must be named");
+  assert.match(decided, /Omayma Gaweesh/, "the decider must be named");
   assert.match(decided, /approved/, "the decision must be stated");
 
   // A rung a REFUSAL closed out reaches this same branch. The reject marks every waiting rung
@@ -123,7 +123,7 @@ export async function runMarketingRequestHistoryTests() {
 
   const created = marketingHistoryHeadline(
     { from_status: null, kind: "request_created", step_name: null, to_status: "draft" },
-    "Ahmed Fathy",
+    "Abdelnaser Farag",
   );
   assert.match(created, /raised the request/, "creation must read as a person raising the request");
 

@@ -257,7 +257,7 @@ export function RetentionRiskBand({ view }: { view: RetentionRiskView }) {
       )}
 
       <p className="border-t border-slate-200 px-5 py-3 break-words text-phx-xs text-slate-500">
-        Medical Reps only, on both rules (owner, 2026-09-07). A manager has no contact list of their
+        Medical Reps only, on both rules. A manager has no contact list of their
         own — a rep logs the visit and tags them — so their CRM silence measures the rep&rsquo;s data
         entry, and their approved leave is a holiday rather than a retention signal. CRM activity is
         read up to {formatRetentionRiskDate(view.measurableThrough)}, never today, because reps
@@ -295,14 +295,14 @@ function RetentionRiskColumn({ view }: { view: RetentionRiskView }) {
         <p className="break-words text-[28px] font-black leading-none tracking-tight text-slate-900">
           {view.signals.length}
         </p>
-        <p className="mt-2 break-words text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-400">
+        <p className="mt-2 break-words text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">
           {view.signals.length === 1 ? "Medical Rep still away" : "Medical Reps still away"}
         </p>
       </div>
 
       {view.crmUnavailable ? (
         <p className="border-b border-amber-200 bg-amber-50 px-4 py-3 break-words text-phx-xs text-amber-900">
-          The CRM mirror could not be read, so only recorded leave was measured on this run.
+          The field visits could not be read this time, so only recorded leave was counted.
         </p>
       ) : null}
 

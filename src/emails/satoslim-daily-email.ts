@@ -84,16 +84,21 @@ function spaceRow(px: number, colspan = 1): string {
   return `<tr><td colspan="${colspan}" style="padding:${px}px 0 0;font-size:1px;line-height:1px">&nbsp;</td></tr>`;
 }
 
-/** One headline figure: a lime rule, the label in small capitals, the figure in Georgia, the note under it. */
+/**
+ * One headline figure: a lime rule, the label in small capitals, the figure in Georgia, the note under it.
+ * Each line is a cell of its own and never a `<p>`: where the <style> block is dropped (the Gmail app on a
+ * Sato mailbox) a paragraph takes back its own 16px margins, and the sanitizer lets no `margin` through.
+ * The hairline belongs to the grid's cell, not to this table, so two boxes side by side end level when one
+ * note wraps on a phone.
+ */
 function figureTile(figure: DailyReportFigure): string {
   return (
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;border:1px solid ${C.hair}">`
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">`
     + ruleRow(C.lime, 3)
-    + `<tr><td bgcolor="#ffffff" style="padding:16px 18px 18px;background-color:#ffffff;text-align:left">`
-    + `<p style="padding:0;${ink(C.soft)};font-family:${SANS};font-size:10px;font-weight:700;letter-spacing:2px;line-height:1.4">${escapeHtml(figure.label.toUpperCase())}</p>`
-    + `<p style="padding:8px 0 0;${ink(C.ink)};font-family:${SERIF};font-size:34px;font-weight:400;line-height:1.1">${escapeHtml(figure.value)}</p>`
-    + `<p style="padding:8px 0 0;${ink(C.soft)};font-family:${SANS};font-size:12px;line-height:1.5">${escapeHtml(figure.note)}</p>`
-    + `</td></tr></table>`
+    + `<tr><td bgcolor="#ffffff" style="padding:16px 18px 0;background-color:#ffffff;text-align:left;${ink(C.soft)};font-family:${SANS};font-size:10px;font-weight:700;letter-spacing:2px;line-height:1.4">${escapeHtml(figure.label.toUpperCase())}</td></tr>`
+    + `<tr><td bgcolor="#ffffff" style="padding:8px 18px 0;background-color:#ffffff;text-align:left;${ink(C.ink)};font-family:${SERIF};font-size:34px;font-weight:400;line-height:1.1">${escapeHtml(figure.value)}</td></tr>`
+    + `<tr><td bgcolor="#ffffff" style="padding:8px 18px 18px;background-color:#ffffff;text-align:left;${ink(C.soft)};font-family:${SANS};font-size:12px;line-height:1.5">${escapeHtml(figure.note)}</td></tr>`
+    + `</table>`
   );
 }
 
@@ -101,11 +106,13 @@ function figureTile(figure: DailyReportFigure): string {
 function figureGrid(figures: DailyReportFigure[]): string {
   const pairs: DailyReportFigure[][] = [];
   for (let i = 0; i < figures.length; i += 2) pairs.push(figures.slice(i, i + 2));
+  const box = (figure: DailyReportFigure) =>
+    `<td valign="top" bgcolor="#ffffff" style="width:49%;padding:0;background-color:#ffffff;border:1px solid ${C.hair}">${figureTile(figure)}</td>`;
   const rows = pairs
     .map((pair, index) => {
-      const cells = `<td style="width:49%;padding:0">${figureTile(pair[0])}</td>`
+      const cells = box(pair[0])
         + `<td style="width:2%;padding:0;font-size:1px;line-height:1px">&nbsp;</td>`
-        + `<td style="width:49%;padding:0">${pair[1] ? figureTile(pair[1]) : "&nbsp;"}</td>`;
+        + (pair[1] ? box(pair[1]) : `<td style="width:49%;padding:0">&nbsp;</td>`);
       return (index === 0 ? "" : spaceRow(10, 3)) + `<tr>${cells}</tr>`;
     })
     .join("");
@@ -122,9 +129,9 @@ export function satoslimZebraTable(table: DailyReportTable): string {
     const column = table.columns[index];
     const align = column?.align ?? "left";
     if (opts.head) {
-      return `<td style="width:${column.width};padding:11px 10px;${ink("#ffffff")};font-family:${SANS};font-size:10px;font-weight:700;letter-spacing:1.6px;line-height:1.4;text-align:${align}">${escapeHtml(value.toUpperCase())}</td>`;
+      return `<td style="width:${column.width};padding:11px 8px;${ink("#ffffff")};font-family:${SANS};font-size:10px;font-weight:700;letter-spacing:1.6px;line-height:1.4;text-align:${align}">${escapeHtml(value.toUpperCase())}</td>`;
     }
-    return `<td dir="auto" style="width:${column?.width ?? "auto"};padding:12px 10px;${ink(C.ink)};font-family:${SANS};font-size:14px;font-weight:${opts.bold ? 700 : index === 0 ? 700 : 400};line-height:1.45;text-align:${align}">${escapeHtml(value)}</td>`;
+    return `<td dir="auto" style="width:${column?.width ?? "auto"};padding:12px 8px;${ink(C.ink)};font-family:${SANS};font-size:14px;font-weight:${opts.bold ? 700 : index === 0 ? 700 : 400};line-height:1.45;text-align:${align}">${escapeHtml(value)}</td>`;
   };
   const head = `<tr bgcolor="${C.forest}" style="background-color:${C.forest}">${table.columns.map((c, i) => cell(c.label, i, { head: true })).join("")}</tr>`;
   const body = table.rows
@@ -140,9 +147,7 @@ export function satoslimZebraTable(table: DailyReportTable): string {
     : ruleRow(C.forest, 2, span);
   return (
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">`
-    + `<tr><td colspan="${span}" style="padding:0 0 10px;text-align:left">`
-    + `<p style="padding:0;${ink(C.forest)};font-family:${SANS};font-size:11px;font-weight:700;letter-spacing:2.4px;line-height:1.4">${escapeHtml(table.title.toUpperCase())}</p>`
-    + `</td></tr>`
+    + `<tr><td colspan="${span}" style="padding:0 0 10px;text-align:left;${ink(C.forest)};font-family:${SANS};font-size:11px;font-weight:700;letter-spacing:2.4px;line-height:1.4">${escapeHtml(table.title.toUpperCase())}</td></tr>`
     + head
     + body
     + total
@@ -165,7 +170,29 @@ export function renderSatoslimReportBlocks(input: { figures: DailyReportFigure[]
   );
 }
 
+/** The words this dress prints around the template's own: the date band, the sign-off and the foot. */
+export type SatoslimEmailBand = { eyebrow: string; note: string; signOff: string; signature?: string; foot: string; rtl?: boolean };
+
+const SATOSLIM_REPORT_BAND: SatoslimEmailBand = {
+  eyebrow: "THE ORDERS OF",
+  note: "Through the agency's Easy Orders store, with the returns from its daily sheet.",
+  signOff: "Best regards,",
+  foot: `Confidential: for the people this report is addressed to. This message was automatically generated from ${systemIdentity.brandName} HR System.`,
+};
+
+/** The 11:00 returns reminder is Arabic, right to left (owner, 22 Dec 2026: "make it arabic"). It reports no orders. */
+export const SATOSLIM_RETURNS_REMINDER_BAND: SatoslimEmailBand = {
+  eyebrow: "المرتجعات المطلوب رفعها",
+  note: "المرتجعات لا تظهر على فينيكس إلا من الملف الذي يتم رفعه.",
+  signOff: "مع خالص التحية،",
+  signature: "فريق الموارد البشرية",
+  foot: "هذا التذكير سري ومخصص للمرسل إليهم فقط، وقد أُرسل تلقائيًا من نظام فينيكس.",
+  rtl: true,
+};
+
 export type SatoslimDailyEmailInput = {
+  /** The date band's words; the report's own when not given. */
+  band?: SatoslimEmailBand;
   /** "Wednesday, 9 December 2026" — the headline of the date band. */
   periodLabel: string;
   /** The line under the wordmark; "Daily online orders report" when not given (the weekly and monthly emails name theirs). */
@@ -182,16 +209,29 @@ export type SatoslimDailyEmailInput = {
 
 /** The whole document. */
 export function renderSatoslimDailyEmailHtml(input: SatoslimDailyEmailInput): string {
-  const signature = input.signatureName?.trim() || systemIdentity.hrSignatureName;
-  const autoNote = `This message was automatically generated from ${systemIdentity.brandName} HR System.`;
-  const pad = "padding-left:40px;padding-right:40px";
-  const text = `${ink(C.ink)};font-family:${SANS};font-size:15px;line-height:1.7`;
+  const band = input.band ?? SATOSLIM_REPORT_BAND;
+  const signature = input.signatureName?.trim() || band.signature || systemIdentity.hrSignatureName;
+  // Right to left mirrors the whole sheet: the tables turn by `dir`, the text and the one-sided paddings here.
+  // Arabic letters are joined, so an Arabic label carries no letter-spacing.
+  const rtl = band.rtl === true;
+  const dir = rtl ? ' dir="rtl"' : "";
+  const start = rtl ? "right" : "left";
+  const end = rtl ? "left" : "right";
+  const spaced = (px: number) => (rtl ? "0" : `${px}px`);
+  // Arial draws Arabic small and thin, so the Arabic email takes a clearer face, two sizes up.
+  const sans = rtl ? "'Segoe UI', Tahoma, Arial, sans-serif" : SANS;
+  const size = (px: number) => `${rtl ? px + 2 : px}px`;
+  // 🔴 Every space and size inline is the PHONE's; the computer's come back in the min-width rules below.
+  // The Gmail app on a mailbox that is not Google's drops the whole <style> block (2026-12-26), so what is
+  // inline is all it reads.
+  const pad = "padding-left:20px;padding-right:20px";
+  const text = `text-align:${start};${ink(C.ink)};font-family:${sans};font-size:${size(15)};line-height:1.7`;
 
   const button = input.action
-    ? `<tr><td class="ss-pad" style="padding-top:4px;${pad}">
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">
+    ? `<tr><td class="ss-pad" align="${start}" style="padding-top:4px;${pad}">
+          <table role="presentation"${dir} cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">
             <tr><td bgcolor="${C.forest}" style="background-color:${C.forest};border:1px solid ${C.forest}">
-              <a href="${escapeHtml(input.action.href)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:16px 32px;${ink("#ffffff")};font-family:${SANS};font-size:12px;font-weight:700;letter-spacing:2px;line-height:1.2;text-decoration:none">${escapeHtml(input.action.label.toUpperCase())}</a>
+              <a href="${escapeHtml(input.action.href)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:16px 32px;${ink("#ffffff")};font-family:${sans};font-size:${rtl ? 15 : 12}px;font-weight:700;letter-spacing:${spaced(2)};line-height:1.2;text-decoration:none">${escapeHtml(input.action.label.toUpperCase())}</a>
             </td></tr>
           </table>
         </td></tr>`
@@ -209,7 +249,7 @@ export function renderSatoslimDailyEmailHtml(input: SatoslimDailyEmailInput): st
             </tr>`;
 
   return `<!doctype html>
-<html lang="en">
+<html lang="${rtl ? "ar" : "en"}"${dir}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -222,15 +262,18 @@ export function renderSatoslimDailyEmailHtml(input: SatoslimDailyEmailInput): st
       .ss-body p { margin:0 0 16px; }
       .ss-body table p { margin:0; }
       .ss-body a { color:${C.forest}; }
+      @media screen and (min-width: 641px) {
+        .ss-outer { padding:32px 12px !important; }
+        .ss-pad { padding-left:40px !important; padding-right:40px !important; }
+        .ss-word { font-size:48px !important; }
+        .ss-date { font-size:32px !important; }
+        .ss-box { width:190px !important; max-width:190px !important; }
+        .ss-mast-text { padding-${start}:40px !important; }
+        .ss-mast-box { padding-${end}:28px !important; }
+        .ss-eyebrow { font-size:10px !important; letter-spacing:2.6px !important; }
+      }
       @media screen and (max-width: 640px) {
-        .ss-outer { padding:0 !important; }
         .ss-shell { width:100% !important; border-left:0 !important; border-right:0 !important; }
-        .ss-pad { padding-left:20px !important; padding-right:20px !important; }
-        .ss-word { font-size:38px !important; }
-        .ss-date { font-size:25px !important; }
-        .ss-box { width:128px !important; }
-        .ss-mast-text { padding-left:20px !important; }
-        .ss-eyebrow { font-size:9px !important; letter-spacing:1.2px !important; }
       }
     </style>
   </head>
@@ -238,21 +281,21 @@ export function renderSatoslimDailyEmailHtml(input: SatoslimDailyEmailInput): st
     <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${escapeHtml(input.previewText)}</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.paper}" style="width:100%;background-color:${C.paper};border-collapse:collapse">
       <tr>
-        <td class="ss-outer" align="center" style="padding:32px 12px">
+        <td class="ss-outer" align="center" style="padding:0;mso-padding-alt:32px 12px">
           <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
-          <table class="ss-shell" role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid ${C.frame};border-collapse:collapse">
+          <table class="ss-shell" role="presentation"${dir} width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid ${C.frame};border-collapse:collapse">
             <tr><td bgcolor="${C.forest}" style="background-color:${C.forest};font-size:1px;line-height:6px;height:6px">&nbsp;</td></tr>
             <tr>
               <td style="padding:0">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">
                   <tr>
-                    <td class="ss-mast-text" valign="middle" style="padding:30px 0 26px 40px;vertical-align:middle;text-align:left">
-                      <p class="ss-eyebrow" style="margin:0;${ink(C.forest)};font-family:${SANS};font-size:10px;font-weight:700;letter-spacing:2.6px;line-height:1.4">SATO PHARMA &nbsp;&middot;&nbsp; ONLINE STORE</p>
-                      <p class="ss-word" style="margin:8px 0 0;${ink(C.ink)};font-family:${SANS};font-size:48px;font-weight:700;letter-spacing:-1px;line-height:1">Satoslim</p>
-                      <p style="margin:10px 0 0;${ink(C.soft)};font-family:${SANS};font-size:13px;line-height:1.5">${escapeHtml(input.reportName?.trim() || "Daily online orders report")}</p>
+                    <td class="ss-mast-text" valign="middle" style="padding:${rtl ? "30px 20px 26px 0" : "30px 0 26px 20px"};mso-padding-alt:${rtl ? "30px 40px 26px 0" : "30px 0 26px 40px"};vertical-align:middle;text-align:${start}">
+                      <p class="ss-eyebrow" style="margin:0;${ink(C.forest)};font-family:${SANS};font-size:9px;font-weight:700;letter-spacing:1.2px;line-height:1.4">SATO PHARMA &nbsp;&middot;&nbsp; ONLINE STORE</p>
+                      <p class="ss-word" style="margin:8px 0 0;${ink(C.ink)};font-family:${SANS};font-size:38px;font-weight:700;letter-spacing:-1px;line-height:1">Satoslim</p>
+                      <p style="margin:10px 0 0;${ink(C.soft)};font-family:${sans};font-size:${size(13)};line-height:1.5">${escapeHtml(input.reportName?.trim() || "Daily online orders report")}</p>
                     </td>
-                    <td valign="middle" align="right" style="padding:18px 28px 14px 8px;vertical-align:middle;text-align:right">
-                      <img class="ss-box" src="${escapeHtml(satoslimEmailBoxUrl())}" width="190" alt="Satoslim box" style="display:inline-block;width:190px;max-width:190px;height:auto;border:0;outline:none;text-decoration:none;${ink(C.soft)};font-family:${SANS};font-size:12px" />
+                    <td class="ss-mast-box" valign="middle" align="${end}" style="padding:${rtl ? "18px 8px 14px 16px" : "18px 16px 14px 8px"};mso-padding-alt:${rtl ? "18px 8px 14px 28px" : "18px 28px 14px 8px"};vertical-align:middle;text-align:${end}">
+                      <img class="ss-box" src="${escapeHtml(satoslimEmailBoxUrl())}" width="190" alt="Satoslim box" style="display:inline-block;width:128px;max-width:128px;height:auto;border:0;outline:none;text-decoration:none;${ink(C.soft)};font-family:${sans};font-size:${size(12)}" />
                     </td>
                   </tr>
                 </table>
@@ -260,10 +303,10 @@ export function renderSatoslimDailyEmailHtml(input: SatoslimDailyEmailInput): st
             </tr>
             ${seam(4)}
             <tr>
-              <td class="ss-pad" bgcolor="${C.forest}" style="padding-top:26px;padding-bottom:28px;${pad};background-color:${C.forest}">
-                <p style="margin:0;${ink(C.lime)};font-family:${SANS};font-size:10px;font-weight:700;letter-spacing:2.6px;line-height:1.4">THE ORDERS OF</p>
-                <h1 class="ss-date" style="margin:10px 0 0;${ink("#ffffff")};font-family:${SERIF};font-size:32px;font-weight:400;letter-spacing:0;line-height:1.15">${escapeHtml(input.periodLabel)}</h1>
-                <p style="margin:10px 0 0;${ink(C.onForest)};font-family:${SANS};font-size:12px;line-height:1.6">Through the agency's Easy Orders store, with the returns from its daily sheet.</p>
+              <td class="ss-pad" bgcolor="${C.forest}" style="padding-top:26px;padding-bottom:28px;${pad};background-color:${C.forest};text-align:${start}">
+                <p style="margin:0;${ink(C.lime)};font-family:${sans};font-size:${rtl ? 13 : 10}px;font-weight:700;letter-spacing:${spaced(2.6)};line-height:1.4">${escapeHtml(band.eyebrow)}</p>
+                <h1 class="ss-date" style="margin:10px 0 0;${ink("#ffffff")};font-family:${rtl ? sans : SERIF};font-size:25px;font-weight:400;letter-spacing:0;line-height:1.15">${escapeHtml(input.periodLabel)}</h1>
+                <p style="margin:10px 0 0;${ink(C.onForest)};font-family:${sans};font-size:${size(12)};line-height:1.6">${escapeHtml(band.note)}</p>
               </td>
             </tr>
             <tr>
@@ -274,24 +317,24 @@ export function renderSatoslimDailyEmailHtml(input: SatoslimDailyEmailInput): st
             </tr>
             ${button}
             ${input.closingText
-              ? `<tr><td class="ss-pad" style="padding-top:24px;${pad}"><p style="margin:0;${ink(C.soft)};font-family:${SANS};font-size:14px;line-height:1.7">${escapeHtml(input.closingText)}</p></td></tr>`
+              ? `<tr><td class="ss-pad" style="padding-top:24px;${pad};text-align:${start}"><p style="margin:0;${ink(C.soft)};font-family:${sans};font-size:${size(14)};line-height:1.7">${escapeHtml(input.closingText)}</p></td></tr>`
               : ""}
             <tr>
               <td class="ss-pad" style="padding-top:32px;padding-bottom:36px;${pad}">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">
                   <tr><td bgcolor="${C.hair}" style="background-color:${C.hair};font-size:1px;line-height:1px;height:1px">&nbsp;</td></tr>
-                  <tr><td style="padding-top:20px">
-                    <p style="margin:0;${ink(C.ink)};font-family:${SANS};font-size:14px;line-height:1.6">Best regards,</p>
-                    <p style="margin:2px 0 0;${ink(C.ink)};font-family:${SANS};font-size:14px;font-weight:700;line-height:1.6">${escapeHtml(signature)}</p>
+                  <tr><td style="padding-top:20px;text-align:${start}">
+                    <p style="margin:0;${ink(C.ink)};font-family:${sans};font-size:${size(14)};line-height:1.6">${escapeHtml(band.signOff)}</p>
+                    <p style="margin:2px 0 0;${ink(C.ink)};font-family:${sans};font-size:${size(14)};font-weight:700;line-height:1.6">${escapeHtml(signature)}</p>
                   </td></tr>
                 </table>
               </td>
             </tr>
             ${seam(4)}
             <tr>
-              <td class="ss-pad" bgcolor="${C.forestDeep}" style="padding-top:22px;padding-bottom:24px;${pad};background-color:${C.forestDeep}">
+              <td class="ss-pad" bgcolor="${C.forestDeep}" style="padding-top:22px;padding-bottom:24px;${pad};background-color:${C.forestDeep};text-align:${start}">
                 <p style="margin:0;${ink("#ffffff")};font-family:${SANS};font-size:10px;font-weight:700;letter-spacing:2.4px;line-height:1.6">SATOSLIM &nbsp;&middot;&nbsp; SATO PHARMA &nbsp;&middot;&nbsp; ${escapeHtml(systemIdentity.appName.toUpperCase())}</p>
-                <p style="margin:6px 0 0;${ink(C.onForest)};font-family:${SANS};font-size:12px;line-height:1.6">Confidential: for the people this report is addressed to. ${escapeHtml(autoNote)}</p>
+                <p style="margin:6px 0 0;${ink(C.onForest)};font-family:${sans};font-size:${size(12)};line-height:1.6">${escapeHtml(band.foot)}</p>
               </td>
             </tr>
           </table>

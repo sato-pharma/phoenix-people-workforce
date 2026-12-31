@@ -68,7 +68,7 @@ export function runMarketingShareLinksPanelTests() {
   assert.ok(!panel.includes("min-w-["), "no min-width floor to scroll over");
   assert.ok(!/\brounded(-|\b)/.test(panel), "the square-edge golden rule: no rounded corners");
   assert.ok(!/\btruncate\b/.test(panel) && !/text-ellipsis/.test(panel), "never truncate with an ellipsis — wrap");
-  assert.ok(panel.includes("break-all") && panel.includes("break-words"), "fitting is done by wrapping");
+  assert.ok(panel.includes("[overflow-wrap:anywhere]") && panel.includes("break-words"), "fitting is done by wrapping");
   assert.ok(panel.includes('timeZone: "Africa/Cairo"'), "every time is Cairo local");
   assert.ok(
     panel.includes("phxFieldClassName") && panel.includes("CheckTile"),

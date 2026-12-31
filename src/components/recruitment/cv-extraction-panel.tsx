@@ -22,6 +22,7 @@ import { recruitmentToolbarClassName } from "@/components/recruitment/recruitmen
 import type { ExtractedCandidateFields } from "@/lib/recruitment/cv-extraction";
 import { defaultCvPositionKey, getCvPositionSchema, listCvPositionSchemas } from "@/lib/recruitment/cv-field-schemas";
 import { phxButtonGhostClassName, phxLabelTextClassName, phxSelectClassName } from "@/components/ui/form-tokens";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 async function postJson(url: string, body: unknown): Promise<Record<string, unknown>> {
   const res = await fetch(url, {
@@ -80,7 +81,7 @@ export function CvExtractionPanel({ onCreated }: { onCreated: (candidateId: stri
     } catch (caught) {
       // A partially-created stub candidate (e.g. upload succeeded but extraction failed) is
       // left as-is — the recruiter can still find it in the pool and finish it manually.
-      setError(caught instanceof Error ? caught.message : "CV extraction failed.");
+      setError(saveFailureMessage(caught, "CV extraction failed."));
       setStage("idle");
     } finally {
       setBusy(false);
@@ -120,7 +121,7 @@ export function CvExtractionPanel({ onCreated }: { onCreated: (candidateId: stri
       onCreated(candidateId);
       cancel();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to save the candidate.");
+      setError(saveFailureMessage(caught, "Failed to save the candidate."));
     } finally {
       setBusy(false);
     }

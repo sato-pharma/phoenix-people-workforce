@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { assertCompanyVacationReportReadAccess, resolveEmployeeIdentityId } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { todayInCairo } from "@/lib/date-only";
 import { generateCompanyVacationReportWorkbook } from "@/lib/vacation/company-vacation-report-export";
 import {
   describeCompanyVacationReportFilters,
@@ -69,7 +70,7 @@ export async function GET(request: Request) {
     // a date the picker could never have produced.
     const { endDate, startDate } = resolveCompanyVacationReportRange(
       { endDate: url.searchParams.get("endDate"), startDate: url.searchParams.get("startDate") },
-      new Date().toISOString().slice(0, 10),
+      todayInCairo(),
     );
 
     // The link carries the reader's on-screen filters — their slice, never their permissions

@@ -75,7 +75,7 @@ import { stripComments } from "./support/comment-strip.ts";
  * employee portal, when the owner asked for it to be polished end to end. Every one
  * was on a live screen and every one was fixed rather than deleted. The boards were
  * the worst of them: they truncated the one thing on a row that identifies it, a
- * person's name, so "Hana Abdelaziz Samir Abdelaziz Ghoniem" and a colleague sharing
+ * person's name, so "B-110 Ghoniem" and a colleague sharing
  * her first two names were the same row to a reader. `truncate` -> `break-words`,
  * with `break-all` reserved for filenames, which have no spaces to break at.
  *
@@ -243,8 +243,15 @@ import { stripComments } from "./support/comment-strip.ts";
  *
  * 141 -> 140 on 2026-10-20: the approval exceptions desk in Direct Orders stopped cutting a
  * name (#6177), lowered here so the ground cannot be given back.
+ *
+ * 140 -> 5 on 2026-12-23: the premium polish pass. 50 cuts became wraps, and the rest of the drop is
+ * ground other work had already won. The five left cannot wrap: two are `<input>`s, and three are the
+ * admin sidebar's safety net, which tests/sidebar-label-width.test.ts proves is never reached.
+ *
+ * 5 -> 0 on 2026-12-25: the owner made it a golden rule ("never under any circumstances"), so there are no
+ * exceptions left. The sidebar's net wraps, and a closed dropdown draws its words whole. It stays at ZERO.
  */
-const BASELINE = 140;
+const BASELINE = 0;
 
 const ROOTS = ["app", "src"];
 

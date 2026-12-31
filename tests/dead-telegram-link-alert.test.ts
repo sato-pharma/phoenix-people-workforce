@@ -57,12 +57,12 @@ export function runDeadTelegramLinkAlertTests(): void {
   // ── 2. The words say why it was invisible ───────────────────────────────────────────────────────
   {
     const text = alertMessage([
-      { hrId: "A-1", dropped: 448, name: "Anwar Gaweesh", linkStatus: "pending" },
-      { hrId: "A-2", dropped: 12, name: "Khaled Bedair", linkStatus: "failed" },
+      { hrId: "A-1", dropped: 448, name: "Atta Gehad", linkStatus: "pending" },
+      { hrId: "A-2", dropped: 12, name: "Kareem Bahaa", linkStatus: "failed" },
     ]);
     assert.match(text, /^460 Telegram messages were thrown away in the last 24 hours/, "the total opens it");
-    assert.match(text, /• Anwar Gaweesh — 448 dropped — link is pending/, "name, count and the link's state, which decides the fix");
-    assert.match(text, /• Khaled Bedair — 12 dropped — link is failed/);
+    assert.match(text, /• Atta Gehad — 448 dropped — link is pending/, "name, count and the link's state, which decides the fix");
+    assert.match(text, /• Kareem Bahaa — 12 dropped — link is failed/);
     assert.match(text, /same word used when a channel is deliberately switched off/, "WHY nothing ever went red — the point of the whole alert");
     assert.match(text, /linking Telegram again from their own profile/, "and what the person does about it");
 

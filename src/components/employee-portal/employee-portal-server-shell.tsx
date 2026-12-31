@@ -5,28 +5,37 @@ import { redirect } from "next/navigation";
 import { EmployeePortalChrome } from "@/components/employee-portal/employee-portal-layout";
 import { EmployeePortalEmptyState } from "@/components/employee-portal/enterprise-shell";
 import { TestDryRunNotice } from "@/components/employee-portal/test-dry-run-notice";
+import { FinoHost } from "@/components/fino/fino-host";
 import { DocumentTitleSync } from "@/components/layout/document-title-sync";
 import { SeatViewBanner } from "@/components/layout/seat-view-banner";
 import { ModuleLockedNotice } from "@/components/layout/module-locked-notice";
 import { employeeHasActiveDeviceMapping } from "@/lib/attendance/device-user-mapping";
+import { badgeCountsBrowserKey } from "@/lib/approvals-hub/badge-counts-cache";
 import { resolveModuleLocksForAccess } from "@/lib/auth/module-locks";
 import { displayTitleForAccount } from "@/lib/auth/account-job-titles";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { isForbiddenError } from "@/lib/auth/server";
 import { resolveEmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
+import { PORTAL_MENU_COOKIE, portalMenuOpenFrom } from "@/lib/employee-portal/portal-menu-cookie";
 import { getEmployeePortalShellData } from "@/lib/employee-portal/service";
-import { resolveLockedModuleForPath } from "@/lib/navigation/module-catalog";
+import { finoIsOnFor } from "@/lib/fino/access";
+import { isNavItemLockedFor, resolveLockedModuleForPath } from "@/lib/navigation/module-catalog";
+import { portalRowsFor, recentModuleLaunches, tellAboutLaunchesAfterResponse } from "@/lib/navigation/module-launch-store";
+import { pagesStillNew, type ModuleLaunch } from "@/lib/navigation/module-launches";
 import { phoenixNativeClientUserAgentMarker } from "@/lib/auth/native-session";
 import { NATIVE_WEB_APP_SHELL_COOKIE } from "@/lib/auth/native-web-handoff";
 import { PATH_HEADER } from "@/lib/navigation/shell-headers";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { NO_PHOENIX_CRM_ENTRIES, phoenixCrmSidebarEntries } from "@/lib/phoenix-crm/server/sidebar-entries";
 import { hasInterviewCalendarAccess } from "@/lib/recruitment/interview-calendar";
+import { isNamedForCourse, showsMyTraining } from "@/lib/training-courses/named";
 
 type EmployeePortalServerShellProps = {
   access: AccessContext;
   children: React.ReactNode;
   disableSessionGuard?: boolean;
+  /** Called once this frame has its data, which is when the home page's cards start (frame-first.ts). */
+  onFrameReady?: () => void;
   unavailableMessage?: string;
   unavailableTitle?: string;
 };
@@ -35,6 +44,7 @@ export async function EmployeePortalServerShell({
   access,
   children,
   disableSessionGuard = false,
+  onFrameReady,
   unavailableMessage = "Your command center is temporarily unavailable. Please try again in a moment.",
   unavailableTitle = "Portal Unavailable",
 }: EmployeePortalServerShellProps) {
@@ -71,15 +81,21 @@ export async function EmployeePortalServerShell({
   // closed and never throws, so a CRM outage costs the row, never the portal. Its forecast half is
   // the Daily Forecast row under Forecast & Target, answered by the same lookup.
   let phoenixCrm = NO_PHOENIX_CRM_ENTRIES;
+  // The pages that went live lately (the New sign and the bell). From memory on all but a process's first page.
+  let launches: ModuleLaunch[] = [];
+  // Whether the owner put this person on My Training by name. It never rejects, and is from memory for five minutes at a time.
+  let namedForTraining = false;
   // The saved nav-row arrangement used to be read here, in this same Promise.all. The portal has
   // no horizontal rows any more (owner rule, 2026-09-03 — see EmployeePortalChrome), so the read
   // went with them: it crossed the Atlantic to Frankfurt on every portal page render.
   try {
-    [data, hasDeviceMapping, sharedInterviewCalendar, phoenixCrm] = await Promise.all([
+    [data, hasDeviceMapping, sharedInterviewCalendar, phoenixCrm, launches, namedForTraining] = await Promise.all([
       getEmployeePortalShellData(access),
       access.hrId ? employeeHasActiveDeviceMapping(access.hrId).catch(() => false) : Promise.resolve(false),
       access.hrId ? hasInterviewCalendarAccess(access).catch(() => false) : Promise.resolve(false),
       access.hrId ? phoenixCrmSidebarEntries(access).catch(() => NO_PHOENIX_CRM_ENTRIES) : Promise.resolve(NO_PHOENIX_CRM_ENTRIES),
+      recentModuleLaunches(),
+      isNamedForCourse(access.hrId),
     ]);
   } catch (error) {
     logPortalFailure(
@@ -88,6 +104,8 @@ export async function EmployeePortalServerShell({
     );
     data = null;
   }
+  // The locks are the frame's last read; they never reject. Whatever the reads above answered, the cards may go.
+  if (onFrameReady) void locksPromise.then(onFrameReady);
 
   // VIEW AS SEAT (src/lib/auth/seat-view.ts): said on every page of a view, the empty state included.
   const seatViewBanner = access.seatView ? (
@@ -126,6 +144,10 @@ export async function EmployeePortalServerShell({
     phoenixCrm.farVisitWeek,
     phoenixCrm.customerPotential,
     phoenixCrm.potentialSales,
+    phoenixCrm.suspicious,
+    phoenixCrm.prospection,
+    phoenixCrm.potentialSummary,
+    showsMyTraining(data.hrContract.hireDate, namedForTraining),
   );
 
   // The tab stays in the sidebar wearing a padlock — taking it away would say "this was removed",
@@ -136,6 +158,8 @@ export async function EmployeePortalServerShell({
   // consults the same locks; being wrong here shows a blunter refusal, never access.
   const activeLocks = await locksPromise;
   const lockedModuleKeys = Array.from(new Set(activeLocks.map((lock) => lock.moduleKey)));
+  const menuRows = () => portalRowsFor(visibility).filter((row) => !isNavItemLockedFor({ href: row.href }, lockedModuleKeys));
+  tellAboutLaunchesAfterResponse(access, menuRows, launches);
   // Written by proxy.ts on every matched request. Absent only when the proxy did not run, and then
   // there is no address to match — the page renders and refuses itself.
   const requestHeaders = await headers();
@@ -149,8 +173,9 @@ export async function EmployeePortalServerShell({
   // An ordinary browser carries neither, so the web portal renders exactly as before. This is a
   // display hint, never a credential — see NATIVE_WEB_APP_SHELL_COOKIE and
   // phoenixNativeClientUserAgentMarker.
+  const cookieStore = await cookies();
   const appShell =
-    (await cookies()).get(NATIVE_WEB_APP_SHELL_COOKIE)?.value === "1" ||
+    cookieStore.get(NATIVE_WEB_APP_SHELL_COOKIE)?.value === "1" ||
     (requestHeaders.get("user-agent") ?? "").includes(phoenixNativeClientUserAgentMarker);
   const lockedModuleForPage = lockedModuleKeys.length
     ? resolveLockedModuleForPath(requestedPath, lockedModuleKeys)
@@ -171,9 +196,12 @@ export async function EmployeePortalServerShell({
       </Suspense>
       <EmployeePortalChrome
         appShell={appShell}
+        badgeViewer={badgeCountsBrowserKey(access)}
         data={data}
         disableSessionGuard={disableSessionGuard}
         lockedModuleKeys={lockedModuleKeys}
+        menuOpen={portalMenuOpenFrom(cookieStore.get(PORTAL_MENU_COOKIE)?.value)}
+        newPages={pagesStillNew(launches)}
         visibility={visibility}
       >
         {seatViewBanner ? <div className="mb-4">{seatViewBanner}</div> : null}
@@ -196,6 +224,8 @@ export async function EmployeePortalServerShell({
           children
         )}
       </EmployeePortalChrome>
+      {/* Fino, for the people he is on for. He asks for nothing before the page has loaded and is idle. */}
+      {finoIsOnFor(access) && !appShell ? <FinoHost pages={menuRows()} /> : null}
     </>
   );
 }

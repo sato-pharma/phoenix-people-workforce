@@ -81,11 +81,13 @@
  */
 
 import { spawn, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { freePort, publicPort, startDoor } from "./dev-server-door.mjs";
 import { explainDevServerExit } from "./dev-server-exit-reason.mjs";
 import { resolveHeapCap } from "./dev-server-heap-cap.mjs";
 import { resolveLeanMode } from "./dev-server-lean.mjs";
@@ -331,12 +333,38 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const nextBin = path.join(repoRoot, "node_modules", "next", "dist", "bin", "next");
 const haveBin = fs.existsSync(nextBin);
 
+// PAGES WAIT THROUGH A MEMORY RESTART (owner, 2026-12-24: "Make pages wait"). This launcher outlives the restarts, so it
+// holds the public port and passes each request on to Next (scripts/dev-server-door.mjs). Only for the usual loopback
+// server started from this checkout: a host the caller chose, or a port already taken, is left to Next as before.
+// PHOENIX_DEV_DOOR=0 turns it off.
+let doorNote = "";
+const doorPort = publicPort(passthrough, process.env);
+if (process.env.PHOENIX_DEV_DOOR !== "0" && haveBin && !callerChoseHost && !bindAll && doorPort && fs.realpathSync.native(process.cwd()) === fs.realpathSync.native(repoRoot)) {
+  try {
+    const token = randomUUID();
+    const serverPort = await freePort();
+    await startDoor({ port: doorPort, serverPort, token });
+    Object.assign(childEnv, {
+      // Relative on purpose: this checkout's path holds a space, and NODE_OPTIONS is split on spaces.
+      NODE_OPTIONS: [childEnv.NODE_OPTIONS, "--import=./scripts/dev-server-door-child.mjs"].filter(Boolean).join(" "),
+      PHOENIX_DEV_DOOR_PORT: String(doorPort),
+      PHOENIX_DEV_DOOR_SERVER_PORT: String(serverPort),
+      PHOENIX_DEV_DOOR_PID: String(process.pid),
+      PHOENIX_DEV_DOOR_TOKEN: token,
+    });
+    doorNote = `  | pages wait through a restart (Next on ${serverPort})`;
+  } catch (error) {
+    console.warn(`[dev-server] no front door on port ${doorPort} (${error.code ?? error.message}): a page opened during a memory restart will fail`);
+  }
+}
+
 console.log(
   `[dev-server] ${process.platform} -> ${bundler}` +
     (bundlerFlag ? ` (${bundlerFlag} flag)` : override ? " (PHOENIX_DEV_BUNDLER override)" : "") +
     `  | ${heap.note}` +
     (gracefulRestart ? "  | memory restart waits for in-flight requests" : "  | Next's own memory restart") +
     (lean.note ? `  | ${lean.note}` : "") +
+    doorNote +
     `  | ${bindNote}` +
     `  | next ${args.join(" ")}` +
     (haveBin ? "" : "  (next not found in node_modules - falling back to PATH)"),
@@ -362,7 +390,6 @@ ramSampler.unref();
 // Ctrl+C reaches Next directly (it shares this console). The launcher only waits for Next to finish
 // shutting down, then leaves with Next's own exit code.
 process.on("SIGINT", () => {});
-process.on("SIGTERM", () => {});
 
 const child = haveBin
   ? spawn(process.execPath, [nextBin, ...args], {
@@ -374,6 +401,12 @@ const child = haveBin
       shell: true,
       env: childEnv,
     });
+
+// A plain terminate reaches only THIS process: `kill <launcher pid>` on the spare laptop, or a service
+// manager that signals the main process alone. Until 23 Dec 2026 the handler was empty, so the launcher
+// and Next both stayed up and only SIGKILL stopped them — which also skips the "why it stopped" words.
+// Passed on, Next shuts down and the exit handler below leaves with its code.
+for (const signal of ["SIGTERM", "SIGHUP"]) process.on(signal, () => child.kill("SIGTERM"));
 
 child.on("error", (err) => {
   console.error(`[dev-server] could not start Next: ${err.message}`);

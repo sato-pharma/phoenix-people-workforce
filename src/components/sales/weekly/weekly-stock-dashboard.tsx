@@ -290,7 +290,7 @@ export function WeeklyStockDashboard({ initial, feedPath, exportPath }: Props) {
   const limit = pager.key === pageKey ? pager.limit : PAGE_SIZE;
   const showMore = () => setPager({ key: pageKey, limit: limit + PAGE_SIZE });
 
-  const staleDistributors = view.distributors.filter((row) => row.stale);
+  const staleFiles = view.distributors.flatMap((row) => row.staleFiles);
   const exportHref = `${exportPath}${query ? `?${query}` : ""}`;
   const kpis = view.kpis;
   const totalCover = kpis.coverWeeks;
@@ -344,7 +344,7 @@ export function WeeklyStockDashboard({ initial, feedPath, exportPath }: Props) {
         <div className="flex min-w-0 items-center gap-3">
           <span className="h-9 w-[3px] shrink-0 bg-orange-500" />
           <div className="min-w-0">
-            <p className="text-phx-sm font-black uppercase tracking-[0.18em] text-slate-400">Your scope</p>
+            <p className="text-phx-sm font-black uppercase tracking-[0.18em] text-slate-500">Your scope</p>
             <p className="break-words text-sm font-black text-slate-900">{scope.summary}</p>
           </div>
         </div>
@@ -375,12 +375,12 @@ export function WeeklyStockDashboard({ initial, feedPath, exportPath }: Props) {
         <div className="rounded-sm border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">{error}</div>
       ) : null}
 
-      {staleDistributors.length > 0 ? (
+      {staleFiles.length > 0 ? (
         <div className="flex gap-3 rounded-sm border border-amber-200 bg-amber-50 px-4 py-3">
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
           <p className="text-phx-md font-semibold text-amber-900">
             {"Old stock files: "}
-            {staleDistributors.map((row) => `${weeklyDistributorLabel(row.name, row.code)} (${formatDate(row.asOfWeekStart)})`).join(", ")}
+            {staleFiles.map((file) => `${file.name}, ${formatDate(file.asOfWeekStart)}`).join("; ")}
             {". Their stock is shown as last reported, not as today's."}
           </p>
         </div>
@@ -570,7 +570,7 @@ export function WeeklyStockDashboard({ initial, feedPath, exportPath }: Props) {
               />
             ) : null}
             {rowCount === 0 ? (
-              <div className="p-8 text-center text-sm font-semibold text-slate-400">No stock rows for this selection.</div>
+              <div className="p-8 text-center text-sm font-semibold text-slate-500">No stock rows for this selection.</div>
             ) : activeTab === "cells" ? (
               <CellsTable rows={view.cells.slice(0, limit)} />
             ) : activeTab === "products" ? (
@@ -707,7 +707,7 @@ function StatusBadge({ status }: { status: WeeklyStockStatus }) {
 function CardStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 rounded-sm border border-slate-100 bg-slate-50 px-2 py-1.5">
-      <p className="break-words text-phx-sm font-black uppercase tracking-wide text-slate-400">{label}</p>
+      <p className="break-words text-phx-sm font-black uppercase tracking-wide text-slate-500">{label}</p>
       <p className="text-xs font-black tabular-nums text-slate-900">{value}</p>
     </div>
   );
@@ -744,7 +744,7 @@ function CellsTable({ rows }: { rows: WeeklyStockCell[] }) {
           </thead>
           <tbody>
             {rows.map((cell) => (
-              <tr key={`${cell.branchKey}|${cell.productCode}`} className="border-b border-slate-100 align-top transition hover:bg-orange-50/40">
+              <tr key={`${cell.distributorCode}|${cell.branchKey}|${cell.productCode}`} className="border-b border-slate-100 align-top transition hover:bg-orange-50/40">
                 <td className="px-3 py-2.5">
                   <p className="break-words font-bold text-slate-900">{cell.branchName}</p>
                   <p className="break-words text-phx-sm font-semibold text-slate-500">
@@ -771,7 +771,7 @@ function CellsTable({ rows }: { rows: WeeklyStockCell[] }) {
       </div>
       <div className="space-y-2 p-3 md:hidden">
         {rows.map((cell) => (
-          <div key={`${cell.branchKey}|${cell.productCode}`} className="flex overflow-hidden rounded-sm border border-slate-200 bg-white">
+          <div key={`${cell.distributorCode}|${cell.branchKey}|${cell.productCode}`} className="flex overflow-hidden rounded-sm border border-slate-200 bg-white">
             <span className={`w-[3px] shrink-0 ${STATUS_RAIL[cell.status]}`} />
             <div className="min-w-0 flex-1 p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -897,7 +897,7 @@ function cellPlace(cell: WeeklyStockCell): string {
   return joinParts([
     cell.areaName ? weeklyAreaLabel(cell.areaName) : "",
     cell.regionName ? weeklyRegionLabel(cell.regionName) : "",
-    weeklyDistributorLabel(cell.distributorName, cell.distributorCode),
+    cell.distributorName,
   ]);
 }
 
@@ -910,7 +910,10 @@ function groupName(nameLabel: string, row: WeeklyStockGroupRow | WeeklyStockDist
 }
 
 function groupSubline(row: WeeklyStockGroupRow | WeeklyStockDistributorRow): string {
-  if ("asOfWeekStart" in row) return `Stock file ${formatDate(row.asOfWeekStart)}`;
+  if ("asOfWeekStart" in row) {
+    const older = row.staleFiles.filter((file) => file.asOfWeekStart !== row.asOfWeekStart);
+    return joinParts([`Stock file ${formatDate(row.asOfWeekStart)}`, ...older.map((file) => `${file.name} ${formatDate(file.asOfWeekStart)}`)]);
+  }
   return row.parentName ? weeklyRegionLabel(row.parentName) : "";
 }
 
@@ -949,7 +952,7 @@ function GroupTable({
               <th className={TH_NUM}>Avg weekly sales</th>
               <th className={TH_NUM}>
                 <span className="block">Stock units</span>
-                <span className="block break-words font-bold normal-case tracking-normal text-slate-400">{units.productName}</span>
+                <span className="block break-words font-bold normal-case tracking-normal text-slate-300">{units.productName}</span>
               </th>
               <th className={TH}>Products</th>
             </tr>

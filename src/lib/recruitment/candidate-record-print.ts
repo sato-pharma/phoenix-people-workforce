@@ -145,6 +145,7 @@ export type CandidateRecordPrintInput = {
  * salary lives. Until somebody decides that, the paper copy says nothing about it.
  */
 const PART_WORDS: Record<CandidateRecordPart, string> = {
+  advert: "the job post they came from",
   extraction: "the CV reader's last read",
   folders: "the folders this CV is in",
   offer: "the job offer letter",
@@ -363,9 +364,14 @@ function howTheyReachedUs(record: CandidateRecord): PrintSection {
   const sourceSubject = candidate.sourceContext?.shortLabel?.trim() || null;
   const isEmail = candidate.sourceContext?.channel === "email";
   const isWhatsApp = candidate.sourceContext?.channel === "whatsapp";
+  const isFacebook = candidate.sourceContext?.channel === "facebook";
 
   const fields: PrintField[] = [makeField("Came in by", channel.label, { note: channel.title })];
   if (candidate.createdAt) fields.push(makeField("Arrived", recordStamp(candidate.createdAt)));
+  if (record.advert) {
+    const { place, post } = record.advert;
+    fields.push(post ? makeField("Job post", post, { note: `Posted in ${place}` }) : makeField("Posted in", place));
+  }
   if (addedBy) fields.push(makeField("Added by", addedBy));
 
   const appliedNote = appliedFor.source
@@ -377,11 +383,11 @@ function howTheyReachedUs(record: CandidateRecord): PrintSection {
         .join("\n")
     : null;
   if (appliedFor.text) fields.push(makeField("Applying for", appliedFor.text, { note: appliedNote }));
-  if (sourceSubject) fields.push(makeField(isEmail ? "Subject" : "Message", sourceSubject));
+  if (sourceSubject) fields.push(makeField(isEmail ? "Subject" : isFacebook ? "Form" : "Message", sourceSubject));
   if (sourceLines.length > 0) {
     fields.push(
       makeListField(
-        isWhatsApp ? "First messages" : "Message",
+        isWhatsApp ? "First messages" : isFacebook ? "Form answers" : "Message",
         sourceLines.map((line) => ({ note: null, text: line })),
       ),
     );

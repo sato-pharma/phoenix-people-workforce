@@ -16,6 +16,7 @@ import { DoctorNameFields } from "@/components/phoenix-crm/pm-name-fields";
 import { CrmButton, CrmCardsOnPhone, CrmPill, CrmTable, crmTdClassName, crmThClassName } from "@/components/phoenix-crm/ui";
 import { phxButtonApproveClassName, phxButtonDangerClassName, phxButtonGhostClassName } from "@/components/ui/form-tokens";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { timetableVerdictText } from "@/lib/phoenix-crm/approved-place-words";
 import { doctorFullNameProblem, splitDoctorName, type DoctorNameParts, type HeldFullName, type HeldFullNameBoard } from "@/lib/phoenix-crm/pm-name-rules";
 
 /**
@@ -259,7 +260,7 @@ function BoardEvidence({ board, fullName }: { board: HeldFullNameBoard; fullName
             board.schedule ? (
               <>
                 <CrmPill tone={board.schedule.verdict === "match" ? "good" : board.schedule.verdict === "unjudged" ? "neutral" : "warn"}>
-                  {PLACE_SCHEDULE_TEXT[board.schedule.verdict]}
+                  {timetableVerdictText(board.schedule, PLACE_SCHEDULE_TEXT)}
                 </CrmPill>
                 {board.schedule.hoursRead ? (
                   <p className="break-words text-xs text-slate-700" dir="auto">

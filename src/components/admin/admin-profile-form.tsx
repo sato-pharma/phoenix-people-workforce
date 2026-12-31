@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { LoadingSpinner } from "@/components/ui/loading-state";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { formatHrIdForDisplay } from "@/lib/hr-id";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 
 type Profile = {
   loginId: string;
@@ -42,7 +43,7 @@ export function AdminProfileForm({ profile }: { profile: Profile }) {
       if (!response.ok) throw new Error(payload?.message ?? "Failed to save profile.");
       setSuccess(true);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Failed to save profile.");
+      setError(saveFailureMessage(saveError, "Failed to save profile."));
     } finally {
       setIsSaving(false);
     }
@@ -59,7 +60,7 @@ export function AdminProfileForm({ profile }: { profile: Profile }) {
   return (
     <div className="mx-auto min-h-screen max-w-[900px] space-y-8 p-6 lg:p-8">
       <div>
-        <p className="text-phx-xs font-black uppercase tracking-[0.24em] text-phx-accent">Admin / Profile</p>
+        <p className="text-phx-xs font-black uppercase tracking-[0.24em] text-phx-accent-press">Admin / Profile</p>
         <h1 className="mt-2 text-3xl font-black tracking-tight text-phx-ink">My Profile</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-phx-ink-soft">
           View your account details and update your display name. Your sign-in email is managed by HR.
@@ -147,7 +148,7 @@ export function AdminProfileForm({ profile }: { profile: Profile }) {
             {success && (
               <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
                 <CheckCircle2 className="h-4 w-4" />
-                Profile saved successfully.
+                Profile saved.
               </div>
             )}
 

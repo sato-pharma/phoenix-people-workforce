@@ -18,6 +18,7 @@
 // row, so the page never shows a bare number the reader has to decode. Detection thresholds live
 // in the SQL only; nothing here filters further — the page shows exactly what the RPC found.
 
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import { buildRegionNameByCode, listMonthlyClosingPeriods } from "@/lib/sales/monthly-distributor-import";
 import { previousPeriod } from "@/lib/sales/source-coverage";
 import { getSupabaseAdmin, rpcAll } from "@/lib/supabase/server";
@@ -383,7 +384,7 @@ export async function loadClosingCorrections(input?: {
       otherPeriod: row.other_period == null ? null : String(row.other_period),
       line: String(row.line ?? ""),
       distributorCode,
-      distributorName: distributorNameByCode.get(distributorCode) ?? distributorCode,
+      distributorName: distributorFileLabel(distributorCode, distributorNameByCode.get(distributorCode)),
       areaCode,
       areaName,
       regionCode,

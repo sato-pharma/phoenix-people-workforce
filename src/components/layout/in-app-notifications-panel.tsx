@@ -6,6 +6,7 @@ import Link from "next/link";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { systemUiText } from "@/config/system-settings";
 import { cn } from "@/lib/utils";
+import { cairoDayMonthTime12h } from "@/lib/format/cairo-datetime";
 
 /**
  * The notifications panel's BODY: the header with its three actions, the module filter and the
@@ -17,7 +18,6 @@ import { cn } from "@/lib/utils";
  */
 
 export type InAppNotificationView = {
-  actionLabel?: string;
   category: string;
   details?: Array<{ label: string; value: string }>;
   href: string | null;
@@ -25,6 +25,8 @@ export type InAppNotificationView = {
   isRead?: boolean;
   message: string;
   module?: string | null;
+  /** The server's answer: this reader must act, and has not yet (src/lib/notifications/notice-asks.ts). */
+  needsAction?: boolean;
   primaryText?: string;
   priority?: string;
   readAt?: string | null;
@@ -35,20 +37,12 @@ export type InAppNotificationView = {
   title: string;
 };
 
-const pendingStatuses = new Set(["pending", "scheduled", "awaiting", "action_required"]);
-
 /** Cairo wall-clock, whatever zone the device is on — the instant is one this app stamped. */
 function formatNotificationTime(value: string | null) {
   if (!value) return "Now";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Now";
-  return new Intl.DateTimeFormat("en-US", {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "short",
-    timeZone: "Africa/Cairo",
-  }).format(date);
+  return cairoDayMonthTime12h(value);
 }
 
 const NOTIFICATION_CODE_ACRONYMS = new Set(["crm", "hr", "kpi", "roi", "sos"]);
@@ -68,15 +62,6 @@ function notificationCodeLabel(code: string) {
         : `${word.charAt(0).toUpperCase()}${word.slice(1)}`,
     )
     .join(" ");
-}
-
-/** A notification needs action when it has an action, links somewhere, or is pending. */
-function isActionRequired(notification: InAppNotificationView) {
-  return (
-    Boolean(notification.actionLabel) ||
-    Boolean(notification.href) ||
-    pendingStatuses.has(String(notification.status ?? "").toLowerCase())
-  );
 }
 
 export type InAppNotificationsPanelProps = {
@@ -115,12 +100,12 @@ export function InAppNotificationsPanel({
     ? notifications
     : notifications.filter((notification) => (notification.module || notification.category) === moduleFilter);
   const hasVisibleNotifications = visibleNotifications.length > 0;
-  const actionRequiredCount = visibleNotifications.filter((notification) => !notification.isRead && isActionRequired(notification)).length;
+  const actionRequiredCount = visibleNotifications.filter((notification) => !notification.isRead && notification.needsAction).length;
 
   const panelText = {
     border: isAdminMode ? "border-[#333333]" : "border-phx-line",
     title: isAdminMode ? "text-white" : "text-phx-ink",
-    muted: isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft",
+    muted: isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft",
     body: isAdminMode ? "text-phx-line-strong" : "text-phx-ink-2",
     rowHover: isAdminMode ? "hover:bg-[#111111]" : "hover:bg-phx-paper",
     // Carded rows, matching InternalMessagesMenu's own `rounded border px-3 py-2.5` treatment. The
@@ -150,7 +135,7 @@ export function InAppNotificationsPanel({
               onClick={() => void onMarkAllRead()}
               type="button"
             >
-              <CheckCheck className={cn("h-4 w-4", isAdminMode ? "text-phx-ink-soft" : "text-phx-ink-faint")} />
+              <CheckCheck className={cn("h-4 w-4", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-faint")} />
             </button>
             <button
               aria-label="Clear all notifications"
@@ -163,7 +148,7 @@ export function InAppNotificationsPanel({
               onClick={() => void onClearAll()}
               type="button"
             >
-              <Trash2 className={cn("h-4 w-4", isAdminMode ? "text-phx-ink-soft" : "text-phx-ink-faint")} />
+              <Trash2 className={cn("h-4 w-4", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-faint")} />
             </button>
             <button
               aria-label="Refresh notifications"
@@ -178,7 +163,7 @@ export function InAppNotificationsPanel({
               {loading ? (
                 <Loader2 className={cn("h-4 w-4 animate-spin", isAdminMode ? "text-[#F8B56B]" : "text-phx-accent")} />
               ) : (
-                <RefreshCw className={cn("h-4 w-4", isAdminMode ? "text-phx-ink-soft" : "text-phx-ink-faint")} />
+                <RefreshCw className={cn("h-4 w-4", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-faint")} />
               )}
             </button>
           </div>
@@ -249,7 +234,6 @@ export function InAppNotificationsPanel({
           </div>
         ) : (
           visibleNotifications.map((notification) => {
-            const actionRequired = isActionRequired(notification);
             const content = (
               // Read rows are marked by a muted border and the dot losing its accent — NOT by
               // opacity, which dimmed the text itself and made an already-read notification
@@ -318,7 +302,7 @@ export function InAppNotificationsPanel({
                           {notification.statusLabel}
                         </span>
                       ) : null}
-                      {actionRequired ? (
+                      {notification.needsAction ? (
                         <span className="rounded bg-[#FEF2F2] px-2 py-0.5 text-phx-2xs font-black uppercase tracking-[0.12em] text-[#B91C1C]">
                           Action required
                         </span>

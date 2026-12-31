@@ -26,7 +26,10 @@ import {
 } from "@/lib/phoenix-crm/server/access";
 import { canReadFarVisitWeekReport } from "@/lib/phoenix-crm/server/far-visit-week-report";
 import { canReadPotentialBoard } from "@/lib/phoenix-crm/server/customer-potential-board";
+import { canReadPotentialRanges } from "@/lib/phoenix-crm/server/potential-ranges";
 import { canReadPotentialSales } from "@/lib/phoenix-crm/server/potential-sales";
+import { canReadSuspiciousVisits } from "@/lib/phoenix-crm/server/suspicious-visits";
+import { canReadProspection } from "@/lib/prospection/audience";
 
 /**
  * Has the module anything to say to this person — a territory to work, or a date to wait for?
@@ -72,6 +75,9 @@ export type PhoenixCrmSidebarEntries = {
   farVisitWeek: boolean;
   customerPotential: boolean;
   potentialSales: boolean;
+  suspicious: boolean;
+  prospection: boolean;
+  potentialSummary: boolean;
 };
 
 /** No row at all — what a failed, refused or seatless lookup answers. */
@@ -84,6 +90,9 @@ export const NO_PHOENIX_CRM_ENTRIES: PhoenixCrmSidebarEntries = {
   farVisitWeek: false,
   customerPotential: false,
   potentialSales: false,
+  suspicious: false,
+  prospection: false,
+  potentialSummary: false,
 };
 
 /**
@@ -147,6 +156,12 @@ export async function phoenixCrmSidebarEntries(access: AccessContext): Promise<P
       customerPotential: canReadPotentialBoard(viewer),
       // Potential vs sales (owner, 17 Dec 2026) — the board's readers and every rep for his own customers. The page's own predicate.
       potentialSales: canReadPotentialSales(viewer),
+      // The Suspicious report (owner, 26 Dec 2026) — whoever holds a manager seat, and HR. The page's own predicate.
+      suspicious: canReadSuspiciousVisits(viewer),
+      // Prospection (owner, 25 Dec 2026) — My map's readers and, since 27 Dec, the marketers. The page's own predicate.
+      prospection: canReadProspection(viewer),
+      // The Potential summary (the CEO, 27 Dec 2026) — the people he named, each in his own reach. The page's own predicate.
+      potentialSummary: canReadPotentialRanges(viewer),
       // No plan-switch answer here any more (2026-10-23): the Plans tab stopped reading it on 2026-10-17,
       // and asking it cost every district manager a third sequential wave on every portal page.
     };

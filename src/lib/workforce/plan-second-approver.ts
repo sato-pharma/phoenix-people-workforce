@@ -1,11 +1,11 @@
 // The one District Manager plan chain that has a real stage after the manager — policy data shared by
-// the legacy Weekly Plans and the district manager's Phoenix CRM week (owner, 2026-10-16: "Hany's DMs
-// then go to Ali"). It lives outside both modules so each reads it without importing the other;
+// the legacy Weekly Plans and the district manager's Phoenix CRM week (owner, 2026-10-16: "PD-0001's DMs
+// then go to A-12"). It lives outside both modules so each reads it without importing the other;
 // `src/lib/weekly-planning/second-approver.ts` re-exports it unchanged.
 //
 // Every other District Manager plan is submit → manager (NSM/RSM) → HR acknowledge, with no stage
 // in between (AGENTS.md §4, owner 2026-09-05). Owner instruction 2026-09-20: the District Managers
-// who report to Hany Saad take a longer road — submit → Hany's approval → Ali Mohamed Ali's
+// who report to PD-0001 take a longer road — submit → PD-0001's approval → A-12's
 // approval → HR acknowledge (automatic). It is a rule about WHO the manager is, not about the
 // title, so it lives here as data and every reader asks these helpers instead of comparing ids.
 //
@@ -34,8 +34,8 @@ const DM_PLAN_SECOND_APPROVALS: readonly DmPlanSecondApproval[] = [
   {
     managerHrId: "PD-0001",
     approverHrId: "A-12",
-    managerLabel: "Hany Saad Mohamed Omar",
-    approverLabel: "Ali Mohamed Ali Elsayed",
+    managerLabel: "Regional Sales Manager",
+    approverLabel: "the National Sales Manager",
     approverTitle: "National Sales Manager",
   },
 ];
@@ -55,7 +55,7 @@ export function secondApproverHrIdForManager(managerHrId: string | null | undefi
   return entryForManager(managerHrId)?.approverHrId ?? null;
 }
 
-/** Display name of that second approver — for notification and tracker copy. */
+/** How that second approver is named, by role — for notification and tracker copy. */
 export function secondApproverLabelForManager(managerHrId: string | null | undefined): string | null {
   return entryForManager(managerHrId)?.approverLabel ?? null;
 }

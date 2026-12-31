@@ -131,7 +131,7 @@ export function runOrganogramPhantomSeatSuppressionTests() {
     hrId: "vacancy_helio_real",
     lineName: "Pedia",
     managerHrId: "PD-0006",
-    managerName: "Ahmed Mohamed Nagy",
+    managerName: "Abdelnaser Merna Nabi",
     positionTitle: "Medical Representative",
     status: "open",
     vacancyCode: "vacancy_helio_real",
@@ -154,7 +154,7 @@ export function runOrganogramPhantomSeatSuppressionTests() {
   );
   assert.equal(
     heliopolis.find((item) => item.type === "vacancy")?.managerName,
-    "Ahmed Mohamed Nagy",
+    "Abdelnaser Merna Nabi",
     "the surviving box must be the real-manager record, not the placeholder",
   );
 

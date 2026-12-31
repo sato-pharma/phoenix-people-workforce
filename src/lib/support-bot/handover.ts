@@ -1,7 +1,7 @@
 // Phoenix Support — telling the owner a chat is his.
 //
-// WHO: every active Super Admin, by role — today that is Omar Gawish alone (owner, 5 Dec 2026: "If he
-// cannot, he loop it to me, the HR manager Omar Gawish"; no desk in between) — and, ONLY while his away
+// WHO: every active Super Admin, by role — today that is the owner alone (owner, 5 Dec 2026: "If he
+// cannot, he loop it to me, the HR manager the owner"; no desk in between) — and, ONLY while his away
 // switch is on, the one stand-in he named (owner, 6 Dec 2026: "EVERYTHING").
 //
 // HOW (his answers of 6 Dec 2026):
@@ -120,7 +120,8 @@ async function draftFor(notice: SupportOwnerNotice): Promise<string | null> {
   });
   if (!draft) return null;
   const fresh = await getSupportConversation(notice.conversationId);
-  if (!fresh || fresh.status !== "handed_over") return null;
+  // A draft answers the words it was written from: once the person has written again, nothing is saved or shown.
+  if (!fresh || fresh.status !== "handed_over" || fresh.lastMessageAt !== conversation.lastMessageAt) return null;
   await updateSupportConversation(fresh, { draft });
   return draft;
 }

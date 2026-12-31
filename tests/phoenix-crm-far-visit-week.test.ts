@@ -146,6 +146,15 @@ function theLoaderReadsOnlyWhatItMust() {
   // rep then visited that customer from the right place the same day.
   assert.match(loader, /const loggedLater = logged\.has\(key\);\s*cellOf\(seatId, date\)\.doorRejected \+= 1;/, "every refused try counts as rejected");
   assert.doesNotMatch(loader, /if \(!loggedLater\)/, "and a later accepted visit never cancels it");
+  // 🔴 And the far visit that was KEPT as refused is not that later accepted visit (review, 23 Dec 2026). Its row is
+  // in `phoenix_crm_visits` like any other, so the door refusal of the same customer read "accepted later the same
+  // day, from the place" on the strength of the rejection itself: all 15 such holds on production had no other visit.
+  assert.match(loader, /const heldVisitIds = new Set\(holds\.map\(\(row\) => String\(row\.visit_id\)\)\);/, "the holds' own visit rows are known before the visits are walked");
+  assert.match(
+    loader,
+    /fieldVisitIds\.add\(String\(row\.id\)\);\s*if \(heldVisitIds\.has\(String\(row\.id\)\)\) continue;\s*const date = String\(row\.visit_date\);\s*cellOf\(seatId, date\)\.visits \+= 1;\s*logged\.add\(/,
+    "🔴 a held visit stays a field visit for the hold count, and is neither a logged visit nor one of the day's visits",
+  );
   assert.match(loader, /const companyWide = viewer\.isSuperAdmin \|\| viewer\.isSfeManager;/, "only the company readers skip the seat filter");
   assert.ok((loader.match(/if \(!inScope\.has\(seatId\)/g) ?? []).length >= 3, "and every row (visits, refusals, holds) is narrowed to the reader's scope again");
   assert.match(loader, /export async function loadFarVisitWeekDay\([^)]*\)[^{]*\{\s*if \(!farVisitWeekSeats\(viewer\)\.some\(/, "a day is opened only for a territory in the reader's scope");

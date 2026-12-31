@@ -4,6 +4,7 @@ import {
   loadSalesReferenceData,
 } from "@/lib/sales/monthly-distributor-import";
 import { OFFICE_DISTRIBUTOR_CODE } from "@/lib/sales/office-allocation";
+import { distributorFileLabel } from "@/lib/sales/distributor-company";
 import { listMergedDistributorProfiles, resolveDistributorProfile } from "@/lib/sales/normalizer/distributor-profile-store";
 import { rawProfileForDistributor } from "@/lib/sales/normalizer/profiles";
 import { normalizeCodeKey } from "@/lib/sales/normalizer/resolvers";
@@ -55,7 +56,8 @@ export type SalesDistributorMasterRow = { code: string; name: string };
 
 // Pure merge of the three sources into one entry list, keyed by canonical (uppercased) code.
 // Union of master distributors + profiled distributors so neither side can hide a distributor; the
-// display name prefers the master, then the profile/weekly fallback.
+// display name prefers the master, then the profile/weekly fallback. Every entry is a FILE somebody uploads, so it is
+// named under its company ("Ibn Sina (Sato file)"); the name is only ever shown, never matched on.
 export function buildSalesDistributorEntries(
   masterDistributors: SalesDistributorMasterRow[],
   profiledCodes: Set<string>,
@@ -70,7 +72,7 @@ export function buildSalesDistributorEntries(
     const resolvedName = name || existing?.name || weekly?.name || code;
     byCode.set(code, {
       code,
-      name: resolvedName,
+      name: distributorFileLabel(code, resolvedName),
       monthlySupported: profiledCodes.has(code),
       weeklySupported: Boolean(weekly),
       weeklyCadence: weekly?.cadence ?? null,

@@ -6,6 +6,9 @@ import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
 import { brickCorrectionHref } from "@/lib/sales/normalizer/brick-area";
+import { BrickBordersStrip } from "@/components/territory-management/brick-borders-strip";
+import { BuildingGrowthCard } from "@/components/territory-management/building-growth-card";
+import { FairShareCard } from "@/components/territory-management/fair-share-card";
 import { TerritoryPreviewLinksPanel } from "@/components/territory-management/preview-links-panel";
 import {
   importGoogleLibrary,
@@ -25,15 +28,19 @@ import {
 } from "@/lib/phoenix-crm/my-map-rules";
 import {
   EMPTY_HEXAGON_STROKE,
+  GROWTH_HEXAGON_MIN,
   HEXAGON_COLOUR,
   HEXAGON_COLOUR_BY_LABEL,
-  HEXAGON_OPEN_DATA,
+  HEXAGON_OPEN_DATA_LEGEND,
   HEXAGON_OPEN_DATA_SOURCE,
   type HexagonColourBy,
   hexagonCustomerWord,
+  hexagonFrame,
   hexagonLegend,
   hexagonMax,
+  hexagonOpenChoices,
   hexagonPaint,
+  hexagonsDrawn,
   hexagonValue,
   territoryHexagonPopupHtml,
   type TerritoryHexagonView,
@@ -49,6 +56,9 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { LoadingLine } from "@/components/ui/loading-line";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // One colour per selected area. Chosen to stay distinguishable against Google's roadmap and the street map's tiles.
 const AREA_COLOURS = [
@@ -63,6 +73,8 @@ type Props = {
    * only"); with no key, or a key Google refuses, it draws on the free map instead of a blank box.
    */
   browserKey: string | null;
+  /** Seeing and drawing brick borders: the Super Admin on the admin screen, and its route refuses anyone else. */
+  canDrawBorders?: boolean;
   /** Pin editing is Super-Admin only — the server enforces it too, this just hides the affordance. */
   canEditPins: boolean;
   /** Whether this viewer can open the Database Mapping page a finding links to. Computed on the server. */
@@ -72,6 +84,8 @@ type Props = {
    * route refuses a portal-shell caller as well, so this only decides whether the switch is drawn.
    */
   canSeeHexagons?: boolean;
+  /** Offer the fair-share suggestion: the Super Admin on the admin screen, and its route refuses anyone else. */
+  canSuggestFairShare?: boolean;
   /** Publishing a passwordless preview link is Super-Admin only. Enforced server-side as well. */
   canPublishPreview: boolean;
   /**
@@ -107,7 +121,7 @@ function FindingList({ items }: { items: Array<{ href?: string; key: string; tex
       {item.href ? (
         <>
           {" "}
-          <Link className="font-bold text-phx-accent underline" href={item.href}>Review</Link>
+          <Link className="font-bold text-phx-accent-press underline" href={item.href}>Review</Link>
         </>
       ) : null}
     </li>
@@ -138,10 +152,12 @@ type MapsNamespace = GoogleMapsApi & {
 
 export function TerritoryMapWorkspace({
   browserKey,
+  canDrawBorders = false,
   canEditPins,
   canPublishPreview,
   canReviewBricks = false,
   canSeeHexagons = false,
+  canSuggestFairShare = false,
   chrome = "admin",
   filters,
   initialError,
@@ -178,6 +194,9 @@ export function TerritoryMapWorkspace({
   // Google first; false once Google has refused the key, and the free map is drawn instead.
   const [preferGoogle, setPreferGoogle] = useState(true);
 
+  const [bordersOn, setBordersOn] = useState(false);
+  const mapOnScreen = useCallback(() => mapInstance.current, []);
+
   // ── hexagons: off until pressed; coloured by ONE list at a time, the three counts never added ──
   const [hexagonsOn, setHexagonsOn] = useState(false);
   // One figure at a time: a customer list, or one open-data fact (population, pharmacies on the open map).
@@ -213,8 +232,8 @@ export function TerritoryMapWorkspace({
       .then((next: TerritoryFilters) => {
         if (!cancelled) setLineFilters(next);
       })
-      .catch((cause: Error) => {
-        if (!cancelled) setError(cause.message);
+      .catch((cause: unknown) => {
+        if (!cancelled) setError(readFailureMessage(cause, "Failed to load filters."));
       });
     return () => {
       cancelled = true;
@@ -246,8 +265,8 @@ export function TerritoryMapWorkspace({
         setData(next);
         setError(null);
       })
-      .catch((cause: Error) => {
-        if (!cancelled) setError(cause.message);
+      .catch((cause: unknown) => {
+        if (!cancelled) setError(readFailureMessage(cause, "Failed to load territory map."));
       })
       .finally(() => {
         if (!cancelled) setLoadedKey(key);
@@ -267,24 +286,26 @@ export function TerritoryMapWorkspace({
       .then(async (response) => {
         const body = (await response.json().catch(() => null)) as (TerritoryHexagonView & { error?: string }) | null;
         if (!response.ok || !body || !Array.isArray(body.hexagons)) {
-          throw new Error(body?.error ?? "The hexagons could not be loaded.");
+          throw new Error(replyMessage(body, "The hexagons could not be loaded."));
         }
         return body;
       })
       .then((next) => {
         if (!cancelled) setHexagonView(next);
       })
-      .catch((cause: Error) => {
+      .catch((cause: unknown) => {
         if (cancelled) return;
         // Said in words, never drawn as an empty map.
         setHexagonView({
+          growthAround: [],
           hexagons: [],
-          note: cause.message,
+          note: readFailureMessage(cause, "The hexagons could not be loaded."),
           resolution: 0,
           territories: 0,
           unavailable: true,
           withoutPin: { AM: 0, PM: 0, Pharmacy: 0 },
           openData: false,
+          buildings: false,
         });
       })
       .finally(() => {
@@ -342,7 +363,7 @@ export function TerritoryMapWorkspace({
       });
       if (!response.ok) {
         const body = (await response.json().catch(() => ({}))) as { error?: string };
-        throw new Error(body.error ?? "Failed to save pin.");
+        throw new Error(replyMessage(body, "Failed to save pin."));
       }
       setSaveState("saved");
       setError(null);
@@ -350,7 +371,7 @@ export function TerritoryMapWorkspace({
       setLoadedKey("");
     } catch (cause) {
       setSaveState("idle");
-      setError(cause instanceof Error ? cause.message : "Failed to save pin.");
+      setError(saveFailureMessage(cause, "Failed to save pin."));
     }
   };
 
@@ -478,11 +499,13 @@ export function TerritoryMapWorkspace({
 
   const hexagonsCurrent = hexagonKey === `${lineCode}|${selectedAreas.join(",")}`;
   // An open-data choice falls back to AM when those figures could not be read.
+  const hexagonOpenList = hexagonView ? hexagonOpenChoices(hexagonView) : [];
   const hexagonColourBy: HexagonColourBy =
-    hexagonView && !hexagonView.openData && (HEXAGON_OPEN_DATA as readonly string[]).includes(hexagonList) ? "AM" : hexagonList;
-  const hexagonOpenChoice = hexagonColourBy === "Population" || hexagonColourBy === "OpenPharmacies" ? hexagonColourBy : null;
+    hexagonView && ![...MY_MAP_LAYERS, ...hexagonOpenList].includes(hexagonList) ? "AM" : hexagonList;
+  const hexagonOpenChoice =
+    hexagonColourBy === "AM" || hexagonColourBy === "PM" || hexagonColourBy === "Pharmacy" ? null : hexagonColourBy;
   const hexagonScaleMax = useMemo(
-    () => (hexagonView ? hexagonMax(hexagonView.hexagons, hexagonColourBy) : 0),
+    () => (hexagonView ? hexagonMax(hexagonsDrawn(hexagonView, hexagonColourBy), hexagonColourBy) : 0),
     [hexagonColourBy, hexagonView],
   );
 
@@ -494,10 +517,10 @@ export function TerritoryMapWorkspace({
       hexLayer.current?.setMap(null);
       return;
     }
-    const shapes = hexagonView.hexagons.map((hexagon) => ({
+    const shapes = hexagonsDrawn(hexagonView, hexagonColourBy).map((hexagon) => ({
       ...hexagonPaint(hexagonValue(hexagon, hexagonColourBy), hexagonScaleMax, hexagonColourBy),
       boundary: hexagon.boundary,
-      html: territoryHexagonPopupHtml(hexagon, hexagonColourBy, hexagonView.openData),
+      html: territoryHexagonPopupHtml(hexagon, hexagonColourBy, hexagonView.openData, hexagonView.buildings),
       id: hexagon.cell,
     }));
     if (hexLayer.current) {
@@ -507,6 +530,19 @@ export function TerritoryMapWorkspace({
       hexLayer.current = new maps.HexLayer({ hexagons: shapes, map });
     }
   }, [canSeeHexagons, hexagonColourBy, hexagonScaleMax, hexagonView, hexagonsCurrent, hexagonsOn, maps]);
+
+  // A colour that draws past the outline opens the map out to hold all of it. This runs when the colour or the
+  // areas change (after the pins' own frame above), never while the reader is zooming or placing a pin.
+  useEffect(() => {
+    const map = mapInstance.current;
+    if (!maps || !map || !data || !canSeeHexagons || !hexagonsOn || !hexagonsCurrent || !hexagonView) return;
+    const frame = hexagonFrame(hexagonView, hexagonColourBy);
+    if (frame.length === 0) return;
+    const bounds = new maps.LatLngBounds();
+    for (const corner of frame) bounds.extend(corner);
+    for (const brick of data.bricks) bounds.extend({ lat: brick.lat, lng: brick.lng });
+    map.fitBounds(bounds, 48);
+  }, [canSeeHexagons, data, hexagonColourBy, hexagonView, hexagonsCurrent, hexagonsOn, maps]);
 
   // Let go of the hexagons when the screen goes.
   useEffect(() => {
@@ -620,7 +656,8 @@ export function TerritoryMapWorkspace({
       {/* Your scope, as a hierarchy, the moment the module opens — before picking anything. */}
       <Card className="p-4">
         <button
-          className="flex w-full items-center justify-between text-left"
+          aria-expanded={scopeOpen}
+          className="flex w-full items-center justify-between gap-3 text-left"
           onClick={() => setScopeOpen((current) => !current)}
           type="button"
         >
@@ -630,12 +667,12 @@ export function TerritoryMapWorkspace({
               Every line, region and area you can see here, and how many bricks each area carries.
             </p>
           </div>
-          <span className="text-muted-foreground text-sm">{scopeOpen ? "Hide ▲" : "Show ▼"}</span>
+          <span className="text-muted-foreground shrink-0 text-sm font-semibold">{scopeOpen ? "Hide" : "Show"}</span>
         </button>
 
         {scopeOpen ? (
           scopeOverview == null ? (
-            <p className="text-muted-foreground mt-3 text-sm">Loading your scope…</p>
+            <LoadingLine className="text-muted-foreground mt-3 text-sm">Loading your scope…</LoadingLine>
           ) : scopeOverview.length === 0 ? (
             <p className="text-muted-foreground mt-3 text-sm">
               No sales territory is assigned to you yet — contact HR/your admin.
@@ -769,6 +806,16 @@ export function TerritoryMapWorkspace({
               : "Map"}
           </span>
           <div className="flex flex-wrap items-center justify-end gap-2">
+            {canDrawBorders ? (
+              <button
+                aria-pressed={bordersOn}
+                className={`border px-3 py-1 text-sm ${bordersOn ? "bg-primary text-primary-foreground border-transparent" : ""}`}
+                onClick={() => setBordersOn((current) => !current)}
+                type="button"
+              >
+                Brick borders
+              </button>
+            ) : null}
             {canSeeHexagons ? (
               <button
                 aria-pressed={hexagonsOn}
@@ -788,11 +835,28 @@ export function TerritoryMapWorkspace({
             </button>
           </div>
         </div>
+        {canDrawBorders && bordersOn ? (
+          <div className="border-b px-3 py-2 text-sm">
+            {selectedAreas.length === 0 ? (
+              <p className="text-muted-foreground">Pick one or more areas to see where their bricks end.</p>
+            ) : maps && loadedKey === `${lineCode}|${selectedAreas.join(",")}` ? (
+              <BrickBordersStrip
+                areaCodes={selectedAreas}
+                getMap={mapOnScreen}
+                key={`borders-${lineCode}-${selectedAreas.join(",")}`}
+                lineCode={lineCode}
+                maps={maps}
+              />
+            ) : (
+              <LoadingLine className="text-muted-foreground">Loading brick borders</LoadingLine>
+            )}
+          </div>
+        ) : null}
         {canSeeHexagons && hexagonsOn ? (
           <div className="space-y-2 border-b px-3 py-2 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">Colour by</span>
-              {[...MY_MAP_LAYERS, ...(hexagonView?.openData ? HEXAGON_OPEN_DATA : [])].map((by) => {
+              {[...MY_MAP_LAYERS, ...hexagonOpenList].map((by) => {
                 const active = hexagonColourBy === by;
                 return (
                   <button
@@ -811,18 +875,16 @@ export function TerritoryMapWorkspace({
             {selectedAreas.length === 0 ? (
               <p className="text-muted-foreground">Pick one or more areas to see their hexagons.</p>
             ) : !hexagonsCurrent ? (
-              <p className="text-muted-foreground">Loading hexagons…</p>
+              <LoadingLine className="text-muted-foreground">Loading hexagons…</LoadingLine>
             ) : hexagonView?.unavailable ? (
               <p className="text-destructive">{hexagonView.note ?? "The hexagons could not be loaded."}</p>
             ) : hexagonView ? (
               <>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="text-muted-foreground">
-                    {hexagonColourBy === "Population"
-                      ? "People in a hexagon:"
-                      : hexagonColourBy === "OpenPharmacies"
-                        ? "Pharmacies on the open map in a hexagon:"
-                        : `${hexagonCustomerWord(hexagonColourBy)} customers in a hexagon:`}
+                    {hexagonColourBy === "AM" || hexagonColourBy === "PM" || hexagonColourBy === "Pharmacy"
+                      ? `${hexagonCustomerWord(hexagonColourBy)} customers in a hexagon:`
+                      : HEXAGON_OPEN_DATA_LEGEND[hexagonColourBy]}
                   </span>
                   <span className="flex items-center gap-1">
                     <span
@@ -830,13 +892,13 @@ export function TerritoryMapWorkspace({
                       className="inline-block size-3 border"
                       style={{ borderColor: EMPTY_HEXAGON_STROKE }}
                     />
-                    0
+                    {hexagonColourBy === "NewBuildings" ? "0 or fewer" : "0"}
                   </span>
                   {hexagonLegend(hexagonScaleMax).map((step) => (
                     <span className="flex items-center gap-1" key={step.label}>
                       <span
                         aria-hidden="true"
-                        className="inline-block size-3"
+                        className="phx-light-island inline-block size-3"
                         style={{ backgroundColor: HEXAGON_COLOUR[hexagonColourBy], opacity: step.opacity }}
                       />
                       {step.label}
@@ -845,8 +907,11 @@ export function TerritoryMapWorkspace({
                 </div>
                 <p className="text-muted-foreground">
                   Each hexagon is about 5 km². Tap one for its AM, PM and pharmacy counts side by side
-                  {hexagonView.openData ? ", with its population and the pharmacies on the open map on a line of their own." : "."}
+                  {hexagonOpenList.length > 0 ? ", with the open-data figures on a line of their own." : "."}
                   {hexagonOpenChoice ? ` ${HEXAGON_OPEN_DATA_SOURCE[hexagonOpenChoice]}` : ""}
+                  {hexagonOpenChoice === "NewBuildings" && hexagonView.growthAround.length > 0
+                    ? ` Past the outline, a hexagon is drawn where ${GROWTH_HEXAGON_MIN} buildings or more went up nearest to a brick of these areas.`
+                    : ""}
                   {myMapPerListText(hexagonView.withoutPin) !== "None"
                     ? ` Not on the map, with no pin yet: ${myMapPerListText(hexagonView.withoutPin)}.`
                     : ""}
@@ -856,7 +921,8 @@ export function TerritoryMapWorkspace({
             ) : null}
           </div>
         ) : null}
-        <div className={fullscreen ? "fixed inset-0 z-50" : "relative"}>
+        {/* `isolate` keeps the search box's layer inside the map: it slid over the top bar when the page scrolled. */}
+        <div className={fullscreen ? "fixed inset-0 z-50" : "relative isolate"}>
           {/* Search sits ON the map, like the search box of a phone map app. */}
           <div className="absolute top-3 left-1/2 z-30 w-[min(92%,30rem)] -translate-x-1/2 space-y-2">
             <input
@@ -866,7 +932,7 @@ export function TerritoryMapWorkspace({
                 setSearchTerm(event.target.value);
                 setSaveState("idle");
               }}
-              placeholder="Search a brick by name…"
+              placeholder="Search a brick by name"
               value={searchTerm}
             />
 
@@ -955,10 +1021,23 @@ export function TerritoryMapWorkspace({
         ) : null}
       </Card>
 
+      {/* Open data, on the hexagons' own terms: the admin screen alone, and its route refuses anyone else. */}
+      {canSeeHexagons && lineCode ? (
+        <BuildingGrowthCard areaCodes={selectedAreas} key={lineCode} lineCode={lineCode} regionCode={regionCode} />
+      ) : null}
+
+      {canSuggestFairShare && lineCode ? (
+        <FairShareCard
+          areaCodes={selectedAreas.length > 0 ? selectedAreas : lineFilters.areas.filter((area) => !regionCode || area.regionCode === regionCode).map((area) => area.areaCode)}
+          key={`fair-${lineCode}-${regionCode}-${selectedAreas.join(",")}`}
+          lineCode={lineCode}
+        />
+      ) : null}
+
       {data?.areas.map((area) => (
         <Card className="space-y-2 p-4" key={area.areaCode}>
           <div className="flex items-center gap-2">
-            <span className="inline-block size-3 rounded-full" style={{ backgroundColor: colourFor(area.areaCode) }} />
+            <span className="phx-light-island inline-block size-3 rounded-full" style={{ backgroundColor: colourFor(area.areaCode) }} />
             <h2 className="font-semibold">{area.areaName}</h2>
             <span className="text-muted-foreground text-sm">
               {area.locatedCount} of {area.totalCount} bricks mapped

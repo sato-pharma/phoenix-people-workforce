@@ -70,7 +70,7 @@ export function ManagerDayView({ view }: { view: PhoenixCrmManagerDayDetail }) {
             </CrmStatGrid>
           )}
           {!visitsUnread && visits.length > 0 ? (
-            <CrmStatGrid className="mt-2 md:grid-cols-3">
+            <CrmStatGrid across={3} className="mt-2">
               <CrmStat label="Own single visits" note="Made alone, counted in the manager's own report only" value={figures.ownSingle} />
               {figures.ownWithSenior > 0 ? (
                 <CrmStat label="Visits with a manager" note="On a With my manager half-day, counted in the manager's own report only" value={figures.ownWithSenior} />

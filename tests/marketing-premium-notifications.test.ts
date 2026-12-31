@@ -42,7 +42,7 @@ export async function runMarketingPremiumNotificationTests() {
     noteHeading: "Returned",
     products: [fakeProduct("Pediacare Drops 15ml", 120, 1800), fakeProduct("Pedia Syrup 100ml", 60, 900)],
     request: fakeRequest(),
-    returnedByName: "Ali Mohamed Ali",
+    returnedByName: "Abdelhady Merna Abdelhady",
     returnNote: "Reduce the quantity and attach the pharmacy display photo.",
   });
 
@@ -63,7 +63,7 @@ export async function runMarketingPremiumNotificationTests() {
   assert.match(String(ctx.productsTableText), /Pediacare Drops 15ml/);
 
   // ── returnCallout raw-HTML block: leads with heading + decider, reason HTML-escaped ──
-  assert.match(String(ctx.returnCallout), /Returned by Ali Mohamed Ali · reason/);
+  assert.match(String(ctx.returnCallout), /Returned by Abdelhady Merna Abdelhady · reason/);
   assert.match(String(ctx.returnCallout), /Reduce the quantity/);
   assert.doesNotMatch(String(ctx.returnCallout), /<div/i);
   assert.match(String(ctx.returnCalloutText), /reason: Reduce the quantity/);

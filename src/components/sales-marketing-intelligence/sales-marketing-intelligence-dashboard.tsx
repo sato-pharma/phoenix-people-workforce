@@ -6,7 +6,9 @@
 // fetched once this component actually mounts.
 import dynamic from "next/dynamic";
 
+import { DashboardLoading } from "@/components/ui/dashboard-loading";
+
 export const SalesMarketingIntelligenceDashboard = dynamic(
   () => import("./sales-marketing-intelligence-dashboard-impl").then((mod) => mod.SalesMarketingIntelligenceDashboard),
-  { ssr: false },
+  { loading: () => <DashboardLoading />, ssr: false },
 );

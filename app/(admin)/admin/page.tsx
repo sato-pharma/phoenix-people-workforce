@@ -2,7 +2,6 @@ import { AlertCircle } from "lucide-react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { CeoPhaseBSkeleton, CeoPhaseBWidgets } from "@/components/admin/ceo-phase-b";
 import { SystemAdminOverview } from "@/components/admin/system-admin-overview";
 import { Card } from "@/components/ui/card";
 import { AppRouteLoadingState } from "@/components/ui/loading-state";
@@ -11,6 +10,8 @@ import { canAccess, resolveNavigationMode, type AccessContext, type PhoenixRole 
 import { getSystemAdminOverviewData } from "@/lib/admin/system-overview";
 import { resolveAccessContextFromPage, resolveViewerIdentityFromPage } from "@/lib/auth/server";
 import { formatHrIdForDisplay } from "@/lib/hr-id";
+import { readHomeNotices } from "@/lib/notifications/home-notices";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 export const dynamic = "force-dynamic";
 
@@ -85,6 +86,8 @@ export default async function AdminCommandPage() {
   // straight back out. A role losing a tool nobody noticed it used is one failure; a role gaining
   // a figure nobody meant it to see is the worse one.
   if (access.role === "Super Admin") {
+    // The two notices are asked about beside the page's own reads, so they are on it when it opens.
+    void readHomeNotices();
     return (
       <Suspense
         fallback={
@@ -166,19 +169,15 @@ async function SystemAdminOverviewContent({ access }: { access: AccessContext })
           <p className="mt-4 text-sm text-rose-700">
             The overview could not load its executive and workforce data.
           </p>
-          <p className="mt-3 break-all border border-rose-200 bg-white/50 p-3 font-mono text-xs text-rose-800">
-            {result.error ?? "Unknown error occurred"}
+          <p className="mt-3 [overflow-wrap:anywhere] border border-rose-200 bg-white/50 p-3 font-mono text-xs text-rose-800">
+            <BreakableCode value={result.error ?? "Unknown error occurred"} />
           </p>
         </Card>
       </div>
     );
   }
 
-  // The identity is BACK, but as a 92px strip and not as the band that was removed. The full-bleed
-  // `AdminHeroFrame` + `CeoHeroIdentity` block went on 2026-09-03 — "remove from all pages this
-  // dump block" — and later the same day the owner asked for the identity back in the employee
-  // portal's idiom, thin, under 96px. It shipped on the HR overview first and he then named this
-  // page: "and /admin". The mount and the full history are in system-admin-overview.tsx.
+  // The slow half (double visits, attendance, spend) streams inside SystemAdminOverview, in its place on the page.
   return (
     <div className="min-w-0 max-w-full overflow-x-hidden">
       <SystemAdminOverview
@@ -195,14 +194,6 @@ async function SystemAdminOverviewContent({ access }: { access: AccessContext })
           roleLabel: viewer.roleLabel,
         }}
       />
-      <Suspense fallback={<CeoPhaseBSkeleton variant="admin" />}>
-        <CeoPhaseBWidgets
-          access={access}
-          adminSignalsPrefetched={result.data.ceo.adminSignals}
-          sosPrefetched={result.data.ceo.sos}
-          variant="admin"
-        />
-      </Suspense>
     </div>
   );
 }

@@ -57,6 +57,24 @@ export function carriedLeaveDebtLabel(days: number): string | null {
   return days > 0 ? `${vacationDaysLabel(days)} owed from an earlier leave period` : null;
 }
 
+/** The line that says why a leave year holds more than its own days: unused ones that moved in, three at most. */
+export function movedInLeaveLabel(days: number | null | undefined): string | null {
+  return days && days > 0 ? `Includes ${vacationDaysLabel(days)} from the leave year before` : null;
+}
+
+/** How far off the last day of a leave year is: "Last day is today", "1 day to go", "12 days to go". */
+export function leaveYearLastDayLabel(daysUntilLastDay: number): string {
+  return daysUntilLastDay <= 0 ? "Last day is today" : `${vacationDaysLabel(daysUntilLastDay)} to go`;
+}
+
+/** What is added to or taken off the days left before the ones above three are counted, one line each. */
+export function leaveYearEndingNotes(row: { stillBuildingDays: number; waitingDays: number }): string[] {
+  return [
+    row.stillBuildingDays > 0 ? `+ ${vacationDaysLabel(row.stillBuildingDays)} still building up` : null,
+    row.waitingDays > 0 ? `− ${vacationDaysLabel(row.waitingDays)} waiting for approval` : null,
+  ].filter((note): note is string => note !== null);
+}
+
 /** "1 warning", "2 warnings" — never "1 warning(s)". */
 export function overlapWarningsLabel(count: number): string {
   return `${count} ${count === 1 ? "warning" : "warnings"}`;

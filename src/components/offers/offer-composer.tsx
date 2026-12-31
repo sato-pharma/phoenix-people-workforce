@@ -33,12 +33,14 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AdminTableShell } from "@/components/admin/admin-design-system";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   addDays,
   DEFAULT_OFFER_VALIDITY_DAYS,
   firstOfNextMonth,
+  offerDayInWords,
   parseLetterDate,
   todayInCairo,
   toLetterDate,
@@ -65,7 +67,7 @@ import {
 } from "@/lib/offers/template-choice";
 import { cn } from "@/lib/utils";
 import { formatOfferVacancyLabel } from "@/lib/offers/vacancy-label";
-import { reportsToChoicesForTitle } from "@/lib/offers/reports-to-choices";
+import { reportsToChoicesForTitle, reportsToForSeat } from "@/lib/offers/reports-to-choices";
 import {
   OFFER_SEAT_REQUIRED_MESSAGE,
   OFFER_START_DATE_REQUIRED_MESSAGE,
@@ -81,6 +83,7 @@ import {
   type OfferListFilter,
 } from "@/lib/offers/list-filter";
 import { canonicalHrIdKey } from "@/lib/hr-id";
+import { isConnectionFailure, readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import {
   OFFER_EMAIL_MESSAGE_MAX,
   cairoLongDate,
@@ -96,6 +99,7 @@ import type {
   OfferTemplate,
   OfferVacancyOption,
 } from "@/lib/offers/types";
+import { askConfirm, askText } from "@/components/ui/ask";
 
 /**
  * An offer the candidate answered through the joining form (2026-10-08): the record is already made,
@@ -305,7 +309,7 @@ function OfferCopiedTo({ offer }: { offer: OfferRecord }) {
     <>
       {lines.map((line) => (
         <span className="mt-0.5 block text-xs text-slate-500 [overflow-wrap:anywhere]" key={line.label}>
-          <span className="font-bold text-phx-ink-soft">{line.label}</span> {line.addresses.join(", ")}
+          <span className="font-bold text-phx-ink-soft">{line.label}</span> <BreakableCode value={line.addresses.join(", ")} />
         </span>
       ))}
     </>
@@ -574,10 +578,26 @@ export function OfferComposer({
         dateOfIssue: draft.dateOfIssue,
         // The offer being edited is not a duplicate of itself.
         existingEmails: offers.filter((offer) => offer.id !== savedId).map((offer) => offer.candidateEmail),
+        reportsTo: draft.reportsTo,
+        seatReportsTo: reportsToForSeat(
+          draft.title,
+          vacancies.find((vacancy) => String(vacancy.vacancyId) === draft.vacancyId),
+        ),
         startDate: draft.startDate,
         validUntil: draft.validUntil,
       }),
-    [draft.candidateEmail, draft.dateOfIssue, draft.startDate, draft.validUntil, offers, savedId],
+    [
+      draft.candidateEmail,
+      draft.dateOfIssue,
+      draft.reportsTo,
+      draft.startDate,
+      draft.title,
+      draft.vacancyId,
+      draft.validUntil,
+      offers,
+      savedId,
+      vacancies,
+    ],
   );
 
   // The same reader the server runs before sending, so what this screen says will be copied is what
@@ -650,7 +670,7 @@ export function OfferComposer({
       if (!response.ok) throw new Error(payload.message || "The preview could not be rendered.");
       setPreviewHtml(payload.html ?? "");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "The preview could not be rendered.", "error");
+      onReport(readFailureMessage(error, "The preview could not be rendered."), "error");
     }
   }, [fields, onReport, template]);
 
@@ -706,6 +726,10 @@ export function OfferComposer({
     };
   }, [draft.dateOfIssue, draft.title, proposeReference]);
 
+  function seatById(vacancyId: string) {
+    return vacancies.find((option) => String(option.vacancyId) === vacancyId);
+  }
+
   /**
    * Choosing a title fills its cost of living, its reporting line, its contract term, what the
    * letter says the job IS, and — where the title has one — the letter design it is written on.
@@ -724,7 +748,8 @@ export function OfferComposer({
       // Only when the title is known. A blank rather than a zero, because a zero would look like a
       // valid answer and would silently inflate basic and transport on a signed letter.
       costOfLiving: match ? String(match.costOfLiving) : current.costOfLiving,
-      reportsTo: match?.reportsTo ?? current.reportsTo,
+      // A District Manager's line is the chosen seat's own manager; every other title keeps the catalogue's.
+      reportsTo: reportsToForSeat(title, seatById(current.vacancyId)) ?? match?.reportsTo ?? current.reportsTo,
       // The paragraph this position's letters open with. `?? current` for the same reason as the
       // fields above — a title nobody has worded yet must not wipe a paragraph typed here for this
       // one letter. Blank then stands, and blank prints the standard sentence.
@@ -743,19 +768,21 @@ export function OfferComposer({
    * where the organogram holds "Qena 1" and "Qena 2", so the letter and the seat disagreed about
    * the job on the day it was signed.
    *
-   * It does NOT touch "Reports to", and that is deliberate rather than an omission. The letter's
-   * reporting line is a ROLE — every production offer reads "District Sales Manager" — while the
-   * seat carries a PERSON's name. Substituting one for the other would rewrite what the letter
-   * promises about the job, and the person in that chair can change before the first working day.
+   * It fills "Reports to" for a DISTRICT MANAGER only, with the seat manager's job TITLE: in Pedia,
+   * Alex-BHR, Delta (1) and Delta (2) report to the Regional Sales Manager and every other district
+   * to the National Sales Manager (owner, 24 Dec 2026; `reportsToForSeat`). Never the manager's
+   * NAME — the letter's reporting line is a ROLE, and the person in that chair can change before the
+   * first working day. Every other title keeps the line its job title carries.
    *
    * Clearing the seat leaves territory exactly as it stands. Un-choosing a seat is not a statement
    * that the territory was wrong, and blanking a field somebody typed is never a safe read of a
    * click meant to undo something else.
    */
   function chooseVacancy(value: string) {
-    const vacancy = vacancies.find((option) => String(option.vacancyId) === value);
+    const vacancy = seatById(value);
     setDraft((current) => ({
       ...current,
+      reportsTo: reportsToForSeat(current.title, vacancy) ?? current.reportsTo,
       territory: vacancy?.areaName?.trim() || current.territory,
       vacancyId: value,
     }));
@@ -821,10 +848,11 @@ export function OfferComposer({
       await call(`/api/recruitment/candidates/${encodeURIComponent(linkCandidateId)}/offer-letter`, "PATCH", { offerId });
     } catch (error) {
       linkedOfferRef.current = null;
+      const why = saveFailureMessage(error, "the link was refused");
       onReport(
-        `The offer was saved, but it could not be linked to the candidate's record: ${
-          error instanceof Error ? error.message : "the link was refused"
-        }`,
+        isConnectionFailure(error)
+          ? `The offer was saved. For its link to the candidate's record: ${why}`
+          : `The offer was saved, but it could not be linked to the candidate's record: ${why}`,
         "error",
       );
     }
@@ -855,8 +883,23 @@ export function OfferComposer({
    * Only for a SENT offer. A draft has not been answered because it has not been asked, and
    * re-answering an offer already marked accepted or declined would overwrite a recorded fact with
    * a mis-click - which is why this is not offered on those rows either.
+   *
+   * Declined asks first (owner, 2026-12-24: an offer was marked declined by one mistaken press). It
+   * closes the candidate's link and moves the CV behind the letter to Rejected, and no button on the
+   * row puts it back to Sent.
    */
   async function recordAnswer(offer: OfferRecord, status: "accepted" | "declined") {
+    if (
+      status === "declined" &&
+      !(await askConfirm(
+        `Mark offer ${offer.reference} to ${offer.candidateName} as declined?\n\n` +
+          "Do this only if the candidate said no. Their offer link stops working, a CV linked to this " +
+          "offer moves to Rejected, and they are sent nothing.",
+        { title: "Mark as declined", confirmLabel: "Mark as declined", tone: "danger" },
+      ))
+    ) {
+      return;
+    }
     setBusy(offer.id);
     try {
       const payload = (await call(`/api/offers/${offer.id}`, "PATCH", { status })) as { offer?: OfferRecord };
@@ -865,7 +908,7 @@ export function OfferComposer({
       }
       onReport(`${offer.candidateName} ${status} offer ${offer.reference}.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not record that answer.", "error");
+      onReport(saveFailureMessage(error, "Could not record that answer."), "error");
     } finally {
       setBusy(null);
     }
@@ -878,7 +921,7 @@ export function OfferComposer({
    * "withdrawn" has been a valid status since the module shipped, the PATCH route has always
    * accepted it, and NOTHING has ever sent it — the same hole Accepted and Declined sat in until
    * the day before. So withdrawing an offer meant writing the row on production by hand, which is
-   * exactly how Abdallah Saad's SP-HR-MR-2026-025 was withdrawn on 2026-09-29, and how the five
+   * exactly how Abdallah Raouf's SP-HR-MR-2026-025 was withdrawn on 2026-09-29, and how the five
    * withdrawn offers before it got there. A status only a database write can reach is not a state
    * the business owns.
    *
@@ -908,11 +951,12 @@ export function OfferComposer({
           ? "The candidate accepted it, but nobody has joined from it. Their joining link closes and they are sent nothing."
           : "The candidate is sent nothing; their offer link will say the offer was withdrawn.";
     if (
-      !window.confirm(
+      !(await askConfirm(
         `Withdraw offer ${offer.reference} to ${offer.candidateName}?\n\n` +
           `${reach}\n\nIt can no longer be accepted, declined or resent. Reaching this candidate again ` +
           "means Update offer, which goes through approval again.",
-      )
+        { title: "Withdraw offer", confirmLabel: "Withdraw offer", tone: "danger" },
+      ))
     ) {
       return;
     }
@@ -926,7 +970,7 @@ export function OfferComposer({
       }
       onReport(`Offer ${offer.reference} to ${offer.candidateName} was withdrawn.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not withdraw this offer.", "error");
+      onReport(saveFailureMessage(error, "Could not withdraw this offer."), "error");
     } finally {
       setBusy(null);
     }
@@ -946,11 +990,12 @@ export function OfferComposer({
    */
   async function expireOffer(offer: OfferRecord) {
     if (
-      !window.confirm(
+      !(await askConfirm(
         `Tell ${offer.candidateName} at ${offer.candidateEmail} that offer ${offer.reference} has expired, and withdraw it?\n\n` +
           "A short notice goes to the candidate, and the offer is taken back — it can no longer be " +
           "accepted, declined or resent, and this cannot be undone.",
-      )
+        { title: "Offer expired", confirmLabel: "Tell them and withdraw", tone: "danger" },
+      ))
     ) {
       return;
     }
@@ -978,7 +1023,7 @@ export function OfferComposer({
         "success",
       );
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not mark this offer expired.", "error");
+      onReport(saveFailureMessage(error, "Could not mark this offer expired."), "error");
     } finally {
       setBusy(null);
     }
@@ -987,7 +1032,7 @@ export function OfferComposer({
   /**
    * Send a sent offer's letter again — the same letter, to the same address (owner, 2026-09-28).
    *
-   * For the candidate who says it never arrived: on 2026-09-28 Resend accepted Norhan Gamal's offer
+   * For the candidate who says it never arrived: on 2026-09-28 Resend accepted AI-0025's offer
    * and then failed it, the row read "sent", and the only way to reach her again was to withdraw the
    * letter and compose a new one under a new reference. The server renders from the snapshot frozen
    * at the first send and changes nothing on the row.
@@ -996,7 +1041,7 @@ export function OfferComposer({
    * request id per press, so a double-submit of that press still sends a single letter.
    */
   async function resendOffer(offer: OfferRecord) {
-    if (!window.confirm(`Send offer ${offer.reference} to ${offer.candidateEmail} again? The same letter goes out; nothing on the offer changes.`)) {
+    if (!(await askConfirm(`Send offer ${offer.reference} to ${offer.candidateEmail} again? The same letter goes out; nothing on the offer changes.`, { title: "Send again", confirmLabel: "Send again", tone: "danger" }))) {
       return;
     }
     setBusy(offer.id);
@@ -1018,7 +1063,7 @@ export function OfferComposer({
         "success",
       );
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not resend this offer.", "error");
+      onReport(saveFailureMessage(error, "Could not resend this offer."), "error");
     } finally {
       setBusy(null);
     }
@@ -1065,7 +1110,7 @@ export function OfferComposer({
       await linkLetterToCandidate(offer.id);
       return offer.id;
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not save this offer.", "error");
+      onReport(saveFailureMessage(error, "Could not save this offer."), "error");
       return null;
     } finally {
       setBusy(null);
@@ -1101,7 +1146,7 @@ export function OfferComposer({
    */
   async function startUpdate(offer: OfferRecord) {
     if (
-      !window.confirm(
+      !(await askConfirm(
         `Update offer ${offer.reference} to ${offer.candidateName}?\n\n` +
           "The version already sent is kept. The offer opens here for you to change; nothing is emailed until you press " +
           (canApprove ? "Send updated offer" : "Send for approval") +
@@ -1110,7 +1155,8 @@ export function OfferComposer({
             ? `\n\nThis offer is ${offerStatusLabel(offer.status).toLowerCase()}. Once the update is sent it is back to Sent, and the candidate answers it again.` +
               (offer.employeeHrId ? " They are already on the Employee Master, so they accept by replying to the email and you mark it Accepted." : "")
             : ""),
-      )
+        { title: "Update offer", confirmLabel: "Open for changes" },
+      ))
     ) {
       return;
     }
@@ -1122,7 +1168,7 @@ export function OfferComposer({
         openDraft(payload.offer);
       }
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not start updating this offer.", "error");
+      onReport(saveFailureMessage(error, "Could not start updating this offer."), "error");
     } finally {
       setBusy(null);
     }
@@ -1131,10 +1177,11 @@ export function OfferComposer({
   /** Throw an unsent update away: the version that went out comes back exactly as it was. */
   async function cancelUpdate(offer: OfferRecord) {
     if (
-      !window.confirm(
+      !(await askConfirm(
         `Cancel the update to offer ${offer.reference}?\n\n` +
           "Your changes are discarded and the offer goes back to the version already sent, which the candidate can accept again.",
-      )
+        { title: "Discard the update", confirmLabel: "Discard the update", tone: "danger", cancelLabel: "Keep the update" },
+      ))
     ) {
       return;
     }
@@ -1151,7 +1198,7 @@ export function OfferComposer({
       }
       onReport(`The update was cancelled. Offer ${offer.reference} is back to the version already sent to ${offer.candidateName}.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not cancel this update.", "error");
+      onReport(saveFailureMessage(error, "Could not cancel this update."), "error");
     } finally {
       setBusy(null);
     }
@@ -1163,10 +1210,10 @@ export function OfferComposer({
    * with the note in the same box, because the note is the only thing she will have to go on.
    */
   async function rejectOffer(offer: OfferRecord) {
-    const reason = window.prompt(
+    const reason = await askText(
       `Reject the offer for ${offer.candidateName} (${offer.reference})?\n\n` +
         "It goes back to draft and nothing is sent to the candidate. Add a note for Talent Acquisition (optional):",
-      "",
+      { title: "Reject offer", confirmLabel: "Reject offer", tone: "danger", multiline: true },
     );
     if (reason === null) return;
     setBusy(offer.id);
@@ -1182,7 +1229,7 @@ export function OfferComposer({
       }
       onReport(`The offer for ${offer.candidateName} was rejected and is back in draft. Nothing was sent.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not reject this offer.", "error");
+      onReport(saveFailureMessage(error, "Could not reject this offer."), "error");
     } finally {
       setBusy(null);
     }
@@ -1279,7 +1326,7 @@ export function OfferComposer({
         "success",
       );
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not send this offer.", "error");
+      onReport(saveFailureMessage(error, "Could not send this offer."), "error");
     } finally {
       setBusy(null);
     }
@@ -1292,7 +1339,7 @@ export function OfferComposer({
       <p className="mt-1 whitespace-nowrap text-lg font-black tabular-nums text-slate-900">
         {value > 0 ? `EGP ${offerMoney(value)}` : "—"}
       </p>
-      {note && value > 0 ? <p className="mt-0.5 whitespace-nowrap text-phx-xs text-phx-ink-faint">{note}</p> : null}
+      {note && value > 0 ? <p className="mt-0.5 break-words text-phx-xs text-phx-ink-faint">{note}</p> : null}
     </div>
   );
 
@@ -1483,7 +1530,7 @@ export function OfferComposer({
                 <div className="min-w-0">
                   <p className="break-words text-sm font-black text-slate-900">{offer.candidateName}</p>
                   <p className="break-words text-xs text-slate-500">
-                    {offer.title} · EGP {offerMoney(offer.totalMonthly)} · starts {offer.startDate || "not set"} · sent {offerWhen(offer.approval?.requestedAt ?? null)}
+                    {offer.title} · EGP {offerMoney(offer.totalMonthly)} · starts {offer.startDate ? offerDayInWords(offer.startDate) : "not set"} · sent {offerWhen(offer.approval?.requestedAt ?? null)}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -1517,11 +1564,11 @@ export function OfferComposer({
       >
         <div className="grid gap-4 px-5 py-5 sm:px-6 md:grid-cols-2 xl:grid-cols-3">
           {sectionHeading(1, "Candidate", "Who the offer is for, and how the letter greets them.")}
-          {text("candidateName", "Candidate name", "SAMAA SHALABY")}
+          {text("candidateName", "Candidate name", "SANAA SHOKEIR")}
           {text(
             "salutationName",
             "How the letter addresses them",
-            "Dr SAMAA SHALABY",
+            "Dr SANAA SHOKEIR",
             // Shows the resolved value rather than the rule, so nobody has to work out what a blank
             // box will produce. This is the salutation that reaches the candidate.
             fields.salutationName
@@ -1674,7 +1721,7 @@ export function OfferComposer({
                 value={draft.reportsTo}
               />
               <p className={offerHintClassName}>Prints on the letter as “reporting to the {draft.reportsTo.trim() || "…"}”.</p>
-              {noteList(offerWarningsFor(warnings, "reportsTo" as OfferDraftWarning["field"]))}
+              {noteList(offerWarningsFor(warnings, "reportsTo"))}
             </div>
           ) : (
             text("reportsTo", "Reports to", "National Sales Manager")
@@ -1896,7 +1943,7 @@ export function OfferComposer({
                   setListLimit(OFFER_LIST_PAGE);
                 }
               }}
-              placeholder="Search by name, email, job title or reference"
+              placeholder="Name, email or reference"
               type="search"
               value={listQuery}
             />
@@ -1971,19 +2018,19 @@ export function OfferComposer({
                 scroll, however many controls a row grows. */}
             {/* "Sent by" (owner, 2026-11-10) took its width from Candidate, Title and Package, which wrap. */}
             <colgroup>
-              <col className="w-[21%]" />
-              <col className="w-[13%]" />
-              <col className="w-[11%]" />
-              <col className="w-[11%]" />
-              <col className="w-[11%]" />
-              <col className="w-[13%]" />
               <col className="w-[20%]" />
+              <col className="w-[15%]" />
+              <col className="w-[13%]" />
+              <col className="w-[14%]" />
+              <col className="w-[9%]" />
+              <col className="w-[11%]" />
+              <col className="w-[18%]" />
             </colgroup>
             <thead>
               <tr className="border-b border-slate-200/80 bg-slate-50/60 text-left">
                 {["Candidate", "Title", "Package", "Status", "Sent", "Sent by", ""].map((heading) => (
                   <th
-                    className="break-words px-5 py-3 text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft"
+                    className="break-words px-3 py-3 text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft"
                     key={heading}
                   >
                     {heading}
@@ -1994,30 +2041,29 @@ export function OfferComposer({
             <tbody>
               {shownOffers.map((offer) => (
                 <tr className="border-b border-slate-100 last:border-0" key={offer.id}>
-                  <td className="break-words px-5 py-3">
+                  <td className="break-words px-3 py-3">
                     <span className="block font-bold text-slate-900">{offer.candidateName}</span>
-                    {/* `break-all`: an email address has no space to break at. */}
-                    <span className="block break-all text-xs text-slate-500">{offer.candidateEmail}</span>
+                    <span className="block break-words text-xs text-slate-500"><BreakableCode value={offer.candidateEmail} /></span>
                     <OfferCopiedTo offer={offer} />
                   </td>
-                  <td className="break-words px-5 py-3 text-slate-600">
+                  <td className="break-words px-3 py-3 text-slate-600">
                     {offer.title}
                     <OfferSeat offer={offer} vacancies={vacancies} vacanciesUnread={vacanciesUnread} />
                     <OfferApprovalNote offer={offer} />
                   </td>
-                  <td className="break-words px-5 py-3 text-right tabular-nums text-slate-900">
+                  <td className="break-words px-3 py-3 text-right tabular-nums text-slate-900">
                     EGP {offerMoney(offer.totalMonthly)}
                   </td>
-                  <td className="px-5 py-3">
+                  <td className="px-3 py-3">
                     <Badge className="capitalize" variant={STATUS_VARIANT[offer.status]}>
                       {offerStatusLabel(offer.status)}
                     </Badge>
                   </td>
-                  <td className="break-words px-5 py-3 text-slate-600">{offerWhen(offer.sentAt)}</td>
-                  <td className="break-words px-5 py-3 text-slate-600">
+                  <td className="break-words px-3 py-3 text-slate-600">{offerWhen(offer.sentAt)}</td>
+                  <td className="break-words px-3 py-3 text-slate-600">
                     <OfferSentBy offer={offer} people={people} />
                   </td>
-                  <td className="px-5 py-3">
+                  <td className="px-3 py-3">
                     {/* Wraps rather than scrolls: the fits-the-screen rule, and three controls do
                         not fit one line at 375px. */}
                     <div className="flex flex-wrap justify-end gap-1.5">
@@ -2151,7 +2197,7 @@ export function OfferComposer({
                       ) : canManage && offer.status === "accepted" ? (
                         <Button asChild size="sm" type="button">
                           <a href={`${addEmployeeHref}?fromOffer=${encodeURIComponent(offer.id)}`}>
-                            <UserPlus className="h-3.5 w-3.5" /> Add employee
+                            <UserPlus className="h-3.5 w-3.5" /> Add Employee
                           </a>
                         </Button>
                       ) : null}
@@ -2192,12 +2238,11 @@ export function OfferComposer({
                       how these are read — an offer was a name and nothing else.
                       Measured 2026-09-08: three offers sat here reading as three different people,
                       and were one person testing the feature into a single inbox. Nothing on this
-                      card could have shown that. `break-all` because an email has no space to break
-                      at, and no `truncate` because a half-shown address is worse than a wrapped one:
+                      card could have shown that. It wraps after the "@" or a dot, never inside a name, and no `truncate` because a half-shown address is worse than a wrapped one:
                       the whole value of this line is telling two addresses apart. */}
                   {/* The job second, then who it went to (owner, 2026-11-10: "premium polish"). */}
                   <p className="mt-0.5 break-words text-xs font-semibold text-slate-700">{offer.title}</p>
-                  <p className="mt-0.5 break-all text-xs text-slate-500">{offer.candidateEmail}</p>
+                  <p className="mt-0.5 break-words text-xs text-slate-500"><BreakableCode value={offer.candidateEmail} /></p>
                   <OfferCopiedTo offer={offer} />
                   <OfferSeat offer={offer} vacancies={vacancies} vacanciesUnread={vacanciesUnread} />
                   <OfferApprovalNote offer={offer} />
@@ -2372,7 +2417,7 @@ export function OfferComposer({
                 ) : canManage && offer.status === "accepted" ? (
                   <Button asChild size="sm" type="button">
                     <a href={`${addEmployeeHref}?fromOffer=${encodeURIComponent(offer.id)}`}>
-                      <UserPlus className="h-3.5 w-3.5" /> Add employee
+                      <UserPlus className="h-3.5 w-3.5" /> Add Employee
                     </a>
                   </Button>
                 ) : null}

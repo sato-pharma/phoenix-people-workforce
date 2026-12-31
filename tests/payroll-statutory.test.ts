@@ -11,11 +11,11 @@ import {
   computeSocialInsurance,
   computeStatutory,
 } from "../src/lib/payroll/statutory/calculator.ts";
-import { DEFAULT_STATUTORY_CONFIG } from "../src/lib/payroll/statutory/config.ts";
+import { STATUTORY_CONFIG_2026 } from "../src/lib/payroll/statutory/defaults.ts";
 import { validateSalaryRows } from "../src/lib/payroll/salary-import.ts";
 import type { PayrollSalarySource } from "../src/lib/payroll/salary-source-model.ts";
 
-const CONFIG = DEFAULT_STATUTORY_CONFIG;
+const CONFIG = STATUTORY_CONFIG_2026;
 const PERIOD: CopilotPeriod = { month: 6, year: 2026 };
 
 function statSource(overrides: Partial<PayrollSalarySource> = {}): PayrollSalarySource {

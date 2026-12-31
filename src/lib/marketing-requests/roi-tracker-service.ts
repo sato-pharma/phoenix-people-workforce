@@ -22,6 +22,7 @@
 // reveal clamp are all inherited from getMarketingRoiReport — none of it is re-implemented.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { distributorCompanyName } from "@/lib/sales/distributor-company";
 import type { AccessContext } from "@/lib/auth/permissions";
 import {
   buildKpiBand,
@@ -254,7 +255,7 @@ export async function getMarketingRoiTracker(
       customerCode: pharmacy.customerCode,
       distributorCode,
       distributorName: distributorCode
-        ? distributorNameByCode.get(distributorCode.trim().toUpperCase()) ?? distributorCode
+        ? distributorCompanyName(distributorCode, distributorNameByCode.get(distributorCode.trim().toUpperCase()))
         : null,
       pharmacyName: pharmacy.pharmacyName,
       referenceStatus,

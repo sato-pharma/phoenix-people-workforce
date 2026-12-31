@@ -139,7 +139,7 @@ export function runRecruitmentWorkspaceExcludeFiltersTests() {
   assert.ok(toasts.includes("setEntries((current) => [...current, entry]);"), "a fifth decision does not cut the first one's Undo short");
   assert.ok(toasts.includes("{entries.slice(-4).map((entry) => ("), "only the newest four toasts are drawn");
   const rows = source("src/components/recruitment/workspace/use-workspace-rows.ts");
-  assert.ok(rows.includes('setState({ error: errorText(error, "The CVs could not be loaded."), loading: false, loadingMore: false, nextCursor: null, rows: [] });'), "a failed reload drops the old view's rows");
+  assert.ok(rows.includes('setState({ error: readFailureMessage(error, "The CVs could not be loaded."), loading: false, loadingMore: false, nextCursor: null, rows: [] });'), "a failed reload drops the old view's rows");
   const cvActions = source("src/components/recruitment/workspace/cv-actions.tsx");
   assert.ok(cvActions.includes("event.currentTarget.blur();"), "the call result drop-down lets go of focus");
 

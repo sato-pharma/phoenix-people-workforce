@@ -212,8 +212,8 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
   {
     const board = stripComments(read("src/lib/phoenix-crm/server/refused-readings-board.ts"));
     assert.ok(
-      board.includes('${mock ? ", device_mocked" : ""}'),
-      "device_mocked is named in the select ONLY under the Super Admin's flag — for anyone else it is never asked of the database",
+      board.includes('${mock ? ", device_mocked, fake_signs" : ""}'),
+      "device_mocked and the fake-location signs are named in the select ONLY under the Super Admin's flag — for anyone else they are never asked of the database",
     );
     assert.equal((board.match(/device_mocked/g) ?? []).length, 3, "and appears nowhere else in the service but that select and its read-back");
     assert.ok(board.includes("if (mock) {"), "the read-back is behind the same flag");
@@ -236,6 +236,15 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
     );
     assert.ok(board.includes("if (customerError) break;"), "a failed name chunk still ends the names there, as the one-at-a-time walk did");
     assert.ok(board.includes("if (visits.error || places.error) continue;"), "and a failed saves chunk is still skipped, never fatal");
+    // 🔴 A far visit kept as refused, or left waiting, is not a save (review, 23 Dec 2026): its row is in
+    // `phoenix_crm_visits` like any other, so a rep still blocked at that customer read "Got through afterwards".
+    assert.match(
+      board,
+      /\.from\("phoenix_crm_far_visit_holds"\)\s*\.select\("visit_id"\)\s*\.in\("customer_id", slice\)\s*\.neq\("status", "approved"\)\s*\.eq\("is_test", false\)/,
+      "the holds that were not approved are read beside the visits, for the same customers",
+    );
+    assert.ok(board.includes("if (holds.error) continue;"), "with the holds unread, none of that chunk's visits is believed: never 'got through' on a failed read");
+    assert.match(board, /for \(const row of \(visits\.data \?\? \[\]\) as Row\[\]\) \{\s*if \(held\.has\(String\(row\.id\)\)\) continue;/, "🔴 and a held visit is never one of the saves");
     assert.match(
       loader,
       /await Promise\.all\(\[\s*mapWithConcurrency\(chunkStarts\(customerIds\.length\)[\s\S]*?loadPeopleNames\([\s\S]*?loadLaterSaves\(attempts\),\s*\]\)/,
@@ -254,10 +263,17 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
     assert.deepEqual(
       namers.sort(),
       [
+        // The picture of a blocked person's screen (owner, 26 Dec 2026): one read, that the refusal is their own.
+        "src/lib/error-monitor/user-error-screens.ts",
         // Timetables that keep failing (owner, 14 Nov 2026, "List + declare"): the two timetable refusals
         // only, listed by building, read for the Super Admin and the SFE Manager
         // only (`canDecideValidationReviews`), on Place checks.
         "src/lib/phoenix-crm/server/failing-timetables.ts",
+        // Which try with a fake location this is (owner, 26 Dec 2026): counted at the door, from the person's own rows.
+        "src/lib/phoenix-crm/server/fake-location-attempts.ts",
+        // A fake location refused (owner, 25 Dec 2026): the person's own earlier refusals, read at the door to judge
+        // the next position, and for the notices. The person reads only the refusal's own words.
+        "src/lib/phoenix-crm/server/fake-location.ts",
         // The Far-visit week (owner, 28 Nov 2026): every far refusal as a rejected day, read for the far-visit count's
         // readers only (`canReadFarVisitWeekReport` = `readsPlaceVsActual`), never a rep.
         "src/lib/phoenix-crm/server/far-visit-week-report.ts",
@@ -266,6 +282,9 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
         "src/lib/phoenix-crm/server/places-to-recheck.ts",
         "src/lib/phoenix-crm/server/refused-readings-board.ts",
         "src/lib/phoenix-crm/server/refused-readings.ts",
+        // The Suspicious report (owner, 26 Dec 2026): the blocked fake locations, for HR, and for each manager only the
+        // tries that were sent to them (`canReadSuspiciousVisits`), never a rep.
+        "src/lib/phoenix-crm/server/suspicious-visits.ts",
         // List Validation (owner, 26 Nov 2026): the place refusals per AM and PM customer, counted as "tried and
         // blocked" days, read for the Super Admin and the SFE Manager only (`canReadValidationProgress`), and
         // never shown to a rep.
@@ -278,7 +297,13 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
     for (const file of walk("src")) {
       if (/refused-readings-board/.test(stripComments(read(file))) && !file.endsWith("server/refused-readings-board.ts")) importers.push(file);
     }
-    assert.deepEqual(importers, [], "no file in src imports the board — only its own admin page does");
+    assert.deepEqual(
+      importers,
+      // The Suspicious report draws its map and photo with the board's own three helpers (owner, 26 Dec 2026). Its page
+      // is HR's and the managers', never a rep's.
+      ["src/lib/phoenix-crm/server/suspicious-visits.ts"],
+      "no other file in src imports the board — only its own admin page does",
+    );
   }
 
   // ── 7 · The page: gate one, the audience, and the shape ─────────────────────────────────────────
@@ -292,10 +317,16 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
     assert.ok(code.includes("readsMockAnswer(viewer)"), "the mock-location line is drawn only on the strength of the service's own predicate");
     assert.doesNotMatch(code, /<(?:button|form|input)\b|onClick|fetch\(|"use server"/, "nothing on this page acts");
 
-    assert.equal((code.match(/table-fixed/g) ?? []).length, 2, "both tables are fixed-layout");
-    assert.equal((code.match(/<colgroup>/g) ?? []).length, 2, "each with its colgroup");
-    assert.equal((code.match(/hidden lg:block/g) ?? []).length, 2, "each desktop table is hidden on a phone");
-    assert.equal((code.match(/lg:hidden/g) ?? []).length, 2, "and each has its phone cards beside it");
+    // The latest refusals come 20 at a time through the shared list, whose own table is the fixed one.
+    assert.equal((code.match(/table-fixed/g) ?? []).length, 1, "the reps' table is fixed-layout");
+    assert.match(code, /<PagedRows[\s\S]*?rows=\{board\.latest\.map\(/, "every latest refusal goes to the paged list");
+    const list = stripComments(read("src/components/ui/paged-rows.tsx"));
+    assert.match(list, /hidden lg:block">\s*<table className="w-full table-fixed/, "the paged list's own table is fixed too, and hidden on a phone");
+    assert.match(list, /lg:hidden">\s*\{shown\.rows\.map/, "with its phone cards beside it");
+    assert.equal((code.match(/<colgroup>/g) ?? []).length, 1, "the reps' table with its colgroup");
+    assert.match(list, /<colgroup>/, "and the paged list with its own");
+    assert.equal((code.match(/hidden lg:block/g) ?? []).length, 1, "the reps' table is hidden on a phone");
+    assert.equal((code.match(/lg:hidden/g) ?? []).length, 1, "and has its phone cards beside it");
     assert.doesNotMatch(code, /overflow-x|min-w-\[|rounded/, "no horizontal scroll, no fixed floor, and square edges");
     assert.equal((code.match(/<Readings entry=\{entry\} showMock=\{showMock\} \/>/g) ?? []).length, 2, "the refusal's facts come from one component, so the table and the card cannot print different ones");
     assert.equal((code.match(/<RepSummary entry=\{entry\} \/>/g) ?? []).length, 2, "and so does a rep's line");
@@ -379,7 +410,7 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
     assert.equal(byId.get("r5"), null, "and a stored value that is not the shape of a slot is no photo at all");
     assert.equal(byId.get("r6"), null, "an empty string is none either");
     assert.match(sfe.selects[0] ?? "", /\bphoto_path\b/, "the photo pointer is asked of the database for the SFE Manager");
-    assert.doesNotMatch(sfe.selects[0] ?? "", /device_mocked/, "while the mock-location answer still is not");
+    assert.doesNotMatch(sfe.selects[0] ?? "", /device_mocked|fake_signs/, "while the mock-location answer still is not");
 
     const owner = await load(viewer({ superAdmin: true }));
     assert.match(owner.selects[0] ?? "", /\bphoto_path\b/, "and for the Super Admin: the two readers see the same picture");
@@ -394,7 +425,7 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
     assert.ok(code.includes("path={entry.photoPath}"), "and it is handed the pointer, nothing signed");
     assert.match(code, /className=\{size\} lazy path=/, "lazy — a worklist of a hundred must not fetch every picture, twice, on open");
     assert.ok(code.includes("None kept"), "a row with no photo says so in words instead of drawing a broken tile");
-    assert.equal((code.match(/<th className="px-3 py-3">Photo<\/th>/g) ?? []).length, 1, "the table has its Photo column");
+    assert.match(code, /\{ label: "Photo", percent: \d+ \}/, "the table has its Photo column");
 
     // The shared thumbnail passes `lazy` down to the one `<img>`, and by default nothing changes for the other surfaces.
     const thumb = stripComments(read("src/components/phoenix-crm/photo.tsx"));
@@ -408,7 +439,7 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
   //
   // Every reason before this one is a SERVER refusal: a reading arrived and a door turned it away. A
   // permission the browser blocks produces no reading, reaches no door, and reached no row — so the
-  // board was blind to the one refusal nobody can diagnose from the outside. Norhan Gamal's iPhone
+  // board was blind to the one refusal nobody can diagnose from the outside. AI-0025's iPhone
   // answered PERMISSION_DENIED five times across 10 and 12 October 2026 and this table held ZERO rows
   // for her seat; the only trace was the touch trail (since retired), which kept a message only if the rep pressed
   // it, and which carried 42 location and 30 camera messages from four reps over 4-12 October.
@@ -450,8 +481,8 @@ export async function runPhoenixCrmRefusedReadingsBoardTests(): Promise<void> {
     const allowed = [...reasonCheck[1]!.matchAll(/'([a-z_]+)'::text/g)].map((match) => match[1]!);
     assert.deepEqual(
       [...allowed].sort(),
-      ["blocked", "far_from_place", "impossible_travel", "no_fix", "off_listing", "readings_apart", "rough", "signboard_no_plate", "signboard_unreadable", "timetable_missing", "timetable_unreadable"],
-      "eleven reasons (far_from_place joined 2026-10-20, impossible_travel 2026-11-10, readings_apart 2026-11-11), and the migration is where that list lives",
+      ["blocked", "fake_location", "far_from_place", "impossible_travel", "no_fix", "off_listing", "readings_apart", "rough", "signboard_no_plate", "signboard_unreadable", "timetable_missing", "timetable_unreadable"],
+      "twelve reasons (far_from_place joined 2026-10-20, impossible_travel 2026-11-10, readings_apart 2026-11-11, fake_location 2026-12-25), and the migration is where that list lives",
     );
     const sentences = new Map<string, string>();
     for (const reason of allowed) {

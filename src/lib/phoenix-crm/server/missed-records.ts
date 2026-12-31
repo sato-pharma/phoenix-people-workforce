@@ -8,7 +8,7 @@
  *
  * 🔴 IT ADDS WHAT IS MISSING AND NEVER REWRITES WHAT THE REP RECORDED. A visit is one a customer a day,
  * so a customer the rep already saw that day cannot be entered again (`already_visited`); a day the
- * rep recorded himself stays his (`activityIsRepsOwn`), and only what the Super Admin entered can be
+ * rep recorded himself stays his (`enteredByAdmin` false), and only what the Super Admin entered can be
  * changed or cleared by him.
  *
  * 🔴 A VISIT ENTERED HERE HAS NO LOCATION, AND NOTHING THAT JUDGES A REP READS IT AS ONE. He was not at
@@ -23,22 +23,23 @@
  */
 
 import { conflictError, validationError } from "@/lib/http/api-errors";
+import { dayActivityOf } from "@/lib/phoenix-crm/day-activities";
 import { parseGrade } from "@/lib/phoenix-crm/entry-rules";
 import { isMissedRecordDay, parseMissedActivity, parseMissedVisit, parseRemoveMissedVisit } from "@/lib/phoenix-crm/missed-records";
 import { isPharmacyListType, parseListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { isPlanSentForReview } from "@/lib/phoenix-crm/plan-rules";
-import { managerChain, personKey, resolveVisitParticipants, territoryReviewer } from "@/lib/phoenix-crm/scope";
+import { managerChain, personKey, resolveVisitParticipants, seatOccupants, territoryReviewer, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import {
   readTestFlag,
   territoryForMissedRecord,
   territoryForMissedRecordRemoval,
   type PhoenixCrmViewer,
 } from "@/lib/phoenix-crm/server/access";
-import { loadDayActivityOn, mapDayActivityRow, type DayActivityRow } from "@/lib/phoenix-crm/server/day-activities";
+import { loadDayActivitiesOn, loadDayActivityOn, mapDayActivityRow, type DayActivityRow } from "@/lib/phoenix-crm/server/day-activities";
 import { callPhoenixCrm, textOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { ensureReferenceCustomers, loadTerritoryCustomers } from "@/lib/phoenix-crm/server/list";
 import { notifyPhoenixCrm, withdrawPhoenixCrmVisitNotices } from "@/lib/phoenix-crm/server/notifications";
-import { loadPeopleNames } from "@/lib/phoenix-crm/server/people";
+import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { lineProductsByFamily } from "@/lib/phoenix-crm/server/products";
 import { describeTerritory, territoryPeople, type TerritorySummary } from "@/lib/phoenix-crm/server/territory";
 import { loadVisitCompanyOffers, type VisitEditPerson } from "@/lib/phoenix-crm/server/visit-edit";
@@ -83,6 +84,8 @@ export type MissedRecordForm = {
    * Empty when nobody is offered, and then only a single visit can be entered.
    */
   chain: MissedRecordChainManager[];
+  /** Both people on a seat two hold (a handover), so he says whose record it is; empty on every other seat. */
+  reps: Array<{ hrId: string; name: string }>;
   isTest: boolean;
   date: string;
   /** The last day a record may be entered for: the visit day running now. */
@@ -92,9 +95,10 @@ export type MissedRecordForm = {
   customers: MissedRecordCustomer[];
   /** The line's products, in the words the visit form uses for "Products discussed". */
   products: string[];
+  /** What the day is recorded as. Null on a seat two people hold: `dayActivities` has each one's. */
   dayActivity: DayActivityRow | null;
-  /** The rep recorded that day himself, so it stays his record and is not offered for change. */
-  activityIsRepsOwn: boolean;
+  /** Each person's own record on a seat two people hold, so choosing the rep shows theirs; empty on every other seat. */
+  dayActivities: DayActivityRow[];
   /** Why no visit can be entered here, in one sentence; null when nothing stops it. */
   blockedReason: string | null;
 };
@@ -119,15 +123,15 @@ export async function loadMissedRecordForm(
   const wave = Promise.all([
     ensured.then(() => loadTerritoryCustomers(seat.seatId, isTest, { onListOnly: true })),
     plannedCustomersOn(seat.seatId, isTest, date),
-    getSupabaseAdmin().from("phoenix_crm_visits").select("customer_id").eq("seat_id", seat.seatId).eq("is_test", isTest).eq("visit_date", date),
+    getSupabaseAdmin().from("phoenix_crm_visits").select("customer_id").eq("seat_id", seat.seatId).eq("is_test", isTest).eq("visit_date", date).eq("far_refused", false),
     lineProductsByFamily(seat.lineName),
-    loadDayActivityOn(seat.seatId, isTest, date),
-    loadPeopleNames([...territoryPeople(viewer.org, [seat]), ...managerChain(viewer.org, seat.seatId).map((member) => member.hrId)]),
+    loadDayActivitiesOn(seat.seatId, isTest, date),
+    loadPeopleNames([...territoryPeople(viewer.org, [seat]), ...seatOccupants(seat), ...managerChain(viewer.org, seat.seatId).map((member) => member.hrId)]),
   ]);
   // Handled at once: if the mint fails, `await ensured` below throws its error and the wave is dropped.
   wave.catch(() => undefined);
   await ensured;
-  const [{ customers }, plan, visitedRead, families, activity, names] = await wave;
+  const [{ customers }, plan, visitedRead, families, activities, names] = await wave;
   throwIfError(visitedRead.error);
 
   // Sent means gone for review: a draft or a returned plan is the rep's own to edit, and is no authority
@@ -161,19 +165,33 @@ export async function loadMissedRecordForm(
   const repHrId = seat.occupantHrId ? seat.occupantHrId.toUpperCase() : null;
   const chain = (await loadVisitCompanyOffers(viewer, seat)).people.filter((person) => person.hrId.toUpperCase() !== repHrId);
 
+  const occupants = seatOccupants(seat);
   return {
     territory: describeTerritory(viewer.org, seat, names),
     chain,
+    reps: occupants.length > 1 ? occupants.map((hrId) => ({ hrId, name: nameOf(names, hrId) })) : [],
     isTest,
     date,
     through: viewer.visitDay,
     planSent,
     customers: options,
     products,
-    dayActivity: activity,
-    activityIsRepsOwn: activity !== null && !activity.enteredByAdmin,
+    dayActivity: occupants.length > 1 ? null : dayActivityOf(activities, seat.occupantHrId, true),
+    dayActivities: occupants.length > 1 ? activities : [],
     blockedReason,
   };
+}
+
+/**
+ * Whose record it is. 🔴 ON A SEAT TWO PEOPLE HOLD HE SAYS WHICH: `occupantHrId` is only the last of them the
+ * organogram read, so the record was always filed under that one. Checked against the seat's own people.
+ */
+function repOfMissedRecord(seat: OrgSeat, onlyRep: string, raw: unknown): string {
+  const occupants = seatOccupants(seat);
+  if (occupants.length < 2) return onlyRep;
+  const named = personKey(typeof raw === "string" ? raw : null);
+  if (named === null || !occupants.includes(named)) throw validationError("Choose the rep this record is for.");
+  return named;
 }
 
 /**
@@ -202,11 +220,12 @@ export type EnteredMissedVisit = {
 
 export async function enterMissedVisit(viewer: PhoenixCrmViewer, raw: unknown): Promise<EnteredMissedVisit> {
   const body = record(raw);
-  const { seat, isTest, repHrId } = territoryForMissedRecord(viewer, body.seatId, readTestFlag(body.test));
+  const { seat, isTest, repHrId: onlyRep } = territoryForMissedRecord(viewer, body.seatId, readTestFlag(body.test));
   if (!seat.lineCode) throw validationError("This territory has no line in the organogram, so visits cannot be saved.");
   const parsed = parseMissedVisit(body, viewer.visitDay);
   if (!parsed.ok) throw validationError(parsed.error);
   const entry = parsed.value;
+  const repHrId = repOfMissedRecord(seat, onlyRep, body.repHrId);
   await refuseADayAfterTheRepLeft(repHrId, entry.visitDate, isTest);
 
   // The products discussed, when he chose any, come from the line's own list, exactly as on a rep's visit.
@@ -310,23 +329,26 @@ export async function enterMissedActivity(
   raw: unknown,
 ): Promise<{ cleared: boolean; activity: DayActivityRow | null }> {
   const body = record(raw);
-  const { seat, isTest, repHrId } = territoryForMissedRecord(viewer, body.seatId, readTestFlag(body.test));
+  const { seat, isTest, repHrId: onlyRep } = territoryForMissedRecord(viewer, body.seatId, readTestFlag(body.test));
   const parsed = parseMissedActivity(body, viewer.visitDay);
   if (!parsed.ok) throw validationError(parsed.error);
   const entry = parsed.value;
-  // Clearing a day he entered himself stays open: only filling one dated after the rep left is refused.
-  if (!entry.clear) await refuseADayAfterTheRepLeft(repHrId, entry.activityDate, isTest);
+  const named = repOfMissedRecord(seat, onlyRep, body.repHrId);
 
   // 🔴 The rep's own record stays his. The Super Admin fills a day the rep left empty, and changes or
-  // clears only what he entered himself.
-  const existing = await loadDayActivityOn(seat.seatId, isTest, entry.activityDate);
+  // clears only what he entered himself. On a seat two people hold that is asked of the chosen rep's record alone.
+  const existing = await loadDayActivityOn(seat, isTest, entry.activityDate, named);
   if (existing && !existing.enteredByAdmin) {
     throw conflictError("The rep recorded this day, so it stays as recorded.", "rep_recorded_day");
   }
+  // Correcting an entry keeps the person it was entered for.
+  const repHrId = existing?.repHrId ?? named;
+  // Clearing stays open after the rep has left; only filling a day dated after that is refused.
+  if (!entry.clear) await refuseADayAfterTheRepLeft(repHrId, entry.activityDate, isTest);
 
   if (entry.clear) {
     await callPhoenixCrm("phoenix_crm_save_day_activity", {
-      p: { actor_hr_id: viewer.hrId, activity_date: entry.activityDate, is_test: isTest, seat_id: seat.seatId },
+      p: { actor_hr_id: viewer.hrId, activity_date: entry.activityDate, is_test: isTest, rep_hr_id: repHrId, seat_id: seat.seatId },
     });
     return { cleared: true, activity: null };
   }
@@ -350,7 +372,7 @@ export async function enterMissedActivity(
   // `rep_hr_id` as the rep, verbatim. So the "entered for him" mark is the one a read-back would
   // compute. A result missing its date or type (an older function) falls back to reading the day.
   const activity = mapDayActivityRow({ ...saved, entered_by_hr_id: viewer.hrId, rep_hr_id: repHrId });
-  return { cleared: false, activity: activity ?? (await loadDayActivityOn(seat.seatId, isTest, entry.activityDate)) };
+  return { cleared: false, activity: activity ?? (await loadDayActivityOn(seat, isTest, entry.activityDate, repHrId)) };
 }
 
 // ── Removing a visit he entered by mistake ──────────────────────────────────────────────────────

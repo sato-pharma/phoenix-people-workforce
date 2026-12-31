@@ -126,10 +126,10 @@ export function MmInboxClient({ rows, now }: { rows: MarketingApproverInboxRow[]
                 {/* Summary row */}
                 <div className={`flex items-center gap-3 px-5 py-3 ${isBusy ? "opacity-60" : ""}`}>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-slate-900 whitespace-nowrap">
+                    <p className="break-words text-sm font-semibold text-slate-900">
                       {row.requestCode} · {row.requesterName}
                     </p>
-                    <p className="text-phx-xs text-slate-500 whitespace-nowrap">
+                    <p className="break-words text-phx-xs text-slate-500">
                       {row.requestType} — {row.currentStepName}
                     </p>
                   </div>
@@ -146,7 +146,7 @@ export function MmInboxClient({ rows, now }: { rows: MarketingApproverInboxRow[]
                       className="text-phx-xs text-slate-400 hover:text-slate-600 whitespace-nowrap"
                       onClick={() => setOutcome(null)}
                     >
-                      dismiss
+                      Dismiss
                     </button>
                   </div>
                 ) : null}
@@ -159,7 +159,7 @@ export function MmInboxClient({ rows, now }: { rows: MarketingApproverInboxRow[]
                     </p>
                     <textarea
                       rows={2}
-                      placeholder="Enter reason…"
+                      placeholder="Enter reason"
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}
                       autoFocus
@@ -195,7 +195,7 @@ export function MmInboxClient({ rows, now }: { rows: MarketingApproverInboxRow[]
                     className="flex items-center gap-1.5 px-3 py-1.5 text-phx-xs font-semibold uppercase tracking-wider text-white bg-slate-800 hover:bg-orange-600 disabled:bg-slate-300 transition-colors"
                   >
                     <CheckCircle className="h-3 w-3" />
-                    {isBusy && !expandedKind ? "…" : row.decisionLabels.approve}
+                    {isBusy && !expandedKind ? "Saving" : row.decisionLabels.approve}
                   </button>
                   {row.allowReturn ? (
                     <button

@@ -11,6 +11,7 @@
 // for users, not for the audit trail.
 
 import { createOpenAiResponseText, hasAiApiKey, PhoenixOpenAiError } from "@/lib/ai/openai-client";
+import { parseOutsideJson } from "@/lib/http/outside-reply";
 import { logError } from "@/lib/observability/log";
 
 /** A model answer longer than this is the whole note back, not a name. */
@@ -141,7 +142,7 @@ function rememberAccount(note: string, account: string | null): void {
 function parseAccounts(outputText: string): Map<number, string | null> {
   const byIndex = new Map<number, string | null>();
   if (!outputText.trim()) return byIndex;
-  const parsed: unknown = JSON.parse(outputText);
+  const parsed: unknown = parseOutsideJson(outputText, "The AI service");
   const rows = (parsed as { accounts?: unknown }).accounts;
   if (!Array.isArray(rows)) return byIndex;
   for (const row of rows) {

@@ -14,10 +14,14 @@ import {
   HEXAGON_COLOUR_BY_LABEL,
   HEXAGON_OPEN_DATA,
   HEXAGON_OPEN_DATA_SOURCE,
+  growthCellsAround,
   hexagonCustomerWord,
   hexagonLegend,
   hexagonMax,
+  hexagonOpenChoices,
   hexagonPaint,
+  hexagonFrame,
+  hexagonsDrawn,
   hexagonStep,
   hexagonValue,
   TERRITORY_HEXAGON_KEYS,
@@ -25,6 +29,7 @@ import {
   territoryHexagonPopupHtml,
   territoryHexagonText,
   territorySeatsOfAreas,
+  withNewBuildings,
   withOpenHexagonFacts,
 } from "@/lib/territory-management/hexagon-rules";
 
@@ -165,12 +170,12 @@ export function runH3HexagonsTests(): void {
   assert.equal(text, "AM 4 · PM 12 · Pharmacies 3 · Bricks 1", "AM, PM and Pharmacies are printed apart, then the bricks");
   assert.ok(!/\b19\b/.test(text), "the three lists are never added into one figure");
   // The pharmacy list is named as a kind of customer, never "Pharmacies customer" (owner review, 15 Dec 2026).
-  assert.ok(territoryHexagonPopupHtml({ am: 1, pm: 1, pharmacy: 0, bricks: 0, population: 0, openPharmacies: 0 }, "Pharmacy").includes("No pharmacy customer here"), "an empty hexagon on the pharmacy list reads in plain English");
+  assert.ok(territoryHexagonPopupHtml({ am: 1, pm: 1, pharmacy: 0, bricks: 0, population: 0, openPharmacies: 0, newBuildings: 0 }, "Pharmacy").includes("No pharmacy customer here"), "an empty hexagon on the pharmacy list reads in plain English");
   assert.equal(hexagonCustomerWord("Pharmacy"), "Pharmacy", "the legend reads 'Pharmacy customers in a hexagon'");
   assert.equal(hexagonCustomerWord("AM", true), "AM", "AM and PM keep their own names");
   const legendSource = readFileSync("src/components/territory-management/territory-map-workspace.tsx", "utf8");
   assert.match(legendSource, /\$\{hexagonCustomerWord\(hexagonColourBy\)\} customers in a hexagon:/, "the legend names the list through the same word");
-  const html = territoryHexagonPopupHtml({ am: 0, pm: 2, pharmacy: 1, bricks: 0, population: 0, openPharmacies: 0 }, "AM");
+  const html = territoryHexagonPopupHtml({ am: 0, pm: 2, pharmacy: 1, bricks: 0, population: 0, openPharmacies: 0, newBuildings: 0 }, "AM");
   assert.ok(html.includes("No AM customer here"), "a hexagon with nobody of the chosen list says so in words");
   assert.ok(html.includes("AM 0 · PM 2 · Pharmacies 1 · Bricks 0"), "the popup prints all three counts, whichever list colours the map");
   const popupFigures: string[] = html.replace(/<[^>]+>|#[0-9a-fA-F]{3,6}|\d+px/g, " ").match(/\d+/g) ?? [];
@@ -193,16 +198,23 @@ export function runH3HexagonsTests(): void {
 
   // ── 2b. The two open-data facts: beside the three lists, never inside them ─────────────────────────
   // Owner, 15 Dec 2026: "Kontur Population (H3) · Overture Maps Places".
-  const withFacts = withOpenHexagonFacts(
-    [
-      { cell: "a", boundary: [], am: 2, pm: 1, pharmacy: 1, bricks: 0 },
-      { cell: "b", boundary: [], am: 0, pm: 0, pharmacy: 0, bricks: 1 },
-    ],
-    new Map([["a", { population: 12_345, pharmacies: 3 }]]),
+  const withFacts = withNewBuildings(
+    withOpenHexagonFacts(
+      [
+        { cell: "a", boundary: [], am: 2, pm: 1, pharmacy: 1, bricks: 0 },
+        { cell: "b", boundary: [], am: 0, pm: 0, pharmacy: 0, bricks: 1 },
+        { cell: "c", boundary: [], am: 0, pm: 0, pharmacy: 0, bricks: 0 },
+      ],
+      new Map([["a", { population: 12_345, pharmacies: 3 }]]),
+    ),
+    new Map([
+      ["a", { all: 2_000, counts: [100, 0, 0, 0, 0, 0, 0, 640] }],
+      ["c", { all: 50, counts: [30, 0, 0, 0, 0, 0, 0, 25] }],
+    ]),
   );
   assert.deepEqual(
     withFacts.map((hexagon) => [hexagon.cell, hexagon.population, hexagon.openPharmacies]),
-    [["a", 12_345, 3], ["b", 0, 0]],
+    [["a", 12_345, 3], ["b", 0, 0], ["c", 0, 0]],
     "each hexagon takes its own cell's facts; a cell with no row reads 0 people and 0 pharmacies",
   );
   assert.deepEqual([withFacts[0].am, withFacts[0].pm, withFacts[0].pharmacy], [2, 1, 1], "the facts never change a customer count");
@@ -214,8 +226,43 @@ export function runH3HexagonsTests(): void {
   assert.equal(hexagonPaint(12_345, 12_345, "Population").fill, HEXAGON_COLOUR.Population, "population is drawn in its own colour");
   assert.equal(hexagonPaint(3, 3, "OpenPharmacies").fill, HEXAGON_COLOUR.OpenPharmacies, "and so are the open map's pharmacies");
   assert.notEqual(HEXAGON_COLOUR.OpenPharmacies, MY_MAP_LAYER_COLOUR.Pharmacy, "the open map's pharmacies never wear the Pharmacies customers' colour");
-  assert.equal(new Set(Object.values(HEXAGON_COLOUR)).size, 5, "five choices, five different colours");
+  assert.equal(new Set(Object.values(HEXAGON_COLOUR)).size, 6, "six choices, six different colours");
+  // New buildings (owner, 24 Dec 2026): a third market fact, on the same terms.
+  assert.deepEqual(withFacts.map((hexagon) => hexagon.newBuildings), [540, 0, -5], "June 2023 less June 2016; a cell with no building reads 0, and a loss is a loss");
+  assert.equal(hexagonValue(withFacts[0], "NewBuildings"), 540);
+  assert.equal(hexagonPaint(-5, 540, "NewBuildings").fillOpacity, 0, "a hexagon that lost buildings is hollow, never painted as growth");
+  assert.deepEqual(hexagonOpenChoices({ openData: true, buildings: true }), ["Population", "OpenPharmacies", "NewBuildings"]);
+  assert.deepEqual(hexagonOpenChoices({ openData: false, buildings: true }), ["NewBuildings"], "one open source can fail without taking the other's colour away");
+  assert.deepEqual(hexagonOpenChoices({ openData: true, buildings: false }), ["Population", "OpenPharmacies"]);
+  const grown = territoryHexagonPopupHtml(withFacts[0], "NewBuildings", true, true);
+  assert.ok(grown.includes("New buildings, 2016 to 2023: 540"), "colouring by new buildings heads the popup with them");
+  assert.ok(grown.includes("Population 12,345 · Pharmacies on the open map 3 · New buildings +540"), "on the market line, beside the other two");
+  assert.ok(territoryHexagonPopupHtml(withFacts[2], "NewBuildings", true, true).includes("No new building here, 2016 to 2023"));
+  assert.ok(!territoryHexagonPopupHtml(withFacts[0], "AM", true, false).includes("New buildings"), "counts that could not be read are not printed");
   assert.deepEqual(hexagonLegend(40_000).map((step) => step.label), ["1–10,000", "10,001–20,000", "20,001–30,000", "30,001–40,000"], "a population legend prints its thousands");
+
+  // A new city grows past the outermost pin: the hexagons out there are drawn, and only for this colour.
+  const built = (gain: number) => ({ all: gain, counts: [0, 0, 0, 0, 0, 0, 0, gain] });
+  const around = growthCellsAround({
+    brickIds: new Set(["rehab"]),
+    brickOfHexagon: new Map([["inside", "rehab"], ["past", "rehab"], ["quiet", "rehab"], ["theirs", "other"]]),
+    byHexagon: new Map([["inside", built(900)], ["past", built(5_000)], ["quiet", built(9)], ["theirs", built(700)], ["nobody", built(800)]]),
+    drawn: new Set(["inside"]),
+  });
+  assert.deepEqual(around, ["past"], "outside the outline, only what went up nearest to a brick of these areas, ten buildings or more");
+  const outside = { ...withFacts[1], cell: "past", newBuildings: 5_000 };
+  const view = { growthAround: [outside], hexagons: withFacts };
+  assert.deepEqual(hexagonsDrawn(view, "NewBuildings").map((hexagon) => hexagon.cell), ["a", "b", "c", "past"]);
+  for (const by of ["AM", "PM", "Pharmacy", "Population", "OpenPharmacies"] as const) {
+    assert.deepEqual(hexagonsDrawn(view, by), withFacts, `${by} draws the areas alone, exactly as before`);
+    assert.deepEqual(hexagonFrame(view, by), [], `and ${by} leaves the map where the reader left it`);
+  }
+  // The new ground is what this colour is for, so the map opens out to hold it instead of cutting it off the edge.
+  const far = { ...outside, boundary: [[31.9, 29.7], [31.95, 29.75], [31.9, 29.7]] as Array<[number, number]> };
+  const frame = hexagonFrame({ growthAround: [far], hexagons: withFacts }, "NewBuildings");
+  assert.ok(frame.some((corner) => corner.lat === 29.7 && corner.lng === 31.9), "a hexagon past the outline is inside the frame, its [lng, lat] corners read the right way round");
+  assert.equal(frame.length, [...withFacts, far].reduce((sum, hexagon) => sum + hexagon.boundary.length, 0), "together with every hexagon of the areas");
+  assert.deepEqual(hexagonFrame({ growthAround: [], hexagons: withFacts }, "NewBuildings"), [], "with nothing outside, the map stays where it was");
 
   const factText = territoryHexagonText(withFacts[0]);
   assert.ok(!/12,345|Population/.test(factText), "the customers' line never carries the population");
@@ -272,6 +319,7 @@ export function runH3HexagonsTests(): void {
   assert.match(reader, /await loadTerritoryMap\(params\)/, "the areas are read through the scoped map loader, so a forged area is refused here too");
   assert.match(reader, /catch \(error\) \{[\s\S]*emptyTerritoryHexagonView\(true,/, "an unreadable source answers unavailable in words, never throws to the page");
   assert.match(reader, /\.rpc\("geo_open_hexagon_facts_for", \{ cells \}\)/, "the open-data facts of every drawn cell come in ONE call, never a .in() past the header limit");
+  assert.match(reader, /buildings: buildings !== null/, "building counts that could not be read say so, and the rest still draws");
   assert.match(reader, /openData: openFacts !== null/, "facts that could not be read say so, and the customers still draw");
 
   for (const file of ["src/lib/territory-management/hexagon-rules.ts", "src/lib/territory-management/hexagons.ts", "src/components/territory-management/territory-map-workspace.tsx"]) {
@@ -285,7 +333,8 @@ export function runH3HexagonsTests(): void {
   // ── 4. The engine: one source for every hexagon ────────────────────────────────────────────────────
   const engine = stripComments(read("src/lib/maps/open-map.ts"));
   const hexStart = engine.indexOf("class OpenHexLayer");
-  const hexClass = engine.slice(hexStart, engine.indexOf("\n  return {", hexStart));
+  // The class alone, up to its own closing brace: another layer may stand after it.
+  const hexClass = engine.slice(hexStart, engine.indexOf("\n  }\n", hexStart));
   assert.ok(hexClass.startsWith("class OpenHexLayer"), "the engine draws hexagons in OpenHexLayer");
   assert.equal(hexClass.match(/\.addSource\(/g)?.length, 1, "every hexagon is one feature of ONE source, never a source per hexagon");
   assert.equal(hexClass.match(/\.addLayer\(/g)?.length, 2, "drawn by one fill layer and one line layer");
@@ -323,6 +372,10 @@ export function runH3HexagonsTests(): void {
   const workspace = stripComments(read("src/components/territory-management/territory-map-workspace.tsx"));
   assert.match(workspace, /const \[hexagonsOn, setHexagonsOn\] = useState\(false\);/, "Territory Management opens with the hexagons OFF");
   assert.match(workspace, /canSeeHexagons = false,/, "and draws no switch unless the page says so");
+  assert.match(workspace, /fullscreen \? "fixed inset-0 z-50" : "relative isolate"/, "the search box on the map never paints over the page's top bar");
+  const pinsFrame = workspace.indexOf("if (data.bricks.length > 0) map.fitBounds(bounds, 48);");
+  const growthFrame = workspace.indexOf("const frame = hexagonFrame(hexagonView, hexagonColourBy);");
+  assert.ok(pinsFrame > 0 && growthFrame > pinsFrame, "the wider frame is set after the pins' own, so the pins never close it again");
   assert.ok(stripComments(read("app/(admin)/sales/territory-management/page.tsx")).includes("canSeeHexagons"), "the admin page draws the switch");
   assert.ok(!stripComments(read("app/employee-portals/territory-management/page.tsx")).includes("canSeeHexagons"), "the portal twin never does (\"Admin only\")");
   const heatmap = stripComments(read("src/components/outstation/expense-heatmap-layer.tsx"));

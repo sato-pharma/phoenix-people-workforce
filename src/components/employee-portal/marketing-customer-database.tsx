@@ -19,6 +19,7 @@ import {
 import { MarketingCustomerMergePanel } from "@/components/employee-portal/marketing-customer-merge-panel";
 import { LinkFieldEvidenceBadge, NotFieldValidatedBadge } from "@/components/marketing-requests/not-field-validated-badge";
 import { PharmacyLicenseEvidence } from "@/components/venues/pharmacy-license-evidence";
+import { countNotReadLabel, countOrDash } from "@/components/employee-portal/read-count";
 import { LoadingSpinner } from "@/components/ui/loading-state";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import type {
@@ -27,26 +28,22 @@ import type {
   MarketingValidationStatus,
   MarketingVenueMergeCandidate,
 } from "@/lib/marketing-requests/types";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { humanizeCode } from "@/lib/format/code-label";
 import { linkStatusIsSelectable } from "@/lib/marketing-requests/code-link-reach";
 import { customerFieldEvidenceGap } from "@/lib/marketing-requests/validation-report";
 import { pharmacyLicenseVerdictLabel } from "@/lib/venues/pharmacy-license";
 import { venueCanAttributeSales, venueTypeLabel } from "@/lib/venues/venue-type";
 import { adminControlDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
+import { askConfirm } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
 
 const PAGE_SIZE = 25;
 
-function emptyWorkspace(): MarketingCustomerDatabaseWorkspace {
-  return {
-    rows: [],
-    summary: {
-      customers: 0,
-      pharmacies: 0,
-      rows: 0,
-      vendors: 0,
-    },
-  };
-}
+const EMPTY_WORKSPACE: MarketingCustomerDatabaseWorkspace = {
+  rows: [],
+  summary: { customers: 0, pharmacies: 0, rows: 0, vendors: 0 },
+};
 
 function statusVariant(status: MarketingValidationStatus): "success" | "warning" | "danger" | "neutral" {
   if (linkStatusIsSelectable(status)) return "success";
@@ -87,7 +84,9 @@ function PhotoCell({ value }: { value: string | null }) {
       </a>
     );
   }
-  return <CodeCell value={value} />;
+  // A stored file name, never a link: the camera writes the moment into it, so that is what is said.
+  const takenAt = value.match(/-live-(\d{4}-\d\d-\d\dT[\d:.]+Z)/)?.[1];
+  return <span className="text-slate-700">{takenAt ? `Live photo, ${cairoDateTime(takenAt)}` : value.startsWith("phoenix-crm-place-") ? "Phoenix CRM photo" : "Photo recorded"}</span>;
 }
 
 /**
@@ -249,6 +248,7 @@ function venueOptionLabel(venue: MarketingVenueMergeCandidate): string {
  */
 function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
   const [venues, setVenues] = useState<MarketingVenueMergeCandidate[]>([]);
+  const [venuesRead, setVenuesRead] = useState(false);
   const [isLoadingVenues, setIsLoadingVenues] = useState(true);
   const [survivorId, setSurvivorId] = useState("");
   const [loserId, setLoserId] = useState("");
@@ -264,12 +264,15 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
       const payload = await response.json();
       if (!response.ok) {
         setVenues([]);
+        setVenuesRead(false);
         setError(payload.message ?? "Unable to load the venue list.");
         return;
       }
       setVenues(payload.venues ?? []);
+      setVenuesRead(true);
     } catch {
       setVenues([]);
+      setVenuesRead(false);
       setError("Unable to load the venue list.");
     } finally {
       setIsLoadingVenues(false);
@@ -293,10 +296,11 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
 
   async function submitMerge() {
     if (!canMerge || !survivor || !loser) return;
-    const confirmed = window.confirm(
+    const confirmed = await askConfirm(
       `Merge "${loser.displayName}" (${loser.pharmacyCode}) into "${survivor.displayName}" (${survivor.pharmacyCode})?\n\n`
       + "Every customer link, request target, distributor code and transfer moves to the survivor, "
       + "and the duplicate is deactivated. This is written to the audit log and is not undone from this screen.",
+      { title: "Merge venues", confirmLabel: "Merge venues", tone: "danger" },
     );
     if (!confirmed) return;
 
@@ -336,7 +340,7 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
 
   return (
     <PortalSection
-      actions={<Badge variant="neutral">{venues.length} venues</Badge>}
+      actions={<Badge variant="neutral">{venuesRead ? `${venues.length} venues` : countNotReadLabel(isLoadingVenues)}</Badge>}
       description="Fold a duplicate shop into the row that survives. Every customer link, request target, distributor code and transfer moves across, the duplicate is deactivated, and the merge is written to the audit log."
       eyebrow="Customer Database"
       title="Merge duplicate venues"
@@ -399,7 +403,7 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
             disabled={isMerging}
             id="venue-merge-reason"
             onChange={(event) => setReason(event.target.value)}
-            placeholder="Same shop registered twice under two codes"
+            placeholder="e.g. one shop under two codes"
             value={reason}
           />
         </div>
@@ -422,11 +426,11 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
 
         {outcome ? (
           <div className="rounded border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold leading-6 text-emerald-900">
-            {`Merged. Moved ${outcome.customerLinksMoved} customer link(s), ${outcome.requestTargetsMoved} request target(s), `}
-            {`${outcome.codesMoved} distributor code(s) and ${outcome.transfersMoved} transfer(s); `}
+            {`Merged. Moved ${outcome.customerLinksMoved} customer ${plural(outcome.customerLinksMoved, "link")}, ${outcome.requestTargetsMoved} request ${plural(outcome.requestTargetsMoved, "target")}, `}
+            {`${outcome.codesMoved} distributor ${plural(outcome.codesMoved, "code")} and ${outcome.transfersMoved} ${plural(outcome.transfersMoved, "transfer")}; `}
             {`${outcome.alreadyOnSurvivor} were already on the survivor.`}
             {outcome.duplicateCodesRetired > 0
-              ? ` Switched off ${outcome.duplicateCodesRetired} duplicate distributor code(s) the survivor already had, and moved ${outcome.repointed} link(s) and target(s) onto the survivor's copy.`
+              ? ` Switched off ${outcome.duplicateCodesRetired} duplicate distributor ${plural(outcome.duplicateCodesRetired, "code")} the survivor already had, and moved ${outcome.repointed} ${plural(outcome.repointed, "link or target", "links and targets")} onto the survivor's copy.`
               : null}
           </div>
         ) : null}
@@ -443,7 +447,7 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
           </Button>
           {isLoadingVenues ? (
             <span className="inline-flex items-center gap-2 text-xs font-bold text-slate-500">
-              <LoadingSpinner /> Loading venues...
+              <LoadingSpinner /> Loading venues…
             </span>
           ) : null}
         </div>
@@ -453,7 +457,10 @@ function MergeVenuesPanel({ onMerged }: { onMerged: () => void }) {
 }
 
 export function MarketingCustomerDatabase() {
-  const [workspace, setWorkspace] = useState<MarketingCustomerDatabaseWorkspace>(emptyWorkspace);
+  // Null until the list was read, and again after a failed read: an empty list is a fact, not a default.
+  const [loaded, setLoaded] = useState<MarketingCustomerDatabaseWorkspace | null>(null);
+  const workspace = loaded ?? EMPTY_WORKSPACE;
+  const isRead = loaded !== null;
   const [isLoading, setIsLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -467,17 +474,17 @@ export function MarketingCustomerDatabase() {
       });
       const payload = await response.json();
       if (!response.ok) {
-        setWorkspace(emptyWorkspace());
+        setLoaded(null);
         setMessage(payload.message ?? "Unable to load customer database.");
         return;
       }
-      setWorkspace({
+      setLoaded({
         rows: payload.rows ?? [],
-        summary: payload.summary ?? emptyWorkspace().summary,
+        summary: payload.summary ?? EMPTY_WORKSPACE.summary,
       });
       setPage(1);
     } catch {
-      setWorkspace(emptyWorkspace());
+      setLoaded(null);
       setMessage("Unable to load customer database.");
     } finally {
       setIsLoading(false);
@@ -497,18 +504,20 @@ export function MarketingCustomerDatabase() {
     () => workspace.rows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
     [safePage, workspace.rows],
   );
-  const pageLabel = workspace.rows.length === 0
+  const pageLabel = !isRead
+    ? countNotReadLabel(isLoading)
+    : workspace.rows.length === 0
     ? "0 rows"
     : `${(safePage - 1) * PAGE_SIZE + 1}-${Math.min(safePage * PAGE_SIZE, workspace.rows.length)} of ${workspace.rows.length} rows`;
 
   return (
     <div className="space-y-6">
       <PortalSection className="p-4 sm:p-5">
-        <div className="grid gap-3 md:grid-cols-5">
-          <PortalMetricCard label="Rows" value={workspace.summary.rows} />
-          <PortalMetricCard accent="sky" label="Customers" value={workspace.summary.customers} />
-          <PortalMetricCard accent="emerald" label="Pharmacies" value={workspace.summary.pharmacies} />
-          <PortalMetricCard accent="slate" label="Vendors" value={workspace.summary.vendors} />
+        <div className="phx-tiles-5 [--tile-gap:0.75rem] [--tile-min:11rem] gap-3">
+          <PortalMetricCard label="Rows" value={countOrDash(isRead, workspace.summary.rows)} />
+          <PortalMetricCard accent="sky" label="Customers" value={countOrDash(isRead, workspace.summary.customers)} />
+          <PortalMetricCard accent="emerald" label="Pharmacies" value={countOrDash(isRead, workspace.summary.pharmacies)} />
+          <PortalMetricCard accent="slate" label="Vendors" value={countOrDash(isRead, workspace.summary.vendors)} />
           <button
             className="flex min-h-[78px] items-center justify-center gap-2 rounded border border-slate-200 bg-white px-4 py-3 text-sm font-black text-slate-700 shadow-sm transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
             onClick={() => void loadWorkspace()}
@@ -530,21 +539,26 @@ export function MarketingCustomerDatabase() {
       <MarketingCustomerMergePanel onMerged={() => void loadWorkspace()} />
 
       <PortalSection
-        actions={<Badge variant="neutral">{workspace.rows.length} rows</Badge>}
+        actions={<Badge variant="neutral">{isRead ? `${workspace.rows.length} rows` : countNotReadLabel(isLoading)}</Badge>}
         eyebrow="Customer Database"
         title="Customer, venue, and vendor rows"
       >
         <PortalResponsiveDataList
           breakpoint="lg"
           empty={
-            !isLoading ? (
+            !isLoading && !isRead ? (
+              <PortalEmptyState
+                message="The customer database could not be read. Press Refresh to try again."
+                title="Could not be loaded"
+              />
+            ) : !isLoading ? (
               <PortalEmptyState
                 message="Validated customer, venue, and vendor rows will appear here once requests are approved."
                 title="No customer database rows yet"
               />
             ) : (
               <div className="px-4 py-8 text-center text-sm font-semibold text-slate-500">
-                <span className="inline-flex items-center gap-2"><LoadingSpinner /> Loading customer database...</span>
+                <span className="inline-flex items-center gap-2"><LoadingSpinner /> Loading customer database…</span>
               </div>
             )
           }
@@ -556,25 +570,21 @@ export function MarketingCustomerDatabase() {
               breakpoint="lg"
               cols={
                 <colgroup>
-                  <col className="w-[13%]" />
-                  <col className="w-[13%]" />
-                  <col className="w-[13%]" />
+                  <col className="w-[18%]" />
+                  <col className="w-[18%]" />
+                  <col className="w-[18%]" />
                   <col className="w-[15%]" />
-                  <col className="w-[15%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[13%]" />
-                  <col className="w-[10%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[17%]" />
                 </colgroup>
               }
             >
             <thead className="bg-slate-50 text-phx-xs font-black uppercase tracking-[0.12em] text-slate-500">
               <tr>
                 <th className="px-3 py-3">Customer</th>
-                <th className="px-3 py-3">Customer Area &amp; Phone</th>
-                <th className="px-3 py-3">Customer Address &amp; Photo</th>
-                <th className="px-3 py-3">Venue</th>
+                <th className="px-3 py-3">Customer Place, Phone &amp; Photo</th>
+                <th className="px-3 py-3">Venue · Licence vs Sign</th>
                 <th className="px-3 py-3">Venue Place</th>
-                <th className="px-3 py-3">Licence vs Sign</th>
                 <th className="px-3 py-3">Vendor</th>
                 <th className="px-3 py-3">Status</th>
               </tr>
@@ -590,9 +600,7 @@ export function MarketingCustomerDatabase() {
                   <td className="min-w-0 break-words px-3 py-3">
                     <span className="block"><TextCell value={placeLine(row.customerArea, row.customerGovernorate)} /></span>
                     <span className="mt-1 block"><TextCell value={row.customerPhone} /></span>
-                  </td>
-                  <td className="min-w-0 break-words px-3 py-3 leading-5">
-                    <span className="block"><TextCell value={row.customerAddress} /></span>
+                    <span className="mt-1 block leading-5"><TextCell value={row.customerAddress} /></span>
                     <span className="mt-1 block"><PhotoCell value={row.customerValidationPhoto} /></span>
                   </td>
                   <td className="min-w-0 break-words px-3 py-3 font-black text-slate-950">
@@ -611,12 +619,13 @@ export function MarketingCustomerDatabase() {
                       label={row.pharmacyName || "this venue"}
                       url={row.licenseUrl}
                     />
+                    <span className="mt-1 block text-xs font-bold text-slate-500">Licence vs sign</span>
+                    <span className="block"><LicenseVerdictCell value={row.licenseNameMatchesSign} /></span>
                   </td>
                   <td className="min-w-0 break-words px-3 py-3 leading-5">
                     <span className="block"><TextCell value={placeLine(row.pharmacyArea, row.pharmacyGovernorate)} /></span>
                     <span className="mt-1 block"><TextCell value={row.pharmacyAddress} /></span>
                   </td>
-                  <td className="min-w-0 break-words px-3 py-3"><LicenseVerdictCell value={row.licenseNameMatchesSign} /></td>
                   <td className="min-w-0 break-words px-3 py-3">
                     <span className="block font-bold text-slate-800">{vendorNameLabel(row)}</span>
                     <span className="mt-1 block"><VendorCodeCell row={row} value={row.vendorPharmacyCode} /></span>
@@ -635,7 +644,7 @@ export function MarketingCustomerDatabase() {
         />
         <PortalPagination label={pageLabel}>
           <button
-            className={`rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 disabled:opacity-40 disabled:shadow-none ${adminControlDepthClassName}`}
+            className={`min-h-9 rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 disabled:opacity-40 disabled:shadow-none ${adminControlDepthClassName}`}
             disabled={safePage <= 1}
             onClick={() => setPage((current) => Math.max(1, current - 1))}
             type="button"
@@ -643,7 +652,7 @@ export function MarketingCustomerDatabase() {
             Previous
           </button>
           <button
-            className={`rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 disabled:opacity-40 disabled:shadow-none ${adminControlDepthClassName}`}
+            className={`min-h-9 rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 disabled:opacity-40 disabled:shadow-none ${adminControlDepthClassName}`}
             disabled={safePage >= totalPages}
             onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
             type="button"

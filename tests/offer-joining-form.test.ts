@@ -209,15 +209,15 @@ async function run() {
 
   // 5. 🔴 THE EMAIL: ONE ACCEPT BUTTON, A REPLY TO DECLINE — and the frozen design keeps its rules.
   const SAMPLE = {
-    candidateEmail: "samaa@example.com",
-    candidateName: "SAMAA SHALABY",
+    candidateEmail: "sanaa@example.com",
+    candidateName: "SANAA SHOKEIR",
     contractTerm: "One year, renewable",
     costOfLiving: 3500,
     dateOfIssue: "27-Aug-26",
     reference: "SP-HR-DSM-2026-019",
     reportsTo: "National Sales Manager",
     roleSummary: "",
-    salutationName: "Dr SAMAA SHALABY",
+    salutationName: "Dr SANAA SHOKEIR",
     startDate: "1 September 2026",
     territory: "Delta (3)",
     title: "District Sales Manager",
@@ -326,7 +326,7 @@ async function run() {
   assert.match(flatService, /const payroll = resolveStandardSalaryAllowances\(\{/, "payroll's own allowance resolver sets the allowances");
   assert.match(
     flatService,
-    /deriveSalaryFromNet\(\{ extraCostOfLiving: payroll\.extraCostOfLiving, fuelAllowance: payroll\.fuelAllowance, jobTitle, netSalary: offer\.totalMonthly, \}\)/,
+    /deriveSalaryFromNet\(\{ extraCostOfLiving: payroll\.extraCostOfLiving, fuelAllowance: payroll\.fuelAllowance, jobTitle, netSalary: offer\.totalMonthly, \}, statutoryConfigForSalary\(hireDate\)\)/,
     "and they feed the Employee Master's chain from the offer's net",
   );
 

@@ -56,7 +56,7 @@ export function RepCountersTable({ data }: Props) {
     return (
       <section className={`border border-phx-line bg-white px-4 py-8 text-center ${adminSoftDepthClassName}`}>
         <p className="text-sm font-bold text-slate-600">{emptyReason}</p>
-        <p className="mt-1 text-phx-sm text-slate-400">
+        <p className="mt-1 text-phx-sm text-slate-500">
           Counters appear here as soon as a direct order is held or expires.
         </p>
       </section>
@@ -142,14 +142,14 @@ export function RepCountersTable({ data }: Props) {
           <PortalDesktopTable
             cols={
               <colgroup>
-                <col className="w-[20%]" />
-                <col className="w-[13%]" />
-                <col className="w-[8%]" />
-                <col className="w-[10%]" />
                 <col className="w-[15%]" />
-                <col className="w-[8%]" />
-                <col className="w-[9%]" />
-                <col className="w-[9%]" />
+                <col className="w-[10.5%]" />
+                <col className="w-[10%]" />
+                <col className="w-[11.5%]" />
+                <col className="w-[13%]" />
+                <col className="w-[11.5%]" />
+                <col className="w-[10%]" />
+                <col className="w-[10.5%]" />
                 <col className="w-[8%]" />
               </colgroup>
             }

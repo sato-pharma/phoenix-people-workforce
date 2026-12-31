@@ -124,12 +124,12 @@ export function WorkstationIntelligencePanel({
   return (
     // A CARD ON THE COCKPIT'S TRAY (2026-10-19): the soft depth, a full hairline, the dark pane band.
     <div className={`flex h-full min-h-0 w-full flex-col overflow-hidden border border-phx-line bg-white ${adminSoftDepthClassName}`}>
-      <PaneHead collapseTo="right" foldLabel="intelligence" onCollapse={onCollapse} title="Candidate intelligence" />
+      <PaneHead collapseTo="right" foldLabel="details" onCollapse={onCollapse} title="Candidate details" />
       {/* THE HOUSE TAB BAR, at a pane's size — the same object as the recruitment kit's
           `RecruitmentTabBar`: a recessed tray of square segments, the chosen one lifted onto white
           with the accent rule under it. Kept as pressed buttons rather than the kit's tablist,
           because these four drive the panel below them and screen readers already know them so. */}
-      <div className={cn("flex shrink-0 gap-1 border-b border-phx-line bg-phx-surface-2 p-1", adminRecessedDepthClassName)}>
+      <div className={cn("@container flex shrink-0 gap-1 border-b border-phx-line bg-phx-surface-2 p-1", adminRecessedDepthClassName)}>
         {intelligenceTabs.map((key) => (
           <button
             /* The label is `hidden sm:inline`, so below the `sm` breakpoint this button is an icon
@@ -138,7 +138,7 @@ export function WorkstationIntelligencePanel({
             aria-label={tabLabels[key]}
             aria-pressed={tab === key}
             className={cn(
-              "relative flex flex-1 items-center justify-center gap-1 px-1 py-2 text-[11px] font-bold uppercase leading-none tracking-[0.06em] transition-colors",
+              "relative flex flex-auto items-center justify-center gap-1 px-1 py-2 text-[11px] font-bold uppercase leading-none tracking-[0.06em] transition-colors",
               tab === key
                 ? cn("bg-white text-phx-accent-press", adminChipDepthClassName)
                 : "text-phx-ink-faint hover:bg-white/70 hover:text-phx-ink-2",
@@ -147,7 +147,9 @@ export function WorkstationIntelligencePanel({
             onClick={() => onTabChange(key)}
             type="button"
           >
-            {tabIcons[key]}
+            {/* A narrow pane has room for four words or four icons, not both: "Summary" ran 5px past its
+                own segment. The icon comes back once the strip is wide enough for the two together. */}
+            <span className="sm:hidden @sm:inline">{tabIcons[key]}</span>
             <span className="hidden sm:inline">{tabLabels[key]}</span>
             {key === "notes" && noteCount > 0 ? (
               <span

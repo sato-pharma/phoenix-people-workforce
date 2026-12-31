@@ -87,6 +87,7 @@ import {
 } from "@/lib/phoenix-crm/timings";
 import type { PhoenixCrmDoctorListType, PhoenixCrmListType, PhoenixCrmSeason, PhoenixCrmTiming } from "@/lib/phoenix-crm/types";
 import type { ListCustomer, ListPlace, TerritoryListView, TodayView } from "@/lib/phoenix-crm/view-types";
+import type { ProspectHandOff } from "@/lib/prospection/hand-off";
 import { cn } from "@/lib/utils";
 
 /** The parts of the list home, in the order the owner named them (2026-09-29). */
@@ -147,9 +148,11 @@ function pairText(counts: Record<PhoenixCrmDoctorListType, number>): string {
 export function ListTab({
   cairoToday,
   onPendingFullNameDone,
+  onPendingProspectDone,
   onPendingValidateDone,
   onWorkChange,
   pendingFullName,
+  pendingProspect,
   pendingValidate,
   seatId,
   test,
@@ -157,6 +160,8 @@ export function ListTab({
   cairoToday: string;
   /** The full-name hand-off was opened, saved, or left behind: the page may let it go. */
   onPendingFullNameDone?: () => void;
+  /** The place from Prospection's map was added, or its form left behind: the page may let it go. */
+  onPendingProspectDone?: () => void;
   /** The Validate hand-off was opened, saved, or left behind: the page may let it go. */
   onPendingValidateDone?: () => void;
   /**
@@ -168,6 +173,8 @@ export function ListTab({
   onWorkChange?: (working: boolean) => void;
   /** Add visit sent a clinic customer with one or two names here to have the full name written. */
   pendingFullName?: FullNameHandoff | null;
+  /** Prospection's "Add to my List" sent a place of the map here: Add new customer opens on its name. */
+  pendingProspect?: ProspectHandOff | null;
   /** A visit was just saved on a pending customer and he chose to validate him now. */
   pendingValidate?: ValidateHandoff | null;
   seatId: string;
@@ -194,11 +201,14 @@ export function ListTab({
   // otherwise let the page swap the tab away from a validation he is standing at the door to finish.
   const fullNameHandoff =
     pendingFullName && pendingFullName.seatId === seatId && pendingFullName.test === test ? pendingFullName : null;
+  const prospectHandoff = pendingProspect && pendingProspect.seatId === seatId ? pendingProspect : null;
   const current: ListScreen = validateHandoff
     ? { name: "validate", contactCrmId: validateHandoff.contactCrmId }
     : fullNameHandoff
       ? { name: "edit-details", customerId: fullNameHandoff.customerId }
-      : screen;
+      : prospectHandoff
+        ? { name: "new", prospect: prospectHandoff }
+        : screen;
 
   // The list, a customer and the saved screen hold nothing unsaved; every other screen is an entry under way.
   const working = current.name !== "home" && current.name !== "customer" && current.name !== "saved";
@@ -223,6 +233,7 @@ export function ListTab({
   function go(next: ListScreen, nextNotice: ListNotice | null = null) {
     if (validateHandoff) onPendingValidateDone?.();
     if (fullNameHandoff) onPendingFullNameDone?.();
+    if (prospectHandoff) onPendingProspectDone?.();
     setScreen(next);
     setNotice(nextNotice);
     scrollToTop();
@@ -432,12 +443,12 @@ export function ListTab({
         body = (
           <screens.ValidateScreen
             {...base}
-            key="new"
+            key={`new-${current.prospect?.id ?? "by-hand"}`}
             onAddPlaceInstead={addPlaceInstead}
             onBack={home}
             onSaved={placeSaved}
             onSeatInstead={seatInstead}
-            subject={{ mode: "new" }}
+            subject={{ mode: "new", prospect: current.prospect }}
           />
         );
         break;

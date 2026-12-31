@@ -4,9 +4,11 @@ import { CalendarDays, CalendarRange, ClipboardList, Crosshair, FileBarChart, Fl
 import { PhoenixCrmNewBadge } from "@/components/phoenix-crm/new-badge";
 import { PhoenixCrmModuleLink } from "@/components/phoenix-crm/module-link";
 // The other: "Get Phoenix CRM messages on Telegram", a client card the server decides to draw.
+import { TeamTelegramList } from "@/components/phoenix-crm/team-telegram-list";
 import { TelegramConnectCard } from "@/components/phoenix-crm/telegram-connect-card";
 import { allowedPhoenixCrmModules, phoenixCrmModulePath, type PhoenixCrmModuleKey } from "@/lib/phoenix-crm/modules";
 import type { PhoenixCrmUnreadByModule } from "@/lib/phoenix-crm/notice-badge-rules";
+import { showsTeamTelegram } from "@/lib/phoenix-crm/team-telegram";
 import { showsTelegramCard } from "@/lib/phoenix-crm/telegram-card";
 // Through `view-types`, never `server/overview`: a component may not import server code (the
 // boundary test), and that file exists to re-export exactly these shapes for the screens.
@@ -85,6 +87,8 @@ export function PhoenixCrmModuleChooser({
       {/* Owner, 2026-10-02: the reps and managers the notices go to are asked to connect Telegram, at the
           top of Phoenix CRM, until the server says they have. */}
       {showsTelegramCard(overview.telegram ?? null) ? <TelegramConnectCard cairoToday={overview.cairoToday} /> : null}
+      {/* Owner, 24 Dec 2026: a manager reads which of his own reps Telegram does not reach. */}
+      {showsTeamTelegram(overview.teamTelegram) ? <TeamTelegramList team={overview.teamTelegram} /> : null}
       <p className="break-words text-sm font-semibold leading-6 text-slate-600">
         Choose what to open. Each one is its own page, so you can keep its address and come back to it.
       </p>

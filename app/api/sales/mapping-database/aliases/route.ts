@@ -68,6 +68,7 @@ export async function POST(request: Request) {
     if (body.action === "delete") {
       await assertPermission(access, "sales", "delete");
     }
+    let egdLists = "";
     if (body.type === "product") {
       if (body.action === "delete") {
         await deleteProductAlias({ actorLoginId, distributorCode: String(body.distributorCode ?? ""), normalizedAlias: String(body.normalizedAlias ?? "") });
@@ -78,12 +79,12 @@ export async function POST(request: Request) {
       if (body.action === "delete") {
         await deleteTerritoryAlias({ actorLoginId, normalizedAlias: String(body.normalizedAlias ?? ""), targetCode: String(body.code ?? "") });
       } else {
-        await upsertTerritoryAlias({ actorLoginId, raw: String(body.raw ?? ""), brickId: String(body.code ?? "") });
+        ({ egdLists } = await upsertTerritoryAlias({ actorLoginId, raw: String(body.raw ?? ""), brickId: String(body.code ?? "") }));
       }
     } else {
       return NextResponse.json({ success: false, error: "type must be 'product' or 'territory'." }, { status: 400 });
     }
-    return NextResponse.json({ success: true, message: body.action === "delete" ? "Mapping deleted." : "Mapping saved." });
+    return NextResponse.json({ success: true, egdLists, message: body.action === "delete" ? "Mapping deleted." : "Mapping saved." });
   } catch (error) {
     return fail(error, "Failed to save alias.");
   }

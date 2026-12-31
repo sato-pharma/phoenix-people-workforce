@@ -160,6 +160,24 @@ const STATUS_COPY: Record<
 };
 
 /**
+ * The same sentences for a viewer who reads the plans and approves none (the Training Manager, the CEO): nothing on
+ * the screen may tell them a plan is waiting on THEM, or offer a signature they do not hold.
+ */
+const READ_ONLY_STATUS_COPY: Partial<typeof STATUS_COPY> = {
+  awaiting: {
+    description: "The reps whose plans are filed and not approved yet. Pick one to read it.",
+    emptyDetail:
+      "Every rep in your reach who filed a plan this week has been approved. Reps who filed nothing are counted separately, under No plan filed.",
+    emptyTitle: "No plan is waiting for approval this week.",
+    heading: "Awaiting approval",
+  },
+};
+
+function statusCopyFor(status: PlanStatusFilter, canApprove: boolean) {
+  return (canApprove ? undefined : READ_ONLY_STATUS_COPY[status]) ?? STATUS_COPY[status];
+}
+
+/**
  * What a rep's week says in one line.
  *
  * "Not filed" is its own answer and never folded into "Pending". A rep who has filed nothing and a
@@ -318,7 +336,7 @@ function DayStrip({ days }: { days: RepsWeeklyPlansBoard["days"] }) {
   return (
     <nav aria-label="Days on this plan" className="border-t border-slate-100 px-5 py-3">
       <p className="text-phx-xs font-black uppercase tracking-[0.14em] text-slate-500">Days on this plan</p>
-      <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <ul className="mt-2 phx-tiles-6 gap-2">
         {dated.map((day) => {
           const tone = dayTone(day);
           return (
@@ -423,7 +441,7 @@ function PlanPanel({
             verify a week is entitled to see it is a real week's work before he does. */}
         <Tile
           label="Status"
-          sub={pending ? "waiting on you" : "signed off in the CRM"}
+          sub={pending ? (canApprove ? "waiting on you" : "not approved yet") : "signed off in the CRM"}
           tone={pending ? "amber" : plan.status === PLAN_STATUS_AREA_MANAGER_VERIFIED ? "sky" : "emerald"}
           value={planStatusLabel(plan.status)}
         />
@@ -535,8 +553,12 @@ export function RepsWeeklyPlansBoardView({
   }
 
   const description = [
-    "Pick a rep and a week, then read the plan they filed and approve it",
-    "a week sent in Phoenix CRM is approved here, exactly as on the Team tab",
+    ...(canApprove
+      ? [
+          "Pick a rep and a week, then read the plan they filed and approve it",
+          "a week sent in Phoenix CRM is approved here, exactly as on the Team tab",
+        ]
+      : ["Pick a rep and a week, then read the plan they filed"]),
     `your reach: ${scopeLabel}`,
     syncedAt ? `last refreshed ${cairoStamp(syncedAt)} Cairo` : "never refreshed",
   ].join(" · ");
@@ -544,7 +566,8 @@ export function RepsWeeklyPlansBoardView({
   // The tile counts come from the board, NOT from `reps` — `reps` is the filtered list, so counting
   // it here would zero every tile the manager is not currently looking at, including the one he has
   // to click to get back. `countRepPlanStatuses` is the single arithmetic behind both.
-  const copy = STATUS_COPY[statusFilter];
+  const copy = statusCopyFor(statusFilter, canApprove);
+  const awaitingLabel = canApprove ? "Awaiting you" : "Awaiting approval";
   const weekIsFuture = week.offset > 0;
 
   const share = (value: number) => (counts.all > 0 ? Math.round((value / counts.all) * 100) : 0);
@@ -629,7 +652,9 @@ export function RepsWeeklyPlansBoardView({
                 // which, rather than printing one sentence that is wrong half the time.
                 week.offset > 0
                   ? "This week has not started yet, so there may be nothing to file. Reps normally file the coming week towards the end of the current one."
-                  : "There is nothing to verify. A plan the rep never filed is not a plan awaiting your signature — it is a week they did not plan."
+                  : canApprove
+                    ? "There is nothing to verify. A plan the rep never filed is not a plan awaiting your signature — it is a week they did not plan."
+                    : "The rep did not plan this week."
               }
               title={`${selected.name} filed no weekly plan for ${week.label}.`}
             />
@@ -664,9 +689,9 @@ export function RepsWeeklyPlansBoardView({
             <Tile
               active={statusFilter === "awaiting"}
               href={hrefWithStatus(basePath, board, "awaiting")}
-              label="Awaiting you"
+              label={awaitingLabel}
               share={share(counts.awaiting)}
-              sub={counts.awaiting > 0 ? "plans not yet verified" : "nothing to verify"}
+              sub={counts.awaiting > 0 ? "plans not yet verified" : canApprove ? "nothing to verify" : "nothing waiting"}
               tone={counts.awaiting > 0 ? "amber" : "emerald"}
               value={String(counts.awaiting)}
             />
@@ -713,7 +738,7 @@ export function RepsWeeklyPlansBoardView({
               caption="The week at a glance"
               segments={[
                 { key: "verified", label: "Verified", tone: "emerald", value: counts.verified },
-                { key: "awaiting", label: "Awaiting you", tone: "amber", value: counts.awaiting },
+                { key: "awaiting", label: awaitingLabel, tone: "amber", value: counts.awaiting },
                 {
                   key: "missing",
                   label: weekIsFuture ? "Not filed yet" : "No plan filed",
@@ -734,7 +759,7 @@ export function RepsWeeklyPlansBoardView({
               const waiting = filed.filter((member) => (member.planStatus ?? PLAN_STATUS_NEW) === PLAN_STATUS_NEW).length;
               return [
                 { key: "verified", label: "Verified", tone: "emerald", value: filed.length - waiting },
-                { key: "awaiting", label: "Awaiting you", tone: "amber", value: waiting },
+                { key: "awaiting", label: awaitingLabel, tone: "amber", value: waiting },
                 {
                   key: "missing",
                   label: weekIsFuture ? "Not filed yet" : "Not filed",

@@ -59,9 +59,11 @@ import type { OwnerAppInstallType } from "@/lib/devices/tablet-policy";
 import { cairoDate, cairoDateTime } from "@/lib/format/cairo-datetime";
 import { encodeQrText } from "@/lib/qr/qr-code";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
-const MICRO_LABEL = "text-[9px] font-black uppercase tracking-[0.14em] text-slate-500";
+const MICRO_LABEL = "text-[10px] font-black uppercase tracking-[0.14em] text-slate-500";
 const PRIMARY_BUTTON =
   "inline-flex items-center gap-2 border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60";
 const SECONDARY_BUTTON =
@@ -119,10 +121,6 @@ async function requestJson<T>(url: string, body?: unknown): Promise<T> {
   return payload as T;
 }
 
-function messageOf(caught: unknown, fallback: string): string {
-  return caught instanceof Error && caught.message ? caught.message : fallback;
-}
-
 // ---------------------------------------------------------------------------------------------
 // Small pieces
 // ---------------------------------------------------------------------------------------------
@@ -159,7 +157,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 function ErrorBox({ title, message }: { title: string; message: string }) {
   return (
     <div className="border border-rose-300 bg-rose-50 p-4">
-      <p className="text-[9px] font-black uppercase tracking-[0.14em] text-rose-800">{title}</p>
+      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-rose-800">{title}</p>
       <p className="mt-1 break-words text-sm text-rose-900">{message}</p>
     </div>
   );
@@ -171,7 +169,7 @@ function WarningBox({ title, children }: { title: string; children: ReactNode })
       <div className="flex items-start gap-3">
         <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-amber-700" />
         <div className="min-w-0 space-y-2">
-          <p className="text-[9px] font-black uppercase tracking-[0.14em] text-amber-800">{title}</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-800">{title}</p>
           <div className="break-words text-sm text-amber-900">{children}</div>
         </div>
       </div>
@@ -489,7 +487,7 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
         .catch((caught: unknown) => {
           if (!isCurrent()) return;
           if (caught instanceof RequestFailure && caught.setupRequired) setSetupRequired(true);
-          else setLoadError(messageOf(caught, "Could not load the rep tablets."));
+          else setLoadError(readFailureMessage(caught, "Could not load the rep tablets."));
         })
         .finally(() => {
           if (isCurrent()) setLoading(false);
@@ -546,7 +544,7 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
         return readState(() => true);
       })
       .catch((caught: unknown) => {
-        setImeiError(messageOf(caught, "Could not copy the tablets' IMEIs into the custody register."));
+        setImeiError(saveFailureMessage(caught, "Could not copy the tablets' IMEIs into the custody register."));
       })
       .finally(() => {
         setImeiSettled((previous) => new Set([...previous, ...unasked]));
@@ -571,7 +569,7 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
         await load();
         return true;
       } catch (caught) {
-        setPolicyError(messageOf(caught, "Could not save the tablet rules."));
+        setPolicyError(saveFailureMessage(caught, "Could not save the tablet rules."));
         return false;
       } finally {
         setPolicyBusy(null);
@@ -620,7 +618,7 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
       setNow(Date.now());
       setEnrollment(created);
     } catch (caught) {
-      setEnrollError(messageOf(caught, "Could not make an enrollment code."));
+      setEnrollError(saveFailureMessage(caught, "Could not make an enrollment code."));
     } finally {
       setEnrollBusy(false);
     }
@@ -659,7 +657,7 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
       setTarget(registered.registerDeviceId);
       await makeCode(registered.registerDeviceId);
     } catch (caught) {
-      setUsbError(messageOf(caught, "Could not add the tablet to the custody register."));
+      setUsbError(saveFailureMessage(caught, "Could not add the tablet to the custody register."));
     } finally {
       setUsbBusy(false);
     }
@@ -825,8 +823,8 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="break-words text-[12px] font-black text-slate-900">{app.title}</p>
-                        <p className="mt-0.5 break-all text-[11px] font-semibold text-slate-400" dir="ltr">
-                          {app.packageName}
+                        <p className="mt-0.5 [overflow-wrap:anywhere] text-[11px] font-semibold text-slate-500" dir="ltr">
+                          <BreakableCode value={app.packageName} />
                         </p>
                         <p className="mt-0.5 break-words text-[11px] font-semibold text-slate-500">{installLabel}</p>
                       </div>
@@ -895,7 +893,7 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
                   className={INPUT_CLASS}
                   dir="ltr"
                   onChange={(event) => setAppInput(event.target.value)}
-                  placeholder="https://play.google.com/store/apps/details?id=com.example.app"
+                  placeholder="The app's Google Play link"
                   value={appInput}
                 />
               </Field>
@@ -1072,8 +1070,8 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
                       At the Google sign-in step, type <span className="font-mono font-semibold">afw#setup</span> in the
                       email box instead, then enter this code when the tablet asks for it:
                     </p>
-                    <p className="mt-2 break-all border border-slate-300 bg-slate-50 p-3 font-mono text-sm font-semibold text-slate-900" dir="ltr">
-                      {enrollment.enrollmentCode}
+                    <p className="mt-2 [overflow-wrap:anywhere] border border-slate-300 bg-slate-50 p-3 font-mono text-sm font-semibold text-slate-900" dir="ltr">
+                      <BreakableCode value={enrollment.enrollmentCode} />
                     </p>
                   </div>
 
@@ -1161,7 +1159,7 @@ export function RepTabletsConsole({ enterpriseBound }: { enterpriseBound: boolea
                     <tr className="border-b border-slate-300 bg-slate-50">
                       {["Tablet", "Holder", "Rules", "Last heard"].map((heading) => (
                         <th
-                          className="px-3 py-2 text-left text-[9px] font-black uppercase tracking-[0.14em] text-slate-500"
+                          className="px-3 py-2 text-left text-[10px] font-black uppercase tracking-[0.14em] text-slate-500"
                           key={heading}
                           scope="col"
                         >

@@ -1,5 +1,6 @@
 import { MarketingControlWorkspace } from "@/components/employee-portal/marketing-control-workspace";
 import { MarketingPharmacyCodeRecheckPanel } from "@/components/employee-portal/marketing-pharmacy-code-recheck-panel";
+import { MarketingPharmacyCodeSuggestionsPanel } from "@/components/employee-portal/marketing-pharmacy-code-suggestions-panel";
 import { MarketingVendorControlPanel } from "@/components/employee-portal/marketing-vendor-control-panel";
 
 import { assertMarketingAdminPageAccess } from "../admin-access";
@@ -30,6 +31,7 @@ export default async function AdminMarketingControlPage() {
           </p>
         </div>
       </div>
+      <MarketingPharmacyCodeSuggestionsPanel />
       <MarketingVendorControlPanel />
       <MarketingPharmacyCodeRecheckPanel />
       <MarketingControlWorkspace />

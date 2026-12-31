@@ -16,6 +16,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { RoiTrackerRow } from "@/lib/marketing-requests/roi-tracker-service";
+import { plural } from "@/lib/format/plural";
 
 export type RoiConfidenceBand = "high" | "medium" | "low";
 
@@ -92,8 +93,8 @@ export function draftCaptureConfidence(input: DraftCaptureInput): RoiConfidence 
         pharmacyCount === 0
           ? "Add at least one target pharmacy — without one, no sale can ever be matched to this request."
           : suspect > 0
-            ? `${suspect} of ${pharmacyCount} pharmacy code(s) are unverified. Sales at those pharmacies will not count towards this request.`
-            : `All ${pharmacyCount} pharmacy code(s) are verified.`,
+            ? `${suspect} of ${pharmacyCount} pharmacy ${plural(pharmacyCount, "code")} ${pharmacyCount === 1 ? "is" : "are"} unverified. Sales at those pharmacies will not count towards this request.`
+            : `All ${pharmacyCount} pharmacy ${plural(pharmacyCount, "code")} ${pharmacyCount === 1 ? "is" : "are"} verified.`,
       key: "pharmacy_codes",
       label: "Pharmacy codes",
       ratio: codeRatio,
@@ -171,8 +172,8 @@ export function roiConfidenceOf(row: RoiConfidenceInput): RoiConfidence {
         pharmacyCount === 0
           ? "No target pharmacies recorded — nothing can attribute."
           : row.suspectPharmacyCount > 0
-            ? `${row.suspectPharmacyCount} of ${pharmacyCount} pharmacy code(s) could not be verified.`
-            : `All ${pharmacyCount} pharmacy code(s) verified against the reference database.`,
+            ? `${row.suspectPharmacyCount} of ${pharmacyCount} pharmacy ${plural(pharmacyCount, "code")} could not be verified.`
+            : `All ${pharmacyCount} pharmacy ${plural(pharmacyCount, "code")} verified against the reference database.`,
       key: "pharmacy_codes",
       label: "Pharmacy codes",
       ratio: codeRatio,
@@ -204,7 +205,7 @@ export function roiConfidenceOf(row: RoiConfidenceInput): RoiConfidence {
         row.products.length === 0
           ? "No promoted products recorded."
           : forecastUnits <= 0
-            ? `${row.products.length} product(s) recorded, but no forecast quantity to measure against.`
+            ? `${row.products.length} ${plural(row.products.length, "product")} recorded, but no forecast quantity to measure against.`
             : row.products.length === 1
               ? `1 product with a forecast of ${Math.round(forecastUnits)} units.`
               : `${row.products.length} products with forecast quantities.`,

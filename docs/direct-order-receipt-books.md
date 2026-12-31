@@ -8,7 +8,7 @@ security marks, the guides, the sample book, the proposal email and the never-em
 
 - **The owner's decisions.**
   - 26 Nov 2026: "Build the check"; the books belong to "Finance"; an order with no receipt is flagged after
-    "14 days". On 27 Nov he cut it to a week: «حد اقصى اسبوع ولا ينفذ له اوردارات اخرى فى حاله عدم رفعه».
+    "14 days". On 27 Nov he cut it to a week: حد اقصى اسبوع ولا ينفذ له اوردارات اخرى فى حاله عدم رفعه.
   - 27 Nov 2026, after a gap audit: orders raised by someone with no book: "Flag them"; a returned book: "Allow
     late entry"; a receipt entered on the wrong order: "make an undo option"; all of it "Fix all in PR 829".
 - 16 books × 50 = 800 numbered receipts, each with a six-character printed code
@@ -64,7 +64,7 @@ code is never written anywhere.
 
 ## Who does what
 
-- **Finance** (`canManageDirectOrderReceiptBooks`: Ahmed El Maraghy and the Super Admin) hands a book out (only
+- **Finance** (`canManageDirectOrderReceiptBooks`: B-185 and the Super Admin) hands a book out (only
   to an employee still at work, `active` or `on_leave`), takes it back, records it lost (a spare still in store
   too; its unused receipts are cancelled), and cancels a spoiled page (never a used one). Returning or losing a
   book is ONE database call, `direct_order_close_receipt_book`.
@@ -94,15 +94,15 @@ Never "fix" a guard refusal with a plain update: the refusal is the guard doing 
 ## What it does not do
 
 It gates no sales month and no collection. Whether a missing receipt should hold anything is a money decision
-for Dr Anwar and Ahmed El Maraghy, made on its own screen, never in chat.
+for the CEO and B-185, made on its own screen, never in chat.
 
 Pinned by `tests/direct-order-receipt-books.test.ts`.
 
 ## An order without a receipt — the CEO's approval alone (27 Nov 2026)
 
-The owner, 27 Nov 2026: «صلاحيه عمل اى اوردر بدون ايصال هى صلاحيه انور فقط لاغير موافقه منه والتنفيذ من خلال
-استاذ احمد». Making any order without a receipt is Dr Anwar's authority alone. It is his approval, carried out
-through Ahmed El Maraghy. He chose "Anwar approves in Phoenix".
+The owner, 27 Nov 2026: صلاحيه عمل اى اوردر بدون ايصال هى صلاحيه انور فقط لاغير موافقه منه والتنفيذ من خلال
+استاذ احمد. Making any order without a receipt is the CEO's authority alone. It is his approval, carried out
+through B-185. He chose "The CEO approves in Phoenix".
 
 - **Who asks:** Finance (`canManageDirectOrderReceiptBooks`), on the order's own page, always with a written
   reason. Only an order that owes a receipt (`waiting`, `overdue`, `no_book`) and has no ask waiting or approved
@@ -121,8 +121,8 @@ through Ahmed El Maraghy. He chose "Anwar approves in Phoenix".
 
 ## Two originals and a copy, due from the warehouse exit (27 Nov 2026)
 
-The owner, 27 Nov 2026, after Dr Anwar asked what the original and the copy were for: «نخليه 3 نسخ… نسخة في
-الدفتر ونسخة يشحنها لأحمد المراغي ونسخة مع الصيدلي», then the final design: every order has **two originals and
+The owner, 27 Nov 2026, after the CEO asked what the original and the copy were for: نخليه 3 نسخ… نسخة في
+الدفتر ونسخة يشحنها لأحمد المراغي ونسخة مع الصيدلي, then the final design: every order has **two originals and
 one copy**.
 
 - **Original 1 — the custody page.** The manager signs that he received the goods (date, value), that they are
@@ -144,7 +144,7 @@ one copy**.
 - **Standing:** `awaiting_exit` until the exit is recorded (it holds nobody); then `waiting` or `overdue`;
   `has_receipt` only when both originals are in.
 - **The verified print** (`/print/direct-order-receipt/<id>`, `loadDirectOrderReceiptPrint`): Finance only. It
-  shows both originals with the order, the exit day and who entered each, so a photo Ahmed prints from Phoenix is
+  shows both originals with the order, the exit day and who entered each, so a photo B-185 prints from Phoenix is
   marked as verified, while a printout of a photo alone is not an original.
 - **The undo** (`direct_order_release_receipt`) clears both originals; the release row keeps both photo paths.
 - Migration `20261127173244_direct_order_receipt_two_originals.sql`: the exits table (service role only), the four
@@ -153,8 +153,8 @@ one copy**.
 
 ## A late original stops its manager's next order (27 Nov 2026)
 
-The owner, 27 Nov 2026: «the 14 days طبعا يقلوا حد اقصى اسبوع ولا ينفذ له اوردارات اخرى فى حاله عدم رفعه فى خلال
-المده المحدده». Asked who is blocked, he chose "The manager who raised it". The same day the 7 days from approval
+The owner, 27 Nov 2026: the 14 days طبعا يقلوا حد اقصى اسبوع ولا ينفذ له اوردارات اخرى فى حاله عدم رفعه فى خلال
+المده المحدده. Asked who is blocked, he chose "The manager who raised it". The same day the 7 days from approval
 were replaced by the two due dates above.
 
 - `listLateReceiptsForRequester` lists one manager's orders with an original past its due date, each with
@@ -251,7 +251,7 @@ original is due and once it is late. Never an email.
 
 - **Finance's count.** The Direct Orders row in the sidebar adds Finance's receipt work to its one number
   (`countDirectOrderReceiptWork`, the fifth term of `/api/direct-orders/needs-action-count`). The Needs Action inbox
-  shows the same number as one group, «N delivery receipts need you», which opens the Receipt Books desk. It counts
+  shows the same number as one group, N delivery receipts need you, which opens the Receipt Books desk. It counts
   three things, the same way the desk lists them:
   - originals typed by hand that this viewer may review (Finance a manager's, the Administrator both, never the
     author's own);
@@ -263,8 +263,8 @@ original is due and once it is late. Never an email.
 - **The manager's notices.** The daily direct-orders sweep (`/api/cron/direct-orders-expire-held`) runs
   `sendDirectOrderReceiptReminders` after the held-order expiry. It sends in-app notices only, to the manager who
   raised the order:
-  - «Delivery receipt due tomorrow» the day before (or «due today», if the day before was missed);
-  - «Delivery receipt late» once the due date has passed, saying he cannot raise a new direct order until it is in.
+  - Delivery receipt due tomorrow the day before (or due today, if the day before was missed);
+  - Delivery receipt late once the due date has passed, saying he cannot raise a new direct order until it is in.
   Only the first original not yet entered is spoken of. Nothing is sent before the warehouse exit, for an order the
   CEO let stand without a receipt, or for one from a book recorded lost. Each notice has its own key (order,
   original, kind), so a re-run sends nothing twice. A failing notice is logged and never stops the others or the

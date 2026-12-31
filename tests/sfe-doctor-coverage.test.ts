@@ -297,9 +297,9 @@ export function runSfeDoctorCoverageTests() {
   // the only place one exists, and under the old visit-derived panel he could not appear at all.
   const named = buildDoctorCoverageBoard([], MONTH, {
     planRows: [plan({ agent_crm_id: 300, agent_hr_id: "M-7", contact_crm_id: 51 })],
-    repNameByHrId: new Map([["m-7", "Hanan Safwat"]]),
+    repNameByHrId: new Map([["m-7", "Hemida Samar"]]),
   });
-  assert.equal(named.reps[0]?.repName, "Hanan Safwat", "a rep with a list and no visits must still be named, never shown as a code");
+  assert.equal(named.reps[0]?.repName, "Hemida Samar", "a rep with a list and no visits must still be named, never shown as a code");
   assert.equal(named.reps[0]?.panelSize, 1);
   assert.equal(named.reps[0]?.coveragePct, 0, "... and scored 0% on a real list, which is the whole point of the change");
 

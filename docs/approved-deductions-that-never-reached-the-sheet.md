@@ -45,10 +45,10 @@ never written.
 
 | Person | Candidate days | Owed (estimate) | On the payslip |
 | --- | --- | --- | --- |
-| Ali Mohamed Ali Elsayed (A-12) | 5 | 6,183.86 | 0 |
-| Omar Anwar Ibrahim Ahmed Gawish (B-10) | 3 | 1,693.56 | 0 |
-| Mahmoud Ibrahim Ahmed Mohamed (A-1) | 4 | 620.97 | 0 |
-| Samaa Mosaad Khalil (A-3) | 1 | 427.42 | 0 |
+| A-12 | 5 | 6,183.86 | 0 |
+| The owner | 3 | 1,693.56 | 0 |
+| A-1 | 4 | 620.97 | 0 |
+| A-3 | 1 | 427.42 | 0 |
 
 ### 2026-08 · CRM — 19,798.39 EGP
 
@@ -58,10 +58,10 @@ null — something wrote a zero.
 
 | Person | Days | Owed (estimate) | On the payslip |
 | --- | --- | --- | --- |
-| Samia Ali Kasem Ali Gabr (CN-0003) | 18 | 7,983.87 | 0 |
-| Sherouk Wael Khalaf Mohamed (B-34) | 13 | 5,564.52 | 0 |
-| Soad Atef (AI-0003) | 8 | 3,991.94 | 0 |
-| Gerges Sameh Khalil Mahwed (B-112) | 5 | 2,258.06 | 0 |
+| CN-0003 | 18 | 7,983.87 | 0 |
+| B-34 | 13 | 5,564.52 | 0 |
+| AI-0003 | 8 | 3,991.94 | 0 |
+| B-112 | 5 | 2,258.06 | 0 |
 
 **Total fully missed: 28,724.20 EGP across 8 people.**
 
@@ -72,32 +72,30 @@ typed amount either, so the gap is not a reduction anyone entered.
 
 | Month | Person | Approved | On the payslip | Short |
 | --- | --- | --- | --- | --- |
-| 2026-07 | Amr Mohamed Naguib Elsabey (B-122) | 3,091.94 | 750.00 | 2,341.94 |
-| 2026-07 | Hossam Mohamed Reda AboElftouh (A-9) | 1,563.87 | 608.00 | 955.87 |
-| 2026-07 | Nahed Tarek Hassan Omar Hattab (A-10) | 774.18 | 266.67 | 507.51 |
-| 2026-07 | Youmna Mohamed Salaheldeen Ahmed Kotb (A-16) | 548.38 | 73.67 | 474.71 |
-| 2026-08 | Ashraf Maged Mohamed Abdelhameed Radwan (B-179) | 3,250.00 | 290.32 | 2,959.68 |
-| 2026-08 | Fiby Wagdy Luka (B-52) | 2,177.42 | 1,693.55 | 483.87 |
+| 2026-07 | B-122 | 3,091.94 | 750.00 | 2,341.94 |
+| 2026-07 | A-9 | 1,563.87 | 608.00 | 955.87 |
+| 2026-07 | A-10 | 774.18 | 266.67 | 507.51 |
+| 2026-07 | A-16 | 548.38 | 73.67 | 474.71 |
+| 2026-08 | B-179 | 3,250.00 | 290.32 | 2,959.68 |
+| 2026-08 | B-52 | 2,177.42 | 1,693.55 | 483.87 |
 
 **Under-collected in total: 36,447.78 EGP.**
 
 ## Correctly absent — not misses
 
 - **Six held rows, 10,556.45 EGP.** A held row is dropped at publish by design, and none of these
-  six has a payslip in its month at all: Sameh Ahmed Ezzat Mohamed Hussien (B-157) 2,225.81 and
-  Fiby Wagdy Luka (B-52) 967.74 in July; Engy Said Mohamed Elsayed (CN-0004) 3,104.84, Hayam Mohamed
-  Eladl FaragAllah Hefnawy (B-25) 2,129.03, Ahmed Helal Eliwa Hussenin (B-3) 1,862.90 and Mahmoud
-  Mohamed Hassan Eltanany (B-167) 266.13 in August.
-- **Three approvals priced at zero.** Adel Srour (CN-0006) 6,919.35 → 0.00, Ahmed Hemdan (B-58)
-  451.61 → 0.00 and Aisha Ehab (B-79) 483.87 → 0.00 in August were approved *with* an applied amount
+  six has a payslip in its month at all: B-157 2,225.81 and
+  B-52 967.74 in July; CN-0004 3,104.84, B-25 2,129.03, B-3 1,862.90 and B-167
+  266.13 in August.
+- **Three approvals priced at zero.** CN-0006 6,919.35 → 0.00, B-58
+  451.61 → 0.00 and B-79 483.87 → 0.00 in August were approved *with* an applied amount
   of zero. Nothing on the sheet is the correct outcome.
 - **The remaining 48 groups were collected in full or above.** The payslip column carries the
   month's whole figure, not one candidate's, so a sheet value *larger* than one approval is normal —
-  Mina Masoud Lamy Atta (B-124) 1,032.26 approved against 1,548.00 on the sheet, Nada Osama Nouby
-  Hussein (B-152) 225.81 against 266.13, Walid Fathy Abdelfattah Shafek Mohamed (B-188) 500.00
+  B-124 1,032.26 approved against 1,548.00 on the sheet, B-152 225.81 against 266.13, B-188 500.00
   against 1,500.00.
 
-🔴 **Sherouk Wael Khalaf Mohamed (B-34)'s July pair is NOT a miss.** Her July `crm` 967.74 and her
+🔴 **B-34's July pair is NOT a miss.** Her July `crm` 967.74 and her
 July `other` 967.74 both appear on the payslip at exactly those figures. Only her **August** CRM
 charge of 5,564.52 was lost. An earlier pass had her July rows unresolved.
 
@@ -138,9 +136,9 @@ module exactly:
 
 | Who | Column | Run charges | Module approved | Candidates |
 | --- | --- | --- | --- | --- |
-| Nahed Tarek Hassan Omar Hattab (A-10) | Part 1 Other Deductions → Other | 2,931.00 | 0.00 | **none in the month** |
-| Hossam Mohamed Reda AboElftouh Abdelghafar (A-9) | Part 1 Other Deductions → Other | 400.00 | 0.00 | **none in the month** |
-| Ghada Mohamed Abdelwahab Ismaiel (B-189) | CRM | 483.33 | 241.67 | 1 approved half day |
+| A-10 | Part 1 Other Deductions → Other | 2,931.00 | 0.00 | **none in the month** |
+| A-9 | Part 1 Other Deductions → Other | 400.00 | 0.00 | **none in the month** |
+| B-189 | CRM | 483.33 | 241.67 | 1 approved half day |
 
 A-10 and A-9 are the same lateness charged **twice**. Their Fingerprint column is correct and
 module-backed — A-10 at 2.75 days / 2,933.32 (six approved candidates, each locked) and A-9 at
@@ -239,12 +237,12 @@ unpaid-vacation rows:
 
 | Employee | Approved | Run charges | Module showed |
 | --- | --- | --- | --- |
-| Yathreb El Ghannam | 2 Aug + 25 Aug, 2 days = 967.74 | 967.00 | 483.87 |
-| Aya Abdullah | 8 Aug, 1 day = 451.61 | 451.61 | 0.00 |
+| B-172 | 2 Aug + 25 Aug, 2 days = 967.74 | 967.00 | 483.87 |
+| PD-0004 | 8 Aug, 1 day = 451.61 | 451.61 | 0.00 |
 
 Both charges were sound. Each traced to an approval the owner gave on **4 Sep 2026**, and each
-approval was retired *after* the run was published on **8 Sep 2026, 14:43 Cairo** — Aya's on 10 Sep,
-Yathreb's on **8 Oct**, a month after the money was paid. The reconciliation was comparing a frozen
+approval was retired *after* the run was published on **8 Sep 2026, 14:43 Cairo** — PD-0004's on 10 Sep,
+B-172's on **8 Oct**, a month after the money was paid. The reconciliation was comparing a frozen
 sheet against the module as it looks today, so a retirement that happened weeks later read as the
 run having over-charged.
 
@@ -283,14 +281,12 @@ published months charged what was confirmed at the time. What was lost is the au
    what it saw before.
 
 Rule 2 is the one that is easy to get wrong. Folding retired approvals into the module total removes
-the two false over-charges and creates **five false under-charges worth 3,597.53 EGP** — Samia Ali
-Kasem Ali Gabr 967.75, Mina Farouk Nawar Rizkallah 870.97, Sameh Shabaan El Hoseiny 870.97, Mohamed
-Raffat Mohamed Waly Gad 532.26, Ahmed Mohamed Rabiee Fayk Elkawas 354.84 — because a withdrawn
+the two false over-charges and creates **five false under-charges worth 3,597.53 EGP** — CN-0003 967.75, B-116 870.97, B-117 870.97, PD-0009 532.26, A-7 354.84 — because a withdrawn
 approval the run also never charged is the module and the run *agreeing*.
 
 After the fix August reads "Every approved deduction is charged by this run", with six claims listed
 under `RETIRED APPROVAL` and 25 approvals worth 11,959.69 EGP declared as retired-since-frozen.
-September is unchanged, including the owner's own trims on Ghada (483.33) and Esraa (258.34).
+September is unchanged, including the owner's own trims on two people (483.33 and 258.34).
 
 Pinned by `tests/reconcile-counts-retired-approval.test.ts` in the required `validate` job — five
 breaks watched failing, each restored from a copy.

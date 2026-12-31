@@ -10,6 +10,8 @@ import type {
   NonEmployeePayrollInput,
   NonEmployeePayrollRow,
 } from "@/lib/automated-payroll/types";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 import { formatPayrollMoney } from "./format";
@@ -127,7 +129,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload the page.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to load Non-Employees Payroll.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load Non-Employees Payroll."));
       const fetched = data.rows as NonEmployeePayrollRow[];
       const before = serverRef.current;
       const fresh: Record<string, NonEmployeePayrollInput> = Object.fromEntries(
@@ -148,7 +150,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       );
       onChange?.(part, fetched.length);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Failed to load Non-Employees Payroll.");
+      setError(readFailureMessage(loadError, "Failed to load Non-Employees Payroll."));
     } finally {
       setLoaded(true);
     }
@@ -177,10 +179,10 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to save.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to save."));
       await load(id);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Failed to save.");
+      setError(saveFailureMessage(saveError, "Failed to save."));
     } finally {
       setBusyId(null);
     }
@@ -194,10 +196,10 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to delete.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to delete."));
       await load();
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "Failed to delete.");
+      setError(saveFailureMessage(deleteError, "Failed to delete."));
     } finally {
       setBusyId(null);
     }
@@ -229,11 +231,11 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to add.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to add."));
       setNewRows((prev) => prev.filter((row) => row.tempId !== tempId));
       await load();
     } catch (addError) {
-      setError(addError instanceof Error ? addError.message : "Failed to add.");
+      setError(saveFailureMessage(addError, "Failed to add."));
     } finally {
       setBusyId(null);
     }
@@ -256,7 +258,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       const data = await res.json().catch(() => {
         throw new Error(`The server did not answer properly (${res.status}). Reload to see what was saved.`);
       });
-      if (!res.ok) throw new Error(data.error ?? "Failed to sync the standing list.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to sync the standing list."));
       const inserted = Number(data.inserted ?? 0);
       const skipped = Number(data.skipped ?? 0);
       const transfersAdded: string[] = Array.isArray(data.standingTransfersAdded) ? data.standingTransfersAdded : [];
@@ -287,7 +289,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
       );
       await load();
     } catch (syncError) {
-      setError(syncError instanceof Error ? syncError.message : "Failed to sync the standing list.");
+      setError(saveFailureMessage(syncError, "Failed to sync the standing list."));
     } finally {
       setSyncing(false);
     }
@@ -556,7 +558,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
           </tbody>
         </table>
         {rows.length === 0 && newRows.length === 0 ? (
-          <p className="border-t border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
+          <p className="border-t border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
             No {partLabel} non-employees this month.
           </p>
         ) : null}
@@ -576,7 +578,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                   carry, so a non-employee entry reads as the same kind of object
                   rather than a different-looking stray. */}
               <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-900 px-3 py-2">
-                <span className="flex items-center gap-1.5 overflow-hidden whitespace-nowrap text-sm font-black tracking-tight text-white">
+                <span className="flex flex-wrap items-center gap-1.5 min-w-0 break-words text-sm font-black tracking-tight text-white">
                   Entry {index + 1}
                   {row.recurringId ? (
                     <span className="flex items-center gap-1 whitespace-nowrap border border-white/30 bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold text-white">
@@ -606,7 +608,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
               </div>
               <div className="flex flex-col gap-2 p-3">
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (EN)</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (EN)</span>
                   <WrappingTextField
                     value={draft.fullNameEn}
                     disabled={locked}
@@ -614,7 +616,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (AR)</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (AR)</span>
                   <WrappingTextField
                     value={draft.fullNameAr}
                     disabled={locked}
@@ -623,7 +625,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Name</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Name</span>
                   <WrappingTextField
                     value={draft.bankName ?? ""}
                     disabled={locked}
@@ -631,7 +633,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Account</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Account</span>
                   <WrappingTextField
                     value={draft.bankAccount ?? ""}
                     disabled={locked}
@@ -639,7 +641,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm">
-                  <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Total Salary</span>
+                  <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Total Salary</span>
                   <Input
                     type="number"
                     value={String(draft.totalSalary)}
@@ -668,7 +670,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
             {/* An unsaved entry keeps the orange draft tone rather than the dark
                 header — it is deliberately not yet one of the saved objects. */}
             <div className="flex items-center justify-between gap-2 border-b border-orange-200 bg-orange-100/70 px-3 py-2">
-              <span className="overflow-hidden whitespace-nowrap text-sm font-black tracking-tight text-orange-800">
+              <span className="min-w-0 break-words text-sm font-black tracking-tight text-orange-800">
                 New entry
               </span>
               <Button
@@ -683,7 +685,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
             </div>
             <div className="flex flex-col gap-2 p-3">
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (EN)</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (EN)</span>
                 <WrappingTextField
                   value={row.fullNameEn}
                   placeholder="Full name (English)"
@@ -691,7 +693,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (AR)</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Full Name (AR)</span>
                 <WrappingTextField
                   value={row.fullNameAr}
                   placeholder="الاسم بالعربية"
@@ -700,7 +702,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Name</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Name</span>
                 <WrappingTextField
                   value={row.bankName ?? ""}
                   placeholder="Bank Name"
@@ -708,7 +710,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Account</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Bank Account</span>
                 <WrappingTextField
                   value={row.bankAccount ?? ""}
                   placeholder="Bank Account"
@@ -716,7 +718,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
                 />
               </label>
               <label className="flex flex-col gap-1 text-sm">
-                <span className="overflow-hidden whitespace-nowrap text-[11px] font-black uppercase tracking-wide text-slate-500">Total Salary</span>
+                <span className="min-w-0 break-words text-[11px] font-black uppercase tracking-wide text-slate-500">Total Salary</span>
                 <Input
                   type="number"
                   value={String(row.totalSalary)}
@@ -737,7 +739,7 @@ export function NonEmployeesPanel({ runId, part, locked, onChange, onDirtyChange
         ))}
 
         {rows.length === 0 && newRows.length === 0 ? (
-          <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-400">
+          <div className="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
             No {partLabel} non-employees this month.
           </div>
         ) : null}

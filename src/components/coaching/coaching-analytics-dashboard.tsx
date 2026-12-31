@@ -31,6 +31,7 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 
 type FilterOption = {
@@ -158,7 +159,7 @@ function formatPercent(value: number | string | null | undefined) {
 function formatDate(value: string | null | undefined) {
   // Parse + format both in local time via the shared helper so the literal
   // date-only value never shifts a day on non-UTC clients (e.g. Cairo browsers).
-  return formatDateOnly(value, "en-US", { day: "2-digit", month: "short", year: "numeric" }, "Not available");
+  return formatDateOnly(value, "en-GB", { day: "2-digit", month: "short", year: "numeric" }, "Not available");
 }
 
 function normalizeSearchText(value: string | number | null | undefined) {
@@ -267,7 +268,7 @@ function Band({ band }: { band: ScoreBand }) {
 function CoverageRateBar({ rate }: { rate: number }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="h-2 w-full min-w-[64px] bg-[#EEF2F7]">
+      <div className="h-2 w-full min-w-[40px] bg-[#EEF2F7]">
         <div className="h-full bg-[#10B981]" style={{ width: `${Math.min(100, Math.max(0, rate))}%` }} />
       </div>
       <span className="w-12 shrink-0 whitespace-nowrap text-right text-xs font-black tabular-nums text-phx-ink">{formatPercent(rate)}</span>
@@ -675,7 +676,7 @@ function RepDetailCard({ coachingReportBase, row }: { coachingReportBase: string
           {
             label: "Trend",
             value: (
-              <span className={cn("font-black tabular-nums", trendUp ? "text-emerald-700" : trendDown ? "text-rose-700" : "text-slate-400")}>
+              <span className={cn("font-black tabular-nums", trendUp ? "text-emerald-700" : trendDown ? "text-rose-700" : "text-slate-500")}>
                 {trendUp ? "▲ +" : trendDown ? "▼ " : ""}
                 {formatNumber(row.improvementScore, 1)}
               </span>
@@ -748,11 +749,11 @@ function CoverageTables({ comparison }: { comparison: CoachingTrainingManagerCom
               <PortalDesktopTable
                 cols={
                   <colgroup>
-                    <col className="w-[30%]" />
-                    <col className="w-[12%]" />
-                    <col className="w-[13%]" />
-                    <col className="w-[12%]" />
-                    <col className="w-[33%]" />
+                    <col className="w-[25.5%]" />
+                    <col className="w-[12.5%]" />
+                    <col className="w-[18.5%]" />
+                    <col className="w-[11.5%]" />
+                    <col className="w-[32%]" />
                   </colgroup>
                 }
               >
@@ -944,7 +945,7 @@ export function CoachingAnalyticsDashboard({
       const nextData = await fetchAnalytics(filters);
       if (nextData) setData(nextData);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load coaching analytics.");
+      setError(readFailureMessage(loadError, "Unable to load coaching analytics."));
     } finally {
       setIsLoading(false);
     }
@@ -958,7 +959,7 @@ export function CoachingAnalyticsDashboard({
       const nextData = await fetchAnalytics(defaultFilters);
       if (nextData) setData(nextData);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load coaching analytics.");
+      setError(readFailureMessage(loadError, "Unable to load coaching analytics."));
     } finally {
       setIsLoading(false);
     }
@@ -1002,7 +1003,7 @@ export function CoachingAnalyticsDashboard({
             type="button"
           >
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-            Apply Filters
+            Apply filters
           </button>
           <button
             className="inline-flex items-center justify-center gap-2 border border-phx-line-strong bg-white px-5 py-2 text-sm font-black text-phx-ink transition hover:border-phx-accent/60 hover:text-phx-accent disabled:cursor-not-allowed disabled:opacity-60"
@@ -1018,7 +1019,7 @@ export function CoachingAnalyticsDashboard({
 
       {/* Executive summary strip */}
       <ReportSection title="Executive Summary" hint={`${formatNumber(data.reports.length)} reports in scope`}>
-        <div className="grid grid-cols-2 gap-px border border-phx-line bg-phx-line sm:grid-cols-3 lg:grid-cols-6">
+        <div className="phx-tiles-6 gap-px border border-phx-line bg-phx-line">
           <StatCell helper={`${formatNumber(comparison.coachedCount)} of ${formatNumber(comparison.totalMedicalReps)} reps`} label="Coverage" value={formatPercent(comparison.coachedRate)} />
           <StatCell helper="no report yet" label="Not Coached" value={formatNumber(comparison.uncoachedCount)} />
           <StatCell helper={`of ${formatNumber(comparison.totalMedicalReps)} active`} label="Coached" value={formatNumber(comparison.coachedCount)} />
@@ -1041,7 +1042,7 @@ export function CoachingAnalyticsDashboard({
             </p>
             {showSkillsSurveyLink ? (
               <Link
-                className="mt-5 inline-flex items-center justify-center gap-2 bg-phx-accent px-5 py-2 text-sm font-black text-white transition hover:bg-phx-accent-hover"
+                className="mt-5 inline-flex items-center justify-center gap-2 bg-orange-600 px-5 py-2 text-sm font-black text-white transition hover:bg-orange-700"
                 href={skillsSurveyHref}
               >
                 <ListChecks className="h-4 w-4" />
@@ -1065,10 +1066,10 @@ export function CoachingAnalyticsDashboard({
                     <PortalDesktopTable
                       cols={
                         <colgroup>
-                          <col className="w-[40%]" />
-                          <col className="w-[15%]" />
-                          <col className="w-[30%]" />
-                          <col className="w-[15%]" />
+                          <col className="w-[34%]" />
+                          <col className="w-[14%]" />
+                          <col className="w-[32%]" />
+                          <col className="w-[20%]" />
                         </colgroup>
                       }
                     >
@@ -1191,10 +1192,10 @@ export function CoachingAnalyticsDashboard({
                   breakpoint="lg"
                   cols={
                     <colgroup>
-                      <col className="w-[16%]" />
-                      <col className="w-[12%]" />
+                      <col className="w-[14.5%]" />
+                      <col className="w-[11.5%]" />
                       <col className="w-[10%]" />
-                      <col className="w-[8%]" />
+                      <col className="w-[10%]" />
                       <col className="w-[8%]" />
                       <col className="w-[8%]" />
                       <col className="w-[8%]" />
@@ -1240,7 +1241,7 @@ export function CoachingAnalyticsDashboard({
                           <span
                             className={cn(
                               "font-black tabular-nums",
-                              row.improvementScore > 0 ? "text-emerald-700" : row.improvementScore < 0 ? "text-rose-700" : "text-slate-400",
+                              row.improvementScore > 0 ? "text-emerald-700" : row.improvementScore < 0 ? "text-rose-700" : "text-slate-500",
                             )}
                           >
                             {row.improvementScore > 0 ? "▲ +" : row.improvementScore < 0 ? "▼ " : ""}{formatNumber(row.improvementScore, 1)}

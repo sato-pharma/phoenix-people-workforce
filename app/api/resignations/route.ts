@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { assertPermission, resolveEmployeeIdentityId } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { isDevelopment } from "@/lib/env";
+import { ApiError } from "@/lib/http/api-errors";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import {
   createResignation,
@@ -19,6 +20,10 @@ export const dynamic = "force-dynamic";
 function resignationsApiError(error: unknown) {
   if (isForbiddenError(error)) {
     return { message: resignationErrorMessage(error), status: 403 };
+  }
+  // A sentence written for HR (this employee already has an open resignation) — never a 500.
+  if (error instanceof ApiError) {
+    return { message: error.message, status: error.status };
   }
   if (isResignationsSchemaMissing(error)) {
     return {

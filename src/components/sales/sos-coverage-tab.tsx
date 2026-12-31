@@ -7,10 +7,14 @@ import { AdminCallout, AdminTableShell } from "@/components/admin/admin-design-s
 import { CrmCard, CrmCardsOnPhone, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
 import { Button } from "@/components/ui/button";
 import { customerKey, savedCustomerKeys } from "@/lib/sales/customer-key";
+import { countDistributorCompanies, distributorFileLabel } from "@/lib/sales/distributor-company";
 import type { CoverageSummary, DistributorCoverageRow, PersistentUnmappedCustomer } from "@/lib/sales/import-coverage";
 import { formatNumber } from "@/lib/sales/format";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SortableTh, TableNoResults, TableSearchInput, useSortableTable } from "@/components/ui/sortable-table";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type DriftAlert = CoverageSummary["driftAlerts"][number];
 
@@ -83,10 +87,13 @@ function StatCard({ label, value, sub }: { label: string; sub?: string; value: s
   );
 }
 
+/** Every row here is about one uploaded file, so it is named as that file, never by its code. */
+const fileOf = (row: { distributorCode: string }) => distributorFileLabel(row.distributorCode);
+
 function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) {
   const table = useSortableTable(rows, {
     columns: [
-      { key: "distributorCode", accessor: (row) => row.distributorCode, type: "string" },
+      { key: "distributorCode", accessor: fileOf, type: "string" },
       { key: "latestResolvedPct", accessor: (row) => row.latestResolvedPct, type: "number" },
       // null means this writer never measured new customers. Sort it below every real count rather
       // than as 0, which would rank "not measured" alongside "none found".
@@ -96,10 +103,10 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
       { key: "importCount", accessor: (row) => row.importCount, type: "number" },
       { key: "latestCommittedAt", accessor: (row) => row.latestCommittedAt, type: "date" },
     ],
-    searchAccessors: [(row) => row.distributorCode],
+    searchAccessors: [fileOf, (row) => row.distributorCode],
     // Worst-first default (matches the panel description).
     initialSort: { key: "latestResolvedPct", dir: "asc" },
-    secondarySort: { key: "distributorCode", accessor: (row) => row.distributorCode, type: "string" },
+    secondarySort: { key: "distributorCode", accessor: fileOf, type: "string" },
   });
   if (rows.length === 0) {
     return <p className="px-5 py-4 text-sm text-phx-ink-soft">No coverage data yet — data populates after the first confirmed import.</p>;
@@ -108,8 +115,8 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
   return (
     <div>
       <div className="flex justify-end border-b border-[#EEF2F7] px-4 py-2">
-        <div className="w-48">
-          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter distributors…" />
+        <div className="min-w-0">
+          <TableSearchInput value={table.query} onChange={table.setQuery} onClear={table.clearQuery} placeholder="Filter distributors" />
         </div>
       </div>
       {/* Eight columns cannot be read at 375px and must not scroll sideways, so the five
@@ -119,20 +126,18 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
       <div>
         <table className="w-full table-fixed text-sm">
           <colgroup>
-            <col className="w-[62%] md:w-[15%]" />
-            <col className="w-[38%] md:w-[11%]" />
-            <col className="hidden md:table-column md:w-[13%]" />
-            <col className="hidden md:table-column md:w-[13%]" />
-            <col className="hidden md:table-column md:w-[15%]" />
-            <col className="hidden md:table-column md:w-[11%]" />
-            <col className="hidden md:table-column md:w-[9%]" />
-            <col className="hidden md:table-column md:w-[13%]" />
+            <col className="w-[56%] md:w-[17%]" />
+            <col className="w-[44%] md:w-[14%]" />
+            <col className="hidden md:table-column md:w-[14.5%]" />
+            <col className="hidden md:table-column md:w-[16%]" />
+            <col className="hidden md:table-column md:w-[12%]" />
+            <col className="hidden md:table-column md:w-[12.5%]" />
+            <col className="hidden md:table-column md:w-[14%]" />
           </colgroup>
           <thead>
             <tr className="bg-[#020617] text-left text-white">
               <SortableTh label="Distributor" sortKey="distributorCode" {...thProps} />
               <SortableTh label="Resolved %" sortKey="latestResolvedPct" align="right" {...thProps} />
-              <SortableTh className={`${thProps.className} hidden md:table-cell`} label="Trend (last 5)" sort={thProps.sort} onSort={thProps.onSort} variant={thProps.variant} />
               <SortableTh className={`${thProps.className} hidden md:table-cell`} label="New customers" sortKey="latestNewCustomers" align="right" sort={thProps.sort} onSort={thProps.onSort} variant={thProps.variant} />
               <SortableTh className={`${thProps.className} hidden md:table-cell`} label="Unmapped products" sortKey="latestUnmappedProducts" align="right" sort={thProps.sort} onSort={thProps.onSort} variant={thProps.variant} />
               <SortableTh className={`${thProps.className} hidden md:table-cell`} label="Brick drift" sortKey="latestBrickDrift" align="right" sort={thProps.sort} onSort={thProps.onSort} variant={thProps.variant} />
@@ -141,11 +146,11 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
             </tr>
           </thead>
           <tbody>
-            {table.rows.length === 0 && <TableNoResults colSpan={8} filtered={table.isFiltered} label="distributors" />}
+            {table.rows.length === 0 && <TableNoResults colSpan={7} filtered={table.isFiltered} label="distributors" />}
             {table.rows.map((row) => (
               <tr key={row.distributorCode} className="border-t border-[#EEF2F7] hover:bg-phx-paper">
                 <td className="break-words px-4 py-2.5 align-top font-black text-phx-ink">
-                  {row.distributorCode}
+                  {fileOf(row)}
                   <span className="mt-1 block font-normal text-phx-sm text-phx-ink-soft md:hidden">
                     <span className="block">
                       {row.latestNewCustomers === null ? "new customers not measured" : `${formatNumber(row.latestNewCustomers)} new customers`}
@@ -155,15 +160,18 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
                       {formatNumber(row.latestBrickDrift)} brick drift · {formatNumber(row.importCount)} imports
                     </span>
                     <span className="block">
-                      last {new Date(row.latestCommittedAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}
+                      last {cairoDate(row.latestCommittedAt)}
                     </span>
                     <span className="mt-1 flex items-center gap-1.5">
                       trend <TrendDots values={row.trend} />
                     </span>
                   </span>
                 </td>
-                <td className="px-4 py-2.5 text-right align-top"><PctBadge pct={row.latestResolvedPct} /></td>
-                <td className="hidden px-4 py-2.5 align-top md:table-cell"><TrendDots values={row.trend} /></td>
+                <td className="px-4 py-2.5 text-right align-top">
+                  <PctBadge pct={row.latestResolvedPct} />
+                  {/* The last five imports, oldest first, under the figure they lead to. */}
+                  <span className="mt-1 hidden justify-end md:flex"><TrendDots values={row.trend} /></span>
+                </td>
                 <td className="hidden px-4 py-2.5 text-right align-top tabular-nums text-phx-ink md:table-cell">
                   {row.latestNewCustomers === null ? <span className="text-phx-ink-subtle">not measured</span> : formatNumber(row.latestNewCustomers)}
                 </td>
@@ -175,7 +183,7 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
                 </td>
                 <td className="hidden px-4 py-2.5 text-right align-top tabular-nums text-phx-ink-soft md:table-cell">{formatNumber(row.importCount)}</td>
                 <td className="hidden px-4 py-2.5 text-right align-top text-phx-ink-soft md:table-cell">
-                  {new Date(row.latestCommittedAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}
+                  {cairoDate(row.latestCommittedAt)}
                 </td>
               </tr>
             ))}
@@ -189,11 +197,11 @@ function DistributorCoverageTable({ rows }: { rows: DistributorCoverageRow[] }) 
 function DriftAlertsTable({ alerts }: { alerts: DriftAlert[] }) {
   const table = useSortableTable(alerts, {
     columns: [
-      { key: "distributorCode", accessor: (row) => row.distributorCode, type: "string" },
+      { key: "distributorCode", accessor: fileOf, type: "string" },
       { key: "brickDriftCount", accessor: (row) => row.brickDriftCount, type: "number" },
       { key: "committedAt", accessor: (row) => row.committedAt, type: "date" },
     ],
-    searchAccessors: [(row) => row.distributorCode],
+    searchAccessors: [fileOf, (row) => row.distributorCode],
     initialSort: { key: "committedAt", dir: "desc" },
   });
   const thProps = { sort: table.sort, onSort: table.toggleSort, variant: "dark" as const, className: "px-4 py-3 text-phx-xs tracking-[0.14em]" };
@@ -201,11 +209,11 @@ function DriftAlertsTable({ alerts }: { alerts: DriftAlert[] }) {
     <div>
       <CrmCardsOnPhone>
         {table.rows.map((alert) => (
-          <CrmCard key={alert.batchId} title={alert.distributorCode}>
+          <CrmCard key={alert.batchId} title={fileOf(alert)}>
             <CrmFacts
               facts={[
                 { label: "Drift count", value: formatNumber(alert.brickDriftCount) },
-                { label: "Import date", value: new Date(alert.committedAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }) },
+                { label: "Import date", value: cairoDate(alert.committedAt) },
               ]}
             />
           </CrmCard>
@@ -223,10 +231,10 @@ function DriftAlertsTable({ alerts }: { alerts: DriftAlert[] }) {
           {table.rows.length === 0 && <TableNoResults colSpan={3} filtered={table.isFiltered} label="drift alerts" />}
           {table.rows.map((alert) => (
             <tr key={alert.batchId} className="border-t border-[#EEF2F7]">
-              <td className="break-words px-4 py-2.5 font-semibold text-phx-ink">{alert.distributorCode}</td>
+              <td className="break-words px-4 py-2.5 font-semibold text-phx-ink">{fileOf(alert)}</td>
               <td className="px-4 py-2.5 text-right font-bold text-orange-600">{formatNumber(alert.brickDriftCount)}</td>
               <td className="break-words px-4 py-2.5 text-right text-phx-ink-soft">
-                {new Date(alert.committedAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}
+                {cairoDate(alert.committedAt)}
               </td>
             </tr>
           ))}
@@ -275,10 +283,10 @@ function BulkMapTable({ bricks, onSaved, rows }: { bricks: BrickOption[]; onSave
           return next;
         });
       }
-      setMessage(payload.message ?? payload.error ?? "Done.");
+      setMessage(replyMessage(payload, "Done."));
       if (okKeys.length > 0) onSaved();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Failed to save mappings.");
+      setMessage(saveFailureMessage(error, "Failed to save mappings."));
     } finally {
       setSaving(false);
     }
@@ -331,7 +339,7 @@ function BulkMapTable({ bricks, onSaved, rows }: { bricks: BrickOption[]; onSave
             >
               <CrmFacts
                 facts={[
-                  { label: "Distributor", value: r.distributorCode },
+                  { label: "Distributor", value: fileOf(r) },
                   { label: "Imports", value: formatNumber(r.importCount) },
                 ]}
               />
@@ -343,7 +351,7 @@ function BulkMapTable({ bricks, onSaved, rows }: { bricks: BrickOption[]; onSave
           <thead>
             <tr className="bg-[#020617] text-left">
               {["Customer", "Distributor", "Imports", "Assign brick"].map((h) => (
-                <th key={h} className="px-4 py-3 text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft first:text-white">{h}</th>
+                <th key={h} className="px-4 py-3 text-phx-xs font-black uppercase tracking-[0.14em] text-slate-300 first:text-white">{h}</th>
               ))}
             </tr>
           </thead>
@@ -356,7 +364,7 @@ function BulkMapTable({ bricks, onSaved, rows }: { bricks: BrickOption[]; onSave
                       the width now, so it wraps and the whole name is readable. */}
                   {r.customerName ? <span className="block break-words text-xs text-phx-ink-soft">{r.customerName}</span> : <span className="block text-xs italic text-phx-ink-faint">name not captured</span>}
                 </td>
-                <td className="break-words px-4 py-2 align-top text-phx-ink-soft">{r.distributorCode}</td>
+                <td className="break-words px-4 py-2 align-top text-phx-ink-soft">{fileOf(r)}</td>
                 <td className="break-words px-4 py-2 align-top tabular-nums text-phx-ink-soft">{formatNumber(r.importCount)}</td>
                 <td className="px-4 py-2 align-top">{brickCell(r)}</td>
               </tr>
@@ -389,11 +397,11 @@ export function SosCoverageTab({ bricks }: Props) {
         if (payload.success && payload.data) {
           setSummary(payload.data);
         } else {
-          setError(payload.error ?? "Failed to load coverage data.");
+          setError(replyMessage(payload, "Failed to load coverage data."));
         }
       } catch (caught) {
         if (!alive) return;
-        setError(caught instanceof Error ? caught.message : "Failed to load coverage data.");
+        setError(readFailureMessage(caught, "Failed to load coverage data."));
       } finally {
         if (alive) setLoading(false);
       }
@@ -455,7 +463,7 @@ export function SosCoverageTab({ bricks }: Props) {
                 }
               />
               <StatCard label="Avg resolved %" value={`${summary!.avgResolvedPct.toFixed(1)}%`} sub="across all tracked uploads" />
-              <StatCard label="Distributors tracked" value={formatNumber(summary!.byDistributor.length)} />
+              <StatCard label="Distributors tracked" value={formatNumber(countDistributorCompanies(summary!.byDistributor.map((row) => row.distributorCode)))} sub={`${formatNumber(summary!.byDistributor.length)} files between them`} />
             </div>
           </div>
         )}
@@ -464,8 +472,8 @@ export function SosCoverageTab({ bricks }: Props) {
       {!noData ? (
         <>
           <AdminTableShell
-            description="Latest resolved %, trend (last 5 imports, oldest → newest), and issue counts per distributor. Sorted worst-first."
-            title="Per-distributor coverage"
+            description="Latest resolved %, trend (last 5 imports, oldest → newest), and issue counts per distributor file. Sorted worst-first."
+            title="Coverage per distributor file"
           >
             <DistributorCoverageTable rows={summary!.byDistributor} />
           </AdminTableShell>

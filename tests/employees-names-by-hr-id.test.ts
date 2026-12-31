@@ -56,10 +56,10 @@ export async function runEmployeeNamesByHrIdTests() {
   // places. A bare `.eq`/`.in` on the asked-for spelling matches nothing and returns NO ERROR, so
   // this is the assertion that separates a working lookup from a silently empty one.
   {
-    const names = await namesByHrId(["b-10"], client([{ hr_id: "B-10", full_name: "Omar Gawish" }]));
+    const names = await namesByHrId(["b-10"], client([{ hr_id: "B-10", full_name: "Omayma Gaweesh" }]));
     assert.equal(
       names.get("b-10"),
-      "Omar Gawish",
+      "Omayma Gaweesh",
       "a lower-case id must resolve the upper-case stored row — PostgREST matches case-sensitively and returns no error when it misses",
     );
     assert.equal(names.size, 1, "one person asked for, one person resolved");
@@ -69,9 +69,9 @@ export async function runEmployeeNamesByHrIdTests() {
   // name. Every hand-written copy made its callers write `map.get(canonicalHrIdKey(id) ?? "")`,
   // where the `?? ""` quietly looks up the empty key instead of saying "no id".
   {
-    const names = await namesByHrId(["B-10"], client([{ hr_id: "b-10", full_name: "Omar Gawish" }]));
+    const names = await namesByHrId(["B-10"], client([{ hr_id: "b-10", full_name: "Omayma Gaweesh" }]));
     for (const spelling of ["B-10", "b-10", " b-10 "]) {
-      assert.equal(names.get(spelling), "Omar Gawish", `the index must answer to the spelling "${spelling}"`);
+      assert.equal(names.get(spelling), "Omayma Gaweesh", `the index must answer to the spelling "${spelling}"`);
     }
     assert.equal(names.get(null), null, "a null id is not a lookup of the empty key — it is no name");
     assert.equal(names.get(""), null, "an empty id is not a lookup of the empty key — it is no name");
@@ -83,14 +83,14 @@ export async function runEmployeeNamesByHrIdTests() {
     const names = await namesByHrId(
       ["A-1", "A-2"],
       client([
-        { hr_id: "A-1", full_name: "Hany Saad Mohamed Omar", nickname: "Hany Saad" },
-        { hr_id: "A-2", full_name: "Sameh Shabaan El Hoseiny El Hoseiny", nickname: null },
+        { hr_id: "A-1", full_name: "Hafez Shehata Merna Omayma", nickname: "Hafez Shehata" },
+        { hr_id: "A-2", full_name: "Sedhom Sobhy El Hadeer El Hadeer", nickname: null },
       ]),
     );
-    assert.equal(names.get("A-1"), "Hany Saad", "the nickname is the display name where one is stored");
+    assert.equal(names.get("A-1"), "Hafez Shehata", "the nickname is the display name where one is stored");
     assert.equal(
       names.get("A-2"),
-      "Sameh Shabaan El Hoseiny El Hoseiny",
+      "Sedhom Sobhy El Hadeer El Hadeer",
       "with no nickname the full name stands — never a blank and never the id",
     );
   }
@@ -162,7 +162,7 @@ export async function runEmployeeNamesByHrIdTests() {
   // already render ("no name on file", the id, a dash).
   {
     const db = fakeSupabaseClient(
-      { employees: [{ hr_id: "B-10", full_name: "Omar Gawish" }] },
+      { employees: [{ hr_id: "B-10", full_name: "Omayma Gaweesh" }] },
       { failOn: { employees: "employees is unreachable" } },
     ) as unknown as EmployeeNameLookupClient;
     // Caught here on purpose rather than left to blow the suite up: a throw and a failed assertion
@@ -180,7 +180,7 @@ export async function runEmployeeNamesByHrIdTests() {
   // Called on an empty list from pages that usually have nothing to resolve, so the round trip has
   // to be skipped rather than sent with an empty filter.
   {
-    const { batches, db } = recording([{ hr_id: "B-10", full_name: "Omar Gawish" }]);
+    const { batches, db } = recording([{ hr_id: "B-10", full_name: "Omayma Gaweesh" }]);
     for (const asked of [[], [null], [""], ["   ", undefined]] as Array<Array<string | null | undefined>>) {
       const names = await namesByHrId(asked, db);
       assert.equal(names.size, 0, `asking for ${JSON.stringify(asked)} resolves nothing`);
@@ -196,9 +196,9 @@ export async function runEmployeeNamesByHrIdTests() {
   // list and the CV shelf both de-duplicate before asking, and making them spread it back into an
   // array is how a 323-row pool turns into a 323-key filter.
   {
-    const { batches, db } = recording([{ hr_id: "B-10", full_name: "Omar Gawish" }]);
+    const { batches, db } = recording([{ hr_id: "B-10", full_name: "Omayma Gaweesh" }]);
     const names = await namesByHrId(new Set(["B-10", "b-10"]), db);
-    assert.equal(names.get("B-10"), "Omar Gawish", "a Set of ids is a valid argument, not just an array");
+    assert.equal(names.get("B-10"), "Omayma Gaweesh", "a Set of ids is a valid argument, not just an array");
     const sent = batches.flat();
     assert.equal(
       sent.length,

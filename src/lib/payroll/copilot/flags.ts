@@ -10,6 +10,7 @@ import type {
   EmployeeFeederState,
   PriorRecordSnapshot,
 } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 /**
  * The green / not-green engine.
@@ -97,7 +98,7 @@ export function evaluateEmployeeFlags(input: {
       employeeHrId: row.hrId,
       rule: "unpaid_leave",
       severity: "block",
-      question: `${name} has ${unpaidDays} unpaid leave day(s) this month. How much should be deducted (or prorate to worked days)?`,
+      question: `${name} has ${unpaidDays} unpaid leave ${plural(unpaidDays, "day")} this month. How much should be deducted (or prorate to worked days)?`,
     });
   }
 

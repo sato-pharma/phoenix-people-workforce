@@ -9,7 +9,10 @@ import { NextResponse } from "next/server";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { resolveEmployeeIdentityId } from "@/lib/auth/permissions";
 import { resolveAccessContext } from "@/lib/auth/server";
+import { cairoTodayIso } from "@/lib/crm/dates";
+import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
 import { logError } from "@/lib/observability/log";
+import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 import { canExportPlanningCalendar, type PlanningCalendarPlanItem } from "@/lib/weekly-planning/calendar";
 import {
   buildPlanningCalendarWorkbook,
@@ -40,10 +43,14 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Forbidden: Planning calendar export" }, { status: 403 });
     }
 
+    // Ten a minute per person, refused before the month is rebuilt.
+    await assertExportRateLimit({ actor: access.loginId ?? access.hrId, request, scope: "export:weekly-plans:calendar" });
+
     const url = new URL(request.url);
-    const now = new Date();
-    const year = clampYear(url.searchParams.get("year"), now.getUTCFullYear());
-    const month = clampMonth(url.searchParams.get("month"), now.getUTCMonth() + 1);
+    // The month Cairo is in: for its first hours the server's own clock still reads the month before.
+    const today = cairoTodayIso();
+    const year = clampYear(url.searchParams.get("year"), Number(today.slice(0, 4)));
+    const month = clampMonth(url.searchParams.get("month"), Number(today.slice(5, 7)));
 
     // Re-query server-side using the same service the calendar renders from. This re-asserts
     // weekly_plans:read and applies the caller's own role/line visibility scope, so the exported
@@ -80,6 +87,12 @@ export async function GET(request: Request) {
       },
     });
   } catch (error) {
+    if (isApiRateLimitError(error)) {
+      return NextResponse.json(
+        { error: "rate_limited", message: error.message },
+        { headers: { "Retry-After": String(error.retryAfterSeconds) }, status: 429 },
+      );
+    }
     logError("planning-calendar.export failed", { error });
     return NextResponse.json({ error: "Failed to generate the export" }, { status: 500 });
   }

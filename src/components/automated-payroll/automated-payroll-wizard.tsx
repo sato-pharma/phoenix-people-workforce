@@ -8,6 +8,7 @@ import {
   AdminInsightChip,
   AdminPageHero,
 } from "@/components/admin/admin-design-system";
+import { ApprovalTabs } from "@/components/approval-charts/approval-tabs";
 import { adminPanelClassName, adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,8 @@ import {
   stepsWhereModuleMoved,
 } from "@/lib/automated-payroll/module-sourced-steps";
 import { cairoTimeLabel, describeChargeSource } from "@/lib/automated-payroll/cell-history-labels";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { downloadFromApiRoute } from "@/lib/navigation/browser-navigation";
 import { cn } from "@/lib/utils";
 
@@ -429,7 +432,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
       const res = await fetch(`/api/automated-payroll/runs?month=${m}&year=${y}`);
       const data = await readJson(res);
       if (seq !== loadSeq.current) return;
-      if (!res.ok) throw new Error(data.error ?? "Failed to load run.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to load run."));
       loadedPeriod.current = periodKey;
       setLoadState("loaded");
       setRun(data.run ?? null);
@@ -508,7 +511,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
     } catch (loadError) {
       if (seq !== loadSeq.current) return;
       if (loadedPeriod.current !== periodKey) setLoadState("failed");
-      setError(loadError instanceof Error ? loadError.message : "Failed to load run.");
+      setError(readFailureMessage(loadError, "Failed to load run."));
     } finally {
       if (seq === loadSeq.current) setBusy(false);
     }
@@ -582,12 +585,12 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
         ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}),
       });
       const data = await readJson(res);
-      if (!res.ok) throw new Error(data.error ?? "Action failed.");
+      if (!res.ok) throw new Error(replyMessage(data, "Action failed."));
       if (okMessage) setNotice(okMessage);
       await loadRun(month, year);
       return data;
     } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : "Action failed.");
+      setError(saveFailureMessage(actionError, "Action failed."));
       return null;
     } finally {
       setBusy(false);
@@ -627,7 +630,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
       await loadRun(month, year);
       return data;
     } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : "Action failed.");
+      setError(saveFailureMessage(actionError, "Action failed."));
       return null;
     } finally {
       setBusy(false);
@@ -685,7 +688,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
         // A refusal can name a Part 1 step a deduction decision re-opened after this page loaded
         // (module-sourced-steps.ts). Reload first, so that step is unlocked here when HR goes to it.
         await loadRun(month, year);
-        throw new Error(data.error ?? "Action failed.");
+        throw new Error(replyMessage(data, "Action failed."));
       }
       setPart2AckTokens({});
       setOverpaidPrompt(null);
@@ -701,7 +704,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
       // A transport failure (dropped connection, timeout, non-JSON body) answers nothing:
       // the next attempt must ask every gate again.
       setPart2AckTokens({});
-      setError(actionError instanceof Error ? actionError.message : "Action failed.");
+      setError(saveFailureMessage(actionError, "Action failed."));
     } finally {
       setBusy(false);
     }
@@ -734,13 +737,13 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
           });
           return;
         }
-        throw new Error(data.error ?? "Action failed.");
+        throw new Error(replyMessage(data, "Action failed."));
       }
       setDataIssuePrompt(null);
       setNotice("Part 1 confirmed. Finance roles notified.");
       await loadRun(month, year);
     } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : "Action failed.");
+      setError(saveFailureMessage(actionError, "Action failed."));
     } finally {
       setBusy(false);
     }
@@ -787,10 +790,10 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
         body: JSON.stringify({ month, year }),
       });
       const data = await readJson(res);
-      if (!res.ok) throw new Error(data.error ?? "Failed to start run.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to start run."));
       await loadRun(month, year);
     } catch (startError) {
-      setError(startError instanceof Error ? startError.message : "Failed to start run.");
+      setError(saveFailureMessage(startError, "Failed to start run."));
     } finally {
       setBusy(false);
     }
@@ -830,10 +833,10 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
     try {
       const res = await fetch(`/api/automated-payroll/runs/${run.id}/reconcile`);
       const data = await readJson(res);
-      if (!res.ok) throw new Error(data.error ?? "Failed to reconcile.");
+      if (!res.ok) throw new Error(replyMessage(data, "Failed to reconcile."));
       setRecon(data.totals as ReconciliationTotals);
     } catch (reconError) {
-      setError(reconError instanceof Error ? reconError.message : "Failed to reconcile.");
+      setError(readFailureMessage(reconError, "Failed to reconcile."));
     } finally {
       setBusy(false);
     }
@@ -1030,6 +1033,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
         }
       />
 
+      <ApprovalTabs chart="payroll" className="flex flex-col gap-5" label="Payroll run">
       <div className={cn(adminPanelClassName, "flex flex-wrap items-end gap-3 p-4")}>
         <SelectField label="Month" value={month} onChange={(value) => choosePeriod(value, year)}>
           {MONTHS.map((label, index) => (
@@ -1190,7 +1194,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
               id="payroll-download-override-reason"
               value={overrideReason}
               onChange={(event) => setOverrideReason(event.target.value)}
-              placeholder="e.g. the bank rejected the file and finance will send a new one"
+              placeholder="e.g. the bank refused the file"
             />
           </FormField>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -1469,7 +1473,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
             <Input
               value={excludeReason}
               onChange={(event) => setExcludeReason(event.target.value)}
-              placeholder="Reason (required) — e.g. same-day hire/termination, no base salary on record"
+              placeholder="Reason (required)"
               className="mt-2"
             />
             <div className="mt-2 flex gap-2">
@@ -1664,7 +1668,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
             <div className="flex flex-col gap-2.5">
               {renderStepGroups(PART1_STEP_GROUPS, PART1_STEP_KEYS)}
               <div className="flex flex-wrap items-center gap-2">
-                <span className="w-full text-phx-2xs font-bold uppercase tracking-wide text-slate-400 sm:w-auto sm:min-w-[132px]">
+                <span className="w-full text-phx-2xs font-bold uppercase tracking-wide text-slate-500 sm:w-auto sm:min-w-[132px]">
                   No HR record
                 </span>
                 {renderNonEmployeesPill("first")}
@@ -1673,7 +1677,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
 
             <div className="border-t border-slate-200 pt-3">
               {run.phase === "part1" ? (
-                <div className="text-xs text-slate-400">Confirm Part 1 to unlock Part 2.</div>
+                <div className="text-xs text-slate-500">Confirm Part 1 to unlock Part 2.</div>
               ) : (
                 <div className="flex flex-col gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1743,7 +1747,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
                   <div className="flex flex-col gap-2.5">
                     {renderStepGroups(PART2_STEP_GROUPS, PART2_STEP_KEYS)}
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="w-full text-phx-2xs font-bold uppercase tracking-wide text-slate-400 sm:w-auto sm:min-w-[132px]">
+                      <span className="w-full text-phx-2xs font-bold uppercase tracking-wide text-slate-500 sm:w-auto sm:min-w-[132px]">
                         No HR record
                       </span>
                       {renderNonEmployeesPill("second")}
@@ -1857,7 +1861,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
           ) : null}
 
           {recon ? (
-            <div className={cn(adminPanelClassName, "grid grid-cols-2 gap-3 p-4 sm:grid-cols-4 lg:grid-cols-8")}>
+            <div className={cn(adminPanelClassName, "phx-tiles-8 [--tile-min:9rem] [--tile-gap:0.75rem] gap-3 p-4")}>
               <Stat label="Employees" value={String(recon.headcount)} />
               <Stat label="Held" value={String(recon.held)} tone={recon.held ? "rose" : "slate"} />
               <Stat label="First instalment" value={money(recon.totalFirstPart)} />
@@ -2027,6 +2031,7 @@ export function AutomatedPayrollWizard({ initialMonth, initialYear, isPublisher 
           <DownloadHistoryPanel key={run.id} runId={run.id} />
         </div>
       )}
+      </ApprovalTabs>
     </div>
   );
 }
@@ -2036,7 +2041,7 @@ function Stat({ label, value, tone = "slate" }: { label: string; value: string; 
     tone === "rose" ? "text-rose-700" : tone === "emerald" ? "text-emerald-700" : "text-slate-900";
   return (
     <div className="border border-slate-200 bg-white px-3 py-2">
-      <div className="text-phx-xs font-semibold uppercase tracking-wide text-slate-400">{label}</div>
+      <div className="text-phx-xs font-semibold uppercase tracking-wide text-slate-500">{label}</div>
       <div className={cn("text-lg font-black", toneClass)}>{value}</div>
     </div>
   );

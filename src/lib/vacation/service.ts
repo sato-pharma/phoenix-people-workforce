@@ -1,6 +1,7 @@
 import { approvalIdentity, raiseApproval } from "@/lib/approvals/raise-approval";
 import { randomUUID } from "node:crypto";
-import { getVacationVisibilityScope, isAllVacationVisibilityAccess } from "@/lib/vacation/visibility-scope";
+import { getVacationVisibilityScope, isAllVacationVisibilityAccess, seesLeaveYearsEnding } from "@/lib/vacation/visibility-scope";
+import { buildLeaveYearsEndingRows, LEAVE_YEAR_ENDING_WINDOW_DAYS } from "@/lib/vacation/leave-years-ending";
 
 import ExcelJS from "exceljs";
 import { unstable_cache } from "next/cache";
@@ -22,7 +23,7 @@ import { canonicalHrIdKey, hrIdForStorage } from "@/lib/hr-id";
 import { conflictError } from "@/lib/http/api-errors";
 import { resolveViewerAllowedLines } from "@/lib/auth/scope-visibility";
 import { hasDepartedEmployment } from "@/lib/auth/session-lifecycle";
-import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { stableEnGbFormatter, cairoDate } from "@/lib/format/cairo-datetime";
 import { writeRequiredAuditLog } from "@/lib/admin/audit";
 import { resolveNotificationRoleRecipients } from "@/lib/notifications/role-recipients";
 import { invalidateExecutiveDashboardCache, VACATION_REPORT_ROWS_CACHE_TAG } from "@/lib/dashboard/invalidation";
@@ -33,7 +34,8 @@ import {
   type EmployeeDirectoryData,
   type EmployeeDirectoryRow,
 } from "@/lib/employees/employee-directory";
-import { continuousServiceStartDate, ownAndEarlierRecordHrIds } from "@/lib/employees/continuous-service";
+import { continuousServiceStartDate, earlierRecordHrIds, ownAndEarlierRecordHrIds } from "@/lib/employees/continuous-service";
+import { loadAegisDaysNote } from "@/lib/vacation/aegis-days";
 import { earlierWaitingMessage, findEarlierWaitingRequest, loadEarlierWaitingRequest } from "@/lib/vacation/earlier-waiting";
 import type { SystemNotificationChannel } from "@/lib/notifications/system";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
@@ -52,16 +54,21 @@ import { getConfirmedNationalHolidays, getConfirmedNationalHolidaysForPeriods, t
 import {
   calculateVacationDurationDays,
   calculateVacationPayment,
-  carriedVacationDebtDays,
+  carriedVacationDays,
+  emergencySentLate,
   getAnnualVacationMinimumStartDate,
   getVacationPolicyToday,
   getVacationPolicyWarnings,
   getVacationBalancePeriod,
+  LATE_TODAY_WITH_LATER_DAYS,
+  lateTodayWithLaterDays,
+  LEAVE_DAYS_THAT_MOVE,
   normalizeVacationDayPart,
   normalizeVacationPaymentStatus,
   normalizeVacationRequestStatus,
   normalizeVacationType,
   pastVacationBalancePeriods,
+  pricedAsLateEmergency,
   roundDays,
   vacationTypeLabel,
 } from "@/lib/vacation/calculations";
@@ -84,6 +91,8 @@ import {
   resolveActionAvailability,
   resolveActiveStep,
   resolveStageLabel,
+  resubmittedLeaveTellsHr,
+  resubmittedLeaveThirdManager,
   shouldIncludeManagerOfManagerStep,
   shouldIncludeThirdManagementStep,
   sickLeaveTurnForViewer,
@@ -137,6 +146,7 @@ import { resolveVacationInformedHrIds, VACATION_INFORMED_SEAT, isVacationInforme
 import { resolveSeatOrStandInHrIds } from "@/lib/notifications/vacant-seat";
 import { listLeaveBalanceChargesForEmployees } from "@/lib/deductions/leave-balance-ledger";
 import { PRIVATE_FILE_CACHE_CONTROL_SECONDS } from "@/lib/uploads/private-file-cache";
+import { plural } from "@/lib/format/plural";
 
 const vacationRequestsTable = "v2_vacation_requests";
 const vacationEventsTable = "v2_vacation_request_events";
@@ -388,6 +398,8 @@ type AdminVacationRequestInput = {
   employeeHrId?: unknown;
   endDate: unknown;
   notes?: unknown;
+  /** The status the edit form showed when it was opened (adminEditStatus). */
+  openedStatus?: unknown;
   startDate: unknown;
   status?: unknown;
   vacationType: unknown;
@@ -617,6 +629,24 @@ function buildVisibleHrIdSet(employees: EmployeeDirectoryRow[]): Set<string> {
 }
 
 /**
+ * Whose approved leave a BALANCE is counted from: these people, and any earlier HR record of theirs
+ * (continuous-service.ts). A number only. Which REQUESTS a viewer may open stays with
+ * buildVisibleHrIdSet: counted from that set alone, a manager's report left out what a re-hired person
+ * took under the earlier record, and showed more days left than the next request is priced on.
+ */
+function buildBalanceHrIdSet(employees: EmployeeDirectoryRow[]): Set<string> {
+  const ids = buildVisibleHrIdSet(employees);
+  for (const employee of employees) {
+    for (const earlierHrId of earlierRecordHrIds(employee.hrId)) {
+      const canonical = canonicalHrId(earlierHrId);
+      if (canonical) ids.add(canonical);
+      ids.add(earlierHrId.trim().toUpperCase());
+    }
+  }
+  return ids;
+}
+
+/**
  * No employee stands behind this viewer — an empty office seat opened through View as Seat, or a login
  * with no directory row. Same message as before, so every page that prints it reads the same; the class
  * only lets a caller that merely COUNTS (the Approvals Hub badge) tell "nobody to count for" apart from a
@@ -766,7 +796,12 @@ function summarizeEmployee(employee: EmployeeDirectoryRow): VacationEmployeeSumm
 function addMonthsToDateOnly(value: string | null | undefined, months: number) {
   const date = parseDateOnly(value);
   if (!date) return null;
+  // Clamped to the target month's last day, as in calculations.ts: 31 Aug + 6 months is 28 Feb, never
+  // 3 Mar, so the report's eligibility date and the pricing rule agree.
+  const day = date.getDate();
+  date.setDate(1);
   date.setMonth(date.getMonth() + months);
+  date.setDate(Math.min(day, new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()));
   return toDateOnlyString(date);
 }
 
@@ -904,6 +939,8 @@ export function buildEmployeeEligibilityRows(input: {
       });
       // The paid annual days spent inside one balance period: approved requests plus every
       // annual-balance ledger day. Asked for the current period, and for each EARLIER one below.
+      // Both are counted under the person's own HR id and any earlier one, as request pricing does.
+      const ledgerHrIds = ownAndEarlierRecordHrIds(employee.hrId);
       const usedPaidDaysIn = (window: { periodEnd: string; periodStart: string } | null) =>
         approvedPaidDaysFromRows({
           employeeHrId: employee.hrId,
@@ -916,7 +953,7 @@ export function buildEmployeeEligibilityRows(input: {
           .filter(
             (charge) =>
               Boolean(window) &&
-              hrIdsMatch(charge.employeeHrId, employee.hrId) &&
+              ledgerHrIds.some((hrId) => hrIdsMatch(charge.employeeHrId, hrId)) &&
               charge.workDate >= (window?.periodStart ?? "") &&
               charge.workDate < (window?.periodEnd ?? ""),
           )
@@ -926,12 +963,13 @@ export function buildEmployeeEligibilityRows(input: {
       // left open). calculatePaymentForRequest has always priced a request against it — used days
       // PLUS the debt carried from earlier periods — while this column read the new period's own
       // figure, so the day after an anniversary the report said "21 days left" about someone whose
-      // next request was priced against 19. It is the SAME fold (carriedVacationDebtDays), asked of
+      // next request was priced against 19. It is the SAME fold (carriedVacationDays), asked of
       // the rows this function already holds instead of three database reads per past period per
       // person; never a second copy of the max(0, debt + used − entitlement) step. The same two
-      // conditions as the pricing path: a period to hang it on, and a hire date to walk from.
-      const carriedDebtDays = period && employee.hireDate
-        ? carriedVacationDebtDays({
+      // conditions as the pricing path: a period to hang it on, and a hire date to walk from. The same
+      // fold says how many unused days moved in (three at most, owner 2026-12-31).
+      const { debtDays: carriedDebtDays, movedInDays } = period && employee.hireDate
+        ? carriedVacationDays({
             employeeHrId: employee.hrId,
             hireDate: employee.hireDate,
             periods: pastVacationBalancePeriods({
@@ -939,14 +977,16 @@ export function buildEmployeeEligibilityRows(input: {
               employeeHrId: employee.hrId,
               hireDate: employee.hireDate,
             }),
+            today: input.today,
             usedPaidDaysOf: usedPaidDaysIn,
           })
-        : 0;
+        : { debtDays: 0, movedInDays: 0 };
       const annualBalance = calculateVacationPayment({
         approvedPaidDaysInPeriod: usedPaidDays + carriedDebtDays,
         durationDays: 0,
         employeeHrId: employee.hrId,
         hireDate: employee.hireDate,
+        movedInDays,
         startDate: input.today,
         vacationType: "annual",
       });
@@ -1031,6 +1071,7 @@ export function buildEmployeeEligibilityRows(input: {
         annualBalanceDays,
         annualCarriedDebtDays: roundDays(carriedDebtDays),
         annualEntitlementDays: annualBalance.entitlementDays,
+        annualMovedInDays: annualBalance.movedInDays ?? 0,
         // THIS period's own days. The snapshot's figure also holds the carried debt, which is not a
         // day taken this year; it is named apart (annualCarriedDebtDays) and said in a review flag.
         annualUsedDays: roundDays(usedPaidDays),
@@ -1281,18 +1322,6 @@ export async function validateOfficialHolidayAdjacency(input: {
   }
 }
 
-function shouldForceUnpaidForPolicy(input: {
-  dayPart: VacationDayPart;
-  policyWarnings: string[];
-  vacationType: VacationType;
-}) {
-  return (
-    input.vacationType === "emergency" &&
-    input.dayPart !== "pm_only" &&
-    input.policyWarnings.some((warning) => warning.includes("before 10:00 AM"))
-  );
-}
-
 function defaultVacationSlaSettings() {
   return {
     hrPendingBusinessDays: 2,
@@ -1492,6 +1521,7 @@ function mapVacationRow(row: VacationRequestDbRow, canDecide = false): VacationR
     unpaidReason:
       row.unpaid_reason === "first_six_months" ||
       row.unpaid_reason === "insufficient_balance" ||
+      row.unpaid_reason === "late_emergency" ||
       row.unpaid_reason === "missing_hire_date"
         ? row.unpaid_reason
         : null,
@@ -1523,6 +1553,29 @@ export function normalizeAdminVacationStatus(value: unknown): VacationRequestSta
   const status = normalizeVacationRequestStatus(normalized);
   if (status !== normalized) throw new Error("Vacation status is invalid.");
   return status;
+}
+
+/**
+ * The status an admin edit leaves on the request.
+ *
+ * The edit form shows the status the request had when it was OPENED and always sends one back. Until
+ * 25 Dec 2026 the save took it as a choice: a request approved while the form was open went back to
+ * "pending HR" with every step already decided, so nobody had anything left to press (VAC-0930). A
+ * status the admin did not touch is not a choice: the request keeps the one it has now. One he did
+ * change is saved only over the status he was looking at.
+ */
+export function adminEditStatus(input: { chosen: unknown; current: VacationRequestStatus; opened: unknown }): VacationRequestStatus {
+  if (!text(input.chosen)) return input.current;
+  const chosen = normalizeAdminVacationStatus(input.chosen);
+  // A caller that names no opened status (a script) means the status it sends.
+  const opened = text(input.opened) ? normalizeAdminVacationStatus(input.opened) : input.current;
+  if (opened === input.current || chosen === input.current) return chosen;
+  if (chosen === opened) return input.current;
+  const now = VACATION_STATUSES.find((option) => option.value === input.current)?.label ?? input.current;
+  throw conflictError(
+    `This request changed while the form was open: it is now "${now}". Nothing was saved. Reload the page and check it before changing its status.`,
+    "vacation_decision_conflict",
+  );
 }
 
 export function adminDecisionPayload(input: {
@@ -2140,8 +2193,11 @@ async function fetchVacationApprovalStepsForRequest(requestId: string) {
   return ((data ?? []) as VacationApprovalStepRow[]).map(mapVacationApprovalStep);
 }
 
+/** The approval steps of several requests, keyed by request id. */
+export type VacationApprovalStepsByRequest = Map<string, Awaited<ReturnType<typeof fetchVacationApprovalStepsForRequest>>>;
+
 async function fetchVacationApprovalStepsForRequests(requestIds: string[]) {
-  const byRequestId = new Map<string, Awaited<ReturnType<typeof fetchVacationApprovalStepsForRequest>>>();
+  const byRequestId: VacationApprovalStepsByRequest = new Map();
   if (requestIds.length === 0) return byRequestId;
   for (const batch of chunk(requestIds)) {
     const { data, error } = await getSupabaseAdmin()
@@ -2283,6 +2339,22 @@ function throwVacationDatabaseError(error: unknown) {
 }
 
 /**
+ * The error a failed admin create or edit throws. The overlap refusal has already run by then, so a
+ * request the unique index still refuses collides with one that refusal lets through: a request
+ * returned to the employee for exactly these dates and the same part of the day. The other half of
+ * the day is free: the index keys on the day part. A 409 that says so, never the database's own sentence.
+ */
+export function adminVacationWriteError(error: unknown): Error {
+  if (isDuplicateActiveVacationError(error)) {
+    return conflictError(
+      "This employee already has a request for exactly these dates, for example one returned to them. Change or remove that request first, then try again.",
+      "already_covered",
+    );
+  }
+  return new Error(typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : String(error));
+}
+
+/**
  * Build an absolute app URL for email links from the canonical deploy base
  * (NOTIFICATION_DASHBOARD_URL — the same base the notification/email layer uses). Email
  * clients can't follow a relative href, so vacation emails must carry an absolute CTA.
@@ -2302,6 +2374,9 @@ async function notifyRecipients(input: {
   metadata?: Record<string, unknown>;
   recipients: Array<string | null | undefined>;
   requestId: string;
+  // When this happened, for a step one request can go through more than once (returned, resubmitted).
+  // A stored notice is never sent again under the same key, so without it only the first time is told.
+  round?: string;
   // The vacation request's own employee — every vacation email is an "official workflow
   // email" that requires a subject employee HR ID (see emailSubjectIdentityRequired in
   // notifications/system.ts); omitting this trips that guard and silently skips the email
@@ -2331,7 +2406,7 @@ async function notifyRecipients(input: {
       metadata: {
         ...(input.metadata ?? {}),
         ...(input.subjectHrId ? { employeeHrId: input.subjectHrId } : {}),
-        idempotencyKey: `vacation:${input.requestId}:${input.type}`,
+        idempotencyKey: `vacation:${input.requestId}:${input.type}${input.round ? `:${Date.parse(input.round)}` : ""}`,
       },
       module: "vacation",
       priority: "high",
@@ -2387,6 +2462,9 @@ async function notifyVacationSubmittedByGovernance(input: {
       status: "Review / reject only until management approves",
     };
   };
+  // Approve can be pressed on this very notice in Telegram, so whoever decides reads here that Quality needs the
+  // person during this leave (owner, 24 Dec 2026). It is on the copy of the one who can decide, never on an FYI.
+  const aegisDays = await loadAegisDaysNote(input.request);
   const primaryRecipient = input.approvalRecipients.find((recipient) => recipient.stepKey === "direct_manager")
     ?? input.approvalRecipients[0]
     ?? null;
@@ -2443,7 +2521,7 @@ async function notifyVacationSubmittedByGovernance(input: {
           ? {}
           : { email: { cc: ccEmails, recipients: primaryDeliverableEmail ? [primaryDeliverableEmail] : undefined } }),
         eventType: "request_submitted",
-        message: copy.message,
+        message: aegisDays && copy.status === "Action required" ? `${copy.message} ${aegisDays}` : copy.message,
         metadata: {
           ...(input.metadata ?? {}),
           actionUrl: actionCenterUrl,
@@ -2546,7 +2624,7 @@ async function dispatchVacationInformed(input: {
       category: "vacation_request",
       channels: ["in_app", "email", "telegram"],
       eventType: "request_submitted_informed",
-      message: `${input.request.employeeName} submitted ${vacationTypeLabel(input.request.vacationType)} from ${input.request.startDate} to ${input.request.endDate} (${input.request.durationDays} day(s)). No decision is needed from you — you are informed so leave administration has it on the day it is raised.`,
+      message: `${input.request.employeeName} submitted ${vacationTypeLabel(input.request.vacationType)} from ${cairoDate(input.request.startDate)} to ${cairoDate(input.request.endDate)} (${input.request.durationDays} ${plural(input.request.durationDays, "day")}). No decision is needed from you — you are informed so leave administration has it on the day it is raised.`,
       metadata: {
         details: [
           { label: "Employee", value: `${input.request.employeeName} (${input.request.employeeHrId})` },
@@ -2586,7 +2664,7 @@ async function dispatchVacationSubmitted(input: {
     approvalRecipients: input.approvalRecipients,
     directory: input.directory,
     href: reportHref,
-    message: `${input.request.employeeName} submitted ${vacationTypeLabel(input.request.vacationType)} from ${input.request.startDate} to ${input.request.endDate} (${input.request.durationDays} day(s)). Review is pending your decision.${policyWarningText ? ` Policy review: ${policyWarningText}` : ""}`,
+    message: `${input.request.employeeName} submitted ${vacationTypeLabel(input.request.vacationType)} from ${cairoDate(input.request.startDate)} to ${cairoDate(input.request.endDate)} (${input.request.durationDays} ${plural(input.request.durationDays, "day")}). Review is pending your decision.${policyWarningText ? ` Policy review: ${policyWarningText}` : ""}`,
     metadata: {
       policyWarnings: input.policyWarnings ?? [],
       requestId: input.request.id,
@@ -2613,6 +2691,8 @@ async function dispatchVacationSubmitted(input: {
 }
 
 async function dispatchVacationManagerReview(input: {
+  // When the manager decided. Changed dates run the chain again, so one request can reach here twice.
+  decidedAt: string;
   decision: VacationDecision;
   directory: EmployeeDirectoryData;
   request: VacationRequestRecord;
@@ -2628,7 +2708,7 @@ async function dispatchVacationManagerReview(input: {
     // duplicate generic email.
     channels: ["in_app", "telegram", "push"],
     href: reportHref,
-    message: `${input.request.managerName ?? "Direct manager"} ${input.decision === "approve" ? "approved" : "rejected"} ${input.request.employeeName}'s ${vacationTypeLabel(input.request.vacationType)} (${input.request.startDate} to ${input.request.endDate}). ${sequential ? "HR acknowledgement is required." : "HR final decision is required."}`,
+    message: `${input.request.managerName ?? "Direct manager"} ${input.decision === "approve" ? "approved" : "rejected"} ${input.request.employeeName}'s ${vacationTypeLabel(input.request.vacationType)} (${cairoDate(input.request.startDate)} to ${cairoDate(input.request.endDate)}). ${sequential ? "HR acknowledgement is required." : "HR final decision is required."}`,
     metadata: {
       managerDecision: input.request.managerDecision,
       requestId: input.request.id,
@@ -2649,6 +2729,7 @@ async function dispatchVacationManagerReview(input: {
       ...hrRecipients.map((recipient) => recipient.hrId),
     ],
     requestId: input.request.id,
+    round: input.decidedAt,
     subjectHrId: input.request.employeeHrId,
     title: sequential
       ? `${input.request.employeeName}'s vacation request needs HR acknowledgement`
@@ -2696,6 +2777,8 @@ async function dispatchVacationManagerReview(input: {
 }
 
 async function dispatchVacationNextManagerStep(input: {
+  // When the manager before him approved: his turn can come twice on one request (changed dates).
+  decidedAt: string;
   directory: EmployeeDirectoryData;
   nextApproverHrId: string;
   actingManagerHrId: string | null | undefined;
@@ -2709,6 +2792,7 @@ async function dispatchVacationNextManagerStep(input: {
     { label: "Type", value: vacationTypeLabel(input.request.vacationType) },
     { label: "Period", value: `${input.request.startDate} → ${input.request.endDate}` },
   ];
+  const aegisDays = await loadAegisDaysNote(input.request);
   // Gap 3: call createSystemNotification directly (not notifyRecipients) so we can attach
   // a Telegram "Review Request" button — mirroring exactly what the direct manager received
   // on submission. notifyRecipients doesn't expose the telegram.buttons param.
@@ -2720,7 +2804,7 @@ async function dispatchVacationNextManagerStep(input: {
     // receive a duplicate generic email.
     channels: ["in_app", "telegram", "push"],
     eventType: "next_manager_review",
-    message: `${actingName} approved ${input.request.employeeName}'s ${vacationTypeLabel(input.request.vacationType)} request (${input.request.startDate} to ${input.request.endDate}). Your review is now required.`,
+    message: `${actingName} approved ${input.request.employeeName}'s ${vacationTypeLabel(input.request.vacationType)} request (${cairoDate(input.request.startDate)} to ${cairoDate(input.request.endDate)}). Your review is now required.${aegisDays ? ` ${aegisDays}` : ""}`,
     metadata: {
       requestId: input.request.id,
       status: input.request.status,
@@ -2729,7 +2813,7 @@ async function dispatchVacationNextManagerStep(input: {
         { label: "Status", value: "Pending your approval" },
         { label: "Action", value: "Review in the Action Center" },
       ],
-      idempotencyKey: `vacation:${input.request.id}:next_manager_review:${input.nextApproverHrId.toUpperCase()}`,
+      idempotencyKey: `vacation:${input.request.id}:next_manager_review:${input.nextApproverHrId.toUpperCase()}:${Date.parse(input.decidedAt)}`,
     },
     module: "vacation",
     priority: "high",
@@ -2745,7 +2829,7 @@ async function dispatchVacationNextManagerStep(input: {
   await notifyRecipients({
     channels: ["in_app", "telegram", "push"],
     href: `/employee-portals/vacation-report?requestId=${encodeURIComponent(input.request.id)}`,
-    message: `${actingName} approved your ${vacationTypeLabel(input.request.vacationType)} request (${input.request.startDate} → ${input.request.endDate}). It is now pending secondary management review.`,
+    message: `${actingName} approved your ${vacationTypeLabel(input.request.vacationType)} request (${cairoDate(input.request.startDate)} to ${cairoDate(input.request.endDate)}). It is now pending secondary management review.`,
     metadata: {
       requestId: input.request.id,
       status: input.request.status,
@@ -2753,6 +2837,7 @@ async function dispatchVacationNextManagerStep(input: {
     },
     recipients: [input.request.employeeHrId],
     requestId: input.request.id,
+    round: input.decidedAt,
     subjectHrId: input.request.employeeHrId,
     title: "Your vacation request is progressing",
     type: "employee_step_approved",
@@ -2800,7 +2885,7 @@ async function dispatchVacationDecision(input: {
     // so the employee/approvers don't also receive a duplicate generic email.
     channels: ["in_app", "telegram", "push"],
     href: reportHref,
-    message: `${input.request.employeeName}'s ${vacationTypeLabel(input.request.vacationType)} (${input.request.startDate} to ${input.request.endDate}) was ${input.decision === "approve" ? "approved" : "rejected"} by the vacation approval workflow.`,
+    message: `${input.request.employeeName}'s ${vacationTypeLabel(input.request.vacationType)} (${cairoDate(input.request.startDate)} to ${cairoDate(input.request.endDate)}) was ${input.decision === "approve" ? "approved" : "rejected"} by the vacation approval workflow.`,
     metadata: {
       requestId: input.request.id,
       status: input.request.status,
@@ -2882,14 +2967,20 @@ export async function balanceSettledDaysInPeriod(input: {
   /** Injected only by the test — production always uses the admin client. */
   client: Pick<ReturnType<typeof getSupabaseAdmin>, "from"> = getSupabaseAdmin(),
 ): Promise<number> {
-  const compactHrId = input.employeeHrId.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const compactOf = (hrId: string) => hrId.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const compactHrId = compactOf(input.employeeHrId);
   if (!compactHrId) return 0;
+  // The person's own settlements and an earlier record's (continuous-service.ts), as the request
+  // read in approvedPaidDaysInPeriod already does. A plain eq for everyone without one.
+  const compactHrIds = [...new Set(ownAndEarlierRecordHrIds(input.employeeHrId).map(compactOf).filter(Boolean))];
 
   try {
-    let query = client
+    const settlementsForPerson = client
       .from("payroll_copilot_vacation_settlements")
-      .select("balance_days_consumed")
-      .eq("employee_hr_id_compact", compactHrId)
+      .select("balance_days_consumed");
+    let query = (compactHrIds.length > 1
+      ? settlementsForPerson.in("employee_hr_id_compact", compactHrIds)
+      : settlementsForPerson.eq("employee_hr_id_compact", compactHrId))
       .in("settlement_method", ["balance", "partial_balance", "defer_to_balance"])
       .is("superseded_at", null)
       .gte("start_date", input.periodStart)
@@ -2941,7 +3032,7 @@ export async function balanceSettledDaysInPeriod(input: {
 const IN_FLIGHT_VACATION_STATUSES = ["needs_assignment", "pending_manager", "pending_hr"] as const;
 
 /**
- * 🔒 ONE PERSON, ONE LIVE REQUEST PER DAY (owner, 2026-11-17, from the Ragaa audit). A request whose
+ * 🔒 ONE PERSON, ONE LIVE REQUEST PER DAY (owner, 2026-11-17, from the B-107 audit). A request whose
  * dates touch the same person's own in-flight or approved request is REFUSED, never merely warned
  * about. Two live requests on the same days are each priced on their own at approval, so the days
  * are counted twice and whichever is approved first takes the whole paid balance: VAC-0647 (3 Oct to
@@ -3026,7 +3117,7 @@ async function assertNoOwnLeaveOverlap(input: {
       };
     }),
   });
-  if (overlap) throw new Error(ownLeaveOverlapMessage(overlap, input.audience ?? "employee"));
+  if (overlap) throw conflictError(ownLeaveOverlapMessage(overlap, input.audience ?? "employee"), "already_covered");
 }
 
 /**
@@ -3072,8 +3163,9 @@ async function pendingPaidDaysInPeriod(input: {
   if (error) {
     // A balance that cannot read its reservations must not blank the page — fall back to showing
     // the approved-only figure, which is what this screen showed before reservations existed.
+    // `null`, not 0: getVacationRequestPageData shows it as before and says beside it that it was not read.
     logError("Pending vacation days lookup failed", { labels: { event: "vacation_pending_days_lookup_failed", employeeHrId: input.employeeHrId }, error });
-    return 0;
+    return null;
   }
 
   return (data ?? []).reduce((sum, row) => {
@@ -3186,19 +3278,30 @@ export async function attendanceChargedDaysInPeriod(
 ): Promise<number> {
   const hrId = input.employeeHrId.trim();
   if (!hrId) return 0;
-  const { data, error } = await client
-    .from("attendance_annual_balance_charges")
-    .select("days")
-    .ilike("employee_hr_id", hrId.replace(/[\\%_]/g, (char) => `\\${char}`))
-    .gte("work_date", input.periodStart)
-    .lt("work_date", input.periodEnd);
-  if (error) {
-    const code = String((error as { code?: unknown }).code ?? "");
-    const message = String((error as { message?: unknown }).message ?? "").toLowerCase();
-    if (code === "PGRST205" || code === "42P01" || message.includes("could not find the table")) return 0;
-    throw new Error(typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : String(error));
+  // The person's own charges and an earlier record's (continuous-service.ts), as the request read in
+  // approvedPaidDaysInPeriod already does: one case-insensitive read per id, started together. Everyone
+  // without a link is still the single read it always was.
+  const reads = await Promise.all(
+    ownAndEarlierRecordHrIds(hrId).map((recordHrId) =>
+      client
+        .from("attendance_annual_balance_charges")
+        .select("days")
+        .ilike("employee_hr_id", recordHrId.replace(/[\\%_]/g, (char) => `\\${char}`))
+        .gte("work_date", input.periodStart)
+        .lt("work_date", input.periodEnd),
+    ),
+  );
+  let chargedDays = 0;
+  for (const { data, error } of reads) {
+    if (error) {
+      const code = String((error as { code?: unknown }).code ?? "");
+      const message = String((error as { message?: unknown }).message ?? "").toLowerCase();
+      if (code === "PGRST205" || code === "42P01" || message.includes("could not find the table")) return 0;
+      throw new Error(typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : String(error));
+    }
+    chargedDays += (data ?? []).reduce((sum, row) => sum + numberValue((row as { days?: unknown }).days), 0);
   }
-  return (data ?? []).reduce((sum, row) => sum + numberValue((row as { days?: unknown }).days), 0);
+  return chargedDays;
 }
 
 /**
@@ -3269,25 +3372,36 @@ export async function annualBalanceLedgerDays(
 const DEFERRED_DEBT_PERIODS_READ_TOGETHER = 6;
 
 /**
+ * What the leave years before this one were read as: every paid annual day since `from`. The carried
+ * debt and the days that moved in were worked out from exactly these, so the approval hands them to the
+ * database, which reads them again under its lock and refuses a price made from days that have moved.
+ */
+type PastLeaveYears = { from: string | null; paidDays: number };
+
+/**
  * Exported for its test, with approvedPaidDaysInPeriod above; `client` is injected only there.
  */
-export async function getDeferredDebtFromPreviousPeriods(input: {
+export async function getCarriedDaysFromPreviousPeriods(input: {
   employeeHrId: string;
+  /** The request being priced again: moved from the old leave year into the new one, it is not spent in the old. */
+  excludeRequestId?: string;
   hireDate: string;
   currentPeriodStart: string;
   failClosedLedgerRead?: boolean;
-}, client?: VacationBalanceReadClient): Promise<number> {
+  /** Today in Cairo; given only by a test. */
+  today?: string;
+}, client?: VacationBalanceReadClient): Promise<{ debtDays: number; movedInDays: number; pastYears: PastLeaveYears }> {
   // THE PERIODS FIRST, THEN THEIR READS TOGETHER (2026-10-01, "slow to transfer between page and
   // page"). Which periods the walk visits is decided by dates alone — the same loop and the same
   // 50-period cap as before — never by what a period's read returned, so the list is built up front.
   // The reads then run six periods at a time instead of one after another, and the debt is folded
-  // in period order with the same max(0, debt + used − entitlement) step, so the figure is the same
+  // in period order with the same step, so the figure is the same
   // to the last digit. A failed read throws only when the fold reaches it, so the error is the one
   // the one-at-a-time walk met first; once a batch holds a failure, no later batch is started.
   //
   // WHICH periods, and the fold itself, live in calculations.ts (pastVacationBalancePeriods,
-  // carriedVacationDebtDays) since 2026-12-09, because the Vacation Report's Balance column carries
-  // the same debt from rows it already holds. This function only adds the READS.
+  // carriedVacationDays) since 2026-12-09, because the Vacation Report's Balance column carries
+  // the same days from rows it already holds. This function only adds the READS.
   const periods = pastVacationBalancePeriods(input);
 
   const usedPaidDaysReads: Array<PromiseSettledResult<number>> = [];
@@ -3296,6 +3410,7 @@ export async function getDeferredDebtFromPreviousPeriods(input: {
       periods.slice(first, first + DEFERRED_DEBT_PERIODS_READ_TOGETHER).map((period) =>
         approvedPaidDaysInPeriod({
           employeeHrId: input.employeeHrId,
+          excludeRequestId: input.excludeRequestId,
           failClosedLedgerRead: input.failClosedLedgerRead,
           periodStart: period.periodStart,
           periodEnd: period.periodEnd,
@@ -3309,12 +3424,19 @@ export async function getDeferredDebtFromPreviousPeriods(input: {
 
   // Only the periods that were read: a batch holding a failure stops the reads, and the fold throws
   // that failure when it reaches it.
-  return carriedVacationDebtDays({
+  let paidDays = 0;
+  const carried = carriedVacationDays({
     employeeHrId: input.employeeHrId,
     hireDate: input.hireDate,
     periods: periods.slice(0, usedPaidDaysReads.length),
-    usedPaidDaysOf: (_period, index) => settledValueOrThrow(usedPaidDaysReads[index]),
+    today: input.today ?? currentCairoDateOnlyIso(),
+    usedPaidDaysOf: (_period, index) => {
+      const usedPaidDays = settledValueOrThrow(usedPaidDaysReads[index]);
+      paidDays += usedPaidDays;
+      return usedPaidDays;
+    },
   });
+  return { ...carried, pastYears: { from: periods[0]?.periodStart ?? null, paidDays } };
 }
 
 /**
@@ -3346,6 +3468,8 @@ export async function calculatePaymentForRequest(input: {
   failClosedLedgerRead?: boolean;
   hireDate: string | null;
   startDate: string;
+  /** Today in Cairo; given only by a test. */
+  today?: string;
   vacationType: VacationType;
 }) {
   if (input.vacationType === "compensatory") {
@@ -3357,7 +3481,7 @@ export async function calculatePaymentForRequest(input: {
       startDate: input.startDate,
       vacationType: input.vacationType,
     });
-    return { ...payment, carriedOverDebtDays: 0 };
+    return { ...payment, carriedOverDebtDays: 0, pastLeaveYears: { from: null, paidDays: 0 } as PastLeaveYears };
   }
 
   const period = getVacationBalancePeriod({
@@ -3376,13 +3500,17 @@ export async function calculatePaymentForRequest(input: {
   });
 
   let carriedOverDebtDays = 0;
+  let movedInDays = 0;
+  let pastLeaveYears: PastLeaveYears = { from: null, paidDays: 0 };
   if ((input.vacationType === "annual" || input.vacationType === "emergency") && period?.periodStart && input.hireDate) {
-    carriedOverDebtDays = await getDeferredDebtFromPreviousPeriods({
+    ({ debtDays: carriedOverDebtDays, movedInDays, pastYears: pastLeaveYears } = await getCarriedDaysFromPreviousPeriods({
       employeeHrId: input.employeeHrId,
+      excludeRequestId: input.excludeRequestId,
       failClosedLedgerRead: input.failClosedLedgerRead,
       hireDate: input.hireDate,
       currentPeriodStart: period.periodStart,
-    });
+      today: input.today,
+    }));
   }
 
   const payment = calculateVacationPayment({
@@ -3391,12 +3519,14 @@ export async function calculatePaymentForRequest(input: {
     durationDays: input.durationDays,
     employeeHrId: input.employeeHrId,
     hireDate: input.hireDate,
+    movedInDays,
     startDate: input.startDate,
     vacationType: input.vacationType,
   });
   // `usedPaidDays` on the payment includes the debt. Returned apart so a caller comparing it with
   // this period's own ledgers can take the debt back out — otherwise debt masks a missing day.
-  return { ...payment, carriedOverDebtDays };
+  // `pastLeaveYears` is what the debt was worked out from; the final approval sends both to the database.
+  return { ...payment, carriedOverDebtDays, pastLeaveYears };
 }
 
 export function sanitizeStorageSegment(value: string | null | undefined, fallback: string) {
@@ -3732,6 +3862,7 @@ export async function getVacationRequestPageData(access: AccessContext) {
   // BESIDE the snapshot rather than folded into it: the snapshot is what gets written to
   // v2_vacation_requests and read by payroll, so it must keep meaning "approved only".
   const pendingPaidDaysByType: Partial<Record<VacationType, number>> = {};
+  const pendingPaidDaysUnread: VacationType[] = [];
   let balance: VacationBalanceSnapshot | null = null;
   let balanceError: string | null = null;
   try {
@@ -3745,12 +3876,14 @@ export async function getVacationRequestPageData(access: AccessContext) {
           vacationType: option.value,
         });
         balances[option.value] = snapshot;
-        pendingPaidDaysByType[option.value] = await pendingPaidDaysInPeriod({
+        const pending = await pendingPaidDaysInPeriod({
           employeeHrId: employee.hrId,
           periodEnd: snapshot.periodEnd,
           periodStart: snapshot.periodStart,
           vacationType: option.value,
         });
+        pendingPaidDaysByType[option.value] = pending ?? 0;
+        if (pending === null) pendingPaidDaysUnread.push(option.value);
       }),
     );
     balance = balances.annual ?? null;
@@ -3767,6 +3900,8 @@ export async function getVacationRequestPageData(access: AccessContext) {
     balanceError,
     dayPartOptions: VACATION_DAY_PARTS,
     pendingPaidDaysByType,
+    /** The types whose waiting days could not be read: their 0 above is not a fact. */
+    pendingPaidDaysUnread,
     employee: summarizeEmployee(employee),
     hrOnlyApproval: previewHrOnlyApproval,
     manager: manager ? summarizeEmployee(manager) : null,
@@ -3782,6 +3917,8 @@ export async function getVacationRequestPageData(access: AccessContext) {
 }
 
 export async function createVacationRequest(access: AccessContext, input: CreateVacationRequestInput) {
+  // Read before anything is waited for: the reads below must not carry a request past the hour it was sent at.
+  const sentAt = new Date();
   await assertPermission(access, "leave", "create");
   await assertLeaveWorkflowTransition({
     access,
@@ -3804,8 +3941,11 @@ export async function createVacationRequest(access: AccessContext, input: Create
     startDate,
   });
   validateVacationSubmissionDates({ endDate, resolvedVacationType, startDate });
+  if (lateTodayWithLaterDays({ dayPart, endDate, sentAt, startDate, vacationType: resolvedVacationType })) {
+    throw new Error(LATE_TODAY_WITH_LATER_DAYS);
+  }
   await validateOfficialHolidayAdjacency({ endDate, startDate });
-  const policyWarnings = [...getVacationPolicyWarnings({ dayPart, endDate, startDate, vacationType: resolvedVacationType })];
+  const policyWarnings = [...getVacationPolicyWarnings({ dayPart, endDate, now: sentAt, startDate, vacationType: resolvedVacationType })];
   if (vacationType === "sick") {
     validateSickAttachment(input.sickAttachment);
   }
@@ -3859,15 +3999,8 @@ export async function createVacationRequest(access: AccessContext, input: Create
     startDate,
     vacationType: resolvedVacationType,
   });
-  if (shouldForceUnpaidForPolicy({ dayPart, policyWarnings, vacationType: resolvedVacationType })) {
-    balance = {
-      ...balance,
-      balanceAfterDays: balance.balanceBeforeDays,
-      paidDurationDays: 0,
-      paymentStatus: "unpaid",
-      unpaidDurationDays: durationDays,
-      unpaidReason: null,
-    };
+  if (emergencySentLate({ dayPart, sentAt, startDate, vacationType: resolvedVacationType })) {
+    balance = pricedAsLateEmergency(balance, durationDays);
   }
   if (balance.unpaidReason === "first_six_months") {
     policyWarnings.push("Payment policy: this request is calculated as unpaid because the employee has not completed the first 6 months.");
@@ -4057,7 +4190,9 @@ async function buildAdminVacationMutationPayload(input: {
   const dayPart = normalizeVacationDayPart(input.form.dayPart);
   const startDate = toDateOnlyString(String(input.form.startDate ?? ""));
   const endDate = toDateOnlyString(String(input.form.endDate ?? ""));
-  const status = normalizeAdminVacationStatus(input.form.status);
+  const status = input.existing
+    ? adminEditStatus({ chosen: input.form.status, current: input.existing.status, opened: input.form.openedStatus })
+    : normalizeAdminVacationStatus(input.form.status);
   const notes = nullableText(input.form.notes);
 
   if (!vacationType) throw new Error("Vacation type is invalid.");
@@ -4087,6 +4222,18 @@ async function buildAdminVacationMutationPayload(input: {
     throw new Error("Manual compensatory day entries require an existing event photo. Ask the employee to submit the compensatory day request with the photo first.");
   }
 
+  // An edit of the note, or of anything but the leave itself, does not turn a late emergency leave into a
+  // paid one. Another day, another type or an afternoon is a different leave, and is priced as one.
+  const stillLate =
+    input.existing?.unpaidReason === "late_emergency" &&
+    vacationType === "emergency" &&
+    dayPart !== "pm_only" &&
+    startDate === input.existing.startDate;
+  if (stillLate && endDate !== startDate) {
+    // Priced together, the days added would be unpaid too, or the late one would be paid.
+    throw new Error("This leave was sent too late to be paid, so it stays one day. Record the other days as their own request.");
+  }
+
   const weeklyOffPolicy = await fetchWeeklyOffPolicyForTitle(employeeVacationPolicyTitle(employee));
   const weeklyOffPolicySnapshot = buildWeeklyOffPolicySnapshot(weeklyOffPolicy);
   const durationDays = calculateVacationDurationDays({
@@ -4095,7 +4242,7 @@ async function buildAdminVacationMutationPayload(input: {
     startDate,
     weeklyOffPolicy: weeklyOffPolicyForDateCalculation(weeklyOffPolicy),
   });
-  const balance = await calculatePaymentForRequest({
+  const recalculated = await calculatePaymentForRequest({
     durationDays,
     employeeHrId: employee.hrId,
     excludeRequestId: input.existing?.id,
@@ -4103,13 +4250,15 @@ async function buildAdminVacationMutationPayload(input: {
     startDate,
     vacationType,
   });
+  const balance = stillLate ? pricedAsLateEmergency(recalculated, durationDays) : recalculated;
   const { manager, managerOfManager } = managerChain(input.directory, employee);
   const actorHrId = resolveStoredDeciderHrId(input.access);
   const decisionPayload = adminDecisionPayload({ actorHrId, actorLoginId: input.access.loginId, status });
 
   return {
     payload: {
-      ...decisionPayload,
+      // An edit that leaves the status alone leaves who decided, and when, alone too.
+      ...(input.existing?.status === status ? {} : decisionPayload),
       balance_after_days: balance.balanceAfterDays,
       balance_before_days: balance.balanceBeforeDays,
       day_part: dayPart,
@@ -4133,8 +4282,12 @@ async function buildAdminVacationMutationPayload(input: {
       period_start: balance.periodStart,
       start_date: startDate,
       status,
-      submitted_by_hr_id: actorHrId ?? employee.hrId,
-      submitted_by_login_id: input.access.loginId ?? null,
+      // Who SUBMITTED a request is written once, when an admin creates it. An admin edit of an
+      // existing request leaves the two columns alone, or the employee who filed it is replaced by
+      // the admin who corrected a date.
+      ...(input.existing
+        ? {}
+        : { submitted_by_hr_id: actorHrId ?? employee.hrId, submitted_by_login_id: input.access.loginId ?? null }),
       unpaid_duration_days: balance.unpaidDurationDays,
       unpaid_reason: balance.unpaidReason,
       updated_at: new Date().toISOString(),
@@ -4163,7 +4316,7 @@ export async function createVacationRequestAsAdmin(access: AccessContext, input:
     .select("*")
     .single();
 
-  if (error) throw new Error(typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : String(error));
+  if (error) throw adminVacationWriteError(error);
   const request = await mapVacationRowForDisplay(data as VacationRequestDbRow);
 
   await insertVacationEvent({
@@ -4205,9 +4358,11 @@ export async function updateVacationRequestAsAdmin(access: AccessContext, input:
     .eq("id", existing.id)
     .eq("status", existing.status)
     .select("*")
-    .single();
+    // maybeSingle, never single: a lost race updates no row, and single() answers that with its own
+    // PGRST116 error, so the clear conflict message below was never reached.
+    .maybeSingle();
 
-  if (error) throw new Error(typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : String(error));
+  if (error) throw adminVacationWriteError(error);
   if (!data) throw new Error("Vacation request was updated by another user. Refresh and try again.");
   const request = await mapVacationRowForDisplay(data as VacationRequestDbRow);
 
@@ -4564,10 +4719,11 @@ async function returnVacationToEmployee(args: {
   void notifyRecipients({
     channels: ["in_app", "telegram", "push"],
     href: `/employee-portals/vacation-report?requestId=${encodeURIComponent(returned.id)}`,
-    message: `Your ${vacationTypeLabel(returned.vacationType)} vacation request (${returned.startDate} → ${returned.endDate}) was returned by ${actorName} for revision. Reason: ${returnReason}`,
+    message: `Your ${vacationTypeLabel(returned.vacationType)} vacation request (${cairoDate(returned.startDate)} to ${cairoDate(returned.endDate)}) was returned by ${actorName} for revision. Reason: ${returnReason}`,
     metadata: { requestId: returned.id, status: "returned" },
     recipients: [returned.employeeHrId],
     requestId: returned.id,
+    round: now,
     title: "Vacation request returned for revision",
     type: "return",
   }).catch(async (error) => {
@@ -4584,10 +4740,11 @@ async function returnVacationToEmployee(args: {
   void notifyRecipients({
     channels: ["in_app", "telegram", "push"],
     href: `/admin/approvals/vacation/${encodeURIComponent(returned.id)}`,
-    message: `${actorName} returned ${returned.employeeName}'s ${vacationTypeLabel(returned.vacationType)} request (${returned.startDate} → ${returned.endDate}) for revision. Reason: ${returnReason}`,
+    message: `${actorName} returned ${returned.employeeName}'s ${vacationTypeLabel(returned.vacationType)} request (${cairoDate(returned.startDate)} to ${cairoDate(returned.endDate)}) for revision. Reason: ${returnReason}`,
     metadata: { requestId: returned.id, status: "returned" },
     recipients: hrRecipientsForReturn.map((r) => r.hrId),
     requestId: returned.id,
+    round: now,
     title: `${returned.employeeName}'s vacation request was returned for revision`,
     type: "return_hr_notice",
   }).catch(async (error) => {
@@ -4786,29 +4943,36 @@ async function applyVacationDecisionSequential(input: ApplyVacationDecisionInput
   const isFinal = evaluation.isFinal;
   const allApproved = nextStatus === "approved";
 
-  let balance: VacationBalanceSnapshot = input.request;
-  if (allApproved) {
-    balance = await calculatePaymentForRequest({
-      durationDays: input.request.durationDays,
-      employeeHrId: input.request.employeeHrId,
-      excludeRequestId: input.request.id,
-      hireDate: input.request.employeeHireDate,
-      startDate: input.request.startDate,
-      vacationType: input.request.vacationType,
-    });
-  }
+  const recalculated = allApproved
+    ? await calculatePaymentForRequest({
+        durationDays: input.request.durationDays,
+        employeeHrId: input.request.employeeHrId,
+        excludeRequestId: input.request.id,
+        hireDate: input.request.employeeHireDate,
+        startDate: input.request.startDate,
+        vacationType: input.request.vacationType,
+      })
+    : null;
+  // Sent too late to be paid, so approved as it was sent: unpaid. Until 31 Dec 2026 the sum above, which does
+  // not know the hour, approved it as paid. It spends no balance, so it takes the branch without the lock.
+  const priced =
+    recalculated && input.request.unpaidReason === "late_emergency"
+      ? pricedAsLateEmergency(recalculated, input.request.durationDays)
+      : recalculated;
+  const balance: VacationBalanceSnapshot = priced ?? input.request;
 
   const now = new Date().toISOString();
 
   // A final approval is "paid-balance contended" only for annual/emergency requests that
   // reach the paid split (have a period and are not forced-unpaid for first_six_months /
-  // missing_hire_date). For those, the used-paid-days read and the write MUST be atomic to
+  // missing_hire_date / late_emergency). For those, the used-paid-days read and the write MUST be atomic to
   // stop two concurrent approvals in the same period from both consuming the same balance.
   const isPaidBalanceContended =
-    allApproved &&
+    priced !== null &&
     (input.request.vacationType === "annual" || input.request.vacationType === "emergency") &&
     balance.unpaidReason !== "first_six_months" &&
     balance.unpaidReason !== "missing_hire_date" &&
+    balance.unpaidReason !== "late_emergency" &&
     balance.periodStart != null &&
     balance.periodEnd != null;
 
@@ -4820,9 +4984,16 @@ async function applyVacationDecisionSequential(input: ApplyVacationDecisionInput
     // decision in one transaction. The request-local period/entitlement (computed above by
     // calculatePaymentForRequest) is passed in; the contended values are recomputed inside.
     //
+    // 🔴 IT COUNTS WHAT THE PRICE ABOVE COUNTED (20261231035154_leave_approval_counts_every_spent_day.sql):
+    // requests, leave-balance charges and payroll settlements, under the person's own HR ID and any
+    // earlier record's, plus the debt carried from an earlier leave year. A new way to spend the balance
+    // goes in approvedPaidDaysInPeriod AND in that function, or a day priced unpaid is approved as paid.
+    // The debt keeps its one fold (carriedVacationDays) and is sent; the days it was worked out from are
+    // read again under the lock, and an approval priced from days that have moved is refused.
+    //
     // phx_apply_vacation_paid_approval_with_step decides the step (and closes the HR siblings) and
-    // then calls that unchanged RPC, in the same transaction - the step and the request commit
-    // together or not at all.
+    // then calls that RPC, in the same transaction - the step and the request commit together or
+    // not at all.
     const { data, error } = await getSupabaseAdmin().rpc("phx_apply_vacation_paid_approval_with_step", {
       p_request_id: input.request.id,
       p_expected_status: input.request.status,
@@ -4838,6 +5009,10 @@ async function applyVacationDecisionSequential(input: ApplyVacationDecisionInput
       p_period_end: balance.periodEnd,
       p_duration_days: input.request.durationDays,
       p_vacation_type: input.request.vacationType,
+      p_earlier_hr_ids: earlierRecordHrIds(input.request.employeeHrId),
+      p_carried_debt_days: priced.carriedOverDebtDays,
+      p_seen_past_days: priced.pastLeaveYears.paidDays,
+      p_past_from: priced.pastLeaveYears.from,
     });
     if (error) throw vacationDecisionWriteError(error);
     if (!data) throw conflictError("Vacation request was updated by another user. Refresh and try again.", "vacation_decision_conflict");
@@ -4965,7 +5140,7 @@ async function applyVacationDecisionSequential(input: ApplyVacationDecisionInput
     void notifyRecipients({
       channels: ["in_app", "telegram", "push"],
       href: `/admin/approvals/vacation/${encodeURIComponent(updated.id)}`,
-      message: `${updated.employeeName}'s ${vacationTypeLabel(updated.vacationType)} request (${updated.startDate} → ${updated.endDate}) was not responded to within ${ADMIN_OVERRIDE_STALL_DAYS} days, so its approval was transferred to the System Administrator and ${adminName} has ${decisionValue} it. No action is needed from you.`,
+      message: `${updated.employeeName}'s ${vacationTypeLabel(updated.vacationType)} request (${cairoDate(updated.startDate)} to ${cairoDate(updated.endDate)}) was not responded to within ${ADMIN_OVERRIDE_STALL_DAYS} days, so its approval was transferred to the System Administrator and ${adminName} has ${decisionValue} it. No action is needed from you.`,
       metadata: { override: true, requestId: updated.id, status: updated.status },
       recipients: [overrideContext.approverHrId],
       requestId: updated.id,
@@ -5006,7 +5181,7 @@ async function applyVacationDecisionSequential(input: ApplyVacationDecisionInput
       actorLoginId: input.actorLoginId,
       label: "manager_review",
       requestId: updated.id,
-      task: () => dispatchVacationManagerReview({ decision: input.decision, directory, request: updated }),
+      task: () => dispatchVacationManagerReview({ decidedAt: now, decision: input.decision, directory, request: updated }),
     });
   } else if (nextStatus === "pending_manager") {
     // A management step approved but another management step is still pending.
@@ -5023,6 +5198,7 @@ async function applyVacationDecisionSequential(input: ApplyVacationDecisionInput
         task: () =>
           dispatchVacationNextManagerStep({
             actingManagerHrId: step.approverHrId,
+            decidedAt: now,
             directory,
             nextApproverHrId: nextManagementStep.approverHrId,
             request: updated,
@@ -5279,7 +5455,7 @@ async function applyVacationDecisionLegacy(input: ApplyVacationDecisionInput) {
       actorLoginId: input.actorLoginId,
       label: "manager_review",
       requestId: updated.id,
-      task: () => dispatchVacationManagerReview({ decision: input.decision, directory, request: updated }),
+      task: () => dispatchVacationManagerReview({ decidedAt: now, decision: input.decision, directory, request: updated }),
     });
   }
 
@@ -5386,8 +5562,16 @@ export async function resubmitVacationRequest(
       startDate,
     });
     validateVacationSubmissionDates({ endDate, resolvedVacationType, startDate });
+    // That morning may already have been asked for, before the request was returned: then it was sent when the
+    // request was, and a manager who returned it at noon does not make it late. One already late was not: the
+    // hour the request was first sent may be that of an afternoon, or of another day.
+    const askedBefore =
+      request.unpaidReason !== "late_emergency" && request.dayPart !== "pm_only" && startDate >= request.startDate && startDate <= request.endDate;
+    const sentAt = new Date(askedBefore && request.createdAt ? request.createdAt : now);
+    if (lateTodayWithLaterDays({ dayPart, endDate, sentAt, startDate, vacationType: resolvedVacationType })) {
+      throw new Error(LATE_TODAY_WITH_LATER_DAYS);
+    }
     await validateOfficialHolidayAdjacency({ endDate, startDate });
-    const policyWarnings = [...getVacationPolicyWarnings({ dayPart, endDate, startDate, vacationType: resolvedVacationType })];
     const { employee } = await getCurrentEmployee(access);
     if (employee.hireDate && startDate < employee.hireDate) {
       throw new Error("Vacation date cannot be before the employee hire date.");
@@ -5407,15 +5591,8 @@ export async function resubmitVacationRequest(
       startDate,
       vacationType: resolvedVacationType,
     });
-    if (shouldForceUnpaidForPolicy({ dayPart, policyWarnings, vacationType: resolvedVacationType })) {
-      balance = {
-        ...balance,
-        balanceAfterDays: balance.balanceBeforeDays,
-        paidDurationDays: 0,
-        paymentStatus: "unpaid",
-        unpaidDurationDays: durationDays,
-        unpaidReason: null,
-      };
+    if (emergencySentLate({ dayPart, sentAt, startDate, vacationType: resolvedVacationType })) {
+      balance = pricedAsLateEmergency(balance, durationDays);
     }
     Object.assign(update, {
       balance_after_days: balance.balanceAfterDays,
@@ -5523,16 +5700,21 @@ export async function resubmitVacationRequest(
     summary: "Vacation request resubmitted by employee.",
   });
   const directory = await getEmployeeDirectory();
-  const reviewerIds = nextStatus === "pending_hr"
+  const hrReviewerIds = resubmittedLeaveTellsHr({ datesChanged, nextStatus, steps, vacationType: resubmitted.vacationType })
     ? (await getHrRecipients(directory)).map((recipient) => recipient.hrId)
-    : ([resubmitted.managerHrId, resubmitted.managerOfManagerHrId].filter(Boolean) as string[]);
+    : [];
+  const thirdManagerHrId = resubmittedLeaveThirdManager({ datesChanged, steps, vacationType: resubmitted.vacationType });
+  const reviewerIds = nextStatus === "pending_hr"
+    ? hrReviewerIds
+    : [thirdManagerHrId, resubmitted.managerHrId, resubmitted.managerOfManagerHrId, ...hrReviewerIds];
   void notifyRecipients({
     channels: ["in_app", "telegram", "push"],
     href: `/admin/approvals/vacation/${encodeURIComponent(resubmitted.id)}`,
-    message: `${resubmitted.employeeName}'s ${vacationTypeLabel(resubmitted.vacationType)} vacation request (${resubmitted.startDate} → ${resubmitted.endDate}) has been ${changedFields.length > 0 ? "edited and " : ""}resubmitted and is pending your review.`,
+    message: `${resubmitted.employeeName}'s ${vacationTypeLabel(resubmitted.vacationType)} vacation request (${cairoDate(resubmitted.startDate)} to ${cairoDate(resubmitted.endDate)}) has been ${changedFields.length > 0 ? "edited and " : ""}resubmitted and is pending your review.`,
     metadata: { requestId: resubmitted.id, status: nextStatus },
     recipients: reviewerIds,
     requestId: resubmitted.id,
+    round: now,
     title: "Vacation request resubmitted",
     type: "resubmit",
   }).catch(async (error) => {
@@ -5548,10 +5730,11 @@ export async function resubmitVacationRequest(
   void notifyRecipients({
     channels: ["in_app", "telegram", "push"],
     href: `/employee-portals/vacation-report?requestId=${encodeURIComponent(resubmitted.id)}`,
-    message: `Your ${vacationTypeLabel(resubmitted.vacationType)} request (${resubmitted.startDate} → ${resubmitted.endDate}) has been resubmitted and is pending review.`,
+    message: `Your ${vacationTypeLabel(resubmitted.vacationType)} request (${cairoDate(resubmitted.startDate)} to ${cairoDate(resubmitted.endDate)}) has been resubmitted and is pending review.`,
     metadata: { requestId: resubmitted.id, status: nextStatus },
     recipients: [resubmitted.employeeHrId],
     requestId: resubmitted.id,
+    round: now,
     title: "Your vacation request has been resubmitted",
     type: "employee_resubmit_confirm",
   }).catch(async (error) => {
@@ -5880,56 +6063,106 @@ function buildVacationActionCenterRows(input: {
 }
 
 /**
- * What the sidebar's leave badge needs, and nothing it does not: the Action Center rows for this
- * viewer, plus the scoped request rows the legacy sick-leave pass reads.
+ * Every leave request still waiting on somebody, each with its approval steps, in ONE request.
  *
- * WHY (2026-10-04 performance review, PERF-001): the badge polls every 30 s from every open tab, and
- * it used to build the full Vacation Report TWICE per poll — once inside getVacationActionCenterData
- * and once more for the sick rows — enriching every request ever filed (events, evidence reviews,
- * attachments, holidays, overlap warnings, the entitlement table) to produce a count and an overdue
- * flag. Neither reads any of that. The rows here are the report's own: the same directory scope,
- * the same 60 s-cached request read, the same `mapVacationRow` and `canSeeVacation`, the same
- * actionable statuses and the same extra pending-step rows; `slaAgeDays` is `businessDaysPending`,
- * which `mapVacationRow` computes exactly as the enrichment recomputes it (it reads only the stage
- * start and the clock, never the SLA settings or events).
+ * WHY (26 Dec 2026, "Speed up menu numbers"). The badge took the whole leave history (989 requests,
+ * 2.3 MB) out of the cache and then asked for the steps in up to four more requests, one after
+ * another, to count the handful still open: 1.0 s of a National Sales Manager's menu numbers. A
+ * request that is approved, rejected, returned or cancelled can never be waiting on anyone, so only
+ * the open ones are read, and they are read live.
  */
-export async function getVacationAwaitingBadgeSource(
-  access: AccessContext,
-): Promise<{ centerRows: VacationActionCenterRow[]; scopedRows: VacationRequestRecord[] }> {
+async function fetchOpenVacationRequestsWithSteps(): Promise<{
+  requests: VacationRequestDbRow[];
+  stepsByRequest: VacationApprovalStepsByRequest;
+}> {
+  const pageSize = 1000;
+  const requests: VacationRequestDbRow[] = [];
+  const stepsByRequest: VacationApprovalStepsByRequest = new Map();
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await getSupabaseAdmin()
+      .from(vacationRequestsTable)
+      .select(
+        "*,approval_steps:v2_vacation_approval_steps(id,request_id,step_key,step_order,approver_hr_id,approver_user_id,status,decision_comment,decided_at,created_at,overridden_by_hr_id,overridden_at)",
+      )
+      .in("status", Array.from(VACATION_ACTIONABLE_STATUSES))
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + pageSize - 1);
+    if (error) {
+      if (isVacationSchemaMissingError(error)) return { requests: [], stepsByRequest: new Map() };
+      throwVacationDatabaseError(error);
+    }
+    const page = (data ?? []) as unknown as Array<VacationRequestDbRow & { approval_steps?: VacationApprovalStepRow[] | null }>;
+    for (const { approval_steps: steps, ...request } of page) {
+      requests.push(request as VacationRequestDbRow);
+      stepsByRequest.set(request.id, (steps ?? []).map(mapVacationApprovalStep));
+    }
+    if (page.length < pageSize) break;
+  }
+  return { requests, stepsByRequest };
+}
+
+/**
+ * What the sidebar's leave badge needs, and nothing it does not: the Action Center rows for this
+ * viewer, the scoped request rows the legacy sick-leave pass reads, and the steps both are decided by.
+ *
+ * WHY (2026-10-04 performance review, PERF-001): the badge polls from every open tab, and it used to
+ * build the full Vacation Report TWICE per poll — once inside getVacationActionCenterData and once
+ * more for the sick rows — enriching every request ever filed (events, evidence reviews, attachments,
+ * holidays, overlap warnings, the entitlement table) to produce a count and an overdue flag. Neither
+ * reads any of that. The rows here are the report's own open ones: the same directory scope, the same
+ * `mapVacationRow` and `canSeeVacation`, the same actionable statuses and the same extra pending-step
+ * rows; `slaAgeDays` is `businessDaysPending`, which `mapVacationRow` computes exactly as the
+ * enrichment recomputes it (it reads only the stage start and the clock, never the SLA settings or
+ * events).
+ *
+ * WHO WAITS FOR THE STAFF LIST (26 Dec 2026). Somebody outside HR is only ever counted a request that
+ * holds a pending step in his own name: `buildVacationActionCenterRows` drops every other row, and a
+ * sick leave is his turn by the same match (`sickLeaveTurnForViewer`). So with no such step the answer
+ * is nothing and the staff list is not read; after a quiet spell that list alone took a second. HR
+ * reads the whole company, where the list decides nothing.
+ */
+export async function getVacationAwaitingBadgeSource(access: AccessContext): Promise<{
+  centerRows: VacationActionCenterRow[];
+  scopedRows: VacationRequestRecord[];
+  stepsByRequest: VacationApprovalStepsByRequest;
+}> {
   await assertPermission(access, "leave", "read");
   const isHrActor = isAllVacationVisibility(access);
-  const activeEmployees = await getEmployeeDirectoryRows();
-  const visibleEmployees = await filterVacationEmployeesForAccess(access, activeEmployees);
-  const visibleEmployeeHrIds = buildVisibleHrIdSet(visibleEmployees);
-  const data = await fetchVacationReportRowsFromDatabase({
-    access,
-    filters: cleanFilters({ status: "all" }),
-    visibleEmployeeHrIds,
-  });
-  const scopedRows = (data ?? [])
-    .map((row) => mapVacationRow(row as VacationRequestDbRow))
-    .filter((row) => canSeeVacation(access, row, visibleEmployeeHrIds));
+  const { requests, stepsByRequest } = await fetchOpenVacationRequestsWithSteps();
+  const holdsPendingStep = (requestId: string) =>
+    (stepsByRequest.get(requestId) ?? []).some((step) => step.status === "pending" && approvalStepMatchesAccess(access, step));
+
+  if (!isHrActor && !requests.some((row) => holdsPendingStep(row.id))) {
+    return { centerRows: [], scopedRows: [], stepsByRequest };
+  }
+
+  let scopedRows: VacationRequestRecord[];
+  if (isHrActor) {
+    scopedRows = requests.map((row) => mapVacationRow(row));
+  } else {
+    const visibleEmployees = await filterVacationEmployeesForAccess(access, await getEmployeeDirectoryRows());
+    const visibleEmployeeHrIds = buildVisibleHrIdSet(visibleEmployees);
+    // The report's two filters, in its order: the stored employee id in the visible set, then canSeeVacation.
+    scopedRows = requests
+      .filter((row) => row.employee_hr_id != null && visibleEmployeeHrIds.has(row.employee_hr_id))
+      .map((row) => mapVacationRow(row))
+      .filter((row) => canSeeVacation(access, row, visibleEmployeeHrIds));
+  }
 
   const candidateRows = scopedRows.filter((row) => VACATION_ACTIONABLE_STATUSES.has(row.status));
   // The same out-of-scope pending approver rows getVacationActionCenterData adds, unenriched.
   if (!isHrActor) {
-    const actorPendingIds = await fetchActorPendingApprovalStepRequestIds(access);
     const existingIds = new Set(candidateRows.map((row) => row.id));
-    const extraIds = actorPendingIds.filter((id) => !existingIds.has(id));
-    if (extraIds.length > 0) {
-      const { data: extraData } = await getSupabaseAdmin()
-        .from(vacationRequestsTable)
-        .select("*")
-        .in("id", extraIds)
-        .in("status", Array.from(VACATION_ACTIONABLE_STATUSES));
-      for (const row of (extraData ?? []) as VacationRequestDbRow[]) candidateRows.push(mapVacationRow(row));
+    for (const row of requests) {
+      if (!existingIds.has(row.id) && holdsPendingStep(row.id)) candidateRows.push(mapVacationRow(row));
     }
   }
 
-  const stepsByRequest = await fetchVacationApprovalStepsForRequests(candidateRows.map((row) => row.id));
   return {
     centerRows: buildVacationActionCenterRows({ access, candidateRows, directory: null, stepsByRequest }),
     scopedRows,
+    stepsByRequest,
   };
 }
 
@@ -5948,13 +6181,15 @@ export async function getVacationAwaitingBadgeSource(
 export async function getSickLeaveTurnsForViewer(
   access: AccessContext,
   requests: VacationRequestRecord[],
+  /** The steps, when the caller already read them with the requests (the badge); read here otherwise. */
+  knownSteps?: VacationApprovalStepsByRequest,
 ): Promise<Map<string, "management" | "hr">> {
   const turns = new Map<string, "management" | "hr">();
   // applyVacationDecisionLegacy refuses anything not `pending_manager`, so nothing else is a turn.
   const open = requests.filter((request) => request.vacationType === "sick" && request.status === "pending_manager");
   if (open.length === 0) return turns;
   const isHrActor = isAllVacationVisibility(access);
-  const stepsByRequest = await fetchVacationApprovalStepsForRequests(open.map((request) => request.id));
+  const stepsByRequest = knownSteps ?? (await fetchVacationApprovalStepsForRequests(open.map((request) => request.id)));
   for (const request of open) {
     const turn = sickLeaveTurnForViewer({
       isHrActor,
@@ -7276,7 +7511,7 @@ export async function runVacationRetentionPurge(access: AccessContext, input: { 
       summary:
         `Leave retention purge ${status}: ${deletedCounts.requestHistory} request(s), ` +
         `${deletedCounts.requestEvents} event(s), ${deletedCounts.decisionTokens} decision token(s), ` +
-        `${deletedCounts.slaRunLogs} SLA run(s) and ${deletedCounts.evidenceAttachments} attachment(s) deleted ` +
+        `${deletedCounts.slaRunLogs} SLA ${plural(deletedCounts.slaRunLogs, "run")} and ${deletedCounts.evidenceAttachments} ${plural(deletedCounts.evidenceAttachments, "attachment")} deleted ` +
         `(request history older than ${cutoffs.request_history}).`,
     });
   }
@@ -7444,6 +7679,8 @@ async function loadVacationReportData(access: AccessContext, clean: VacationRepo
     access,
     await getEmployeeDirectoryRows({ includeInactive: true }),
   );
+  // Everyone who can have a row on the Entitlements tab, for its Used and Balance figures alone.
+  const balanceHrIds = buildBalanceHrIdSet([...visibleEmployees, ...visibleIncludingDeparted]);
   const data = await fetchVacationReportRowsFromDatabase({ access, filters: clean, visibleEmployeeHrIds });
 
   const scopedRows = await withManagerDisplayNames(
@@ -7463,7 +7700,7 @@ async function loadVacationReportData(access: AccessContext, clean: VacationRepo
     markVacationDecisionAccess(access, scopedRows),
     enrichVacationRows(scopedRows),
     fetchHolidaysForRows(scopedRows),
-    fetchVacationReportRowsFromDatabase({ access, filters: {}, visibleEmployeeHrIds }),
+    fetchVacationReportRowsFromDatabase({ access, filters: {}, visibleEmployeeHrIds: balanceHrIds }),
     fetchLatestVacationSlaRun(),
   ]);
   const rowsWithDecisionAccess = settledValueOrThrow(decisionAccessRead);
@@ -7481,13 +7718,15 @@ async function loadVacationReportData(access: AccessContext, clean: VacationRepo
   // Entitlements tab: the Used/Balance arithmetic reads EVERY approved day, not just the rows the
   // current filters happen to be showing (see buildEmployeeEligibilityRows). Re-reading with no
   // filters is cheap — fetchVacationReportRowsFromDatabase serves the cross-request-cached row set
-  // (loadAllVacationRequestRowsCached) and re-applies only the access scope in memory, so this adds
-  // no database round-trip. enrichVacationRows is deliberately NOT applied: it fetches events and
+  // (loadAllVacationRequestRowsCached) and re-applies only the scope in memory, so this adds
+  // no database round-trip. Its scope is balanceHrIds, wider than the requests shown above by the
+  // leavers with a row and by a re-hired person's earlier record; these rows are summed, never listed.
+  // enrichVacationRows is deliberately NOT applied: it fetches events and
   // evidence reviews per request id for the timeline UI, and the balance sum reads none of that.
   // (The re-read itself was started with the others above.)
   const allScopedRows = settledValueOrThrow(allScopedRead)
     .map((row) => mapVacationRow(row))
-    .filter((row) => canSeeVacation(access, row, visibleEmployeeHrIds));
+    .filter((row) => canSeeVacation(access, row, balanceHrIds));
   // Deductions taken from annual leave (owner, 2026-10-09). A failed read must not take the whole
   // report down, but it must not read as "none" either — it is logged and the section says so.
   // TWO READS, STARTED TOGETHER. The charges section shows the deductions fold — one row per
@@ -7611,6 +7850,20 @@ async function loadVacationReportData(access: AccessContext, clean: VacationRepo
         };
       }),
     },
+    leaveYearsEnding: seesLeaveYearsEnding(access)
+      ? {
+          daysThatMove: LEAVE_DAYS_THAT_MOVE,
+          failed: annualLedgerRead.failed,
+          rows: annualLedgerRead.failed
+            ? []
+            : buildLeaveYearsEndingRows({
+                requests: allScopedRows,
+                rows: employeeEligibility,
+                today: currentCairoDateOnlyIso(),
+              }),
+          windowDays: LEAVE_YEAR_ENDING_WINDOW_DAYS,
+        }
+      : undefined,
     options: buildReportOptions(visibleRowsWithWarnings, visibleEmployees),
     rows: filteredRows,
     summary: buildReportSummary(filteredRows),
@@ -7662,16 +7915,10 @@ export async function getEmployeeAnnualLeaveBalanceDays(employeeHrId: string | n
   // A re-hired person's leave under an earlier record is spent from the same balance
   // (continuous-service.ts), so it is read too and counted as theirs.
   const ownAndEarlier = ownAndEarlierRecordHrIds(employee.hrId);
-  const visibleHrIds = buildVisibleHrIdSet([employee]);
-  for (const earlier of ownAndEarlier.slice(1)) {
-    const canonical = canonicalHrId(earlier);
-    if (canonical) visibleHrIds.add(canonical);
-    visibleHrIds.add(earlier.toUpperCase());
-  }
   const scopedRows = (await fetchVacationReportRowsFromDatabase({
     access: systemAccessContext,
     filters: {},
-    visibleEmployeeHrIds: visibleHrIds,
+    visibleEmployeeHrIds: buildBalanceHrIdSet([employee]),
   }))
     .map((row) => mapVacationRow(row))
     .filter((row) => ownAndEarlier.some((hrId) => hrIdsMatch(row.employeeHrId, hrId)))

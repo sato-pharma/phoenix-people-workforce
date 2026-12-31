@@ -18,10 +18,14 @@
 //                 word in chat is the decision; this sends it through the same function and its refusals.
 //   finish-crm-proof completeCustomersFromCrmProof (the hourly marketing-list-check pass runs the same one)
 //                 Completes a customer waiting on "Not Usable Yet" from his doctor's Phoenix CRM validation, as
-//                 the customer's owner. First used 15 Dec 2026 for two of Mohamed Saad's customers.
+//                 the customer's owner. First used 15 Dec 2026 for two of one rep's customers.
 //   remove-customer-pharmacy removePharmacyFromMarketingCustomer (the Customer Check page's "Remove")
 //                 Switches one pharmacy off one customer, with the reason in the link's notes and the audit.
 //                 First used for the customers holding one pharmacy twice through two venue copies.
+//   rename-marketing-customer updateMarketingCustomerDetails (the Customer Check page's name edit)
+//                 The marketing request form keeps its own copy of a customer's name, so rename-crm-customer
+//                 does not reach it. The speciality and phone on file are sent back as they are. First used
+//                 24 Dec 2026 for a Nasr City account a rep had mistyped, on the owner's "Fix the spelling".
 //   pin-pharmacy  the desk-entry pin: captured_latitude/longitude/at on marketing_pharmacies with
 //                 evidence_status 'pending' (no shop photo). No route writes this; the 25 Nov pins were
 //                 one hand UPDATE, so it is done here with that UPDATE's own guard (no pin yet) plus a
@@ -60,7 +64,7 @@
 //   end-insurance-cover updateMedicalInsuranceMember (owner, 27 Nov 2026: "End the three resigned
 //                 employees' insurance cover"). Ends each named employee's cover on the day and with the
 //                 reason the Add/Remove screen gives; refuses anyone the screen does not list to remove.
-//   reinstate-insurance-cover updateMedicalInsuranceMember action "reinstate" (owner, 27 Nov 2026: Salim Gomaa
+//   reinstate-insurance-cover updateMedicalInsuranceMember action "reinstate" (owner, 27 Nov 2026: B-76
 //                 was not on To remove because his cover was ended before Libano-Suisse was sent the deletion;
 //                 his MCQ answer "Only bring back these three"). The register's own "Put back", for the employee's
 //                 one ended row on the policy in force; refused when there is none or more than one.
@@ -70,19 +74,19 @@
 //                 the master is blank. Differences are listed, never written. Each write names B-10 to the
 //                 history log itself (it sets the actor headers), so this one is NOT unattributed.
 //   file-hiring-documents attachHiringDocumentFiles   (POST /api/hiring-documents/files, Scan & Upload)
-//                 (owner, 30 Nov 2026: "these are yara youssef hiring documents put them in her records").
+//                 (owner, 30 Nov 2026: "these are [PD-0043] hiring documents put them in her records").
 //                 Files a joiner's photographed papers against her checklist, one polished A4 PDF per paper
 //                 in colour, and ticks the paper submitted. A paper already on file is refused unless "add".
 //   hiring-facts  saveHiringPackEmployeeFacts · saveHiringPackProfile   (PUT /api/hiring-pack/<hrId>[/facts])
 //                 The facts read off those papers (Arabic name, insurance number, nationality, address,
 //                 birthplace, education, the labour registration certificate), only the fields named; the
 //                 Employee Master ones ride the same whole-record save (hiringFactsEmployeeMutation).
-//   seat-in-building seatWaitingCustomersInVenue     (the Super Admin's door; no screen calls it yet)
+//   seat-in-building seatWaitingCustomersInVenue     (the Super Admin's door; Place checks' "Named on a timetable" calls it)
 //                 Customers still waiting, with hours and no place, are seated in an approved building
 //                 at its own point; the building's timetable is then read for each, and only the ones it
 //                 NAMES are validated (phoenix_crm_settle_venue_timetable). It never validates by itself.
 //   add-camera-boards addCameraBoardsToVenue   (owner, 22 Dec 2026, three photos of St. Mary's boards sent with no
-//                 location: "validate those for Hagar Abdelmejid CNS line and remove them then from camera
+//                 location: "validate those for [one rep,] CNS line and remove them then from camera
 //                 reviews"). The boards become the building's own next timetable photos.
 //   confirm-seated confirmSeatedCustomers         (Place checks' Approve, one per seat, for a customer the board
 //                 could not validate). No comment, so the rep is sent none.
@@ -96,7 +100,7 @@
 //                 against the panel's own form (loadMissedRecordForm): the customer on the list, not visited
 //                 that day. The visit id is derived from seat, day and customer, so a re-run enters nothing twice.
 //   replace-venue-codes replaceDirectOrderPharmacyCodes   (PUT /api/direct-orders/pharmacies/registry, the
-//                 registry's code edit; owner, 6 Dec 2026: "exchange the EGD code with 1559824" on Dina Fadel's
+//                 registry's code edit; owner, 6 Dec 2026: "exchange the EGD code with 1559824" on B-12's
 //                 حمزة السيد اللبودي). The list given becomes the venue's whole code set; a venue merged away
 //                 is refused (its codes live on the survivor). The proof reads the code rows back.
 //   change-manager bulkUpdateEmployees([hrId], { managerHrId }, owner as actor)   (owner, 14 Dec 2026: the
@@ -106,11 +110,11 @@
 //                 employee_change_log names B-10 — the one job here whose history row is NOT unattributed.
 //                 Leave and excuse requests still waiting on the OLD manager are listed, never moved.
 //   record-resignation resignEmployeeAndOpenVacancy   (POST /api/employees/<hrId>/resign, Employee Master's
-//                 Resign; owner, 17 Dec 2026: "I marked Ebtissam as resignation and she is showing in the
+//                 Resign; owner, 17 Dec 2026: "I marked [PD-0013] as resignation and she is showing in the
 //                 organogram" — the save had been refused by her own cancelled resignation's vacancy code).
 //                 It stays submitted: review, approve and complete are his own presses. No notice is sent.
-//   part-time     setEmployeeWorkHalf({ hrId, workHalf }, owner as actor)   (owner, 17 Dec 2026: "MOHAMED GAMAL
-//                 GIZA CNS REP IS PART TIMER LIKE AHMED FARAG PART TIME PM ONLY", then "save the part-time change
+//   part-time     setEmployeeWorkHalf({ hrId, workHalf }, owner as actor)   (owner, 17 Dec 2026: "CN-0017
+//                 GIZA CNS REP IS PART TIMER LIKE AI-0020 PART TIME PM ONLY", then "save the part-time change
 //                 as an owner job"). No screen edits work_half. A PATCH of contract_type and work_half together,
 //                 named to employee_change_log like change-manager. Half-day deductions already raised for the
 //                 half the contract leaves out are listed, never decided.
@@ -124,25 +128,29 @@
 //   restore-crm-validation restoreValidation (+ editCustomerName with --name)
 //                 Place checks' "Approve it after all" (POST /api/phoenix-crm/validation-reviews/restore),
 //                 then the Super Admin's name edit (POST /api/phoenix-crm/customer-name). First used
-//                 5 Dec 2026 for Ahmed Helal's hospital, rejected for its name and renamed on his word.
+//                 5 Dec 2026 for CN-0013's hospital, rejected for its name and renamed on his word.
 //   approve-crm-validation decideValidationReview   (POST /api/phoenix-crm/validation-reviews, "Approve")
 //                 A validation still waiting on Place checks, approved as his press does. First used 14 Dec 2026
-//                 for Ahmed Ashraf's Dr Ahmed Saeed El-Tabouly (Alexandria 3), whose door sign is his father's
+//                 for B-143's Dr Ahmed Saeed El-Kabouly (Alexandria 3), whose door sign is his father's
 //                 clinic, on the owner's "Approve it after all" (Phoenix Support PS-1008).
+//   reject-crm-validation decideValidationReview   (the same route, "Reject")
+//                 A validation still waiting on Place checks, sent back with one of the fixed reasons, as his
+//                 press does. First used 24 Dec 2026 for seven of CN-0001's doctors in one hospital, named on
+//                 none of its photos, on the owner's "Send back the 7".
 //   approve-offplan-visit decideUnplannedVisit   (POST /api/phoenix-crm/visits/unplanned, the Team tab's "Approve")
 //                 One off-plan visit approved as the Administrator at the step it waits at, one step per run.
-//                 First used 21 Dec 2026 for Mohamed Hamed Goda's four visits (Anti Infective, 20–21 Dec), whose
-//                 manager step he had approved, on the owner's "approve the 4 Mohamed Hamed visits after it ships".
+//                 First used 21 Dec 2026 for AI-0016's four visits (Anti Infective, 20–21 Dec), whose
+//                 manager step he had approved, on the owner's "approve the 4 [AI-0016] visits after it ships".
 //   approve-crm-building decideSharedPlace   (POST /api/phoenix-crm/validation-reviews/shared-place, "Approve")
 //   crm-building-no-timetable setSharedPlaceNoTimetable   (POST …/shared-place/no-timetable)
 //                 A building approved, and a building declared to have no timetable (a screen marker that
-//                 validates nobody). First used 14 Dec 2026 for Mohamed Salah's مستشفى مكه التخصصي, on the
+//                 validates nobody). First used 14 Dec 2026 for CN-0011's مستشفى مكه التخصصي, on the
 //                 owner's "No-timetable exception" (Phoenix Support PS-1007).
 //   move-crm-place movePlace                         (the place-move screen's "coordinates from a map")
 //                 A customer's one active place moved to a map point, with the reason. First used 17 Dec 2026
-//                 for Ahmed Farag's Dr Ismail El-Wakil: pinned in Basyoun, his clinic is in El-Delgamoun.
+//                 for AI-0020's Dr Ismail El-Galil: pinned in Basyoun, his clinic is in El-Delgamoun.
 //   remove-crm-pharmacy administerCustomerPotential (the potential section's Super Admin "Remove" on a linked
-//                 pharmacy, POST /api/phoenix-crm/list/potential/administer). First used 17 Dec 2026 for Rania Alaa
+//                 pharmacy, POST /api/phoenix-crm/list/potential/administer). First used 17 Dec 2026 for CN-0016
 //                 (CNS Kafr El-Sheikh): five Desouk pharmacies she typed by hand as "direct order" on 16 Dec,
 //                 before the picker offered the Ibn Sina and Pharma Overseas shops. The proof is her own picker.
 //   support-reply replyToSupportTicket   (POST /api/admin/support-bot/reply, the desk's Send)
@@ -153,22 +161,22 @@
 //   crm-same-customer answerLineLookalike   (POST /api/phoenix-crm/validation-reviews/line-lookalikes)
 //                 The "Same customer, other line" card's "Same customer": a waiting row validated from the
 //                 place another line's rep photographed for the same doctor. First used 5 Dec 2026 for three
-//                 of Ibrahim Hawas's Pedia doctors in Port Said - Domiat, on the owner's "Approve the 3".
+//                 of PD-0038's Pedia doctors in Port Said - Domiat, on the owner's "Approve the 3".
 //   approve-crm-full-name decideHeldFullName   (POST /api/phoenix-crm/full-names)
 //                 "Approve" on a held full name: the doctor takes the three names his rep wrote. First used
-//                 8 Dec 2026 for Nada Abdullah's Dr Walid Helmy Abdel Ghaffar in Menoufia 2, on the owner's
+//                 8 Dec 2026 for B-91's Dr Hisham Helmy Abdel Ghaffar in Menoufia 2, on the owner's
 //                 "approve the full name".
 //   crm-photo-watch / crm-photo-apply armAdminPhotoValidation / applyAdminPhotoValidation
 //                 (POST /api/phoenix-crm/list/places/admin-photo) "Validate with my photo" on the rep's own refused photo:
 //                 the watch waits for her live reading, then the apply validates in her name. First used
-//                 12 Dec 2026 for Shahd Mohamed's Dr Al-Sayed Ali Dawaba in Behira 1 (no readable sign).
+//                 12 Dec 2026 for PD-0026's Dr Al-Sayed Ali Sahaba in Behira 1 (no readable sign).
 //   refuse-crm-full-name decideHeldFullName   (the same route)
 //                 "Refuse" on a held full name: the doctor keeps the name he has and the held one is dropped.
 //                 First used 8 Dec 2026 on the owner's "clean the screen, approve what is to be approved,
 //                 reject what is to be rejected", for the held names that were not a doctor's name.
 //   rename-crm-customer editCustomerName   (POST /api/phoenix-crm/customer-name)
 //                 The Super Admin's own name edit on Place checks, with no decision attached. First used
-//                 8 Dec 2026 for two of Mahmoud Abdelreheem's doctors whose names ended in their speciality,
+//                 8 Dec 2026 for two of AI-0005's doctors whose names ended in their speciality,
 //                 on the owner's "remove the speciality word from …".
 //   enter-request-visits previewNamedVisits / enterTickedNamedVisits   (the Dispute Center's "Visits named in
 //                 this request" box; owner, 5 Dec 2026: "find them in their list, add them, count them as
@@ -403,8 +411,8 @@ async function runLinkDoctor(plan: Extract<OwnerOpsPlan, { job: "link-doctor" }>
   console.log(`For: ${onBehalfOf} — ${customers.length} doctor(s): ${doctorNames.join(", ") || "(none named)"}`);
 
   // 🔴 A DOCTOR SHE ALREADY HOLDS IS NAMED, NEVER SAVED AGAIN. Before #784 the save minted a new doctor
-  // row for every entry without existingCustomerId — that is how Dr Othman El Shewehy and his four
-  // pharmacies were saved twice for Sahar ElGallad on 25 Nov 2026 23:12. The app now joins a doctor held
+  // row for every entry without existingCustomerId — that is how Dr Osman El Sherify and his four
+  // pharmacies were saved twice for PD-0028 on 25 Nov 2026 23:12. The app now joins a doctor held
   // under the same CRM customer; a same-name doctor under no or another CRM id is still refused here.
   await refuseDoctorAlreadyHeld(onBehalfOf, customers);
 
@@ -557,6 +565,52 @@ async function runRemoveCustomerPharmacy(plan: Extract<OwnerOpsPlan, { job: "rem
   return { employees: [], focus: {}, proofDone: true };
 }
 
+/** The customer's name, and the contact whose speciality and phone the page's edit writes with it. */
+async function readCustomerDetails(customerId: string) {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const supabase = getSupabaseAdmin();
+  const customer = await supabase.from("marketing_customers").select("display_name, customer_code, owner_hr_id").eq("id", customerId).maybeSingle();
+  if (customer.error) throw customer.error;
+  // The same contact updateMarketingCustomerDetails writes: the first live one.
+  const contacts = await supabase
+    .from("marketing_customer_contacts")
+    .select("specialty, mobile_number")
+    .eq("customer_id", customerId)
+    .neq("active", false)
+    .order("created_at", { ascending: true })
+    .limit(1);
+  if (contacts.error) throw contacts.error;
+  return {
+    customer: customer.data as { customer_code: string; display_name: string; owner_hr_id: string | null } | null,
+    contact: ((contacts.data ?? [])[0] ?? null) as { mobile_number: string | null; specialty: string | null } | null,
+  };
+}
+
+async function runRenameMarketingCustomer(plan: Extract<OwnerOpsPlan, { job: "rename-marketing-customer" }>, owner: AccessContext) {
+  const { updateMarketingCustomerDetails } = await import("@/lib/marketing-requests/customer-edit");
+  const before = await readCustomerDetails(plan.customerId);
+  if (!before.customer) throw new Error(`no marketing customer ${plan.customerId}`);
+  console.log(`${before.customer.customer_code}:  ${before.customer.display_name}  ->  ${plan.name}`);
+  // The edit writes all three fields together, so the two he did not ask about go back as they stand.
+  await updateMarketingCustomerDetails(owner, plan.customerId, {
+    displayName: plan.name,
+    mobileNumber: before.contact?.mobile_number ?? null,
+    speciality: before.contact?.specialty ?? null,
+  });
+
+  // PROOF — read back, not the function's own report; then the owner's request form, below.
+  const after = await readCustomerDetails(plan.customerId);
+  console.log(`\nThe name on file now: ${after.customer?.display_name ?? "not found"}`);
+  const kept = after.contact?.specialty === before.contact?.specialty && after.contact?.mobile_number === before.contact?.mobile_number;
+  if (plan.apply && (after.customer?.display_name !== plan.name || !kept)) {
+    // Exit 3, never a refusal: the write has already happened, and "refused" would read as "nothing changed".
+    console.error("\nPROOF FAILED — the name, speciality or phone on file is not what this run meant to leave.");
+    process.exitCode = 3;
+  }
+  const holder = before.customer.owner_hr_id;
+  return { employees: holder ? [holder] : [], focus: { doctorNames: [plan.name, before.customer.display_name] }, proofDone: !holder };
+}
+
 async function readVenueCodes(pharmacyId: string) {
   const { getSupabaseAdmin } = await import("@/lib/supabase/server");
   const supabase = getSupabaseAdmin();
@@ -672,6 +726,7 @@ async function runPinPharmacy(plan: Extract<OwnerOpsPlan, { job: "pin-pharmacy" 
       captured_latitude: plan.latitude,
       captured_longitude: plan.longitude,
       evidence_status: "pending",
+      location_source: null,
       updated_at: now,
       updated_by_hr_id: actor,
     })
@@ -1083,7 +1138,9 @@ async function runEnterMissedVisits(plan: Extract<OwnerOpsPlan, { job: "enter-mi
   for (const day of days) {
     const form = forms.get(day)!;
     if (form.blockedReason) problems.push(`${day}: ${form.blockedReason}`);
-    if (form.activityIsRepsOwn) console.log(`  ${day}: the rep recorded a day activity himself (${JSON.stringify(form.dayActivity)})`);
+    for (const activity of [form.dayActivity, ...form.dayActivities]) {
+      if (activity && !activity.enteredByAdmin) console.log(`  ${day}: the rep recorded a day activity himself (${JSON.stringify(activity)})`);
+    }
     console.log(`\n${day} — plan ${form.planSent ? "sent" : "NOT sent"} for this day`);
     for (const visit of visits.filter((entry) => entry.date === day)) {
       const customer = form.customers.find((option) => option.customerId === visit.customerId);
@@ -1582,6 +1639,37 @@ ${describeCrmRestore(await crmRestoreRows(plan.reviewId))}`);
   } catch (error) {
     console.error(`
 PROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
+/**
+ * Place checks' "Reject" on a validation still waiting for the Super Admin, through its own decideValidationReview
+ * (the route's gate first). Only a review still waiting: an approval is taken back on its own row, by eye.
+ */
+async function runRejectCrmValidation(plan: Extract<OwnerOpsPlan, { job: "reject-crm-validation" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { decideValidationReview } = await import("@/lib/phoenix-crm/server/validation-reviews");
+  const { parseValidationRefusalReason, VALIDATION_REFUSAL_REASONS, validationRefusalLabel } = await import("@/lib/phoenix-crm/validation-feedback");
+
+  const reason = parseValidationRefusalReason(plan.reason);
+  if (!reason) fail(`--reason ${plan.reason}: choose one of ${VALIDATION_REFUSAL_REASONS.map((known) => known.key).join(", ")}`, 1);
+  const before = await crmRestoreRows(plan.reviewId);
+  if (!before.review || !before.customer) fail(`--review ${plan.reviewId}: no such validation review`, 1);
+  console.log(`Before:\n${describeCrmRestore(before)}\n  reason    ${validationRefusalLabel(reason)}`);
+  if (before.review.status !== "pending") fail(`the review is ${String(before.review.status)}, not waiting — there is nothing to reject`, 1);
+
+  const decided = await decideValidationReview(viewer, { reviewId: plan.reviewId, decision: "reject", refusalReason: reason });
+  console.log(`\nThe app ${plan.apply ? "rejected" : "would reject"} it: ${decided.status}`);
+
+  try {
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:\n${describeCrmRestore(await crmRestoreRows(plan.reviewId))}`);
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
     process.exitCode = 3;
   }
   return { employees: [] as string[], focus: {}, proofDone: true };
@@ -3074,6 +3162,7 @@ async function main() {
     else if (plan.job === "merge-customers") outcome = await runMergeCustomers(plan, owner.access);
     else if (plan.job === "finish-crm-proof") outcome = await runFinishCrmProof(plan);
     else if (plan.job === "remove-customer-pharmacy") outcome = await runRemoveCustomerPharmacy(plan, owner.access);
+    else if (plan.job === "rename-marketing-customer") outcome = await runRenameMarketingCustomer(plan, owner.access);
     else if (plan.job === "load-crm-list") outcome = await runLoadCrmList(plan, owner.access);
     else if (plan.job === "seat-in-building") outcome = await runSeatInBuilding(plan, owner.access);
     else if (plan.job === "add-camera-boards") outcome = await runAddCameraBoards(plan, owner.access);
@@ -3101,6 +3190,7 @@ async function main() {
     else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);
     else if (plan.job === "restore-crm-validation") outcome = await runRestoreCrmValidation(plan, owner.access);
     else if (plan.job === "approve-crm-validation") outcome = await runApproveCrmValidation(plan, owner.access);
+    else if (plan.job === "reject-crm-validation") outcome = await runRejectCrmValidation(plan, owner.access);
     else if (plan.job === "approve-offplan-visit") outcome = await runApproveOffPlanVisit(plan, owner.access);
     else if (plan.job === "approve-crm-building") outcome = await runApproveCrmBuilding(plan, owner.access);
     else if (plan.job === "crm-building-no-timetable") outcome = await runCrmBuildingNoTimetable(plan, owner.access);

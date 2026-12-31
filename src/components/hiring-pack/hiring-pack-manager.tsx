@@ -50,6 +50,7 @@ import { adminPanelClassName } from "@/components/admin/admin-design-tokens";
 import { issuePaperReference } from "@/components/hiring-pack/issue-paper-reference";
 import { PrintOptionsDialog, type PrintAnswer } from "@/components/hiring-pack/print-options-dialog";
 import { HiringPackPaperEditor } from "@/components/hiring-pack/paper-editor";
+import { putHiringPackRecord } from "@/components/hiring-pack/save-employee-facts";
 import { HrFormsControl } from "@/components/hiring-pack/hr-forms-control";
 import { DEFAULT_FORMS_LAYOUT, stepOfDocument, stepsInPackages } from "@/lib/hiring-pack/forms-layout";
 import type { StoredFormsLayout } from "@/lib/hiring-pack/forms-layout-store";
@@ -95,8 +96,8 @@ import {
 } from "@/lib/hiring-pack/letter-options";
 import { documentTakesSigner, type PaperSignerKey } from "@/lib/hiring-pack/paper-signer";
 import {
-  INSURANCE_WAGE_CEILING,
   INSURANCE_WAGE_DIVISOR,
+  insuranceWageCeilingOn,
   insuranceWageFromBase,
 } from "@/lib/hiring-pack/insurance-wage";
 import { todayInCairo } from "@/lib/date-only";
@@ -129,6 +130,7 @@ import type {
 } from "@/lib/hiring-pack/types";
 import { cn } from "@/lib/utils";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 const inputClassName =
   "h-10 border-phx-line bg-white text-sm focus:border-phx-accent-line focus:ring-phx-accent/15";
@@ -1077,7 +1079,12 @@ export function HiringPackManager({
   // What the papers will print as the insurance wage, off the base salary AS TYPED — not off the
   // saved record. Someone correcting a base salary should see the insurance wage move with it
   // before they press Save, because that figure goes on Form 1 and they cannot edit it directly.
-  const typedInsuranceWage = insuranceWageFromBase(Number.parseFloat(factsForm.baseSalary ?? ""));
+  // The legal ceiling is the one in force when the contract starts, as on the papers.
+  const insuranceWageDate = form.contractStartDate?.trim() || factsForm.hireDate?.trim() || null;
+  const typedInsuranceWage = insuranceWageFromBase(
+    Number.parseFloat(factsForm.baseSalary ?? ""),
+    insuranceWageDate,
+  );
   // KEYED BY STRING, SEEDED EXHAUSTIVELY. The seed is still the explicit ten-key literal, so the
   // compiler still refuses a built-in document with no starting value — that check is the whole
   // reason `signDatesShape` is written as a literal. What the wider key type buys is a company
@@ -1241,7 +1248,7 @@ export function HiringPackManager({
         return true;
       } catch (cause) {
         setPack(null);
-        setError(cause instanceof Error ? cause.message : "Could not load this employee.");
+        setError(readFailureMessage(cause, "Could not load this employee."));
         return false;
       } finally {
         setBusy("");
@@ -1269,7 +1276,7 @@ export function HiringPackManager({
       setNotice("Saved. The documents will print with these values.");
       setPaperRedraw((value) => value + 1);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save.");
+      setError(saveFailureMessage(cause, "Could not save."));
     } finally {
       setBusy("");
     }
@@ -1304,7 +1311,7 @@ export function HiringPackManager({
       setNotice("Saved. The exit documents will print with these values.");
       setPaperRedraw((value) => value + 1);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save.");
+      setError(saveFailureMessage(cause, "Could not save."));
     } finally {
       setBusy("");
     }
@@ -1322,11 +1329,16 @@ export function HiringPackManager({
     setError(null);
     setNotice(null);
     try {
-      const response = await fetch(`/api/hiring-pack/${encodeURIComponent(pack.employee.hrId)}/facts`, {
-        body: JSON.stringify(factsPayloadFromForm(factsForm)),
-        headers: { "Content-Type": "application/json" },
-        method: "PUT",
-      });
+      const response = await putHiringPackRecord(
+        `/api/hiring-pack/${encodeURIComponent(pack.employee.hrId)}/facts`,
+        factsPayloadFromForm(factsForm),
+      );
+      if (!response) {
+        const onRecord = factsFormFromPack(pack).baseSalary ?? "";
+        setFactsForm((current) => ({ ...current, baseSalary: onRecord }));
+        setNotice("Nothing was saved. The salary stays as it was.");
+        return;
+      }
       if (!response.ok) {
         setError(await readError(response));
         return;
@@ -1335,7 +1347,7 @@ export function HiringPackManager({
       setNotice("Saved to the employee record.");
       setPaperRedraw((value) => value + 1);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save.");
+      setError(saveFailureMessage(cause, "Could not save."));
     } finally {
       setBusy("");
     }
@@ -1529,7 +1541,7 @@ export function HiringPackManager({
           setNotice(`${signedLine} ${result.filing.why} ${printLine}`);
         }
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "Could not record the signature.");
+        setError(saveFailureMessage(cause, "Could not record the signature."));
       } finally {
         setBusy("");
       }
@@ -2076,8 +2088,8 @@ export function HiringPackManager({
                       />
                       <p className="mt-1 text-phx-xs font-semibold text-phx-ink-faint">
                         Base ÷ {INSURANCE_WAGE_DIVISOR}, up to the{" "}
-                        {INSURANCE_WAGE_CEILING.toLocaleString("en-US")} ceiling. Change the base
-                        salary and this follows.
+                        {insuranceWageCeilingOn(insuranceWageDate).toLocaleString("en-US")} ceiling of the
+                        contract&apos;s first day. Change the base salary and this follows.
                       </p>
                     </div>
                     <div>
@@ -2403,7 +2415,7 @@ export function HiringPackManager({
         {canEditAnyForm && screenTab === "control" ? (
           <section className={cn(adminPanelClassName, "flex flex-col gap-4 p-4 sm:p-6")}>
             <div className="flex flex-col gap-1">
-              <p className="text-phx-xs font-black uppercase tracking-wide text-phx-accent">Employee documents</p>
+              <p className="text-phx-xs font-black uppercase tracking-wide text-phx-accent-press">Employee documents</p>
               <h2 className="text-lg font-black text-phx-ink">Arrange HR Forms</h2>
             </div>
             <HrFormsControl
@@ -2518,7 +2530,7 @@ export function HiringPackManager({
                   disabled={busy === "load"}
                   id="hiring-pack-employee"
                   onValueChange={chooseEmployee}
-                  placeholder="Search by HR ID, name, job title or the date they left"
+                  placeholder="HR ID, name or leaving date"
                   value={selectedHrId}
                 >
                   <option value="">Select an employee</option>
@@ -2939,7 +2951,7 @@ function FieldGroup({
               )}
               {showSuggestion ? (
                 <button
-                  className="mt-1 text-phx-xs font-semibold text-phx-accent underline decoration-dotted underline-offset-2 hover:text-phx-accent-press"
+                  className="mt-1 text-phx-xs font-semibold text-phx-accent-press underline decoration-dotted underline-offset-2 hover:text-phx-accent-press"
                   onClick={() =>
                     onChange((current) => ({ ...current, [field.key]: suggestion ?? "" }))
                   }

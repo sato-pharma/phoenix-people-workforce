@@ -11,6 +11,7 @@ import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { NO_PHOENIX_CRM_ENTRIES, phoenixCrmSidebarEntries } from "@/lib/phoenix-crm/server/sidebar-entries";
 import { hasInterviewCalendarAccess } from "@/lib/recruitment/interview-calendar";
+import { isNamedForCourse, showsMyTraining } from "@/lib/training-courses/named";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,6 +34,7 @@ export async function GET(request: Request) {
     await assertPermission(access, "employee_profile", "read");
 
     const locksPromise = resolveModuleLocksForAccess(access).catch(() => []);
+    const namedForTraining = isNamedForCourse(access.hrId);
 
     const [data, hasDeviceMapping, sharedInterviewCalendar, phoenixCrm] = await Promise.all([
       getEmployeePortalShellData(access),
@@ -64,6 +66,10 @@ export async function GET(request: Request) {
       phoenixCrm.farVisitWeek,
       phoenixCrm.customerPotential,
       phoenixCrm.potentialSales,
+      phoenixCrm.suspicious,
+      phoenixCrm.prospection,
+      phoenixCrm.potentialSummary,
+      showsMyTraining(data.hrContract.hireDate, await namedForTraining),
     );
 
     const activeLocks = await locksPromise;

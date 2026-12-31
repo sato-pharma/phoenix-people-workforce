@@ -113,6 +113,23 @@ export function resolveDoubleVisitDays(input: {
   return { ok: true, days: [...seen].sort() };
 }
 
+/**
+ * The days a visit's last question named, less any that passed while the visit was on its way to the server.
+ *
+ * The visit day runs to 02:00 and a held visit is sent later, so a day the form offered (from the day the form
+ * was opened on) can be yesterday on the calendar by the time the save arrives. Such a day can no longer be
+ * asked for, and it is dropped rather than refused: the question is optional, and it never costs the rep his
+ * visit. Only a day from the visit day up to yesterday is dropped; anything else is left for
+ * `resolveDoubleVisitDays` to judge as before.
+ */
+export function withoutDoubleVisitDaysPassedSince(days: unknown, visitDay: string, cairoToday: string): unknown {
+  if (!Array.isArray(days)) return days;
+  return days.filter((entry) => {
+    const day = typeof entry === "string" ? entry.trim() : "";
+    return !(isIsoDay(day) && day >= visitDay && day < cairoToday);
+  });
+}
+
 /** The days after one is ticked or un-ticked: at most three, in the order picked; a fourth changes nothing. */
 export function toggleDoubleVisitDay(picked: ReadonlyArray<string>, day: string): string[] {
   if (picked.includes(day)) return picked.filter((entry) => entry !== day);
@@ -153,6 +170,15 @@ export function resolveDoubleVisitPeople(input: {
   return { ok: true, people };
 }
 
+/** The picks, less anyone no longer offered (moved off the line since the form opened). A pick that names nobody is left to be refused. */
+export function withoutDoubleVisitPeopleNotOffered(picked: unknown, offers: ReadonlyArray<CompanyOffer>): unknown {
+  if (!Array.isArray(picked)) return picked;
+  return picked.filter((entry) => {
+    const key = personKey(typeof entry === "string" ? entry : null);
+    return !key || offers.some((offer) => personKey(offer.hrId) === key);
+  });
+}
+
 /** The picks after one person is ticked or un-ticked — any number, in the order picked. */
 export function toggleDoubleVisitPerson(picked: ReadonlyArray<string>, hrId: string): string[] {
   const key = personKey(hrId);
@@ -176,7 +202,7 @@ export function parseDoubleVisitAnswer(value: unknown): DoubleVisitAnswer {
 // ── How it reads ────────────────────────────────────────────────────────────────────────────────
 
 /**
- * How the rep reads one person's answer — the owner's words: "Waiting for Dina Hamdy", "Accepted, Tue 6
+ * How the rep reads one person's answer — the owner's words: "Waiting for B-12", "Accepted, Tue 6
  * Oct", "Declined". `visitOnText` is the screen's own day label for the day picked.
  */
 export function doubleVisitPersonStatusText(input: {
@@ -206,11 +232,23 @@ export function doubleVisitTally(people: ReadonlyArray<{ status: DoubleVisitPers
   return { waiting, accepted, declined };
 }
 
-/** The saved visit's banner about the request it raised: who is asked, or that it was already asked. */
-export function doubleVisitSavedNote(input: { created: boolean; names: ReadonlyArray<string> } | null): string | null {
+/** What was left out of a request while the visit was on its way: days that passed, people no longer offered. */
+export type DoubleVisitDropped = { allDays: boolean; someDays: boolean; allPeople: boolean; somePeople: boolean };
+
+/** The saved visit's banner about the request it raised: who is asked, that it was already asked, or what was left out. */
+export function doubleVisitSavedNote(
+  input: { created: boolean; names: ReadonlyArray<string> } | null,
+  dropped: DoubleVisitDropped | null = null,
+): string | null {
+  if (dropped?.allDays) return "Your double visit request was not sent: every day you chose had passed. Ask again from the customer's page.";
+  if (dropped?.allPeople) return "Your double visit request was not sent: nobody you chose can be asked any more. Ask again from the customer's page.";
   if (!input || input.names.length === 0) return null;
+  const leftOut = [
+    dropped?.someDays ? " A day that had passed was left out." : "",
+    dropped?.somePeople ? " Someone you chose can no longer be asked and was left out." : "",
+  ].join("");
   const who = input.names.length === 1 ? input.names[0] : `${input.names.slice(0, -1).join(", ")} and ${input.names[input.names.length - 1]}`;
   return input.created
-    ? `${who} ${input.names.length === 1 ? "is" : "are"} asked for a double visit with you. The answers show on the customer's page.`
+    ? `${who} ${input.names.length === 1 ? "is" : "are"} asked for a double visit with you. The answers show on the customer's page.${leftOut}`
     : `A double visit to this customer is already asked of ${who}. The answers show on the customer's page.`;
 }

@@ -12,18 +12,23 @@ import {
   RefreshCcw,
   TriangleAlert,
   UserRound,
+  Workflow,
 } from "lucide-react";
 
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
 import { Conversation } from "@/components/market-awareness/market-awareness-conversation";
 import {
   MarketAwarenessDecisionControls,
   postMarketAwarenessDecision,
   type MarketAwarenessDecisionAction as DecisionAction,
 } from "@/components/market-awareness/market-awareness-decision";
+import { APPROVAL_CHART_TAB } from "@/lib/approval-charts/tabs";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 // Pure, and client-safe: workflow.ts imports permissions only as a TYPE, so nothing server-side
 // follows it into this bundle.
 import { describeInboxStep, describeInboxWait } from "@/lib/market-awareness/workflow";
+import { humanizeCode } from "@/lib/format/code-label";
 
 /**
  * Market Awareness — the approvals inbox.
@@ -153,9 +158,10 @@ type InboxScope = "open" | "history";
 
 type InboxRow = { activity: Activity; canDecide: boolean; canRelease: boolean };
 
-const INBOX_TABS: ReadonlyArray<{ description: string; icon: typeof Inbox; key: InboxScope; label: string }> = [
+const INBOX_TABS: ReadonlyArray<{ description: string; icon: typeof Inbox; key: InboxScope | "chart"; label: string }> = [
   { description: "Still moving through the chain", icon: Inbox, key: "open", label: "In approval" },
   { description: "Every answered activity you can see", icon: History, key: "history", label: "History" },
+  { description: "Who approves, in order", icon: Workflow, key: "chart", label: APPROVAL_CHART_TAB.market_awareness },
 ];
 
 /**
@@ -175,6 +181,7 @@ const INBOX_TABS: ReadonlyArray<{ description: string; icon: typeof Inbox; key: 
  */
 export function MarketAwarenessInbox({ isCeoStepHolder }: { isCeoStepHolder: boolean }) {
   const [scope, setScope] = useState<InboxScope>("open");
+  const [chartOpen, setChartOpen] = useState(false);
   const [rowsByScope, setRowsByScope] = useState<Partial<Record<InboxScope, InboxRow[]>>>({});
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -200,7 +207,7 @@ export function MarketAwarenessInbox({ isCeoStepHolder }: { isCeoStepHolder: boo
       setRowsByScope((previous) => ({ ...previous, [which]: payload.rows ?? [] }));
       setError(null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not load the approvals inbox.");
+      setError(readFailureMessage(caught, "Could not load the approvals inbox."));
       setRowsByScope((previous) => ({ ...previous, [which]: [] }));
     }
   }, []);
@@ -226,7 +233,7 @@ export function MarketAwarenessInbox({ isCeoStepHolder }: { isCeoStepHolder: boo
       const loaded = Object.keys(rowsByScope) as InboxScope[];
       await Promise.all(loaded.map((which) => load(which)));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not record that decision.");
+      setError(saveFailureMessage(caught, "Could not record that decision."));
     } finally {
       setBusyId(null);
     }
@@ -253,10 +260,10 @@ export function MarketAwarenessInbox({ isCeoStepHolder }: { isCeoStepHolder: boo
         </div>
       ) : null}
 
-      <div className="flex w-full min-w-0 border border-phx-line bg-phx-paper p-1" role="tablist">
+      <div className="flex w-full min-w-0 flex-wrap border border-phx-line bg-phx-paper p-1" role="tablist">
         {INBOX_TABS.map((definition) => {
           const Icon = definition.icon;
-          const isActive = definition.key === scope;
+          const isActive = chartOpen ? definition.key === "chart" : definition.key === scope;
           return (
             <button
               aria-selected={isActive}
@@ -266,7 +273,10 @@ export function MarketAwarenessInbox({ isCeoStepHolder }: { isCeoStepHolder: boo
                   : "text-phx-ink-soft hover:bg-phx-paper-2 hover:text-phx-ink"
               }`}
               key={definition.key}
-              onClick={() => setScope(definition.key)}
+              onClick={() => {
+                setChartOpen(definition.key === "chart");
+                if (definition.key !== "chart") setScope(definition.key);
+              }}
               role="tab"
               type="button"
             >
@@ -284,6 +294,9 @@ export function MarketAwarenessInbox({ isCeoStepHolder }: { isCeoStepHolder: boo
         })}
       </div>
 
+      {chartOpen ? <ApprovalRoutes chart="market_awareness" /> : null}
+
+      <div className={chartOpen ? "hidden" : "flex w-full min-w-0 flex-col gap-5"}>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-phx-line pb-3">
         <p className="min-w-0 break-words text-phx-sm font-black uppercase tracking-[0.08em] text-phx-ink">
           {headline}
@@ -330,6 +343,7 @@ export function MarketAwarenessInbox({ isCeoStepHolder }: { isCeoStepHolder: boo
           ))}
         </ul>
       )}
+      </div>
     </div>
   );
 }
@@ -540,7 +554,7 @@ function InboxCard({
                     {decision.actorName ?? "Unknown"}
                   </span>
                   <span className="text-phx-3xs font-bold uppercase tracking-[0.08em] text-phx-ink-soft">
-                    {decision.action}
+                    {humanizeCode(decision.action)}
                   </span>
                   <span className="text-phx-3xs font-medium text-phx-ink-faint">
                     {cairoDate(decision.createdAt)}

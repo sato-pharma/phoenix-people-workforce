@@ -66,7 +66,7 @@ export function runHiringDocumentReaderTests() {
   );
   assert.deepEqual(normalizeDocumentRead("birth_certificate", { birth_date: "1999-02-30", is_expected_document: true }, NOW), { status: "unreadable" });
   // 4b. An ID no Egyptian could carry is a misread, dropped — never a disagreement to flag. Two digits swapped turned
-  // governorate "16" into "61" on a real criminal record (Hassan Mohamed, 10 Dec 2026).
+  // governorate "16" into "61" on a real criminal record (B-158, 10 Dec 2026).
   assert.equal(cleanNationalId("29901016134567"), "", "governorate 61 does not exist");
   assert.equal(cleanNationalId("29913011234567"), "", "month 13 is not a birth date");
   assert.equal(cleanNationalId("29901011234567"), "29901011234567");

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { MarketingRequestDecisionConfirmation } from "@/components/employee-portal/marketing-request-decision-confirmation";
 import { writeAuditLog } from "@/lib/admin/audit";
+import { isOnHoldError } from "@/lib/approvals/fake-location-holds";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import {
   getMarketingRequestDecisionSummary,
@@ -126,7 +127,9 @@ export default async function MarketingRequestDecisionPage({
       requestId,
       summary: "Marketing request decision confirmation page opened.",
     });
-  } catch {
+  } catch (error) {
+    // On hold with the administrator: the request's own page says so, and this one has nothing to ask him.
+    if (isOnHoldError(error)) redirect(`/marketing-requests/${encodeURIComponent(requestId)}`);
     await auditDecisionPage({
       access,
       decision,

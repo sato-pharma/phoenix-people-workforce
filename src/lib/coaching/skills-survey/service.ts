@@ -2,7 +2,7 @@
 // tables of migration 20261031210456 through the service role, after the caller's route or page has
 // passed `assertPermission(access, "coaching_skills_survey", …)`; every read and write below is then
 // narrowed again by ./access.ts. Nothing here sends an email, a bell or a Telegram message — the
-// person rated is never told (Salma Labib, Training Manager).
+// person rated is never told (OF-0006, Training Manager).
 
 import { normalizeHrId, type AccessContext } from "@/lib/auth/permissions";
 import { assertTestAccountWriteIsDryRun } from "@/lib/auth/test-dry-run";

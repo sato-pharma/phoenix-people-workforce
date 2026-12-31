@@ -342,10 +342,15 @@ class HeroReader {
     const name = tag.tagName.getText();
 
     // Our own component is read with what it was handed, so a tone it was not given is never judged.
-    // One that asks `useDarkSurface()` picks its own colours for the ground it is on.
+    // One that asks `useDarkSurface()` picks its own colours for the ground it is on, unless it is told
+    // the ground is dark: the ROI Dashboard's three chips were, and stayed white on white until 23 Dec 2026.
     const component = /^[A-Z]\w*$/.test(name) && name !== "Button" ? this.component(name, tag, place) : null;
     if (component) {
-      if (/\buseDarkSurface\(/.test(component.node.getText())) return;
+      if (/\buseDarkSurface\(/.test(component.node.getText())) {
+        const told = [...attributes].find(([key, value]) => key !== "children" && /^\{?["']dark["']\}?$/.test(value.getText()));
+        if (told) this.report(tag, place, `${told[0]}="dark"`);
+        return;
+      }
       const handed = new Map([...attributes].map(([key, node]) => [key, [{ node, place }]]));
       if (children.length > 0) handed.set("children", children.map((node) => ({ node, place })));
       const inside: Place = { file: component.file, owner: component.node, handed };
@@ -376,9 +381,7 @@ class HeroReader {
               !list.some((other) => other.variant === one.variant && isDarkGround(other.utility)),
           );
       if (wrong.length > 0) {
-        const line = tag.getSourceFile().getLineAndCharacterOfPosition(tag.getStart()).line + 1;
-        const classes = wrong.map((one) => one.variant + one.utility).join(" ");
-        this.findings.set(`${place.file}:${line}:${classes}`, { file: place.file, line, slot: this.slot, classes });
+        this.report(tag, place, wrong.map((one) => one.variant + one.utility).join(" "));
       }
       paints ||= dark;
     }
@@ -387,6 +390,11 @@ class HeroReader {
       if (!/^(?:className|style|on[A-Z]\w*)$/.test(attribute)) this.walk(value, place, depth);
     }
     for (const child of children) this.walk(child, place, depth);
+  }
+
+  private report(tag: ts.Node, place: Place, classes: string): void {
+    const line = tag.getSourceFile().getLineAndCharacterOfPosition(tag.getStart()).line + 1;
+    this.findings.set(`${place.file}:${line}:${classes}`, { file: place.file, line, slot: this.slot, classes });
   }
 
   private component(name: string, at: ts.Node, place: Place): { node: ts.Node; file: string } | null {
@@ -571,6 +579,10 @@ const hero = (slot: string, before = "") => `${before}\nexport default function 
 const ownHeader = (inside: string, below = "") =>
   `export default function Page() { return <div><div><h1 className={cn(pageHeaderTitleClassName, "mt-1")}>T</h1>${inside}<i className={pageHeaderRuleClassName} /></div>${below}</div>; }`;
 
+/** A chip like `AdminInsightChip`: it asks what ground it is on, and can be told. */
+const CHIP =
+  'function Chip({ children, surface }) { const dark = surface ? surface === "dark" : useDarkSurface(); return <i className={dark ? "text-slate-200" : "text-slate-600"}>{children}</i>; }';
+
 /** The reader itself, on shapes the pages really use. A reader that finds nothing would pass below. */
 function readerTests() {
   const invisible: [string, string, Record<string, string>?][] = [
@@ -589,6 +601,7 @@ function readerTests() {
       hero("actions={<Export />}", 'import { Export } from "@/components/export";'),
       { "src/components/export.tsx": 'export function Export() { return <a className="text-white/30">Export</a>; }' },
     ],
+    ["a chip that reads its ground, told it is dark", hero('badges={<Chip surface="dark">All</Chip>}', CHIP)],
     ["in a header the page draws for itself", ownHeader('<a className="text-slate-100">Export</a>')],
     [
       "handed to a page's own header",
@@ -620,6 +633,7 @@ function readerTests() {
       "a component's other tone",
       hero('actions={<Chip tone="ink" />}', 'const tones = { ink: "text-slate-700", pale: "text-slate-100" }; function Chip({ tone }) { return <i className={tones[tone]} />; }'),
     ],
+    ["a chip that reads its ground for itself", hero("badges={<Chip>All</Chip>}", CHIP)],
     ["a page's own header in ink", ownHeader('<a className="bg-white text-slate-700">Export</a>')],
     ["white on the house orange gradient", ownHeader('<a className="bg-[linear-gradient(180deg,#FB923C_0%,#EA580C_100%)] text-white">New chat</a>')],
     ["a dark panel under a page's own header", ownHeader("", '<div className="text-white" />')],

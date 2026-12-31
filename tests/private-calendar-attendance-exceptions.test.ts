@@ -28,9 +28,9 @@ import {
 
 const read = (relative: string) => readFileSync(new URL(`../${relative}`, import.meta.url), "utf8");
 
-const nourhan: PrivateCalendarEmployeeOption = {
+const naguib: PrivateCalendarEmployeeOption = {
   departmentName: "Marketing",
-  fullName: "Nourhan Abdelmoniem",
+  fullName: "Naguib Amr",
   hrId: "AI-0037",
   jobTitle: "Senior Product Manager",
   lineName: "Anti Infective",
@@ -46,7 +46,7 @@ function exception(date: string, overrides: Partial<PrivateCalendarAttendanceExc
 
 function noActivityDays(items: PrivateCalendarItem[]) {
   return derivePrivateCalendarExceptions({
-    employees: [nourhan],
+    employees: [naguib],
     end: "2026-12-08",
     isExpectedWorkday: () => true,
     items,

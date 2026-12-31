@@ -6,7 +6,7 @@ import { pickPortalClosingLine } from "../src/lib/sales/monthly-closing-portal.t
 //
 // Almost every sales manager holds exactly one line, and for them this is a formality. It stops
 // being one for a manager who legitimately covers two — a Product Manager carrying a
-// `line_scope_override` of Pedia + Anti Infective (Ahmed Sharaf, B-155, who the publish notification
+// `line_scope_override` of Pedia + Anti Infective (B-155, who the publish notification
 // already Cc's on EVERY line). Before this existed, the export resolved its Closing Matrix skeleton
 // from `loadPortalMonthlyClosing({ access, period })`, which took no line at all and always answered
 // with the viewer's OWN employee-record line.

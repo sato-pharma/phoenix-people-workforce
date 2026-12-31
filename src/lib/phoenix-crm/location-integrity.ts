@@ -8,6 +8,9 @@
  * faked PLACE becomes the reference point every later visit is measured against, so one spoof makes
  * a year of visits read "ok".
  *
+ * 🔴 SINCE 25 DEC 2026 A POSITION NO PHONE CAN MEASURE IS REFUSED BEFORE IT IS SAVED (owner; fake-location-rules.ts).
+ * That is a separate, shorter list of signs, each proven on production first. This file is everything else: evidence.
+ *
  * THE REP IS NEVER TOLD (owner, 2026-09-25). Nothing here refuses a save, changes a message, or adds
  * a field to any screen a rep can open. A spoofed visit saves exactly like an honest one, at the same
  * speed, with the same words — and the evidence goes to a table his app never reads. That is
@@ -365,7 +368,7 @@ const TYPED_COORDINATE_DECIMALS = 4;
  * position, and with it off the OS stops giving the app a receiver reading: it hands back a
  * grid-snapped coordinate for a ~1–2 km tile with a FIXED accuracy. That is not a degraded GPS fix,
  * it is a different kind of number — and every detector above read it as a preset. One rep,
- * Yasmeen Samy, had her phone that way for one morning on 3 October and the board accused her
+ * B-130, had her phone that way for one morning on 3 October and the board accused her
  * three times over with `coordinate_replay` (a STRONG flag) and `constant_accuracy`: 11 fixes,
  * 4 customers, `spreadMeters: 0`, every reading exactly 2000 m, and `deviceMocked: null` — the
  * phone never confessed anything, because there was nothing to confess. She was working.
@@ -837,6 +840,7 @@ const LATER_READING_TEXT: Record<string, string> = {
 
 const LATER_READING_UNJUDGED_TEXT: Record<string, string> = {
   name_unusable: "there is nothing on a sign to compare",
+  sign_handwritten: "the name is only on a note written by hand",
   unconfirmed: "two readings of the sign disagreed with each other",
   unreadable: "the sign could not be read, and it is still being retried",
   unreadable_final: "the sign could not be read, and it has had every attempt it gets",
@@ -888,7 +892,16 @@ export function readStoredSignboardVerdict(value: unknown): StoredSignboardVerdi
  * whatever had been written into it the day it was filed.
  */
 export type IntegrityLaterReading = {
-  /** When the sign was last read, as an ISO instant. Always later than the flag's own filing. */
+  /**
+   * Why the case needs nobody any more although nothing read its sign again (`judgeSignboardCase`).
+   * Absent on every ordinary later reading.
+   */
+  finished?: SignboardCaseFinish;
+  /**
+   * When the sign was last read, as an ISO instant, later than the flag's own filing. On a `finished`
+   * case it is when that happened: the reading judged again, the photo taken out of use, the customer
+   * leaving the list.
+   */
   checkedAt: string;
   /** Does the later reading still reach a verdict that would put a name on the board? */
   supportsFlag: boolean;
@@ -934,8 +947,8 @@ export function judgeLaterSignboardReading(input: {
   filedAt: string | null;
   stored: StoredSignboardVerdict | null;
 }): IntegrityLaterReading | null {
-  // Only the signboard pass keeps a re-readable verdict somewhere else. Every other detector's
-  // evidence is the capture itself, which cannot change its mind.
+  // Only the signboard pass keeps a re-readable verdict somewhere else. A capture's own evidence
+  // cannot change its mind; what a nightly pass finds on a second look is `judgeLaterSweepReading`.
   if (input.source !== "signboard") return null;
   if (!input.stored || !input.stored.checkedAt || !input.filedAt) return null;
   const readAt = Date.parse(input.stored.checkedAt);
@@ -950,6 +963,133 @@ export function judgeLaterSignboardReading(input: {
     words: laterReadingWords(input.stored.verdict, input.stored.reason),
     signText: input.stored.signText,
   };
+}
+
+/**
+ * The key a nightly pass writes into a case's own `signals` when it judged the same subject AGAIN, reached a
+ * verdict, and no longer finds what it filed. Written by `noteCleanRechecks` (server/location-integrity.ts).
+ */
+export const SWEEP_RECHECK_SIGNAL = "recheckedCleanAt";
+
+/** What the board prints after "Checked again on <date> and". */
+const SWEEP_RECHECK_WORDS = "the same nightly check no longer finds it";
+
+/**
+ * Has the nightly pass that filed this case looked at the same subject again and found nothing?
+ *
+ * 🔴 THE NIGHTLY PASSES ONLY EVER FILED (review, 23 Dec 2026). The roster, the cadence, the coverage, the
+ * visit-against-photograph and the shared-venue passes upsert a case when they find one, and a later night that
+ * found nothing left the old row standing: a visit filed on a leave HR then cancelled, a place filed outside a
+ * brick it was then re-filed into. On production 196 of the 249 coverage cases sat on places the same pass now
+ * judges correctly filed. So the pass notes its second look ON THE CASE, and the case gives way exactly as a
+ * signboard case does — its own section, no settle button, out of the counters and the weekly scan.
+ *
+ * 🔴 NOTHING IS DELETED AND NOTHING IS SETTLED. The flags and the measurements the case was filed on stay as
+ * they are; the note is one more key beside them. A night that finds it AGAIN re-files the case, and every
+ * filer replaces `signals` whole, so the note goes by itself and the case stands again.
+ *
+ * 🔴 ONLY A VERDICT WRITES THE NOTE, the signboard rule again: a subject the pass could not measure tonight
+ * (no brick distance, no photograph in reach, a read that stopped at its ceiling) answers nothing and leaves
+ * the case standing. An unparseable note reads as no note.
+ */
+export function judgeLaterSweepReading(signals: unknown): IntegrityLaterReading | null {
+  if (!signals || typeof signals !== "object" || Array.isArray(signals)) return null;
+  const at = (signals as Record<string, unknown>)[SWEEP_RECHECK_SIGNAL];
+  if (typeof at !== "string" || !Number.isFinite(Date.parse(at))) return null;
+  return { checkedAt: at, supportsFlag: false, withdrawsFlag: true, sameFinding: false, words: SWEEP_RECHECK_WORDS, signText: null };
+}
+
+// ── A finished signboard case (owner, 25 Dec 2026) — pure, and the whole rule ────────────────────
+
+/** Why a signboard case is finished although nobody read its sign again. */
+export type SignboardCaseFinish = "judged_again" | "photo_replaced" | "customer_left";
+
+/** What the database says now about the photograph a case was filed on (`loadSignboardCaseFacts`). */
+export type SignboardCaseFacts = {
+  stored: StoredSignboardVerdict | null;
+  /** `phoenix_crm_places.status`: `active` is the photo in use, `retired` one that is not. */
+  placeStatus: string | null;
+  retiredAt: string | null;
+  /** The photo is out of use AND the customer has another one in use. */
+  replaced: boolean;
+  /** `phoenix_crm_customers.status`: `active`, `pending`, `dropped` or `outside`. */
+  customerStatus: string | null;
+  customerStatusAt: string | null;
+};
+
+/** The two statuses of a customer who is on nobody's list. `pending` is still a rep's to validate. */
+const OFF_THE_LIST = new Set(["dropped", "outside"]);
+
+/**
+ * How long after a reading its own case is filed. Measured on production, 25 Dec 2026: 169 of 169 cases whose
+ * stored reading is the one that filed them were filed within 10 seconds of it.
+ */
+const FILED_BY_THIS_READING_MS = 10 * 60_000;
+
+const FINISH_WORDS: Record<SignboardCaseFinish, string> = {
+  judged_again: "The same reading was judged again, and the sign names this customer",
+  photo_replaced: "This photo is no longer in use, and the customer has another one in its place",
+  customer_left: "This customer is no longer on the list",
+};
+
+const instantOf = (value: string | null): number | null => {
+  const parsed = value === null ? Number.NaN : Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+/**
+ * Does a signboard case still need anybody? The one question the board, Phoenix Ranks and the weekly scan ask.
+ *
+ * Owner, 25 Dec 2026: "Build it", for a case that leaves his board by itself once the sign matches, the photo
+ * is replaced or the customer is dropped. That morning 107 of the 113 open sign cases were already finished,
+ * and he had closed them by hand. It replaces the ruling of 18 Oct 2026 that such a case was his to close.
+ *
+ *  · A LATER READING that answers the flag still does, exactly as before (`judgeLaterSignboardReading`).
+ *  · JUDGED AGAIN: a naming rule was corrected and the reading that filed the case now matches. It keeps its
+ *    old `checkedAt`, because no photo was read (`signboardRejudge`), so the rule above can never see it.
+ *    🔴 Only the reading that FILED the case counts: a match stored long before the filing was overturned by
+ *    whatever filed it, and leaves the case standing.
+ *  · PHOTO REPLACED: 🔴 out of use is not enough. A rejected photo with nothing in its place is a customer
+ *    still waiting for one, and his case stands until the new photo is in.
+ *  · CUSTOMER LEFT: dropped, or outside every list. A customer brought back brings the case back.
+ *
+ * 🔴 NOTHING IS WRITTEN AND NOTHING IS SETTLED. It is read fresh each time, so a case returns by itself when
+ * the fact behind it changes. 🔴 AND A CASE HE SETTLED IS NEVER MOVED BY ONE OF THESE THREE: his decision and
+ * his reason stay in "Settled", where he put them.
+ *
+ * Every unknown leaves the case standing: no facts, a date that does not parse, a status nobody could read.
+ */
+export function judgeSignboardCase(input: {
+  source: string;
+  flags: string[];
+  filedAt: string | null;
+  /** Whether the Super Admin has settled it, and that settlement still describes the row. */
+  settled: boolean;
+  facts: SignboardCaseFacts | null;
+}): IntegrityLaterReading | null {
+  const facts = input.facts;
+  const later = judgeLaterSignboardReading({
+    source: input.source,
+    flags: input.flags,
+    filedAt: input.filedAt,
+    stored: facts?.stored ?? null,
+  });
+  if (later?.withdrawsFlag || input.source !== "signboard" || input.settled || !facts) return later;
+
+  const finishedBy = (finished: SignboardCaseFinish, at: string | null): IntegrityLaterReading | null =>
+    at === null || instantOf(at) === null
+      ? null
+      : { finished, checkedAt: at, supportsFlag: false, withdrawsFlag: true, sameFinding: false, words: FINISH_WORDS[finished], signText: facts.stored?.signText ?? null };
+
+  const readAt = instantOf(facts.stored?.checkedAt ?? null);
+  const filedAt = instantOf(input.filedAt);
+  const filedByThisReading = readAt !== null && filedAt !== null && readAt <= filedAt && filedAt - readAt <= FILED_BY_THIS_READING_MS;
+  if (filedByThisReading && WITHDRAWING_SIGNBOARD_VERDICTS.has(facts.stored?.verdict ?? "")) {
+    return finishedBy("judged_again", facts.stored?.checkedAt ?? null) ?? later;
+  }
+  if (facts.placeStatus === "retired" && facts.replaced) return finishedBy("photo_replaced", facts.retiredAt) ?? later;
+  if (OFF_THE_LIST.has(facts.customerStatus ?? "")) return finishedBy("customer_left", facts.customerStatusAt) ?? later;
+  return later;
 }
 
 // ── The three silent detectors (2026-10-12) — pure, and each the whole rule ─────────────────────
@@ -1087,7 +1227,7 @@ export type VisitPhotographInput = {
  *
  * 🔴 AN ACCURACY CIRCLE THAT REACHES THE DOOR IS NOT A FINDING, AND THAT GUARD IS THE WHOLE
  * DIFFERENCE BETWEEN 48 AND 46. Measured on production 13 Oct 2026, the 48 visits past the 300 m
- * line include two of Yasmeen Samy's from 3 October, each reported accurate to 2,000 m — a phone
+ * line include two of B-130's from 3 October, each reported accurate to 2,000 m — a phone
  * with precise location switched off, which is the one explanation on this board that is not a
  * judgement call (§8). A fix whose own margin covers the distance has not measured anything, so it
  * accuses nobody: both are dropped here rather than filed and settled later. The photograph's own

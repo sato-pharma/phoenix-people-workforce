@@ -101,8 +101,8 @@ export function pickHeadOfficeAudience(
 
 /**
  * Who is told about a new joiner (owner, 18 Nov 2026, his example: a Cairo Pedia rep is hired → his
- * DM, SFE, Training Manager, HR, Finance, the CEO, the QPPV, Rasha Sabry, Ahmed Sharaf, Hossam Reda
- * and Ali Mohamed Ali, the Pedia National Sales Manager; "if Anti Infective the same but not Ali";
+ * DM, SFE, Training Manager, HR, Finance, the CEO, the QPPV, A-8, B-155, A-9
+ * and A-12, the Pedia National Sales Manager; "if Anti Infective the same but not A-12";
  * "never the whole Pedia line"): the Head Office team, plus the new joiner's OWN managers up the
  * line — District, Regional, National Sales Manager — walked by manager pointer until the CEO.
  * Never their colleagues on the line, never the hire. `chainRows` may hold leavers so a vacant seat

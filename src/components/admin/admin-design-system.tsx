@@ -163,11 +163,14 @@ export function AdminInsightChip({
 }: {
   children: ReactNode;
   tone?: "neutral" | "orange" | "slate" | "emerald";
-  /** Override auto-detection. Defaults to dark inside AdminPageHero, light elsewhere. */
-  surface?: "light" | "dark";
+  /**
+   * "light" keeps the chip ink on light whatever is around it. There is no "dark": a chip told so kept
+   * white text after the page header turned light (ROI Dashboard, 23 Dec 2026). The ground decides that.
+   */
+  surface?: "light";
 }) {
-  const heroDark = useDarkSurface();
-  const dark = surface ? surface === "dark" : heroDark;
+  const onDark = useDarkSurface();
+  const dark = onDark && surface !== "light";
 
   const lightTone = {
     neutral: "border-slate-200/80 bg-slate-50 text-slate-600",
@@ -275,7 +278,7 @@ export function AdminStatCard({
   const compactSize = {
     rowGapClass: "gap-y-2",
     iconContainerClass: "flex h-9 w-9 items-center justify-center border p-2",
-    labelClass: "text-phx-4xs font-black uppercase tracking-[0.12em]",
+    labelClass: "text-phx-2xs font-black uppercase tracking-[0.1em]",
     valueClass: "text-xl font-black tracking-tight",
     descriptionClass: "mt-2 text-xs leading-4",
   };
@@ -314,7 +317,7 @@ export function AdminStatCard({
           as a phone. Pinned by tests/stat-card-amount-clears-its-icon.test.ts. */}
       <div className="@container">
         <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-x-4", sizeClasses.rowGapClass)}>
-          <p className={cn("self-center @[11.25rem]:self-start", sizeClasses.labelClass, "text-slate-400")}>{label}</p>
+          <p className={cn("self-center @[11.25rem]:self-start", sizeClasses.labelClass, "text-slate-500")}>{label}</p>
           <div
             className={cn(
               "col-start-1 col-end-3 row-start-2 min-w-0 @[11.25rem]:col-end-2",

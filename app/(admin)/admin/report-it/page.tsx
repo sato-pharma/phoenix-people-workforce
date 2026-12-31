@@ -2,9 +2,11 @@ import { redirect } from "next/navigation";
 
 import { ReportItAccessPanel } from "@/components/report-it/report-it-access-panel";
 import { ReportItAdminDashboard } from "@/components/report-it/report-it-admin-dashboard";
+import { ReportItCommentFinds } from "@/components/report-it/report-it-comment-finds";
 import { ReportItDueDesk } from "@/components/report-it/report-it-due-desk";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { canAccess, resolveNavigationMode } from "@/lib/auth/permissions";
+import { commentFindsForPage } from "@/lib/report-it/comment-finds";
 import {
   canViewAllReports,
   getDashboardAccessOverview,
@@ -36,11 +38,13 @@ export default async function AdminReportItPage() {
   // The read-all list and the read log belong to `report_it:export` holders alone (owner, 2026-11-13);
   // someone given read-all by name sees the reports, never who else may read them.
   const managesAccess = await canAccess(access, "report_it", "export");
-  const [kpis, initial, openReports, accessOverview, grantable] = await Promise.all([
+  const [kpis, initial, openReports, commentFinds, accessOverview, grantable] = await Promise.all([
     getReportKpis(),
     listReports(access, { limit: 50, offset: 0 }),
     // The due-date view (REC-033): open reports, oldest due first, for whoever owns them.
     listOpenReports(access),
+    // Side effects reps wrote in visit comments, for a person to decide on.
+    commentFindsForPage(access),
     managesAccess ? getDashboardAccessOverview(access) : Promise.resolve(null),
     managesAccess ? listGrantableEmployees(access) : Promise.resolve([]),
   ]);
@@ -55,6 +59,7 @@ export default async function AdminReportItPage() {
         </p>
       </header>
       <ReportItDueDesk initial={openReports} />
+      <ReportItCommentFinds initial={commentFinds} />
       <ReportItAdminDashboard kpis={kpis} initialRows={initial.rows} initialTotal={initial.total} />
       {accessOverview ? <ReportItAccessPanel employees={grantable} initial={accessOverview} /> : null}
     </main>

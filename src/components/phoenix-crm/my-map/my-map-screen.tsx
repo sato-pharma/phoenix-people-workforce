@@ -97,13 +97,13 @@ function matchesSearch(needle: string, pin: MyMapPin, customer: MyMapCustomer): 
   );
 }
 
-/** A pin as the legend draws it; `mark` is the tick or number the map writes on the pin itself. */
+/** A pin as the legend draws it, in the map's own colours in the dark theme too; `mark` is what the map writes on it. */
 function Swatch({ colour, hollow = false, mark, ring }: { colour: string; hollow?: boolean; mark?: string; ring?: string }) {
   if (mark) {
     return (
       <span
         aria-hidden
-        className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-phx-sm font-black leading-none text-white"
+        className="phx-light-island inline-flex h-4 w-4 shrink-0 items-center justify-center text-phx-sm font-black leading-none text-white"
         style={{ backgroundColor: colour, outline: "1px solid #cbd5e1" }}
       >
         {mark}
@@ -113,7 +113,7 @@ function Swatch({ colour, hollow = false, mark, ring }: { colour: string; hollow
   return (
     <span
       aria-hidden
-      className="inline-block h-3.5 w-3.5 shrink-0 border-2"
+      className="phx-light-island inline-block h-3.5 w-3.5 shrink-0 border-2"
       style={{ backgroundColor: hollow ? "#ffffff" : colour, borderColor: ring ?? (hollow ? colour : "#ffffff"), outline: "1px solid #cbd5e1" }}
     />
   );

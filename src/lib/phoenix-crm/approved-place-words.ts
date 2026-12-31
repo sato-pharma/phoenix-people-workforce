@@ -1,7 +1,7 @@
 /**
  * Phoenix CRM — Place checks: an approved building and an approved seated customer READ as approved.
  *
- * Owner, 21 Nov 2026, on Rowaida's polyclinic in Delta (2): "I approved validation of polyclinic … it kept
+ * Owner, 21 Nov 2026, on PD-0034's polyclinic in Delta (2): "I approved validation of polyclinic … it kept
  * the bottom keep styled and it kept not approved." The database held both approvals (the customer's at
  * 16:09, the building's at 16:14 Cairo) and the screen still drew the old picture:
  *
@@ -35,7 +35,7 @@ export function buildingApproveVariant(decidedAtText: string | null): "primary" 
 export const BUILDING_REJECT_AFTER_APPROVAL_LABEL = PLACE_CHECK_VERBS.rejectAfterAll;
 
 /**
- * Which controls a building's decision draws (owner, 30 Nov 2026, on Ghada Mohamed's Naqada General Hospital,
+ * Which controls a building's decision draws (owner, 30 Nov 2026, on B-189's Naqada General Hospital,
  * approved 29 Nov 16:24 Cairo: "I approve the place but later on I found the approve and reject button appear
  * again"). The database held the approval; the row still drew the whole Approve + Reject pair under its
  * Approved pill, so a decided building looked undecided.
@@ -64,6 +64,14 @@ export function buildingStatusPill(row: { status: "active" | "held" | "retired";
 /** The verdicts a timetable reading can carry (mirrors `SeatedTimetable["verdict"]`). */
 type Verdict = "match" | "other_name" | "no_schedule" | "unjudged";
 
+/** What stands in the pill for a page written by hand: it WAS read, so "could not be read" would be false. */
+const TIMETABLE_BY_HAND = "The timetable is written by hand";
+
+/** The words for one timetable reading: the verdict's own, unless the page is handwritten (owner, 27 Dec 2026). */
+export function timetableVerdictText(reading: { verdict: Verdict; reason?: string | null; heldBecause?: string | null }, words: Record<Verdict, string>): string {
+  return reading.reason === "schedule_handwritten" || reading.heldBecause === "timetable_handwritten" ? TIMETABLE_BY_HAND : words[reading.verdict];
+}
+
 /**
  * The pill beside a seated customer's timetable. A customer who is in use and whose review is approved is
  * APPROVED: the system's earlier reading of the timetable is kept as information in a neutral tone, never as
@@ -71,10 +79,11 @@ type Verdict = "match" | "other_name" | "no_schedule" | "unjudged";
  */
 export function seatedTimetablePill(
   customer: { state: "waiting" | "in_use" | "rejected" | "sent_back"; reviewStatus: "pending" | "approved" | "rejected" | null },
-  verdict: Verdict,
+  reading: { verdict: Verdict; reason?: string | null; heldBecause?: string | null },
   words: Record<Verdict, string>,
 ): { text: string; tone: ApprovedTone } {
-  const plain = words[verdict];
+  const { verdict } = reading;
+  const plain = timetableVerdictText(reading, words);
   if (customer.state === "in_use" && customer.reviewStatus === "approved" && (verdict === "other_name" || verdict === "no_schedule")) {
     return { text: `Approved. The system read: ${plain.charAt(0).toLowerCase()}${plain.slice(1)}`, tone: "neutral" };
   }

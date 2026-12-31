@@ -21,6 +21,7 @@ import { visitDetailEditedText } from "@/components/phoenix-crm/visit-detail-pan
 import { EditVisit } from "@/components/phoenix-crm/visit-edit-panel";
 import { CrmVisitRecordingPlayer, CrmVoiceNotePlayer } from "@/components/phoenix-crm/voice-playback";
 import { awaitingValidationNote, waitingCountedAsVisitsNote } from "@/lib/crm/call-rate";
+import { dayNotCountedNotes } from "@/lib/phoenix-crm/day-detail";
 import { DAY_START_READ_LABEL, dayStartReadLine } from "@/lib/phoenix-crm/day-start-rules";
 import { MISSED_RECORD_MARK } from "@/lib/phoenix-crm/missed-records";
 import { LEAVE_UNREAD_NOTE } from "@/lib/phoenix-crm/plan-leave";
@@ -53,7 +54,7 @@ function timeOf(visit: { capturedAt: string; copiedFromOldSystem: boolean }): st
 }
 
 export function DayDetailView({ view }: { view: PhoenixCrmDayDetail }) {
-  const { archiveHistory, awaitingApproval, awaitingValidation, counts, dayActivity, dayStart, heldForValidation, onLeave, pharmacies, territory, visits } = view;
+  const { archiveHistory, awaitingApproval, awaitingValidation, counts, dayActivities, dayStart, heldForValidation, onLeave, pharmacies, territory, visits } = view;
 
   return (
     <div className="grid min-w-0 gap-3">
@@ -66,11 +67,12 @@ export function DayDetailView({ view }: { view: PhoenixCrmDayDetail }) {
       >
         <CrmBlock title="The day">
           {/* 🔴 Three figures apart. There is no combined number on this page. And they are the
-              CALENDAR CELL's own figures — only the visits that count in a KPI — so the grid and the
+              CALENDAR CELL's own figures — the visits that count as visits, a customer still waiting for
+              validation included, so the cards never say "in the KPIs" — and the grid and the
               page the grid links to can never print two different numbers for one Tuesday. */}
           <CrmStatGrid>
-            <CrmStat label="AM" note="Counted in the KPIs" value={counts.am} />
-            <CrmStat label="PM" note="Counted in the KPIs" value={counts.pm} />
+            <CrmStat label="AM" note="Counted as visits" value={counts.am} />
+            <CrmStat label="PM" note="Counted as visits" value={counts.pm} />
             <CrmStat label="Pharmacies" note="Counted apart, never inside AM or PM" value={counts.pharmacies} />
             <CrmStat label="Territory" value={territory.name} />
           </CrmStatGrid>
@@ -107,6 +109,14 @@ export function DayDetailView({ view }: { view: PhoenixCrmDayDetail }) {
               </p>
             </CrmNote>
           ) : null}
+          {/* Not off-plan and not with the approvers: each reason in its own sentence. */}
+          {dayNotCountedNotes(view).length > 0 ? (
+            <CrmNote title="Visits not counted" tone="info">
+              {dayNotCountedNotes(view).map((note) => (
+                <p key={note}>{note}</p>
+              ))}
+            </CrmNote>
+          ) : null}
           {/* Said apart from "not scored yet": nobody validates a customer in the Archive, so these wait for nothing. */}
           {archiveHistoryNote(archiveHistory) ? (
             <CrmNote title="History from the old system" tone="info">
@@ -120,30 +130,35 @@ export function DayDetailView({ view }: { view: PhoenixCrmDayDetail }) {
           ) : null}
         </CrmBlock>
 
-        {dayActivity || onLeave || view.leaveUnread || view.privateCalendarEntries.length > 0 || view.privateCalendarUnread.length > 0 ? (
+        {dayActivities.length > 0 || onLeave || view.leaveUnread || view.privateCalendarEntries.length > 0 || view.privateCalendarUnread.length > 0 ? (
           <CrmBlock title="What else this day was">
-            {dayActivity ? (
-              <p className="break-words text-sm font-semibold leading-6 text-slate-700">
-                <span className="font-black text-slate-900">Recorded as: </span>
-                {dayActivity.activityLabel}
-                {dayActivity.halfDay ? " (half day)" : ""}
-                {dayActivity.note ? (
-                  <>
-                    {" — "}
-                    <span dir="auto">{dayActivity.note}</span>
-                  </>
+            {/* One record a person: a territory two people hold shows both, each by name. */}
+            {dayActivities.map((dayActivity, index) => (
+              <div className="min-w-0" key={dayActivity.id ?? index}>
+                <p className="break-words text-sm font-semibold leading-6 text-slate-700">
+                  <span className="font-black text-slate-900">
+                    {dayActivity.repName ? <><bdi>{dayActivity.repName}</bdi>, recorded as: </> : "Recorded as: "}
+                  </span>
+                  {dayActivity.activityLabel}
+                  {dayActivity.halfDay ? " (half day)" : ""}
+                  {dayActivity.note ? (
+                    <>
+                      {" — "}
+                      <span dir="auto">{dayActivity.note}</span>
+                    </>
+                  ) : null}
+                  {dayActivity.enteredByAdmin ? ` · ${MISSED_RECORD_MARK}` : ""}
+                </p>
+                {view.adminDeletes && dayActivity.id ? (
+                  <div className="my-2">
+                    <AdminDelete id={dayActivity.id} isTest={view.isTest} kind="day_activity" subject={`the record "${dayActivity.activityLabel}"`} />
+                  </div>
                 ) : null}
-                {dayActivity.enteredByAdmin ? ` · ${MISSED_RECORD_MARK}` : ""}
-              </p>
-            ) : null}
-            {dayActivity?.activityType === "interviews" ? (
+              </div>
+            ))}
+            {dayActivities.some((row) => row.activityType === "interviews") ? (
               <div className="mt-3">
                 <DayInterviewsList date={view.date} seatId={territory.seatId} test={view.isTest} />
-              </div>
-            ) : null}
-            {dayActivity && view.adminDeletes && dayActivity.id ? (
-              <div className="mt-2">
-                <AdminDelete id={dayActivity.id} isTest={view.isTest} kind="day_activity" subject={`the record "${dayActivity.activityLabel}"`} />
               </div>
             ) : null}
             {onLeave ? (
@@ -167,7 +182,7 @@ export function DayDetailView({ view }: { view: PhoenixCrmDayDetail }) {
         ) : null}
 
         {/* Every visit in full, as the same table a manager's day page draws (owner, 2026-10-21: "everyone's visits in
-            details … exactly as Mina Farouk"). The cards below keep what only they carry: products left behind, the
+            details … exactly as B-116"). The cards below keep what only they carry: products left behind, the
             voice note, the write-up, and the Super Admin's corrections. */}
         <CrmBlock title="Plan against actual, with the detail of every visit">
           {view.visitsInFullUnread ? (

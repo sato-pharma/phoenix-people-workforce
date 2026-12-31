@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import type { AuditLogFilter, AuditLogPage } from "@/lib/admin/audit";
 import { AUDIT_ENTITY_TYPES } from "@/lib/admin/audit-entity-types";
+import { BreakableCode } from "@/components/ui/breakable-code";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
@@ -149,13 +150,13 @@ export function AuditLogViewer({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="phx-tiles-5 [--tile-min:11rem] [--tile-gap:0.75rem] gap-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-phx-ink-soft" />
             <input
               className={cn(phxFieldClassName, "pl-8")}
               onChange={(e) => setDraftFilters((f) => ({ ...f, actor: e.target.value || null }))}
-              placeholder="Actor login ID..."
+              placeholder="Actor login ID"
               value={draftFilters.actor ?? ""}
             />
           </div>
@@ -164,7 +165,7 @@ export function AuditLogViewer({
             <input
               className={cn(phxFieldClassName, "pl-8")}
               onChange={(e) => setDraftFilters((f) => ({ ...f, action: e.target.value || null }))}
-              placeholder="Summary keyword..."
+              placeholder="Summary keyword"
               value={draftFilters.action ?? ""}
             />
           </div>
@@ -209,7 +210,7 @@ export function AuditLogViewer({
             type="button"
           >
             {isLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
-            Apply Filters
+            Apply filters
           </button>
           <button
             className="flex h-9 items-center gap-1.5 rounded-xl border border-phx-line bg-white px-3 text-xs font-black text-phx-ink-soft transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700"
@@ -283,7 +284,7 @@ export function AuditLogViewer({
                           {humanizeCode(log.entityType)}
                         </span>
                       ) : null}
-                      {log.entityId ? <p className="mt-1 break-all font-mono text-xs font-semibold text-phx-ink-soft">{log.entityId}</p> : null}
+                      {log.entityId ? <p className="mt-1 break-words font-mono text-xs font-semibold text-phx-ink-soft"><BreakableCode value={log.entityId} /></p> : null}
                       {!log.entityType && !log.entityId ? <span className="text-phx-ink-soft">—</span> : null}
                     </td>
                     <td className="min-w-0 break-words px-3 py-4 text-sm font-medium text-phx-ink">{log.summary ?? "—"}</td>
@@ -310,7 +311,7 @@ export function AuditLogViewer({
                 {log.entityType || log.entityId ? (
                   <p className="break-words text-xs font-semibold text-phx-ink-soft">
                     {log.entityType ? humanizeCode(log.entityType) : null}
-                    {log.entityId ? <span className="ml-1 break-all font-mono">{log.entityId}</span> : null}
+                    {log.entityId ? <span className="ml-1 break-words font-mono"><BreakableCode value={log.entityId} /></span> : null}
                   </p>
                 ) : null}
                 {log.summary ? <p className="break-words text-sm text-phx-ink">{log.summary}</p> : null}
@@ -327,6 +328,8 @@ export function AuditLogViewer({
             </span>
             <div className="flex items-center gap-1">
               <button
+                aria-label="Previous page"
+                title="Previous page"
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-phx-line-strong bg-white text-phx-ink-soft shadow-sm transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600 disabled:opacity-40"
                 disabled={currentPage === 1 || isLoading}
                 onClick={() => handlePage(currentPage - 1)}
@@ -338,6 +341,8 @@ export function AuditLogViewer({
                 {currentPage} / {data.pageCount}
               </span>
               <button
+                aria-label="Next page"
+                title="Next page"
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-phx-line-strong bg-white text-phx-ink-soft shadow-sm transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600 disabled:opacity-40"
                 disabled={currentPage === data.pageCount || isLoading}
                 onClick={() => handlePage(currentPage + 1)}

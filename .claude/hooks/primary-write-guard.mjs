@@ -82,7 +82,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import { gitLayout } from '../../scripts/lib/git-layout.mjs';
 import { sameFolder, sessionFolder } from '../../scripts/lib/session-folder.mjs';
@@ -401,7 +401,7 @@ function selftest() {
   check('claim: no file', claimOwner(null), null);
 
   const NOW = Date.parse('2026-09-18T12:00:00.000Z');
-  const lock = (fields) => JSON.stringify({ pid: 4242, host: 'Omar-Gawish', ...fields });
+  const lock = (fields) => JSON.stringify({ pid: 4242, host: 'laptop-one', ...fields });
   check('lock: refreshed ten minutes ago is live', liveLockHolder(lock({ sessionId: THEM, refreshedAt: '2026-09-18T11:50:00.000Z' }), NOW), THEM);
   check('lock: exactly two hours old is still live', liveLockHolder(lock({ sessionId: THEM, refreshedAt: '2026-09-18T10:00:00.000Z' }), NOW), THEM);
   check('lock: refreshed three hours ago belongs to nobody', liveLockHolder(lock({ sessionId: THEM, refreshedAt: '2026-09-18T09:00:00.000Z' }), NOW), null);
@@ -433,6 +433,11 @@ function selftest() {
   const writer = sibling('../../scripts/new-session.mjs');
   check('new-session.mjs writes the claim file this guard reads', writer.includes(`"${CLAIM_FILE}"`), true);
   check('new-session.mjs names the session by CLAUDE_CODE_SESSION_ID', writer.includes('CLAUDE_CODE_SESSION_ID'), true);
+  check(
+    'an absolute target is resolved, so `..` cannot dress the primary up as the own worktree',
+    /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(targetOf({ file_path: 'F:/Phoenix Workforce/_wt-task/../phoenix-workforce/AGENTS.md' })),
+    false,
+  );
 
   console.log(`  ${total} cases, ${failed} failed`);
   if (failed) {
@@ -456,7 +461,9 @@ function targetOf(toolInput) {
   if (!toolInput || typeof toolInput !== 'object') return null;
   const raw = toolInput.file_path || toolInput.notebook_path || toolInput.path || null;
   if (!raw) return null;
-  return isAbsolute(raw) ? raw : resolve(process.cwd(), raw);
+  // Resolved even when absolute: `<own worktree>/../phoenix-workforce/AGENTS.md` starts with this
+  // session's own folder and lands in the primary (23 Dec 2026).
+  return resolve(process.cwd(), raw);
 }
 
 function main() {

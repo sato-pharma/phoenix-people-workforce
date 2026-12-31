@@ -23,6 +23,9 @@
  * as the screen when adding new customer"). Capture location, the address, and the area → brick cascade —
  * the same fields in the same order as `manager-customer-form.tsx`, optional everywhere but a vacant area.
  * It opens on what the system already knows: the customer's own area, and the address his own list holds.
+ *
+ * 🔴 WHERE THE DAY ANSWERS `locationRequired`, Capture location is required on every visit and the address is
+ * optional, in a vacant area too (owner, 28 Dec 2026; `SINGLE_VISIT_LOCATION_REQUIRED_HR_IDS`).
  */
 
 import { useEffect, useId, useRef, useState } from "react";
@@ -37,6 +40,8 @@ import {
   useHeldVisits,
 } from "@/components/phoenix-crm/visit-outbox-client";
 import { VisitOutboxNote } from "@/components/phoenix-crm/visit-outbox-note";
+import { hasTouchScreen, useOnComputer } from "@/components/phoenix-crm/use-on-computer";
+import { COMPUTER_VISIT_REFUSED, COMPUTER_VISIT_TITLE } from "@/lib/phoenix-crm/visit-device-rules";
 import { CaptureLocation, type CapturedPin } from "@/components/phoenix-crm/capture-location";
 import { ManagerCustomerForm } from "@/components/phoenix-crm/manager-customer-form";
 import { ManagerSingleVisitDayAsk } from "@/components/phoenix-crm/manager-single-visit-day-ask";
@@ -61,7 +66,7 @@ import {
   crmTextareaClassName,
   type CrmChoiceOption,
 } from "@/components/phoenix-crm/ui";
-import { dmSingleVisitLimitLine, MANAGER_CUSTOMER_ADDRESS_MAX, VACANT_AREA_NOTE, VACANT_LIST_LABEL, vacantVisitPlaceError } from "@/lib/phoenix-crm/manager-plan-rules";
+import { dmSingleVisitLimitLine, MANAGER_CUSTOMER_ADDRESS_MAX, SINGLE_VISIT_LOCATION_NEEDED, VACANT_AREA_NOTE, VACANT_LIST_LABEL, vacantVisitPlaceError } from "@/lib/phoenix-crm/manager-plan-rules";
 import { MANAGER_VISIT_DETAIL_MAX } from "@/lib/phoenix-crm/manager-visit-detail-rules";
 import {
   isManagerSingleVisit,
@@ -206,6 +211,8 @@ export function ManagerSingleVisits({ test }: { test: boolean }) {
   /** The logged visit whose write-up box is open — one at a time, as one Log form is. */
   const [writingUp, setWritingUp] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
+  // 🔴 NO VISIT IS LOGGED FROM A COMPUTER (owner, 26 Dec 2026): the day, the write-ups and the asks stay, the Log buttons go.
+  const phoneOnly = useOnComputer() && !test;
   const view = today.data;
   // 🔴 NO VISIT HE LOGS IS LOST TO A DROPPED SIGNAL (owner, 24 Nov 2026: "never any visit to be lost from either a
   // rep or from the manager"). What this phone holds of his own single visits, and the one he chose to log again.
@@ -242,13 +249,21 @@ export function ManagerSingleVisits({ test }: { test: boolean }) {
       {!view && !today.error ? <CrmLoading label="Loading today's single visits" /> : null}
       {view ? (
         <>
-          {logging ? (
+          {phoneOnly ? (
+            <CrmBlock>
+              <CrmNote title={COMPUTER_VISIT_TITLE} tone="info">
+                {COMPUTER_VISIT_REFUSED}
+              </CrmNote>
+            </CrmBlock>
+          ) : null}
+          {logging && !phoneOnly ? (
             <div className="min-w-0 scroll-mt-24" ref={formRef}>
               <CrmBlock>
                 <LogForm
                   areas={view.areas}
                   companionOffers={view.companionOffers}
                   key={logging.clientRef}
+                  locationRequired={view.locationRequired}
                   logging={logging}
                   onCancel={() => {
                     setLogging(null);
@@ -299,7 +314,7 @@ export function ManagerSingleVisits({ test }: { test: boolean }) {
                   <CrmCard
                     accent={customer.logged ? "border-l-emerald-500" : "border-l-orange-400"}
                     actions={
-                      !customer.logged && !logging && !waitingIds.has(customer.customerId ?? customer.managerCustomerId) ? (
+                      !phoneOnly && !customer.logged && !logging && !waitingIds.has(customer.customerId ?? customer.managerCustomerId) ? (
                         <CrmButton onClick={() => setLogging(loggingOf(customer))} size="sm" variant="primary">
                           Log
                         </CrmButton>
@@ -349,80 +364,83 @@ export function ManagerSingleVisits({ test }: { test: boolean }) {
             )}
           </CrmBlock>
 
-          <CrmBlock className="border-t border-slate-100" title="Not planned">
-            {/* A district manager's limit, counted as the log counts it — shown BEFORE he finds a customer,
-                so a full week is not learned from a refusal after the form (owner, 2026-10-19). */}
-            {view.singleVisitLimit ? (
-              <p className="mb-3 break-words text-xs font-semibold leading-5 text-slate-500">
-                {dmSingleVisitLimitLine(view.singleVisitLimit.used, view.singleVisitLimit.approvedDays)}
-              </p>
-            ) : null}
-            {view.unplanned.length > 0 ? (
-              <div className="mb-3 grid min-w-0 gap-2">
-                {view.unplanned.map((customer) => (
-                  <CrmCard
-                    accent="border-l-slate-300"
-                    key={customer.customerId ?? customer.managerCustomerId ?? customer.name}
-                    meta={customer.speciality ?? undefined}
-                    status={
-                      <>
-                        {customer.vacant ? <CrmPill tone="warn">Vacant area</CrmPill> : null}
-                        <CrmPill tone="good">Logged · not planned</CrmPill>
-                      </>
-                    }
-                    title={
-                      <span className="break-words" dir="auto">
-                        {customer.name}
-                      </span>
-                    }
-                  >
-                    {customer.place ? <VisitPlace place={customer.place} /> : null}
-                    <VisitCompanions companions={customer.companions} />
-                    <VisitWriteUp
-                      customer={customer}
-                      key={`${customer.visitId}|${customer.detailEditedAt ?? ""}`}
-                      onCancel={() => setWritingUp(null)}
-                      onOpen={() => setWritingUp(customer.visitId)}
-                      onSaved={(next) => {
-                        today.replace(next);
-                        setWritingUp(null);
-                      }}
-                      open={writingUp === customer.visitId}
-                      test={test}
-                    />
-                  </CrmCard>
-                ))}
-              </div>
-            ) : null}
-            {finding ? (
-              <FindCustomer
-                areas={view.areas}
-                onCancel={() => setFinding(false)}
-                onPick={(picked) => {
-                  setFinding(false);
-                  setLogging(picked);
-                }}
-                ownList={view.ownList}
-                test={test}
-              />
-            ) : logging ? null : view.singleVisitLimit?.unplannedFitsNow === false ? (
-              // Where the button would be, in words — a button that silently vanished read as a missing
-              // button (owner, 2026-10-20: "no button to add the single unplanned visit").
-              <CrmNote tone="warn">
-                Log an unplanned customer is closed for now: your week already holds its two half-days of single visits without approval. Ask
-                your managers for another day below; once they approve it, you can log on that day. A planned single visit can still be logged.
-              </CrmNote>
-            ) : (
-              <CrmButton onClick={() => setFinding(true)} size="sm">
-                Log an unplanned customer
-              </CrmButton>
-            )}
-            {view.singleVisitLimit ? (
-              <div className="mt-3 min-w-0">
-                <ManagerSingleVisitDayAsk test={test} />
-              </div>
-            ) : null}
-          </CrmBlock>
+          {phoneOnly && view.unplanned.length === 0 && !view.singleVisitLimit ? null : (
+            <CrmBlock className="border-t border-slate-100" title="Not planned">
+              {/* A district manager's limit, counted as the log counts it — shown BEFORE he finds a customer,
+                  so a full week is not learned from a refusal after the form (owner, 2026-10-19). */}
+              {view.singleVisitLimit ? (
+                <p className="mb-3 break-words text-xs font-semibold leading-5 text-slate-500">
+                  {dmSingleVisitLimitLine(view.singleVisitLimit.used, view.singleVisitLimit.approvedDays)}
+                </p>
+              ) : null}
+              {view.unplanned.length > 0 ? (
+                <div className="mb-3 grid min-w-0 gap-2">
+                  {view.unplanned.map((customer) => (
+                    <CrmCard
+                      accent="border-l-slate-300"
+                      key={customer.customerId ?? customer.managerCustomerId ?? customer.name}
+                      meta={customer.speciality ?? undefined}
+                      status={
+                        <>
+                          {customer.vacant ? <CrmPill tone="warn">Vacant area</CrmPill> : null}
+                          <CrmPill tone="good">Logged · not planned</CrmPill>
+                        </>
+                      }
+                      title={
+                        <span className="break-words" dir="auto">
+                          {customer.name}
+                        </span>
+                      }
+                    >
+                      {customer.place ? <VisitPlace place={customer.place} /> : null}
+                      <VisitCompanions companions={customer.companions} />
+                      <VisitWriteUp
+                        customer={customer}
+                        key={`${customer.visitId}|${customer.detailEditedAt ?? ""}`}
+                        onCancel={() => setWritingUp(null)}
+                        onOpen={() => setWritingUp(customer.visitId)}
+                        onSaved={(next) => {
+                          today.replace(next);
+                          setWritingUp(null);
+                        }}
+                        open={writingUp === customer.visitId}
+                        test={test}
+                      />
+                    </CrmCard>
+                  ))}
+                </div>
+              ) : null}
+              {finding && !phoneOnly ? (
+                <FindCustomer
+                  areas={view.areas}
+                  locationRequired={view.locationRequired}
+                  onCancel={() => setFinding(false)}
+                  onPick={(picked) => {
+                    setFinding(false);
+                    setLogging(picked);
+                  }}
+                  ownList={view.ownList}
+                  test={test}
+                />
+              ) : logging || phoneOnly ? null : view.singleVisitLimit?.unplannedFitsNow === false ? (
+                // Where the button would be, in words — a button that silently vanished read as a missing
+                // button (owner, 2026-10-20: "no button to add the single unplanned visit").
+                <CrmNote tone="warn">
+                  Log an unplanned customer is closed for now: your week already holds its two half-days of single visits without approval. Ask
+                  your managers for another day below; once they approve it, you can log on that day. A planned single visit can still be logged.
+                </CrmNote>
+              ) : (
+                <CrmButton onClick={() => setFinding(true)} size="sm">
+                  Log an unplanned customer
+                </CrmButton>
+              )}
+              {view.singleVisitLimit ? (
+                <div className="mt-3 min-w-0">
+                  <ManagerSingleVisitDayAsk test={test} />
+                </div>
+              ) : null}
+            </CrmBlock>
+          )}
         </>
       ) : null}
     </CrmPanel>
@@ -549,12 +567,14 @@ function VisitPlace({ place }: { place: string }) {
  */
 function FindCustomer({
   areas,
+  locationRequired,
   onCancel,
   onPick,
   ownList,
   test,
 }: {
   areas: ManagerTodayView["areas"];
+  locationRequired: boolean;
   onCancel: () => void;
   onPick: (logging: Logging) => void;
   ownList: ManagerTodayView["ownList"];
@@ -639,7 +659,7 @@ function FindCustomer({
         <CrmChoice columns={3} label="Choose an area" onChange={setAreaSeatId} options={areaOptions} value={areaSeatId} />
       ) : null}
       {/* Keyed by the area, so a new area starts its list, its search and its page from the top. */}
-      {areaSeatId ? <AreaList areaSeatId={areaSeatId} key={areaSeatId} onPick={onPick} test={test} /> : null}
+      {areaSeatId ? <AreaList areaSeatId={areaSeatId} key={areaSeatId} locationRequired={locationRequired} onPick={onPick} test={test} /> : null}
       <CrmField hint="A customer of your reps' lists, or of Manager's own list." label="Or find a customer by name">
         <div className="flex min-w-0 flex-wrap gap-2">
           <input
@@ -722,7 +742,17 @@ function FindCustomer({
 }
 
 /** One area's customers — a vacant area's are the previous rep's list — to log a visit to one of them. */
-function AreaList({ areaSeatId, onPick, test }: { areaSeatId: string; onPick: (logging: Logging) => void; test: boolean }) {
+function AreaList({
+  areaSeatId,
+  locationRequired,
+  onPick,
+  test,
+}: {
+  areaSeatId: string;
+  locationRequired: boolean;
+  onPick: (logging: Logging) => void;
+  test: boolean;
+}) {
   const idPrefix = useId();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(AREA_PAGE);
@@ -742,7 +772,9 @@ function AreaList({ areaSeatId, onPick, test }: { areaSeatId: string; onPick: (l
       <p className="text-phx-sm font-black uppercase tracking-[0.16em] text-slate-500">{vacant ? `${VACANT_LIST_LABEL} · this area has no rep` : "The area's rep list"}</p>
       {vacant ? (
         <p className="break-words text-xs font-semibold leading-5 text-slate-500">
-          Logging a visit here needs the customer&apos;s address typed by hand, or Capture location, which fills in the address, area and brick.
+          {locationRequired
+            ? "Logging a visit here needs Capture location, which fills in the address, area and brick."
+            : "Logging a visit here needs the customer's address typed by hand, or Capture location, which fills in the address, area and brick."}
         </p>
       ) : null}
       <CrmSearchField id={`${idPrefix}-area-search`} label="Find a customer" onChange={setQuery} placeholder="Type a name" value={query} />
@@ -793,6 +825,7 @@ function VisitCompanions({ companions }: { companions: ManagerTodayCustomer["com
 function LogForm({
   areas,
   companionOffers,
+  locationRequired,
   logging,
   onCancel,
   onLogged,
@@ -805,6 +838,8 @@ function LogForm({
 }: {
   areas: ManagerTodayView["areas"];
   companionOffers: ManagerTodayView["companionOffers"];
+  /** His every single visit needs a captured location; the address is optional. */
+  locationRequired: boolean;
   logging: Logging;
   onCancel: () => void;
   onLogged: (view: ManagerTodayView) => void;
@@ -883,6 +918,10 @@ function LogForm({
 
   // `pressedAt` is read at the BUTTON, the one place React allows an impure call, and handed in.
   async function log(pressedAt: number) {
+    if (locationRequired && pin === null) {
+      setError(SINGLE_VISIT_LOCATION_NEEDED);
+      return;
+    }
     const placeError = vacantVisitPlaceError({ vacant: logging.vacant, address, captured: pin !== null });
     if (placeError) {
       setError(placeError);
@@ -902,6 +941,7 @@ function LogForm({
       areaSeatId: areaSeatId || null,
       brickId: brickId || null,
       ...(pin ? { pin: { lat: pin.lat, lon: pin.lon, accuracyMeters: pin.accuracyMeters } } : {}),
+      touchScreen: hasTouchScreen(),
       test,
     };
     // 🔴 THE PRESS IS KEPT ON THIS PHONE BEFORE THE REQUEST GOES (owner, 24 Nov 2026: "never any visit to be lost from
@@ -1001,14 +1041,20 @@ function LogForm({
           address or the capture is required (owner, 2026-10-19). */}
       <div className="grid min-w-0 gap-4 border-t border-orange-200 pt-4">
         <p className="break-words text-phx-sm font-black uppercase tracking-[0.16em] text-orange-700">
-          Where the customer is · {logging.vacant ? "one of the first two is needed" : "optional"}
+          Where the customer is · {locationRequired ? "the location is required" : logging.vacant ? "one of the first two is needed" : "optional"}
         </p>
-        <CrmField hint="Stand at the customer and press it: the address, area and brick are filled in for you. Or fill them in below. No photo is needed." label="Location">
-          <CaptureLocation disabled={busy || locating} onChange={(next) => void capture(next)} value={pin} />
-        </CrmField>
+        {locationRequired ? (
+          <CrmField hint="Required. Stand at the customer and press it: the address, area and brick are filled in for you. No photo is needed." label="Location">
+            <CaptureLocation disabled={busy || locating} onChange={(next) => void capture(next)} value={pin} />
+          </CrmField>
+        ) : (
+          <CrmField hint="Stand at the customer and press it: the address, area and brick are filled in for you. Or fill them in below. No photo is needed." label="Location">
+            <CaptureLocation disabled={busy || locating} onChange={(next) => void capture(next)} value={pin} />
+          </CrmField>
+        )}
         {locating ? <CrmNote tone="info">Reading the address, area and brick from the location</CrmNote> : null}
         {located ? <CrmNote tone={located.complete ? "good" : "warn"}>{located.text}</CrmNote> : null}
-        <CrmField hint="Or type the customer's address by hand." htmlFor={`${idPrefix}-address`} label="Address">
+        <CrmField hint={locationRequired ? "Optional" : "Or type the customer's address by hand."} htmlFor={`${idPrefix}-address`} label="Address">
           <input
             autoComplete="off"
             className={crmInputClassName}

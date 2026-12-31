@@ -22,7 +22,7 @@ export const BADGE_ACHIEVEMENTS = {
   // HR records the pass on /admin/training-passes (owner, 15 Dec 2026: "both").
   "training-passed": {
     achievementType: "Achievement",
-    criteria: "Passed a Sato Pharma training, recorded by Human Resources in Phoenix.",
+    criteria: "Passed a Sato Pharma training, recorded in Phoenix.",
     description: "Awarded by Sato Pharma when an employee passes one of its trainings.",
     name: "Training passed",
   },
@@ -33,6 +33,13 @@ export const BADGE_ACHIEVEMENTS = {
     criteria: "Attended Sato Pharma's pharmacovigilance training, on a training sheet signed by the attendee (PV-FM-008).",
     description: "Awarded by Sato Pharma when an employee completes its pharmacovigilance training.",
     name: "Pharmacovigilance training completed",
+  },
+  // The Super Admin awards it on /admin/training-passes (owner, 26 Dec 2026: "Badges for projects").
+  "project-completed": {
+    achievementType: "Achievement",
+    criteria: "Was part of the team that completed this Sato Pharma project.",
+    description: "Awarded by Sato Pharma to the people who completed one of its projects.",
+    name: "Project completed",
   },
 } as const;
 
@@ -50,7 +57,7 @@ export function coachingBadgeTitle(visitDate: string): string {
   return day ? `Field coaching, ${day}` : "Field coaching";
 }
 
-/** "Cardiology product training, 14 Dec 2026" — the training and the day it was passed. */
+/** "Cardiology product training, 14 Dec 2026" — the training or the project, and its day. */
 export function trainingBadgeTitle(trainingTitle: string, passedOn: string): string {
   const title = trainingTitle.trim().replace(/\s+/g, " ");
   const day = badgeDayLabel(passedOn);
@@ -159,6 +166,9 @@ export function signCredential(credential: OpenBadgeCredential, key: BadgeKey): 
   const signature = sign(null, Buffer.from(signingInput, "ascii"), key.privateKey).toString("base64url");
   return `${signingInput}.${signature}`;
 }
+
+/** The signature a badge ends with: the last of a JWT's three parts. */
+export const badgeSignature = (jwt: string): string => jwt.slice(jwt.lastIndexOf(".") + 1);
 
 export type VerifiedBadge = { ok: true; credential: OpenBadgeCredential } | { ok: false; reason: string };
 

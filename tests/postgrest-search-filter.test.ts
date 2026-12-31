@@ -515,7 +515,7 @@ export function runPostgrestSearchFilterTests() {
   // trivially on a file that stopped filtering at all.
   assert.match(
     directOrders,
-    /ilikeAnyFilter\(\["pharmacy_name", "phoenix_pharmacy_code"\], term\)/,
+    /ilikeAnyFilter\(\["pharmacy_name", "phoenix_pharmacy_code"\], q\)/,
     "the pharmacy search must resolve its filter through ilikeAnyFilter",
   );
   assert.match(
@@ -846,10 +846,14 @@ export function runPostgrestSearchFilterTests() {
     pageBody.indexOf("assertPermission") < pageBody.indexOf("filters.q"),
     "and it must be asserted before the search term is read, not after",
   );
-  assert.match(
-    pageBody,
-    /pharmacies\.overflowed \|\| requesters\.overflowed/,
-    "the match-limit refusal must survive: a silently capped list reads as the order not existing",
+  // Until 28 Dec 2026 the matches were capped at 400 and a longer list was refused. The database now follows
+  // the order to its pharmacy, so there is no list to cap — and a cap coming back would again hide orders.
+  const peopleSearch = directOrders.slice(directOrders.indexOf("async function findRequesterHrIdsMatchingSearch"), pageStart);
+  assert.ok(peopleSearch.length > 200, "findRequesterHrIdsMatchingSearch must still stand just above the page");
+  assert.doesNotMatch(
+    `${peopleSearch}${pageBody}`,
+    /\.limit\(|\.slice\(/,
+    "no match may be capped in silence: a shortened list reads as the order not existing",
   );
   assert.match(
     pageBody,
@@ -1114,6 +1118,9 @@ export function runPostgrestSearchFilterTests() {
       "parts.push(`and(raw_payload.not.is.null,agent_crm_id.in.(${crmIds.join(\",\")}))`);":
         "the visits read's split of the same arm (buildVisitAgentCrmOrHrIdOrFilter): `crmIds` is built " +
         "the same way — `Number(id)` then `Number.isFinite` — so only digits reach it; both hr arms there ARE quoted",
+      "if (crmIds) parts.push(`and(raw_payload.not.is.null,or(agent_crm_id.in.(${crmIds}),double_crm_id.in.(${crmIds})))`);":
+        "the people scan's CRM ids (buildVisitScanPeopleOrFilter): `Number.isInteger(id) && id > 0` one line above, so only " +
+        "digits reach it (2 splices, one line); the three hr arms there ARE quoted",
     },
     "src/lib/direct-orders/service.ts": {
       "? `created_by_hr_id.in.(${quoteInList(myHrIdKeys)}),id.in.(${Array.from(fromApprovedOrders).join(\",\")})`":
@@ -1204,7 +1211,7 @@ export function runPostgrestSearchFilterTests() {
   );
   assert.equal(
     inListsExempt,
-    17,
+    19,
     "the written-down in-list exemptions must all still be reached, and no more of them",
   );
 

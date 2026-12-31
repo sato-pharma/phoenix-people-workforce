@@ -35,7 +35,7 @@ import { SUPPORT_TEST_EXPECTED, SUPPORT_TEST_QUESTIONS, runSupportQuestionTest, 
 //      that their account is still active — and the desk never learns who from anything typed;
 //   3. a chat that goes to the owner is SAVED as his before the person is told so, and he is told once;
 //   4. details the bot asked for are his to read: no model sees them;
-//   5. when the desk itself fails, the person is told "Omar has it" only when that is true.
+//   5. when the desk itself fails, the person is told "the owner has it" only when that is true.
 //
 // Phase 2 (owner, 6 Dec 2026), pinned here in the same way:
 //   6. somebody who cannot open Phoenix is named ONLY by the six digits this desk emailed to their own
@@ -428,6 +428,58 @@ async function testWhoIsWriting() {
   assert.equal(await handleSupportBotUpdate(said("my validation was refused"), left.ports), "inactive");
   assertNothingRead(left, "🔴 a person whose account is no longer active");
   assert.equal(left.sent[0]!.text, bilingual("account_inactive"));
+  const twoWaysIn = (world: World) => lastSent(world).buttons?.map((row) => row.map((button) => (button.kind === "link" ? button.url : button.data)));
+  assert.deepEqual(twoWaysIn(left), [[CONNECT_URL], [SUPPORT_IDENTITY_CODE_TAP]], "🔴 and the two ways to say who they are now sit under it: the Telegram may be in other hands");
+
+  // That Telegram is now somebody else's (a company line passed on, a re-hire under a new HR ID). Until
+  // 23 Dec 2026 every message got the inactive text and nothing they typed was ever read as proof.
+  const passedOn = makeWorld();
+  passedOn.people.delete("E-1");
+  passedOn.people.set("E-2", { firstName: "Karim", fullName: "Karim Samir", hrId: "E-2" });
+  assert.equal(await handleSupportBotUpdate(tapped(SUPPORT_IDENTITY_CODE_TAP), passedOn.ports), "unidentified", "🔴 the button under the inactive answer is answered");
+  assert.equal(lastSent(passedOn).text, bilingual("identity_ask"));
+  assert.equal(await handleSupportBotUpdate(said("E-2"), passedOn.ports), "unidentified");
+  assert.deepEqual(passedOn.codes.asked, [{ chatId: CHAT, identifier: "E-2" }], "a typed HR ID is read as the request for a code");
+  passedOn.codes.live.set(CHAT, { code: "123456", hrId: "E-2", loginId: "karim" });
+  assert.equal(await handleSupportBotUpdate(said("123456"), passedOn.ports), "answered");
+  assert.equal(passedOn.identities.get(CHAT)?.hrId, "E-2", "🔴 the emailed code ties the Telegram to its new holder");
+  assert.equal(lastSent(passedOn).text, english("connected", { firstName: "Karim" }));
+
+  // A newer notification link on that Telegram is looked at, and the leaver's own link never brings them back.
+  const relinkedElsewhere = makeWorld();
+  relinkedElsewhere.people.delete("E-1");
+  relinkedElsewhere.people.set("E-2", { firstName: "Karim", fullName: "Karim Samir", hrId: "E-2" });
+  relinkedElsewhere.notificationHrIds.set(CHAT, ["E-1", "E-2"]);
+  assert.equal(await handleSupportBotUpdate(commanded("start"), relinkedElsewhere.ports), "answered");
+  assert.equal(relinkedElsewhere.identities.get(CHAT)?.hrId, "E-2", "the one served person this Telegram is linked to is recognised");
+  const stillLinked = makeWorld();
+  stillLinked.people.clear();
+  stillLinked.notificationHrIds.set(CHAT, ["E-1"]);
+  assert.equal(await handleSupportBotUpdate(said("hello"), stillLinked.ports), "inactive", "a leaver's own notification link is never offered back to them");
+
+  // A tie that came from the notification connection ends with that connection. Until 23 Dec 2026 it
+  // was trusted for ever: whoever held the phone next was greeted, and read for, as its first owner.
+  const disconnected = makeWorld({ known: false });
+  disconnected.identities.set(CHAT, { chatId: CHAT, hrId: "E-1", language: null, linkedVia: "notification_connection", loginId: null });
+  assert.equal(await handleSupportBotUpdate(said("show my list"), disconnected.ports), "unidentified", "🔴 after Telegram is disconnected in Phoenix the chat is nobody again");
+  assert.equal(lastSent(disconnected).text, bilingual("welcome_unknown"));
+  assertNothingRead(disconnected, "🔴 a Telegram whose notification link is gone");
+  assert.ok(!disconnected.log.includes("person?"), "no account is loaded for the person it used to be");
+  const moved = makeWorld({ known: false });
+  moved.people.set("E-2", { firstName: "Karim", fullName: "Karim Samir", hrId: "E-2" });
+  moved.identities.set(CHAT, { chatId: CHAT, hrId: "E-1", language: null, linkedVia: "notification_connection", loginId: null });
+  moved.notificationHrIds.set(CHAT, ["E-2"]);
+  assert.equal(await handleSupportBotUpdate(commanded("start"), moved.ports), "answered");
+  assert.equal(moved.identities.get(CHAT)?.hrId, "E-2", "a link that moved to another account names that account, never the old one");
+  const stillConnected = makeWorld({ known: false });
+  stillConnected.identities.set(CHAT, { chatId: CHAT, hrId: "E-1", language: null, linkedVia: "notification_connection", loginId: null });
+  stillConnected.notificationHrIds.set(CHAT, ["e-1"]);
+  assert.equal(await handleSupportBotUpdate(commanded("start"), stillConnected.ports), "answered", "while the link stands the person is served as before, however the HR ID is typed");
+  assert.equal(stillConnected.log.filter((entry) => entry === "notification?").length, 1, "and the links are read once a message");
+  // A tie proved by a help link or the emailed code does not rest on the notification link at all.
+  const byLink = makeWorld();
+  assert.equal(await handleSupportBotUpdate(commanded("start"), byLink.ports), "answered");
+  assert.ok(!byLink.log.includes("notification?"), "so no notification link is asked for it");
 }
 
 // Phase 2: "an emailed six-digit code to the person's own work address for someone who cannot open Phoenix".
@@ -541,7 +593,7 @@ async function testWhatTheBotAnswersByItself() {
   assert.equal(linksSent(), linksSentBefore, "🔴 the link was not sent a second time: the answer that did not work is never repeated");
 
   // After "Something else", a question the bot can answer is answered by the bot — never handed over unread
-  // (owner, 6 Dec 2026: "when I was testing every question, it was looping it to Omar Gawish").
+  // (owner, 6 Dec 2026: "when I was testing every question, it was looping it to the owner").
   const elseWorld = makeWorld();
   assert.equal(await handleSupportBotUpdate(tapped("m:other"), elseWorld.ports), "answered");
   assert.equal(await handleSupportBotUpdate(tapped("h:else"), elseWorld.ports), "answered");
@@ -1326,7 +1378,7 @@ async function testAPersonCorrectsTheirOwnRecord() {
  * The owner's own 40 questions (7 Dec 2026: "try sending the support bot questions and see what happens"),
  * run whole through the desk by the same harness that sends them to the real model
  * (scripts/support-bot-question-test.ts). Here the label step is a stand-in that names each question's page,
- * so what is pinned is the DESK's half of his complaint ("every question was looping to Omar Gawish"): a
+ * so what is pinned is the DESK's half of his complaint ("every question was looping to the owner"): a
  * message the label step places is answered, never handed over, and nothing any of the 38 pages or the
  * everyday answers says breaks a rule. Whether the real model places them is the report's question
  * (docs/support-bot-question-test-2026-12.md), never this test's.
@@ -1506,11 +1558,11 @@ async function testALostReplyIsKeptAsItWasOffered() {
 }
 
 // ── The assistant (owner, 9 Dec 2026) ──
-// "The bot ask him what the problem you are facing … I cannot validate Dr. Muhammad Morsi … and then the bot go
+// "The bot ask him what the problem you are facing … I cannot validate Dr. Muhammad Borsi … and then the bot go
 // with him step by step, click by click, with links." And "Also for managers": the published closing.
 
 const LIST_LINK = `${PHOENIX}/employee-portals/field-crm/list`;
-const MORSI = { appSays: null, id: "cust-morsi", link: `${LIST_LINK}?validate=42&name=Dr.%20Mohamed%20Morsi`, listType: "AM" as const, name: "Dr. Mohamed Morsi", status: "Not validated yet (under To validate)", where: "Doctor" };
+const MORSI = { appSays: null, id: "cust-morsi", link: `${LIST_LINK}?validate=42&name=Dr.%20Mohamed%20Morsi`, listType: "AM" as const, name: "Dr. Mohamed Borsi", status: "Not validated yet (under To validate)", where: "Doctor" };
 
 /** Gives the desk an assistant that answers from `answers`, in order; null = it could not write one. */
 function withAssistant(world: World, answers: Array<SupportAssistantAnswer | null>, options: { listReadable?: boolean; manager?: boolean; rep?: boolean } = {}): SupportAssistantInput[] {
@@ -1546,21 +1598,21 @@ function withAssistant(world: World, answers: Array<SupportAssistantAnswer | nul
 async function testTheAssistantWalksAValidation() {
   const world = makeWorld();
   const asked = withAssistant(world, [
-    { customerId: "cust-morsi", kind: "reply", solved: false, text: `I found Dr. Mohamed Morsi on your List. Open him here: ${MORSI.link} — what do you see on the screen?` },
+    { customerId: "cust-morsi", kind: "reply", solved: false, text: `I found Dr. Mohamed Borsi on your List. Open him here: ${MORSI.link} — what do you see on the screen?` },
     { customerId: null, kind: "reply", solved: false, text: "Good. Now press “Take photo” and take the clinic's sign." },
     { customerId: null, kind: "reply", solved: true, text: "Done — he shows Validated now." },
   ]);
   world.understanding = { confident: true, intent: "validation_other", reason: null };
-  assert.equal(await handleSupportBotUpdate(said("I cannot validate Dr. Muhammad Morsi"), world.ports), "answered");
+  assert.equal(await handleSupportBotUpdate(said("I cannot validate Dr. Muhammad Borsi"), world.ports), "answered");
   assert.equal(world.understood.length, 1, "the first message is still labelled: that is how the desk knows it is about validating");
   assert.ok(world.log.includes("read:list:E-1"), "the rep's OWN list is read, by the HR ID the desk proved — never one typed");
-  assert.equal(lastSent(world).text, asked[0] && `I found Dr. Mohamed Morsi on your List. Open him here: ${MORSI.link} — what do you see on the screen?`, "Claude's checked reply is what the rep reads");
+  assert.equal(lastSent(world).text, asked[0] && `I found Dr. Mohamed Borsi on your List. Open him here: ${MORSI.link} — what do you see on the screen?`, "Claude's checked reply is what the rep reads");
   assert.equal(lastSent(world).buttons, null);
   assert.equal(botKeys(world).at(-1), "assistant", "kept on the thread under its own key");
   const open = world.conversations[0]!;
   assert.equal(open.coach.stage, "assistant");
-  assert.equal(open.coach.customerName, "Dr. Mohamed Morsi", "the customer it found is the ticket's customer");
-  assert.equal(asked[0]!.state.history.at(-1)?.text, "I cannot validate Dr. Muhammad Morsi");
+  assert.equal(open.coach.customerName, "Dr. Mohamed Borsi", "the customer it found is the ticket's customer");
+  assert.equal(asked[0]!.state.history.at(-1)?.text, "I cannot validate Dr. Muhammad Borsi");
   assert.equal(asked[0]!.facts.mode, "validation");
   assert.ok(!JSON.stringify(asked[0]).includes("E-1"), "no HR ID reaches the model");
 
@@ -1600,9 +1652,9 @@ async function testTheAssistantHandsOverThroughTheDesk() {
   const noSign = makeWorld();
   withAssistant(noSign, [{ customerId: "cust-morsi", kind: "handover", reason: "building_no_sign" }]);
   noSign.understanding = { confident: true, intent: "validation_nosign", reason: null };
-  await handleSupportBotUpdate(said("Dr Mohamed Morsi's building has no sign"), noSign.ports);
+  await handleSupportBotUpdate(said("Dr Mohamed Borsi's building has no sign"), noSign.ports);
   assert.equal(noSign.conversations[0]!.handoverReason, "building_no_sign");
-  assert.equal(noSign.conversations[0]!.coach.customerName, "Dr. Mohamed Morsi");
+  assert.equal(noSign.conversations[0]!.coach.customerName, "Dr. Mohamed Borsi");
   assert.equal(botKeys(noSign).at(-1), "handover_done_customer");
 
   // A walk that never ends goes to the owner whole.
@@ -1661,7 +1713,7 @@ async function testTheAssistantStaysInItsLane() {
   assert.ok(!unread.log.includes("assistant:write"));
 }
 
-// "Either you answer him, or you help him, or you guide him, and the last thing, you make him talk to Omar Gawish."
+// "Either you answer him, or you help him, or you guide him, and the last thing, you make him talk to the owner."
 async function testTheAssistantGuidesARepThroughAnyPage() {
   const plan = findSupportGuide("crm_plan")!;
   const approve = (world: World, key: string) => {
@@ -1688,7 +1740,7 @@ Which week do you see at the top?` }], { rep: true });
   assert.equal(world.conversations[0]!.coach.stage, "assistant", "the next message is answered by the guide too");
   assert.ok(lastSent(world).text.includes(planLink));
 
-  // A page that cannot answer it: Omar Gawish, saved first, then the fixed text.
+  // A page that cannot answer it: the owner, saved first, then the fixed text.
   const stuck = makeWorld();
   approve(stuck, "crm_plan");
   withAssistant(stuck, [{ customerId: null, kind: "handover", reason: "unsolved" }], { rep: true });
@@ -1700,12 +1752,12 @@ Which week do you see at the top?` }], { rep: true });
   // A validation question asked as a general one: the validation walk takes it, with the rep's own List.
   const validate = makeWorld();
   approve(validate, "crm_list");
-  const walked = withAssistant(validate, [{ customerId: null, kind: "handover", reason: "start_validation" }, { customerId: "cust-morsi", kind: "reply", solved: false, text: "I found Dr. Mohamed Morsi on your List. Are you at the clinic now?" }], { rep: true });
+  const walked = withAssistant(validate, [{ customerId: null, kind: "handover", reason: "start_validation" }, { customerId: "cust-morsi", kind: "reply", solved: false, text: "I found Dr. Mohamed Borsi on your List. Are you at the clinic now?" }], { rep: true });
   validate.understanding = { confident: true, intent: "other", reason: null };
   assert.equal(await handleSupportBotUpdate(said("Morsi's clinic won't go through"), validate.ports), "answered");
   assert.deepEqual(walked.map((input) => input.facts.mode), ["guide", "validation"]);
   assert.ok(validate.log.includes("read:list:E-1"));
-  assert.equal(lastSent(validate).text, "I found Dr. Mohamed Morsi on your List. Are you at the clinic now?");
+  assert.equal(lastSent(validate).text, "I found Dr. Mohamed Borsi on your List. Are you at the clinic now?");
 
   // Not a rep, or no page approved for a rep: the fixed texts as before, and nothing is written.
   const manager = makeWorld();
@@ -1731,14 +1783,14 @@ Which week do you see at the top?` }], { rep: true });
 
 async function testGetHelpOpensTheAssistant() {
   const world = makeWorld();
-  const asked = withAssistant(world, [{ customerId: "cust-morsi", kind: "reply", solved: false, text: "Let's validate Dr. Mohamed Morsi together. Are you at the clinic now?" }]);
-  const context: SupportHelpContext = { customerId: "cust-morsi", customerName: "Dr. Mohamed Morsi", listType: "AM", reason: "no_signboard", step: null, topic: "validation" };
+  const asked = withAssistant(world, [{ customerId: "cust-morsi", kind: "reply", solved: false, text: "Let's validate Dr. Mohamed Borsi together. Are you at the clinic now?" }]);
+  const context: SupportHelpContext = { customerId: "cust-morsi", customerName: "Dr. Mohamed Borsi", listType: "AM", reason: "no_signboard", step: null, topic: "validation" };
   world.links.set("help", { context, hrId: "E-1", loginId: "mona" });
   assert.equal(await handleSupportBotUpdate(commanded("start", "help"), world.ports), "answered");
   assert.equal(asked[0]!.state.history[0]!.text, supportHelpLine(context), "the press is told to Claude as a sentence naming the customer and the notice");
-  assert.ok(supportHelpLine(context).includes("Dr. Mohamed Morsi") && supportHelpLine(context).includes("no_signboard"));
+  assert.ok(supportHelpLine(context).includes("Dr. Mohamed Borsi") && supportHelpLine(context).includes("no_signboard"));
   assert.equal(world.conversations[0]!.coach.stage, "assistant");
-  assert.equal(lastSent(world).text, "Let's validate Dr. Mohamed Morsi together. Are you at the clinic now?");
+  assert.equal(lastSent(world).text, "Let's validate Dr. Mohamed Borsi together. Are you at the clinic now?");
 }
 
 async function testAnHrIdAmongTheLinkedOnesIsAccepted() {

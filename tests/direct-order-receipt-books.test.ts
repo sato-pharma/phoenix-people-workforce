@@ -664,7 +664,7 @@ const ORDER_USED = "33333333-3333-4333-8333-333333333333";
 const PHOTO = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8]).toString("base64")}`;
 
 const MOMEN = createAccessContext({ hrId: "AI-0001", loginId: "momen", role: "District Manager", source: "session" });
-const STRANGER = createAccessContext({ hrId: "PD-0012", loginId: "eleiwa", role: "District Manager", source: "session" });
+const STRANGER = createAccessContext({ hrId: "PD-0012", loginId: "elall", role: "District Manager", source: "session" });
 const ADMIN = createAccessContext({ hrId: "B-10", loginId: "owner", role: "Super Admin", source: "session" });
 const CEO = createAccessContext({ hrId: "CEO-1", loginId: "anwar", role: "CEO", source: "session" });
 const FINANCE = createAccessContext({ hrId: "B-185", loginId: "finance", role: "Finance Manager", source: "session" });
@@ -872,7 +872,7 @@ async function behaviourTests() {
   {
     const standIn: StandIn = { tables: tables(), rpc: databaseFunctions() };
     await withPostgrestStandIn(standIn, async (seen) => {
-      await rejectsWith(issueDirectOrderReceiptBook(ADMIN, { bookNo: 2, holderHrId: "AI-0001" }), /another manager's name printed/, "book 2 carries Mohamed Eleiwa's name");
+      await rejectsWith(issueDirectOrderReceiptBook(ADMIN, { bookNo: 2, holderHrId: "AI-0001" }), /another manager's name printed/, "book 2 carries Merna Elall's name");
       await rejectsWith(issueDirectOrderReceiptBook(MOMEN, { bookNo: 2, holderHrId: "PD-0012" }), /Only Finance/, "a District Manager cannot hand out books");
       await closeDirectOrderReceiptBook(ADMIN, { bookNo: 1, kind: "lost", note: "left in a taxi" });
       const byserial = new Map(standIn.tables.direct_order_receipts.map((r) => [r.serial, r.state]));
@@ -902,7 +902,7 @@ async function behaviourTests() {
     const standIn: StandIn = { tables: tables() };
     await withPostgrestStandIn(standIn, async () => {
       await rejectsWith(issueDirectOrderReceiptBook(ADMIN, { bookNo: 2, holderHrId: "PD-0012" }), /not an employee still at work/, "nobody by that id");
-      standIn.tables.employees.push({ hr_id: "PD-0012", full_name: "Mohamed Eleiwa", employment_status: "resigned", line_id: 2 });
+      standIn.tables.employees.push({ hr_id: "PD-0012", full_name: "Merna Elall", employment_status: "resigned", line_id: 2 });
       await rejectsWith(issueDirectOrderReceiptBook(ADMIN, { bookNo: 2, holderHrId: "PD-0012" }), /not an employee still at work/, "a leaver never receives a book");
       standIn.tables.employees[0].employment_status = "active";
       await issueDirectOrderReceiptBook(ADMIN, { bookNo: 2, holderHrId: "PD-0012" });
@@ -916,7 +916,7 @@ async function behaviourTests() {
     standIn.tables.direct_order_receipt_books.push({ book_no: 3, first_serial: 101, last_serial: 150, printed_holder_hr_id: "AI-0030", holder_hr_id: null, status: "in_store", issued_at: null, closed_at: null });
     standIn.tables.employees.push(
       { hr_id: "AI-0030", full_name: "Anti Infective Manager", job_title: "District Sales Manager", employment_status: "active", line_id: 1 },
-      { hr_id: "PD-0012", full_name: "Mohamed Eleiwa", job_title: "District Sales Manager", employment_status: "active", line_id: 2 },
+      { hr_id: "PD-0012", full_name: "Merna Elall", job_title: "District Sales Manager", employment_status: "active", line_id: 2 },
     );
     await withPostgrestStandIn(standIn, async () => {
       await rejectsWith(

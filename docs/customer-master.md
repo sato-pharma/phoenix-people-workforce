@@ -2,7 +2,7 @@
 
 Audit REC-009 (finding F-SAL-010), 14 November 2026.
 
-A customer (a pharmacy, a hospital, a sales customer) is handled in five folders and the Source of Sales customer map. Each folder owns a different job, and each one used to fold names its own way. Because of that, the same pharmacy could fold to different keys on different screens.
+A customer (a pharmacy, a hospital, a sales customer) is handled in six folders and the Source of Sales customer map. Each folder owns a different job, and each one used to fold names its own way. Because of that, the same pharmacy could fold to different keys on different screens.
 
 ## The one name key
 
@@ -24,7 +24,7 @@ It is read by:
 - Direct Orders' evidence and geography checks;
 - Phoenix CRM's pharmacy rules (`pharmacyNameKey` builds on it).
 
-## The five folders
+## The six folders
 
 | Folder | Owns | Name rule |
 | --- | --- | --- |
@@ -32,6 +32,7 @@ It is read by:
 | `src/lib/pharmacy-search/` | Pharmacy Search: Source of Sales customers, the direct-order registers, nearby hospitals | the one key |
 | `src/lib/customer-pharmacy-mapping/` | Marketing's links between a sales customer and a marketing pharmacy, and their readiness | no fold of its own |
 | `src/lib/customer-identity/` | Suggestions that a CRM doctor or pharmacist is a sales customer | `identityNameKey`: a person's name |
+| `src/lib/pharmacy-register/` | The pharmacy register: every pharmacy two or more distributors sell to, once, with its Sato code (Pharmacy Master) | `foldSheetText`, compared by sound, never shown |
 | `src/lib/customer-360/` | Customer 360 pages, export and pharmacy matches, on the closing | `pharmacyNameKey`, built on the one key |
 | Source of Sales customer map (`src/lib/sales/customer-mapping.ts`, `src/lib/sales/normalizer/`) | A sales customer's stable master id, and a distributor's aliases | `normalizeIdentityText`, `normalizeAliasKey` |
 

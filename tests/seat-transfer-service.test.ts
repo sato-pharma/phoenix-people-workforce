@@ -157,7 +157,7 @@ export async function runSeatTransferServiceTests() {
   assert.equal(options.employee.hrId, "B-12", "the employee is found despite the mixed-case path segment");
   assert.deepEqual(options.otherLineVacantSeats, [], "a line-less employee gets no other-line seats and no extra query");
 
-  // A line move (Omaima Wael, Anti Infective -> Pedia, same area) goes to phx_move_employee_to_line,
+  // A line move (AI-0009, Anti Infective -> Pedia, same area) goes to phx_move_employee_to_line,
   // which moves the line, fills the destination seat's vacancy and opens one for the seat left.
   // Without the routing the seat transfer refuses another line's seat, and the only route left was
   // resigning the person and re-hiring them.
@@ -216,7 +216,7 @@ export async function runSeatTransferServiceTests() {
     from(table: string) {
       const filters: Array<[string, string, unknown]> = [];
       const rows = () => {
-        if (table === "employees") return [{ hr_id: "AI-0009", full_name: "Omaima Wael", line_id: 3, employment_status: "active" }];
+        if (table === "employees") return [{ hr_id: "AI-0009", full_name: "Osama Wasiem", line_id: 3, employment_status: "active" }];
         if (table === "lines") {
           const all = [{ id: 3, code: "AIF", name: "Anti Infective" }, { id: 5, code: "PED", name: "Pedia" }];
           return all.filter((line) => filters.every(([op, col, val]) => op !== "eq" || (line as Record<string, unknown>)[col] === val));

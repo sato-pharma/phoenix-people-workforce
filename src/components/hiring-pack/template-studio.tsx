@@ -61,6 +61,7 @@ import {
   type CustomTemplateGroup,
   type CustomTemplatePrintSides,
 } from "@/lib/hiring-pack/custom-templates";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 const inputClassName =
   "h-10 rounded-xl border-phx-line bg-white/95 text-sm shadow-sm focus:border-phx-accent-line focus:ring-phx-accent/15";
@@ -466,7 +467,7 @@ export function TemplateStudio({
         setSourceName(file.name);
         setName((current) => current || file.name.replace(/\.[^.]+$/, ""));
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "That file could not be read.");
+        setError(readFailureMessage(cause, "That file could not be read."));
       } finally {
         setReading(false);
         if (fileInputRef.current) fileInputRef.current.value = "";
@@ -555,7 +556,7 @@ export function TemplateStudio({
       clearDraft();
       await loadTemplates();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save the template.");
+      setError(saveFailureMessage(cause, "Could not save the template."));
     } finally {
       setSaving(false);
     }
@@ -588,7 +589,7 @@ export function TemplateStudio({
           {open ? "Hide" : loaded ? `Show ${templates.length}` : "Show"}
         </Button>
       }
-      description="A document uploaded here becomes a paper this system prints — no code, no deploy. A PDF is converted to images in your browser and its page size is read from the file itself."
+      description="A document uploaded here becomes a paper this system prints. A PDF is turned into pictures in your browser, and its page size is read from the file itself."
       title="Company templates"
     >
       {!open ? null : (
@@ -682,9 +683,9 @@ export function TemplateStudio({
 
               {pages.length > 0 ? (
                 <>
-                  {/* The pages, as they will print. Scrolls INSIDE its own strip — the page itself
-                      never scrolls sideways (the fits-the-screen rule). */}
-                  <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
+                  {/* The pages, as they will print. A long paper WRAPS onto a second row: nothing here
+                      scrolls sideways (the fits-the-screen rule). */}
+                  <div className="mt-4 flex flex-wrap gap-3 pb-2">
                     {pages.map((page, index) => (
                       <figure className="shrink-0" key={page.previewUrl}>
                         {/* eslint-disable-next-line @next/next/no-img-element -- a blob: URL from
@@ -866,7 +867,7 @@ export function TemplateStudio({
                         className={inputClassName}
                         id="template-note"
                         onChange={(event) => setNote(event.target.value)}
-                        placeholder="Signed at enrolment and filed with the insurer."
+                        placeholder="e.g. Filed with the insurer"
                         value={note}
                       />
                     </div>

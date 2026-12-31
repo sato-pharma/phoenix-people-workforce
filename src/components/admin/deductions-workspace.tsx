@@ -53,6 +53,7 @@ import {
   adminPanelHeaderClassName,
 } from "@/components/admin/admin-design-tokens";
 import { DeductionsConfirmDialog } from "@/components/admin/deductions-confirm-dialog";
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
 import { CheckTile } from "@/components/ui/form-kit";
 import {
   phxButtonApproveDenseClassName,
@@ -64,10 +65,15 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { APPROVAL_CHART_TAB } from "@/lib/approval-charts/tabs";
 import { cn } from "@/lib/utils";
 import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-detail";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 import { DisputesTab } from "./deductions-disputes-tab";
+import { LoadingLine } from "@/components/ui/loading-line";
+import { plural } from "@/lib/format/plural";
 
 type CandidateApiRow = {
   id: string;
@@ -237,7 +243,7 @@ function buildMonthGrid(monthKey: string, dates: readonly string[] = []): Array<
  */
 function HolidayBridgeCell({ row }: { row: CandidateApiRow }) {
   const bridges = row.holidayBridges ?? [];
-  if (bridges.length === 0) return <span className="text-slate-300">—</span>;
+  if (bridges.length === 0) return <span className="text-slate-400">—</span>;
   return (
     <span className="flex flex-col gap-1">
       {bridges.map((bridge) => (
@@ -428,7 +434,7 @@ function DeductionDaysEditor({
     if (overDetected) {
       setError(
         row.unit === "days"
-          ? `Only ${row.rawValue} day(s) were detected — you cannot deduct more than that.`
+          ? `Only ${row.rawValue} ${plural(row.rawValue, "day was", "days were")} detected — you cannot deduct more than that.`
           : `The entry is for ${money(enteredAmount)} EGP — you cannot deduct more than that here. Change the entry itself.`,
       );
       return;
@@ -462,7 +468,7 @@ function DeductionDaysEditor({
       onClose();
     } catch (saveError) {
       reportPushedLineAfterRefusal(saveError, row.id, onPushState);
-      setError(saveError instanceof Error ? saveError.message : "Unable to save these days.");
+      setError(saveFailureMessage(saveError, "Unable to save these days."));
     } finally {
       setSaving(false);
     }
@@ -545,7 +551,7 @@ function DeductionDaysEditor({
                 <div
                   className={[
                     "px-1 pb-1 text-center text-phx-sm font-black uppercase tracking-[0.06em]",
-                    index === FRIDAY_COLUMN ? "text-orange-500" : "text-slate-400",
+                    index === FRIDAY_COLUMN ? "text-orange-500" : "text-slate-500",
                   ].join(" ")}
                   key={label}
                 >
@@ -575,7 +581,7 @@ function DeductionDaysEditor({
                       "flex h-9 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 whitespace-nowrap border text-xs font-bold tabular-nums transition sm:min-w-[2.4rem] sm:flex-row sm:gap-1",
                       checked
                         ? "border-orange-400 bg-white text-slate-900"
-                        : "border-slate-200 bg-slate-100 text-slate-400 line-through",
+                        : "border-slate-200 bg-slate-100 text-slate-500 line-through",
                     ].join(" ")}
                     key={date}
                     title={date}
@@ -596,7 +602,7 @@ function DeductionDaysEditor({
               on the job title (isFieldWorkforceWeeklyOff), so it is deliberately
               not tinted here rather than asserting a rule that is wrong for half
               the company. */}
-          <p className="text-phx-sm font-semibold uppercase tracking-[0.08em] text-slate-400">
+          <p className="text-phx-sm font-semibold uppercase tracking-[0.08em] text-slate-500">
             Tickable days are the ones detected · greyed days were not flagged · Friday column tinted
           </p>
         </div>
@@ -665,7 +671,7 @@ function DeductionDaysEditor({
       {!flaggedDay && manualQuantity && row.unit === "days" && parsedQuantity !== tickedDays(row, selected.length) ? (
         <p className="flex flex-wrap items-center gap-2 text-phx-xs font-bold text-amber-800">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-          You typed {quantity} but the ticked dates come to {tickedDays(row, selected.length)} day(s) — the typed number is what gets deducted.
+          You typed {quantity} but the ticked dates come to {tickedDays(row, selected.length)} {plural(tickedDays(row, selected.length), "day")} — the typed number is what gets deducted.
           <button
             className="inline-flex items-center gap-1 whitespace-nowrap uppercase tracking-[0.08em] underline transition hover:text-orange-600"
             onClick={resetQuantityToTicks}
@@ -686,7 +692,7 @@ function DeductionDaysEditor({
       {overDetected ? (
         <p className="text-phx-xs font-bold text-red-700">
           {row.unit === "days"
-            ? `Only ${row.rawValue} day(s) were detected for this employee — you cannot deduct more than that.`
+            ? `Only ${row.rawValue} ${plural(row.rawValue, "day was", "days were")} detected for this employee — you cannot deduct more than that.`
             : `The entry is for ${money(enteredAmount)} EGP — you cannot deduct more than that here.`}
         </p>
       ) : null}
@@ -748,7 +754,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   if (!response.ok || payload?.success === false) {
     // The refusal's own body rides on the error: a decision refused after a pushed line came off
     // says where that line stands now (pushedLineAfterRefusal).
-    throw Object.assign(new Error(payload?.error || payload?.message || `Request failed (${response.status})`), { payload });
+    throw Object.assign(new Error(replyMessage(payload, `Request failed (${response.status})`)), { payload });
   }
   return payload;
 }
@@ -1008,7 +1014,7 @@ function CandidateDecideRow({
       setOpen(false);
     } catch (decideError) {
       reportPushedLineAfterRefusal(decideError, row.id, onPushState);
-      setError(decideError instanceof Error ? decideError.message : "Unable to record this decision.");
+      setError(saveFailureMessage(decideError, "Unable to record this decision."));
     } finally {
       setSubmitting(false);
     }
@@ -1204,7 +1210,7 @@ function LeaveBalanceControl({
       );
       setPreview(payload.preview);
     } catch (previewError) {
-      setError(previewError instanceof Error ? previewError.message : "Unable to read the leave balance.");
+      setError(readFailureMessage(previewError, "Unable to read the leave balance."));
     } finally {
       setLoading(false);
     }
@@ -1225,7 +1231,7 @@ function LeaveBalanceControl({
       setComment("");
       onChanged(notices.length > 0);
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "Unable to change the leave balance.");
+      setError(saveFailureMessage(sendError, "Unable to change the leave balance."));
     } finally {
       setBusy(false);
     }
@@ -1465,7 +1471,7 @@ function BulkDecideBar({
             chargeDays: 0,
             availableDays: null,
             periodStart: null,
-            refusal: previewError instanceof Error ? previewError.message : "Unable to read the leave balance.",
+            refusal: readFailureMessage(previewError, "Unable to read the leave balance."),
             alreadyCleared: false,
             withinFirstSixMonths: false,
             employeeHasLeft: false,
@@ -1519,7 +1525,7 @@ function BulkDecideBar({
           } catch (chargeError) {
             failed.push({
               name: nameById.get(candidateId) ?? "Name unavailable",
-              message: chargeError instanceof Error ? chargeError.message : "Unable to change the leave balance.",
+              message: saveFailureMessage(chargeError, "Unable to change the leave balance."),
             });
           }
           setProgress((current) => current + 1);
@@ -1577,7 +1583,7 @@ function BulkDecideBar({
           reportPushedLineAfterRefusal(decideError, row.id, onPushState);
           failed.push({
             name: employeeLabel(row),
-            message: decideError instanceof Error ? decideError.message : "Unable to record this decision.",
+            message: saveFailureMessage(decideError, "Unable to record this decision."),
           });
         }
         setProgress((current) => current + 1);
@@ -1605,7 +1611,7 @@ function BulkDecideBar({
             className={phxFieldClassName}
             disabled={running}
             onChange={(event) => setReason(event.target.value)}
-            placeholder="Comment (optional, applied to all selected)"
+            placeholder="Comment (optional, all selected)"
             value={reason}
           />
           {leaveOpen ? (
@@ -1835,11 +1841,11 @@ function PushControl({
       };
       const lineId = payload.line?.lineId;
       if (!response.ok || payload.success === false || !lineId) {
-        throw new Error(payload.error || payload.message || `Push failed (${response.status})`);
+        throw new Error(replyMessage(payload, `Push failed (${response.status})`));
       }
       onPushChange(row.id, String(lineId));
     } catch (pushError) {
-      setError(pushError instanceof Error ? pushError.message : "Unable to push this deduction.");
+      setError(saveFailureMessage(pushError, "Unable to push this deduction."));
     } finally {
       setBusy(false);
     }
@@ -1861,11 +1867,11 @@ function PushControl({
       // with success:false, and the end-state is still "not pushed" — only a real
       // HTTP error is a failure worth showing.
       if (!response.ok) {
-        throw new Error(payload.error || payload.message || `Withdraw failed (${response.status})`);
+        throw new Error(replyMessage(payload, `Withdraw failed (${response.status})`));
       }
       onPushChange(row.id, null);
     } catch (withdrawError) {
-      setError(withdrawError instanceof Error ? withdrawError.message : "Unable to withdraw this deduction.");
+      setError(saveFailureMessage(withdrawError, "Unable to withdraw this deduction."));
     } finally {
       setBusy(false);
     }
@@ -2023,7 +2029,7 @@ function AddManualDeduction({
       );
       setPicked({ hrId: match.hrId, name: payload.employee.name || match.name, dayRate: payload.employee.dayRate });
     } catch (pickError) {
-      setError(pickError instanceof Error ? pickError.message : "Could not load that employee's day rate.");
+      setError(readFailureMessage(pickError, "Could not load that employee's day rate."));
     }
   }
 
@@ -2071,7 +2077,7 @@ function AddManualDeduction({
       }
       setOpen(false);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Could not add this deduction.");
+      setError(saveFailureMessage(saveError, "Could not add this deduction."));
     } finally {
       setSaving(false);
     }
@@ -2085,7 +2091,7 @@ function AddManualDeduction({
         type="button"
       >
         <UserPlus className="h-3.5 w-3.5" />
-        Add employee
+        Add Employee
       </button>
     );
   }
@@ -2103,7 +2109,7 @@ function AddManualDeduction({
               setQuery(event.target.value);
               setPicked(null);
             }}
-            placeholder="Type a name…"
+            placeholder="Type a name"
             value={query}
           />
           {matches.length > 0 ? (
@@ -2129,7 +2135,7 @@ function AddManualDeduction({
               ))}
             </ul>
           ) : null}
-          {searching ? <span className="text-phx-sm font-semibold text-slate-400">Searching…</span> : null}
+          {searching ? <span className="text-phx-sm font-semibold text-slate-500">Searching…</span> : null}
         </label>
 
         <label className="flex flex-col gap-1">
@@ -2364,7 +2370,7 @@ function CategoryTab({
         setDayEntriesUnavailable(Boolean(payload.dayEntriesUnavailable));
       })
       .catch((loadError) => {
-        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Unable to load candidates.");
+        if (!cancelled) setError(readFailureMessage(loadError, "Unable to load candidates."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -2756,8 +2762,8 @@ function CategoryTab({
                           ) : row.unit === "days" ? (
                             <p>
                               <span className={narrowed ? "font-black text-orange-600" : ""}>{appliedDays}</span>
-                              {narrowed ? <span className="text-xs text-slate-400"> of {row.rawValue}</span> : null}
-                              <span className="text-xs text-slate-500"> day(s)</span>
+                              {narrowed ? <span className="text-xs text-slate-500"> of {row.rawValue}</span> : null}
+                              <span className="text-xs text-slate-500"> {plural(narrowed ? row.rawValue : appliedDays, "day")}</span>
                             </p>
                           ) : null}
                           <p className={row.unit === "days" ? "mt-0.5 text-xs text-slate-700" : "text-xs text-slate-700"}>
@@ -2880,7 +2886,7 @@ function CategoryTab({
                       <span className="font-black text-orange-600">Enter days — nothing is deducted yet</span>
                     ) : (
                       <>
-                        {row.unit === "days" ? `${appliedDays}${narrowed ? ` of ${row.rawValue}` : ""} day(s)` : ""} ·{" "}
+                        {row.unit === "days" ? `${appliedDays}${narrowed ? ` of ${row.rawValue}` : ""} ${plural(narrowed ? ` of ${row.rawValue}` : "", "day")}` : ""} ·{" "}
                         {amount != null ? `${money(amount)} EGP` : "requires review"}
                       </>
                     )}
@@ -2990,7 +2996,7 @@ function PublicationPanel({
       .then((payload) => setPublications(payload.publications))
       .catch((error) => {
         setPublications(null);
-        setLoadError(error instanceof Error ? error.message : "The publish status could not be read.");
+        setLoadError(readFailureMessage(error, "The publish status could not be read."));
       })
       .finally(() => setLoading(false));
   }
@@ -3012,11 +3018,11 @@ function PublicationPanel({
       });
       setMessage({
         tone: "success",
-        text: `Published ${payload.candidateCount} candidate(s) across ${payload.employeeCount} employee(s) for ${monthLabel(monthKey)}.`,
+        text: `Published ${payload.candidateCount} ${plural(payload.candidateCount, "candidate")} across ${payload.employeeCount} ${plural(payload.employeeCount, "employee")} for ${monthLabel(monthKey)}.`,
       });
       reload();
     } catch (error) {
-      setMessage({ tone: "error", text: error instanceof Error ? error.message : "Publish failed." });
+      setMessage({ tone: "error", text: saveFailureMessage(error, "Publish failed.") });
     } finally {
       setPublishing(false);
       setConfirming(false);
@@ -3031,7 +3037,7 @@ function PublicationPanel({
         <div className="min-w-0">
           <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">Publish status — {monthLabel(monthKey)}</p>
           {loading ? (
-            <p className="mt-1 text-sm font-semibold text-slate-500">Loading…</p>
+            <LoadingLine className="mt-1 text-sm font-semibold text-slate-500">Loading…</LoadingLine>
           ) : loadError ? (
             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold text-rose-700">
               <XCircle className="h-4 w-4 shrink-0" />
@@ -3049,8 +3055,8 @@ function PublicationPanel({
             <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm font-semibold text-emerald-700">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               Published {cairoInstant(active.publishedAt)} (Cairo)
-              {active.publishedByName ? ` by ${active.publishedByName}` : ""} · {active.candidateCount} candidate(s) ·{" "}
-              {active.employeeCount} employee(s)
+              {active.publishedByName ? ` by ${active.publishedByName}` : ""} · {active.candidateCount} {plural(active.candidateCount, "candidate")} ·{" "}
+              {active.employeeCount} {plural(active.employeeCount, "employee")}
             </p>
           ) : (
             <p className="mt-1 text-sm font-semibold text-slate-500">Not yet published for this month.</p>
@@ -3092,7 +3098,7 @@ function PublicationPanel({
         </p>
       ) : null}
       {publications && publications.length > 1 ? (
-        <p className="mt-2 text-phx-xs text-slate-400">{publications.length - 1} prior publication(s) superseded — full history preserved for audit.</p>
+        <p className="mt-2 text-phx-xs text-slate-500">{publications.length - 1} prior {plural(publications.length - 1, "publication")} superseded — full history preserved for audit.</p>
       ) : null}
     </div>
   );
@@ -3121,7 +3127,7 @@ function OverviewTab({
         if (!cancelled) setSummary(payload.summary);
       })
       .catch((loadError) => {
-        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Unable to load the overview.");
+        if (!cancelled) setError(readFailureMessage(loadError, "Unable to load the overview."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -3131,7 +3137,7 @@ function OverviewTab({
     };
   }, [monthKey]);
 
-  if (loading) return <p className="p-6 text-sm font-semibold text-slate-500">Loading…</p>;
+  if (loading) return <LoadingLine className="p-6 text-sm font-semibold text-slate-500">Loading…</LoadingLine>;
   if (error) return <p className="p-6 text-sm font-semibold text-red-700">{error}</p>;
   if (!summary) return null;
 
@@ -3176,7 +3182,7 @@ function OverviewTab({
             </p>
             <p className="mt-1 text-2xl font-black text-slate-900">{money(willPublish?.totalAmount ?? 0)}</p>
             <p className="mt-0.5 text-xs font-semibold text-slate-500">
-              {willPublish?.candidateCount ?? 0} candidate(s) · {willPublish?.employeeCount ?? 0} employee(s)
+              {willPublish?.candidateCount ?? 0} {plural(willPublish?.candidateCount ?? 0, "candidate")} · {willPublish?.employeeCount ?? 0} {plural(willPublish?.employeeCount ?? 0, "employee")}
             </p>
             {(pending?.candidateCount ?? 0) > 0 ? (
               <p className="mt-1 text-xs font-bold text-amber-700">
@@ -3213,7 +3219,7 @@ function ByEmployeeTab({ monthKey }: { monthKey: string }) {
         if (!cancelled) setSummary(payload.summary);
       })
       .catch((loadError) => {
-        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Unable to load this employee's summary.");
+        if (!cancelled) setError(readFailureMessage(loadError, "Unable to load this employee's summary."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -3226,7 +3232,7 @@ function ByEmployeeTab({ monthKey }: { monthKey: string }) {
   return (
     <div className={cn("border border-slate-200 bg-white p-5", adminPanelDepthClassName)}>
       <label className="flex max-w-sm items-center gap-2 text-xs font-black uppercase tracking-[0.1em] text-slate-500">
-        Employee HR_ID
+        Employee HR ID
         <input
           className={phxFieldClassName}
           onChange={(event) => setEmployeeHrId(event.target.value)}
@@ -3245,7 +3251,7 @@ function ByEmployeeTab({ monthKey }: { monthKey: string }) {
         </button>
       </label>
 
-      {loading ? <p className="mt-4 text-sm font-semibold text-slate-500">Loading…</p> : null}
+      {loading ? <LoadingLine className="mt-4 text-sm font-semibold text-slate-500">Loading…</LoadingLine> : null}
       {error ? <p className="mt-4 text-sm font-semibold text-red-700">{error}</p> : null}
       {!loading && query.trim() && !summary && !error ? (
         <p className="mt-4 text-sm font-semibold text-slate-500">No deductions found for {query} in {monthLabel(monthKey)}.</p>
@@ -3276,12 +3282,12 @@ function ByEmployeeTab({ monthKey }: { monthKey: string }) {
                     <div className="flex items-center justify-between">
                       <span className="whitespace-nowrap text-sm font-semibold text-slate-800">{config.label}</span>
                       <span className="whitespace-nowrap text-sm font-black text-slate-900">
-                        {(willPublish?.days ?? 0) > 0 ? `${willPublish!.days} day(s) · ` : ""}
+                        {(willPublish?.days ?? 0) > 0 ? `${willPublish!.days} ${plural(willPublish!.days, "day")} · ` : ""}
                         {money(willPublish?.amount ?? 0)} EGP
                       </span>
                     </div>
                     {pending ? (
-                      <p className="mt-1 whitespace-nowrap text-xs font-bold text-amber-700">
+                      <p className="mt-1 text-xs font-bold text-amber-700">
                         + {pending.candidateCount} pending ({money(pending.amount)} EGP) — not publishing
                       </p>
                     ) : null}
@@ -3401,7 +3407,7 @@ function LeaverSettlementPanel({ monthKey }: { monthKey: string }) {
         } catch (error) {
           stepped = stepped.map((run) =>
             run.key === entry.key
-              ? { ...run, state: "failed" as const, error: error instanceof Error ? error.message : "Connector failed." }
+              ? { ...run, state: "failed" as const, error: saveFailureMessage(error, "Connector failed.") }
               : run,
           );
         }
@@ -3413,11 +3419,11 @@ function LeaverSettlementPanel({ monthKey }: { monthKey: string }) {
       setMessage({
         tone: failed.length > 0 ? "error" : "success",
         text:
-          `Settlement for ${picked.name}: ${created} candidate(s) found.` +
-          (failed.length > 0 ? ` ${failed.length} connector(s) failed.` : " They go to Pending for your decision."),
+          `Settlement for ${picked.name}: ${created} ${plural(created, "candidate")} found.` +
+          (failed.length > 0 ? ` ${failed.length} ${plural(failed.length, "connector")} failed.` : " They go to Pending for your decision."),
       });
     } catch (error) {
-      setMessage({ tone: "error", text: error instanceof Error ? error.message : "Settlement run failed." });
+      setMessage({ tone: "error", text: saveFailureMessage(error, "Settlement run failed.") });
     } finally {
       setRunning(false);
     }
@@ -3440,7 +3446,7 @@ function LeaverSettlementPanel({ monthKey }: { monthKey: string }) {
               setPicked(null);
               setQuery(event.target.value);
             }}
-            placeholder="Search a leaver by name…"
+            placeholder="Search a leaver by name"
             value={query}
           />
           {matches.length > 0 ? (
@@ -3456,7 +3462,7 @@ function LeaverSettlementPanel({ monthKey }: { monthKey: string }) {
                     }}
                     type="button"
                   >
-                    <span className="whitespace-nowrap text-xs font-bold text-slate-900">{match.name}</span>
+                    <span className="break-words text-xs font-bold text-slate-900">{match.name}</span>
                     <span className="whitespace-nowrap text-phx-sm font-bold text-amber-700">
                       {`Left ${readableDate(match.lastWorkingDate) ?? "this month"}`}
                     </span>
@@ -3557,7 +3563,7 @@ function MasterExportBar({ monthKey }: { monthKey: string }) {
         setTotal(payload.totals?.candidates ?? 0);
       })
       .catch((loadError) => {
-        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Unable to load the filters.");
+        if (!cancelled) setError(readFailureMessage(loadError, "Unable to load the filters."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -3652,7 +3658,7 @@ function MasterExportBar({ monthKey }: { monthKey: string }) {
             button instead. A workbook with no rows in it is not an answer to
             "which of these did I ask for". */}
         {!loading && !error && filtered && matching === 0 ? (
-          <span className="inline-flex cursor-not-allowed items-center gap-1.5 whitespace-nowrap border border-slate-200 bg-slate-50 px-3 py-1.5 text-phx-xs font-black uppercase tracking-[0.08em] text-slate-400">
+          <span className="inline-flex cursor-not-allowed items-center gap-1.5 whitespace-nowrap border border-slate-200 bg-slate-50 px-3 py-1.5 text-phx-xs font-black uppercase tracking-[0.08em] text-slate-500">
             <Download className="h-3.5 w-3.5" />
             Nothing to export
           </span>
@@ -3693,7 +3699,7 @@ export function DeductionsWorkspace({
   initialTab?: "disputes";
 }) {
   const [monthKey, setMonthKey] = useState(initialMonthKey);
-  const [activeTab, setActiveTab] = useState<"overview" | "by_employee" | "disputes" | DeductionsCategory>(
+  const [activeTab, setActiveTab] = useState<"overview" | "by_employee" | "disputes" | "chart" | DeductionsCategory>(
     initialTab ?? "overview",
   );
   // The decision view toggles live here, above the tabs, so they hold from one category to the next. The
@@ -3788,7 +3794,7 @@ export function DeductionsWorkspace({
         } catch (error) {
           runs = runs.map((run) =>
             run.key === entry.key
-              ? { ...run, state: "failed" as const, error: error instanceof Error ? error.message : "Connector failed." }
+              ? { ...run, state: "failed" as const, error: saveFailureMessage(error, "Connector failed.") }
               : run,
           );
         }
@@ -3801,12 +3807,12 @@ export function DeductionsWorkspace({
       setCollectMessage({
         tone: failed.length > 0 || warnings.length > 0 ? "error" : "success",
         text:
-          `Collection complete: ${created} new candidate(s).` +
-          (failed.length > 0 ? ` ${failed.length} connector(s) failed — see the breakdown below.` : "") +
-          (warnings.length > 0 ? ` ${warnings.length} warning(s) — listed per connector below.` : ""),
+          `Collection complete: ${created} new ${plural(created, "candidate")}.` +
+          (failed.length > 0 ? ` ${failed.length} ${plural(failed.length, "connector")} failed — see the breakdown below.` : "") +
+          (warnings.length > 0 ? ` ${warnings.length} ${plural(warnings.length, "warning")} — listed per connector below.` : ""),
       });
     } catch (error) {
-      setCollectMessage({ tone: "error", text: error instanceof Error ? error.message : "Collection run failed." });
+      setCollectMessage({ tone: "error", text: saveFailureMessage(error, "Collection run failed.") });
     } finally {
       setCollecting(false);
       setDataVersion((version) => version + 1);
@@ -3836,11 +3842,12 @@ export function DeductionsWorkspace({
     };
   }, [monthKey, dataVersion]);
 
-  const tabs: Array<{ key: "overview" | "by_employee" | "disputes" | DeductionsCategory; label: string }> = [
+  const tabs: Array<{ key: "overview" | "by_employee" | "disputes" | "chart" | DeductionsCategory; label: string }> = [
     { key: "overview", label: "Overview" },
     { key: "by_employee", label: "By Employee" },
     ...visibleDeductionsCategories.map((category) => ({ key: category, label: DEDUCTIONS_CATEGORY_CONFIG[category].label })),
     { key: "disputes", label: "Disputes" },
+    { key: "chart", label: APPROVAL_CHART_TAB.deductions },
   ];
 
   return (
@@ -3933,12 +3940,12 @@ export function DeductionsWorkspace({
             <div className="flex flex-wrap items-center gap-2 px-4 py-2.5" key={run.key}>
               <span className="text-sm font-semibold text-slate-800">{run.label}</span>
               <span className="ml-auto text-sm font-semibold">
-                {run.state === "pending" ? <span className="text-slate-400">Waiting…</span> : null}
+                {run.state === "pending" ? <span className="text-slate-500">Waiting…</span> : null}
                 {run.state === "running" ? <span className="text-orange-600">Running…</span> : null}
                 {run.state === "done" ? (
                   <span className={run.warnings && run.warnings.length > 0 ? "text-amber-700" : "text-emerald-700"}>
                     {run.created ?? 0} new · {run.skippedExisting ?? 0} already live
-                    {run.warnings && run.warnings.length > 0 ? ` · ${run.warnings.length} warning(s)` : ""}
+                    {run.warnings && run.warnings.length > 0 ? ` · ${run.warnings.length} ${plural(run.warnings.length, "warning")}` : ""}
                   </span>
                 ) : null}
                 {run.state === "failed" ? <span className="text-red-700">{run.error}</span> : null}
@@ -3978,7 +3985,7 @@ export function DeductionsWorkspace({
             type="button"
           >
             {tab.label}
-            {tab.key !== "overview" && tab.key !== "by_employee" && tab.key !== "disputes" && (tabPending?.[tab.key] ?? 0) > 0 ? (
+            {tab.key !== "overview" && tab.key !== "by_employee" && tab.key !== "disputes" && tab.key !== "chart" && (tabPending?.[tab.key] ?? 0) > 0 ? (
               <span
                 aria-label={`${tabPending?.[tab.key]} awaiting a decision`}
                 className={cn("ml-1.5 inline-block bg-amber-100 px-1.5 py-px text-phx-sm tabular-nums text-amber-800", adminChipDepthClassName)}
@@ -3995,7 +4002,8 @@ export function DeductionsWorkspace({
       ) : null}
       {activeTab === "by_employee" ? <ByEmployeeTab key={`by-employee:${panelKey}`} monthKey={monthKey} /> : null}
       {activeTab === "disputes" ? <DisputesTab canReply={canDecide} highlightCandidateId={highlightCandidateId} /> : null}
-      {activeTab !== "overview" && activeTab !== "by_employee" && activeTab !== "disputes" ? (
+      {activeTab === "chart" ? <ApprovalRoutes chart="deductions" /> : null}
+      {activeTab !== "overview" && activeTab !== "by_employee" && activeTab !== "disputes" && activeTab !== "chart" ? (
         <CategoryTab key={`category:${panelKey}`}
           canDecide={canDecide}
           category={activeTab}

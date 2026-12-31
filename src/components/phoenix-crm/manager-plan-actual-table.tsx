@@ -257,7 +257,7 @@ function AddressTimeCell({ row }: { row: PlanVsActualRow }) {
 /** The summary strip: the day in five numbers. Nothing here is added to anything else. */
 function SummaryStrip({ summary }: { summary: PlanVsActualSummary }) {
   return (
-    <CrmStatGrid className="@min-[720px]:grid-cols-5">
+    <CrmStatGrid across={5}>
       <CrmStat label="Planned" note="Customers on the week for this day" value={summary.planned} />
       <CrmStat label="Done" note="Answered by a logged visit" tone="good" value={summary.done} />
       <CrmStat label="Not done" note="The day has closed with no visit" tone={summary.notDone > 0 ? "bad" : "neutral"} value={summary.notDone} />

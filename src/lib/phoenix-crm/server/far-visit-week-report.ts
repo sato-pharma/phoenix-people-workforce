@@ -77,7 +77,7 @@ export type FarVisitWeekRow = {
   lineName: string | null;
   /** The district manager's seat above this territory (the `dm` filter's value), or the no-district value. */
   districtSeatId: string;
-  /** "Sahar El Gallad (Delta (2) · CNS)", "Vacant district (…)" or "No district manager". */
+  /** "PD-0028 (Delta (2) · CNS)", "Vacant district (…)" or "No district manager". */
   districtLabel: string;
   cells: FarVisitWeekCell[];
   totals: FarVisitWeekCellCounts;
@@ -159,7 +159,7 @@ function totalsOf(rows: readonly FarVisitWeekRow[]): FarVisitWeekReport["totals"
 
 const byLabel = (a: FarVisitWeekOption, b: FarVisitWeekOption): number => a.label.localeCompare(b.label);
 
-/** "Rep: Shahd Mohamed", "Reps: A, B and C", "Reps: A, B, C and 4 more" — the names, never an ellipsis. */
+/** "Rep: PD-0026", "Reps: A, B and C", "Reps: A, B, C and 4 more" — the names, never an ellipsis. */
 export function farVisitWeekRepsLabel(names: readonly string[]): string {
   if (names.length === 0) return "Rep: not in your report";
   if (names.length === 1) return `Rep: ${names[0]}`;
@@ -307,12 +307,18 @@ export async function loadFarVisitWeekReport(
     return cell;
   };
   const logged = new Set<string>();
+  // 🔴 A FAR VISIT KEPT AS REFUSED, OR LEFT WAITING, IS NOT A LOGGED VISIT (review, 23 Dec 2026). Its row is in
+  // `phoenix_crm_visits` like any other, so it was counted among the day's visits AND it made the door refusal of
+  // the same customer read "accepted later the same day, from the place": all 15 such holds on production had no
+  // other visit that day. It is counted once, below, as the rejection it is.
+  const heldVisitIds = new Set(holds.map((row) => String(row.visit_id)));
   // Field visits only (owner, 28 Nov 2026): the query asks for the field kinds, and this guard keeps any other row out.
   const fieldVisitIds = new Set<string>();
   for (const row of visits) {
     const seatId = String(row.seat_id);
     if (!inScope.has(seatId) || !isFarVisitWeekFieldVisit(row.kind)) continue;
     fieldVisitIds.add(String(row.id));
+    if (heldVisitIds.has(String(row.id))) continue;
     const date = String(row.visit_date);
     cellOf(seatId, date).visits += 1;
     logged.add(`${seatId}|${date}|${String(row.customer_id)}`);

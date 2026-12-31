@@ -20,7 +20,7 @@ import type {
 // The Pharmacies column of the Monthly Closing sales sheet (owner, 24 Nov 2026: "add the pharmacy
 // count inside the monthly closing sales sheet", "the same what we did for Ibtisam").
 //
-// The rule is the one his Ebtissam Alaa sheet used: ONE pharmacy = one distributor customer
+// The rule is the one his PD-0013 sheet used: ONE pharmacy = one distributor customer
 // (distributor + its customer code), it BOUGHT when its net units in that area, product and month
 // are above zero, and direct orders, Office, Main Stores and a wholesaler's city share are not
 // pharmacies. A region, the nation and a row's all-products total count DISTINCT pharmacies.

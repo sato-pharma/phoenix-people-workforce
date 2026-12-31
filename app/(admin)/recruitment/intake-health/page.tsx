@@ -10,6 +10,7 @@ import { guardSeatPage } from "@/lib/auth/seat-page-guard";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { resolveNavigationMode } from "@/lib/auth/permissions";
 import { canViewInboundIntakeHealth } from "@/lib/recruitment/access";
+import { loadFacebookLeadsView } from "@/lib/recruitment/inbound/facebook-lead-catch-up";
 import {
   getInboundIntakeAnalytics,
   listHeldBackIntakeAttachments,
@@ -38,11 +39,13 @@ export default async function IntakeHealthPage() {
   let analytics;
   let deadLetters;
   let heldBack;
+  let facebookLeads;
   try {
-    [analytics, deadLetters, heldBack] = await Promise.all([
+    [analytics, deadLetters, heldBack, facebookLeads] = await Promise.all([
       getInboundIntakeAnalytics(30),
       listDeadLetteredInbound(50),
       listHeldBackIntakeAttachments(30),
+      loadFacebookLeadsView().catch(() => null),
     ]);
   } catch (error) {
     const message = String((error as { message?: unknown })?.message ?? error);
@@ -70,7 +73,7 @@ export default async function IntakeHealthPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
       <IntakeHealthHeader deadLettered={deadLetters.length} windowDays={analytics.windowDays} />
-      <IntakeHealthView analytics={analytics} deadLetters={deadLetters} heldBack={heldBack} />
+      <IntakeHealthView analytics={analytics} deadLetters={deadLetters} facebookLeads={facebookLeads} heldBack={heldBack} />
       {/* The one-time WhatsApp connect link: Super Admin only, as its route checks on the server. */}
       {access.scope === "system" ? <WhatsAppConnectLinkPanel /> : null}
     </div>
@@ -95,7 +98,7 @@ function IntakeHealthHeader({ deadLettered, windowDays }: { deadLettered?: numbe
           </>
         )
       }
-      description="How WhatsApp and email CVs are flowing into the pipeline over the last 30 days, and any that could not be processed automatically (retry re-queues them for the worker)."
+      description="How WhatsApp and email CVs and Facebook applicants are flowing into the pipeline over the last 30 days, and any that could not be processed automatically (retry re-queues them for the worker)."
       icon={<Activity aria-hidden="true" className="h-3.5 w-3.5" />}
       title="Inbound CV Intake Health"
     />

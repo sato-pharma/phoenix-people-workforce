@@ -9,7 +9,7 @@ import { describeRefusedRow, isRefusedRow } from "@/lib/sales/normalizer/row-mes
 import { formFiles, formUndatedPeriod, partLabel } from "@/lib/sales/normalizer/multi-file";
 import { buildCodedFileParts, learnFromImportHistory } from "@/lib/sales/normalizer/service";
 import { combinedFileName, labelRowText } from "@/lib/sales/sales-upload-files";
-import { digestsOfNamedFiles, uploadFingerprint, uploadPartQualifier } from "@/lib/sales/upload-fingerprint";
+import { digestsOfNamedFiles, uploadFingerprint, uploadMemberFingerprints, uploadPartQualifier } from "@/lib/sales/upload-fingerprint";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import { readNormalizerUploadForm } from "@/lib/sales/normalizer/upload-body";
@@ -104,6 +104,8 @@ export async function POST(request: Request) {
         // The bytes the person chose, never the coded copy built from them (REC-069), told apart from
         // the upload's other parts.
         fileSha256: uploadFingerprint(await digestsOfNamedFiles(files, part.fileNames), uploadPartQualifier(part, parts)),
+        // Each sheet's own fingerprint too, so one of them sent again on its own is still recognised.
+        fileSha256Members: uploadMemberFingerprints(await digestsOfNamedFiles(files, part.fileNames), uploadPartQualifier(part, parts)),
       });
 
       if (!persisted.batchId) {

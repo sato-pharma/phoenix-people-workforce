@@ -703,7 +703,7 @@ export function areaWorkSection(input: PackInput, ctx: LinkContext | null): Pack
 
 // Short on purpose: the owner's rule in two lines, so the page keeps its room for the reps.
 const DV_RULE_NOTE =
-  `A ride day is a day the manager spent in the field with that rep. Fair share = the manager's ride days in each month the rep worked, shared evenly by the reps working that month. Never = no ride day; rarely = under half the fair share; most of the rides = over ${DV_FOCUS_RULES.mostAbove} times it — the manager who always goes with the same few and never or rarely with the rest (owner's rule, 2026-10-01).`;
+  `A ride day is a day the manager spent in the field with that rep. Fair share = the manager's ride days in each month the rep worked, shared evenly by the reps working that month. Never = no ride day; rarely = under half the fair share; most of the rides = over ${DV_FOCUS_RULES.mostAbove} times it — the manager who always goes with the same few and never or rarely with the rest.`;
 
 export function dvFocusSections(input: PackInput, ctx: LinkContext | null): PackSection[] {
   if (!ctx || ctx.isRep || ctx.dv.length === 0) return [];
@@ -1091,7 +1091,7 @@ const REP_WORDS: Partial<Record<ReviewMetricId, { title: string; note?: string }
     title: "Your area's sales",
   },
   "channel-split": {
-    note: "Through distributors, through stores, or as direct orders — the three add up to all your area's sales.",
+    note: "Through distributors, through stores, or as direct orders. These are the sales with a customer's name; store sales the Monthly Closing spreads across a city are in your area's total only.",
     title: "How your sales reached the market",
   },
   "coverage-frequency": {

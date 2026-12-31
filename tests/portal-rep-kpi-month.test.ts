@@ -35,6 +35,7 @@ import { stripComments } from "./support/comment-strip.ts";
 const SNAPSHOT = "src/lib/employee-portal/home-snapshot.ts";
 const PAGE = "app/employee-portals/page.tsx";
 const CENTER = "src/components/employee-portal/portal-command-center.tsx";
+const PANEL = "src/components/employee-portal/rep-identity-panel.tsx";
 const PICKER = "src/components/employee-portal/rep-kpi-month-picker.tsx";
 
 /** Source with comments removed and whitespace flattened — these files are hard-wrapped at ~100 cols. */
@@ -126,15 +127,22 @@ export function runPortalRepKpiMonthTests() {
     `${PAGE}: the month rides in the URL so every change re-runs the page's access gates server-side`,
   );
   assert.ok(
-    /getPortalHomeSnapshot\(access,\s*\{\s*kpiMonth: one\(params\.kpiMonth\)(,\s*streamRepCards: true)?(,\s*streamRoleExtras: true)?(,\s*streamDvFocus: true)?(,\s*streamLandingCards: true)?(,\s*landing: true)?,?\s*\}\)/.test(page),
+    /getPortalHomeSnapshot\(access,\s*\{\s*kpiMonth: one\(params\.kpiMonth\)(,\s*streamRepCards: true)?(,\s*streamRoleExtras: true)?(,\s*streamDvFocus: true)?(,\s*streamLandingCards: true)?(,\s*landing: true)?(,\s*cardsAfter)?,?\s*\}\)/.test(page),
     `${PAGE}: ?kpiMonth must reach the snapshot, first value only`,
   );
 
   // ── 5. Four tiles, one month ─────────────────────────────────────────────────────────────────
   const center = flat(CENTER);
-  assert.ok(
-    center.includes("<RepKpiMonthPicker"),
-    `${CENTER}: the rep layout must mount the month picker`,
+  // The box is the last line of his identity panel since 25 Dec 2026, with a rank beside it and without one.
+  assert.equal(
+    (flat(PANEL).match(/<RepKpiMonthPicker className=\{REP_FIELD_(?:OPEN_)?LINE\} month=\{kpiMonth\} options=\{kpiMonthOptions\} \/>/g) ?? []).length,
+    2,
+    `${PANEL}: every rep has the month picker, ranked or not`,
+  );
+  assert.equal(
+    (center.match(/kpiMonth=\{kpiMonth\} kpiMonthOptions=\{kpiMonthOptions\}/g) ?? []).length,
+    3,
+    `${CENTER}: the panel that waits, the panel that arrives and the card between them all carry the picked month`,
   );
   assert.ok(
     /const selectedYear = Number\(kpiMonth\.slice\(0, 4\)\)/.test(center) &&
@@ -182,7 +190,7 @@ export function runPortalRepKpiMonthTests() {
   // And the Coverage tab opens a MEDICAL REP's own list with no `?rep=` in the link, because his
   // board holds exactly one row — himself. That is what the href relies on; putting a `rep` key in
   // it instead would mean guessing the doctor-list builder's own key for him on the landing page.
-  const soleRep = { coverageRepKey: "crm:4210", repName: "Aya Ibrahim" } as unknown as KpiRepRow;
+  const soleRep = { coverageRepKey: "crm:4210", repName: "Amir Ismaiel" } as unknown as KpiRepRow;
   assert.equal(
     selectKpiCoverageRep([soleRep], null),
     soleRep,

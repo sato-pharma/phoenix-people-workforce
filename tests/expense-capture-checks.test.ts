@@ -193,7 +193,7 @@ export async function runExpenseCaptureChecksTests() {
   assert.deepEqual(kept.frame, BLANK, "kept, and the approver reads it is blank");
   assert.equal(kept.odometer?.status, "unreadable");
   assert.equal((await inspect({ mayRefuse: false, readOdometer: reader({ problems: ["dark"], status: "unreadable" }) })).odometer?.status, "unreadable");
-  // Refused for its odometer ONCE, never twice (owner, 2026-11-25, after Dina Hamdy retook a sharp night
+  // Refused for its odometer ONCE, never twice (owner, 2026-11-25, after B-12 retook a sharp night
   // photo of 481,456 km for half an hour): the refusal is coded, so the phone can count it.
   const unreadable = reader({ problems: ["dark"], status: "unreadable" });
   let coded: unknown = null;
@@ -296,7 +296,7 @@ export async function runExpenseCaptureChecksTests() {
   assert.equal(state([leg("arrival")], { returnAmount: 0 }), "not_claimed");
   assert.equal(state([leg("arrival")], { transportation: "car" }), "not_claimed");
   assert.equal(state([leg("arrival")], { transportation: "Bus" }), "missing");
-  // A second photo of the leg already on the claim is refused at the pick (2026-11-28: Weaam Gweed's
+  // A second photo of the leg already on the claim is refused at the pick (2026-11-28: AI-0013's
   // Cairo → Luxor ticket went on three times and the card came back after each "Return ticket attached").
   const again = (candidates: unknown[], tickets: unknown = [leg("arrival", "Cairo", "Luxor")], returnAmount = 520) =>
     sameLegAgainRefusal({ candidates: candidates as never, returnAmount, tickets, transportation: "train" });

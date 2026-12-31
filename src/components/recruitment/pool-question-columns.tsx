@@ -263,7 +263,7 @@ export function PoolColumnChooser({
                     <p className="break-words text-sm text-slate-800" dir="auto">
                       {column.header}
                     </p>
-                    {column.askedTo ? <p className="text-phx-xs text-slate-400">{column.askedTo}</p> : null}
+                    {column.askedTo ? <p className="text-phx-xs text-slate-500">{column.askedTo}</p> : null}
                   </div>
                   <button
                     aria-label={`Move "${column.header}" left`}
@@ -334,7 +334,7 @@ export function PoolColumnChooser({
               Back to the WhatsApp questions for {viewLabel}
             </button>
           ) : null}
-          <p className="mt-2 text-phx-xs text-slate-400">Saved to your account, for this view only — the same columns on every device you sign in on.</p>
+          <p className="mt-2 text-phx-xs text-slate-500">Saved to your account, for this view only — the same columns on every device you sign in on.</p>
         </div>
       ) : null}
     </div>

@@ -1,4 +1,4 @@
-import type { DisputeCaseEvent, DisputeCaseState, DisputeMessage } from "./types.ts";
+import type { DisputeCase, DisputeCaseEvent, DisputeCaseState, DisputeMessage } from "./types.ts";
 
 // Where a dispute stands, worked out from what is stored — never stored itself, so it can never go
 // stale against the conversation it summarises. Pure, so the rule is pinned without a database
@@ -46,7 +46,7 @@ export function isDecidedByEvents(events: ReadonlyArray<DisputeEventStamp>): boo
  * dispute keeps a decided status on its own row; a reopen moves it back to open there too, but the
  * events are what say WHEN, so a list can show "reopened 2 days ago".
  */
-export function reopenedSince(events: DisputeCaseEvent[], decidedAt: string | null): boolean {
+export function reopenedSince(events: ReadonlyArray<DisputeEventStamp>, decidedAt: string | null): boolean {
   const reopened = newest(events, ["reopened"]);
   if (!reopened) return false;
   return !decidedAt || time(reopened.createdAt) > time(decidedAt);
@@ -83,7 +83,7 @@ export function settledAtByEvents(events: ReadonlyArray<DisputeEventStamp>): str
 export function deriveDisputeCaseState(input: {
   /** The module's own answer: is a decision on record right now (not reopened since)? */
   decided: boolean;
-  events: DisputeCaseEvent[];
+  events: ReadonlyArray<DisputeEventStamp>;
   messages: Pick<DisputeMessage, "createdAt" | "side">[];
   openedAt: string;
 }): DisputeCaseState {
@@ -112,6 +112,22 @@ export function deriveDisputeCaseState(input: {
     }
   }
   return lastSide === "reviewer" ? "waiting_employee" : "waiting_reviewer";
+}
+
+/**
+ * Does the reviewer owe the next move? The one answer behind "Waiting for reply" on the Deduction Disputes
+ * page and its number, for a dispute on a released daily deduction (owner, 2026-12-26).
+ */
+export function disputeWaitsOnReviewer(state: DisputeCaseState): boolean {
+  return state === "waiting_reviewer" || state === "reopen_requested" || state === "needs_attention";
+}
+
+/**
+ * Is this daily dispute an inbox card on the Deduction Disputes page? Everything but one that stands
+ * accepted: its deduction is withdrawn, and the page's Accepted view lists it, exactly as a month one.
+ */
+export function dailyDisputeInInbox(dispute: Pick<DisputeCase, "decision" | "state">): boolean {
+  return !(dispute.state === "decided" && dispute.decision?.favoursEmployee === true);
 }
 
 /** The newest moment anything happened on the case — the sort key of every list. */

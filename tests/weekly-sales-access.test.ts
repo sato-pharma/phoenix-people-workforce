@@ -111,12 +111,12 @@ export async function runWeeklySalesAccessTests() {
   );
   assert.ok(
     service.includes(
-      "distributors: scopeVisibleDistributorCodes\n      ? distributors.filter((d) => scopeVisibleDistributorCodes.has(normalizeCode(d.code)))\n      : distributors,",
-    ),
-    "the returned `distributors` dropdown list must be gated by scopeVisibleDistributorCodes",
+      "const visibleDistributorFiles = scopeVisibleDistributorCodes\n    ? distributorFiles.filter((file) => scopeVisibleDistributorCodes.has(normalizeCode(file.code)))\n    : distributorFiles;",
+    ) && service.includes("distributors: distributorCompanyOptions(visibleDistributorFiles),\n    distributorFiles: visibleDistributorFiles,"),
+    "the returned `distributors` and `distributorFiles` lists must be gated by scopeVisibleDistributorCodes",
   );
   assert.ok(
-    service.includes('const distributorsForEmpty = accessScope.tier === "full" ? distributors : [];'),
+    service.includes('const distributorsForEmpty = accessScope.tier === "full" ? distributorFiles : [];'),
     "the empty-dashboard shortcut must not leak the full distributor catalog to a restricted tier",
   );
 

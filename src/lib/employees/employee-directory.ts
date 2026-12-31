@@ -2465,7 +2465,7 @@ async function ensureManagerIsValid(managerHrId: string | null, employeeHrId: st
   );
 
   if (managers.length === 0) {
-    throw new Error(`Manager HR_ID ${managerHrId} was not found.`);
+    throw new Error(`Manager HR ID ${managerHrId} was not found.`);
   }
 
   const manager = managers[0];
@@ -2473,7 +2473,7 @@ async function ensureManagerIsValid(managerHrId: string | null, employeeHrId: st
     !isActiveLifecycleStatus(manager.employment_status) ||
     manager.organogram_visible === false
   ) {
-    throw new Error(`Manager HR_ID ${managerHrId} is not active for hierarchy assignment.`);
+    throw new Error(`Manager HR ID ${managerHrId} is not active for hierarchy assignment.`);
   }
 }
 
@@ -2487,8 +2487,8 @@ async function ensureManagerIsValid(managerHrId: string | null, employeeHrId: st
 export async function assertManagerAssignable(managerHrIdInput: string, employeeHrIdInput: string): Promise<void> {
   const managerHrId = normalizeHrId(managerHrIdInput);
   const employeeHrId = normalizeHrId(employeeHrIdInput);
-  if (!managerHrId) throw new Error("A manager HR_ID is required.");
-  if (!employeeHrId) throw new Error("HR_ID is required.");
+  if (!managerHrId) throw new Error("A manager HR ID is required.");
+  if (!employeeHrId) throw new Error("HR ID is required.");
   await ensureManagerIsValid(managerHrId, employeeHrId);
 }
 
@@ -2505,7 +2505,7 @@ async function ensureCrmIdIsUnique(crmId: string | null, employeeHrId: string) {
   );
 
   if (conflict) {
-    throw new Error(`CRM ID ${crmId} is already assigned to HR_ID ${conflict.hr_id}.`);
+    throw new Error(`CRM ID ${crmId} is already assigned to HR ID ${conflict.hr_id}.`);
   }
 }
 
@@ -2536,7 +2536,7 @@ async function ensureCrmUsernameIsUnique(crmUsername: string | null, employeeHrI
   );
 
   if (conflict) {
-    throw new Error(`CRM username ${crmUsername} is already assigned to HR_ID ${conflict.hr_id}.`);
+    throw new Error(`CRM username ${crmUsername} is already assigned to HR ID ${conflict.hr_id}.`);
   }
 }
 
@@ -2672,7 +2672,7 @@ async function employeePayload(
   }
 
   if (hrId && !hrIdPattern.test(hrId)) {
-    throw new Error(`Invalid HR_ID format: ${hrId}.`);
+    throw new Error(`Invalid HR ID format: ${hrId}.`);
   }
 
   if (workEmail && !isWorkEmailFormat(workEmail)) {
@@ -2683,7 +2683,7 @@ async function employeePayload(
   if (isUpdate) {
     // When updating, HR_ID must be provided and stable
     if (!hrId) {
-      throw new Error("HR_ID is required for updates.");
+      throw new Error("HR ID is required for updates.");
     }
   } else {
     // When creating a NEW employee
@@ -2696,13 +2696,13 @@ async function employeePayload(
         `employees?hr_id=eq.${hrId}&select=hr_id`,
       );
       if (existing.length > 0) {
-        throw new Error(`HR_ID ${hrId} already exists.`);
+        throw new Error(`HR ID ${hrId} already exists.`);
       }
     }
   }
 
   if (!hrId) {
-    throw new Error("HR_ID is required.");
+    throw new Error("HR ID is required.");
   }
 
   const managerHrId = normalizeHrId(input.managerHrId);
@@ -3245,11 +3245,11 @@ export async function upsertEmployee(input: EmployeeMutationInput, actor?: Emplo
 
   if (isUpdate) {
     if (!hrId) {
-      throw new Error("HR_ID is required for updates.");
+      throw new Error("HR ID is required for updates.");
     }
 
     if (hrId !== originalHrId) {
-      throw new Error("HR_ID is immutable after employee creation. Use a governed HR_ID rename workflow.");
+      throw new Error("HR ID is immutable after employee creation. Use a governed HR ID rename workflow.");
     }
 
     const existing = await supabaseRest<
@@ -3268,7 +3268,7 @@ export async function upsertEmployee(input: EmployeeMutationInput, actor?: Emplo
       `employees?hr_id=eq.${encodeURIComponent(hrId)}&select=hr_id`,
     );
     if (existing.length > 0) {
-      throw new Error(`HR_ID ${hrId} already exists. Open the employee record before editing.`);
+      throw new Error(`HR ID ${hrId} already exists. Open the employee record before editing.`);
     }
   }
 
@@ -3371,7 +3371,7 @@ export async function setEmployeeCrmIdentity(input: {
 }) {
   const hrId = normalizeHrId(input.hrId);
   if (!hrId) {
-    throw new Error("HR_ID is required.");
+    throw new Error("HR ID is required.");
   }
 
   const existing = await supabaseRest<Array<{ hr_id: string }>>(
@@ -3417,7 +3417,7 @@ export async function setEmployeeCrmIdentity(input: {
 export async function setEmployeeWorkEmail(input: { hrId: string; workEmail: string }) {
   const hrId = normalizeHrId(input.hrId);
   if (!hrId) {
-    throw new Error("HR_ID is required.");
+    throw new Error("HR ID is required.");
   }
   const workEmail = input.workEmail.trim().toLowerCase();
   if (!workEmail) {
@@ -3508,7 +3508,7 @@ export async function readEmployeeContactDetails(hrIdInput: string): Promise<Emp
 /** A PATCH of named `employees` columns for one person, naming who decided it. Throws when no row matched. */
 async function patchEmployeeColumns(hrIdInput: string, columns: Record<string, string | null>, actor?: EmployeeMutationActor): Promise<string> {
   const hrId = normalizeHrId(hrIdInput);
-  if (!hrId) throw new Error("HR_ID is required.");
+  if (!hrId) throw new Error("HR ID is required.");
   const rows = await supabaseRest<Array<{ hr_id: string }>>(`employees?hr_id=eq.${encodeURIComponent(hrId)}&select=hr_id`, {
     body: JSON.stringify({ ...columns, updated_at: new Date().toISOString() }),
     // The change history names the person who approved it: the Telegram tap has no signed-in session.

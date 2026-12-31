@@ -4,6 +4,7 @@ import { Search, UserPlus, X } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxCheckInputClassName, phxCheckTileClassName, phxFieldClassName, phxLabelTextClassName, phxSelectClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import { SYSTEM_AUDIT_SCOPE_LABELS, SYSTEM_AUDIT_SORT_LABELS } from "@/lib/system-audit/incidents-display";
 import type { SystemAuditQuery } from "@/lib/system-audit/page-query";
 import {
@@ -156,7 +157,7 @@ export function IncidentsFilters({
       setPersonStatus(payload.people.length === 0 ? "Nobody by that name or HR ID appears in the audit." : null);
     } catch (error) {
       setPersonResults(null);
-      setPersonStatus(`Unavailable — ${error instanceof Error ? error.message : "the lookup did not answer"}`);
+      setPersonStatus(`Unavailable — ${readFailureMessage(error, "the lookup did not answer")}`);
     } finally {
       setPersonBusy(false);
     }
@@ -235,7 +236,7 @@ export function IncidentsFilters({
               disabled={disabled}
               maxLength={200}
               onChange={(event) => setSearchDraft(event.target.value)}
-              placeholder="Title, message, code, module, name or HR ID"
+              placeholder="Title, message, code or name"
               type="search"
               value={searchDraft}
             />

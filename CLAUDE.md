@@ -8,11 +8,11 @@ commands, the two rules for every change and the protected-file gate. Full wordi
 
 🛑 **The mobile app is FROZEN** — the web app is the whole scope; the rule is [AGENTS.md §4](AGENTS.md), first bullet.
 
-## Cloud sessions — read your Phoenix memory first
+## Cloud sessions — read his standing rules first
 
 If `~/.claude/` is absent you are a cloud session: before your first substantive answer read
-`.claude/cloud-context/memory-mirror/MEMORY.md` and `.claude/cloud-context/global-standing-rules.md` (skip its
-machine/RAM sections); grep `.claude/cloud-context/memory-mirror/` for specific facts.
+`.claude/cloud-context/global-standing-rules.md` (skip its machine/RAM sections). The memory notes are not in this
+repository, because it is public: when a rule names a note, go by the rule and say you could not open the note.
 
 ## Commands
 
@@ -27,7 +27,9 @@ From the repo root; inside a worktree use `node scripts/…`, never pnpm (AGENTS
 | Where am I: folder, branch, status, `origin/main`, upstream, worktrees — one call | `node scripts/orient.mjs` (`--no-fetch` skips the fetch) |
 | After a merge: shipped, then no new error — one background command | `node scripts/after-merge.mjs <pr>` |
 | A production table's real columns, no database call | `node scripts/columns.mjs <table> [table …]` (`--like <word>` lists tables) |
-| Run a `.ts` file (alias loader, no warning noise; `--env` adds `.env.local` = PRODUCTION) | `node scripts/run-ts.mjs [--env] <file.ts> [args]` |
+| Search the saved chats, his words, answers, commands and results (`--session <id>` alone lists what he typed there) | `node scripts/chat-search.mjs "<words>" [--days 7] [--only you]` |
+| Put a new memory note's line in the `MEMORY.md` inbox | `node scripts/module-memory/note-line.mjs <note>.md "<title>" ["<what to know>"]` |
+| Run a `.ts` file, one test, or a line of code (alias loader, no warning noise; `--env` adds `.env.local` = PRODUCTION) | `node scripts/run-ts.mjs [--env] <file.ts> [args]` · `… tests/<name>.test.ts` · `… -e '<code>'` |
 
 🔴 **The PR's own CI is the verdict** — `ci.yml` runs `validate` and `checks` (the two required names) on GitHub-hosted
 runners. Commit, push, open the PR; run `remote-check` once with `run_in_background: true` and act on the

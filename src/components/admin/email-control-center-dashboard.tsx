@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
 import { Switch } from "@/components/ui/switch";
 import { phoenixRoles, type PhoenixRole } from "@/lib/auth/permissions";
+import { datesInWords } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import type { EmailControlCenterItem, EmailControlCenterSnapshot } from "@/lib/notifications/email-control-center";
 import { cn } from "@/lib/utils";
 
@@ -72,7 +74,7 @@ export function EmailControlCenterDashboard({
       if (!res.ok) throw new Error(`Refresh failed (${res.status})`);
       setSnapshot((await res.json()) as EmailControlCenterSnapshot);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to refresh.");
+      toast.error(readFailureMessage(err, "Failed to refresh."));
     } finally {
       setLoading(false);
     }
@@ -92,7 +94,7 @@ export function EmailControlCenterDashboard({
       toast.success(`${item.label} updated.`);
       await refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save.");
+      toast.error(saveFailureMessage(err, "Failed to save."));
     } finally {
       setPendingId(null);
     }
@@ -187,7 +189,7 @@ function ControlCenterRow({
               {SOURCE_LABEL[item.sourceSystem]}
             </span>
           </div>
-          <p className="mt-1 max-w-2xl text-xs text-phx-ink-soft">{item.description}</p>
+          <p className="mt-1 max-w-2xl text-xs text-phx-ink-soft">{datesInWords(item.description)}</p>
           <p className="mt-1 text-phx-xs font-semibold text-phx-ink-faint">{item.recipientSummary.countLabel}</p>
         </div>
 
@@ -209,7 +211,7 @@ function ControlCenterRow({
               {expanded ? "Close" : "Edit roles"}
             </button>
           ) : null}
-          <a className="inline-flex items-center gap-1 text-phx-xs font-black text-phx-accent hover:underline" href={item.deepLinkHref}>
+          <a className="inline-flex items-center gap-1 text-phx-xs font-black text-phx-accent-press hover:underline" href={item.deepLinkHref}>
             Full editor <ExternalLink className="h-3 w-3" />
           </a>
         </div>

@@ -164,7 +164,7 @@ export async function runClosingPerformanceReviewSeriesReuseTests() {
     );
     assert.match(
       body,
-      /load:\s*async \(period\) => \(await loadMonthlyClosingPartsWithStoreSplit\(\{ line: seriesLine, period \}\)\)\.combined,/,
+      /load:\s*\(period\) =>\s*\(seriesLine === requestedLine \? earlyMonths\.get\(period\) : undefined\) \?\? readSeriesMonth\(seriesLine, period\),/,
       "that one read is the series' injected loader, for the headline's own resolved line",
     );
 

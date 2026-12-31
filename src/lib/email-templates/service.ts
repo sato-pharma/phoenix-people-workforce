@@ -15,7 +15,8 @@ import {
   renderClosingLedger,
   renderClosingPublishedEmailHtml,
 } from "@/emails/closing-published-email";
-import { renderSatoslimDailyEmailHtml, renderSatoslimReportBlocks } from "@/emails/satoslim-daily-email";
+import { breakLongLinks } from "@/emails/joint-breaks";
+import { renderSatoslimDailyEmailHtml, renderSatoslimReportBlocks, SATOSLIM_RETURNS_REMINDER_BAND } from "@/emails/satoslim-daily-email";
 import { summarizeEmailTemplateReadiness } from "@/lib/communication/metrics";
 import { sanitizeEmailTemplateHtml } from "@/lib/email/email-safety";
 import { listEmailCustomVariables, resolveEmailCustomVariables, sampleEmailCustomVariables } from "./custom-variables";
@@ -33,6 +34,7 @@ import type { NotificationOrigin } from "@/lib/notifications/confidence-gate";
 import { getEmployeeDirectory, type EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 // Key resolution lives in ./key-resolution so it can be unit-tested without this module's
 // JSX-layout and Supabase imports. Re-exported here: these are the paths every caller uses.
@@ -89,9 +91,12 @@ export const EMAIL_TEMPLATE_KEYS = {
   WEEKLY_SALES_UPLOADED: "weekly_sales_uploaded",
   TARGETS_UPLOADED: "targets_uploaded",
   SATOSLIM_DAILY_REPORT: "satoslim_daily_report",
+  SATOSLIM_RETURNS_REMINDER: "satoslim_returns_reminder",
   PRODUCTION_PLANNING_REORDER: "production_planning_reorder",
   PRODUCTION_PLANNING_EXPIRY: "production_planning_expiry",
   REP_DEVELOPMENT_REMINDER: "rep_development_reminder",
+  FAKE_LOCATION_REFUSED: "fake_location_refused",
+  TRAINING_COURSE: "training_course",
 } as const satisfies Record<string, EmailTemplateKey>;
 
 export const emailTemplateRecipientRoleOptions = [
@@ -497,10 +502,17 @@ const defaultRules: Record<EmailTemplateKey, EmailTemplateRecipientRules> = {
   // Addressed by the sender (src/lib/satoslim-orders/daily-report.ts): the CEO, copied to the Finance and Admin
   // Manager and the Marketing Manager, read live by HR ID (owner, 6 Dec 2026). These rules are not read.
   satoslim_daily_report: emptyRules(["ceo"], []),
+  // Addressed by the sender (src/lib/satoslim-orders/returns-reminder.ts): OF-0001, copied to the Finance and Admin
+  // Manager, read live by HR ID (owner, 22 Dec 2026). The template adds nobody.
+  satoslim_returns_reminder: emptyRules([], []),
+  // Its sender names the Super Admin alone (server/fake-location.ts); the template may add nobody.
+  fake_location_refused: emptyRules([], []),
+  // Its sender names everybody (src/lib/training-courses/notices.ts); the template may add nobody.
+  training_course: emptyRules([], []),
   // The ONLY routing in this file written as explicit ADDRESSES rather than roles (owner,
-  // 2026-10-05, naming each person): the Ivyronc reorder alarm goes to Dr. Sahar Khalil, who runs
+  // 2026-10-05, naming each person): the Ivyronc reorder alarm goes to AB, who runs
   // the module, with the CEO and the Finance and Admin Manager copied and the owner blind-copied.
-  // Roles cannot express this — Dr. Sahar's app role is `Manager`, which the QPPV also holds, so
+  // Roles cannot express this — AB's app role is `Manager`, which the QPPV also holds, so
   // `toRoles: ["manager"]` would mail someone this is none of. All four addresses were read from
   // the live employees table on 2026-10-06, not transcribed from the brief.
   production_planning_reorder: {
@@ -569,7 +581,7 @@ const defaultRules: Record<EmailTemplateKey, EmailTemplateRecipientRules> = {
   probation_dv_snapshot: emptyRules(["ceo", "direct_manager", "national_sales_manager"], ["hr"]),
   probation_weekly_digest: emptyRules(["direct_manager", "national_sales_manager"], ["ceo", "hr"]),
   // The three milestone templates carry NO role routing on purpose. Their recipients are fixed in
-  // code (owner, 2026-10-20: To Omar Gawish alone) by
+  // code (owner, 2026-10-20: To the owner alone) by
   // src/lib/probation/intelligence/milestone-emails.ts, which is the single source of that routing.
   // Leaving the old CEO/DM/NSM/HR defaults here made the Email Control Center claim managers still
   // receive them. Do not put roles back.
@@ -853,6 +865,43 @@ const templateDefaults: Record<EmailTemplateKey, EmailTemplateDefinition> = {
     subject: "{{subject}}",
     templateKey: "satoslim_daily_report",
     templateName: "Satoslim Daily Report",
+  },
+  // The daily 11:00 reminder, in Satoslim's own dress. ARABIC on his word (owner, 22 Dec 2026: "make it arabic").
+  fake_location_refused: {
+    bodyHtml: "<p>{{summary}}</p>{{detailsTable}}",
+    bodyText: "{{summary}}\n\n{{detailsTable}}",
+    closingText: "Every attempt is kept on the Suspicious report.",
+    description: "Tells the Super Admin that Phoenix CRM blocked a visit or a validation because the phone sent a fake location, with every detail of it. Managers are told in-app, on Telegram and on the phone, never by email.",
+    greeting: "Dear {{honorific}}{{recipientName}},",
+    isActive: true,
+    previewText: "",
+    subject: "{{subject}}",
+    templateKey: "fake_location_refused",
+    templateName: "Fake Location Refused",
+  },
+  training_course: {
+    bodyHtml: "<p>{{summary}}</p>{{detailsTable}}",
+    bodyText: "{{summary}}\n\n{{detailsTable}}",
+    closingText: "Every part watched and every assessment is kept on the training record.",
+    description: "The training course emails: the video completed, each assessment with its score, the reminders of the first month, and the month that ended unfinished. To the person, with Pharmacovigilance and Human Resources or the managers in copy, as the notice needs.",
+    greeting: "Dear {{honorific}}{{recipientName}},",
+    isActive: true,
+    previewText: "The training of the first month",
+    subject: "{{subject}}",
+    templateKey: "training_course",
+    templateName: "Training Course",
+  },
+  satoslim_returns_reminder: {
+    bodyHtml: "<p>تذكير: إذا كانت هناك أي مرتجعات لـ Satoslim، يرجى عدم نسيان رفعها على فينيكس اليوم.</p><p>من صفحة Satoslim، في خانة <strong>Load the agency's returns sheet</strong>، يرجى اختيار ملف Excel أو CSV ثم الضغط على <strong>Load returns</strong>. يحتوي الملف على سطر لكل طلب مرتجع، ومعه رقم الطلب.</p>",
+    bodyText: "تذكير: إذا كانت هناك أي مرتجعات لـ Satoslim، يرجى عدم نسيان رفعها على فينيكس اليوم.\n\nمن صفحة Satoslim، في خانة Load the agency's returns sheet، يرجى اختيار ملف Excel أو CSV ثم الضغط على Load returns. يحتوي الملف على سطر لكل طلب مرتجع، ومعه رقم الطلب.",
+    closingText: "إذا لم توجد مرتجعات، فلا يلزم أي إجراء.",
+    description: "The 11:00 daily reminder to the Satoslim admin assistant, copied to the Finance and Admin Manager, to upload the Satoslim returns to Phoenix. In Arabic; it carries no figures.",
+    greeting: "الأستاذ أحمد، تحية طيبة،",
+    isActive: true,
+    previewText: "إذا كانت هناك أي مرتجعات، يرجى رفعها على فينيكس اليوم.",
+    subject: "تذكير: رفع مرتجعات Satoslim على فينيكس · {{periodLabel}}",
+    templateKey: "satoslim_returns_reminder",
+    templateName: "Satoslim Returns Reminder",
   },
   production_planning_reorder: {
     bodyHtml: "<p>{{summary}}</p>{{detailsTable}}<p>{{status}}</p>",
@@ -1366,9 +1415,12 @@ const templateCategories: Record<EmailTemplateKey, EmailTemplateCategory> = {
   weekly_sales_uploaded: "Sales",
   targets_uploaded: "Sales",
   satoslim_daily_report: "Sales",
+  satoslim_returns_reminder: "Sales",
   production_planning_reorder: "Production",
   production_planning_expiry: "Production",
   rep_development_reminder: "Coaching",
+  fake_location_refused: "General",
+  training_course: "Coaching",
 };
 
 export const emailTemplateCategories = [
@@ -2436,7 +2488,7 @@ export async function simulateTemplateRecipients(input: {
   }
 
   if (resolved.diagnostics.duplicateRecipientsRemoved > 0) {
-    warnings.push(`${resolved.diagnostics.duplicateRecipientsRemoved} duplicate recipient(s) were removed across TO, CC, and BCC.`);
+    warnings.push(`${resolved.diagnostics.duplicateRecipientsRemoved} duplicate ${plural(resolved.diagnostics.duplicateRecipientsRemoved, "recipient")} ${resolved.diagnostics.duplicateRecipientsRemoved === 1 ? "was" : "were"} removed across TO, CC, and BCC.`);
   }
 
   return { ...resolved, warnings };
@@ -2496,9 +2548,10 @@ export function renderEmailTemplate(
   };
   const subject = interpolate(template.subject, inlineVariables, false) || template.templateName;
   const greeting = interpolate(template.greeting, inlineVariables, false);
-  const bodyHtml = sanitizeEmailTemplateHtml(
+  // A pasted map or meeting link is one unbroken string: it held the whole email wider than a phone.
+  const bodyHtml = breakLongLinks(sanitizeEmailTemplateHtml(
     interpolate(template.bodyHtml, variables, true, htmlBlockTokens, { lineBreaks: options.lineBreaks }),
-  );
+  ));
   const bodyText = interpolate(template.bodyText, bodyTextVariables, false);
   const closingText = interpolate(template.closingText, inlineVariables, false);
   const previewLine = interpolate(template.previewText, inlineVariables, false);
@@ -2530,9 +2583,12 @@ export function renderEmailTemplate(
   // The Satoslim daily email wears Satoslim's own identity (owner, 10 Dec 2026: "a new identity for the
   // Satoslim … very premium polished, and of course any table is a zebra table"). Same wording and tokens;
   // its figures and zebra tables come in {{detailsTable}} from src/emails/satoslim-daily-email.ts.
-  const satoslimHtml = !html && template.templateKey === EMAIL_TEMPLATE_KEYS.SATOSLIM_DAILY_REPORT
+  // The returns reminder wears the same dress with its own words in the date band.
+  const isSatoslimReminder = template.templateKey === EMAIL_TEMPLATE_KEYS.SATOSLIM_RETURNS_REMINDER;
+  const satoslimHtml = !html && (isSatoslimReminder || template.templateKey === EMAIL_TEMPLATE_KEYS.SATOSLIM_DAILY_REPORT)
     ? renderSatoslimDailyEmailHtml({
       action,
+      band: isSatoslimReminder ? SATOSLIM_RETURNS_REMINDER_BAND : undefined,
       bodyHtml: bodyHtml.trim() ? bodyHtml : renderEmailParagraphs(bodyText),
       closingText,
       greeting,
@@ -2738,6 +2794,8 @@ export async function previewTemplate(templateKey: string, input: {
   } else if (templateKey === EMAIL_TEMPLATE_KEYS.MONTHLY_CLOSING_PUBLISHED && !closingEmailDressFor(input.context?.line)) {
     context = { ...input.context, ...sampleClosingPublishedContext() };  } else if (templateKey === EMAIL_TEMPLATE_KEYS.SATOSLIM_DAILY_REPORT && !text(input.context?.detailsTable).includes("<table")) {
     context = { ...sampleSatoslimDailyContext(), ...input.context, detailsTable: sampleSatoslimDailyContext().detailsTable };
+  } else if (templateKey === EMAIL_TEMPLATE_KEYS.SATOSLIM_RETURNS_REMINDER) {
+    context = { periodLabel: "الأربعاء، 23 ديسمبر 2026", reportName: "التذكير اليومي بالمرتجعات", ...input.context };
   }
   // Use the real employee's values when the admin supplied a sample HR ID, otherwise show
   // representative samples so a custom token never previews as a blank gap.

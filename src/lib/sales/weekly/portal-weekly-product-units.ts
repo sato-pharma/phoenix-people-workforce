@@ -5,7 +5,7 @@
 // merged, with that product's months under it and its growth beside them, reps down the side.
 //
 // WHY THIS IS NOT THE FIELD FORCE TAB. The Field Force tab is rep-major — a person's row, his weeks
-// across the top, his products inside him — and it answers "how is Sally doing". This one is
+// across the top, his products inside him — and it answers "how is this rep doing". This one is
 // PRODUCT-major and MONTH-wide: it answers "how did Royanoxicam move, person by person, July to
 // September", which is a different question and the one a product manager opens a review for.
 //

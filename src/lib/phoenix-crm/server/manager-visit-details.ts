@@ -1,6 +1,7 @@
 import { countsAsManagersDoubleVisit } from "@/lib/phoenix-crm/double-visit-plan-rules";
 import {
   managerOwnVisitWithSeniorLabel,
+  ownVisitCompany,
   managerVisitKind,
   MANAGER_VISIT_KIND_LABELS,
   sortManagerDayVisits,
@@ -12,7 +13,7 @@ import { isManagerVisitEnteredForHim } from "@/lib/phoenix-crm/missed-records";
 import { countsAsPlannersVisitWithRep, managerSeniorPeople, parseManagerSeniorVisit, singleVisitHalfOfHour, type ManagerSeniorVisit } from "@/lib/phoenix-crm/manager-plan-rules";
 import { parseListType, PHARMACY_LIST_TYPE } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { personKey } from "@/lib/phoenix-crm/scope";
-import { chunk, dedupeIds, textOrNull } from "@/lib/phoenix-crm/server/db";
+import { chunk, dedupeIds, selectByIds, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { customerKindText } from "@/lib/phoenix-crm/speciality-list";
 import { visitIsArchiveHistory } from "@/lib/phoenix-crm/unplanned-rules";
 import { cairoHourOf } from "@/lib/phoenix-crm/server/manager-single-visit-cap";
@@ -52,7 +53,7 @@ export function managerOwnVisitUuid(screenId: string): string {
  *    read from `phoenix_crm_countable_visits` like every calendar row, so an unapproved off-plan visit waits
  *    exactly as it waits on the rep's own row.
  *
- * 🔴 A REP'S OWN VISIT (owner, 2026-10-21: "make everyone's visits appear in details … exactly as Mina Farouk") is
+ * 🔴 A REP'S OWN VISIT (owner, 2026-10-21: "make everyone's visits appear in details … exactly as B-116") is
  *    the same countable row read from his side — every visit he logged, single or with a manager — and comes out
  *    as the same record (`source: "rep"`), so his day and a manager's are drawn by one table and one card.
  *
@@ -66,7 +67,7 @@ export function managerOwnVisitUuid(screenId: string): string {
 type Row = Record<string, unknown>;
 
 const OWN_COLUMNS =
-  "id, manager_hr_id, is_unplanned, visit_date, half, customer_id, manager_customer_id, products, comment, lat, captured_at, created_at, in_vacant_territory, address, area_name, brick_name, entered_by_hr_id, plan_slot_id";
+  "id, manager_hr_id, is_unplanned, visit_date, half, customer_id, manager_customer_id, products, comment, lat, captured_at, created_at, in_vacant_territory, address, area_name, brick_name, entered_by_hr_id, companions_answered, plan_slot_id";
 
 const RIDE_COLUMNS =
   "id, seat_id, visit_date, captured_at, created_at, customer_id, place_id, list_type, kind, rep_hr_id, manager_hr_id, senior_hr_id, product_manager_hr_id, products, comment, pharmacy_name, is_unplanned, lat, customer_validated, imported_from_ireports360_at";
@@ -211,6 +212,23 @@ export type ManagerVisitDetailInput = {
 };
 
 /**
+ * The visits managers made themselves to these customers, for the Potential summary (the CEO, 27 Dec 2026). They are
+ * history under the manager's own name, shown apart and in another colour, and join no figure of the rep's.
+ */
+export async function loadManagerVisitsToCustomers(customerIds: ReadonlyArray<string>): Promise<Row[]> {
+  return selectByIds<Row>("phoenix_crm_manager_visits", "id, customer_id, visit_date, captured_at, manager_hr_id, products, comment, detail_comment", "customer_id", customerIds, (reads) => reads.eq("is_test", false));
+}
+
+/** Only whose and which day, to every customer of these territories: asked for before the customers behind a figure are known, so counting them waits for nothing. */
+export async function loadManagerVisitDaysOn(seatIds: ReadonlyArray<string>): Promise<Row[]> {
+  if (seatIds.length === 0) return [];
+  return fetchAllRowsKeyset<Row>(
+    () => getSupabaseAdmin().from("phoenix_crm_manager_visits").select("id, customer_id, visit_date, phoenix_crm_customers!inner(seat_id)").in("phoenix_crm_customers.seat_id", [...seatIds]).eq("is_test", false),
+    { cursorColumn: "id", cursorOf: (row) => String(row.id) },
+  );
+}
+
+/**
  * The visits these managers logged themselves, one row each, with the customer and the place filled in — alone, or,
  * on a With my manager or product manager half-day, with that manager named (`kind: "with_senior"`).
  */
@@ -278,13 +296,21 @@ export async function loadManagerOwnVisitDetails(input: ManagerVisitDetailInput)
     const senior = withSenior.get(textOrNull(row.plan_slot_id) ?? "") ?? null;
     // Everyone on it. 🔴 WHO HE TICKED UNDER "Who went with you" IS WHO WENT (phoenix_crm_visit_companions is the
     // truth): the form opens with the planned people ticked and he unticks anyone who did not come, so a planned
-    // manager he unticked is never credited. Only a visit with no stored companions falls back to the people the
-    // half-day planned (one or more — owner, 2026-11-17). Each once; a planned person under the planner's title.
+    // manager he unticked is never credited — and when he unticked EVERYONE, nobody is: `companions_answered` says
+    // the question was answered, even as nobody. Only a visit he logged before that was recorded, with no stored
+    // companions, falls back to the people the half-day planned (one or more — owner, 2026-11-17): `ownVisitCompany`.
+    // Each once; a planned person under the planner's title.
     const planned = managerSeniorPeople(senior);
     const roleOf = (person: { role: "manager" | "product_manager"; title: string | null }) => person.title ?? (person.role === "product_manager" ? "Product manager" : "Manager");
     const plannedByKey = new Map(planned.map((person) => [person.hrId, person] as const));
-    const stored = companionsByVisit.get(String(row.id)) ?? [];
-    const wentWith = stored.length > 0 ? stored : planned.map((person) => person.hrId);
+    const enteredByAdmin = isManagerVisitEnteredForHim({ enteredBy: row.entered_by_hr_id, manager: row.manager_hr_id });
+    const { madeAlone, wentWith } = ownVisitCompany({
+      answered: row.companions_answered === true,
+      enteredForHim: enteredByAdmin,
+      onWithManagerHalf: senior !== null,
+      planned: planned.map((person) => person.hrId),
+      stored: companionsByVisit.get(String(row.id)) ?? [],
+    });
     const withPeople: ManagerDayVisit["withPeople"] = [];
     const seenPeople = new Set<string>();
     for (const hrId of wentWith) {
@@ -308,7 +334,7 @@ export async function loadManagerOwnVisitDetails(input: ManagerVisitDetailInput)
       customerKey: planCustomerKey(row.customer_id, row.manager_customer_id),
       customerName: customer?.name ?? own?.name ?? "Customer",
       date,
-      enteredByAdmin: isManagerVisitEnteredForHim({ enteredBy: row.entered_by_hr_id, manager: row.manager_hr_id }),
+      enteredByAdmin,
       grade: customer?.grade ?? own?.grade ?? null,
       hasPin: row.lat !== null && row.lat !== undefined,
       id: managerOwnVisitScreenId(String(row.id)),
@@ -316,10 +342,17 @@ export async function loadManagerOwnVisitDetails(input: ManagerVisitDetailInput)
       kind: senior ? "with_senior" : "single",
       // Never "Single visit, alone" beside the people who went with him; the kind stays `single`, so it still answers a
       // single-visit half and counts as his own visit, as before.
-      kindLabel: senior ? managerOwnVisitWithSeniorLabel(senior.role) : withPeople.length > 0 ? managerOwnVisitWithSeniorLabel("manager") : MANAGER_VISIT_KIND_LABELS.single,
+      // A With my manager half he said nobody came on reads as what happened, a visit alone; its kind still answers the half.
+      kindLabel:
+        senior && !madeAlone
+          ? managerOwnVisitWithSeniorLabel(senior.role)
+          : withPeople.length > 0
+            ? managerOwnVisitWithSeniorLabel("manager")
+            : MANAGER_VISIT_KIND_LABELS.single,
       listType: customerListType,
       loggedAt,
       loggedHalf,
+      madeAlone,
       managerHrId,
       pharmacyName: customerListType === PHARMACY_LIST_TYPE ? (customer?.name ?? null) : null,
       placeLabel: place?.label && place.label !== customer?.name ? place.label : null,

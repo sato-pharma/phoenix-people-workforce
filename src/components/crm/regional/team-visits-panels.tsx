@@ -303,7 +303,7 @@ export function TeamVisitsAttentionPanel({ day, report, show = "all" }: { day: T
                 {group.title} · {group.reps.length}
               </p>
               {group.reps.length === 0 ? (
-                <p className="text-phx-sm text-slate-400">Nobody</p>
+                <p className="text-phx-sm text-slate-500">Nobody</p>
               ) : (
                 <ul className="grid gap-1">
                   {group.reps.map((rep) => (

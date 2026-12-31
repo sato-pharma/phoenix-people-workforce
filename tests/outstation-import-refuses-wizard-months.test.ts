@@ -23,8 +23,7 @@ import { join } from "node:path";
  * WHY IT IS A GUARD AND NOT THE STAMP. Having the wizard stamp the trips it paid is the real repair,
  * and it cannot be written from the data as it stands: the wizard's expense figures are typed, not
  * derived. All fifteen non-zero values in the August run were written in one save, every
- * `expenses_note` is empty, and the figures do not reconcile to the trips -- Saad Mohamed Saad
- * Salama was paid EGP 4,203 in August holding zero trips in August's payout period. Nothing records
+ * `expenses_note` is empty, and the figures do not reconcile to the trips -- B-119 was paid EGP 4,203 in August holding zero trips in August's payout period. Nothing records
  * which trips that settled. This guard closes the exposure without needing to know.
  *
  * TWO GUARDS, ONE DEFINITION. Guard 1 refuses outright when the TARGET batch is a wizard batch.

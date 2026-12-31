@@ -1,6 +1,6 @@
 /**
  * The doctors a rep names in his AM visit comment, each with the speciality the comment gives him — the Weekly
- * Sheet's account depth (owner, 2026-11-08, Dr. Hany Saad's seventh need: "at least 3 doctors of each speciality
+ * Sheet's account depth (owner, 2026-11-08, PD-0001's seventh need: "at least 3 doctors of each speciality
  * — Pediatrics, Internal / GP, ENT — inside every account"; asked how to know the doctors: "check from their
  * comments if you find good, if not pull the data you can").
  *
@@ -15,7 +15,7 @@
  *   د امل د سلمي اطفال        ← two doctors sharing the speciality written after them
  *   Dr. Kamal Fahmy will start prescribing …
  *
- * Pure — no database — so every shape is pinned by a test. GP and "ممارس" join Internal Medicine, as Dr. Hany
+ * Pure — no database — so every shape is pinned by a test. GP and "ممارس" join Internal Medicine, as PD-0001
  * wrote; surgery, urology, neurology, chest and every other speciality are read and kept OUT of the three
  * columns. A doctor whose speciality the comment never gives is counted in none of them. A comment naming no
  * doctor says so — it never reads as zero doctors met.
@@ -173,7 +173,7 @@ export type AccountDoctorDepth = {
   noDoctorsWritten: boolean;
 };
 
-/** The minimum Dr. Hany set per speciality per account. */
+/** The minimum PD-0001 set per speciality per account. */
 export const DOCTORS_PER_SPECIALITY = 3;
 
 /**

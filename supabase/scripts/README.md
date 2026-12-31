@@ -13,5 +13,7 @@ kept as the record of what was run.
   run again on its own.
 - **`supabase/seed.sql` stays at the root** because `supabase/config.toml` loads it by that path.
 - `tests/supabase-folder-layout.test.ts` refuses a new `.sql` file at the root of `supabase/`.
+- `20261223_satoslim_ad_costs_check.sql` is a check, not a change: it may be run on staging as often as needed, and keeps
+  nothing.
 - Some of these are still read: `tests/scripts/bootstrap-phoenix-sandbox.ts` applies several to build a
   sandbox, a few tests read their text, and two app pages name the script an administrator would run.

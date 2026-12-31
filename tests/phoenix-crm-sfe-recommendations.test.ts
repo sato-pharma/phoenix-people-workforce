@@ -14,7 +14,7 @@ import { stripComments } from "./support/comment-strip.ts";
 /**
  * Phoenix CRM — the SFE Manager's recommendations on place checks, set apart for the Super Admin.
  *
- * Owner, 19 November 2026: "in place checks make Khaled Bedair only able to recommend validation or not
+ * Owner, 19 November 2026: "in place checks make A-2 only able to recommend validation or not
  * recommend, never able to take a decision, and the recommended by him goes separately in a separate page
  * for admin decision."
  *
@@ -33,7 +33,7 @@ type Recs = PlaceNoteIndex["recommendations"];
 type Rec = Recs[string][number];
 
 const rec = (writerRole: Rec["writerRole"], recommendation: Rec["recommendation"]): Rec => ({
-  managerName: writerRole === "sfe_manager" ? "Khaled Bedair" : "A district manager",
+  managerName: writerRole === "sfe_manager" ? "Kareem Bahaa" : "A district manager",
   recommendation,
   decidedAtText: "19 Nov 2026",
   writerRole,

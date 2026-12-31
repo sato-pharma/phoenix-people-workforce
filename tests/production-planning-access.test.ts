@@ -20,15 +20,15 @@ import {
 /**
  * Production Planner — the access gate, which is the one edit in this module that can leak.
  *
- * The owner named five people on 2026-10-05: Dr. Sahar Khalil (then R&D Manager, the Toll Manufacturing Manager since 2026-11-10) and the CEO as the main
- * controllers, the Super Admin as usual, and Mr. Ahmed Al Maraghi and Reham Elwiy read-only.
+ * The owner named five people on 2026-10-05: AB (then R&D Manager, the Toll Manufacturing Manager since 2026-11-10) and the CEO as the main
+ * controllers, the Super Admin as usual, and Mr. B-185 and OF-0004 read-only.
  *
  * 🔴 TWO of those five hold app roles that are shared with people he did NOT name, and the figures
  * are read from production on 2026-10-06:
  *
- *   · `Manager` has THREE holders — Sahar Khalil (AB), Samaa Mosaad the QPPV (A-3, active) and
- *     Marina Azzab (A-14, inactive). Granting the role would open the planner to the QPPV.
- *   · `Employee` is the entire company. Granting the role to reach Reham (OF-0004) would publish
+ *   · `Manager` has THREE holders — AB (AB), A-3 the QPPV (A-3, active) and
+ *     A-14 (inactive). Granting the role would open the planner to the QPPV.
+ *   · `Employee` is the entire company. Granting the role to reach OF-0004 (OF-0004) would publish
  *     every raw-material price and order cost to everybody.
  *
  * So the matrix grants those two roles NOTHING and the door is a named list. What this file pins:
@@ -74,7 +74,7 @@ export function runProductionPlanningAccessTests() {
   assert.equal(
     permissionMatrix.Manager?.production_planning,
     undefined,
-    "🔴 `Manager` must hold NOTHING: its three holders include Samaa Mosaad the QPPV, whom the owner did not name",
+    "🔴 `Manager` must hold NOTHING: its three holders include Snagik Mai the QPPV, whom the owner did not name",
   );
   assert.equal(
     permissionMatrix.Employee?.production_planning,
@@ -96,7 +96,7 @@ export function runProductionPlanningAccessTests() {
   assert.deepEqual(
     [...(permissionMatrix.CEO.production_planning ?? [])].sort(),
     ["create", "export", "read", "update"],
-    'the CEO is a main controller here: "the main controller is the R&D manager Dr. Sahar Khalil and the CEO Dr. Anwar"',
+    'the CEO is a main controller here: "the main controller is the R&D manager Dr. Shawky Khalifa and the CEO Dr. Atta"',
   );
   assert.deepEqual(
     [...(permissionMatrix["Super Admin"].production_planning ?? [])].sort(),
@@ -105,22 +105,22 @@ export function runProductionPlanningAccessTests() {
   );
 
   // ── The five people the owner named ───────────────────────────────────────────────────────────
-  assert.equal(level("B-10", "Super Admin"), "full", "Omar Gawish — the owner");
-  assert.equal(level("AA", "CEO"), "full", "Anwar Gaweesh — the CEO");
-  assert.equal(level("AB", "Manager"), "full", "Dr. Sahar Khalil — the Toll Manufacturing Manager, the module's main user");
-  assert.equal(level("B-185", "Finance Manager"), "read", "Ahmed Al Maraghi — read only");
-  assert.equal(level("OF-0004", "Employee"), "read", "Reham Elwiy — read only, for now");
+  assert.equal(level("B-10", "Super Admin"), "full", "Omayma Gaweesh — the owner");
+  assert.equal(level("AA", "CEO"), "full", "Atta Gehad — the CEO");
+  assert.equal(level("AB", "Manager"), "full", "Dr. Shawky Khalifa — the Toll Manufacturing Manager, the module's main user");
+  assert.equal(level("B-185", "Finance Manager"), "read", "Abdelnaser Al Marghany — read only");
+  assert.equal(level("OF-0004", "Employee"), "read", "Rady Elaraby — read only, for now");
 
   // ── The denial paths, which matter as much as the grants ──────────────────────────────────────
   assert.equal(
     level("A-3", "Manager"),
     "none",
-    "🔴 Samaa Mosaad the QPPV holds the SAME app role as Dr. Sahar and must be refused",
+    "🔴 Snagik Mai the QPPV holds the SAME app role as Dr. Shawky and must be refused",
   );
   assert.equal(level("A-14", "Manager"), "none", "and so must the other Manager");
   assert.equal(level("B-999", "Employee"), "none", "a plain employee gets nothing");
   assert.equal(level(null, "Employee"), "none", "and a session with no HR id gets nothing");
-  // Deliberately role-INDEPENDENT: the owner named a PERSON, so Dr. Sahar keeps her own module if
+  // Deliberately role-INDEPENDENT: the owner named a PERSON, so AB keeps her own module if
   // somebody changes her app role. Tying her access to `Manager` would mean a routine role edit
   // silently locking the main user out of the planner.
   assert.equal(level("AB", "Medical Rep"), "full", "a named person keeps her access whatever her app role says");
@@ -160,7 +160,7 @@ export function runProductionPlanningAccessTests() {
       grants: [{ hrId: "OF-0004", level: "full" }],
     },
   );
-  assert.equal(upgraded, "full", 'Reham\'s promised upgrade — "later on like I said authority on her" — is a row, not a deploy');
+  assert.equal(upgraded, "full", 'Rady\'s promised upgrade — "later on like I said authority on her" — is a row, not a deploy');
 
   const cannotDemote = productionPlanningLevel(
     { hrId: "AB", loginId: null, role: "Manager" },
@@ -191,9 +191,9 @@ export function runProductionPlanningAccessTests() {
   // ── The module must be DUAL-SURFACE, because two of the five live in the portal ───────────────
   assert.ok(
     isPortalShellRole("Manager"),
-    "🔴 Dr. Sahar's role is a PORTAL-SHELL role, so app/(admin)/layout.tsx would redirect the module's main user straight out of an admin-only page",
+    "🔴 Dr. Shawky's role is a PORTAL-SHELL role, so app/(admin)/layout.tsx would redirect the module's main user straight out of an admin-only page",
   );
-  assert.ok(isPortalShellRole("Employee"), "and so is Reham's");
+  assert.ok(isPortalShellRole("Employee"), "and so is Rady's");
   assert.equal(isPortalShellRole("CEO"), false, "while the CEO, the Super Admin and the Finance Manager are admin-shell");
   assert.equal(isPortalShellRole("Super Admin"), false);
   assert.equal(isPortalShellRole("Finance Manager"), false);

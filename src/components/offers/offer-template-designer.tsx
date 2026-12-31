@@ -64,6 +64,7 @@ import {
   offerLabelClassName,
   offerTextareaClassName,
 } from "@/components/offers/offer-ui";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { OFFER_BUILTIN_TEMPLATES, offerBuiltinTemplate } from "@/lib/offers/builtin-templates";
 import {
   OFFER_PLACEHOLDERS,
@@ -95,7 +96,7 @@ const OFFER_VARIANT_CHOICES: { label: string; value: OfferTemplateVariant }[] = 
 /** A believable letter, so the preview shows a real document rather than a grid of {{tokens}}. */
 const SAMPLE: OfferFields = {
   candidateEmail: "candidate@example.com",
-  candidateName: "SAMAA SHALABY",
+  candidateName: "SANAA SHOKEIR",
   contractTerm: "One year, renewable",
   costOfLiving: 3500,
   dateOfIssue: "26 August 2026",
@@ -105,7 +106,7 @@ const SAMPLE: OfferFields = {
   // role-neutral standard sentence. A sample paragraph typed here would hide the one case somebody
   // designing a letter most needs to see, because it is the case every brand-new job title is in.
   roleSummary: "",
-  salutationName: "Dr SAMAA SHALABY",
+  salutationName: "Dr SANAA SHOKEIR",
   startDate: "1 September 2026",
   territory: "Delta 3",
   title: "District Sales Manager",
@@ -206,7 +207,7 @@ export function OfferTemplateDesigner({
       if (!response.ok) throw new Error(payload.message || "The preview could not be rendered.");
       setPreviewHtml(payload.html ?? "");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "The preview could not be rendered.", "error");
+      onReport(readFailureMessage(error, "The preview could not be rendered."), "error");
     }
   }, [blocks, font, fontSize, onReport, theme, variant]);
 
@@ -248,7 +249,7 @@ export function OfferTemplateDesigner({
       onTemplates(templates.map((t) => (t.id === saved.id ? saved : t)));
       onReport(`"${saved.name}" saved.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not save this template.", "error");
+      onReport(saveFailureMessage(error, "Could not save this template."), "error");
     } finally {
       setBusy(null);
     }
@@ -275,7 +276,7 @@ export function OfferTemplateDesigner({
         "success",
       );
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not create a template.", "error");
+      onReport(saveFailureMessage(error, "Could not create a template."), "error");
     } finally {
       setBusy(null);
     }
@@ -291,7 +292,7 @@ export function OfferTemplateDesigner({
       if (remaining[0]) loadTemplate(remaining[0]);
       onReport(`"${active.name}" deleted.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not delete this template.", "error");
+      onReport(saveFailureMessage(error, "Could not delete this template."), "error");
     } finally {
       setBusy(null);
     }
@@ -314,7 +315,7 @@ export function OfferTemplateDesigner({
       loadTemplate(restored);
       onReport(`"${restored.name}" has been restored to the design as it shipped.`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not restore this design.", "error");
+      onReport(saveFailureMessage(error, "Could not restore this design."), "error");
     } finally {
       setBusy(null);
     }
@@ -332,7 +333,7 @@ export function OfferTemplateDesigner({
       );
       onReport(`New offers will now open on "${updated.name}".`, "success");
     } catch (error) {
-      onReport(error instanceof Error ? error.message : "Could not change the default.", "error");
+      onReport(saveFailureMessage(error, "Could not change the default."), "error");
     } finally {
       setBusy(null);
     }
@@ -757,10 +758,12 @@ export function OfferTemplateDesigner({
                       {index + 1} of {blocks.length}
                     </span>
                   </button>
-                  <Button disabled={!canManage || index === 0} onClick={() => move(block.id, -1)} size="icon-sm" type="button" variant="ghost">
+                  <Button aria-label="Move this block up" title="Move this block up" disabled={!canManage || index === 0} onClick={() => move(block.id, -1)} size="icon-sm" type="button" variant="ghost">
                     <ArrowUp className="h-3.5 w-3.5" />
                   </Button>
                   <Button
+                    aria-label="Move this block down"
+                    title="Move this block down"
                     disabled={!canManage || index === blocks.length - 1}
                     onClick={() => move(block.id, 1)}
                     size="icon-sm"
@@ -770,6 +773,8 @@ export function OfferTemplateDesigner({
                     <ArrowDown className="h-3.5 w-3.5" />
                   </Button>
                   <Button
+                    aria-label="Remove this block"
+                    title="Remove this block"
                     disabled={!canManage}
                     onClick={() => {
                       setBlocks((current) => current.filter((b) => b.id !== block.id));
@@ -852,6 +857,8 @@ export function OfferTemplateDesigner({
                             </span>
                             <div className="flex gap-1">
                               <Button
+                                aria-label="Move this row up"
+                                title="Move this row up"
                                 disabled={!canManage || rowIndex === 0}
                                 onClick={() => {
                                   const next = [...rows];
@@ -865,6 +872,8 @@ export function OfferTemplateDesigner({
                                 <ArrowUp className="h-3 w-3" />
                               </Button>
                               <Button
+                                aria-label="Move this row down"
+                                title="Move this row down"
                                 disabled={!canManage || rowIndex === rows.length - 1}
                                 onClick={() => {
                                   const next = [...rows];
@@ -878,6 +887,8 @@ export function OfferTemplateDesigner({
                                 <ArrowDown className="h-3 w-3" />
                               </Button>
                               <Button
+                                aria-label="Remove this row"
+                                title="Remove this row"
                                 disabled={!canManage}
                                 onClick={() => write(rows.filter((_, i) => i !== rowIndex))}
                                 size="icon-xs"

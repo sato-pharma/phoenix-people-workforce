@@ -1,14 +1,14 @@
 // Private calendar: every Phoenix CRM visit in full, on the entry that already counts it.
 //
 // Owner, 2026-10-21: "make everyone's visits appear in details in the private calendar and the Phoenix CRM calendar
-// exactly as Mina Farouk". Since 2026-10-20 a district manager's own single visits carry every visit in full —
+// exactly as B-116". Since 2026-10-20 a district manager's own single visits carry every visit in full —
 // customer, type, half, clock, brick, area, address, who came along (`manager-own-visit-items.ts`). Everybody else's
 // day still read as a count: a rep's entry said "AM 3 · PM 9" and a list of names, a double visit said "With X" and
 // an area, and a team not yet started said "Visits: 12" and nothing more.
 //
 // This adds the detail and NOTHING ELSE. It never creates an entry and never removes one — the entries, their counts,
 // their colours and what the no-activity engine reads off them are exactly what the loaders built. It only hangs each
-// Phoenix CRM visit, as the same record Mina's day carries (`ManagerDayVisit`), on the ONE entry of that person's day
+// Phoenix CRM visit, as the same record B-116's day carries (`ManagerDayVisit`), on the ONE entry of that person's day
 // that already counts it, so a visit is listed once however many entries the day has:
 //
 //   - a rep's own visit (`source: "rep"`) on his own single or double entry, matched by who went (single, double,

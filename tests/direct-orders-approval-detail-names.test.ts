@@ -708,7 +708,7 @@ export function runDirectOrdersApprovalDetailNamesTests() {
     assert.match(
       rulesSource,
       /DIRECT_ORDER_FINANCE_HR_ID = "B-185"/,
-      "Finance's direct-order duties are pinned to Ahmed El Maraghy by HR_ID — not to the Finance Manager ROLE, so a future second holder cannot inherit them silently",
+      "Finance's direct-order duties are pinned to Abdelnaser El Marina by HR_ID — not to the Finance Manager ROLE, so a future second holder cannot inherit them silently",
     );
     assert.match(
       serviceSource,
@@ -1173,7 +1173,7 @@ export function runDirectOrdersApprovalDetailNamesTests() {
       // how the two views would drift apart.
       assert.match(
         source,
-        /getDirectOrderApprovalDetail\(access, id\)/,
+        /await loadDirectOrderPage\(access, id\)/,
         `the ${name} tracking page must reuse the approval payload, not a reduced one`,
       );
       // No hand-rolled permission gate: the service already answers null out of scope, and its
@@ -1186,6 +1186,10 @@ export function runDirectOrdersApprovalDetailNamesTests() {
       );
       assert.match(source, /backLabel=/, `the ${name} tracking page must not send the requester back to an approvals queue`);
     }
+
+    const pageService = readFileSync(new URL("../src/lib/direct-orders/service.ts", import.meta.url), "utf8");
+    const pageLoader = topLevelBlock(pageService, pageService.indexOf("export async function loadDirectOrderPage("));
+    assert.match(pageLoader, /getDirectOrderApprovalDetail\(access, requestId, /, "the page's own loader hands over that same payload");
 
     // Both detail components must accept the label so one component can serve both audiences.
     for (const path of [
@@ -1721,38 +1725,38 @@ export function runDirectOrdersApprovalDetailNamesTests() {
   // the requester instead — and only on a returned order.
   {
     assert.equal(
-      describeReturnedDirectOrderWait("Nermeen Salah Abdelaty Abohussien"),
-      "Returned — waiting for Nermeen Salah",
+      describeReturnedDirectOrderWait("Nabil Shaaban Abdelmaaboud Aliwa"),
+      "Returned — waiting for Nabil Shaaban",
     );
-    assert.equal(describeReturnedDirectOrderWait("  Nermeen  "), "Returned — waiting for Nermeen");
+    assert.equal(describeReturnedDirectOrderWait("  Nabil  "), "Returned — waiting for Nabil");
     assert.equal(describeReturnedDirectOrderWait(null), "Returned — waiting for the person who raised it");
 
     const chain = [
       { order: 1, label: "SFE Manager", kind: "role", role: "SFE Manager", approverHrId: null, status: "pending", decisionComment: null, approverName: "SFE Manager", decidedByName: null },
-      { order: 2, label: "Regional Sales Manager", kind: "person", role: null, approverHrId: "PD-0001", status: "pending", decisionComment: null, approverName: "Hany Saad", decidedByName: null },
+      { order: 2, label: "Regional Sales Manager", kind: "person", role: null, approverHrId: "PD-0001", status: "pending", decisionComment: null, approverName: "Hafez Shehata", decidedByName: null },
     ] as unknown as Parameters<typeof buildDirectOrderApprovalNarrative>[0];
 
     const returned = buildDirectOrderApprovalNarrative(chain, {
       requestStatus: "returned",
-      requesterName: "Nermeen Salah Abdelaty Abohussien",
-      returnedByName: "Khaled Bedair",
+      requesterName: "Nabil Shaaban Abdelmaaboud Aliwa",
+      returnedByName: "Kareem Bahaa",
     });
     assert.equal(
       returned[0].trackerLabel,
-      "Returned — waiting for Nermeen Salah",
+      "Returned — waiting for Nabil Shaaban",
       "a returned order's open rung must name its requester on the progress bar, not the SFE Manager",
     );
     assert.equal(
       returned[0].sentence,
-      "Khaled Bedair returned this order — waiting for Nermeen Salah Abdelaty Abohussien to correct and resubmit.",
+      "Kareem Bahaa returned this order — waiting for Nabil Shaaban Abdelmaaboud Aliwa to correct and resubmit.",
     );
     assert.equal(returned[0].state, "current");
     assert.equal(returned[0].label, "SFE Manager", "the rung keeps its own name — only what the bar and sentence say changes");
     assert.equal(returned[1].trackerLabel, "Regional Sales Manager");
-    assert.equal(returned[1].sentence, "Will move to Hany Saad next.");
+    assert.equal(returned[1].sentence, "Will move to Hafez Shehata next.");
 
     // The same chain on an order still in approval is untouched.
-    const pending = buildDirectOrderApprovalNarrative(chain, { requestStatus: "pending_approval", requesterName: "Nermeen Salah" });
+    const pending = buildDirectOrderApprovalNarrative(chain, { requestStatus: "pending_approval", requesterName: "Nabil Shaaban" });
     assert.equal(pending[0].trackerLabel, "SFE Manager");
     assert.equal(pending[0].sentence, "Waiting on SFE Manager now.");
     assert.deepEqual(

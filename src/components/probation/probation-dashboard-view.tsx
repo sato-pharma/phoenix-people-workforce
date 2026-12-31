@@ -14,6 +14,11 @@ import {
   phxFieldClassName,
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
+import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { plural } from "@/lib/format/plural";
+import { cn } from "@/lib/utils";
 
 // CEO exception dashboard: exception-first table of active probation cases with filters, search,
 // and sorting. Risk is shown as colour + TEXT LABEL (accessibility). Each row links to the live
@@ -73,6 +78,8 @@ function matchesFilter(row: DashboardRow, f: FilterKey): boolean {
   return Boolean(row.flags[f as keyof typeof row.flags]);
 }
 
+const PAGE_SIZE = 25;
+
 export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
   const [filter, setFilter] = useState<FilterKey>("all");
   const [query, setQuery] = useState("");
@@ -101,6 +108,7 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
     return sorted;
   }, [data.rows, filter, query, sort]);
 
+  const [paged, markTop] = usePagedList(rows, PAGE_SIZE, `${filter}|${sort}|${query}`);
   const s = data.summary;
 
   return (
@@ -111,7 +119,7 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
         </div>
       )}
       {/* Summary tiles */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+      <div className="phx-tiles-8 gap-2">
         {[
           { label: "Total", value: s.total, tone: "grey" },
           { label: "On Track", value: s.onTrack, tone: "green" },
@@ -134,10 +142,10 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search employee, line, manager…"
+          placeholder="Search employee, line, manager"
           className={`${phxFieldClassName} min-w-[220px] flex-1`}
         />
-        <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={phxSelectClassName}>
+        <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={cn(phxSelectClassName, "sm:w-auto")}>
           <option value="risk">Sort: Risk</option>
           <option value="daysRemaining">Sort: Days remaining</option>
           <option value="score">Sort: Score</option>
@@ -146,8 +154,8 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
         </select>
       </div>
 
-      {/* Filter chips */}
-      <div className="flex flex-wrap gap-1.5">
+      {/* Filter chips; the next page of cases opens at them. */}
+      <div className="flex scroll-mt-28 flex-wrap gap-1.5" ref={markTop}>
         {FILTERS.map((f) => (
           <button
             key={f.key}
@@ -172,7 +180,7 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
           />
         }
         getKey={(row) => String(row.caseId)}
-        items={rows}
+        items={paged.rows}
         renderCard={(row) => (
           <PortalRecordCard
             accent={RISK_ACCENT[row.risk] ?? "slate"}
@@ -213,11 +221,11 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
                 },
                 {
                   label: "SFE / HR",
-                  value: `SFE ${row.sfeStatus === "submitted" ? "✓" : "—"} · HR ${row.hrStatus === "submitted" ? "✓" : "—"}`,
+                  value: `SFE ${row.sfeStatus === "submitted" ? "sent" : "—"} · HR ${row.hrStatus === "submitted" ? "sent" : "—"}`,
                 },
                 {
                   label: "Score",
-                  value: `${row.finalScore ?? row.provisionalScore ?? "—"}${row.contradictionsCount > 0 ? ` · ⚠${row.contradictionsCount}` : ""}${row.openActions > 0 ? ` · ${row.openActions} open` : ""}`,
+                  value: `${row.finalScore ?? row.provisionalScore ?? "—"}${row.contradictionsCount > 0 ? ` · ${row.contradictionsCount} conflicting` : ""}${row.openActions > 0 ? ` · ${row.openActions} open` : ""}`,
                 },
               ]}
             />
@@ -237,14 +245,14 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
             */}
             <table className="w-full table-fixed text-sm">
               <colgroup>
-                <col className="w-[20%]" />
-                <col className="w-[16%]" />
+                <col className="w-[17.5%]" />
+                <col className="w-[15.5%]" />
                 <col className="w-[11%]" />
                 <col className="w-[11%]" />
                 <col className="w-[11%]" />
                 <col className="w-[11%]" />
-                <col className="w-[10%]" />
-                <col className="w-[10%]" />
+                <col className="w-[12.5%]" />
+                <col className="w-[10.5%]" />
               </colgroup>
               <thead className="bg-slate-50 text-left text-phx-xs uppercase tracking-wide text-slate-500">
                 <tr>
@@ -259,7 +267,7 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
+                {paged.rows.map((row) => (
                   <tr key={row.caseId} className="border-t border-slate-100 hover:bg-slate-50">
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-1.5">
@@ -288,15 +296,15 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
                       {row.feedbackOverdue > 0 && <span className="ml-1 text-xs text-rose-600">{row.feedbackOverdue} overdue</span>}
                     </td>
                     <td className="px-3 py-2 text-xs">
-                      <span className={row.sfeStatus === "submitted" ? "text-emerald-600" : "text-slate-400"}>SFE {row.sfeStatus === "submitted" ? "✓" : "—"}</span>
+                      <span className={row.sfeStatus === "submitted" ? "text-emerald-600" : "text-slate-400"}>SFE {row.sfeStatus === "submitted" ? "sent" : "—"}</span>
                       {" · "}
-                      <span className={row.hrStatus === "submitted" ? "text-emerald-600" : "text-slate-400"}>HR {row.hrStatus === "submitted" ? "✓" : "—"}</span>
+                      <span className={row.hrStatus === "submitted" ? "text-emerald-600" : "text-slate-400"}>HR {row.hrStatus === "submitted" ? "sent" : "—"}</span>
                     </td>
                     <td className="px-3 py-2 text-slate-800">
                       {row.finalScore ?? row.provisionalScore ?? "—"}
-                      {row.contradictionsCount > 0 && <span className="ml-1 text-xs text-amber-600">⚠{row.contradictionsCount}</span>}
+                      {row.contradictionsCount > 0 && <span className="ml-1 text-xs text-amber-700">{row.contradictionsCount} conflicting</span>}
                       {row.openActions > 0 && (
-                        <span className="ml-1 text-xs text-blue-600" title={`${row.openActions} open development action(s)`}>&bull;{row.openActions} act</span>
+                        <span className="ml-1 text-xs text-blue-600" title={`${row.openActions} open development ${plural(row.openActions, "action")}`}>{row.openActions} open</span>
                       )}
                     </td>
                     <td className="px-3 py-2">
@@ -316,8 +324,9 @@ export function ProbationDashboardView({ data }: { data: ProbationDashboard }) {
           </div>
         )}
       />
+      <PaginationControls {...paged.controls} />
       <p className="text-phx-xs text-slate-400">
-        {rows.length} of {data.rows.length} cases · generated {data.generatedAt.slice(0, 16).replace("T", " ")}
+        {rows.length} of {data.rows.length} cases · updated {cairoDateTime(data.generatedAt)}
       </p>
     </div>
   );

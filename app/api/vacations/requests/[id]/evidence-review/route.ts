@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import {
   isVacationSchemaMissing,
   reviewVacationEvidence,
-  vacationErrorMessage,
 } from "@/lib/vacation/service";
 import { assertVacationRouteRateLimit } from "@/lib/vacation/route-guards";
 
@@ -39,7 +39,7 @@ export async function POST(
     });
     return NextResponse.json({ review, success: true });
   } catch (error) {
-    const message = vacationErrorMessage(error) || "Unable to review vacation evidence.";
+    const message = clientSafeErrorMessage(error, "Unable to review vacation evidence.");
     if (isForbiddenError(error) || message.toLowerCase().startsWith("forbidden:")) {
       return NextResponse.json({ error: "forbidden", message, success: false }, { status: 403 });
     }

@@ -232,7 +232,7 @@ async function testUnknownColumnsAreIgnoredWhereverTheySit(): Promise<void> {
   row.getCell(at("Wiped?")).value = "yes";
   row.getCell(at("Find My Device on?")).value = "yes";
   row.getCell(at("Location on?")).value = "yes";
-  row.getCell(at("Done by")).value = "Omar";
+  row.getCell(at("Done by")).value = "Omayma";
 
   const rows = await parseDeviceImportFile(
     (await workbook.xlsx.writeBuffer()) as unknown as ArrayBuffer,
@@ -475,8 +475,8 @@ function testAnUnknownHolderIsRefused(): void {
  */
 function testALeaverMayHoldADeviceAndIsWarnedAbout(): void {
   const preview = buildDeviceImportPreviewFrom(
-    [rowOf({ heldBy: "Omar Tamer (AI-0010)" })],
-    directoryOf([{ hrId: "AI-0010", name: "Omar Tamer", hasLeft: true }]),
+    [rowOf({ heldBy: "Omayma Talaat (AI-0010)" })],
+    directoryOf([{ hrId: "AI-0010", name: "Omayma Talaat", hasLeft: true }]),
     EMPTY_KEYS,
   );
 
@@ -533,7 +533,7 @@ function testHandoverDetailsWithNoHolderAreCalledOut(): void {
 function testTheSummaryAddsUp(): void {
   const directory = directoryOf([
     { hrId: "B-155", name: "Nour Adel", hasLeft: false },
-    { hrId: "AI-0010", name: "Omar Tamer", hasLeft: true },
+    { hrId: "AI-0010", name: "Omayma Talaat", hasLeft: true },
   ]);
   const preview = buildDeviceImportPreviewFrom(
     [

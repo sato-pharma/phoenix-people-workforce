@@ -24,7 +24,7 @@ import type { EmployeeImportIssue } from "@/lib/imports/employee-import-types";
 
 /**
  * The ONE definition of "same name" this guard uses: whitespace-collapsed and lowercased, so
- * "magdy  el senosey" and "Magdy El Senosey" are the same person. Null for a blank name — an
+ * "magdy  el senosey" and "AI-0008" are the same person. Null for a blank name — an
  * absent name is not a collision with anything.
  */
 export function personNameKey(value: string | null | undefined): string | null {
@@ -35,7 +35,7 @@ export function personNameKey(value: string | null | undefined): string | null {
 /**
  * Record `hrId` as a holder of `fullName` in a directory-side index.
  *
- * A full name is NOT unique — two live employees genuinely share one (Gannatallah Amer is both
+ * A full name is NOT unique — two live employees genuinely share one (B-165 is both
  * PD-0008 and B-165) — so holders accumulate into a list rather than overwriting. Collapsing them
  * would make whichever row loaded second look like an impostor.
  */
@@ -86,7 +86,7 @@ export function buildPersonNameIndex(params: {
  * The HR_IDs that own `nickname` when it is somebody ELSE's real name — or null when the nickname
  * is safe to import.
  *
- * Safe means one of: nobody is named that (an ordinary short form like "Dina Fadel"), or this
+ * Safe means one of: nobody is named that (an ordinary short form like "B-12"), or this
  * employee is themselves among the holders. Both matter in live data — 11 employees are stored
  * with their own full name as their nickname, and 21 carry a short form — so a guard that refused
  * either would block routine imports rather than the dangerous one.

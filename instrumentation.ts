@@ -33,6 +33,15 @@ export async function register() {
       console.error("[connect-window] failed to widen:", error);
     }
 
+    // One date or number formatter per format, kept: built on every call, they froze the page server for up to 7 s
+    // at a time (31 Dec 2026). Before any page or job formats anything. See src/lib/platform/shared-intl.ts.
+    try {
+      const { shareIntlFormatters } = await import("@/lib/platform/shared-intl");
+      console.log(`[shared-intl] formatters ${shareIntlFormatters() ? "shared" : "already shared"}`);
+    } catch (error) {
+      console.error("[shared-intl] failed to install:", error);
+    }
+
     // THE TEST-ACCOUNT FENCE, before any call can leave: a test account's save outside Phoenix CRM runs
     // every check and saves nothing (owner, 2026-11-06) because this wrapper answers each write it makes
     // (src/lib/auth/test-dry-run.ts). If it fails to install, resolveAccessContext refuses those saves
@@ -124,6 +133,16 @@ export async function register() {
         console.error("[process-health] failed to start:", error);
       }
 
+      // A freeze of the page server names the code that held it, read while it lasts
+      // (src/lib/observability/freeze-recorder.ts). Page server only, by its own guard.
+      try {
+        const { startFreezeRecorder } = await import("@/lib/observability/freeze-recorder");
+        const result = startFreezeRecorder();
+        console.log(result.started ? "[freeze-recorder] watching" : `[freeze-recorder] not started: ${result.reason}`);
+      } catch (error) {
+        console.error("[freeze-recorder] failed to start:", error);
+      }
+
       // One `db_host` line a minute about the DATABASE SERVER (memory, swap, CPU, disks, start times),
       // read from Supabase's metrics endpoint. One process only — the worker, or "all" before a split —
       // and production by APP_ENV; db-host-metrics.ts decides and says why when it does not start.
@@ -144,6 +163,36 @@ export async function register() {
         console.log(result.started ? "[films] studio running" : `[films] not started: ${result.reason}`);
       } catch (error) {
         console.error("[films] failed to start:", error);
+      }
+
+      // The saved-key message: the website and the worker each record which keys they started with (short
+      // fingerprints, never a value), and the worker tells the owner once both are using a key he saved.
+      try {
+        const { startSavedKeyNotice } = await import("@/lib/observability/saved-key-notice");
+        const result = startSavedKeyNotice();
+        console.log(result.started ? "[saved-keys] recorded and watching" : `[saved-keys] not started: ${result.reason}`);
+      } catch (error) {
+        console.error("[saved-keys] failed to start:", error);
+      }
+
+      // The weekly sales history, read into memory once on the page server, so the first manager to open Weekly
+      // Sales after a release does not wait for all of it (src/lib/sales/weekly/warm-rows.ts).
+      try {
+        const { startWeeklyRowsWarmUp } = await import("@/lib/sales/weekly/warm-rows");
+        const result = startWeeklyRowsWarmUp();
+        console.log(result.started ? "[weekly-rows] reading the history into memory" : `[weekly-rows] not started: ${result.reason}`);
+      } catch (error) {
+        console.error("[weekly-rows] failed to start:", error);
+      }
+
+      // The double-visit weeks behind the managers' home card, read into memory once for the same reason
+      // (src/lib/double-visit-analytics/warm-weeks.ts).
+      try {
+        const { startDoubleVisitWeeksWarmUp } = await import("@/lib/double-visit-analytics/warm-weeks");
+        const result = startDoubleVisitWeeksWarmUp();
+        console.log(result.started ? "[double-visit-weeks] reading them into memory" : `[double-visit-weeks] not started: ${result.reason}`);
+      } catch (error) {
+        console.error("[double-visit-weeks] failed to start:", error);
       }
     } else {
       console.log("[schedulers] not started: not a production build (next dev does not compile them)");
@@ -175,6 +224,23 @@ async function forwardServerErrorToIngestion(
       firstHeaderValue(request.headers?.["x-forwarded-proto"]) || (host.startsWith("localhost") ? "http" : "https");
     const cookie = firstHeaderValue(request.headers?.cookie);
     const origin = `${protocol}://${host}`;
+
+    // ONLY TO PHOENIX ITSELF. The address is built from the failing request's own Host header, and a
+    // request can arrive under a host name that is not ours (a platform health check, a direct call
+    // on the private network, a mis-set proxy): the error text, the stack, the caller's cookie and
+    // the signed proof below then went to that host. A host the app's own origin list does not hold
+    // gets nothing — and loses nothing, because the route refuses an Origin outside that same list.
+    // The list is not import-free, so it is loaded inside this block, where the Node runtime alone
+    // compiles it (this hook is bundled for the Edge runtime too, which serves no route here).
+    let ownHost = false;
+    if (process.env.NEXT_RUNTIME === "nodejs") {
+      const { isAllowedPhoenixOrigin } = await import("@/lib/security/origins");
+      ownHost = isAllowedPhoenixOrigin(origin);
+    }
+    if (!ownHost) {
+      console.error("Server request error not forwarded: the request's host is not a Phoenix address.");
+      return;
+    }
 
     // The app-wide CSRF guard (src/lib/security/csrf.ts) rejects any mutation
     // request that lacks an Origin/Referer matching the request's own host —

@@ -42,7 +42,9 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 const PRIMARY_BUTTON =
   "inline-flex items-center gap-2 border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60";
@@ -125,10 +127,6 @@ type ConsoleUser = {
 };
 type ConsoleRole = { id: number; name: string };
 
-function failureText(caught: unknown, fallback: string): string {
-  return caught instanceof Error && caught.message ? caught.message : fallback;
-}
-
 /* ─────────────────────────────────────────────────────────────────────────────────────────────────
  * The home screen of one set of rules.
  * ───────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -200,7 +198,7 @@ function BrandingPanel({ configurationId }: { configurationId: number }) {
       setState({
         ...own,
         busy: false,
-        failure: failureText(caught, "Could not change the look of these tablet rules."),
+        failure: saveFailureMessage(caught, "Could not change the look of these tablet rules."),
         form,
         notice: null,
       });
@@ -361,7 +359,7 @@ function UploadPanel({ configurationId, repRules }: { configurationId: number; r
     } catch (caught: unknown) {
       setState({
         busy: false,
-        failure: failureText(caught, "Could not send that to the tablet server."),
+        failure: saveFailureMessage(caught, "Could not send that to the tablet server."),
         notice: null,
       });
     }
@@ -493,7 +491,7 @@ function InstallLinksBlock({ configurationId }: { configurationId: number }) {
                         <span className="block break-words text-[11px] font-bold text-slate-900">{link.name}</span>
                         <span className="block text-[10px] font-semibold text-slate-500">{link.version ?? "Version not reported"}</span>
                       </td>
-                      <td className="break-all px-2 py-1.5 font-mono text-[10px] text-slate-700">{link.url ?? "None"}</td>
+                      <td className="[overflow-wrap:anywhere] px-2 py-1.5 font-mono text-[10px] text-slate-700"><BreakableCode value={link.url ?? "None"} /></td>
                       <td
                         className={`break-words px-2 py-1.5 text-[11px] font-bold ${link.verdict === "ok" ? "text-emerald-800" : "text-rose-700"}`}
                       >
@@ -512,7 +510,7 @@ function InstallLinksBlock({ configurationId }: { configurationId: number }) {
                       {link.name}
                       <span className="font-semibold text-slate-500"> · {link.version ?? "Version not reported"}</span>
                     </p>
-                    <p className="mt-0.5 break-all font-mono text-[10px] text-slate-700">{link.url ?? "No download link"}</p>
+                    <p className="mt-0.5 [overflow-wrap:anywhere] font-mono text-[10px] text-slate-700"><BreakableCode value={link.url ?? "No download link"} /></p>
                     <p className={`mt-0.5 break-words text-[11px] font-bold ${link.verdict === "ok" ? "text-emerald-800" : "text-rose-700"}`}>
                       {linkAnswer(link)}
                     </p>
@@ -558,7 +556,7 @@ function ConfigurationsPanel() {
                     ? "Tablet count not reported"
                     : `${configuration.deviceCount} tablet${configuration.deviceCount === 1 ? "" : "s"}`}
                 </span>
-                <span className="border border-slate-300 px-1 text-[8px] font-black uppercase tracking-[0.12em] text-slate-500">
+                <span className="border border-slate-300 px-1 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
                   {configuration.kioskMode ? "Company home screen" : "Ordinary home screen"}
                 </span>
                 <button
@@ -653,7 +651,7 @@ function UsersPanel() {
       setState({
         ...state,
         busy: false,
-        failure: failureText(caught, "Could not add that login."),
+        failure: saveFailureMessage(caught, "Could not add that login."),
         notice: null,
       });
     }
@@ -677,7 +675,7 @@ function UsersPanel() {
         ...state,
         armed: null,
         busy: false,
-        failure: failureText(caught, "Could not remove that login."),
+        failure: saveFailureMessage(caught, "Could not remove that login."),
         notice: null,
       });
     }
@@ -700,9 +698,9 @@ function UsersPanel() {
               {users.map((user) => (
                 <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1" key={user.id}>
                   <span className="break-words text-[11px] font-bold text-slate-900">{user.name ?? user.login}</span>
-                  <span className="break-all text-[11px] font-semibold text-slate-500">{user.login}</span>
+                  <span className="[overflow-wrap:anywhere] text-[11px] font-semibold text-slate-500"><BreakableCode value={user.login} /></span>
                   {user.roleName ? (
-                    <span className="border border-slate-300 px-1 text-[8px] font-black uppercase tracking-[0.12em] text-slate-500">
+                    <span className="border border-slate-300 px-1 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
                       {user.roleName}
                     </span>
                   ) : null}
@@ -746,7 +744,7 @@ function UsersPanel() {
                 <input
                   className={cn(phxFieldClassName, "mt-1")}
                   onChange={(event) => setState({ ...state, name: event.target.value })}
-                  placeholder="Omar Gawish"
+                  placeholder="First and last name"
                   type="text"
                   value={state.name}
                 />
@@ -784,7 +782,7 @@ function UsersPanel() {
                   type="password"
                   value={state.password}
                 />
-                <span className="mt-0.5 block text-[10px] font-semibold text-slate-400">
+                <span className="mt-0.5 block text-[10px] font-semibold text-slate-500">
                   Give it to them yourself. It is sent to the tablet server and dropped — this page cannot show
                   it again, and neither can the server.
                 </span>

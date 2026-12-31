@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { buildingSignNamesCustomer } from "../src/lib/phoenix-crm/own-building-rules.ts";
+import { settleHeldSignboard, type HeldSignboardPlace } from "../src/lib/phoenix-crm/server/signboard-holds.ts";
 import {
+  boardReadingThatNamesHim,
+  buildingSignboardNow,
   HELD_SIGNBOARD_MAX_LOST_READS,
   heldSignboardCheckToKeep,
   heldSignboardLostReads,
@@ -11,10 +15,14 @@ import {
   heldSignboardReadHappened,
   judgeSignboards,
   SIGNBOARD_HELD_MAX_READS,
+  signboardAsksForAPhoto,
+  signboardBacklogOutcome,
+  signboardDoorAction,
   signboardDoorHolds,
   signboardHoldStillReading,
   signboardReadsCustomerName,
   signboardReadsRecorded,
+  signboardRejudge,
   signboardUnjudged,
   type PhoenixCrmSign,
   type PhoenixCrmSignboardCheck,
@@ -23,6 +31,7 @@ import {
 import { stripComments } from "./support/comment-strip.ts";
 import { placeCheckListSource } from "./support/place-check-list-source.ts";
 import { placeCheckSplitSource } from "./support/place-check-split-source.ts";
+import { withPostgrestStandIn } from "./support/postgrest-stand-in.ts";
 
 /**
  * Phoenix CRM — a signboard the door could not confirm is HELD, re-read by the system, approved by the
@@ -238,7 +247,7 @@ function checkHisApprove(): void {
   // The decision stands and nothing is re-decided; only the comment written with the press still reaches the rep (owner, 2026-11-01).
   assert.match(
     body,
-    /if \(existing && existing\.status !== "pending"\) \{\s*await tellDecisionComment\(viewer, "place", placeId, note\);\s*return \{ placeId, approved: false \};\s*\}/,
+    /if \(existing && existing\.status !== "pending"\) \{\s*await tellDecisionComment\(viewer, "place", placeId, note\);\s*return \{ placeId, approved: false, waitingForBuilding: false \};\s*\}/,
     "a decided place is left as it is",
   );
   assert.ok(body.includes('reason: "confirmed_by_admin"'), "the review row says he confirmed it");
@@ -260,7 +269,77 @@ function checkHisApprove(): void {
   assert.ok(queue.includes("row.systemStillReading ?"), "Needs you says when the system is still reading a sign");
 }
 
+/**
+ * 🔴 A NAME WRITTEN BY HAND ON A PIECE OF PAPER WAITS FOR HIM (owner, 27 Dec 2026, "Make slips wait too"). Three
+ * customers stood validated on a slip held up at a door. Each road by which one could still pass is walked here.
+ */
+async function checkANoteWrittenByHand(): Promise<void> {
+  const him = { customerName: "سامي عادل منصور", listType: "PM" as const };
+  const slip = sign({ handwrittenNote: true, personNames: ["سامي عادل منصور"], text: "د/ سامي عادل منصور" });
+  const plate = sign({ personNames: ["سامي عادل منصور"], text: "دكتور سامي عادل منصور" });
+  const otherPlate = sign({ placeNames: ["BLS Medical"], text: "BLS Medical" });
+  const frame = { croppedFraction: 0.18, note: null, problem: "none" as const, signPresent: true };
+  const judge = (...signs: PhoenixCrmSign[]) => judgeSignboards({ ...frame, ...him, signs });
+
+  const held = judge(otherPlate, slip);
+  assert.equal(held.verdict, "unjudged", "🔴 his name on a slip is no validation");
+  assert.equal(held.reason, "sign_handwritten");
+  assert.equal(held.signText, slip.text, "and the slip is what the Super Admin is shown");
+  assert.equal(judge(slip, plate).verdict, "match", "a real plate in the same photo still validates him");
+  assert.equal(judge(plate).verdict, "match", "and an ordinary plate is untouched");
+  assert.equal(judge(sign({ ...slip, personNames: ["هاني فؤاد نجيب"], text: "هاني فؤاد نجيب" })).verdict, "other_name", "a slip naming somebody else is another name, as before");
+  assert.equal(judgeSignboards({ ...frame, ...him, problem: "no_plate", signs: [slip] }).reason, "unreadable", "a photo with no plate at all still asks the rep for one first");
+
+  const hospital = { customerName: "مستشفى النور التخصصي", listType: "AM" as const };
+  const hospitalSlip = sign({ handwrittenNote: true, placeNames: ["مستشفى النور التخصصي"], text: "مستشفى النور التخصصي" });
+  assert.equal(judgeSignboards({ ...frame, ...hospital, signs: [hospitalSlip] }).reason, "sign_handwritten", "an AM name on a slip waits too");
+  const nameless = sign({ handwrittenNote: true, text: "العيادة بالدور الثاني" });
+  assert.equal(judgeSignboards({ ...frame, ...hospital, signs: [nameless] }).reason, "sign_handwritten", "🔴 a slip naming no place is no hospital's own sign");
+  assert.equal(judgeSignboards({ ...frame, ...hospital, signs: [nameless, sign({ text: "الاستقبال" })] }).verdict, "match", "a hospital's department sign beside one still is");
+  assert.equal(judgeSignboards({ ...frame, ...hospital, signs: [hospitalSlip], subject: "building" }).reason, "sign_handwritten", "and a building's name on a slip waits");
+
+  // The door: saved and held on the first photo. A new photo of the same slip would read the same.
+  assert.equal(signboardAsksForAPhoto(held, "PM"), false, "no retake is asked");
+  assert.deepEqual(signboardDoorAction(held, 0, "PM"), { kind: "hold", tries: 1 }, "🔴 held on the first try, never saved");
+  assert.equal(signboardDoorHolds(held), true, "a building's door holds it too");
+  assert.equal(heldSignboardOutcome(held, 1), "done", "it is his at once");
+  assert.equal(signboardBacklogOutcome(held, "PM"), "keep", "and an old place's is kept for him, never confirmed");
+
+  // 🔴 What is stored never confirms anybody later: not him, not the next customer, not the building.
+  assert.equal(signboardRejudge(held, him), null, "judging the stored reading again confirms nobody");
+  const at = { lat: 30.05, lon: 31.24 };
+  const reading = (signs: PhoenixCrmSign[]) => [{ ...at, check: { ...held, signs }, placeId: "p1", takenAt: "2026-12-26T10:00:00Z" }];
+  const photo = { ...at, takenAt: new Date("2026-12-27T10:00:00Z") };
+  assert.equal(boardReadingThatNamesHim({ ...him, photo, readings: reading([slip]) }), null, "a slip on another photo of the same door lends nothing");
+  assert.equal(boardReadingThatNamesHim({ ...him, photo, readings: reading([plate]) })?.verdict, "match", "a plate there still does");
+  const building = { ...held, placeNames: hospitalSlip.placeNames, signs: [hospitalSlip] };
+  assert.equal(buildingSignboardNow(building, hospital.customerName).verdict, "unjudged", "nor does the building board");
+  assert.equal(buildingSignNamesCustomer({ ...hospital, stored: building }), null, "nor a customer who is the building itself");
+
+  // 🔴 The re-read never happens: a second reading that missed the pen would let the system approve him.
+  const place: HeldSignboardPlace = { ...him, customerId: "c1", isTest: true, photoBrick: null, photoPath: "p.jpg", placeId: "p1", readsSoFar: 1, repHrId: "X-1", reviewId: "r1", seatId: "s1", storedCheck: held };
+  const standIn = { tables: { phoenix_crm_places: [{ id: "p1", photo_captured_at: null, photo_lat: null, photo_lon: null, signboard_check: held }] } };
+  const seen = await withPostgrestStandIn(standIn, async () => {
+    assert.equal(await settleHeldSignboard(place, { seat: undefined }), "done", "the system hands it over without reading it");
+  });
+  assert.ok(!seen.some((entry) => entry.kind === "storage" || entry.kind === "outbound" || entry.kind === "rpc"), "no photo is fetched, no reader asked, nothing approved");
+  const kept = standIn.tables.phoenix_crm_places[0].signboard_check;
+  assert.equal(kept.reason, "sign_handwritten", "the reason stays on the place");
+  assert.equal(kept.attempts, SIGNBOARD_HELD_MAX_READS, "with every read spent, so the hourly run never takes it");
+
+  const list = stripComments(read("src/lib/phoenix-crm/server/list.ts"));
+  assert.equal(list.split("storedCheck: keptSignboard?.check").length - 1, 2, "🔴 both doors hand their own reading over, or the slip is read again");
+  const reader = stripComments(read("src/lib/phoenix-crm/server/signboard-check.ts"));
+  assert.match(reader, /handwritten_note: \{ type: "boolean"/, "the reader is asked about every sign");
+  assert.ok(reader.includes('"kind", "handwritten_note"]'), "and must answer");
+  assert.ok(reader.includes("raw.handwritten_note === true ? { handwrittenNote: true }"), "and its answer is kept on the sign");
+  assert.ok(reader.includes("if (signboardWaitsOnANote(judged)) return remember(judged);"), "a slip is never cropped and read again as a sign");
+  assert.ok(reader.includes("if (chosen.handwrittenNote) for (const sign of close.signs) sign.handwrittenNote = true;"), "and a crop of one stays one");
+  assert.ok(reader.includes("blind.signs.some((sign) => sign.handwrittenNote)) return blind;"), "🔴 nor is the reader that is told the name sent to it");
+}
+
 export async function runPhoenixCrmHeldSignboardTests(): Promise<void> {
+  await checkANoteWrittenByHand();
   checkTheDoorHolds();
   checkTheReReads();
   checkTheNameMustBeRead();

@@ -284,7 +284,7 @@ function Group({ children, icon, title }: { children: ReactNode; icon: ReactNode
   return (
     <div>
       <p className="mb-2 flex items-center gap-1.5 text-phx-xs font-black uppercase tracking-wide text-phx-ink-2">
-        <span className="text-phx-accent">{icon}</span>
+        <span className="text-phx-accent-press">{icon}</span>
         {title}
       </p>
       {children}
@@ -293,13 +293,14 @@ function Group({ children, icon, title }: { children: ReactNode; icon: ReactNode
 }
 
 function TileGrid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{children}</div>;
+  // Three across at most, and fewer when a tile would be too narrow for its longest word ("Managers").
+  return <div className="grid grid-cols-[repeat(auto-fill,minmax(max(8.25rem,calc(33.3%-0.75rem)),1fr))] gap-2">{children}</div>;
 }
 
 function Tick({ state }: { state: TileState }) {
   if (state.picked) {
     return (
-      <span className="flex h-4 w-4 shrink-0 items-center justify-center bg-phx-accent text-white">
+      <span className="flex h-4 w-4 shrink-0 items-center justify-center bg-orange-600 text-white">
         <Check className="h-3 w-3" strokeWidth={3.5} />
       </span>
     );

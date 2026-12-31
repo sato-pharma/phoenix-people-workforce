@@ -11,14 +11,24 @@
 //   - the same line and month asked for while it is already loading shares that one load, and a
 //     caller that opts in may reuse a read that settled a few seconds ago.
 // Everyone gets a COPY of the result, so one caller changing its matrix can never reach another.
+//
+// A caller with no "of which Office" grid may ask for the lighter read (`officeGrid: false`). It is kept apart from the
+// whole one, so nobody who shows that grid is ever handed a read without it; a lighter ask joins a whole read already
+// under way, which carries everything it needs.
 
 export type ClosingLoadKey = { line?: string | null; period?: string | null };
 
 type Settled<T> = { at: number; value: T };
 
+export type ClosingLoadOptions = {
+  /** False = this caller never shows the Office grid, and takes `office: null`. */
+  officeGrid?: boolean;
+  /** > 0 lets this caller take a read that settled that recently; 0 or absent never does. */
+  reuseMs?: number;
+};
+
 export type ClosingLoadGate<T> = {
-  /** `reuseMs` > 0 lets this caller take a read that settled that recently; 0 or absent never does. */
-  load: (input?: ClosingLoadKey, options?: { reuseMs?: number }) => Promise<T>;
+  load: (input?: ClosingLoadKey, options?: ClosingLoadOptions) => Promise<T>;
   /** Loads running or waiting right now, for tests and logs. */
   pending: () => number;
 };
@@ -31,7 +41,7 @@ function keyOf(input?: ClosingLoadKey): string {
 
 export function createClosingLoadGate<T>(config: {
   clone?: (value: T) => T;
-  load: (input?: ClosingLoadKey) => Promise<T>;
+  load: (input?: ClosingLoadKey, options?: { officeGrid: boolean }) => Promise<T>;
   maxConcurrent: number;
   now?: () => number;
 }): ClosingLoadGate<T> {
@@ -58,10 +68,10 @@ export function createClosingLoadGate<T>(config: {
     else running -= 1;
   }
 
-  async function run(input: ClosingLoadKey | undefined): Promise<T> {
+  async function run(input: ClosingLoadKey | undefined, officeGrid: boolean): Promise<T> {
     await takeSlot();
     try {
-      return await config.load(input);
+      return await config.load(input, { officeGrid });
     } finally {
       giveSlot();
     }
@@ -80,15 +90,17 @@ export function createClosingLoadGate<T>(config: {
   return {
     pending: () => running + waiting.length,
     async load(input, options) {
-      const key = keyOf(input);
+      const whole = keyOf(input);
+      const officeGrid = options?.officeGrid !== false;
+      const key = officeGrid ? whole : `${whole}|no-office`;
       const reuseMs = options?.reuseMs ?? 0;
       if (reuseMs > 0) {
         const hit = settled.get(key);
         if (hit && now() - hit.at <= reuseMs) return clone(hit.value);
       }
-      let flight = inFlight.get(key);
+      let flight = inFlight.get(whole) ?? inFlight.get(key);
       if (!flight) {
-        flight = run(input).then(
+        flight = run(input, officeGrid).then(
           (value) => {
             inFlight.delete(key);
             remember(key, value);

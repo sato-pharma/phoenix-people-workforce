@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 
 import { ImportPreviewModal, type PreviewResult } from "@/components/sales/import-preview-modal";
+import { MappingCombobox } from "@/components/sales/mapping-combobox";
 
 import { AdminCallout } from "@/components/admin/admin-design-system";
 import { CrmCard, CrmCardsOnPhone, CrmFacts, CrmTable } from "@/components/phoenix-crm/ui";
@@ -14,6 +15,8 @@ import type { SalesDistributorOption } from "@/lib/sales/monthly-distributor-imp
 import { cn } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 
 
 type Props = {
@@ -163,9 +166,9 @@ function TemplateCard({
       const payload = await readJson<ImportResponse>(response, { success: false });
       setResult(payload.result ?? null);
       if (payload.success) setMessage(payload.message ?? "Mapping imported.");
-      else setError(payload.error ?? "Import failed.");
+      else setError(replyMessage(payload, "Import failed."));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Import failed.");
+      setError(saveFailureMessage(caught, "Import failed."));
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -214,13 +217,13 @@ function TemplateCard({
   );
 }
 
-type Tip = { icon: string; title: string; body: string; href?: string; scrollId?: string; actionLabel?: string };
+type Tip = { title: string; body: string; href?: string; scrollId?: string; actionLabel?: string };
 const TIPS: Tip[] = [
-  { icon: "⚡", title: "Bootstrap from a coded file", body: "Have a sheet with Phoenix codes already? Upload it once — the system maps 100+ products and areas instantly.", scrollId: "sos-bootstrap", actionLabel: "Go to Bootstrap ↓" },
-  { icon: "🤖", title: "AI fills the gaps for you", body: "Upload a raw file in the Analyze section, click AI Suggest — it fills every product and area code. Review, save, done.", scrollId: "sos-analyze", actionLabel: "Go to Analyze ↓" },
-  { icon: "💾", title: "Map once, reuse forever", body: "Once saved, those raw values auto-map forever on every future upload — zero repeat work each month." },
-  { icon: "🎯", title: "Leave blanks intentionally", body: "Empty code = exclude those rows cleanly. Good for discontinued products or invalid territories." },
-  { icon: "🔗", title: "Fix Missing Data first", body: "Red product or area codes block rows from importing. Fix them here before uploading raw files.", href: "/sales/missing-data", actionLabel: "Open Missing Data →" },
+  { title: "Bootstrap from a coded file", body: "Have a sheet with Phoenix codes already? Upload it once — the system maps 100+ products and areas instantly.", scrollId: "sos-bootstrap", actionLabel: "Go to Bootstrap ↓" },
+  { title: "AI fills the gaps for you", body: "Upload a raw file in the Analyze section, click AI Suggest — it fills every product and area code. Review, save, done.", scrollId: "sos-analyze", actionLabel: "Go to Analyze ↓" },
+  { title: "Map once, reuse forever", body: "Once saved, those raw values auto-map forever on every future upload — zero repeat work each month." },
+  { title: "Leave blanks intentionally", body: "Empty code = exclude those rows cleanly. Good for discontinued products or invalid territories." },
+  { title: "Fix Missing Data first", body: "Red product or area codes block rows from importing. Fix them here before uploading raw files.", href: "/sales/missing-data", actionLabel: "Open Missing Data →" },
 ];
 
 function TipsPanel({ onNavigate }: { onNavigate?: (scrollId: string) => void }) {
@@ -240,22 +243,22 @@ function TipsPanel({ onNavigate }: { onNavigate?: (scrollId: string) => void }) 
       <button className="flex w-full items-center justify-between px-4 py-3 text-left" onClick={toggle} type="button">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-phx-accent" />
-          <span className="text-sm font-black text-phx-ink">5 mapping tips &amp; tricks</span>
+          <span className="text-sm font-black text-phx-ink">5 mapping tips</span>
         </div>
         <ChevronDown className={cn("h-4 w-4 text-phx-accent transition-transform duration-200", open && "rotate-180")} />
       </button>
       {open ? (
         <div className="grid gap-4 border-t border-[#FED7AA] px-4 pb-4 pt-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {TIPS.map((tip) => (
+          {TIPS.map((tip, index) => (
             <div className="flex gap-2.5" key={tip.title}>
-              <span className="mt-0.5 shrink-0 text-base leading-none">{tip.icon}</span>
+              <span aria-hidden className="shrink-0 text-base font-black leading-5 tabular-nums text-phx-accent-press">{index + 1}</span>
               <div className="flex flex-col gap-1.5">
                 <p className="text-xs font-black text-phx-ink">{tip.title}</p>
                 <p className="text-xs leading-5 text-phx-ink-soft">{tip.body}</p>
                 {tip.href ? (
-                  <Link className="inline-flex w-fit items-center gap-1 rounded-lg border border-phx-accent px-2.5 py-1 text-phx-xs font-black text-phx-accent transition hover:bg-phx-accent hover:text-white" href={tip.href}>{tip.actionLabel}</Link>
+                  <Link className="inline-flex w-fit items-center gap-1 rounded-lg border border-phx-accent px-2.5 py-1 text-phx-xs font-black text-phx-accent-press transition hover:bg-phx-accent hover:text-white" href={tip.href}>{tip.actionLabel}</Link>
                 ) : tip.scrollId ? (
-                  <button className="inline-flex w-fit items-center gap-1 rounded-lg border border-phx-accent px-2.5 py-1 text-phx-xs font-black text-phx-accent transition hover:bg-phx-accent hover:text-white" onClick={() => { if (onNavigate) onNavigate(tip.scrollId!); else document.getElementById(tip.scrollId!)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} type="button">{tip.actionLabel}</button>
+                  <button className="inline-flex w-fit items-center gap-1 rounded-lg border border-phx-accent px-2.5 py-1 text-phx-xs font-black text-phx-accent-press transition hover:bg-phx-accent hover:text-white" onClick={() => { if (onNavigate) onNavigate(tip.scrollId!); else document.getElementById(tip.scrollId!)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} type="button">{tip.actionLabel}</button>
                 ) : null}
               </div>
             </div>
@@ -295,9 +298,9 @@ function BootstrapCard({ distributorCode, hasProfile }: { distributorCode: strin
       const response = await fetch("/api/sales/monthly-import/bootstrap", { body: formData, method: "POST" });
       const payload = await readJson<ImportResponse>(response, { success: false });
       if (payload.success) setMessage(payload.message ?? "Mappings learned.");
-      else setError(payload.error ?? "Bootstrap failed.");
+      else setError(replyMessage(payload, "Bootstrap failed."));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Bootstrap failed.");
+      setError(saveFailureMessage(caught, "Bootstrap failed."));
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -385,10 +388,10 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
         setTerritoryCodes(Object.fromEntries(payload.data.unknownTerritories.map((u) => [u.raw, u.suggestionCode ?? ""])));
         setCustomerCodes(Object.fromEntries(payload.data.unknownCustomers.map((u) => [u.raw, ""])));
       } else {
-        setError(payload.error ?? "Analysis failed.");
+        setError(replyMessage(payload, "Analysis failed."));
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Analysis failed.");
+      setError(readFailureMessage(caught, "Analysis failed."));
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -412,10 +415,10 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
         else setTerritoryCodes((prev) => ({ ...prev, ...fill }));
         setMessage(`AI suggested ${payload.data.suggestions.length} ${kind} match${payload.data.suggestions.length === 1 ? "" : "es"}.`);
       } else {
-        setError(payload.error ?? "AI suggestion failed.");
+        setError(replyMessage(payload, "AI suggestion failed."));
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "AI suggestion failed.");
+      setError(readFailureMessage(caught, "AI suggestion failed."));
     } finally {
       setAiKind(null);
     }
@@ -447,9 +450,9 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
         const entries = payload.invalidEntries ?? payload.result?.invalidEntries;
         if (entries?.length) setSaveInvalidEntries(entries);
       }
-      else setError(payload.error ?? "Save failed.");
+      else setError(replyMessage(payload, "Save failed."));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Save failed.");
+      setError(saveFailureMessage(caught, "Save failed."));
     } finally {
       setSaving(false);
     }
@@ -470,10 +473,10 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
         setImportPreviewResult(payload.data);
         setImportPreviewOpen(true);
       } else {
-        setImportError(payload.error ?? "Preview failed.");
+        setImportError(replyMessage(payload, "Preview failed."));
       }
     } catch (caught) {
-      setImportError(caught instanceof Error ? caught.message : "Preview failed.");
+      setImportError(readFailureMessage(caught, "Preview failed."));
     } finally {
       setImporting(false);
     }
@@ -498,10 +501,10 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
         setImportMessage(payload.data?.rowCount !== undefined ? `Import complete — ${payload.data.rowCount} rows saved.` : "Import complete.");
         if (importRef.current) importRef.current.value = "";
       } else {
-        setImportError(payload.error ?? "Import failed.");
+        setImportError(replyMessage(payload, "Import failed."));
       }
     } catch (caught) {
-      setImportError(caught instanceof Error ? caught.message : "Import failed.");
+      setImportError(saveFailureMessage(caught, "Import failed."));
     } finally {
       setImportCommitting(false);
     }
@@ -617,7 +620,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-phx-line">
                     <div className={cn("h-full rounded-full transition-all duration-300", productsMapped === productsTotal ? "bg-emerald-500" : "bg-phx-accent")} style={{ width: `${Math.round((productsMapped / productsTotal) * 100)}%` }} />
                   </div>
-                  <span className={cn("w-10 shrink-0 text-right text-xs font-black tabular-nums", productsMapped === productsTotal ? "text-emerald-600" : "text-phx-accent")}>{productsMapped}/{productsTotal}</span>
+                  <span className={cn("w-10 shrink-0 text-right text-xs font-black tabular-nums", productsMapped === productsTotal ? "text-emerald-600" : "text-phx-accent-press")}>{productsMapped}/{productsTotal}</span>
                 </div>
               ) : null}
               {territoriesTotal > 0 ? (
@@ -626,7 +629,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-phx-line">
                     <div className={cn("h-full rounded-full transition-all duration-300", territoriesMapped === territoriesTotal ? "bg-emerald-500" : "bg-phx-accent")} style={{ width: `${Math.round((territoriesMapped / territoriesTotal) * 100)}%` }} />
                   </div>
-                  <span className={cn("w-10 shrink-0 text-right text-xs font-black tabular-nums", territoriesMapped === territoriesTotal ? "text-emerald-600" : "text-phx-accent")}>{territoriesMapped}/{territoriesTotal}</span>
+                  <span className={cn("w-10 shrink-0 text-right text-xs font-black tabular-nums", territoriesMapped === territoriesTotal ? "text-emerald-600" : "text-phx-accent-press")}>{territoriesMapped}/{territoriesTotal}</span>
                 </div>
               ) : null}
               {customersTotal > 0 ? (
@@ -635,7 +638,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-phx-line">
                     <div className={cn("h-full rounded-full transition-all duration-300", customersMapped === customersTotal ? "bg-emerald-500" : "bg-phx-accent")} style={{ width: customersTotal > 0 ? `${Math.round((customersMapped / customersTotal) * 100)}%` : "0%" }} />
                   </div>
-                  <span className={cn("w-10 shrink-0 text-right text-xs font-black tabular-nums", customersMapped === customersTotal ? "text-emerald-600" : "text-phx-accent")}>{customersMapped}/{customersTotal}</span>
+                  <span className={cn("w-10 shrink-0 text-right text-xs font-black tabular-nums", customersMapped === customersTotal ? "text-emerald-600" : "text-phx-accent-press")}>{customersMapped}/{customersTotal}</span>
                 </div>
               ) : null}
             </div>
@@ -648,9 +651,9 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
                 <p className="text-sm font-semibold">
                   {[productsMapped > 0 ? `${productsMapped} product${productsMapped === 1 ? "" : "s"}` : "", territoriesMapped > 0 ? `${territoriesMapped} area${territoriesMapped === 1 ? "" : "s"}` : "", customersMapped > 0 ? `${customersMapped} customer${customersMapped === 1 ? "" : "s"}` : ""].filter(Boolean).join(" + ")} ready — save now
                 </p>
-                <Button className="h-8 shrink-0 gap-1.5 rounded-xl bg-phx-accent font-black text-white hover:bg-[#EA6A0C]" disabled={saving} onClick={() => void save()} type="button">
+                <Button className="h-8 shrink-0 gap-1.5 rounded-xl bg-orange-600 font-black text-white hover:bg-orange-700" disabled={saving} onClick={() => void save()} type="button">
                   {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                  Save All
+                  Save all
                 </Button>
               </div>
             </AdminCallout>
@@ -692,7 +695,7 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
 
           {hasUnknowns ? (
             <Button
-              className="h-10 w-fit gap-2 rounded-xl bg-phx-accent font-black text-white transition hover:bg-[#EA6A0C]"
+              className="h-10 w-fit gap-2 rounded-xl bg-orange-600 font-black text-white transition hover:bg-orange-700"
               disabled={saving}
               onClick={() => void save()}
               type="button"
@@ -771,93 +774,6 @@ function MissingPanel({ distributorCode, hasProfile, products, bricks }: { distr
   );
 }
 
-function MappingCombobox({
-  value,
-  onChange,
-  options,
-  placeholder,
-  disabled = false,
-}: {
-  value: string;
-  onChange: (code: string) => void;
-  options: { code: string; name: string }[];
-  placeholder: string;
-  disabled?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const inputRef = useRef<HTMLInputElement | null>(null);
-
-  // When closed: show the selected ID up front (with its name), so the operator always sees the
-  // brick/product CODE they mapped — not just the name. When open: show the live search query.
-  const selectedOption = options.find((o) => o.code === value);
-  const displayValue = open
-    ? searchQuery
-    : selectedOption
-      ? `${selectedOption.code} — ${selectedOption.name}`
-      : value;
-
-  function openDropdown() {
-    if (disabled) return;
-    if (inputRef.current) {
-      const r = inputRef.current.getBoundingClientRect();
-      setPos({ top: r.bottom + 2, left: r.left, width: r.width });
-    }
-    setOpen(true);
-  }
-
-  const q = searchQuery.toLowerCase();
-  const filtered = q
-    ? options.filter((o) => o.code.toLowerCase().includes(q) || o.name.toLowerCase().includes(q)).slice(0, 50)
-    : options.slice(0, 50);
-
-  return (
-    <div className="relative">
-      <input
-        ref={inputRef}
-        disabled={disabled}
-        className={phxFieldClassName}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
-        onChange={(e) => { setSearchQuery(e.target.value); onChange(e.target.value); openDropdown(); }}
-        onFocus={() => { setSearchQuery(""); openDropdown(); }}
-        placeholder={placeholder}
-        value={displayValue}
-      />
-      {open && filtered.length > 0 && pos && (
-        <div
-          className="z-9999 max-h-60 overflow-auto rounded-lg border border-phx-line bg-white shadow-lg"
-          style={{ position: "fixed", top: pos.top, left: pos.left, width: Math.max(pos.width, 360) }}
-        >
-          {filtered.map((o) => (
-            <button
-              className="flex w-full min-w-0 items-start gap-3 px-3 py-1.5 text-left hover:bg-phx-accent-soft"
-              key={o.code}
-              onMouseDown={() => {
-                if (disabled) return;
-                onChange(o.code);
-                setOpen(false);
-              }}
-              type="button"
-            >
-              <span className="shrink-0 font-mono text-xs font-bold text-phx-ink">{o.code}</span>
-              <span className="min-w-0 break-words text-xs text-phx-ink-2">{o.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      {open && filtered.length === 0 && pos && (
-        <div
-          className="z-9999 rounded-lg border border-phx-line bg-white p-2 text-xs text-phx-ink-soft shadow-lg"
-          style={{ position: "fixed", top: pos.top, left: pos.left, width: Math.max(pos.width, 240) }}
-        >
-          No results
-        </div>
-      )}
-    </div>
-  );
-}
-
 function UnknownTable({
   rows,
   codes,
@@ -900,7 +816,7 @@ function UnknownTable({
           <p className="text-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">
             Unknown {label} ({rows.length})
           </p>
-          {busyAi ? <span className="animate-pulse text-xs font-bold text-phx-accent">AI working…</span> : null}
+          {busyAi ? <span className="animate-pulse text-xs font-bold text-phx-accent-press">AI working…</span> : null}
         </div>
         {onAi ? (
           <Button className="h-8 gap-2" disabled={busyAi} onClick={onAi} type="button" variant="secondary">
@@ -917,7 +833,7 @@ function UnknownTable({
               meta={row.rawName && row.rawName !== row.raw ? row.raw : undefined}
               title={row.rawName || row.raw}
             >
-              {row.suggestionLabel ? <p className="mb-2 break-words text-xs text-phx-accent">suggest: {row.suggestionLabel}</p> : null}
+              {row.suggestionLabel ? <p className="mb-2 break-words text-xs text-phx-accent-press">suggest: {row.suggestionLabel}</p> : null}
               <CrmFacts facts={[{ label: "Rows", value: row.count }]} />
               <div className="mt-2">{mapCell(row)}</div>
             </CrmCard>
@@ -937,7 +853,7 @@ function UnknownTable({
                 <td className="break-words px-4 py-2 align-top">
                   <span className="block font-semibold text-phx-ink">{row.rawName || row.raw}</span>
                   {row.rawName && row.rawName !== row.raw ? <span className="block text-xs text-phx-ink-soft">{row.raw}</span> : null}
-                  {row.suggestionLabel ? <span className="block text-xs text-phx-accent">suggest: {row.suggestionLabel}</span> : null}
+                  {row.suggestionLabel ? <span className="block text-xs text-phx-accent-press">suggest: {row.suggestionLabel}</span> : null}
                 </td>
                 <td className="px-4 py-2 text-right align-top tabular-nums text-phx-ink-soft">{row.count}</td>
                 <td className="px-4 py-2 align-top">{mapCell(row)}</td>
@@ -1022,9 +938,9 @@ export function ProductAddForm({
       const payload = await readJson<AiResponse>(response, { success: false });
       const suggestion = payload.success ? payload.data?.suggestions[0] : undefined;
       if (suggestion?.code) { setCode(suggestion.code); if (typeof suggestion.confidence === "number") setAiConfidence(suggestion.confidence); }
-      else setError(payload.error ?? "AI found no confident match — pick the product manually.");
+      else setError(replyMessage(payload, "AI found no confident match — pick the product manually."));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "AI suggestion failed.");
+      setError(readFailureMessage(caught, "AI suggestion failed."));
     } finally {
       setAiBusy(false);
     }
@@ -1042,9 +958,9 @@ export function ProductAddForm({
       });
       const payload = await readJson<ImportResponse>(response, { success: false });
       if (payload.success) { setMessage(payload.message ?? "Mapping added."); setAlias(""); setCode(""); setAiConfidence(null); onSaved?.(); }
-      else setError(payload.error ?? "Add failed.");
+      else setError(replyMessage(payload, "Add failed."));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Add failed.");
+      setError(saveFailureMessage(caught, "Add failed."));
     } finally {
       setBusy(false);
     }
@@ -1055,7 +971,7 @@ export function ProductAddForm({
       <p className="text-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">Or add one by field</p>
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Alias (item code or name)">
-          <input className={cn(fieldInputClass, "w-56")} disabled={busy} onChange={(event) => { setAlias(event.target.value); setAiConfidence(null); }} placeholder="distributor's item code or name" value={alias} />
+          <input className={cn(fieldInputClass, "w-64")} disabled={busy} onChange={(event) => { setAlias(event.target.value); setAiConfidence(null); }} placeholder="Distributor's code or name" value={alias} />
         </Field>
         <Field label="Phoenix product">
           <div className="w-64">
@@ -1070,7 +986,7 @@ export function ProductAddForm({
         </Field>
         <AiSuggestButton busy={aiBusy} disabled={aiBusy || busy || !alias.trim()} onClick={() => void aiSuggestOne()} />
         {aiConfidence != null ? <AiConfidenceBadge confidence={aiConfidence} /> : null}
-        <Button className="h-9 gap-1 rounded-xl bg-phx-accent font-black text-white transition hover:bg-[#EA6A0C]" disabled={busy || !distributorCode} onClick={() => void add()} type="button">
+        <Button className="h-9 gap-1 rounded-xl bg-orange-600 font-black text-white transition hover:bg-orange-700" disabled={busy || !distributorCode} onClick={() => void add()} type="button">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add
         </Button>
       </div>
@@ -1116,9 +1032,9 @@ export function CustomerBrickAddForm({
       const payload = await readJson<AiResponse>(response, { success: false });
       const suggestion = payload.success ? payload.data?.suggestions[0] : undefined;
       if (suggestion?.code) { setBrickId(suggestion.code); if (typeof suggestion.confidence === "number") setAiConfidence(suggestion.confidence); }
-      else setError(payload.error ?? "AI found no confident match — pick the brick manually.");
+      else setError(replyMessage(payload, "AI found no confident match — pick the brick manually."));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "AI suggestion failed.");
+      setError(readFailureMessage(caught, "AI suggestion failed."));
     } finally {
       setAiBusy(false);
     }
@@ -1135,9 +1051,9 @@ export function CustomerBrickAddForm({
       });
       const payload = await readJson<ImportResponse>(response, { success: false });
       if (payload.success) { setMessage(payload.message ?? "Mapping added."); setCustomerCode(""); setCustomerName(""); setAddress(""); setBrickId(""); setAiConfidence(null); onSaved?.(); }
-      else setError(payload.error ?? "Add failed.");
+      else setError(replyMessage(payload, "Add failed."));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Add failed.");
+      setError(saveFailureMessage(caught, "Add failed."));
     } finally {
       setBusy(false);
     }
@@ -1162,14 +1078,14 @@ export function CustomerBrickAddForm({
               disabled={busy}
               onChange={(value) => { setBrickId(value); setAiConfidence(null); }}
               options={bricks.map((brick) => ({ code: brick.id, name: brick.name }))}
-              placeholder="Search brick code or name (ex: B10, Mont)"
+              placeholder="Brick code or name"
               value={brickId}
             />
           </div>
         </Field>
         <AiSuggestButton busy={aiBusy} disabled={aiBusy || busy || !(customerName.trim() || customerCode.trim())} onClick={() => void aiSuggestOne()} />
         {aiConfidence != null ? <AiConfidenceBadge confidence={aiConfidence} /> : null}
-        <Button className="h-9 gap-1 rounded-xl bg-phx-accent font-black text-white transition hover:bg-[#EA6A0C]" disabled={busy || !distributorCode} onClick={() => void add()} type="button">
+        <Button className="h-9 gap-1 rounded-xl bg-orange-600 font-black text-white transition hover:bg-orange-700" disabled={busy || !distributorCode} onClick={() => void add()} type="button">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add
         </Button>
       </div>
@@ -1211,9 +1127,9 @@ export function TerritoryAddForm({
       const payload = await readJson<AiResponse>(response, { success: false });
       const suggestion = payload.success ? payload.data?.suggestions[0] : undefined;
       if (suggestion?.code) { setBrickId(suggestion.code); if (typeof suggestion.confidence === "number") setAiConfidence(suggestion.confidence); }
-      else setError(payload.error ?? "AI found no confident match — pick the brick manually.");
+      else setError(replyMessage(payload, "AI found no confident match — pick the brick manually."));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "AI suggestion failed.");
+      setError(readFailureMessage(caught, "AI suggestion failed."));
     } finally {
       setAiBusy(false);
     }
@@ -1230,9 +1146,9 @@ export function TerritoryAddForm({
       });
       const payload = await readJson<ImportResponse>(response, { success: false });
       if (payload.success) { setMessage(payload.message ?? "Mapping added."); setRaw(""); setBrickId(""); setAiConfidence(null); onSaved?.(); }
-      else setError(payload.error ?? "Add failed.");
+      else setError(replyMessage(payload, "Add failed."));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Add failed.");
+      setError(saveFailureMessage(caught, "Add failed."));
     } finally {
       setBusy(false);
     }
@@ -1243,7 +1159,7 @@ export function TerritoryAddForm({
       <p className="text-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">Or add one by field</p>
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Raw territory / district text">
-          <input className={cn(fieldInputClass, "w-56")} disabled={busy} onChange={(event) => { setRaw(event.target.value); setAiConfidence(null); }} placeholder="exact text from the distributor sheet" value={raw} />
+          <input className={cn(fieldInputClass, "w-64")} disabled={busy} onChange={(event) => { setRaw(event.target.value); setAiConfidence(null); }} placeholder="Exact text from the sheet" value={raw} />
         </Field>
         <Field label="Brick">
           <div className="w-64">
@@ -1251,14 +1167,14 @@ export function TerritoryAddForm({
               disabled={busy}
               onChange={(value) => { setBrickId(value); setAiConfidence(null); }}
               options={bricks.map((brick) => ({ code: brick.id, name: brick.name }))}
-              placeholder="Search brick code or name (ex: B10, Mont)"
+              placeholder="Brick code or name"
               value={brickId}
             />
           </div>
         </Field>
         <AiSuggestButton busy={aiBusy} disabled={aiBusy || busy || !raw.trim()} onClick={() => void aiSuggestOne()} />
         {aiConfidence != null ? <AiConfidenceBadge confidence={aiConfidence} /> : null}
-        <Button className="h-9 gap-1 rounded-xl bg-phx-accent font-black text-white transition hover:bg-[#EA6A0C]" disabled={busy} onClick={() => void add()} type="button">
+        <Button className="h-9 gap-1 rounded-xl bg-orange-600 font-black text-white transition hover:bg-orange-700" disabled={busy} onClick={() => void add()} type="button">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add
         </Button>
       </div>
@@ -1268,7 +1184,6 @@ export function TerritoryAddForm({
   );
 }
 
-export { MappingCombobox };
 
 // Lightweight disclosure used to fold the optional/power tools away so the default screen only shows
 // the everyday path. It's just a clickable header bar; the existing Cards render unchanged inside it.
@@ -1311,7 +1226,7 @@ export function SourceOfSalesMappingTab({ distributors, distributorCode, onDistr
         <p className="text-sm">
           <b>Map once, reuse forever.</b> Pick a distributor, set its <b>Product</b> and <b>Customer / Brick</b> mappings,
           then upload the raw sheet on the <b>Upload &amp; Status</b> tab. Anything still unmapped appears in{" "}
-          <Link className="font-semibold text-phx-accent underline" href="/sales/missing-data">Missing Data</Link>.
+          <Link className="font-semibold text-phx-accent-press underline" href="/sales/missing-data">Missing Data</Link>.
         </p>
       </AdminCallout>
 

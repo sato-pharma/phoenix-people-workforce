@@ -14,6 +14,7 @@ import {
   type ClosingDetailsResult,
 } from "../src/lib/sales/monthly-closing-details.ts";
 import {
+  buildClosingDetailsWorkbook,
   buildMonthlyClosingWorkbook,
   fileDirectCellsUnderMatrixRegions,
 } from "../src/lib/sales/monthly-closing-export.ts";
@@ -400,6 +401,33 @@ async function runFilteredTests() {
   assertTotalMatchesMatrix(book, matrix, "filtered to Alex West");
 }
 
+/**
+ * The figures written beside the Total sheet's SUMIFS, which a phone or a preview shows without recalculating.
+ * They are added once for the whole grid since 31 Dec 2026, no longer by a walk of every row for every line
+ * (src/lib/export/unhurried-xlsx.ts), so what the walk left out and what it put together is asserted here.
+ */
+async function runDataSumTests() {
+  const rows = [
+    detailRow(1, "AB1", PHARMACY, 100, 100_000),
+    { ...detailRow(2, "AB1", PHARMACY, 7, 7_000), effectiveUnits: 9 },
+    { ...detailRow(3, "AB1", PHARMACY, 999, 999_000), includedInClosing: false },
+    { ...detailRow(4, "AB1", PHARMACY, 20, 20_000), areaCode: " ab1 " },
+    detailRow(5, "AB2", PHARMACY, 3, 3_000),
+  ];
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(await buildClosingDetailsWorkbook(detailsFor(rows)) as unknown as ArrayBuffer);
+  const figures = totalGrid(book).rows.map((row) => {
+    const heading = Object.keys(row.values);
+    const read = (pattern: RegExp) => numberIn(row.values[heading.find((name) => pattern.test(name))!]);
+    return [String(row.values["Area Code"]).trim().toUpperCase(), read(/^(Data |Sales )?Units$/), read(/effective/i), read(/^(Data |Sales )?Value$/)];
+  });
+  assert.deepEqual(
+    figures,
+    [["AB1", 127, 129, 127_000], ["AB2", 3, 3, 3_000]],
+    "one line per area and product: a row outside the closing never counts, and an untidy code is the same area",
+  );
+}
+
 /** The two callers the tests cannot run must still hand the per-cell split to the workbook. */
 function runWiringChecks() {
   const route = readFileSync(new URL("../app/api/sales/monthly-closing/export/route.ts", import.meta.url), "utf8");
@@ -415,6 +443,7 @@ function runWiringChecks() {
 export async function runClosingTotalSheetMatchesMatrixTests() {
   await runWholeMonthTests();
   await runFilteredTests();
+  await runDataSumTests();
   runWiringChecks();
   console.log("closing-total-sheet-matches-matrix: ok");
 }

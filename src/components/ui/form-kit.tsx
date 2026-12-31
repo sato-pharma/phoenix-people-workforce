@@ -407,7 +407,7 @@ function VerticalStepper({
                     ? "bg-orange-600 text-white"
                     : done
                       ? "bg-orange-100 text-orange-700"
-                      : "border border-slate-300 bg-white text-slate-400",
+                      : "border border-slate-300 bg-white text-slate-500",
                 ].join(" ")}
               >
                 {done ? <Check className="h-4 w-4" /> : num}
@@ -416,12 +416,12 @@ function VerticalStepper({
                 <span
                   className={[
                     "block text-phx-xs font-black uppercase tracking-wide",
-                    active ? "text-slate-900" : done ? "text-slate-700" : "text-slate-400",
+                    active ? "text-slate-900" : done ? "text-slate-700" : "text-slate-500",
                   ].join(" ")}
                 >
                   {s.label}
                 </span>
-                {s.description && <span className="mt-0.5 block text-xs text-slate-400">{s.description}</span>}
+                {s.description && <span className="mt-0.5 block text-xs text-slate-500">{s.description}</span>}
               </span>
             </button>
           </li>

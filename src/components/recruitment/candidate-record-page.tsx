@@ -110,9 +110,12 @@ import { screeningHref } from "@/lib/recruitment/screening-link";
 import { candidateDecisionTabOf, type CandidateDecisionTab } from "@/lib/recruitment/candidate-decision-tabs";
 import type { ManagerSend } from "@/lib/recruitment/manager-sends";
 import type { Candidate, RecruitmentFile } from "@/lib/recruitment/types";
+import { offerDayInWords } from "@/lib/offers/dates";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /** What each part is called when it could not be read — in the reader's words, never a code. */
 const PART_WORDS: Record<CandidateRecordPart, string> = {
+  advert: "the job post they came from",
   extraction: "the CV reader's last read",
   folders: "the folders this CV is in",
   offer: "the job offer letter",
@@ -137,6 +140,10 @@ const STAGE_TONE: Record<CandidateDecisionTab, RecruitmentPillTone> = {
 };
 
 /** The mark beside the channel a CV came in by. */
+/** What the arrival's title and lines are called, by the channel they came on. */
+const SOURCE_TITLE_LABEL = { email: "Subject", facebook: "Form", whatsapp: "Message" } as const;
+const SOURCE_LINES_LABEL = { email: "Message", facebook: "Form answers", whatsapp: "First messages" } as const;
+
 const CHANNEL_ICON: Record<CandidateSourceChannelKey, React.ReactNode> = {
   email: <Mail aria-hidden className="h-3 w-3" />,
   manual: <UserPlus aria-hidden className="h-3 w-3" />,
@@ -159,7 +166,7 @@ const fileLinkClassName = `inline-flex items-center gap-1 border border-slate-30
 function offerStandingLine(offer: { startDate: string; status: string }): string {
   const standing = humanizeRecruitmentTerm(offer.status);
   if (!offer.startDate || !offerCanGiveAStartDate(offer.status)) return standing;
-  return `${standing} · starts ${offer.startDate}`;
+  return `${standing} · starts ${offerDayInWords(offer.startDate)}`;
 }
 
 /** Session fold memory is keyed per section, so every candidate page opens the way you last left it. */
@@ -178,7 +185,7 @@ function personName(people: Record<string, string>, hrId: string | null | undefi
   return people[id] ?? UNNAMED_USER_LABEL;
 }
 
-/** "Omar Gawish · 18 Sept 2026, 15:53", either half alone, or null when there is neither. */
+/** "the owner · 18 Sept 2026, 15:53", either half alone, or null when there is neither. */
 function byLine(name: string | null, at: string | null | undefined): string | null {
   const when = cairoStamp(at);
   if (name && when) return `${name} · ${when}`;
@@ -380,7 +387,7 @@ function FileRow({ file, uploadedBy }: { file: RecruitmentFile; uploadedBy: stri
           <FileText className="h-4 w-4" />
         </span>
         <span className="min-w-0">
-          <span className="block break-all text-[13px] font-semibold leading-snug text-slate-950">{file.fileName}</span>
+          <span className="block [overflow-wrap:anywhere] text-[13px] font-semibold leading-snug text-slate-950"><BreakableCode value={file.fileName} /></span>
           <span className="mt-0.5 block break-words text-[11px] leading-snug text-slate-500">{meta.join(" · ")}</span>
         </span>
       </span>
@@ -427,7 +434,7 @@ export function CandidateRecordPage({ record }: { record: CandidateRecord }) {
   // The browser's own path decides which shell the links stay in: /hr/recruitment is rewritten onto
   // the admin page before the server sees it, so only the client can tell the HR shell apart.
   const root = recruitmentRootFromPathname(usePathname());
-  const { cvFolders, extraction, linkedOffer, people, profile, screeningQuestions, unavailable, viewers } = record;
+  const { advert, cvFolders, extraction, linkedOffer, people, profile, screeningQuestions, unavailable, viewers } = record;
   const { candidate } = profile;
   const failed = (part: CandidateRecordPart) => unavailable.includes(part);
 
@@ -579,7 +586,7 @@ export function CandidateRecordPage({ record }: { record: CandidateRecord }) {
             >
               {candidate.rating ? (
                 <>
-                  <span aria-hidden className="text-phx-accent">
+                  <span aria-hidden className="text-phx-accent-press">
                     {"★".repeat(candidate.rating)}
                   </span>{" "}
                   {candidateRatingLabels[candidate.rating]}
@@ -678,6 +685,11 @@ export function CandidateRecordPage({ record }: { record: CandidateRecord }) {
               {channel.label}
             </KeyValue>
             {candidate.createdAt ? <KeyValue label="Arrived">{cairoStamp(candidate.createdAt)}</KeyValue> : null}
+            {advert ? (
+              <KeyValue hint={advert.post ? `Posted in ${advert.place}` : undefined} label={advert.post ? "Job post" : "Posted in"}>
+                <span dir="auto">{advert.post ?? advert.place}</span>
+              </KeyValue>
+            ) : null}
             {addedBy ? <KeyValue label="Added by">{addedBy}</KeyValue> : null}
             <KeyValue
               hint={
@@ -695,14 +707,14 @@ export function CandidateRecordPage({ record }: { record: CandidateRecord }) {
               {appliedFor.text ?? <span className="text-phx-ink-soft">Not stated</span>}
             </KeyValue>
             {sourceSubject ? (
-              <KeyValue label={candidate.sourceContext?.channel === "email" ? "Subject" : "Message"}>
+              <KeyValue label={SOURCE_TITLE_LABEL[candidate.sourceContext?.channel ?? "whatsapp"]}>
                 <span className="block" dir="auto">
                   {sourceSubject}
                 </span>
               </KeyValue>
             ) : null}
             {sourceLines.length > 0 ? (
-              <KeyValue label={candidate.sourceContext?.channel === "whatsapp" ? "First messages" : "Message"}>
+              <KeyValue label={SOURCE_LINES_LABEL[candidate.sourceContext?.channel ?? "email"]}>
                 {/* One line per message, each with its own direction: an Arabic line and an English
                     one in the same block must each read from their own side. */}
                 {sourceLines.map((line, index) => (
@@ -714,18 +726,18 @@ export function CandidateRecordPage({ record }: { record: CandidateRecord }) {
             ) : null}
             {candidate.cvReferenceName ? (
               <KeyValue label="CV reference">
-                <span className="break-all">{candidate.cvReferenceName}</span>
+                <span className="[overflow-wrap:anywhere]"><BreakableCode value={candidate.cvReferenceName} /></span>
               </KeyValue>
             ) : null}
             {candidate.cvExternalUrl ? (
               <KeyValue label="CV link">
                 <a
-                  className="break-all text-phx-accent-press underline underline-offset-2"
+                  className="[overflow-wrap:anywhere] text-phx-accent-press underline underline-offset-2"
                   href={candidate.cvExternalUrl}
                   rel="noreferrer"
                   target="_blank"
                 >
-                  {candidate.cvExternalUrl}
+                  <BreakableCode value={candidate.cvExternalUrl} />
                 </a>
               </KeyValue>
             ) : null}

@@ -144,6 +144,21 @@ function testLiveAndArchiveStayDistinct() {
   // copy of the outcome-bucket view.
   assert.match(live, /judgementMonth\s*\(/, "the live tracker must organise around when a request becomes judgeable");
 
+  // The money bar and its legend: four live stages, four colours the eye can tell apart (26 Dec 2026). The portal
+  // paints emerald ("judged") orange, so an orange "in measurement" was the same stage twice on a rep's screen.
+  const stageBar = (stage: string) => new RegExp(`\\b${stage}: \\{\\s*bar: "([^"]+)"`).exec(live)?.[1] ?? "";
+  const liveStages = ["awaiting_approval", "approved_unpaid", "measuring", "judged"].map(stageBar);
+  assert.equal(new Set(liveStages.filter(Boolean)).size, 4, `every live stage has its own colour: ${liveStages.join(" · ")}`);
+  assert.doesNotMatch(stageBar("measuring"), /orange|emerald|green|amber/, "in measurement is never a colour the portal paints orange");
+  // A search box keeps ~20px for its clear button, so 14rem cut "Request, customer, requester" on every desk.
+  assert.match(live, /sm:w-64">\s*<Search/, "the search box holds its whole hint");
+  assert.doesNotMatch(live, /[^:]md:min-h-0/, "a filter button shrinks for a mouse only, never under a finger");
+  assert.match(
+    code("src/components/marketing-requests/marketing-manager-scorecard.tsx"),
+    /<Th numeric>Approved value<\/Th>/,
+    "the Managers column that draws approvedValue is called that, as its phone card is",
+  );
+
   const archived = code("app/(admin)/admin/archived-marketing-requests/page.tsx");
   assert.match(
     archived,

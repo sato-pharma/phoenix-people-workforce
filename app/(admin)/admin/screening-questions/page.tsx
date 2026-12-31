@@ -3,6 +3,7 @@ import { ListChecks } from "lucide-react";
 import { AdminInsightChip } from "@/components/admin/admin-design-system";
 import { BuiltInQuestionsEditor, type BuiltInPromptRow } from "@/components/admin/built-in-questions-editor";
 import { RecruitmentSettingsPanel } from "@/components/admin/recruitment-settings-panel";
+import { ScreeningFormPanel } from "@/components/admin/screening-form-panel";
 import { ScreeningQuestionsManager } from "@/components/admin/screening-questions-manager";
 import {
   WhatsAppAutoRepliesEditor,
@@ -112,6 +113,7 @@ export default async function ScreeningQuestionsPage() {
       {prompts.length > 0 ? <BuiltInQuestionsEditor initialPrompts={prompts} /> : null}
       <ScreeningQuestionsManager embedded initialError={initialError} initialQuestions={questions} />
       {autoReplies.length > 0 ? <WhatsAppAutoRepliesEditor initialReplies={autoReplies} /> : null}
+      {settings ? <ScreeningFormPanel initialSettings={settings} /> : null}
       {settings ? <RecruitmentSettingsPanel initialSettings={settings} /> : null}
     </div>
   );

@@ -66,6 +66,8 @@ export function runProbationReportTests() {
   assert.match(rep, /timeline\.sort/, "timeline sorted chronologically");
   // Show names, not codes.
   assert.match(rep, /evaluatorNameByHrId/, "evaluator names resolved (not raw HR codes)");
+  assert.match(rep, /const evaluatorNameByHrId = await namesByHrId\(nameHrIds\);/, "through the shared lookup, which asks for every spelling of an id");
+  assert.doesNotMatch(rep, /from\("employees"\)\.select\("hr_id, full_name, nickname"\)/, "never a hand-rolled exact match over employees");
   // Confidential visit comments only for HR/CEO.
   assert.match(rep, /canSeeConfidential \? v\.comment : null/, "visit comments redacted for non-HR/CEO");
   // SLA breaches surfaced from open feedback tasks.

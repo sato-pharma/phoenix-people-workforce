@@ -41,10 +41,13 @@ export function TryLocationsMap({
   map,
   tryPoint,
   savedPlace,
+  startOfWork = false,
 }: {
   map: CaseMap | null;
   tryPoint: (Point & { accuracyMeters: number | null }) | null;
   savedPlace: (Point & { address: string | null }) | null;
+  /** A press of "I started working": there is no customer, so no saved place is missing. */
+  startOfWork?: boolean;
 }) {
   if (!map || !tryPoint) {
     return <p className="text-xs leading-5 text-slate-500">The phone sent no position with this try, so there is nothing to place on a map.</p>;
@@ -76,7 +79,9 @@ export function TryLocationsMap({
           </span>
         ))}
       </div>
-      <div className="min-w-0 flex-1 space-y-2">
+      {/* The 16rem basis sends the words UNDER the map on a phone: with none they shared its line at almost no
+          width and printed a letter to a line, a board 422,000 px tall (24 Dec 2026). */}
+      <div className="min-w-0 flex-1 basis-64 space-y-2">
         <PointLine
           detail={tryPoint.accuracyMeters !== null ? ` (within ${Math.round(tryPoint.accuracyMeters)} m)` : ""}
           index={1}
@@ -91,7 +96,7 @@ export function TryLocationsMap({
             point={savedPlace}
           />
         ) : (
-          <p className="text-xs leading-5 text-slate-500">This customer has no saved place yet, so there is only the phone to show.</p>
+          <p className="text-xs leading-5 text-slate-500">{startOfWork ? "A start of work has no customer, so there is only the phone to show." : "This customer has no saved place yet, so there is only the phone to show."}</p>
         )}
         {map.pairs.map((pair) => (
           <p className="break-words text-xs font-semibold leading-5 text-slate-800" key={`pair-${pair.fromIndex}-${pair.toIndex}`}>

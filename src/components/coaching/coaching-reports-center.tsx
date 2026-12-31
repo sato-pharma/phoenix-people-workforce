@@ -28,6 +28,7 @@ import type {
 } from "@/lib/coaching/types";
 import { cn, formatEmployeeDisplayName } from "@/lib/utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { readFailureMessage } from "@/lib/http/connection-words";
 
 
 type FilterOption = {
@@ -127,7 +128,7 @@ const monthOptions = Array.from({ length: 12 }, (_, index) => ({
 function formatDate(value: string | null | undefined) {
   // Parse + format both in local time via the shared helper so the literal
   // date-only value never shifts a day on non-UTC clients (e.g. Cairo browsers).
-  return formatDateOnly(value, "en-US", { day: "2-digit", month: "short", year: "numeric" }, "Not set");
+  return formatDateOnly(value, "en-GB", { day: "2-digit", month: "short", year: "numeric" }, "Not set");
 }
 
 function formatPercent(value: number | string | null | undefined) {
@@ -323,7 +324,7 @@ export function CoachingReportsCenter({
       setReports(await fetchReports(nextFilters, lockedCoachHrId));
       setAppliedFilters(nextFilters);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load coaching reports.");
+      setError(readFailureMessage(loadError, "Unable to load coaching reports."));
     } finally {
       setIsLoading(false);
     }
@@ -363,7 +364,7 @@ export function CoachingReportsCenter({
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch (exportError) {
-      setError(exportError instanceof Error ? exportError.message : "Unable to export coaching reports.");
+      setError(readFailureMessage(exportError, "Unable to export coaching reports."));
     } finally {
       setIsExporting(false);
     }
@@ -490,7 +491,7 @@ export function CoachingReportsCenter({
               type="button"
             >
               {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-              Apply Filters
+              Apply filters
             </button>
             <button
               className="inline-flex items-center justify-center gap-2 rounded-full border border-phx-line-strong bg-white px-5 py-2.5 text-sm font-black text-phx-ink shadow-sm transition hover:border-phx-accent/50 hover:text-phx-accent disabled:cursor-not-allowed disabled:opacity-60"
@@ -511,7 +512,7 @@ export function CoachingReportsCenter({
       <Card className={cn(adminPanelClassName, "overflow-hidden p-0")}>
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-phx-line px-5 py-4 sm:px-6">
           <div>
-            <p className="text-phx-xs font-black uppercase tracking-[0.18em] text-phx-accent">Reports</p>
+            <p className="text-phx-xs font-black uppercase tracking-[0.18em] text-phx-accent-press">Reports</p>
             <h2 className="mt-1 text-xl font-black tracking-[-0.03em] text-phx-ink">
               Coaching reports center
             </h2>
@@ -561,14 +562,14 @@ export function CoachingReportsCenter({
           <div className="hidden md:block">
             <table className="w-full table-fixed border-collapse text-left">
               <colgroup>
-                <col className="w-[11%]" />
-                <col className="w-[16%]" />
-                <col className="w-[14%]" />
-                <col className="w-[15%]" />
-                <col className="w-[10%]" />
-                <col className="w-[12%]" />
-                <col className="w-[12%]" />
-                <col className="w-[10%]" />
+                <col className="w-[11.5%]" />
+                <col className="w-[14.5%]" />
+                <col className="w-[12.5%]" />
+                <col className="w-[13.5%]" />
+                <col className="w-[9.5%]" />
+                <col className="w-[13.5%]" />
+                <col className="w-[12.5%]" />
+                <col className="w-[12.5%]" />
               </colgroup>
               <thead className="bg-phx-paper">
                 <tr className="border-b border-phx-line text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">

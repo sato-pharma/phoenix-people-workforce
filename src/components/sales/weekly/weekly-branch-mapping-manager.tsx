@@ -3,6 +3,7 @@
 import { AlertTriangle, Download, Loader2, Plus, Trash2, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { weeklyDistributorLabel } from "@/lib/sales/weekly/display-labels";
 import type { WeeklyBranchSplitPreview } from "@/lib/sales/weekly/branch-attribution";
 import type {
   WeeklyBranchFileType,
@@ -10,11 +11,17 @@ import type {
   WeeklyBranchRegionRow,
 } from "@/lib/sales/weekly/branch-region-map";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { PaginationControls } from "@/components/ui/pagination-controls";
+import { usePagedList } from "@/components/ui/use-paged-list";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import { cn } from "@/lib/utils";
 
 
 type DraftRow = { branchName: string; branchCode: string; columnIndex: string; regionCode: string; areaCode: string; excluded: boolean };
+
+const PAGE_SIZE = 25;
 
 const EMPTY_DRAFT: DraftRow = { branchName: "", branchCode: "", columnIndex: "", regionCode: "", areaCode: "", excluded: false };
 
@@ -55,9 +62,9 @@ export function WeeklyBranchMappingManager({
         const payload = (await response.json()) as { success?: boolean; data?: WeeklyBranchRegionAdmin; error?: string };
         if (cancelled) return;
         if (payload?.success && payload.data) setData(payload.data);
-        else setError(payload?.error ?? "Failed to load branch mapping.");
+        else setError(replyMessage(payload, "Failed to load branch mapping."));
       } catch (caught) {
-        if (!cancelled) setError(caught instanceof Error ? caught.message : "Failed to load branch mapping.");
+        if (!cancelled) setError(readFailureMessage(caught, "Failed to load branch mapping."));
       } finally {
         if (!cancelled) setBusy(false);
       }
@@ -82,10 +89,10 @@ export function WeeklyBranchMappingManager({
         setData(payload.data);
         return true;
       }
-      setError(payload?.error ?? "Save failed.");
+      setError(replyMessage(payload, "Save failed."));
       return false;
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Save failed.");
+      setError(saveFailureMessage(caught, "Save failed."));
       return false;
     } finally {
       setBusy(false);
@@ -154,11 +161,11 @@ export function WeeklyBranchMappingManager({
         setError(
           blocked.length
             ? `${payload?.error ?? "Import blocked."} First issue — row ${blocked[0].rowNumber}: ${blocked[0].reason}`
-            : payload?.error ?? "Import failed.",
+            : replyMessage(payload, "Import failed."),
         );
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Import failed.");
+      setError(saveFailureMessage(caught, "Import failed."));
     } finally {
       setBusy(false);
     }
@@ -173,6 +180,8 @@ export function WeeklyBranchMappingManager({
     [allAreas],
   );
   const rows = data?.rows ?? [];
+  // A saved row reloads the list, so the page belongs to the file being mapped and the reader stays on it.
+  const [paged, markTop] = usePagedList(rows, PAGE_SIZE, `${distributor}|${fileType}`);
 
   // One definition per control, used by BOTH the desktop row and the mobile card, so the phone
   // can never drift into a read-only copy of an editable table.
@@ -245,9 +254,9 @@ export function WeeklyBranchMappingManager({
       <header>
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-phx-accent" aria-hidden />
-          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent">Weekly Sales</span>
+          <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-accent-press">Weekly Sales</span>
         </div>
-        <h1 className="mt-1 text-xl font-black text-phx-ink">Branch Region Mapping</h1>
+        <h2 className="mt-1 text-xl font-black text-phx-ink">Branch Region Mapping</h2>
         <p className="mt-1 text-sm font-medium text-phx-ink-soft">
           Map each distributor branch / outlet to one official region. The weekly upload uses this to roll every
           distributor up into the same regions. Mark warehouses, platforms or tenders as excluded to keep them out of totals.
@@ -285,7 +294,7 @@ export function WeeklyBranchMappingManager({
             >
               {data.distributors.map((option) => (
                 <option key={option.code} value={option.code}>
-                  {option.name} ({option.code})
+                  {weeklyDistributorLabel(option.name, option.code)} ({option.code})
                 </option>
               ))}
             </SearchableSelect>
@@ -401,7 +410,7 @@ export function WeeklyBranchMappingManager({
           Exclude
         </label>
         <button
-          className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-phx-accent px-4 text-sm font-black text-white transition hover:bg-[#EA6A0C] disabled:opacity-60"
+          className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-orange-600 px-4 text-sm font-black text-white transition hover:bg-orange-700 disabled:opacity-60"
           disabled={busy}
           onClick={addDraft}
           type="button"
@@ -411,7 +420,7 @@ export function WeeklyBranchMappingManager({
       </div>
 
       {/* Table */}
-      <div className="rounded-[6px] border border-phx-line bg-white shadow-sm">
+      <div className="scroll-mt-28 rounded-[6px] border border-phx-line bg-white shadow-sm" ref={markTop}>
         {/* Six columns and four controls per row do not fit a phone: measured at 375px the
             table gave "Excluded" 24px for a 77px header and the Remove button 30px for 79px,
             and the wrapper scrolled sideways to 524px. Below `md` the same rows render as
@@ -423,7 +432,7 @@ export function WeeklyBranchMappingManager({
               No branches mapped yet — add one above or upload the template.
             </p>
           ) : null}
-          {rows.map((row) => (
+          {paged.rows.map((row) => (
             <div className="space-y-2.5 px-3 py-3" key={row.id}>
               <div>
                 <p className="break-words text-sm font-semibold text-phx-ink">
@@ -458,12 +467,12 @@ export function WeeklyBranchMappingManager({
         <table className="hidden w-full table-fixed text-sm md:table">
           {isStock ? (
             <colgroup>
-              <col className="w-[25%]" />
-              <col className="w-[12%]" />
+              <col className="w-[20%]" />
+              <col className="w-[13.5%]" />
               <col className="w-[7%]" />
+              <col className="w-[18.5%]" />
               <col className="w-[19%]" />
-              <col className="w-[19%]" />
-              <col className="w-[8%]" />
+              <col className="w-[12%]" />
               <col className="w-[10%]" />
             </colgroup>
           ) : (
@@ -479,7 +488,7 @@ export function WeeklyBranchMappingManager({
           <thead className="bg-[#020617] text-left text-phx-xs font-black uppercase tracking-wide text-white">
             <tr>
               <th className="px-3 py-2">Branch name</th>
-              <th className="px-3 py-2">Code / key</th>
+              <th className="px-2 py-2">Code / key</th>
               {isStock && <th className="px-3 py-2">Col #</th>}
               <th className="px-3 py-2">Region</th>
               <th className="px-3 py-2">Area (optional)</th>
@@ -495,7 +504,7 @@ export function WeeklyBranchMappingManager({
                 </td>
               </tr>
             )}
-            {rows.map((row) => (
+            {paged.rows.map((row) => (
               <tr className="border-t border-[#FFE8D6] align-middle" key={row.id}>
                 <td className="break-words px-3 py-2 font-semibold text-phx-ink">
                   {row.branchHeaderRaw || row.rawBranch}
@@ -505,7 +514,7 @@ export function WeeklyBranchMappingManager({
                     </div>
                   ) : null}
                 </td>
-                <td className="break-words px-3 py-2 text-phx-ink-soft">{row.rawBranch}</td>
+                <td className="break-words px-2 py-2 text-phx-ink-soft">{row.rawBranch}</td>
                 {isStock && <td className="px-3 py-2 text-phx-ink-soft">{row.branchColumnIndex ?? "—"}</td>}
                 <td className="px-3 py-2">{regionSelect(row)}</td>
                 <td className="px-3 py-2">{areaSelect(row)}</td>
@@ -515,6 +524,7 @@ export function WeeklyBranchMappingManager({
             ))}
           </tbody>
         </table>
+        <PaginationControls {...paged.controls} />
       </div>
     </div>
   );

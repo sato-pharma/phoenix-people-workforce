@@ -62,7 +62,7 @@ function locationOnlyCapture(stamp: string) {
   return { ...capture(stamp), photoCapturedAt: null, photoDataUrl: null, photoName: "" };
 }
 
-function customer(stamp: string | null, name = "احمد محارب") {
+function customer(stamp: string | null, name = "احمد مجاور") {
   return {
     area: "Kafr El Dawar",
     capture: capture(stamp),
@@ -111,7 +111,7 @@ export async function runMarketingValidationDraftTests() {
   );
 
   // ...while the typing it was attached to survives, which is the whole point of recovering at all.
-  assert.equal(staleCustomer.name, "احمد محارب", "the customer's name must survive an evidence strip");
+  assert.equal(staleCustomer.name, "احمد مجاور", "the customer's name must survive an evidence strip");
   assert.equal(staleCustomer.area, "Kafr El Dawar", "the typed area must survive an evidence strip");
   assert.equal(staleCustomer.pharmacies[0].name, "صيدلية النيل", "the pharmacy name must survive an evidence strip");
   assert.equal(
@@ -119,7 +119,7 @@ export async function runMarketingValidationDraftTests() {
     "376057",
     "distributor codes must survive an evidence strip — retyping them is the tedious half of the work",
   );
-  assert.deepEqual(stale.expiredEvidenceFor, ["احمد محارب"], "the rep must be told WHICH customer needs photographing again");
+  assert.deepEqual(stale.expiredEvidenceFor, ["احمد مجاور"], "the rep must be told WHICH customer needs photographing again");
 
   /* ---------------------------------------- Fresh evidence is kept ---------------------------------------- */
 
@@ -210,7 +210,7 @@ export async function runMarketingValidationDraftTests() {
   });
   assert.ok(yesterdayRestore, "a day-old draft is still worth offering for its typing");
   assert.equal(yesterdayRestore.customers[0].capture.photoDataUrl, null, "but never with its photo");
-  assert.deepEqual(yesterdayRestore.expiredEvidenceFor, ["احمد محارب"]);
+  assert.deepEqual(yesterdayRestore.expiredEvidenceFor, ["احمد مجاور"]);
 
   /* ---------------------------------------- Nothing worth keeping ---------------------------------------- */
 
@@ -273,14 +273,14 @@ export async function runMarketingValidationDraftTests() {
 
   const expiredNotice = describeRestoredDraft({
     customers: [customer(YESTERDAY), customer(YESTERDAY, "احمد بحيري")],
-    expiredEvidenceFor: ["احمد محارب", "احمد بحيري"],
+    expiredEvidenceFor: ["احمد مجاور", "احمد بحيري"],
     onBehalfHrId: "",
     savedAt: YESTERDAY,
   });
   assert.match(expiredNotice, /2 unsaved captures/, "two customers read in the plural");
   assert.match(
     expiredNotice,
-    /احمد محارب, احمد بحيري/,
+    /احمد مجاور, احمد بحيري/,
     "the customers needing a fresh photo are named — a rep cannot act on a count",
   );
   assert.match(expiredNotice, /take them again before saving/, "the banner says what to do, not just what went wrong");

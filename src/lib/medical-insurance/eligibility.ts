@@ -65,7 +65,7 @@ export type MemberFacts = {
   coverageEnd: string | null;
   /** The member's own, else their employee record's. Prices the premium. */
   birthDate: string | null;
-  /** Covered on Sato's policy but not a Phoenix employee, kept on by the owner (owner, 27 Nov 2026: Medhat Makram Wahba). */
+  /** Covered on Sato's policy but not a Phoenix employee, kept on by the owner (owner, 27 Nov 2026: one leaver). */
   outsideStaff?: boolean;
 };
 
@@ -144,6 +144,8 @@ export type MedicalInsuranceAction = {
   lateStart?: boolean;
   /** On the policy with no HR id at all: they can be kept on as outside staff (`keep_outside`). */
   noRecord?: boolean;
+  /** Still working here, on cover, and excluded: the live Exclude that put them on To remove. Undoing it keeps them on. */
+  excludedBy?: string;
   /** Already on the register and sent before: ticked, they go out again on an additions file, and the register is
    * left as it is (owner, 27 Nov 2026: "I will send the email again ... I want to attach the photos"). */
   sendAgain?: boolean;
@@ -174,7 +176,7 @@ export type MedicalInsuranceActions = {
 /**
  * Covered on that day or after it. Cover ended on its own first day was never in force (`wasNeverInForce`), so it is
  * not open even when that first day is still to come: a joiner who declined before 1 December, ended on 1 December,
- * stayed on the remove list however often End cover was pressed (owner, 27 Nov 2026: Abdelrahman El-Shemy).
+ * stayed on the remove list however often End cover was pressed (owner, 27 Nov 2026: PD-0042).
  */
 function isOpenOn(member: MemberFacts, day: string): boolean {
   if (wasNeverInForce(member)) return false;
@@ -285,7 +287,8 @@ export function buildMedicalInsuranceActions(input: {
       });
       continue;
     }
-    if (exceptionByHrId.get(employee.hrId)?.decision === "keep_in") continue;
+    const exception = exceptionByHrId.get(employee.hrId);
+    if (exception?.decision === "keep_in") continue;
 
     const shared = { ...base, hrId: employee.hrId, jobTitle: employee.jobTitle, key: `remove:${member.id}`, kind: "remove" as const, lineName: employee.lineName };
     const window = employeeCoverWindow(employee, policy);
@@ -305,6 +308,10 @@ export function buildMedicalInsuranceActions(input: {
         reason: window.until <= asOf ? "Has left" : "Is leaving",
         timing: window.until <= asOf ? "now" : "soon",
       });
+    } else if (exception?.decision === "keep_out" && !member.coverageEnd) {
+      // Still working here and does not want the insurance (owner, 29 Dec 2026): listed to remove, so the deletion is
+      // sent to Libano-Suisse like a leaver's. The Exclude stays live, so the add list does not ask for them after it.
+      actions.push({ ...shared, effectiveOn: asOf < member.coverageStart ? member.coverageStart : asOf, excludedBy: exception.id, reason: exception.reason, timing: "now" });
     }
     // On the register from before their first day: a late joiner's cover starts the day they join.
     if (window && member.coverageStart < window.from) {

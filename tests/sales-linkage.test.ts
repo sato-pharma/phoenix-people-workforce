@@ -51,8 +51,8 @@ function vacantAreaCodesDoNotBecomeMissingEmployeeWarnings() {
   const link = linkSalesRecordAgainstDirectory(
     {
       employeeHrId: "V-AF",
-      employeeLookupKey: "Ahmed.Nashaat",
-      employeeName: "Ahmed.Nashaat",
+      employeeLookupKey: "Abdelnaser.Nesma",
+      employeeName: "Abdelnaser.Nesma",
       line: "Anti Inf",
       territory: "Sohag 2",
     },

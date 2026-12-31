@@ -384,11 +384,12 @@ export async function sendPhoenixEmail(input: SendPhoenixEmailInput): Promise<Se
     attachments,
     bcc,
     cc,
+    credential: Boolean(input.credentialEmail),
     from,
     headers: emailHeaders,
     html: input.html,
     idempotencyKey: input.idempotencyKey,
-    // Only picks a dedicated per-module sending account (module-sending-accounts.ts).
+    // Carried for the record: the sender picks which provider goes first, never the module.
     module: input.origin?.module ?? null,
     replyTo: resolvedReplyTo,
     subject: input.subject,
@@ -429,9 +430,9 @@ export async function sendPhoenixEmail(input: SendPhoenixEmailInput): Promise<Se
     }
   }
 
-  // Dispatch through the provider-failover layer: Resend primary, plus an optional independent
-  // backup (Brevo) used ONLY when Resend deterministically did not send (quota/auth). Ambiguous
-  // errors never cross providers, so a send can never be duplicated. See email-providers.ts.
+  // Dispatch through the provider-failover layer: Brevo first for routine mail, Resend first for job
+  // offers, HR and CEO letters and credential email, and the other one ONLY when the first
+  // deterministically did not send. Ambiguous errors never cross providers. See email-providers.ts.
   // A caller-supplied `dispatch` (a job offer through the real hr@ mailbox) replaces the chain
   // outright — its failure is this send's failure, never a reason to try Resend instead.
   const delivered = input.dispatch ? await input.dispatch(prepared) : await sendPreparedEmailWithFailover(prepared);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { dayDetailCounts } from "../src/lib/phoenix-crm/day-detail.ts";
+import { dayDetailCounts, dayNotCountedNotes } from "../src/lib/phoenix-crm/day-detail.ts";
 import type { PlanVsActualRow } from "../src/lib/phoenix-crm/manager-day-plan.ts";
 import { managerDayFigures, type ManagerDayVisit } from "../src/lib/phoenix-crm/manager-visit-detail.ts";
 import { planActualRowHasHalf } from "../src/lib/phoenix-crm/manager-visit-table.ts";
@@ -11,7 +11,7 @@ import { stripComments } from "./support/comment-strip.ts";
 // ──────────────────────────────────────────────────────────────────────────────────────────────────
 // THE DAY PAGE: PHARMACIES AND COPIED VISITS (owner, 2026-11-01).
 //
-// Read on screen on production that morning: Yassin Khalifa's 30 April held 15 pharmacy visits and read
+// Read on screen on production that morning: B-132's 30 April held 15 pharmacy visits and read
 // Pharmacies 0, "15 visits saved, waiting for their customers to be validated", although a pharmacy needs
 // no validation. Copied visits to customers in the Archive read the same sentence, and nobody validates a
 // customer in the Archive. And every copied visit printed a time read from a midnight nobody saw.
@@ -57,6 +57,16 @@ export function runPhoenixCrmDayPageCopiedVisitsTests() {
   assert.equal(day.heldForValidation, 1, "only the pending customer is waiting");
   assert.equal(day.awaitingValidation, 0, "and a copied visit waits for its place before it counts even as a visit (2026-11-27)");
   assert.equal(day.awaitingApproval, 0, "never filed with the approvers");
+  const held = { capturedAt: midnight, countsAsVisit: false, countsInKpi: false, customerName: "Held", customerValidated: true, listType: "AM" };
+  const apart = dayDetailCounts([
+    { ...held, customerId: "5", rejectedAtSave: true },
+    { ...held, customerId: "6", recordingReview: "pending", customerValidated: false },
+    { ...held, customerId: "7", recordingReview: "refused" },
+    { ...held, customerId: "8", recordingReview: "approved" },
+  ]);
+  assert.deepEqual([apart.rejectedAtSave, apart.recordingWaiting, apart.recordingRefused, apart.awaitingApproval], [1, 1, 1, 1], "🔴 only an off-plan visit with the approvers is said to wait for them");
+  assert.equal(dayNotCountedNotes(apart).length, 3, "each reason in its own sentence");
+  assert.equal(dayNotCountedNotes(apart)[0], "1 visit was rejected when it was saved, so it is in none of the figures above.");
   assert.equal(day.pharmacies[0]?.firstCapturedAt, "", "a copied pharmacy prints no clock");
 
   const row = (fields: Partial<ManagerDayVisit>) =>
@@ -86,6 +96,9 @@ export function runPhoenixCrmDayPageCopiedVisitsTests() {
   assert.match(table, /<Muted>\{COPIED_VISIT_NO_TIME\}<\/Muted>/);
 
   const page = source("src/components/phoenix-crm/day-detail-view.tsx");
+  // The AM and PM cards hold visits to customers still waiting for validation, which are in no KPI.
+  assert.equal(page.split('note="Counted as visits"').length - 1, 2, "both cards say what they count");
+  assert.doesNotMatch(page, /note="Counted in the KPIs"/, "🔴 a card never says KPIs over a visit that is in none");
   assert.match(page, /visit\.copiedFromOldSystem \? COPIED_VISIT_NO_TIME : cairoClock\(visit\.capturedAt\)/, "the card prints no midnight");
   assert.match(page, /pharmacy\.firstCapturedAt \? /, "nor does the pharmacy line");
   assert.match(page, /archiveHistoryNote\(archiveHistory\)/, "the page says why these are in no figure");

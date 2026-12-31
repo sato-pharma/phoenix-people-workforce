@@ -15,7 +15,7 @@ import {
   DISPUTE_ATTACHMENT_MAX_FILES,
 } from "../src/lib/dispute-center/attachment-rules.ts";
 import { payrollCharge } from "../src/lib/dispute-center/charge.ts";
-import { monthKeyLabelWithArticle } from "../src/lib/dispute-center/payroll-month.ts";
+import { monthKeyLabelWithArticle, paidBySalaryBatch } from "../src/lib/dispute-center/payroll-month.ts";
 
 /**
  * MONEY BACK AFTER A DISPUTE IS WON LATE.
@@ -133,6 +133,22 @@ export async function runDisputeCenterRefundsTests() {
   );
   assert.equal(monthKeyLabelWithArticle("2026-10"), "an October 2026");
   assert.equal(monthKeyLabelWithArticle("2026-08"), "an August 2026");
+
+  // ---- A MONTH PAID BEFORE THE AUTOMATED PAYROLL IS STILL A PAID MONTH --------------------------------
+  //
+  // January to June 2026 were paid through uploaded salary batches and have no run. Read from the
+  // runs alone they answered "open", and an accepted dispute on one would recommend no refund.
+  assert.equal(paidBySalaryBatch(["locked"]), true, "a locked batch has its payslips out");
+  assert.equal(paidBySalaryBatch(["rejected", "approved"]), true, "one approved batch is enough");
+  assert.equal(paidBySalaryBatch(["uploaded", "rejected", null]), false, "a batch nobody approved paid nothing");
+  assert.equal(paidBySalaryBatch([]), false, "no batch and no run is an open month");
+  const monthSource = readFileSync("src/lib/dispute-center/payroll-month.ts", "utf8");
+  const monthState = monthSource.slice(monthSource.indexOf("export async function payrollMonthState"));
+  assert.match(
+    monthState.slice(0, monthState.indexOf("\n}\n")),
+    /\.from\("salary_batches"\)[\s\S]*?if \(batchError\) throw batchError;[\s\S]*?paidBySalaryBatch\(/,
+    "payrollMonthState must ask the salary batches when no run pays the month, and a failed read must throw",
+  );
   assert.equal(monthKeyLabelWithArticle("2026-09"), "a September 2026");
 
   // ---- THE ADDITIONS STEP: it lands in Other Additions, with its reason ---------------------------

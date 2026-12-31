@@ -20,7 +20,7 @@ import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 /**
- * The Weekly Sheet — the Regional Sales Manager's week of his team (owner, 2026-11-08, Dr. Hany Saad's seventh
+ * The Weekly Sheet — the Regional Sales Manager's week of his team (owner, 2026-11-08, PD-0001's seventh
  * need: "a weekly sheet per rep: the AM and the PM, 50 PM a week and 2 AM accounts a day — 10 a week — and at
  * least 3 doctors of each speciality, Pediatrics, Internal / GP and ENT, inside every account").
  *
@@ -126,6 +126,8 @@ async function readVisits(seatIds: string[], worlds: boolean[], from: string, to
           .from("phoenix_crm_countable_visits_with_history")
           .select("id, seat_id, visit_date, list_type, customer_id, pharmacy_name, customer_validated, comment")
           .in("is_test", worlds)
+          // A visit the owner ruled out of the KPIs (phoenix_crm_visits_left_out, 26 Dec 2026).
+          .eq("left_out_of_kpis", false)
           .gte("visit_date", from)
           .lte("visit_date", to)
           .in("seat_id", part),

@@ -12,6 +12,9 @@ import { isAddedByHand, isPharmacyLinked, type PotentialBoardView } from "@/lib/
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import {
   choiceInReach,
+  choiceText,
+  chosenTerritories,
+  listIsNarrowed,
   pageOf,
   placesToList,
   potentialStage,
@@ -21,10 +24,11 @@ import {
   type PotentialPlace,
   type PotentialQuery,
   type PotentialStage,
+  type PotentialTerritory,
 } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { addDays, everyDay, hasProgress, periodOf, pharmaciesFrom, progressIn, type PotentialDays, type PotentialPeriod } from "@/lib/phoenix-crm/potential-progress-rules";
 import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
-import { boardSeats, buildPotentialBoard, POTENTIAL_BOARD_AUDIENCE, potentialBoardAudience, readPotentialRows } from "@/lib/phoenix-crm/server/customer-potential-board";
+import { boardSeats, buildPotentialBoard, loadPotentialStates, POTENTIAL_BOARD_AUDIENCE, potentialBoardAudience, readPotentialRows } from "@/lib/phoenix-crm/server/customer-potential-board";
 import { textOrNull } from "@/lib/phoenix-crm/server/db";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { cairoDay, countTerritories, customerStates, peopleToName, placesOf, type CustomerState } from "@/lib/phoenix-crm/server/potential-territories";
@@ -53,6 +57,8 @@ export function buildDetailed(input: {
   states: ReadonlyMap<string, CustomerState>;
   links: ReadonlyArray<Row>;
   board: Pick<PotentialBoardView, "customers" | "pharmacies">;
+  /** How many rows a page holds; the Excel file asks for them all. */
+  pageRows?: number;
 }): PotentialDetailed {
   const { period, query } = input;
   const inside = (state: CustomerState) => {
@@ -75,7 +81,7 @@ export function buildDetailed(input: {
       (query.source === null || isAddedByHand(link.origin) === (query.source === "hand"));
     const linkedIn = period === null && query.source === null ? null : new Set(input.links.filter(wanted).map((link) => String(link.pharmacy_key)));
     const rows = input.board.pharmacies.filter((row) => (linkedIn === null || linkedIn.has(row.pharmacyKey)) && match(row.pharmacyName, row.satoCode, ...row.customers.flatMap((customer) => [customer.customerName, customer.repName])));
-    const { rows: pharmacies, ...rest } = pageOf(rows, query.page);
+    const { rows: pharmacies, ...rest } = pageOf(rows, query.page, input.pageRows);
     return { period, days, stages, customers: [], pharmacies, ...rest };
   }
 
@@ -121,8 +127,77 @@ export function buildDetailed(input: {
       right.totalRx - left.totalRx ||
       left.customerName.localeCompare(right.customerName),
   );
-  const { rows: customers, ...rest } = pageOf(rows, query.page);
+  const { rows: customers, ...rest } = pageOf(rows, query.page, input.pageRows);
   return { period, days, stages, customers, pharmacies: [], ...rest };
+}
+
+/**
+ * The workbook's board: the customers with something filled, and the dashboard's own counts per territory, for what is
+ * chosen on the screen. `chosenText` says that choice; `listed` is true when the customers are the detailed list's own.
+ */
+export type PotentialWorkbookView = PotentialBoardView & { territories: PotentialTerritory[]; chosenText: string; listed: boolean };
+
+/**
+ * 🔴 The file follows the screen (owner, 27 Dec 2026: "the export excel not follow the filter i choose"). The line,
+ * district and rep narrow every sheet. When the detailed list is narrowed too (stage, source, search, days), its own
+ * rows are the customers sheet and the pharmacies follow them; listed by pharmacy, the customers follow the pharmacies.
+ * `seats` are the reader's reach, so a choice only ever narrows it, and `rows` may hold more than the choice.
+ */
+export function buildPotentialWorkbookView(input: {
+  audience: PotentialBoardView["audience"];
+  query: PotentialQuery;
+  period: PotentialPeriod | null;
+  seats: Parameters<typeof buildPotentialBoard>[0]["seats"];
+  places: ReadonlyArray<PotentialPlace>;
+  rows: { customers: ReadonlyArray<Row>; potentials: ReadonlyArray<Row>; links: ReadonlyArray<Row> };
+  repNameOf: (hrId: string | null) => string | null;
+}): PotentialWorkbookView {
+  const { period, query } = input;
+  const listed = listIsNarrowed(query, period);
+  const places = workbookPlaces(input.places, query, period);
+  const read = new Set(places.map((place) => place.seatId));
+  const inside = (rows: ReadonlyArray<Row>) => rows.filter((row) => read.has(String(row.seat_id)));
+  const rows = { customers: inside(input.rows.customers), potentials: inside(input.rows.potentials), links: inside(input.rows.links) };
+  const board = buildPotentialBoard({ audience: input.audience, seats: input.seats.filter((seat) => read.has(seat.seatId)), ...rows, repNameOf: input.repNameOf });
+  const states = customerStates(rows);
+  const view = { ...board, territories: countTerritories(places, states), chosenText: choiceText(input.places, query), listed };
+  if (!listed) return view;
+
+  const list = buildDetailed({ query: { ...query, page: 1 }, period, places, customers: rows.customers, links: rows.links, states, board, pageRows: Number.MAX_SAFE_INTEGER });
+  if (query.by === "pharmacy") {
+    const linked = new Set(list.pharmacies.flatMap((pharmacy) => pharmacy.customers.map((customer) => customer.customerId)));
+    return { ...view, pharmacies: list.pharmacies, customers: board.customers.filter((customer) => linked.has(customer.customerId)) };
+  }
+  const ids = new Set(list.customers.map((customer) => customer.customerId));
+  const seatOf = new Map(rows.customers.map((row) => [String(row.id), String(row.seat_id)]));
+  const regionOf = new Map(input.seats.map((seat) => [seat.seatId, seat.regionName ?? null]));
+  return {
+    ...view,
+    // The list's own rows, the ones with nothing filled yet included, in the shape the customers sheet prints.
+    customers: list.customers.map(({ areaName, customerId, customerName, lineName, pharmacies, potential, repName, totalRx }) => {
+      const seatId = seatOf.get(customerId) ?? "";
+      return { customerId, customerName, lineName, pharmacies, potential, regionName: regionOf.get(seatId) ?? null, repName, seatId, territoryName: areaName, totalRx };
+    }),
+    pharmacies: board.pharmacies.filter((pharmacy) => pharmacy.customers.some((customer) => ids.has(customer.customerId))),
+  };
+}
+
+/** The territories the file reads: the choice's, and for a narrowed list exactly the ones that list is read from. */
+function workbookPlaces(places: ReadonlyArray<PotentialPlace>, query: PotentialQuery, period: PotentialPeriod | null): PotentialPlace[] {
+  return listIsNarrowed(query, period) ? placesToList(places, query) : chosenTerritories(places, query);
+}
+
+/** Read the board for the workbook, for the choice on the screen. Real entries only — a test persona never reaches it. */
+export async function loadPotentialWorkbook(viewer: PhoenixCrmViewer, asked: PotentialQuery): Promise<PotentialWorkbookView> {
+  const audience = potentialBoardAudience(viewer);
+  if (!audience) throw forbiddenError(POTENTIAL_BOARD_AUDIENCE);
+  const seats = await boardSeats(viewer, audience);
+  const names = await loadPeopleNames(peopleToName(viewer.org, seats));
+  const places = placesOf(viewer.org, seats, (hrId) => nameOf(names, hrId));
+  const query = choiceInReach(places, asked);
+  const period = periodOf(query, viewer.cairoToday);
+  const rows = await readPotentialRows([...new Set(workbookPlaces(places, query, period).map((place) => place.seatId))]);
+  return buildPotentialWorkbookView({ audience, query, period, seats, places, rows, repNameOf: (hrId) => (hrId ? nameOf(names, hrId) : null) });
 }
 
 /** Read the dashboard. Real entries only — a test persona never reaches it. */
@@ -135,12 +210,13 @@ export async function loadPotentialDashboard(viewer: PhoenixCrmViewer, asked: Po
   const seatsOnly = placesOf(viewer.org, seats, (hrId) => hrId);
   const query = choiceInReach(seatsOnly, asked);
   const read = new Set((summary ? seatsOnly : placesToList(seatsOnly, query)).map((place) => place.seatId));
-  const [names, rows] = await Promise.all([
+  // The summary counts and names nobody's customer, so it never reads the rows the detailed list prints.
+  const [names, counted, rows] = await Promise.all([
     loadPeopleNames(peopleToName(viewer.org, seats)),
-    readPotentialRows([...read]),
+    summary ? loadPotentialStates([...read]) : null,
+    summary ? null : readPotentialRows([...read]),
   ]);
   const places = placesOf(viewer.org, seats, (hrId) => nameOf(names, hrId));
-  const states = customerStates(rows);
   const base = {
     audience,
     places,
@@ -148,8 +224,10 @@ export async function loadPotentialDashboard(viewer: PhoenixCrmViewer, asked: Po
     scopeText: audience === "team" ? "Your team's PM customers" : audience === "line" ? "The PM customers of your line" : "Every line's PM customers",
     today: viewer.cairoToday,
   };
-  if (summary) return { ...base, territories: countTerritories(places, states), detailed: null };
+  if (counted) return { ...base, territories: countTerritories(places, counted), detailed: null };
+  if (!rows) throw new Error("The detailed list has no rows to print.");
 
+  const states = customerStates(rows);
   const board = buildPotentialBoard({
     audience,
     seats: seats.filter((seat) => read.has(seat.seatId)),

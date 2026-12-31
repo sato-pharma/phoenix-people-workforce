@@ -27,7 +27,9 @@ import {
   type ReminderView,
   type TeamMember,
 } from "@/lib/hr-reminders/types";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { cn } from "@/lib/utils";
+import { LoadingLine } from "@/components/ui/loading-line";
 
 const COMMENT_STAMP = stableEnGbFormatter({
   day: "numeric",
@@ -75,7 +77,7 @@ export function ReminderThread({ onClose, onCommented, onDelete, onEdit, onToggl
         setLoadError(null);
       } catch (caught) {
         if (cancelled) return;
-        setLoadError(caught instanceof Error ? caught.message : "The conversation could not be loaded.");
+        setLoadError(readFailureMessage(caught, "The conversation could not be loaded."));
       }
     }
     // Deferred out of the synchronous effect body, as react-hooks/set-state-in-effect asks.
@@ -105,7 +107,7 @@ export function ReminderThread({ onClose, onCommented, onDelete, onEdit, onToggl
       setReplyTo(null);
       onCommented(reminder.id);
     } catch (caught) {
-      setSendError(caught instanceof Error ? caught.message : "The comment could not be sent.");
+      setSendError(saveFailureMessage(caught, "The comment could not be sent."));
     } finally {
       setSending(false);
     }
@@ -116,7 +118,7 @@ export function ReminderThread({ onClose, onCommented, onDelete, onEdit, onToggl
     try {
       await onDelete(reminder);
     } catch (caught) {
-      setSendError(caught instanceof Error ? caught.message : "The reminder could not be removed.");
+      setSendError(saveFailureMessage(caught, "The reminder could not be removed."));
       setRemoving(false);
       setConfirmingRemove(false);
     }
@@ -135,7 +137,7 @@ export function ReminderThread({ onClose, onCommented, onDelete, onEdit, onToggl
           {reminder.body ? (
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700">{reminder.body}</p>
           ) : (
-            <p className="text-sm text-slate-400">No details were added.</p>
+            <p className="text-sm text-slate-500">No details were added.</p>
           )}
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-slate-600">
             {reminder.remindOn ? (
@@ -190,7 +192,7 @@ export function ReminderThread({ onClose, onCommented, onDelete, onEdit, onToggl
           </h3>
 
           {loadError ? <FormError>{loadError}</FormError> : null}
-          {comments === null && !loadError ? <p className="text-sm text-slate-400">Loading the conversation.</p> : null}
+          {comments === null && !loadError ? <LoadingLine className="text-sm text-slate-400">Loading the conversation.</LoadingLine> : null}
           {comments !== null && comments.length === 0 ? (
             <p className="border border-dashed border-slate-300 bg-white px-4 py-5 text-sm text-slate-500">
               Nothing has been said yet. Anyone who can see this reminder can start the conversation.
@@ -266,7 +268,7 @@ export function ReminderThread({ onClose, onCommented, onDelete, onEdit, onToggl
           />
           {sendError ? <FormError className="mt-2">{sendError}</FormError> : null}
           <div className="mt-2 flex items-center justify-between gap-3">
-            <span className="text-xs text-slate-400">Ctrl + Enter sends. The people in this conversation see a notice.</span>
+            <span className="text-xs text-slate-500">Ctrl + Enter sends. The people in this conversation see a notice.</span>
             <button className={phxButtonAccentClassName} disabled={sending || draft.trim().length === 0} onClick={() => void send()} type="button">
               <Send className="h-3.5 w-3.5" /> {sending ? "Sending" : "Send"}
             </button>

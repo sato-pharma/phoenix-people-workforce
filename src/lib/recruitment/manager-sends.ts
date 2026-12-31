@@ -274,6 +274,27 @@ export async function listSendsForManager(
 }
 
 /**
+ * Every send of ONE manager, with no window at all, for a caller that shows it to a FOLDER HOLDER and to nobody else
+ * ({@link listSendsForManager} drops sends older than 45 days for everybody else). It exists so that the overview's
+ * folder row can ask for the sends beside the organogram that says who holds folders, not after it (26 Dec 2026,
+ * "speed up manager cards"). The same rows in the same order as that function gives a folder holder.
+ */
+export async function listFolderHolderSends(managerHrId: string | null | undefined): Promise<ManagerSend[] | null> {
+  const keys = hrIdLookupKeys(managerHrId);
+  if (keys.length === 0) return [];
+  try {
+    const rows = await fetchAllRows<SendDbRow>(
+      () => recruitmentDb().from(MANAGER_SENDS_TABLE).select(SEND_COLUMNS).in("manager_hr_id", keys).order("sent_at", { ascending: false }),
+      "id",
+    );
+    return rows.map(mapSend).filter((send) => send.candidateId.length > 0);
+  } catch (error) {
+    if (isMissingTable(error)) return null;
+    throw error;
+  }
+}
+
+/**
  * Every send of ONE candidate, newest first — the manager half of that person's timeline.
  *
  * The candidate row carries only the LAST send, so a CV that went to Tanta and then to Mansoura
@@ -310,11 +331,11 @@ export async function listSendsForCandidate(candidateId: string): Promise<Manage
  * has a window where it is wrong; the screening side never got that treatment, and production shows
  * both halves of the gap it leaves:
  *
- *   • MOAAZ MOUSTAFA AHMED ELSAYED ABDELHAFEZ — a send row to Saad Salama dated 31 Aug 2026 with
+ *   • One candidate — a send row to B-119 dated 31 Aug 2026 with
  *     both candidate columns NULL. He is not in the Manager-feedback pile at all, is not counted as
  *     overdue, is missed by `?sent=1` and is wrongly returned by `?unsent=1` — five days after the
  *     send, on a screen whose job is to chase exactly that.
- *   • Mohamed Ramadan Khalaf — sent to Ali Moh Ali on 30 Aug, re-sent to Dr Anwar Gaweesh on
+ *   • PD-0015 — sent to A-12 on 30 Aug, re-sent to the CEO on
  *     1 Sep. The candidate row still names the FIRST, so the queue ages him from the wrong send and
  *     shows the wrong manager.
  *
@@ -391,9 +412,9 @@ export function isAfter(candidate: string | null | undefined, than: string | nul
  * listSendsForManager because opening a CV goes through its own scope check on a different route.
  * That check read ats_candidates.manager_notified_hr_id — the column that holds only the LAST
  * manager — so the moment a CV went to a second person the first was refused the file, while still
- * seeing the name in their list. Salim Salim Abdo Ibrahim Gomaa is the live case: his send was
- * restored into this table on 2026-08-30, and the candidate row still names Hany Saad Mohamed Omar.
- * Without this, he opens his list, sees Sara Osama AbdAlfattah, clicks, and is told she is outside
+ * seeing the name in their list. B-76 is the live case: his send was
+ * restored into this table on 2026-08-30, and the candidate row still names PD-0001.
+ * Without this, he opens his list, sees Salma Osama AbdAlfattah, clicks, and is told she is outside
  * his scope.
  *
  * Returns null when the table is not there yet — distinct from false — so a caller can keep the old

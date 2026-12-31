@@ -145,7 +145,7 @@ export function runOutstationExpenseApprovalsLayoutTests() {
   // The list: cards on a phone (drawn first), a fixed table on a desktop, twenty at a time.
   const cardsAt = list.indexOf('<div className="divide-y divide-slate-100 md:hidden">');
   assert.ok(cardsAt > 0 && cardsAt < list.indexOf("<CrmTable"), "HEADLINE: phone cards, then the fixed desktop table");
-  assert.ok(list.includes('<CrmTable columns={["26%", null, "8%", "14%", "25%"]}>'), "HEADLINE: five named columns that fit the panel");
+  assert.ok(list.includes('<CrmTable columns={["25%", null, "10%", "14%", "25%"]}>'), "HEADLINE: five named columns that fit the panel");
   assert.ok(list.includes("const PAGE_ROWS = 20;") && list.includes("<CrmShowMore "), "and twenty rows at a time");
   assert.ok(list.includes("<TripLine claim={claim} />"), "a desktop row prints the trip's dates and route");
   assert.equal((parts.match(/\{displayPlace\(claim\.(?:from|to)\)\}/g) ?? []).length, 2, "HEADLINE: From and To in words, never the plus-code prefix");
@@ -199,8 +199,8 @@ export function runOutstationExpenseApprovalsLayoutTests() {
 
   // ONE MAP PER DAY: the domain hands back one map per trip day and each day block draws its own.
   assert.ok(days.includes("const span = tripSpan(tripStart, tripEnd);"), "HEADLINE: the trip's days come from the one trip-length helper");
-  assert.match(days, /\{maps\.map\(\(map, index\) => \(\s*<DayBlock /, "HEADLINE: every trip day is a block, open, no folding");
-  assert.equal((days.match(/<DeskDayMapBox map=\{map\} routeLine=\{routeLine\} \/>/g) ?? []).length, 1, "HEADLINE: and every day block draws its own map (if 3 days then 3 maps)");
+  assert.match(days, /\{maps\.map\(\(map, index\) => \(\s*<DayBlock\s/, "HEADLINE: every trip day is a block, open, no folding");
+  assert.equal((days.match(/<DeskDayMapBox credit=\{credit\} map=\{map\} road=\{road\} routeLine=\{routeLine\} \/>/g) ?? []).length, 1, "HEADLINE: and every day block draws its own map (if 3 days then 3 maps)");
   assert.doesNotMatch(days, /<details|aria-expanded/, "nothing in a day is behind a click");
   assert.ok(dayMap.includes("if (!map.hasPoints && map.legend.length === 0 && map.unplaced === 0) return null;"), "HEADLINE: a day with nothing to draw draws nothing — never a map-sized box");
   assert.match(dayMap, /\{map\.hasPoints \? \(\s*<div className="min-w-0">\s*\{seen \? \(\s*<FieldWorkforceRouteMap /, "HEADLINE: a day's map is created only once it comes into view");

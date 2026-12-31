@@ -2,13 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
+  boardOnFileDoorAction,
   judgeSchedule,
+  parseScheduleHeldBecause,
   SCHEDULE_HELD_TEXT,
   SCHEDULE_MAX_TRIES,
   SCHEDULE_RETAKE_CODE,
   scheduleDoorAction,
   scheduleHeldText,
   scheduleHoldRecord,
+  scheduleNeedsReread,
   scheduleUnjudged,
   type PhoenixCrmScheduleCheck,
 } from "../src/lib/phoenix-crm/schedule-rules.ts";
@@ -120,14 +123,40 @@ export function runPhoenixCrmTimetableScannerTests() {
   const screenNoName = judgeSchedule({ ...base, personNames: [], scheduleText: null, legibility: "clear", problem: "on_a_screen" });
   assert.equal(scheduleDoorAction(screenNoName, 0).kind, "hold", "a screen without his name is held the same — he decides");
 
+  // 🔴 A PAGE WRITTEN BY HAND NEVER VALIDATES ANYBODY BY ITSELF (owner, 27 Dec 2026: "any dr name written by
+  // hand written in a plain paper and i did not manual approve reject him", then "Make them wait").
+  const onPaper = { ...base, personNames: ["سارة محمود"], scheduleText: "سارة محمود", legibility: "clear" as const };
+  const byHand = judgeSchedule({ ...onPaper, handwritten: true });
+  assert.equal(byHand.verdict, "unjudged", "🔴 his name on a handwritten page is no validation");
+  assert.notEqual(byHand.verdict, "no_schedule", "and never `no_schedule`: the settle would send a customer already validated out of the KPIs");
+  assert.equal(byHand.reason, "schedule_handwritten");
+  assert.equal(byHand.handwritten, true, "and the record says so");
+  for (const tries of [0, 1, 2]) {
+    const door = scheduleDoorAction(byHand, tries);
+    assert.ok(door.kind === "hold" && door.heldBecause === "timetable_handwritten", `🔴 saved and HELD for him on try ${tries + 1}, never refused and never saved as validated`);
+  }
+  const onFile = boardOnFileDoorAction(byHand, 0);
+  assert.ok(onFile.kind === "hold" && onFile.heldBecause === "timetable_handwritten", "🔴 a handwritten page already on file holds the next customer too");
+  assert.match(scheduleHeldText("timetable_handwritten") ?? "", /written by hand/, "the rep is told why in words");
+  assert.equal(parseScheduleHeldBecause("timetable_handwritten"), "timetable_handwritten", "the stored reason reads back");
+  assert.equal(scheduleNeedsReread(byHand), false, "the reader answered, so the night does not ask again");
+  for (const handwritten of [false, null, undefined]) {
+    assert.equal(judgeSchedule({ ...onPaper, handwritten }).verdict, "match", `a page the reader does not call handwritten (${handwritten}) validates as before`);
+  }
+  assert.equal("handwritten" in judgeSchedule(onPaper), false, "🔴 a caller that never asked leaves the mark ABSENT: absent is what sends an old board back to the reader");
+  assert.equal(judgeSchedule({ ...base, legibility: "clear", handwritten: true }).verdict, "other_name", "a handwritten page without his name is still held as not naming him");
+  assert.equal(judgeSchedule({ ...base, personNames: ["سارة"], scheduleText: "سارة", legibility: "clear", handwritten: true }).reason, "schedule_handwritten", "a first name alone on a handwritten page waits as well");
+  assert.equal(judgeSchedule({ ...onPaper, handwritten: true, problem: "on_a_screen" }).verdict, "no_schedule", "a photo of a screen is still a screen first");
+  assert.equal(scheduleHoldRecord(byHand, { sharedPlaceId: "v1", name: "Polyclinic", lat: 30, lon: 31 }, { heldBecause: "timetable_handwritten", tries: 1 }).handwritten, true, "the queue's evidence carries it");
+
   // 🔴 A BOARD THAT WRITES FIRST NAMES ONLY NAMES HIM WHEN NOBODY ELSE ON IT SHARES THAT NAME (owner,
-  // 2026-10-24, "Count it if unique"). The two boards are the real readings of Ali Mohamed Shehata's held
+  // 2026-10-24, "Count it if unique"). The two boards are the real readings of B-146's held
   // seatings that day, partial and cut off as the reader said.
-  const romani = ["سوزى", "سعد", "بيتر رمزى", "ماريو", "فريد", "مريم عوني", "شيرى", "رامى", "مايكل", "الفونس", "ايفون", "يوسف", "ماريان"];
-  const romaniBoard = { ...base, scheduleText: "سوزى 3-11", personNames: romani, legibility: "partial" as const, problem: "cut_off" as const };
-  assert.equal(judgeSchedule({ ...romaniBoard, customerName: "سوزي الغطاس" }).verdict, "match", "سوزى on the board is سوزي الغطاس, ى and ي one letter");
-  assert.equal(judgeSchedule({ ...romaniBoard, customerName: "ماريان اسحاق" }).verdict, "match", "ماريان alone on the board");
-  const nour = ["د/ أحمد الحامولي", "د/ أحمد فتحى", "د/ حسن محمد", "د/ كمال غنيم", "د/ محمد صلاح", "د/ صلاح", "د/ خالد نبيل", "د/ خالد"];
+  const romani = ["سوسى", "سعد", "بيتر رمزى", "ماريو", "فريد", "مريم عوني", "شيرى", "رامى", "مايكل", "الفونس", "ايفون", "يوسف", "مارلين"];
+  const romaniBoard = { ...base, scheduleText: "سوسى 3-11", personNames: romani, legibility: "partial" as const, problem: "cut_off" as const };
+  assert.equal(judgeSchedule({ ...romaniBoard, customerName: "سوسي الغواص" }).verdict, "match", "سوسى on the board is سوسي الغواص, ى and ي one letter");
+  assert.equal(judgeSchedule({ ...romaniBoard, customerName: "مارلين ادهام" }).verdict, "match", "مارلين alone on the board");
+  const nour = ["د/ أحمد الحمامي", "د/ أحمد فتحى", "د/ حسن محمد", "د/ كمال غنيم", "د/ محمد صلاح", "د/ صلاح", "د/ خالد نبيل", "د/ خالد"];
   const nourBoard = { ...base, scheduleText: "جدول العيادات", personNames: nour, legibility: "partial" as const };
   assert.equal(judgeSchedule({ ...nourBoard, customerName: "صلاح عبدالفتاح" }).verdict, "match", "د/ صلاح alone, and محمد صلاح is another man's given name, not his");
   assert.equal(
@@ -137,10 +166,10 @@ export function runPhoenixCrmTimetableScannerTests() {
   );
   assert.equal(judgeSchedule({ ...nourBoard, customerName: "حسن علي" }).verdict, "unjudged", "حسن محمد is a FULL name on the board, never a first-name-only entry for every حسن");
   assert.equal(judgeSchedule({ ...romaniBoard, customerName: "مينا جرجس" }).verdict, "unjudged", "a given name nowhere on the board is no match");
-  assert.equal(judgeSchedule({ ...romaniBoard, personNames: [], customerName: "سوزي الغطاس" }).verdict, "unjudged", "nothing transcribed names nobody");
+  assert.equal(judgeSchedule({ ...romaniBoard, personNames: [], customerName: "سوسي الغواص" }).verdict, "unjudged", "nothing transcribed names nobody");
   assert.equal(judgeSchedule({ ...romaniBoard, customerName: "" }).verdict, "unjudged", "an empty customer name matches nothing");
   assert.equal(
-    judgeSchedule({ ...romaniBoard, customerName: "سوزي الغطاس", legibility: "clear", problem: "on_a_screen" }).verdict,
+    judgeSchedule({ ...romaniBoard, customerName: "سوسي الغواص", legibility: "clear", problem: "on_a_screen" }).verdict,
     "no_schedule",
     "the screen refusal still comes first",
   );
@@ -162,9 +191,9 @@ export function runPhoenixCrmTimetableScannerTests() {
   assert.ok(scanner.includes("countTimetableRefusals("), "with this rep's refused photos of this building today");
   const filed = scanner.indexOf("await recordTimetableRefusal(");
   // The rep's OWN photograph is filed, then refused; a board on file is refused unfiled (it spends no try).
-  const thrown = scanner.lastIndexOf("throw validationError(action.message, SCHEDULE_RETAKE_CODE)");
+  const thrown = scanner.lastIndexOf("throw validationError(refusedPhoto === null ? action.message : extraPageRefusal(refusedPhoto + 1, action.message), SCHEDULE_RETAKE_CODE)");
   assert.ok(filed > -1 && thrown > filed, "🔴 the refusal is FILED before the save is refused — or the third try could never be reached");
-  const unfiled = scanner.indexOf("if (seatedPhoto.reused) throw validationError(action.message, SCHEDULE_RETAKE_CODE)");
+  const unfiled = scanner.indexOf("if (!tookPhoto) throw validationError(action.message, SCHEDULE_RETAKE_CODE)");
   assert.ok(unfiled > -1 && unfiled < filed, "a board on file is refused before anything is filed, and only a board on file");
   assert.equal(list.includes("scheduleHoldsForReview("), false, "the old silent gate is gone from the door");
   for (const fn of ["export async function validateCustomer(", "export async function addPlace("]) {
@@ -202,6 +231,15 @@ export function runPhoenixCrmTimetableScannerTests() {
   assert.ok(board.indexOf("storedBoardReading(") < board.indexOf("downloadVenueTimetablePhoto({"), "before anything is downloaded or sent to the model");
   const stored = reader.slice(reader.indexOf("async function storedBoardReading("));
   assert.ok(stored.includes('legibility !== "clear" && legibility !== "partial"'), "only a reading that could SEE the board is reused — an unreadable one is read again");
+
+  // 🔴 A board read before 27 Dec 2026 was never asked whether it is handwritten, so it is asked once before it
+  // answers for another customer. Drop either test and a handwritten page on file validates the next one.
+  assert.ok(board.includes("if (stored && askedAboutHandwriting(stored)) return stored;"), "an old reading is not reused until the page has been asked about");
+  assert.ok(board.includes("return readAgainOver(stored, await readBoardPhoto(input));"), "and a reader that gives no answer leaves the old reading standing");
+  assert.ok(stored.includes("check.pages === undefined || check.pages === null || check.pages === 1"), "a verdict read over several photos never says whose hand wrote the first one");
+  assert.equal(reader.split("askedAboutHandwriting(").length - 1, 3, "the first photo and every extra page are asked the same way");
+  assert.match(reader, /handwritten_page: \{ type: \["boolean", "null"\]/, "the reader is asked");
+  assert.ok(reader.includes('"handwritten_page", "note"]'), "and must answer");
 
   // ── 5 · The counter's table ────────────────────────────────────────────────────────────────────────
   const sql = stripSqlComments(read("supabase/migrations/20261017193000_phoenix_crm_timetable_refusals.sql"));

@@ -42,23 +42,23 @@ a double partner:
 
 | Manager | Day | Rows crediting him | On whose visits |
 | --- | --- | --- | --- |
-| Sameh Shabaan El Hoseiny El Hoseiny | 2026-07-06 | 7 | B-147 |
-| Taha Mohamed Taha Elsayed AboElftouh | 2026-07-13 | 8 | B-52 |
-| Yehya Mohamed Kamal eldeen Saad Mohamed | 2026-07-21 | 10 | B-112 |
+| B-117 | 2026-07-06 | 7 | B-147 |
+| B-94 | 2026-07-13 | 8 | B-52 |
+| B-23 | 2026-07-21 | 10 | B-112 |
 
 Every one of those visit rows carries `synced_at = 2026-09-20 17:17 UTC` — **five weeks after** the
 candidates were created on 2026-08-11. That is the hr id backfill arriving too late to matter.
 
 The three candidates were all still **Pending**, unlocked, with no publication line, so no money had
 been paid on them. What they hold between them: **10,677.42 EGP** over 11 flagged days
-(Sameh 2 days / 1,741.94 · Taha 2 days / 1,935.48 · Yehya 7 days / 7,000.00), of which the three
+(B-117 2 days / 1,741.94 · B-94 2 days / 1,935.48 · B-23 7 days / 7,000.00), of which the three
 days above are the provably wrong ones. Correcting them is a re-collect of July **after this change
 is deployed**, which is the owner's own click on the Deductions page.
 
 What the data also showed, and which ruled out every other explanation:
 
 - A DM's own single visits **do** reach the feed — 1,580 agent-slot rows since 1 August.
-- The engine **does** count them: the half-day evidence on Ahmed Mohamed Nagy's 5 August row reads
+- The engine **does** count them: the half-day evidence on PD-0006's 5 August row reads
   `visitsTaggedPm: 9`, `creditedAsDoubleVisitPartner: 0` — nine of his own singles, no doubles.
 - For the four live September no-record days there is no CRM row of any kind, in either source, in
   any slot, by hr id or crm id — those charges stand.
@@ -80,8 +80,8 @@ the safe direction to be wrong in.
 It must never pair a crm id to a person through **`employees.crm_id`**.
 `tests/deductions-dsm-no-record.test.ts` has forbidden that since 2026-08-04, and the reason is
 earned: on 3 reused CRM logins that column names a **resigned** person while the feed resolves the
-current holder correctly (1391 Soad Atef vs Tayseer Khaled, 1399 Mohamed Yasser vs Nada Elsharkawy,
-1536 Essam Youssef vs Mayar Tarek), so joining it attributes a working rep's day to a leaver.
+current holder correctly (1391 AI-0003 vs B-85, 1399 AI-0006 vs B-97,
+1536 B-164 vs PD-0003), so joining it attributes a working rep's day to a leaver.
 
 The identity map is therefore built from the **feed's own rows**: a row carrying both ids teaches the
 pairing, and the rows carrying only the crm id are resolved from it. The directory read does not

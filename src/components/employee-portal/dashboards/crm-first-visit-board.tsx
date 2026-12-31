@@ -116,7 +116,7 @@ export function CrmFirstVisitBoard({
         right={
           <span className="flex min-w-0 items-center gap-2">
             <span
-              className="whitespace-nowrap text-phx-xs font-bold uppercase tracking-widest text-slate-400"
+              className="whitespace-nowrap text-phx-xs font-bold uppercase tracking-widest text-slate-300"
               title={crm?.lastSyncAt ? `Newest visit mirrored at ${cairoTime(crm.lastSyncAt)}` : undefined}
             >
               {syncLabel}
@@ -172,9 +172,9 @@ export function CrmFirstVisitBoard({
                 <div key={s.label} className="min-w-0 bg-white px-4 py-3">
                   <p className={`text-xl font-black tabular-nums ${complete ? "text-emerald-600" : "text-slate-900"}`}>
                     {s.submitted}
-                    <span className="text-sm font-bold text-slate-400">/{s.total}</span>
+                    <span className="text-sm font-bold text-slate-500">/{s.total}</span>
                   </p>
-                  <p className="mt-0.5 break-words text-phx-xs font-semibold uppercase leading-snug tracking-widest text-slate-400">{s.label}</p>
+                  <p className="mt-0.5 break-words text-phx-xs font-semibold uppercase leading-snug tracking-widest text-slate-500">{s.label}</p>
                 </div>
               );
             })}
@@ -188,7 +188,7 @@ export function CrmFirstVisitBoard({
               {crm.earlyBirds.length > 0 && (
                 // State what the list contains out loud: N chips on their own cannot be told apart
                 // from "only N people submitted today".
-                <span className="ml-auto break-words text-phx-xs font-semibold uppercase tracking-widest text-slate-400">
+                <span className="ml-auto break-words text-phx-xs font-semibold uppercase tracking-widest text-slate-500">
                   {rankHint}
                 </span>
               )}
@@ -248,7 +248,7 @@ export function CrmFirstVisitBoard({
                 </div>
                 {crm.dsms.missing.length > 0 && (
                   <div>
-                    <p className="mb-1.5 flex items-center gap-1.5 text-phx-xs font-bold uppercase tracking-wide text-slate-400">
+                    <p className="mb-1.5 flex items-center gap-1.5 text-phx-xs font-bold uppercase tracking-wide text-slate-500">
                       <AlertTriangle className="h-3 w-3 text-rose-500" /> Managers ({crm.dsms.missing.length})
                     </p>
                     <PersonChips people={crm.dsms.missing} tone="danger" />
@@ -256,7 +256,7 @@ export function CrmFirstVisitBoard({
                 )}
                 {crm.reps.missing.length > 0 && (
                   <div>
-                    <p className="mb-1.5 flex items-center gap-1.5 text-phx-xs font-bold uppercase tracking-wide text-slate-400">
+                    <p className="mb-1.5 flex items-center gap-1.5 text-phx-xs font-bold uppercase tracking-wide text-slate-500">
                       <AlertTriangle className="h-3 w-3 text-rose-500" /> Med reps ({crm.reps.missing.length})
                     </p>
                     <PersonChips people={crm.reps.missing} tone="danger" />

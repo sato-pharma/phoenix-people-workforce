@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { prepareDirectOrderInvoiceFile, type PreparedDirectOrderInvoice } from "@/components/direct-orders/invoice-file";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { adminControlDepthClassName } from "@/components/admin/admin-design-tokens";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /**
  * Attach the distributor invoice to an order already sent (owner, 2026-09-14).
@@ -31,7 +33,7 @@ export function AttachDirectOrderInvoice({ hasInvoice, requestId }: { hasInvoice
     try {
       setInvoice(await prepareDirectOrderInvoiceFile(file));
     } catch (prepareError) {
-      setError(prepareError instanceof Error ? prepareError.message : "That file could not be attached.");
+      setError(readFailureMessage(prepareError, "That file could not be attached."));
     }
   }
 
@@ -57,7 +59,7 @@ export function AttachDirectOrderInvoice({ hasInvoice, requestId }: { hasInvoice
       clear();
       router.refresh();
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "Something went wrong.");
+      setError(saveFailureMessage(sendError, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -109,8 +111,8 @@ export function AttachDirectOrderInvoice({ hasInvoice, requestId }: { hasInvoice
       {invoice ? (
         <div className="mt-2 border border-emerald-300 bg-emerald-50 px-3 py-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="break-all text-phx-sm font-bold text-emerald-900" dir="auto">
-              {invoice.fileName}
+            <span className="[overflow-wrap:anywhere] text-phx-sm font-bold text-emerald-900" dir="auto">
+              <BreakableCode value={invoice.fileName} />
             </span>
             <button type="button" onClick={clear} className="text-phx-xs font-bold text-orange-600">
               Remove

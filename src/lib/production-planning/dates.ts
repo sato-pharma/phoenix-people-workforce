@@ -1,7 +1,7 @@
 /**
  * Production Planner — the dates a person types, read back in words.
  *
- * Dr. Sahar's deliveries typed on 12 October 2026 were all stored as 10 November: the browser's date
+ * AB's deliveries typed on 12 October 2026 were all stored as 10 November: the browser's date
  * box reads month/day, and 11/10 — the eleventh of October as Egypt writes it — went in as the tenth
  * of November. Nothing on the form said so. So every date field spells the chosen date out in the
  * page's language under the box, and a stock or production date after today is refused outright: a

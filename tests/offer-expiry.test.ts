@@ -7,6 +7,8 @@ import {
   offerExpirySubject,
   renderOfferExpiryNotice,
 } from "../src/lib/offers/expiry-notice.ts";
+import { setOfferStatus, withdrawOfferIfStillSent } from "../src/lib/offers/service.ts";
+import { withPostgrestStandIn } from "./support/postgrest-stand-in.ts";
 
 /**
  * Expire offer (owner, 2026-10-07).
@@ -35,9 +37,9 @@ export async function runOfferExpiryTests() {
 
   // ── 3. The notice: says expired, speaks as Sato not Phoenix, has a text part, square-edge ─────
   const notice = renderOfferExpiryNotice({
-    candidateName: "Samaa Shalaby",
+    candidateName: "Sanaa Shokeir",
     reference: "SP-HR-DSM-2026-019",
-    salutationName: "Dr Samaa",
+    salutationName: "Dr Sanaa",
     territory: "Delta 3",
     title: "District Sales Manager",
   });
@@ -62,9 +64,45 @@ export async function runOfferExpiryTests() {
   assert.ok(expireFn.includes('"offer_expired"'), "its own notification type, not the offer letter's");
   assert.ok(expireFn.includes("externalRecipients: [offer.candidateEmail]"), "the candidate is declared past the Recipient Assurance Guard");
   assert.ok(
-    expireFn.includes('skipped ? offer : await setOfferStatus(offer.id, "withdrawn")'),
+    expireFn.includes("skipped ? null : await withdrawOfferIfStillSent(offer.id)"),
     "the offer is withdrawn ONLY when the notice actually left — a suppressed send changes nothing",
   );
+  // The notice takes seconds to send and a joining form can complete meanwhile: the withdraw is a
+  // conditional write on the offer still being sent, never the plain status writer.
+  assert.ok(!expireFn.includes("setOfferStatus("), "never the unconditional status write, which would put withdrawn over a new hire");
+  const offerService = readFileSync("src/lib/offers/service.ts", "utf8");
+  assert.match(
+    offerService,
+    /export async function withdrawOfferIfStillSent\(id: string\): Promise<OfferRecord \| null> \{[\s\S]{0,260}\.update\(\{ status: "withdrawn" \}\)[\s\S]{0,60}\.eq\("status", "sent"\)/,
+    "withdrawOfferIfStillSent writes only while the offer is still sent — zero rows is the candidate answering first",
+  );
+  const outboxRetry = readFileSync("src/lib/offers/outbox-retry.ts", "utf8");
+  assert.ok(
+    outboxRetry.includes("await withdrawOfferIfStillSent(offer.id)") && !outboxRetry.includes("setOfferStatus("),
+    "the outbox's late expiry notice withdraws through the same conditional write",
+  );
+
+  // ── 4b. The same rule, run: the real writers against the in-memory database ───────────────────
+  const world = {
+    tables: {
+      offers: [
+        { candidate_email: "a@example.com", candidate_name: "Still Out", id: "offer-sent", status: "sent", title: "Medical Representative" },
+        { candidate_email: "b@example.com", candidate_name: "Just Joined", employee_hr_id: "CN-0999", id: "offer-joined", status: "accepted", title: "Medical Representative" },
+        { candidate_email: "c@example.com", candidate_name: "Papers Due", employee_hr_id: null, id: "offer-waiting", status: "accepted", title: "Medical Representative" },
+      ] as Array<Record<string, unknown>>,
+    },
+  };
+  await withPostgrestStandIn(world, async () => {
+    assert.equal((await withdrawOfferIfStillSent("offer-sent"))?.status, "withdrawn", "an offer still out with the candidate is withdrawn");
+    assert.equal(await withdrawOfferIfStillSent("offer-joined"), null, "the joining form finished first: nothing is written");
+    assert.equal(await withdrawOfferIfStillSent("offer-waiting"), null, "accepted and waiting for documents is an answer too");
+    assert.equal(world.tables.offers[1].status, "accepted", "the new hire's offer still reads accepted");
+    assert.equal(world.tables.offers[2].status, "accepted");
+    // The plain status writer (the Withdraw button's) refuses the same forbidden state in the rule's own words.
+    await assert.rejects(() => setOfferStatus("offer-joined", "withdrawn"), /already joined from this offer/);
+    assert.equal(world.tables.offers[1].status, "accepted", "and leaves the row as the joining form wrote it");
+    assert.equal((await setOfferStatus("offer-waiting", "withdrawn")).status, "withdrawn", "an accepted offer nobody joined from can still be withdrawn");
+  });
   assert.ok(!expireFn.includes("renderOfferEmail("), "an expiry notice is never the offer letter");
   assert.ok(!expireFn.includes("renderOfferPdf(") && !expireFn.includes("markOfferSent("), "no PDF, no re-stamp of sent_at");
 
@@ -85,7 +123,7 @@ export async function runOfferExpiryTests() {
   // ── 6. The button: beside Withdraw, on BOTH surfaces, confirmed, only on a sent offer ─────────
   const composer = readFileSync("src/components/offers/offer-composer.tsx", "utf8");
   assert.ok(composer.includes("call(`/api/offers/${offer.id}/expire`, \"POST\", {})"), "the button posts to the expire route");
-  assert.ok(/async function expireOffer[\s\S]{0,1600}window\.confirm\(/.test(composer), "confirmed before a notice goes out and the offer is retired");
+  assert.ok(/async function expireOffer[\s\S]{0,1600}await askConfirm\(/.test(composer), "confirmed before a notice goes out and the offer is retired");
   const buttons = composer.split("onClick={() => void expireOffer(offer)}").length - 1;
   assert.equal(buttons, 2, "the desktop row AND the phone card — a phone is how these are read");
   // Each Expire sits inside the same `canManage && offer.status === "sent"` block as Withdraw.

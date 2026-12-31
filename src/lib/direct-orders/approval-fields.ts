@@ -1,6 +1,7 @@
 import { priceBasketLine } from "@/lib/direct-orders/basket-value";
 import { codeNameLabel } from "@/lib/direct-orders/geo-names";
 import { describeReturnedDirectOrderWait } from "@/lib/direct-orders/status-labels";
+import { distributorCompanyName } from "@/lib/sales/distributor-company";
 import { venueRequiresDistributorCode, venueTypeLabel } from "@/lib/venues/venue-type";
 import type {
   DirectOrderApprovalDetail,
@@ -532,7 +533,8 @@ export function buildDirectOrderSalesMatrix(
     cell.bonus += row.bonus;
     // Named, not counted: "which distributor" is the question the owner asked the cell to answer,
     // and two distributors supplying the same product in one month is a real and interesting case.
-    const distributorLabel = row.distributorName || row.distributorCode;
+    // By company: Ibn Sina's two files are one supplier.
+    const distributorLabel = distributorCompanyName(row.distributorCode, row.distributorName);
     if (distributorLabel && !cell.distributors.includes(distributorLabel)) cell.distributors.push(distributorLabel);
     existing.cells[index] = cell;
     existing.totalUnits += row.qty;

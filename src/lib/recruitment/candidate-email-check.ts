@@ -2,7 +2,7 @@
 //
 // Owner, 2026-10-19 ("Stop broken emails at intake"). PR 6143 fixed the CV reader gluing the next
 // word onto an address (gmail.comp, gmail.comi); what that cannot catch is an address that ARRIVED
-// wrong — Aya Ali's "example78@yahoo.om", the applicant's own slip. Nothing is corrected
+// wrong — PD-0029's "example78@yahoo.om", the applicant's own slip. Nothing is corrected
 // automatically here: an address is somebody's identity and the duplicate-check key, and a guess
 // that is wrong merges two people. The pool says "Check email" and names the likely address; a
 // person confirms it.
@@ -47,6 +47,8 @@ export type CandidateEmailProblem = {
   likely: string | null;
   /** One sentence for the tooltip and the phone line. */
   explanation: string;
+  /** Which rule spoke. applicant-email.ts asks the internet about the ones a rule alone cannot settle. */
+  rule: "shape" | "ending" | "provider" | "misspelling";
 };
 
 /** Null for an address that looks deliverable, or for no address at all (that is a different gap). */
@@ -54,24 +56,24 @@ export function candidateEmailProblem(email: string | null | undefined): Candida
   const value = String(email ?? "").trim().toLowerCase();
   if (!value) return null;
   const shape = value.match(SHAPE);
-  if (!shape) return { explanation: `"${value}" is not an email address shape.`, likely: null };
+  if (!shape) return { explanation: `"${value}" is not an email address shape.`, likely: null, rule: "shape" };
   const domain = shape[1];
   const local = value.slice(0, value.length - domain.length - 1);
   const labels = domain.split(".");
   const name = labels[0];
   const ending = labels[labels.length - 1];
   if (!/^[a-z]{2,6}$/.test(ending)) {
-    return { explanation: `"${domain}" does not end in a real domain ending.`, likely: null };
+    return { explanation: `"${domain}" does not end in a real domain ending.`, likely: null, rule: "ending" };
   }
   const provider = PROVIDER_DOMAINS[name];
   if (provider && !provider.domains.includes(domain)) {
     const likely = `${local}@${provider.domains[0]}`;
-    return { explanation: `"${domain}" is not a ${provider.label} address — probably ${likely}.`, likely };
+    return { explanation: `"${domain}" is not a ${provider.label} address — probably ${likely}.`, likely, rule: "provider" };
   }
   const meant = PROVIDER_MISSPELLINGS[name];
   if (meant) {
     const likely = `${local}@${meant}`;
-    return { explanation: `"${domain}" looks like a misspelling — probably ${likely}.`, likely };
+    return { explanation: `"${domain}" looks like a misspelling — probably ${likely}.`, likely, rule: "misspelling" };
   }
   return null;
 }

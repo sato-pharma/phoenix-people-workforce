@@ -19,6 +19,7 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 
 import { getJson } from "@/components/recruitment/recruitment-fetch";
 import { Action } from "@/components/recruitment/workstation/workstation-look";
+import { readFailureMessage } from "@/lib/http/connection-words";
 import type { SupportChatSectionView, SupportChatThreadView, SupportChatView, SupportChatsBoard } from "@/lib/support-bot/all-chats";
 import { SUPPORT_ADMIN_API } from "@/lib/support-bot/rules";
 import { cn } from "@/lib/utils";
@@ -52,7 +53,7 @@ export function SupportBotAllChats() {
       if (next) setBoard(next);
       setError(next ? null : READ_FAILED);
     } catch (caught) {
-      if (view.current.selectedKey === want) setError(caught instanceof Error ? caught.message : READ_FAILED);
+      if (view.current.selectedKey === want) setError(readFailureMessage(caught, READ_FAILED));
     } finally {
       if (view.current.selectedKey === want) setLoading(false);
     }
@@ -150,7 +151,7 @@ export function SupportBotAllChatsView({
                     <span className={cn("min-w-0 flex-1 break-words text-[12px] leading-snug", unread ? "text-phx-ink-2" : "text-phx-ink-soft")} dir="auto">
                       {chat.lastMessagePreview ?? ""}
                     </span>
-                    {unread ? <span className="min-w-[1.375rem] shrink-0 bg-phx-accent px-1.5 py-[3px] text-center text-[11px] font-black leading-none tabular-nums text-white">{chat.unread}</span> : null}
+                    {unread ? <span className="min-w-[1.375rem] shrink-0 bg-orange-600 px-1.5 py-[3px] text-center text-[11px] font-black leading-none tabular-nums text-white">{chat.unread}</span> : null}
                   </span>
                   <span className="text-[11px] tabular-nums text-phx-ink-faint">{chat.lastMessageAtText ?? ""}</span>
                 </button>

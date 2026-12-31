@@ -5,11 +5,14 @@
 //   node scripts/module-memory/build.mjs            write every generated part
 //   node scripts/module-memory/build.mjs --check    exit 1 only on REAL damage; writes nothing
 //   node scripts/module-memory/build.mjs --health   list the upkeep the memory fold will do; writes nothing
+//   node scripts/module-memory/build.mjs --notes <module>   that module's notes with their one-line descriptions, read
+//                                                   from the laptop: the public lists hold only their names
 //
 // WHAT IS GENERATED AND WHAT IS NOT. In each rules file only the frontmatter (`paths:` from the
 // module map), the short header and the one-line pointer to the notes file are generated. The
 // `## Rules` section between the RULES markers is hand-written and PRESERVED — that is where a session
-// adds a rule it learned in this module, in the same PR as its work. The notes list itself (the block
+// adds a rule it learned in this module, in the same PR as its work. A rule written OUTSIDE the markers is
+// moved back inside them and named, never deleted (misplacedRules below). The notes list itself (the block
 // between the NOTES markers) is generated into `.claude/module-notes/<id>.md`, which carries NO
 // `paths:` and so is never auto-loaded: Claude Code loads the WHOLE rules file the moment a session
 // reads one of the module's files, and the notes list was most of its bytes (2026-12-14, 18-35k tokens
@@ -32,30 +35,33 @@
 //
 // HEALTH — memoryHealth(), `--health`; never a failure. The memory fold (three times a day) fixes
 // what it can in its own PR and lists the rest:
-//   - inbox: a mirrored note no module claims yet (it was an ORPHAN, and a red PR, until 2026-12-21)
+//   - inbox: a laptop note no module claims yet (it was an ORPHAN, and a red PR, until 2026-12-21)
 //   - a dangling assignment, a stale generated file, a stray notes file, one dead glob of several
+//   - a rule written outside the RULES markers (the next build moves it back inside)
 //   - a rules or notes file past the SOFT (40,000) or SPLIT (80,000) size
 //   - a module rule over LONG_RULE_BYTES that names no docs/ file
 //   - rule duplicates and contradictions across files (scripts/module-memory/rules-text.mjs)
 // Account: docs/module-memory.md, "Self-managing memory".
+import { groupedModules, groupNotes } from "./groups.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
-  MODULES, MODULE_IDS, HAND_MODULE_IDS, CONTINUATIONS, CONTINUATIONS_FILE, GLOBAL, HISTORY, NOTES_DIR,
+  MODULES, MODULE_IDS, HAND_MODULE_IDS, CONTINUATIONS, CONTINUATIONS_FILE, GLOBAL, HISTORY, NOTES_HOME,
   MODULE_FILE_SOFT_BYTES, MODULE_FILE_SPLIT_BYTES, MODULE_FILE_MAX_BYTES, rulesFileOf, globToRegExp,
   MODULE_NOTES_DIR, notesFileOf, NOTES_FILE_SOFT_BYTES, NOTES_FILE_SPLIT_BYTES, NOTES_FILE_MAX_BYTES,
 } from "./modules.mjs";
-import { findRuleClashes, ruleBullets } from "./rules-text.mjs";
+import { blockText, blocksOf, findRuleClashes, ruleBullets } from "./rules-text.mjs";
 
+import { resolveMemoryDir } from "../lib/memory-dir.mjs";
 import { refuseUnknownFlags } from "../lib/refuse-arguments.mjs";
 
 // A flag this script does not know is refused, never ignored (scripts/lib/refuse-arguments.mjs).
 refuseUnknownFlags({
   name: "module-memory/build",
   entry: import.meta.url,
-  known: ["--check", "--health", "--file-new", "--seed-rules"],
+  known: ["--check", "--health", "--file-new", "--seed-rules", "--notes"],
   hints: [
     "--check reads and writes nothing and fails only on real damage; --health lists the upkeep; a bare run rebuilds the module files",
   ],
@@ -102,9 +108,16 @@ export function noteDescription(text) {
   return d.replace(/\\"/g, '"').replace(/\s+/g, " ").trim();
 }
 
+/** The laptop's own memory folder, or null where there is none (CI, a cloud session, a fresh clone). */
+export function laptopNotesDir(root = ROOT) {
+  return process.env.PHX_MEMORY_DIR || resolveMemoryDir(root);
+}
+
+/** Every note by slug -> description, read from the laptop. Empty where there are none to read. */
 export function loadNotes(root = ROOT) {
-  const dir = path.join(root, NOTES_DIR);
+  const dir = laptopNotesDir(root);
   const notes = new Map();
+  if (!dir || !fs.existsSync(dir)) return notes;
   for (const f of fs.readdirSync(dir)) {
     if (!f.endsWith(".md") || INDEX_FILES.has(f)) continue;
     notes.set(f.slice(0, -3), noteDescription(fs.readFileSync(path.join(dir, f), "utf8")));
@@ -165,9 +178,11 @@ function notesPointer(mod, assignments) {
     : "**Memory notes (0):** none filed under this module yet.";
 }
 
-function notesBlock(mod, assignments, notes) {
+// 🔴 NAMES ONLY, NEVER A DESCRIPTION. This list is in a public repository, and a description names people, hospitals and
+// amounts as freely as the note does. `--notes <module>` prints the descriptions from the laptop.
+function notesBlock(mod, assignments) {
   const slugs = slugsOf(mod, assignments);
-  const lines = slugs.map((s) => `- \`${s}\` — ${notes.get(s) || "(note missing from the mirror)"}`);
+  const lines = slugs.map((s) => `- \`${s}\``);
   return [
     NOTES_BEGIN,
     `## Memory notes (${slugs.length})`,
@@ -177,16 +192,62 @@ function notesBlock(mod, assignments, notes) {
   ].join("\n");
 }
 
-/** The hand-written rules section of an existing file, or a seed, or an empty one. */
-function rulesSection(existing, seed) {
-  if (existing) {
-    const a = existing.indexOf(RULES_BEGIN);
-    const b = existing.indexOf(RULES_END);
-    if (a !== -1 && b > a) return existing.slice(a, b + RULES_END.length);
-  }
-  const body = seed && seed.trim() ? seed.trim() : "_No module rules yet. Add one here, in the PR that teaches it._";
-  return [RULES_BEGIN, "## Rules", "", body, RULES_END].join("\n");
+const NO_RULES_YET = "_No module rules yet. Add one here, in the PR that teaches it._";
+
+/** The preserved part of a rules file, markers included; null when they are missing or out of order. */
+function preservedRules(existing) {
+  const a = existing.indexOf(RULES_BEGIN);
+  const b = existing.indexOf(RULES_END);
+  return a !== -1 && b > a ? { a, end: b + RULES_END.length, text: existing.slice(a, b + RULES_END.length) } : null;
 }
+
+/**
+ * The blocks written by hand OUTSIDE the preserved part — a rule bullet, a heading, a paragraph, a table —
+ * whole and in order.
+ *
+ * 🔴 THE BUILD MUST NEVER DELETE A RULE. Everything outside the markers is generated again, so a rule added
+ * one line below the end marker was gone at the next build, with nothing said: two recruitment rules merged
+ * that way on 23 Dec 2026 (#1482), and a mirror refresh in another branch dropped both within the hour. Until
+ * later that day only bullets were kept, so a file with a lost marker still lost its headings and paragraphs.
+ * A generated line is known by its opening words (GENERATED_LINE), never by its whole text: the module map can
+ * change a title or a scope, and the old line must not then read as something a person wrote.
+ */
+const GENERATED_LINE = /^(?:# Module memory — |\*\*Scope:\*\* |\*\*Continued in:\*\* |Loaded because this session opened a file of this module |## Rules$|_No module rules yet\. |\*\*Memory notes \(\d+\):\*\*|<!-- module-memory:)/;
+
+export function misplacedRules(existing) {
+  if (!existing) return [];
+  const kept = preservedRules(existing);
+  const outside = kept ? `${existing.slice(0, kept.a)}\n\n${existing.slice(kept.end)}` : existing;
+  // A bullet takes in the lines right under it, so the generated lines go first or one would end a rule.
+  const written = (text) => blocksOf(text.split("\n").filter((line) => !GENERATED_LINE.test(line)).join("\n"))
+    .filter((block) => block.type !== "blank").map(blockText);
+  const byHand = outside
+    .replace(/^---\npaths:\n[\s\S]*?\n---\n/gm, "")
+    .replace(/<!-- module-memory:notes:begin[\s\S]*?<!-- module-memory:notes:end -->/g, "");
+  const inside = new Set(kept ? written(kept.text) : []);
+  return [...new Set(written(byHand))].filter((rule) => !inside.has(rule));
+}
+
+/** The hand-written rules section of an existing file, or a seed, or an empty one; a misplaced rule joins it. */
+function rulesSection(existing, seed) {
+  const kept = existing ? preservedRules(existing) : null;
+  const body = seed && seed.trim() ? seed.trim() : NO_RULES_YET;
+  const section = kept ? kept.text : [RULES_BEGIN, "## Rules", "", body, RULES_END].join("\n");
+  const misplaced = misplacedRules(existing);
+  if (!misplaced.length) return section;
+  let text = section.slice(0, -RULES_END.length).replace(`${NO_RULES_YET}\n`, "").trimEnd();
+  // Two bullets sit on touching lines; anything else needs a blank line, or it reads as part of the block above.
+  let afterBullet = blocksOf(text).at(-1)?.type === "bullet";
+  for (const block of misplaced) {
+    const bullet = block.startsWith("- ");
+    text += (bullet && afterBullet ? "\n" : "\n\n") + block;
+    afterBullet = bullet;
+  }
+  return [text, RULES_END].join("\n");
+}
+
+/** A rule's opening words, to name it in a report. */
+const ruleName = (rule) => (/\*\*(.+?)\*\*/.exec(rule)?.[1] ?? rule.split("\n")[0].replace(/^(?:- |#{1,6} )/, "")).slice(0, 90);
 
 export function renderModuleFile(mod, assignments, notes, existing, seed) {
   return [frontmatter(mod), "", header(mod), "", rulesSection(existing, seed), "", notesPointer(mod, assignments), ""].join("\n");
@@ -201,9 +262,9 @@ export function renderNotesFile(mod, assignments, notes) {
   return [
     `# Module memory notes — ${mod.title}`,
     "",
-    `The memory notes filed under \`${mod.id}\`; its rules are in \`${rulesFileOf(mod.id)}\`, which binds exactly like AGENTS.md. Generated by \`node scripts/module-memory/build.mjs\` — never edit by hand. Each line is the cue, and the whole note is \`${NOTES_DIR}/<name>.md\` (identical to the laptop memory folder). **Before acting on a line that bears on your change, open its note.**`,
+    `The memory notes filed under \`${mod.id}\`; its rules are in \`${rulesFileOf(mod.id)}\`, which binds exactly like AGENTS.md. Generated by \`node scripts/module-memory/build.mjs\` — never edit by hand. The names alone are here, because this repository is public: \`node scripts/module-memory/build.mjs --notes ${mod.id}\` prints each with its description, and the whole note is \`${NOTES_HOME}/<name>.md\` on the owner's laptop. **Before acting on a line that bears on your change, open its note.** A cloud session has no notes and goes by the rules file.`,
     "",
-    notesBlock(mod, assignments, notes),
+    notesBlock(mod, assignments),
     "",
   ].join("\n");
 }
@@ -216,9 +277,9 @@ export function renderHistory(assignments, notes) {
     "Memory notes about retired platforms (Vercel, Google Cloud Run/GCP, the npm era), retired",
     "tools, and areas frozen by the owner. **Nothing here is current guidance — do not act on it.** It is",
     "kept so a question about the past can still be answered. Generated by",
-    "`node scripts/module-memory/build.mjs`; the full notes are in `" + NOTES_DIR + "/`.",
+    "`node scripts/module-memory/build.mjs`; the full notes are on the owner's laptop, in `" + NOTES_HOME + "/`.",
     "",
-    ...slugs.map((s) => `- \`${s}\` — ${notes.get(s) || "(note missing from the mirror)"}`),
+    ...slugs.map((s) => `- \`${s}\``),
     "",
   ].join("\n");
 }
@@ -238,9 +299,15 @@ export function renderDirectory() {
 export function renderDirectoryTable() {
   return [
     DOC_DIR_BEGIN,
-    "| Module | Loads when a session touches |",
-    "| --- | --- |",
-    ...MODULES.map((m) => `| \`${m.id}\` — ${m.title} | \`${m.globs[0]}\` and ${m.globs.length - 1} more |`),
+    // Under the owner's groups (groups.mjs), in his order; a module in none yet is listed last.
+    ...groupedModules(MODULES).flatMap((group, at) => [
+      ...(at ? [""] : []),
+      `### ${at + 1}. ${group.title} (${group.modules.length})`,
+      "",
+      "| Module | Loads when a session touches |",
+      "| --- | --- |",
+      ...group.modules.map((m) => `| \`${m.id}\` — ${m.title} | \`${m.globs[0]}\` and ${m.globs.length - 1} more |`),
+    ]),
     DOC_DIR_END,
   ].join("\n");
 }
@@ -371,11 +438,15 @@ export function memoryHealth(snap = memorySnapshot(), { modules = MODULES } = {}
   const { notes, assignments } = snap;
   const ids = modules.map((m) => m.id);
 
+  for (const text of groupNotes(modules)) add("group", "report", text);
   for (const slug of notes.keys()) {
     if (!(slug in assignments)) add("inbox", "fold", `${slug} is waiting to be filed under a module`);
   }
-  for (const slug of Object.keys(assignments)) {
-    if (!notes.has(slug)) add("dangling", "fold", `assignment ${slug} names a note that is not in ${NOTES_DIR}/`);
+  // Where there is no memory folder there is nothing to compare: that is not 1,800 vanished notes.
+  if (notes.size) {
+    for (const slug of Object.keys(assignments)) {
+      if (!notes.has(slug)) add("dangling", "fold", `assignment ${slug} names a note that is not in ${NOTES_HOME}/`);
+    }
   }
 
   const lives = globLives(snap.files);
@@ -385,7 +456,9 @@ export function memoryHealth(snap = memorySnapshot(), { modules = MODULES } = {}
     const rel = rulesFileOf(mod.id);
     const current = snap.rules.get(rel);
     if (current === undefined) continue;
-    if (current !== renderModuleFile(mod, assignments, notes, current, null)) add("stale", "fold", `${rel} — its generated parts are behind the module map`);
+    const misplaced = misplacedRules(current);
+    for (const rule of misplaced) add("misplaced", "fold", `${rel}: "${ruleName(rule)}" is written outside the rules:begin and rules:end markers — the next build moves it inside`);
+    if (!misplaced.length && current !== renderModuleFile(mod, assignments, notes, current, null)) add("stale", "fold", `${rel} — its generated parts are behind the module map`);
     const size = Buffer.byteLength(current);
     if (size > MODULE_FILE_SPLIT_BYTES) add("split", "fold", `${rel} is ${size} bytes, past the split size ${MODULE_FILE_SPLIT_BYTES} — the fold moves its newest rules to a continuation`);
     else if (size > MODULE_FILE_SOFT_BYTES) add("size", "report", `${rel} is ${size} bytes, past the soft size ${MODULE_FILE_SOFT_BYTES} (split at ${MODULE_FILE_SPLIT_BYTES})`);
@@ -444,9 +517,11 @@ function build(seedDir) {
   const assignments = loadAssignments();
   fs.mkdirSync(path.join(ROOT, ".claude/rules"), { recursive: true });
   const report = [];
+  const moved = [];
   for (const mod of MODULES) {
     const rel = rulesFileOf(mod.id);
     const existing = exists(rel) ? read(rel) : null;
+    for (const rule of misplacedRules(existing)) moved.push(`${rel}: "${ruleName(rule)}"`);
     const seedPath = seedDir ? path.join(seedDir, `${mod.id}.md`) : null;
     const seed = seedPath && fs.existsSync(seedPath) ? fs.readFileSync(seedPath, "utf8") : null;
     const text = renderModuleFile(mod, assignments, notes, existing, seed);
@@ -472,23 +547,24 @@ function build(seedDir) {
   const rebuiltDoc = doc === null ? null : withDirectoryTable(doc);
   if (rebuiltDoc !== null && rebuiltDoc !== doc) fs.writeFileSync(path.join(ROOT, DIRECTORY_DOC), rebuiltDoc);
   console.log(report.join("\n"));
+  for (const line of moved) console.log(`NOTE: moved a misplaced rule back between the markers — ${line}`);
   if (rebuilt === null) console.log("NOTE: AGENTS.md has no module directory markers yet — the directory was not written.");
   if (rebuiltDoc === null) console.log(`NOTE: ${DIRECTORY_DOC} has no module directory-table markers yet — the table was not written.`);
 }
 
 /**
- * File every mirrored note no assignment claims (by the fold's classifier) and drop assignments
- * whose note no longer exists. `scripts/sync-cloud-context.mjs` runs this after every mirror
- * refresh, so the mirror and module memory always move together and a refresh can never turn a
- * PR red with an orphan. Returns the counts.
+ * File every laptop note no assignment claims (by the fold's classifier) and drop assignments
+ * whose note no longer exists. `scripts/sync-cloud-context.mjs` runs this after every refresh.
+ * Returns the counts. With no memory folder it changes nothing: every note would read as vanished.
  */
 export async function fileNewNotes() {
   const { classify } = await import("./fold.mjs");
   const lib = await import("./modules.mjs");
-  const dir = path.join(ROOT, NOTES_DIR);
+  const dir = laptopNotesDir();
   const assignments = loadAssignments();
   let filed = 0;
   let dropped = 0;
+  if (!dir || !fs.existsSync(dir)) return { filed, dropped };
   for (const f of fs.readdirSync(dir)) {
     if (!f.endsWith(".md") || INDEX_FILES.has(f)) continue;
     const slug = f.slice(0, -3);
@@ -507,7 +583,14 @@ export async function fileNewNotes() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv.includes("--file-new")) {
+  if (process.argv.includes("--notes")) {
+    const id = process.argv[process.argv.indexOf("--notes") + 1];
+    const mod = MODULES.find((m) => m.id === id);
+    if (!mod) { console.error(`module memory: "${id ?? ""}" is not a module — ls .claude/rules/ lists them`); process.exit(2); }
+    const notes = loadNotes();
+    if (!notes.size) { console.error("module memory: no memory folder on this machine, so there are no descriptions to print"); process.exit(1); }
+    for (const slug of slugsOf(mod, loadAssignments())) console.log(`- ${slug} — ${notes.get(slug) || "(the note is gone from the laptop)"}`);
+  } else if (process.argv.includes("--file-new")) {
     const { filed, dropped } = await fileNewNotes();
     console.log(`module memory: ${filed} new note(s) filed, ${dropped} vanished note(s) dropped`);
     build(null);

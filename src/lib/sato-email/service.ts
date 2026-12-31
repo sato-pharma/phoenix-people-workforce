@@ -23,6 +23,7 @@ import {
 import { computeListCoverage } from "./list-groups";
 import { satoTypedAddressPolicy } from "./typed-policy";
 import { renderSatoEmail, satoEmailHtmlToText } from "./render";
+import { plural } from "@/lib/format/plural";
 
 /**
  * The Sato Email Composer's server half: its templates, who a send reaches, and the send itself.
@@ -696,7 +697,7 @@ async function recordSatoEmailSend(input: {
       templateKey: draft.templateKey,
       typedEmails: draft.emails,
     },
-    summary: `Sent a Sato email "${draft.subject}" to ${result.recipientCount} recipient(s) in ${result.emailCount} email(s)`,
+    summary: `Sent a Sato email "${draft.subject}" to ${result.recipientCount} ${plural(result.recipientCount, "recipient")} in ${result.emailCount} ${plural(result.emailCount, "email")}`,
   });
 }
 

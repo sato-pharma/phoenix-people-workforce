@@ -8,6 +8,7 @@ import {
 } from "@/lib/sales/monthly-distributor-import";
 import { normalizeCodeKey } from "@/lib/sales/normalizer/resolvers";
 import { getSupabaseAdmin, rpcAll } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Monthly Sales guided workflow — resumable run state. A run walks one period distributor-by-
@@ -502,7 +503,7 @@ export async function lockPeriod(period: string, actorId: string): Promise<Month
   if (pending.length > 0) {
     throw new SalesWorkflowError(
       "incomplete_close",
-      `Cannot lock ${period}: ${pending.length} distributor(s) are not yet confirmed or skipped (${pending.map((s) => s.distributorName).join(", ")}).`,
+      `Cannot lock ${period}: ${pending.length} ${plural(pending.length, "distributor")} ${pending.length === 1 ? "is" : "are"} not yet confirmed or skipped (${pending.map((s) => s.distributorName).join(", ")}).`,
       409,
     );
   }

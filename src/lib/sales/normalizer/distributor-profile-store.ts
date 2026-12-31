@@ -127,6 +127,10 @@ export function dbRowToProfile(row: DbProfileRow): DistributorProfile | null {
     // override (which wins whole-row) keeps El Qema's name-fallback. A blank-code→name key is a rule
     // about this distributor's data shape, not something an operator sets per field.
     customerKeyNameFallback: rawProfileForDistributor(code)?.customerKeyNameFallback,
+    // The same kind of rule: which of EGD Branch's customers are its own branches, not pharmacies.
+    branchNamePrefixes: rawProfileForDistributor(code)?.branchNamePrefixes,
+    // And Ramco's delivering branch, which settles a district name two cities share.
+    deliveryBranchColumns: rawProfileForDistributor(code)?.deliveryBranchColumns,
     customerAddressColumns: strArray(row.customer_address_columns),
     territoryColumns: strArray(row.area_id_columns),
     brickIdColumns: strArray(row.brick_id_columns),

@@ -16,7 +16,7 @@ import { keepReviewAdviceQuietly } from "@/lib/phoenix-crm/server/stored-advice"
 import { tellDecisionComment } from "@/lib/phoenix-crm/server/place-notes";
 import { followLineTwinCopiesQuietly, shareAcrossLinesQuietly } from "@/lib/phoenix-crm/server/line-twins";
 import { restampVisitLocationsQuietly } from "@/lib/phoenix-crm/server/visit-locations";
-import { restoreSharedPlace } from "@/lib/phoenix-crm/server/shared-places";
+import { followRestoredSharedPlaceQuietly } from "@/lib/phoenix-crm/server/shared-places";
 import { parseValidationRefusalReason, VALIDATION_REASON_REQUIRED } from "@/lib/phoenix-crm/validation-feedback";
 import { parseDoctorFullName } from "@/lib/phoenix-crm/pm-name-rules";
 import { invalidateMyMapSnapshotCache } from "@/lib/dashboard/invalidation";
@@ -74,7 +74,7 @@ export async function decideValidationReview(
   // 🔴 A SEND-BACK KEEPS EVERY VISIT'S EARLIER DISTANCE (owner, 19 Nov 2026: "Keep earlier distances").
   // A reject used to measure all of the customer's visits again against whatever places he had left, so
   // a doctor with a second clinic had every visit he was seen at in the first one turned "far" from the
-  // second: 4 of ماريان مدحت كرم's and 10 of اسامة سعيد عبدالوهاب's that night, put back from a backup
+  // second: 4 of مارلين مدحت كرم's and 10 of اسامة سعيد عبدالوهاب's that night, put back from a backup
   // by hand. The visits stay exactly as they were measured; taking the rejection back
   // (`restoreValidation`) is what measures them again, against the place that came back.
   // An approved doctor is validated on the other two lines of his area too (owner, 2026-11-12;
@@ -154,13 +154,18 @@ export async function restoreValidation(
     name = parsed.value;
   }
 
-  // 🔴 A RETIRED BUILDING IS BROUGHT BACK FIRST, THROUGH ITS OWN DOOR (owner, 24 Nov 2026: "never block
-  // admin"), so the building's other customers get their bells, distances and line copies exactly as when
-  // he presses "Approve it after all" on the building. The function below would bring it back too; going
-  // through the door first is what runs those follow-ups.
+  // 🔴 A RETIRED BUILDING COMES BACK INSIDE THE FUNCTION BELOW, NEVER BEFORE IT (23 Dec 2026, the code
+  // review; owner, 24 Nov 2026: "never block admin"). From 24 Nov it was brought back here first, through
+  // `restoreSharedPlace`. A building's return puts back to waiting every review its rejection had closed
+  // (migration 20261123153104), the one he pressed among them, and the function below then refused that
+  // review as `review_not_rejected`: the whole building was back, his customer was left waiting, and the
+  // screen said "Already decided". The function brings the building back itself, in the transaction that
+  // approves this place, and reads the review again after it (migration 20261124113734). The building's
+  // other customers still get their bells, distances and line copies, once it has answered
+  // (`followRestoredSharedPlaceQuietly`). His comment is saved once, on the place he decided, and no
+  // longer a second time on the building, where every customer seated there read it.
   const reviewId = String(body.reviewId).toLowerCase();
   const retiredBuilding = await retiredBuildingOfReview(reviewId);
-  if (retiredBuilding) await restoreSharedPlace(viewer, { sharedPlaceId: retiredBuilding, note });
 
   // `review_not_found` and `review_not_rejected` come back worded by the module's refusal table (db.ts).
   // For the Super Admin nothing else is refused: a dropped customer is put back on the list, a door
@@ -171,6 +176,7 @@ export async function restoreValidation(
         ? { review_id: reviewId, actor_hr_id: viewer.hrId, note }
         : { review_id: reviewId, actor_hr_id: viewer.hrId, note, name },
   });
+  if (retiredBuilding && result.building_restored === true) await followRestoredSharedPlaceQuietly(viewer, retiredBuilding);
   // The place is measurable again, so every visit to the customer gets its distance back.
   await restampVisitLocationsQuietly({
     seatId: String(result.seat_id),
@@ -185,6 +191,8 @@ export async function restoreValidation(
   // The refusal is taken back, so the bell that asked him to capture it again goes with it.
   await withdrawValidationNotConfirmed(String(result.customer_id));
   await tellDecisionComment(viewer, "place", String(result.place_id), note);
+  // A place brought back is on My map again; its landing cards read again rather than waiting out their minute.
+  invalidateMyMapSnapshotCache("phoenix-crm-restore-validation");
   return {
     reviewId: String(result.review_id),
     validated: result.validated === true,
@@ -201,7 +209,7 @@ async function reviewStatus(reviewId: string): Promise<string | null> {
   return text((data as Row | null)?.status);
 }
 
-/** The building a refused place is seated in, when that building is retired too; null otherwise. */
+/** The building a refused place is seated in, when that building is retired too; null otherwise. Read before the take-back, which brings it back. */
 async function retiredBuildingOfReview(reviewId: string): Promise<string | null> {
   const admin = getSupabaseAdmin();
   const { data: review, error: reviewError } = await admin.from("phoenix_crm_validation_reviews").select("place_id").eq("id", reviewId).maybeSingle();

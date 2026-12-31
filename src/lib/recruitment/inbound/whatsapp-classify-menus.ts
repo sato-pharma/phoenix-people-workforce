@@ -688,14 +688,21 @@ export function salaryPromptText(): string {
  * 31 of 42 answered salaries in production — taking the other five answers in the same update down
  * with it. The prompt itself invites the shape that broke it — it says, in so many words, "You
  * can write a number, a range, or negotiable".
+ *
+ * HOW MUCH THE FIGURE IS follows `public.ats_salary_band`, the rule the salary filter already uses: "20.000" is
+ * twenty thousand, and a figure under 1,000 is in thousands, because nobody asks for 15 EGP a month. A zero is
+ * no answer. Until 31 Dec 2026 this read "10.000" as 10 and "15" as 15, so 28 people's salaries were stored a
+ * thousand times too low and their answer read "15 EGP" beside a filter that had them right.
  */
 export function parseDeclaredSalaryFigure(raw: string | null | undefined): number | null {
   const cleaned = String(raw ?? "")
     .trim()
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
     .replace(/,/g, "");
-  if (!/^[0-9]+(\.[0-9]+)?$/.test(cleaned)) return null;
-  const value = Number(cleaned);
-  return Number.isFinite(value) ? value : null;
+  if (!/^[0-9]+(\.[0-9]+)*$/.test(cleaned)) return null;
+  const value = Number(/^[0-9]{1,3}(\.[0-9]{3})+$/.test(cleaned) ? cleaned.replace(/\./g, "") : cleaned);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return value < 1000 ? value * 1000 : value;
 }
 
 /** Sent when the typed salary is longer than a figure should be — someone pasted a sentence. Names
@@ -774,26 +781,27 @@ export function classifyThankYouText(input: {
 // reject anyway).
 
 /**
- * How long a conversation must have been quiet before a fresh CV re-asks its question.
+ * How long after the question a file must have been SENT to bring that question again.
  *
- * Guards the ordinary case rather than the stalled one: an applicant who taps an answer and sends a
- * second document moments later is mid-conversation, not stuck, and must not be asked the same
- * thing twice. A genuinely parked conversation is silent for hours, so an hour separates them
- * cleanly with room to spare.
+ * Files sent together arrive seconds apart, and one sent before the question reached them says nothing
+ * about it: neither may bring the same question twice. A minute later the question is on their screen
+ * and they answered it with a file, so they are asked again. It was an hour until 23 Dec 2026, and
+ * everybody who sent a second CV inside that hour heard nothing. Each re-ask starts the minute again,
+ * so a handful of files brings one question and not one each.
  */
-export const CLASSIFY_REASK_QUIET_MS = 60 * 60 * 1000;
+export const CLASSIFY_REASK_QUIET_MS = 60 * 1000;
 
 /**
- * True when a parked conversation has been quiet long enough that a new CV should re-ask.
+ * True when a file sent at `sentMs` should bring a parked conversation's question again.
  *
  * An unreadable or absent timestamp answers TRUE deliberately. Silence is the failure this exists
  * to end; a duplicate question is the smaller harm of the two.
  */
-export function shouldReaskParkedSession(input: { updatedAt: string | null; nowMs: number }): boolean {
+export function shouldReaskParkedSession(input: { updatedAt: string | null; sentMs: number }): boolean {
   if (!input.updatedAt) return true;
   const last = Date.parse(input.updatedAt);
   if (!Number.isFinite(last)) return true;
-  return input.nowMs - last >= CLASSIFY_REASK_QUIET_MS;
+  return input.sentMs - last >= CLASSIFY_REASK_QUIET_MS;
 }
 
 /** What to re-send. `salary` carries no body: it is the one prompt whose wording is resolved async. */

@@ -24,6 +24,9 @@ import {
   type ClosingDetailsBrowserColumnKey,
   type ClosingDetailsBrowserRowsPayload,
 } from "@/lib/export/closing-details-browser-rows";
+import { readFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { periodProseLabel } from "@/lib/sales/periods";
 
 // Monthly Closing → Details → "Filter in browser". Loads every row of the chosen line and month ONCE,
 // from /api/sales/monthly-closing/details/browser-rows (the Details tab's own loader, scoped and
@@ -153,7 +156,7 @@ export function ClosingDetailsBrowserFilter({ line, period }: { line: string | n
         setPreview(rows);
       })
       .catch((caught: unknown) => {
-        if (!cancelled) setQueryError(caught instanceof Error ? caught.message : "The filter could not run.");
+        if (!cancelled) setQueryError(readFailureMessage(caught, "The filter could not run."));
       })
       .finally(() => {
         if (!cancelled) setIsQuerying(false);
@@ -179,7 +182,7 @@ export function ClosingDetailsBrowserFilter({ line, period }: { line: string | n
       const response = await fetch(`/api/sales/monthly-closing/details/browser-rows?${query.toString()}`, { cache: "no-store" });
       if (!response.ok) throw new Error(await readError(response, "The rows could not be loaded."));
       const payload = (await response.json()) as { data?: ClosingDetailsBrowserRowsPayload; success: boolean; error?: string };
-      if (!payload.success || !payload.data) throw new Error(payload.error || "The rows could not be loaded.");
+      if (!payload.success || !payload.data) throw new Error(replyMessage(payload, "The rows could not be loaded."));
       const data = payload.data;
 
       setPhase({ kind: "loading", step: `Starting the in-browser engine for ${numberFmt.format(data.rows.length)} rows…` });
@@ -195,7 +198,7 @@ export function ClosingDetailsBrowserFilter({ line, period }: { line: string | n
       setOptions(nextOptions);
       setPhase({ kind: "ready", line: data.line, period: data.period, total: data.rows.length });
     } catch (caught) {
-      setPhase({ kind: "error", message: caught instanceof Error ? caught.message : "The rows could not be loaded." });
+      setPhase({ kind: "error", message: readFailureMessage(caught, "The rows could not be loaded.") });
     }
   }
 
@@ -225,7 +228,7 @@ export function ClosingDetailsBrowserFilter({ line, period }: { line: string | n
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (caught) {
-      setQueryError(caught instanceof Error ? caught.message : "The download could not be built.");
+      setQueryError(readFailureMessage(caught, "The download could not be built."));
     } finally {
       setIsDownloading(false);
     }
@@ -271,7 +274,7 @@ export function ClosingDetailsBrowserFilter({ line, period }: { line: string | n
             <Cpu className="mt-0.5 h-4 w-4 shrink-0" />
             <p className="min-w-0 break-words">
               {line && period
-                ? `Loads ${line}, ${period}: the same rows as the table above, all of them at once. The first load also fetches the filter engine, a large one-time download.`
+                ? `Loads ${line}, ${periodProseLabel(period)}: the same rows as the table above, all of them at once. The first load also fetches the filter engine, a large one-time download.`
                 : "Pick a line and month above first."}
             </p>
           </AdminCallout>
@@ -302,7 +305,7 @@ export function ClosingDetailsBrowserFilter({ line, period }: { line: string | n
                 className={phxFieldClassName}
                 id="browser-filter-search"
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Customer, brick, area, product, code"
+                placeholder="Customer, brick, area or product"
                 value={search}
               />
             </FormField>
@@ -334,7 +337,7 @@ export function ClosingDetailsBrowserFilter({ line, period }: { line: string | n
             <p className="min-w-0 break-words">
               {matches === null
                 ? "Filtering…"
-                : `${numberFmt.format(matches)} of ${numberFmt.format(phase.total)} rows match (${phase.line}, ${phase.period})${
+                : `${numberFmt.format(matches)} of ${numberFmt.format(phase.total)} rows match (${phase.line}, ${periodProseLabel(phase.period)})${
                     matches > preview.length ? `, showing the first ${numberFmt.format(preview.length)}` : ""
                   }. The download takes every match.`}
             </p>
@@ -369,7 +372,7 @@ export function ClosingDetailsBrowserFilter({ line, period }: { line: string | n
 }
 
 function placeOf(row: BrowserFilterRow): string {
-  return [text(row.brick), text(row.area), text(row.region), text(row.distributor)].filter(Boolean).join(" · ");
+  return [text(row.brick), text(row.area), text(row.region), text(row.distributorFile)].filter(Boolean).join(" · ");
 }
 
 function counted(row: BrowserFilterRow): boolean {
@@ -403,13 +406,13 @@ function MatchTable({ rows }: { rows: BrowserFilterRow[] }) {
             <tr className={`border-b border-slate-100 align-top ${counted(row) ? "" : "bg-amber-50/70"}`} key={index}>
               <td className="px-3 py-2">
                 <p className="break-words font-semibold text-slate-800">
-                  {text(row.customer) || <span className="text-slate-400">— no customer —</span>}
+                  {text(row.customer) || <span className="text-slate-500">— no customer —</span>}
                 </p>
                 <p className="mt-0.5 break-words text-phx-sm text-slate-500">{placeOf(row)}</p>
               </td>
               <td className="px-3 py-2">
                 <p className="break-words text-slate-600">{text(row.product)}</p>
-                <p className="mt-0.5 break-words text-phx-sm text-slate-400">{text(row.invoiceDate)}</p>
+                <p className="mt-0.5 break-words text-phx-sm text-slate-500">{text(row.invoiceDate)}</p>
               </td>
               <td className="px-2 py-2 text-right tabular-nums text-slate-700">{numberFmt.format(figure(row.units))}</td>
               <td className="px-3 py-2 text-right">
@@ -439,11 +442,11 @@ function MatchCards({ rows }: { rows: BrowserFilterRow[] }) {
           <p className="mt-1 break-words text-xs font-semibold text-slate-700">{text(row.product)}</p>
           <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
             <div>
-              <dt className="text-phx-sm font-bold uppercase text-slate-400">Units</dt>
+              <dt className="text-phx-sm font-bold uppercase text-slate-500">Units</dt>
               <dd className="font-bold tabular-nums text-slate-800">{numberFmt.format(figure(row.units))}</dd>
             </div>
             <div>
-              <dt className="text-phx-sm font-bold uppercase text-slate-400">Value</dt>
+              <dt className="text-phx-sm font-bold uppercase text-slate-500">Value</dt>
               <dd className="font-bold tabular-nums text-slate-800">{valueFmt.format(figure(row.salesValue))}</dd>
             </div>
           </dl>

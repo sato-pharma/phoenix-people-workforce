@@ -93,10 +93,18 @@ export function runCrmSwitchOffSafetyTests() {
     const retired = summarizeFieldWorkforceMirrorFreshness({ monthKey: "2026-10", nowIso, runs: oldRun, vendorSyncRetired: true });
     assert.equal(retired.isStale, false, "F4: an old last sync is not stale once the vendor is retired");
     assert.equal(retired.isOpenMonth, true, "F4: the open-month notice still shows");
+    assert.equal(retired.syncRetired, true, "F4: the page is told the sync is over, so it prints no sync age");
     const noRuns = summarizeFieldWorkforceMirrorFreshness({ monthKey: "2026-10", nowIso, runs: [], vendorSyncRetired: true });
     assert.equal(noRuns.isStale, false, "F4: no sync run at all is not stale once the vendor is retired");
     const live = summarizeFieldWorkforceMirrorFreshness({ monthKey: "2026-10", nowIso, runs: oldRun });
     assert.equal(live.isStale, true, "F4: before retirement an old last sync is still stale");
+    assert.equal(live.syncRetired, false, "F4: before retirement the sync age still shows");
+    // 25 Dec 2026: Workforce Compliance read "Visits mirror synced 49 days ago" over figures that were live.
+    assert.match(
+      read("src/components/field-workforce-compliance/field-workforce-compliance-workspace.tsx"),
+      /ageHours != null && !mirrorFreshness\.syncRetired \?/,
+      "F4: the sync age is printed only while the old CRM still syncs",
+    );
 
     const route = read("app/api/admin/field-workforce-compliance/live-snapshots/[monthKey]/route.ts");
     assert.match(route, /vendorSyncRetired: vendorStandDown !== null/, "F4: the route passes the stand-down through");

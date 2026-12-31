@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     const { data, error } = await supabase.storage.from(vacationAttachmentBucket).createSignedUploadUrl(path);
     if (error || !data) {
       return NextResponse.json(
-        { error: "upload_url_failed", message: error?.message ?? "Could not create an upload URL.", success: false },
+        { error: "upload_url_failed", message: clientSafeErrorMessage(error, "Could not create an upload URL."), success: false },
         { status: 500 },
       );
     }

@@ -33,6 +33,12 @@ export const INTEGRITY_NOTE_REQUIRED = "Write why this case is settled — it st
 export const INTEGRITY_BULK_SETTLE_CAP = 200;
 
 /**
+ * What a row of a bulk settle reads when its own update failed. The database's words are logged and never
+ * printed: they name constraints and columns, and this sentence is drawn on the board beside the case.
+ */
+export const INTEGRITY_BULK_SETTLE_FAILED = "This case could not be settled. Try again.";
+
+/**
  * Why a case was settled, and what it was settled ON.
  *
  * `flagsThen` is not an audit nicety: it is compared to the row's current flags on every read, and a

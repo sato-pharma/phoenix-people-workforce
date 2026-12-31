@@ -233,24 +233,24 @@ export async function runMilestoneCardTests() {
   }
 
   // The name on the card is what a colleague would say, never a five-part legal name.
-  assert.equal(cardDisplayName("Yasmeen Khaled Elsafory"), "Yasmeen Khaled Elsafory");
+  assert.equal(cardDisplayName("Yasmeen Kareem Elkawas"), "Yasmeen Kareem Elkawas");
   assert.equal(cardDisplayName("Ahmed Mohamed Sayed Abdel Rahman"), "Ahmed Mohamed Rahman");
   assert.equal(cardDisplayName("Ahmed Mohamed Sayed Abdel Rahman", "Ahmed Sayed"), "Ahmed Sayed");
-  assert.equal(cardFirstName("Yasmeen Khaled Elsafory"), "Yasmeen");
-  assert.equal(cardFirstName("Yasmeen Khaled Elsafory", "Yasso"), "Yasso");
+  assert.equal(cardFirstName("Yasmeen Kareem Elkawas"), "Yasmeen");
+  assert.equal(cardFirstName("Yasmeen Kareem Elkawas", "Yasso"), "Yasso");
 
   // A file name carries a NAME, never an HR id (AGENTS.md §4).
-  const fileName = milestoneFileName("Yasmeen Khaled Elsafory", { count: 1, unit: "month" }, {
+  const fileName = milestoneFileName("Yasmeen Kareem Elkawas", { count: 1, unit: "month" }, {
     year: 2026,
     month: 9,
     day: 24,
   });
-  assert.equal(fileName, "Yasmeen-Khaled-Elsafory-1m-2026-09-24.pdf");
+  assert.equal(fileName, "Yasmeen-Kareem-Elkawas-1m-2026-09-24.pdf");
 
   // ── 4. The emitted card ─────────────────────────────────────────────────────────────────────
 
   const input: MilestoneCardInput = {
-    displayName: "Yasmeen Khaled Elsafory",
+    displayName: "Yasmeen Kareem Elkawas",
     roleLine: "HR Generalist  ·  Head Office  ·  Cairo",
     employeeId: "HR-009",
     hireDate: yasmeen,
@@ -463,9 +463,9 @@ export async function runMilestoneCardTests() {
   );
   const pngSpec = parseMilestoneSpec("1m");
   const pngOn: PlainDate = { year: 2026, month: 9, day: 25 };
-  assert.equal(milestoneFileName("Yasmeen Khaled Elsafory", pngSpec, pngOn, "png"), "Yasmeen-Khaled-Elsafory-1m-2026-09-25.png");
+  assert.equal(milestoneFileName("Yasmeen Kareem Elkawas", pngSpec, pngOn, "png"), "Yasmeen-Kareem-Elkawas-1m-2026-09-25.png");
   assert.ok(
-    milestoneFileName("Yasmeen Khaled Elsafory", pngSpec, pngOn).endsWith(".pdf"),
+    milestoneFileName("Yasmeen Kareem Elkawas", pngSpec, pngOn).endsWith(".pdf"),
     "and the default is still the PDF — adding the picture must not rename every existing download",
   );
 
@@ -646,17 +646,17 @@ export async function runMilestoneCardTests() {
   );
   // Photo resolution now lives in ONE place (loadMilestonePhotoBytes), so the card, the framing
   // focus and every caller agree on which picture is used. Order: a handed-in upload wins, then the
-  // uploaded record photo, then — the 2026-09-30 fix — the bundled static photo the portal already
-  // shows (an account whose portal photo was a static file used to export a card with NO picture).
+  // uploaded record photo, then — the 2026-09-30 fix — the company photo the portal already
+  // shows (an account whose portal photo was the company's used to export a card with NO picture).
   assert.ok(
     service.includes("loadMilestonePhotoBytes") &&
       service.includes("if (upload) return upload;") &&
-      service.includes("readStaticProfilePhoto"),
-    "an upload wins, then the uploaded record photo, then the bundled static photo — one resolver, so portal and card finally agree",
+      service.includes("return companyPhotoBytes(hrId)"),
+    "an upload wins, then the uploaded record photo, then the company photo — one resolver, so portal and card finally agree",
   );
   assert.match(
     /import \{([^}]*)\} from "@\/lib\/employees\/employee-photo";/.exec(service)?.[1] ?? "",
-    /^\s*streamEmployeePhoto,?\s*$/,
+    /^\s*companyPhotoBytes, streamEmployeePhoto,?\s*$/,
     "and the ONLY thing it may do to the photo store is READ it — a card is printed, never filed",
   );
   assert.ok(

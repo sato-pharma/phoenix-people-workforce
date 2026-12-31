@@ -5,6 +5,7 @@ import type { PayrollSalarySource } from "@/lib/payroll/salary-source-model.ts";
 import type { DeductionBuckets, EmployeeDeductions } from "./deductions-source.ts";
 import { isSettledInPart1, type PopulationMember } from "./recommend.ts";
 import type { DraftRow } from "./types.ts";
+import { plural } from "@/lib/format/plural";
 
 /**
  * DOES THIS RUN CHARGE WHAT THE DEDUCTIONS MODULE APPROVED?
@@ -18,8 +19,8 @@ import type { DraftRow } from "./types.ts";
  * reported a 700.01 gap that was really 941.67. This is that comparison, written down once.
  *
  * 🔴 IT REPORTS. It changes nothing, recommends nothing, and a difference is NOT a defect — the
- * owner trims a proposal deliberately (2026-10-09, on three September figures: "the trims on Ghada,
- * Esraa and Aisha are intended"). What this gives is the list with the routing already applied, so
+ * owner trims a proposal deliberately (2026-10-09, on three September figures: "the trims on [B-189],
+ * Esraa and B-79 are intended"). What this gives is the list with the routing already applied, so
  * the question is answered the same way every time it is asked.
  *
  * 🔴 THE ROUTING IS THE WHOLE DIFFICULTY, AND IT IS `isSettledInPart1`. A bucket does not have one
@@ -33,8 +34,7 @@ import type { DraftRow } from "./types.ts";
  * 🔴 AND "NOT COMPARABLE" IS NOT THE SAME AS "NOT CHARGED". A leaver's CRM column holds real money
  * priced by payroll's own settlement engine; the module's figure for the same days is priced off
  * the BASE. Subtracting them is meaningless, but printing the run side as 0.00 says the opposite of
- * the truth — measured on the September 2026 run, where it would have read "Aisha Ehab Mamdouh
- * Hussein, run charges 0.00" against 1,250.00 actually charged. A claim therefore carries its
+ * the truth — measured on the September 2026 run, where it would have read "B-79, run charges 0.00" against 1,250.00 actually charged. A claim therefore carries its
  * column AND a `comparable` flag, so the money is always shown and only the subtraction is skipped.
  */
 
@@ -382,7 +382,7 @@ export function describeReconciliation(report: ReconciliationReport): string {
     )
     .join("; ");
   const pricedNote = priced
-    ? ` Separately, ${report.notComparableGaps.length} figure(s) are priced by a different rule and ` +
+    ? ` Separately, ${report.notComparableGaps.length} ${plural(report.notComparableGaps.length, "figure")} ${report.notComparableGaps.length === 1 ? "is" : "are"} priced by a different rule and ` +
       `are NOT counted above — each is either that rate difference or somebody's own typed figure, ` +
       `so read the step before calling it either: ${priced}.`
     : "";
@@ -401,7 +401,7 @@ export function describeReconciliation(report: ReconciliationReport): string {
     )
     .join("; ");
   return (
-    `${report.differences.length} figure(s) differ from the Deductions module, ` +
+    `${report.differences.length} ${plural(report.differences.length, "figure")} differ from the Deductions module, ` +
     `${money(Math.abs(report.netDifference))} ${direction}-charged in total. ${named}. ` +
     `A difference is not automatically a defect — a trimmed proposal is a decision.` +
     pricedNote

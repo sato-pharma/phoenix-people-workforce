@@ -384,6 +384,16 @@ A merge now takes about two rounds of GitHub reads instead of nine one after ano
 `tests/merge-checks-guard.test.ts`: every call in its `gh` stub holds for 700 ms and records when it
 ran; at least three must overlap, and no question may be asked twice.
 
+### A read that failed is asked again (26 Dec 2026)
+
+One lost read refused the merge 73 times in a week, on 46 PRs that all merged later with the same command.
+`ghRead` now goes through `readWithRetry` (`.claude/hooks/lib/gh-retry.mjs`): up to three tries, 1 s and
+3 s apart, none starting or running past 25 s from the first read. 🔴 Never widen that window without counting
+the reads after it: the hook has 90 s, and one that runs out lets the merge through. An answer is never asked
+again, nor is a failure that is itself an answer (no access, not found, no quota). Only C21's and C22's reads
+are retried: C10 and C13 let a merge through when they cannot read, and protection has a fallback of its own. Still fails closed. Pinned by `retryCases` and `retryWindowCases` in
+`tests/merge-checks-guard.test.ts`; the user-level `merge-checks-guard.mjs` carries the same retry.
+
 ## bash-guard C22 — a merge waits for its migration to be on production
 
 Added 2026-11-21 on the owner's "Build the guard".
@@ -408,7 +418,9 @@ changes or renames to. Each one must be either:
   check's own `isRecorded` (version, name, or the version inside a name), never a copy; or
 - **acknowledged in the PR head** — an `ACKNOWLEDGED_EXCEPTIONS` entry in that commit's
   `scripts/lib/migration-inventory.ts`, which is how the `scripts/apply-sql-file.mjs` route ends,
-  because it writes no ledger row. Read only for a file the ledger does not record.
+  because it writes no ledger row. It counts only for a file the ledger does not record, but it is asked at
+  the same time as the ledger (owner, 18 Dec 2026): one after the other cost about 0.8 s and then 1.1 s on
+  every merge of a hand-applied migration. A list that cannot be read refuses only when it is needed.
 
 A removed file, a file outside that folder, a PR with no migration and another repository are not
 judged. The reading is `scripts/migration-merge-gate.mjs`; `node scripts/migration-merge-gate.mjs <pr>`
@@ -435,10 +447,15 @@ answers `not on production: 20261119132423_outstation_accept_claim_for_payroll_a
   (1,627 rows) and found the file. `ghFresh` and the hand script now hold 64 MB.
 
 Pinned by `tests/migration-merge-gate.test.ts` — the pure pieces against the real exception list, the
-ledger read with a fake fetch, and the real hook through a `gh` shim with a staging URL in its
-environment, so the read is refused before any network.
+ledger read with a fake fetch, the real hook through a `gh` shim with a staging URL in its
+environment, so the read is refused before any network, and the same hook with production's ledger stood in
+for: that ledger answers only once the list has been asked, so reading them in turn fails the test.
 
-## bash-guard C20 — a `.claude` push carries the cloud-mirror refresh
+## bash-guard C20 — a push never carries a memory note
+
+🔴 **Reversed on 24 December 2026** (owner: "Take the notes out"): this repository is public and the notes name people. C20 now
+refuses a push whose unpushed commits add or change a file under `.claude/cloud-context/memory-mirror/`, with no stand-down
+(`scripts/lib/private-notes.mjs`). What follows is the clause as it stood until then, when it demanded a fresh copy.
 
 The owner asked for it mechanically on 2026-10-23 ("make it mechanical"), the same morning he said
 "refresh the cloud mirror in the next PR that touches .claude" — the second instruction being the

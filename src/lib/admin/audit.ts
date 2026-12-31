@@ -53,6 +53,11 @@ export type AuditEntityType =
   // answerable without reading the newValues of every export row ever written.
   | "business_review_pack"
   | "calendar_event"
+  // The words Phoenix looks up on ClinicalTrials.gov for one product, added or changed (2026-12-23): they
+  // decide which trials the whole Marketing department sees.
+  | "clinical_trial_watch"
+  // The names Market Watch looks for around one product (2026-12-24): they decide which recall rings whose bell.
+  | "market_watch_names"
   // The device register. `company_device` is the asset — registered, sent for repair, marked lost,
   // stolen or retired. `device_assignment` is one custody event against it — issued, returned, or
   // written off.
@@ -344,6 +349,9 @@ export type AuditEntityType =
   // an area has already gone out. Best-effort (`writeAuditLog`): it observes a finished file and must
   // never be able to take it away. audit_logs has no CHECK on entity_type, so no migration.
   | "job_post_download"
+  // The QR code or the WhatsApp link of a job post taken on its own, without the picture: who, the job, the place.
+  // audit_logs has no CHECK on entity_type, so no migration.
+  | "job_post_advert"
   // A job post sent to the public careers page, or a card closed there, by a person's press (`action` in
   // the row says which, the entity id is the website's card). audit_logs has no CHECK on entity_type, so
   // no migration. Best-effort: the card already exists by the time this is written.
@@ -412,6 +420,8 @@ export type AuditEntityType =
   // Who downloaded the Customer potential board (owner, 13 Dec 2026). It names reps and their customers, so the taking
   // of it is recorded. No migration — audit_logs has no CHECK on entity_type.
   | "phoenix_crm_customer_potential_export"
+  // Who downloaded the Potential summary (owner, 27 Dec 2026), and which of it: the same people and customers. No migration.
+  | "phoenix_crm_potential_summary_export"
   // Who opened a Visit report ON SCREEN (2026-10-16), over which rep or district, period and how many
   // fields. A row of its own and not the export's: the screen shows where named people's phones were just
   // as the file does, and until this type existed the access registry declared the read audited while
@@ -561,10 +571,15 @@ export type AuditEntityType =
   // Added 7 Dec 2026: an Excel export of the Satoslim returns held for a period (the dashboard's range).
   | "satoslim_returns_export"
   | "satoslim_orders_export"
+  | "satoslim_ad_costs_export"
+  // Added 23 Dec 2026: a TikTok Ads Manager report loaded on /admin/satoslim, what each campaign spent each day.
+  | "satoslim_tiktok_spend_upload"
   // The Satoslim WhatsApp bot's settings, template, questions and replies (/admin/satoslim/whatsapp, Super Admin only).
   | "satoslim_whatsapp_bot"
   // Added 15 Dec 2026: a Satoslim chat marked answered by the team, or put back on the waiting list.
   | "satoslim_whatsapp_chat"
+  // Added 22 Dec 2026: the switch and wording of the private replies to Facebook and Instagram comments.
+  | "satoslim_comment_replies"
   // Added 5 Dec 2026 with Phoenix Support (the separate Telegram support bot; /admin/phoenix-support, Super Admin
   // only). `support_bot_ticket` is the owner answering or closing one employee's ticket — whether it was delivered
   // and how long it was, never the words, which stay on the ticket's own thread. `support_bot_settings` is a change
@@ -585,6 +600,9 @@ export type AuditEntityType =
   // that they asked the bot for, approved, refused or undone by the Super Admin. Which detail and who decided, never
   // the detail itself; the employee's own change history keeps the record's before and after.
   | "support_bot_fix"
+  // Added 28 Dec 2026: the Super Admin turning Fino on or off for one medical rep (/admin/fino-questions). The entity id is
+  // that rep's HR id.
+  | "fino_switch"
   | "workflow_registry";
 
 export type AuditLogInput = {

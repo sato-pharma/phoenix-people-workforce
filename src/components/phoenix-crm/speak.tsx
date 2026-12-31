@@ -58,6 +58,7 @@ import { CrmButton, CrmNote } from "@/components/phoenix-crm/ui";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
 import { crmPost, messageOf, useCrmGet } from "@/components/phoenix-crm/api";
 import { reportClientError } from "@/lib/error-monitor/report-client-error";
+import { saveFailureMessage } from "@/lib/http/connection-words";
 import { isEngineLanguageError, startDictation, type DictationHandle } from "@/lib/phoenix-crm/dictation";
 import {
   shouldWriteFromRecording,
@@ -303,7 +304,7 @@ export function CrmSpeak({
         onChange({ path: slot.path, seconds: result.seconds, bytes: result.blob.size });
         stored = slot.path;
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The recording did not upload. Speak again.");
+        setError(saveFailureMessage(cause, "The recording did not upload. Speak again."));
       } finally {
         setUploading(false);
       }

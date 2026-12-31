@@ -71,7 +71,7 @@ export function TopbarPanelLoadFailed({ isAdminMode }: { isAdminMode: boolean })
   return (
     <div className="px-4 py-6 text-center">
       <p className={cn("text-sm font-bold", isAdminMode ? "text-white" : "text-phx-ink")}>This panel could not open.</p>
-      <p className={cn("mt-1 text-xs", isAdminMode ? "text-phx-ink-faint" : "text-phx-ink-soft")}>
+      <p className={cn("mt-1 text-xs", isAdminMode ? "text-[color:var(--phx-pale-on-dark)]" : "text-phx-ink-soft")}>
         Phoenix may have been updated since this page opened. Reload the page, then open it again.
       </p>
       <button

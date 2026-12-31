@@ -5,6 +5,8 @@ import { Loader2, MoveRight } from "lucide-react";
 
 import { AdminCallout } from "@/components/admin/admin-design-system";
 import { Button } from "@/components/ui/button";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
 import type { SalesDistributorEntry } from "@/lib/sales/distributor-registry";
 import type { AddressFindingRow } from "@/lib/sales/normalizer/address-findings";
 
@@ -50,7 +52,7 @@ export function WrongTownFinder({ distributors }: { distributors: SalesDistribut
         if (page.done) { setDone(true); return; }
       }
     } catch (e) {
-      if (alive.current) setError(e instanceof Error ? e.message : "Could not read the list.");
+      if (alive.current) setError(readFailureMessage(e, "Could not read the list."));
     } finally {
       walking.current = false;
       if (alive.current) setScanning(false);
@@ -71,14 +73,15 @@ export function WrongTownFinder({ distributors }: { distributors: SalesDistribut
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ decision, expectedBrickId: row.current.brickId, expectedTargetBrickId: row.suggested.brickId, expectedUpdatedAt: row.updatedAt, id: row.id }),
       });
-      const payload = await readJson<{ success: boolean; backfilled?: number; brickName?: string; error?: string }>(res);
-      if (!payload.success) { setError(payload.error ?? "The ruling was not saved."); return; }
+      const payload = await readJson<{ success: boolean; backfilled?: number; brickName?: string; egdLists?: string; error?: string }>(res);
+      if (!payload.success) { setError(replyMessage(payload, "The ruling was not saved.")); return; }
       setRows((list) => list.filter((r) => r.id !== row.id));
+      const egdNote = payload.egdLists ? ` ${payload.egdLists}` : "";
       setNotice(decision === "move"
-        ? `${row.customerName || row.customerCode} moved to ${payload.brickName ?? row.suggested.brickName}.`
-        : `${row.customerName || row.customerCode} stays on ${row.current.brickName}.`);
+        ? `${row.customerName || row.customerCode} moved to ${payload.brickName ?? row.suggested.brickName}.${egdNote}`
+        : `${row.customerName || row.customerCode} stays on ${row.current.brickName}.${egdNote}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The ruling was not saved.");
+      setError(saveFailureMessage(e, "The ruling was not saved."));
     } finally {
       setBusyId(null);
     }
@@ -105,7 +108,7 @@ export function WrongTownFinder({ distributors }: { distributors: SalesDistribut
     <div className="space-y-1 text-xs text-phx-ink-soft">
       <p>
         {r.sales === null ? "Sales could not be read."
-          : r.sales.rows > 0 ? `${r.sales.rows.toLocaleString()} sale rows in ${r.sales.months} ${r.sales.months === 1 ? "month" : "months"}. On Move, published months stay as they are and unpublished months follow overnight.`
+          : r.sales.rows > 0 ? `${r.sales.rows.toLocaleString("en-US")} sale rows in ${r.sales.months} ${r.sales.months === 1 ? "month" : "months"}. On Move, published months stay as they are and unpublished months follow overnight.`
           : "No sales on file."}
       </p>
       {r.twins === null ? <p>The other Ibn Sina copies could not be read.</p> : null}
@@ -130,8 +133,8 @@ export function WrongTownFinder({ distributors }: { distributors: SalesDistribut
       <div className="flex flex-wrap items-center gap-2 text-sm text-phx-ink-soft">
         {scanning ? <Loader2 className="h-4 w-4 animate-spin text-phx-accent" /> : null}
         <span>
-          {done ? `All ${scanned.toLocaleString()} mappings read.` : `${scanned.toLocaleString()} mappings read so far.`}{" "}
-          {rows.length.toLocaleString()} {rows.length === 1 ? "needs" : "need"} a ruling.
+          {done ? `All ${scanned.toLocaleString("en-US")} mappings read.` : `${scanned.toLocaleString("en-US")} mappings read so far.`}{" "}
+          {rows.length.toLocaleString("en-US")} {rows.length === 1 ? "needs" : "need"} a ruling.
         </span>
         {error && !scanning && !done ? <Button className="h-8" onClick={() => { setScanning(true); setError(null); void walk(); }} type="button" variant="secondary">Carry on reading</Button> : null}
       </div>

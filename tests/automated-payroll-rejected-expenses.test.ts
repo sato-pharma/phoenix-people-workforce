@@ -64,7 +64,7 @@ function payableFor(map: Map<string, PayoutExpenseTrip[]>, hrId: string): number
 export function runAutomatedPayrollRejectedExpensesTests() {
   // ---- the real July 2026 rows that exposed this ---------------------------
   // Ahmed Hekal (B-5): two 427 duplicates rejected, 1,953 of genuine expense.
-  // Taha Mohamed (B-94): one 411 trip rejected, 870 of genuine expense.
+  // Talaat Mohamed (B-94): one 411 trip rejected, 870 of genuine expense.
   const rows: PayoutExpenseRow[] = [
     expenseRow({ hr_id: "B-5", trip_id: "TRP-00281", total: 427, status: "Rejected", hr_approved: false }),
     expenseRow({ hr_id: "B-5", trip_id: "TRP-00283", total: 427, status: "Rejected", hr_approved: false }),
@@ -86,7 +86,7 @@ export function runAutomatedPayrollRejectedExpensesTests() {
   assert.equal(
     payableFor(map, "B-94"),
     870,
-    "Taha Mohamed's 411 trip was rejected as 'No Expense in Greater Cairo', so only the genuine 870 may reach the sheet",
+    "Talaat Mohamed's 411 trip was rejected as 'No Expense in Greater Cairo', so only the genuine 870 may reach the sheet",
   );
 
   const hekalTripIds = (map.get(compactHrKey("B-5")) ?? []).map((trip) => trip.tripId);

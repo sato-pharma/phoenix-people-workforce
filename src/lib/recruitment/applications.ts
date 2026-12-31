@@ -633,7 +633,7 @@ export async function markApplicationHired(
   },
 ): Promise<{ application: Application; employeeHrId: string; termMismatches: HireTermMismatch[] }> {
   const employeeHrId = textOrNull(input.employeeHrId);
-  if (!employeeHrId) throw new Error("The hired employee's HR_ID is required.");
+  if (!employeeHrId) throw new Error("The hired employee's HR ID is required.");
 
   // Validated BEFORE the hire mutation, so a bad tag rejects the request rather than hiring the
   // person and silently dropping the attribution. Undefined leaves the tag untouched.

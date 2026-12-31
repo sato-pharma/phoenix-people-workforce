@@ -215,7 +215,7 @@ async function aDamanhourShopIsSearchedFromDamanhour() {
 }
 
 /**
- * Two villages too far from their brick's one town centre (owner, 22 Dec 2026, Ahmed Abd-Elnaim's Minia 2 sheet:
+ * Two villages too far from their brick's one town centre (owner, 22 Dec 2026, AI-0026's Minia 2 sheet:
  * "find a Google pin since they have codes"). The rows and Google's point are the real ones of that day.
  */
 const BADRAMAN = { latitude: 27.66577, longitude: 30.7420257 };
@@ -271,6 +271,35 @@ function sevenPediaVillagesAreSearchedFromTheirOwnCentre() {
   assert.equal(damietta("0 دمياط", "وليد دمياط الجديدة"), "دمياط الجديدة", "an address naming no district: the name says New Damietta");
   const kafrSaad = (name: string) => searchedFromItsTown(sheet({ address: "ش الجيش كفر سعد", brickCentre: { latitude: 31.35397, longitude: 31.68491 }, brickId: "B207-6", brickName: "كفر سعد", name })).brickName;
   assert.equal(kafrSaad("محمد العباسي"), "كفر سعد", "a pharmacist called العباسي is not the village العباسية");
+}
+
+/**
+ * The towns behind the last PM customers with no pharmacy near them (owner, 24 Dec 2026). The rows, the brick centres
+ * and Google's points are the real ones of that evening; الرياض in its own brick is read by the town's own streets.
+ */
+function theTownsOfTheLastCustomersAreSearchedFromTheirOwnCentre() {
+  const cases: Array<{ address: string; brick: [string, string, number, number]; google: [number, number]; name: string; town: string }> = [
+    { address: "الطريق السياحي سنهور القبلية س", brick: ["B125-10", "سنورس - فيوم", 29.4055739, 30.8660436], google: [29.4087214, 30.7704092], name: "عبد التواب معيوف-سنهور", town: "سنهور" },
+    { address: "ش 23 يوليو مبنى الجمعية الزراع", brick: ["B200-1", "مركز الرياض", 31.286529, 30.964687], google: [31.2405469, 30.9429313], name: "هبة الله محمود عبد العظيم-الري", town: "الرياض" },
+    { address: "الشراقوه - الرياض - كفر الشيخ", brick: ["B200-1", "مركز الرياض", 31.286529, 30.964687], google: [31.2448472, 30.941726], name: "محمد عبد الله شيحة", town: "الرياض" },
+    { address: "ش البحر ابوشعيشع الرياض", brick: ["B200-1", "مركز الرياض", 31.286529, 30.964687], google: [31.2424846, 30.9461032], name: "سميرةنزيه", town: "الرياض" },
+    { address: "الرياض الرياض", brick: ["B199-8", "دسوق", 31.134096, 30.646038], google: [31.2398632, 30.9466496], name: "المدينة", town: "الرياض" },
+    { address: "محل 10 السنتر التجاري ح الاهرا", brick: ["B195-7", "الهرم", 30.0024864, 31.1826935], google: [29.9796901, 31.0972838], name: "شيري وشريف /ح الاهرام    ن", town: "حدائق الأهرام" },
+    { address: "صفط ترابالمحلة الكبرىبم محمد", brick: ["B192-1", "المحله الكبرى", 30.96967, 31.16808], google: [30.8960788, 31.1194839], name: "محمد خالد ليمون", town: "صفط تراب" },
+    { address: "بنى محمدالشهابيةابنوب اسيوط", brick: ["B181-1", "مدينة أسيوط", 27.1801994, 31.1898782], google: [27.2834067, 31.083015], name: "محمد عبدالمحسن مصطفى الجديدة", town: "بني محمديات" },
+  ];
+  for (const c of cases) {
+    const shop = sheet({ address: c.address, brickCentre: { latitude: c.brick[2], longitude: c.brick[3] }, brickId: c.brick[0], brickName: c.brick[1], name: c.name });
+    const point = { lat: c.google[0], lng: c.google[1] };
+    assert.equal(verdictFromThePoint(shop, "g", point).verdict, "far_from_brick", `from the ${c.brick[1]} centre, ${c.name} is refused`);
+    assert.equal(searchedFromItsTown(shop).brickName, c.town, `🔴 ${c.name} is searched around ${c.town}`);
+    assert.equal(verdictFromThePoint(searchedFromItsTown(shop), "g", point).verdict, "located", `🔴 and Google's listing in ${c.town} is placed`);
+  }
+  const riyad = (address: string, name: string) => searchedFromItsTown(sheet({ address, brickCentre: { latitude: 31.286529, longitude: 30.964687 }, brickId: "B200-1", brickName: "مركز الرياض", name })).brickName;
+  assert.equal(riyad("عزبة السياح الرغامة الرياض", "أسماء مصطفي محمد"), "مركز الرياض", "🔴 a village of the markaz keeps the brick's centre");
+  assert.equal(riyad("الرياض خلف مركز الشرطة بملك مح", "محمد جمال الدين ن م – الرياض"), "الرياض", "an address that opens with the town is in the town");
+  const haram = (address: string) => searchedFromItsTown(sheet({ address, brickCentre: { latitude: 30.0024864, longitude: 31.1826935 }, brickId: "B195-7", brickName: "الهرم", name: "محمد" })).brickName;
+  assert.equal(haram("ش الهرم محطة المريوطية"), "الهرم", "El Haram street is not Hadayek El Ahram");
 }
 
 async function theSearchAsksForTheIdAlone() {
@@ -436,6 +465,50 @@ async function aShopAPersonStoodAtIsNeverAskedAgain() {
   assert.deepEqual([rows.get("70")!.verdict, rows.get("71")!.latitude], ["located", north(150)]);
 }
 
+/** Owner, 24 Dec 2026: Customer Validation validates a pharmacy at this point, so its copies keep Google's 30 days too. 🔴 Only its copies. */
+async function theCopiesOfAPointMoveWithIt() {
+  const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
+  const copy = (id: string, metres: number, extra: Row = {}): Row => ({ captured_latitude: north(metres), captured_longitude: BRICK.longitude, captured_at: null, evidence_status: "pending", id, location_source: "shop_point", ...extra });
+  const world = database([], {
+    marketing_pharmacies: [copy("m-10", 100), copy("m-11", 130), copy("m-20", 200), copy("m-50", 500), copy("desk", 100, { captured_at: daysAgo(9), location_source: null }), copy("desk-20", 200, { captured_at: daysAgo(9), location_source: null })],
+    phoenix_crm_customers: [{ id: "c-ph", is_test: false, pharmacy_pin_address: "x", pharmacy_pin_lat: north(520), pharmacy_pin_lon: BRICK.longitude, status: "active" }],
+    phoenix_crm_pharmacy_codes: [{ code_key: "50", crm_customer_id: "c-ph", distributor: "ibn_sina" }],
+    // One listing read on two days: its two books hold two points, and each point has its own copy.
+    [TABLE]: [located("10", 100, { located_at: daysAgo(29) }), located("11", 130, { book: "pharma_overseas", google_place_id: "g-10", located_at: daysAgo(3) }), located("20", 200, { located_at: daysAgo(29) }), located("50", 500, { located_at: daysAgo(29) })],
+  });
+  const { lookups } = google({ point: async (placeId) => (placeId === "g-20" ? { status: "none" } : { lat: north(150), lng: BRICK.longitude, status: "found" }) });
+  await withPostgrestStandIn(world, async () => {
+    await refreshDistributorShopLocations({ limit: 15, lookups, now: NOW });
+  });
+  const row = (id: string) => world.tables.marketing_pharmacies.find((entry) => entry.id === id)!;
+  const at = (id: string) => row(id).captured_latitude;
+  assert.equal(at("m-10"), north(150), "🔴 a pharmacy validated at the shop's point takes the fresh reading with it");
+  assert.equal(at("m-11"), north(150), "🔴 so does the copy of the place's other point, or it would outlive its 30 days");
+  assert.deepEqual([at("m-20"), row("m-20").location_source], [null, "shop_point"], "🔴 and loses it with a listing Google dropped, marked so the hourly pass places it again");
+  assert.deepEqual([at("m-50"), row("m-50").location_source], [north(520), "phoenix_crm"], "where a rep stood there since, his own place is kept, and says it is his");
+  assert.deepEqual([at("desk"), at("desk-20")], [north(100), north(200)], "🔴 a pin a person put on Google's own spot is never moved and never emptied");
+
+  // 🔴 A shop asked about again, because its sheet row changed, lets its old point go: the copies go with it, unless
+  // another book still holds that very point and renews it for them.
+  const again = database([], {
+    [CANDIDATES]: [candidate("12345", "g1"), candidate("60", "g1"), candidate("70", null)],
+    marketing_pharmacies: [copy("old", 900), copy("shared", 800)],
+    [TABLE]: [located("12345", 900), located("60", 800), located("61", 800, { book: "pharma_overseas", google_place_id: "g-60" })],
+  });
+  await withPostgrestStandIn(again, async () => {
+    await checkSearchedPlaces("suggestions", { limit: 5, lookups: google({ point: async () => ({ lat: north(150), lng: BRICK.longitude, status: "found" }), suggestions: async () => [SHOP] }).lookups, now: NOW });
+  });
+  assert.deepEqual(again.tables[TABLE].map((entry) => [entry.code_key, entry.latitude]), [["12345", north(150)], ["60", north(150)], ["61", north(800)]]);
+  assert.deepEqual(again.tables.marketing_pharmacies.map((entry) => entry.captured_latitude), [north(150), north(800)]);
+
+  // A copy that could not be moved holds its point back: the two never part.
+  const stuck = database([], { marketing_pharmacies: [copy("m-10", 100)], [TABLE]: [located("10", 100, { located_at: daysAgo(29) })] });
+  await withPostgrestStandIn({ ...stuck, failWrites: { marketing_pharmacies: { body: { code: "XX000", message: "down" }, status: 500 } } }, async () => {
+    assert.equal((await refreshDistributorShopLocations({ limit: 15, lookups, now: NOW })).refreshed, 0);
+  });
+  assert.equal(stuck.tables[TABLE][0].latitude, north(100), "🔴 the point waits for the next hour with its copy");
+}
+
 const CLINICS = [{ lat: BRICK.latitude, lon: BRICK.longitude }];
 const shop = (book: LocatedShop["book"], code: string, metres: number, extra: Partial<LocatedShop> = {}): LocatedShop => ({ address: "12 ش النصر", book, code, latitude: north(metres), longitude: BRICK.longitude, name: "ص يوسف سمير", placeId: `g-${code}`, ...extra });
 
@@ -531,6 +604,19 @@ async function aPlaceAPersonRecordedWins() {
     assert.equal(recommendPharmacies([recorded(20), sighting], CLINICS).length, 2, "380 m apart is a doubt no more");
     assert.equal(recommendPharmacies([recorded(200, { name: "صيدلية الشفاء" }), sighting], CLINICS).length, 2, "another name is another pharmacy");
     assert.deepEqual(recommendPharmacies([recorded(200, { validated: false }), sighting], CLINICS).map((candidate) => candidate.kind), ["distributor_address"], "a record nobody validated hides nothing");
+  });
+
+  // 🔴 A Marketing pharmacy placed at the shop's own point is that shop, not somebody who stood there (24 Dec 2026).
+  const copied: Row = { active: true, captured_latitude: north(400), captured_longitude: BRICK.longitude, display_name: "ص يوسف سمير", evidence_status: "pending", id: "m-1", location_source: "shop_point", merged_into_pharmacy_id: null, validation_status: "system_validated", venue_type: "pharmacy" };
+  const codeOnIt = { active: true, distributor_id: 17, id: "mc-1", normalized_pharmacy_code: "12345", pharmacy_id: "m-1", reference_status: "matched" };
+  const here = { located_at: new Date().toISOString() };
+  await withPostgrestStandIn({ tables: { [LINKS]: [], [TABLE]: [located("12345", 400, here)], marketing_pharmacies: [copied], marketing_pharmacy_distributor_codes: [codeOnIt] } }, async () => {
+    const offered = recommendPharmacies(await loadPharmacySightings(CLINICS), CLINICS);
+    assert.deepEqual(offered.map((candidate) => candidate.kind), ["distributor_address"], "🔴 the sheet's shop stays the one offered, so no link ever keeps Google's point");
+  });
+  await withPostgrestStandIn({ tables: { [LINKS]: [], [TABLE]: [located("12345", 400, here)], marketing_pharmacies: [{ ...copied, location_source: null }], marketing_pharmacy_distributor_codes: [codeOnIt] } }, async () => {
+    const offered = recommendPharmacies(await loadPharmacySightings(CLINICS), CLINICS);
+    assert.deepEqual(offered.map((candidate) => candidate.kind), ["marketing_pharmacy"], "one a person placed is Marketing's, as before, on the very same spot too");
   });
 
   // Chosen from the sheet for another customer, then recorded by a rep: it stays one pharmacy, under the first key.
@@ -687,7 +773,7 @@ async function theOwnersNamedShopsAreOfferedToEveryLine() {
       isOfferedToEveryLine({ book: "epda", code: "164071" }),
       isOfferedToEveryLine({ book: "ramco", code: "164070" }),
       isOfferedToEveryLine({ book: "ibn_sina", code: "5" }),
-      // Owner, 22 Dec 2026, of Yara Youssef's Pedia doctors in El Manzala: "Offer it to every line" (Ramco's التعاون).
+      // Owner, 22 Dec 2026, of PD-0043's Pedia doctors in El Manzala: "Offer it to every line" (Ramco's التعاون).
       isOfferedToEveryLine({ book: "ramco", code: "8070110" }),
       isOfferedToEveryLine({ book: "ramco", code: "8070111" }),
       isOfferedToEveryLine({ book: "epda", code: "8070110" }),
@@ -729,11 +815,13 @@ export async function runDistributorShopLocationTests(): Promise<void> {
   await aDamanhourShopIsSearchedFromDamanhour();
   twoVillagesAreSearchedFromTheirOwnCentre();
   sevenPediaVillagesAreSearchedFromTheirOwnCentre();
+  theTownsOfTheLastCustomersAreSearchedFromTheirOwnCentre();
   await everyShopIsSearchedAndItsPlaceChecked();
   await theMonthsFreeAllowanceIsNeverPassed();
   await aFailedLookupIsKeptNowhere();
   await aPointIsReadAgainBeforeGooglesThirtyDays();
   await aShopAPersonStoodAtIsNeverAskedAgain();
+  await theCopiesOfAPointMoveWithIt();
   await aCustomerOfBothDistributorsIsOneShop();
   oneShopIsOneName();
   await aPlaceAPersonRecordedWins();

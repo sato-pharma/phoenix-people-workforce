@@ -105,7 +105,7 @@ export function runPasswordResetCodeEmailCarriesTheCodeTests() {
       detailsTableText: `${passwordResetCodeMetricLabel}: ${code}`,
       summary: "Enter this 6-digit code on the Phoenix password page.",
     },
-    "Omar Anwar",
+    "Omayma Atta",
   );
 
   const renderedHtml = interpolate(bodyHtml!.replace(/\\n/g, "\n"), variables, true, htmlBlockTokens);

@@ -151,7 +151,7 @@ export function planUpkeep(state, limits = LIMITS) {
       const room = limits.notesTarget - EMPTY_FILE_BYTES;
       while (freed < free && slugs.length > 1) {
         const s = slugs[slugs.length - 1];
-        const size = bytes(`- \`${s}\` — ${notes.get(s) || "(note missing from the mirror)"}`) + 1;
+        const size = bytes(`- \`${s}\``) + 1;
         if (moving.length && freed + size > room) break;
         moving.unshift(slugs.pop());
         freed += size;

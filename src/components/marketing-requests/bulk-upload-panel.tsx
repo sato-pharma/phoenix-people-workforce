@@ -17,6 +17,10 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { askConfirm } from "@/components/ui/ask";
+import { plural } from "@/lib/format/plural";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { cairoDate } from "@/lib/format/cairo-datetime";
 
 // ---- Types (mirrors bulk-import.ts public API) ----
 
@@ -91,14 +95,14 @@ function PreviewRowCard({ row }: { row: PreviewRow }) {
         onClick={() => setOpen((o: boolean) => !o)}
         type="button"
       >
-        <span className="text-slate-400">
+        <span className="text-slate-500">
           {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
         </span>
 
         <span className="flex items-center gap-2 flex-1 min-w-0">
-          <span className="text-xs text-slate-400 w-10 shrink-0">Row {row.rowIndex}</span>
+          <span className="text-xs text-slate-500 w-10 shrink-0">Row {row.rowIndex}</span>
           <span className="font-medium text-sm text-slate-900 break-words">{row.requesterHrId ?? "—"}</span>
-          <span className="text-xs text-slate-500">{row.requestDate ?? "—"}</span>
+          <span className="text-xs text-slate-500">{cairoDate(row.requestDate)}</span>
           <span className="text-xs text-slate-500 break-words hidden sm:block">{row.customerCode ?? "—"}</span>
         </span>
 
@@ -124,7 +128,7 @@ function PreviewRowCard({ row }: { row: PreviewRow }) {
                 {row.resolvedProducts.map((p, i) => (
                   <li key={i} className="flex items-center gap-2 text-xs text-slate-700">
                     <span className="min-w-0 break-words">{p.productName}</span>
-                    <span className="text-slate-400">× {p.qty}</span>
+                    <span className="text-slate-500">× {p.qty}</span>
                   </li>
                 ))}
               </ul>
@@ -177,7 +181,7 @@ function ResultCard({ row }: { row: ImportResultRow }) {
       )}
       <span className="font-medium text-slate-800">{row.requestCode}</span>
       <span className="text-slate-500 text-xs">{row.requesterHrId}</span>
-      {row.error && <span className="ml-auto text-xs text-red-700 truncate max-w-xs">{row.error}</span>}
+      {row.error && <span className="ml-auto text-xs text-red-700 min-w-0 break-words max-w-xs">{row.error}</span>}
       {row.success && <span className="ml-auto text-xs text-emerald-700">Imported</span>}
     </div>
   );
@@ -206,7 +210,7 @@ export function MarketingBulkUploadPanel() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to download template.");
+      setError(readFailureMessage(err, "Failed to download template."));
     }
   }, []);
 
@@ -246,7 +250,7 @@ export function MarketingBulkUploadPanel() {
       setPreview(data.preview as Preview);
       setPhase("previewing");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Preview failed.");
+      setError(readFailureMessage(err, "Preview failed."));
       setPhase("idle");
     }
   }, [selectedFile]);
@@ -254,7 +258,7 @@ export function MarketingBulkUploadPanel() {
   // Execute import
   const handleExecute = useCallback(async () => {
     if (!selectedFile || !preview) return;
-    if (!confirm(`Import ${preview.summary.canImport} requests into the system? This cannot be undone.`)) return;
+    if (!(await askConfirm(`Import ${preview.summary.canImport} requests into the system? This cannot be undone.`, { title: "Import requests", confirmLabel: "Import", tone: "danger" }))) return;
 
     setPhase("executing");
     setError(null);
@@ -268,7 +272,7 @@ export function MarketingBulkUploadPanel() {
       setResult(data.result as ImportResult);
       setPhase("done");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Import failed.");
+      setError(saveFailureMessage(err, "Import failed."));
       setPhase("previewing");
     }
   }, [selectedFile, preview]);
@@ -302,7 +306,7 @@ export function MarketingBulkUploadPanel() {
             onClick={handleDownloadTemplate}
           >
             <Download className="size-4" />
-            Download Template
+            Download template
           </Button>
         </div>
       </Card>
@@ -338,8 +342,10 @@ export function MarketingBulkUploadPanel() {
 
               {selectedFile && (
                 <div className="flex items-center gap-2 text-sm text-slate-700">
-                  <span className="truncate max-w-xs">{selectedFile.name}</span>
+                  <span className="min-w-0 break-words max-w-xs">{selectedFile.name}</span>
                   <button
+                    aria-label="Remove this file"
+                    title="Remove this file"
                     type="button"
                     onClick={clearFile}
                     className="text-slate-400 hover:text-slate-600"
@@ -359,7 +365,7 @@ export function MarketingBulkUploadPanel() {
                   className="gap-2"
                 >
                   {(phase === "uploading") && <Loader2 className="size-4 animate-spin" />}
-                  Validate & Preview
+                  Check and preview
                 </Button>
               )}
             </div>
@@ -379,7 +385,7 @@ export function MarketingBulkUploadPanel() {
       {preview && (phase === "previewing" || phase === "executing") && (
         <div className="space-y-4">
           {/* Summary */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="phx-tiles-6 [--tile-gap:0.75rem] gap-3">
             <SummaryCard label="Total Rows" value={preview.summary.total} />
             <SummaryCard label="Ready to Import" value={preview.summary.canImport} color="text-emerald-600" />
             <SummaryCard label="Has Errors" value={preview.summary.hasErrors} color={preview.summary.hasErrors > 0 ? "text-red-600" : "text-slate-400"} />
@@ -404,7 +410,7 @@ export function MarketingBulkUploadPanel() {
                 </p>
                 {preview.summary.hasErrors > 0 && (
                   <p className="text-xs text-amber-700 mt-0.5">
-                    {preview.summary.hasErrors} row(s) have errors and will be skipped.
+                    {preview.summary.hasErrors} {plural(preview.summary.hasErrors, "row has", "rows have")} errors and will be skipped.
                   </p>
                 )}
               </div>
@@ -432,7 +438,7 @@ export function MarketingBulkUploadPanel() {
       {result && phase === "done" && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
-            <SummaryCard label="Successfully Imported" value={result.imported} color="text-emerald-600" />
+            <SummaryCard label="Imported" value={result.imported} color="text-emerald-600" />
             <SummaryCard label="Failed" value={result.failed} color={result.failed > 0 ? "text-red-600" : "text-slate-400"} />
           </div>
 
@@ -444,7 +450,7 @@ export function MarketingBulkUploadPanel() {
 
           <Button variant="outline" onClick={clearFile} className="gap-2">
             <Upload className="size-4" />
-            Upload Another File
+            Upload another file
           </Button>
         </div>
       )}

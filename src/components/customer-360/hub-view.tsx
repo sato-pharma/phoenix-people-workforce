@@ -70,7 +70,7 @@ export function HubDetail({
   return (
     <div className="space-y-4">
       <header className={cn("border border-slate-200 bg-white p-5", adminPanelDepthClassName)}>
-        <p className="text-phx-2xs font-black uppercase tracking-[0.18em] text-slate-400">
+        <p className="text-phx-2xs font-black uppercase tracking-[0.18em] text-slate-500">
           {hub.kind === "doctor" ? "Validated doctor" : "Validated account"}
         </p>
         <h1 dir="auto" className="mt-1 break-words text-2xl font-black tracking-tight text-slate-950">
@@ -229,7 +229,7 @@ export function HubDetail({
                     <p className="break-words">
                       {pharmacy.pairs.length === 0
                         ? "No distributor code — its sales cannot be found yet"
-                        : pharmacy.pairs.map((pair) => `${distributorNames[pair.distributorCode] ?? "Unnamed distributor"} · customer ${pair.customerCode}`).join(" — ")}
+                        : [...new Set(pharmacy.pairs.map((pair) => `${distributorNames[pair.distributorCode] ?? "Unnamed distributor"} · customer ${pair.customerCode}`))].join(" — ")}
                     </p>
                   </div>
                   <div className="space-y-0.5 sm:text-right">
@@ -238,7 +238,7 @@ export function HubDetail({
                     <p className="break-words text-slate-500">
                       {closedMonths
                         .filter((month) => (sales?.byMonth[month] ?? 0) > 0)
-                        .map((month) => `${monthLabel(month).slice(0, 3)} ${egp(sales?.byMonth[month] ?? 0)}`)
+                        .map((month) => `${monthLabel(month).split(" ")[0]} ${egp(sales?.byMonth[month] ?? 0)}`)
                         .join(" · ") || "No sales in a closed month"}
                     </p>
                   </div>

@@ -544,7 +544,7 @@ export function runPhoenixCrmTodayTests(): void {
     // For the rep only (2026-10-31): his is the one landing that draws the panel.
     const started = home.indexOf("const repTodayPlanPromise =");
     assert.ok(
-      /const repTodayPlanPromise =\s*\(access\.role \?\? ""\)\.toLowerCase\(\) === "medical rep"\s*\? repDayBuilds\.get\(accessKey\(access\), \(\) => loadRepTodayPlan\(access\)\)\s*: Promise\.resolve\(null\);/.test(home),
+      /const repTodayPlanPromise =\s*\(access\.role \?\? ""\)\.toLowerCase\(\) === "medical rep"\s*\? repDayBuilds\.get\(accessKey\(access\), \(\) => startAfter\(cardsAfter, \(\) => loadRepTodayPlan\(access\)\)\)\s*: Promise\.resolve\(null\);/.test(home),
       "the day is read for the Medical Rep, the one landing that draws it",
     );
     // The prefix only: the call also carries the rep's picked keycard month (#5005). Through the shared build
@@ -684,7 +684,7 @@ export function runPhoenixCrmTodayTests(): void {
 
   // ── "Also visited today" under the Today plan (owner, 2026-12-05) ────────────────────────────────
   //
-  // Nadeen Muhammad's first three visits were all out of list, so her plan said 0 visited and her
+  // AI-0035's first three visits were all out of list, so her plan said 0 visited and her
   // morning's work was nowhere on it. The off-plan visits get their own block — AM and PM apart in its
   // heading, and NEVER added into a group's "visited", which counts the plan's own stops.
   {
@@ -706,7 +706,7 @@ export function runPhoenixCrmTodayTests(): void {
     assert.equal(todayAlsoVisitedTitle([]), null, "no off-plan visit, no block");
 
     // A pharmacy visit is in the day's off-plan list, and NEVER in this block: pharmacies are their own
-    // count (Hadeer Abdelnaser, 5 Dec 2026: "PM 2" over four rows, two of them pharmacies).
+    // count (B-95, 5 Dec 2026: "PM 2" over four rows, two of them pharmacies).
     const withPharmacy = buildTodayStops({
       planned: [],
       visitsToday: [

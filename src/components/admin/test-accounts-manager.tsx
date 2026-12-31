@@ -10,6 +10,9 @@ import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import type { TestAccount, TestAccountPerson, TestAccountsView } from "@/lib/admin/test-accounts";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
+import { replyMessage } from "@/lib/http/reply-words";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 type Props = {
   initial: TestAccountsView;
@@ -36,7 +39,7 @@ async function send(url: string, method: "POST" | "PATCH", body: Record<string, 
     method,
   });
   const json = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!response.ok) throw new Error(String(json.message ?? json.error ?? `HTTP ${response.status}`));
+  if (!response.ok) throw new Error(replyMessage(json, `Phoenix could not do this just now (${response.status}). Try again.`));
   return json;
 }
 
@@ -58,12 +61,12 @@ export function TestAccountsManager({ initial, initialError }: Props) {
     try {
       const response = await fetch("/api/admin/test-accounts");
       const json = (await response.json().catch(() => ({}))) as Partial<TestAccountsView> & { message?: string };
-      if (!response.ok) throw new Error(json.message ?? `HTTP ${response.status}`);
+      if (!response.ok) throw new Error(json.message ?? `Phoenix could not do this just now (${response.status}). Try again.`);
       setAccounts(json.accounts ?? []);
       setPeople(json.people ?? []);
       setError(null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(readFailureMessage(caught, String(caught)));
     } finally {
       setLoading(false);
     }
@@ -78,7 +81,7 @@ export function TestAccountsManager({ initial, initialError }: Props) {
       if (message) setNotice(message);
       await refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(saveFailureMessage(caught, String(caught)));
     } finally {
       setBusy(null);
     }
@@ -251,7 +254,7 @@ export function TestAccountsManager({ initial, initialError }: Props) {
             Open it in a private window — signing in here would replace your own session. It works once
             {link.expiresAt ? `, until ${cairoDateTime(link.expiresAt)}` : ""}. Then sign in with {link.loginId} and the password you chose.
           </p>
-          <p className="mt-3 break-all border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-phx-xs text-slate-700">{link.setupUrl}</p>
+          <p className="mt-3 [overflow-wrap:anywhere] border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-phx-xs text-slate-700"><BreakableCode value={link.setupUrl} /></p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button className="gap-1.5" onClick={() => void copyLink()} size="sm" type="button" variant="outline">
               <Copy className="h-3.5 w-3.5" />
@@ -291,7 +294,7 @@ export function TestAccountsManager({ initial, initialError }: Props) {
             Make test account
           </Button>
         </div>
-        <p className="mt-2 text-phx-sm text-slate-400">
+        <p className="mt-2 text-phx-sm text-slate-500">
           Only people with an active employee-portal login can be chosen, so a test account always opens in the employee portal.
         </p>
       </Card>
@@ -324,7 +327,7 @@ export function TestAccountsManager({ initial, initialError }: Props) {
                   <tr className="align-top" key={account.loginId}>
                     <td className="break-words py-3 pr-4">
                       <p className="font-semibold text-slate-900">{account.loginId}</p>
-                      {account.updatedAt ? <p className="text-phx-xs text-slate-400">{`Changed ${cairoDateTime(account.updatedAt)}`}</p> : null}
+                      {account.updatedAt ? <p className="text-phx-xs text-slate-500">{`Changed ${cairoDateTime(account.updatedAt)}`}</p> : null}
                     </td>
                     <td className="break-words py-3 pr-4">{worksAs(account)}</td>
                     <td className="break-words py-3 pr-4 text-slate-700">{status(account)}</td>

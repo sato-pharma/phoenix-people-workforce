@@ -186,6 +186,8 @@ export function runIndexAdviceAndPgauditTests() {
   const names = PRODUCTION_EXTENSIONS.map((e: { name: string }) => e.name);
   for (const ext of ["hypopg", "index_advisor", "pgaudit"]) assert.ok(names.includes(ext), `${ext} is in the restore baseline`);
   assert.ok(names.indexOf("hypopg") < names.indexOf("index_advisor"), "hypopg is created before index_advisor");
+  const pgaudit = PRODUCTION_EXTENSIONS.find((e: { name: string }) => e.name === "pgaudit") as { schema?: string } | undefined;
+  assert.equal(pgaudit?.schema, "extensions", "pgaudit is restored in extensions, where 20261229124206 moved it");
 
   // What scripts/index-advice.mjs calls worth building, through the script's own judgement.
   assert.equal(WORTHWHILE_DROP, 0.2);

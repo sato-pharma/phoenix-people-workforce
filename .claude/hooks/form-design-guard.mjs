@@ -48,6 +48,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   commentMask,
@@ -59,7 +60,8 @@ import {
   templateConcatSites,
 } from './lib/form-design-shapes.mjs';
 
-const REPO_ROOT = path.resolve(new URL('../../', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+// Never `.pathname`: it keeps the space in "F:\\Phoenix Workforce" as %20, and every read below then failed.
+const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 /** The two token files are always in scope: they declare the tokens and the constants built on them. */
 const ALWAYS_READ = ['src/components/ui/form-tokens.ts', 'src/components/ui/form-kit.tsx'];

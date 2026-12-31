@@ -184,7 +184,7 @@ export function runReconcileCountsRetiredApprovalTests() {
   );
 
   // The production shape: the replacement exists but came back undecided, so only the retired row
-  // carries the approval. This is Aya Abdullah's August row.
+  // carries the approval. This is PD-0004's August row.
   assert.equal(
     vacationBucket(
       [
@@ -269,7 +269,7 @@ export function runReconcileCountsRetiredApprovalTests() {
     deductions: buildDeductionBuckets([retiredApproval], {
       countSupersededApprovedAfter: FROZEN_AT,
     }),
-    // The run charged nothing for it — exactly Samia Ali Kasem Ali Gabr's August shape.
+    // The run charged nothing for it — exactly CN-0003's August shape.
     draftRows: [draftRow({ unpaidVacations: null })],
   });
   assert.equal(

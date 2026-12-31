@@ -126,7 +126,7 @@ async function loadCustomer(customerId: string): Promise<CustomerRow> {
 /**
  * The old-CRM contacts of THIS customer's own archived copy on the same territory — the row the old list import
  * archived as `imported_history` when the territory's list was loaded again under Phoenix ids (owner, 5 Dec 2026:
- * "check old crm locations", Ibrahim Hawas's Pedia list in Port Said - Domiat). The waiting row cannot carry that
+ * "check old crm locations", PD-0038's Pedia list in Port Said - Domiat). The waiting row cannot carry that
  * contact itself: one territory holds a contact once (`phoenix_crm_customers_reference_uidx`) and a reference is
  * never added late (`phoenix_crm_customers_no_late_reference`). Without this, a doctor the previous rep checked in
  * on for months read as "no reading at all". Matched strictly: same seat, same test flag, the same name once its
@@ -201,13 +201,20 @@ export async function blockedReasonFor(customer: Pick<CustomerRow, "id" | "statu
   if (customer.listType !== "AM" && customer.listType !== "PM") return "A pharmacy is never validated.";
   const supabase = getSupabaseAdmin();
   const [places, reviews] = await Promise.all([
-    supabase.from("phoenix_crm_places").select("id").eq("customer_id", customer.id).eq("status", "active").limit(1),
-    supabase.from("phoenix_crm_validation_reviews").select("id").eq("customer_id", customer.id).eq("status", "pending").limit(1),
+    supabase.from("phoenix_crm_places").select("id").eq("customer_id", customer.id).eq("status", "active"),
+    supabase.from("phoenix_crm_validation_reviews").select("id, place_id").eq("customer_id", customer.id).eq("status", "pending"),
   ]);
   throwIfError(places.error);
   throwIfError(reviews.error);
-  if ((places.data ?? []).length > 0) return "This customer already has a validated place. Move that place instead.";
-  if ((reviews.data ?? []).length > 0) return "This customer's place is waiting on Place checks. Decide it there first.";
+  // 🔴 A PENDING REVIEW COUNTS ONLY WHILE ITS PLACE IS ACTIVE, AND IT IS ASKED FIRST (23 Dec 2026, the code
+  // review; the rule is 14 Nov 2026). The active place answered first, so the waiting sentence could only
+  // be reached by a review left on a place NO LONGER in use: one Place checks does not list
+  // (`reviewStillToDecide`), so the sentence sent him to a page with nothing to decide. A place the door is
+  // really holding read "already has a validated place" instead.
+  const activePlaceIds = new Set(((places.data ?? []) as Row[]).map((place) => String(place.id)));
+  const waitingOnPlaceChecks = ((reviews.data ?? []) as Row[]).some((review) => activePlaceIds.has(String(review.place_id)));
+  if (waitingOnPlaceChecks) return "This customer's place is waiting on Place checks. Decide it there first.";
+  if (activePlaceIds.size > 0) return "This customer already has a validated place. Move that place instead.";
   return null;
 }
 

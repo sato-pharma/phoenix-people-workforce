@@ -25,17 +25,24 @@
  *     a patched build could of course lie about either. That is why neither refuses anything and why
  *     neither is ever the only evidence: the fix's own coordinates, its accuracy and the server's
  *     receipt are all on the visit already.
- *   · `app_revision` and `user_agent` are read on the SERVER, from the running build and from the
- *     request's own headers, so a patched client cannot report them falsely at all.
+ *   · `app_revision`, `user_agent`, `phone_model`, `network_address` and `session_id` are read on the SERVER, from the
+ *     running build and from the request's own headers and sign-in, never from the body. The address is what lets two
+ *     visits far apart be seen to come from one home line (server/location-patterns.ts); the sign-in and the model are
+ *     what let a visit from a colleague's phone be told from one after a cleared browser (server/visit-phones.ts).
  *
  * 🔴 NOT A DEVICE SCAN. No package list, no APK inspection, no handset serial — the owner forbids a
  * package or APK scan by name. An install id is a random value a browser keeps in its own storage and
- * clears with its site data.
+ * clears with its site data, and the model is the one word an Android browser answers when the server asks for it
+ * (`Accept-CH` in next.config.ts; his word, 26 Dec 2026: "exact phone model"). An iPhone never answers.
  */
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 
+import { phoenixSessionCookieName, verifySessionToken } from "@/lib/auth/session-token";
 import { getDeployRevision } from "@/lib/observability/deploy-identity";
+import { isUuid } from "@/lib/phoenix-crm/plan-rules";
+import { type ReadingMarks } from "@/lib/phoenix-crm/reading-marks";
+import { clientAddress } from "@/lib/security/client-address";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 export type CaptureProvenanceInput = {
@@ -53,6 +60,8 @@ export type CaptureProvenanceInput = {
   deviceInstallId: string | null;
   /** How long the phone held this save before it arrived (visit-resend-rules.ts). Null for a save never held. */
   queuedSeconds: number | null;
+  /** What the phone said beside the position (reading-marks.ts). Null is NOT ASKED: an older page. */
+  readingMarks: ReadingMarks | null;
   isTest: boolean;
 };
 
@@ -78,10 +87,45 @@ export function fixAgeSeconds(fixTakenAt: string | null, deviceCapturedAt: strin
 }
 
 /** The request's own User-Agent, or null. Never throws: outside a request scope there is none. */
-async function userAgent(): Promise<string | null> {
+export async function requestUserAgent(): Promise<string | null> {
   try {
     const value = (await headers()).get("user-agent");
     return value ? value.slice(0, 400) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The internet address the request came from, as the edge saw it, or null. Never throws, for the same reason. */
+export async function requestAddress(): Promise<string | null> {
+  try {
+    return clientAddress({ headers: await headers() });
+  } catch {
+    return null;
+  }
+}
+
+/** "SM-A155F" out of the header's own quotes, or null: an iPhone never sends it, and a computer sends it empty. */
+export function phoneModelOf(header: string | null): string | null {
+  const model = (header ?? "").replace(/^"|"$/g, "").replace(/\\(.)/g, "$1").trim().slice(0, 60);
+  return model || null;
+}
+
+/** The exact model the browser named, or null. Never throws, for the same reason. */
+export async function requestPhoneModel(): Promise<string | null> {
+  try {
+    return phoneModelOf((await headers()).get("sec-ch-ua-model"));
+  } catch {
+    return null;
+  }
+}
+
+/** The sign-in the request came from, as the signed cookie says, or null. Never throws, for the same reason. */
+export async function requestSessionId(): Promise<string | null> {
+  try {
+    const sid = verifySessionToken((await cookies()).get(phoenixSessionCookieName)?.value)?.sid ?? null;
+    // The column is a uuid: any other shape would lose the whole row, not this one fact.
+    return isUuid(sid) ? sid : null;
   } catch {
     return null;
   }
@@ -109,7 +153,11 @@ export async function recordCaptureProvenance(input: CaptureProvenanceInput): Pr
           queued_seconds: input.queuedSeconds,
           device_install_id: input.deviceInstallId,
           app_revision: getDeployRevision(),
-          user_agent: await userAgent(),
+          user_agent: await requestUserAgent(),
+          phone_model: await requestPhoneModel(),
+          network_address: await requestAddress(),
+          session_id: await requestSessionId(),
+          reading_marks: input.readingMarks,
           is_test: input.isTest,
         },
         { onConflict: "visit_id" },

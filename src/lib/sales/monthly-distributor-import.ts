@@ -1,9 +1,12 @@
 import ExcelJS from "exceljs";
 import { unstable_cache } from "next/cache.js";
+import { cache } from "react";
 
 import { writeAuditLog } from "@/lib/admin/audit";
 import type { PhoenixRole } from "@/lib/auth/permissions";
 import { invalidateSalesDashboardCache } from "@/lib/dashboard/invalidation";
+import { namesByHrId } from "@/lib/employees/names-by-hr-id";
+import { logError } from "@/lib/observability/log";
 import {
   isConfidentialRevealRole,
   isHeadOfficeLine,
@@ -20,7 +23,13 @@ import {
 } from "@/lib/sales/closing-organogram-regions";
 import { applyClosingAreaMerges, markMergedAreaRowsStatic } from "@/lib/sales/closing-area-merges";
 import { SalesWorkflowError } from "@/lib/sales/contracts";
-import { applyImportStoreRules, assertPeriodNotLocked } from "@/lib/sales/import-store-rules";
+import {
+  countDistributorCompanies,
+  distributorCompanyCode,
+  distributorCompanyName,
+  distributorFileLabel,
+} from "@/lib/sales/distributor-company";
+import { applyImportStoreRules, assertPeriodNotLocked, discardPendingImportBatch } from "@/lib/sales/import-store-rules";
 // The lock check moved to import-store-rules.ts (REC-008); this address keeps working for every caller.
 export { assertPeriodNotLocked, type PeriodLockReader } from "@/lib/sales/import-store-rules";
 import { JULY_2026_DIRECT_PERIOD, JULY_2026_DIRECT_ROWS } from "@/lib/sales/july-2026-direct-orders";
@@ -42,8 +51,9 @@ import {
 import { finalizeSosBatchAndAuditSupersede } from "@/lib/sales/source-of-sales-batch-supersede";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin, rpcAll, toQueryError } from "@/lib/supabase/server";
-import { writeStoreSplitNetForBatch } from "@/lib/sales/attribution-store-split-refresh";
+import { writeStoreSplitNetForBatch, writeStoreSplitNetForPeriods } from "@/lib/sales/attribution-store-split-refresh";
 import { holdImportTailRepair, releaseImportTailRepair } from "@/lib/sales/import-tail-repair";
+import { keepLocationCodes } from "@/lib/pharmacy-register/server/location-code-store";
 
 export type SalesDistributorOption = {
   code: string;
@@ -201,6 +211,8 @@ export type DistributorSalesValidationResult = {
    * holds those bytes, just before the save; the save stores it and the duplicate guard compares it.
    */
   fileSha256?: string | null;
+  /** Each file's own fingerprint when the batch is read from several (uploadMemberFingerprints). */
+  fileSha256Members?: readonly string[] | null;
   importableRows: number;
   issues: DistributorSalesValidationIssue[];
   period: string | null;
@@ -232,6 +244,8 @@ export type SourceOfSalesUploadBatch = {
   totalQty: number;
   totalValue: number;
   uploadedBy: string;
+  /** Who the screen says uploaded it (`uploaderLabel`); null only when the names did not load. */
+  uploadedByName?: string | null;
   warningRows: number;
 };
 
@@ -2307,10 +2321,13 @@ export async function listSalesImportDistributors(): Promise<SalesDistributorOpt
     .order("distributor_name", { ascending: true });
 
   if (error) throw error;
-  return (data ?? []).map((row) => ({
-    code: String(row.distributor_code ?? ""),
-    name: String(row.distributor_name ?? ""),
-  }));
+  // Each option is a FILE to upload, named under its company. The name is only shown; a step or a batch keys on the code.
+  return (data ?? [])
+    .map((row) => ({
+      code: String(row.distributor_code ?? ""),
+      name: distributorFileLabel(row.distributor_code, String(row.distributor_name ?? "")),
+    }))
+    .sort((left, right) => left.name.localeCompare(right.name));
 }
 
 function mapSourceOfSalesProduct(row: Record<string, unknown>): SourceOfSalesProduct {
@@ -2518,7 +2535,8 @@ function mapSourceOfSalesBatch(row: Record<string, unknown>): SourceOfSalesUploa
       : [],
     createdAt: String(row.created_at ?? ""),
     distributorCode: String(row.distributor_code ?? ""),
-    distributorName: String(row.distributor_name ?? ""),
+    // The batch is one file. Shown only; the stored name is untouched.
+    distributorName: distributorFileLabel(row.distributor_code, String(row.distributor_name ?? "")),
     failedRows: Number(row.failed_rows ?? 0),
     fileName: String(row.file_name ?? ""),
     fileSha256: typeof row.file_sha256 === "string" && row.file_sha256 ? row.file_sha256 : null,
@@ -2533,6 +2551,11 @@ function mapSourceOfSalesBatch(row: Record<string, unknown>): SourceOfSalesUploa
     uploadedBy: String(row.uploaded_by ?? "system"),
     warningRows: Number(row.warning_rows ?? 0),
   };
+}
+
+/** A person's name; the id when it is a person's but nobody holds it now; "System" for a job's own label. */
+export function uploaderLabel(uploadedBy: string, name: string | null): string {
+  return name ?? (/^[a-z]{1,3}(-?\d+)?$/i.test(uploadedBy.trim()) ? uploadedBy : "System");
 }
 
 export async function listSourceOfSalesUploadBatches(): Promise<SourceOfSalesUploadBatch[]> {
@@ -2551,13 +2574,20 @@ export async function listSourceOfSalesUploadBatches(): Promise<SourceOfSalesUpl
     if (pageRows.length < pageSize) break;
   }
 
-  return rows.map((row) => mapSourceOfSalesBatch(row));
+  // A name is a courtesy here: a failed read leaves the id on screen and never empties the list.
+  const names = await namesByHrId(rows.map((row) => String(row.uploaded_by ?? ""))).catch(() => null);
+  return rows.map((row) => {
+    const batch = mapSourceOfSalesBatch(row);
+    return { ...batch, uploadedByName: names && uploaderLabel(batch.uploadedBy, names.get(batch.uploadedBy)) };
+  });
 }
 
 export type DistributorUploadStatus = {
-  /** Active distributors in the master (the "expected to upload" set). */
+  /** Active codes in the master (the "expected to upload" set). A code is one FILE; a company can send several. */
   expectedCount: number;
-  /** Distinct active distributors with a VALIDATED batch for the period. */
+  /** The companies those files come from (distributor-company.ts). */
+  companyCount: number;
+  /** Distinct active codes with a VALIDATED batch for the period. */
   uploadedCount: number;
   /** Expected − uploaded; "awaiting upload" so a low total isn't read as real zero. */
   awaitingCount: number;
@@ -2566,7 +2596,7 @@ export type DistributorUploadStatus = {
 };
 
 /**
- * Upload coverage for a period: how many distributors have a validated batch vs how many are
+ * Upload coverage for a period: how many distributor files have a validated batch vs how many are
  * expected (active master). Lets a dashboard distinguish "awaiting upload" from a genuine zero.
  */
 export async function getDistributorUploadStatus(period: string): Promise<DistributorUploadStatus> {
@@ -2598,7 +2628,13 @@ export async function getDistributorUploadStatus(period: string): Promise<Distri
   }
   const expectedCount = expected.size;
   const uploadedCount = uploaded.size;
-  return { expectedCount, uploadedCount, awaitingCount: Math.max(0, expectedCount - uploadedCount), lastUploadedAt };
+  return {
+    expectedCount,
+    companyCount: countDistributorCompanies(expected),
+    uploadedCount,
+    awaitingCount: Math.max(0, expectedCount - uploadedCount),
+    lastUploadedAt,
+  };
 }
 
 /** Exported so tests can drive the pure `buildSourceOfSalesDashboard` directly (it already takes
@@ -2791,8 +2827,10 @@ export function buildSourceOfSalesDashboard(input: {
     countedBatches.forEach((batch) => {
       const batchTotals = { rowCount: batch.rowCount, totalBonusQty: batch.totalBonusQty, totalQty: batch.totalQty, totalValue: batch.totalValue };
       addDashboardTotals(totals, batchTotals);
-      const key = batch.distributorCode;
-      const distributor = distributorMap.get(key) ?? { ...emptyTotals(), distributorCode: batch.distributorCode, distributorName: batch.distributorName, sheetCount: 0 };
+      // One row per company: Ibn Sina's sheets add up into Ibn Sina.
+      const key = distributorCompanyCode(batch.distributorCode);
+      const distributor = distributorMap.get(key)
+        ?? { ...emptyTotals(), distributorCode: key, distributorName: distributorCompanyName(key, batch.distributorName), sheetCount: 0 };
       distributor.sheetCount += 1;
       addDashboardTotals(distributor, batchTotals);
       distributorMap.set(key, distributor);
@@ -2863,13 +2901,17 @@ export function buildSourceOfSalesDashboard(input: {
   // byDistributor: re-aggregate from the visible product rows via batchId
   const batchById = new Map(countedBatches.map((b) => [b.batchId, b]));
   const sheetCountByCode = new Map<string, number>();
-  countedBatches.forEach((b) => sheetCountByCode.set(b.distributorCode, (sheetCountByCode.get(b.distributorCode) ?? 0) + 1));
+  countedBatches.forEach((b) => {
+    const company = distributorCompanyCode(b.distributorCode);
+    sheetCountByCode.set(company, (sheetCountByCode.get(company) ?? 0) + 1);
+  });
   const distMap = new Map<string, SourceOfSalesDashboardDistributor>();
   visibleProducts.forEach((row) => {
     const batch = batchById.get(row.batchId ?? "");
     if (!batch) return;
-    const key = batch.distributorCode;
-    const current = distMap.get(key) ?? { ...emptyTotals(), distributorCode: batch.distributorCode, distributorName: batch.distributorName, sheetCount: sheetCountByCode.get(key) ?? 0 };
+    const key = distributorCompanyCode(batch.distributorCode);
+    const current = distMap.get(key)
+      ?? { ...emptyTotals(), distributorCode: key, distributorName: distributorCompanyName(key, batch.distributorName), sheetCount: sheetCountByCode.get(key) ?? 0 };
     addDashboardTotals(current, row);
     distMap.set(key, current);
   });
@@ -3347,6 +3389,8 @@ export async function persistDistributorSalesUpload(
     priceDistributorOf: (row) => row.distributorCode,
     totalRows: result.rowCount,
     sheetTotals: { totalQty: result.totals.totalQty, totalValue: result.totals.totalValue },
+    lineOf: (row) => row.officialLine,
+    fileSha256Members: result.fileSha256Members ?? null,
     fileSha256: result.fileSha256 ?? null,
   });
   const parsedRows = stored.rows;
@@ -3384,6 +3428,7 @@ export async function persistDistributorSalesUpload(
       blocking_reasons: result.blockingReasons,
       uploaded_by: uploadedBy,
       file_sha256: result.fileSha256 ?? null,
+      file_sha256_members: result.fileSha256Members?.length ? [...result.fileSha256Members] : null,
     })
     .select("id,created_at")
     .single();
@@ -3391,7 +3436,15 @@ export async function persistDistributorSalesUpload(
   if (batchInsert.error) throw batchInsert.error;
 
   const batchId = String(batchInsert.data.id);
-  await insertSourceOfSalesRows(supabase, batchId, parsedRows);
+  try {
+    await insertSourceOfSalesRows(supabase, batchId, parsedRows);
+  } catch (error) {
+    // Nothing of a pending batch counts yet. Take it back out, with the chunks already in, so a refused
+    // row never leaves an orphan the duplicate guard goes on naming. A blocked batch is not pending and
+    // stays, as it always did.
+    await discardPendingImportBatch(supabase, batchId);
+    throw error;
+  }
 
   const summaries = sourceOfSalesSummaryRows(batchId, result);
   if (summaries.length > 0) {
@@ -3474,6 +3527,7 @@ export async function persistDistributorSalesUpload(
     invalidateSalesDashboardCache("source of sales import — split net written, attribution refreshed");
     // The tail landed: cross the repair note off, so the drain never rebuilds this file again.
     await releaseImportTailRepair(supabase, tailRepair);
+    await keepLocationCodes(parsedRows);
   }
 
   return {
@@ -3527,6 +3581,8 @@ export async function createSourceOfSalesUploadFromBuffer(input: {
    * every time. Absent, the buffer is the chosen file and is hashed itself.
    */
   fileSha256?: string | null;
+  /** Each chosen file's own fingerprint when the workbook was built from several (uploadMemberFingerprints). */
+  fileSha256Members?: readonly string[] | null;
 }) {
   const references = await loadSalesReferenceData();
   const parsed = await parseDistributorSalesWorkbookBuffer({
@@ -3547,7 +3603,7 @@ export async function createSourceOfSalesUploadFromBuffer(input: {
     return { ...result, batchId: null as string | null, createdAt: null as string | null };
   }
   return persistDistributorSalesUpload(
-    { ...parsed, fileSha256: input.fileSha256 ?? fileSha256(input.buffer) },
+    { ...parsed, fileSha256: input.fileSha256 ?? fileSha256(input.buffer), fileSha256Members: input.fileSha256Members ?? null },
     input.uploadedBy,
   );
 }
@@ -3602,6 +3658,35 @@ export async function deleteSourceOfSalesUploadBatch(input: {
     },
     summary: "Source of Sales uploaded sheet deleted.",
   });
+
+  // 🔴 A DELETED UPLOAD LEAVES THE MONTH'S TOTALS TOO. The batch's own rollups go with it, but
+  // au.monthly_store_split_net and au.monthly_attribution_rollup are keyed by month, not by batch, so
+  // Sales vs Target and achievement went on counting the deleted file until some later import of that
+  // month happened to refresh them. The same pair the import's own tail runs, in the same order — the net
+  // first, because attribution reads it — and both leave a published line as it was published. Only for
+  // a batch that counted (validated), under a month there is to rebuild.
+  const deletedPeriod = typeof existing.period === "string" ? existing.period.trim() : "";
+  if (existing.status === "validated" && /^\d{4}-\d{2}$/.test(deletedPeriod)) {
+    try {
+      await writeStoreSplitNetForPeriods(supabase, [deletedPeriod]);
+      const refreshed = await supabase.rpc("phx_refresh_attribution_for_period", { p_period: deletedPeriod });
+      if (refreshed.error) throw refreshed.error;
+    } catch (error) {
+      // The upload IS gone by now, so say that, and say what is left stale: a bare failure would read
+      // as "nothing was deleted".
+      logError("Source of Sales upload deleted, but the month's totals were not rebuilt", {
+        labels: { event: "sos_delete_totals_not_rebuilt", batchId: input.batchId, period: deletedPeriod },
+        error,
+      });
+      throw new SalesWorkflowError(
+        "delete_totals_not_rebuilt",
+        `The upload was deleted, but the Sales vs Target totals for ${deletedPeriod} could not be rebuilt and still count it. Importing any sheet for ${deletedPeriod} rebuilds them.`,
+        500,
+      );
+    } finally {
+      invalidateSalesDashboardCache("source of sales upload deleted — split net rewritten, attribution refreshed");
+    }
+  }
 
   return true;
 }
@@ -4481,7 +4566,10 @@ export function selectClosingLines(rawLines: readonly unknown[]): string[] {
   return [...lines].sort((left, right) => left.localeCompare(right));
 }
 
-export async function listMonthlyClosingLines(): Promise<string[]> {
+// The closing's lists are asked once per page: a page showing several months asked each of them once a month (25 Dec 2026,
+// "Fix Performance Review"). React's `cache` lives for one page render and remembers nothing outside one, so an export, a
+// publish and a job read for themselves as always. Each caller is handed its own array.
+const readClosingLines = /* @__PURE__ */ cache(async (): Promise<string[]> => {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("source_of_sales_products")
@@ -4491,9 +4579,13 @@ export async function listMonthlyClosingLines(): Promise<string[]> {
   if (error) throw toQueryError(error);
 
   return selectClosingLines((data ?? []).map((row) => (row as Record<string, unknown>).line));
+});
+
+export async function listMonthlyClosingLines(): Promise<string[]> {
+  return [...(await readClosingLines())];
 }
 
-export async function listMonthlyClosingPeriods(): Promise<string[]> {
+const readClosingPeriods = /* @__PURE__ */ cache(async (): Promise<string[]> => {
   const supabase = getSupabaseAdmin();
   const rows = new Set<string>();
   const pageSize = 1000;
@@ -4518,9 +4610,13 @@ export async function listMonthlyClosingPeriods(): Promise<string[]> {
 
   return [...rows]
     .sort((left, right) => right.localeCompare(left));
+});
+
+export async function listMonthlyClosingPeriods(): Promise<string[]> {
+  return [...(await readClosingPeriods())];
 }
 
-async function listActiveSalesAreas(): Promise<SalesAreaReference[]> {
+const readActiveSalesAreas = /* @__PURE__ */ cache(async (): Promise<SalesAreaReference[]> => {
   const supabase = getSupabaseAdmin();
   // Region name is sourced from the regions master and joined by region_code. The areas
   // table does NOT carry region_name in every Supabase project (schema diverges across
@@ -4548,9 +4644,13 @@ async function listActiveSalesAreas(): Promise<SalesAreaReference[]> {
     (areasResult.data ?? []) as Array<Record<string, unknown>>,
     regionNameByCode,
   );
+});
+
+async function listActiveSalesAreas(): Promise<SalesAreaReference[]> {
+  return (await readActiveSalesAreas()).map((area) => ({ ...area }));
 }
 
-async function listLineProductsForClosing(line: string): Promise<SalesProductReference[]> {
+const readLineProductsForClosing = /* @__PURE__ */ cache(async (line: string): Promise<SalesProductReference[]> => {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("source_of_sales_products")
@@ -4574,6 +4674,10 @@ async function listLineProductsForClosing(line: string): Promise<SalesProductRef
       source: String(record.source ?? ""),
     };
   });
+});
+
+async function listLineProductsForClosing(line: string): Promise<SalesProductReference[]> {
+  return (await readLineProductsForClosing(line)).map((product) => ({ ...product }));
 }
 
 /**
@@ -4590,12 +4694,6 @@ async function listLineProductsForClosing(line: string): Promise<SalesProductRef
  */
 export type MonthlyClosingParts = {
   combined: MonthlyClosingMatrix;
-  /**
-   * Per area|product, the EPDA units rule 2 landed on each area (owner, 2026-11-04), whole month —
-   * set by the store-split loader for the EPDA tab of the downloads (closing-epda-sheet.ts). Already
-   * inside `combined`; absent before October 2026 and on every line rule 2 does not reach.
-   */
-  epdaUnits?: ReadonlyMap<string, number>;
   retail: MonthlyClosingMatrix;
   directCells: MonthlyClosingDirectCell[];
   /**

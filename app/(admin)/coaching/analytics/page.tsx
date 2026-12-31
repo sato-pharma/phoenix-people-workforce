@@ -97,7 +97,7 @@ export default async function CoachingAnalyticsPage() {
               </Link>
               {showSkillsSurveyLink ? (
                 <Link
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-phx-accent px-5 py-2.5 text-sm font-black text-white shadow-[0_18px_42px_rgba(249,115,22,0.22)] transition hover:bg-phx-accent-hover"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-orange-600 px-5 py-2.5 text-sm font-black text-white shadow-[0_18px_42px_rgba(249,115,22,0.22)] transition hover:bg-orange-700"
                   href="/coaching/skills-survey"
                 >
                   <ListChecks className="h-4 w-4" />
@@ -108,7 +108,7 @@ export default async function CoachingAnalyticsPage() {
           }
           badges={
             <div className="flex flex-wrap gap-2">
-              <AdminInsightChip>Quarterly intelligence</AdminInsightChip>
+              <AdminInsightChip>Quarterly results</AdminInsightChip>
               <AdminInsightChip tone="orange">Field Excellence</AdminInsightChip>
               <AdminInsightChip tone="slate">Development progress</AdminInsightChip>
             </div>

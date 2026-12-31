@@ -114,7 +114,7 @@ export async function loadCallRateReport(
   // The duplicate collapse below keys on the agent's CRM id, and the rate matches a check-in to a
   // visit of the SAME agent, so neither ever looks across reps: these reps' rows give these reps'
   // figures whether or not anyone else's month was read beside them.
-  const narrowTo = input.agents ? { agentCrmOrHrIds: { crmIds: input.agents.crmIds, hrIds: input.agents.hrIds } } : {};
+  const narrowTo = input.agents ? { agentCrmOrHrIds: { crmIds: input.agents.crmIds, hrIds: input.agents.hrIds }, inOneStatement: true } : {};
   const reuseRecentWindow = input.reuseRecentWindow === true;
   const [rawVisits, checkins, holidays, cutover, startedWindows] = await Promise.all([
     queryVisits<VisitForCallRate & { crm_visit_id: number | null; double_crm_id: number | null }>({

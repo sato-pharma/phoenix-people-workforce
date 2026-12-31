@@ -14,6 +14,7 @@ import {
   phxFieldClassName,
 } from "@/components/ui/form-tokens";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
+import { BreakableCode } from "@/components/ui/breakable-code";
 
 /**
  * THE SECOND SIGN-IN STEP, on a Super Admin's own profile (src/lib/auth/second-step.ts; the route is
@@ -235,7 +236,7 @@ export function SecondStepCard() {
         <span className="inline-flex border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-phx-xs font-semibold uppercase tracking-wider text-orange-600">
           Security
         </span>
-        <span className="text-phx-xs font-medium text-slate-400">Second sign-in step</span>
+        <span className="text-phx-xs font-medium text-slate-500">Second sign-in step</span>
       </div>
 
       <p className="text-sm text-slate-600">
@@ -338,8 +339,8 @@ export function SecondStepCard() {
           </p>
           <ul className="grid grid-cols-2 gap-2 border border-slate-300 bg-white p-3">
             {recoveryCodes.map((recoveryCode) => (
-              <li className="break-all font-mono text-sm font-bold text-slate-900" key={recoveryCode}>
-                {recoveryCode}
+              <li className="[overflow-wrap:anywhere] font-mono text-sm font-bold text-slate-900" key={recoveryCode}>
+                <BreakableCode value={recoveryCode} />
               </li>
             ))}
           </ul>
@@ -390,7 +391,7 @@ export function SecondStepCard() {
 
       {loaded && others.length > 0 && (
         <div className="mt-5">
-          <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-400">Other Super Admin accounts</p>
+          <p className="text-phx-xs font-semibold uppercase tracking-wider text-slate-500">Other Super Admin accounts</p>
           <ul className="mt-2 space-y-2">
             {others.map((other) => (
               <li

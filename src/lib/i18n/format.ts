@@ -1,4 +1,5 @@
 import { parseDateOnly } from "../date-only.ts";
+import { cairoDateTime12h, formatStableEnGb } from "../format/cairo-datetime.ts";
 
 import { defaultIntlLocale, type AppLocale, DEFAULT_LOCALE } from "./config.ts";
 
@@ -73,17 +74,21 @@ export function currentCairoMinutesOfDay(now: Date = new Date()): number {
   return hours * 60 + minutes;
 }
 
+// ONE FORMATTER, KEPT. Building one costs about 120 microseconds and using it about 3: the Customer potential
+// board asks for the day of 35,000 rows, and building one each time held the server 4.4 s (25 Dec 2026).
+const CAIRO_DATE_PARTS = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  timeZone: PHOENIX_BUSINESS_TIME_ZONE,
+});
+
 // Today's calendar date in Africa/Cairo — use this instead of new Date().getFullYear()/
 // getMonth()/getDate() for any "default to the current period" UI state. The server
 // (UTC) and a Cairo browser can disagree on the date/month near midnight Cairo time;
 // computing from the raw runtime clock renders a different default period per side.
 export function currentCairoDateParts(now: Date = new Date()): { year: number; month: number; day: number } {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    timeZone: PHOENIX_BUSINESS_TIME_ZONE,
-  }).formatToParts(now);
+  const parts = CAIRO_DATE_PARTS.formatToParts(now);
   const year = Number(parts.find((part) => part.type === "year")?.value ?? "0");
   const month = Number(parts.find((part) => part.type === "month")?.value ?? "0");
   const day = Number(parts.find((part) => part.type === "day")?.value ?? "0");
@@ -122,6 +127,13 @@ function asValidDateTime(value: Date | string | null | undefined) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** "24 Dec 2026". English is written the British way: `en-EG` prints "Dec 24, 2026" on some engines. */
+function dayFirst(date: Date, locale: AppLocale | null | undefined, options: Intl.DateTimeFormatOptions) {
+  if (normalizeLocale(locale) !== "en") return new Intl.DateTimeFormat(defaultIntlLocale(normalizeLocale(locale)), options).format(date);
+  if (options.month === "short") return formatStableEnGb(date, options);
+  return new Intl.DateTimeFormat("en-GB", options).format(date);
+}
+
 export function formatDateValue(
   value: Date | string | null | undefined,
   locale?: AppLocale | null,
@@ -136,13 +148,13 @@ export function formatDateValue(
     return typeof value === "string" ? value : "-";
   }
 
-  return new Intl.DateTimeFormat(defaultIntlLocale(normalizeLocale(locale)), {
+  return dayFirst(date, locale, {
     day: "2-digit",
     month: "short",
     year: "numeric",
     timeZone: PHOENIX_BUSINESS_TIME_ZONE,
     ...options,
-  }).format(date);
+  });
 }
 
 // ── Owner-specified notification format (2026-08-04) ──────────────────────────
@@ -226,11 +238,8 @@ export function formatPhoenixDateTime(value: Date | string | null | undefined) {
   return `${formatPhoenixTime(date)}, ${formatPhoenixLongDate(date)}`;
 }
 
-export function formatDateTimeValue(
-  value: Date | string | null | undefined,
-  locale?: AppLocale | null,
-  options: Intl.DateTimeFormatOptions = {},
-) {
+/** "24 Dec 2026, 02:05 PM" in Africa/Cairo. */
+export function formatDateTimeValue(value: Date | string | null | undefined, locale?: AppLocale | null) {
   if (!value) {
     return "-";
   }
@@ -240,6 +249,7 @@ export function formatDateTimeValue(
     return typeof value === "string" ? value : "-";
   }
 
+  if (normalizeLocale(locale) === "en") return cairoDateTime12h(date.toISOString());
   return new Intl.DateTimeFormat(defaultIntlLocale(normalizeLocale(locale)), {
     day: "2-digit",
     hour: "2-digit",
@@ -247,6 +257,5 @@ export function formatDateTimeValue(
     month: "short",
     year: "numeric",
     timeZone: PHOENIX_BUSINESS_TIME_ZONE,
-    ...options,
   }).format(date);
 }

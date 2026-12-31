@@ -1,4 +1,5 @@
 import { canSeeEmployee, type AccessContext } from "@/lib/auth/permissions";
+import { hrIdLookupKeys } from "@/lib/hr-id";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 /**
@@ -18,7 +19,8 @@ export async function assertCanEditEmployeeRecord(access: AccessContext, origina
   const { data, error } = await getSupabaseAdmin()
     .from("employees")
     .select("hr_id, manager_hr_id")
-    .eq("hr_id", hrId.toUpperCase())
+    // Every spelling the id may be stored in: not every hr_id is uppercase.
+    .in("hr_id", hrIdLookupKeys(hrId))
     .limit(1)
     .maybeSingle();
   if (error) throw new Error("Forbidden: the employee record could not be checked for access.");

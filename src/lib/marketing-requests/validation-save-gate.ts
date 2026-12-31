@@ -59,6 +59,11 @@ export type SaveGatePharmacy = {
    */
   license?: unknown;
   name: string;
+  /**
+   * Added with its location and its code on file: the server places and validates it from its own records, so the desk
+   * is not asked to pin it (owner, 24 Dec 2026). Its name and codes are still checked like any other's.
+   */
+  onRecord?: boolean;
   /** Whether the attached pharmacy has a location on file. Absent on a new one. */
   storedHasLocation?: boolean;
   source: "new" | "existing";
@@ -177,7 +182,7 @@ export function describeMissingSaveRequirement(
         continue;
       }
       if (!pharmacy.name.trim()) return `Enter a name for Pharmacy ${pharmacyIndex + 1} under ${customerLabel}.`;
-      if (isDeskMode && !hasPin(pharmacy.capture)) return `Pin ${pharmacyLabel}'s location on the map.`;
+      if (isDeskMode && !pharmacy.onRecord && !hasPin(pharmacy.capture)) return `Pin ${pharmacyLabel}'s location on the map.`;
       // Asked before anything below it, because everything below it depends on the answer. An
       // unanswered type used to read as "pharmacy" and sail straight through this loop.
       if (!venueTypeIsAnswered(pharmacy.venueType)) {

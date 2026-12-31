@@ -21,6 +21,7 @@ import { resolveNotificationPersonRecipients } from "@/lib/notifications/role-re
 import { createSystemNotification } from "@/lib/notifications/system";
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { plural } from "@/lib/format/plural";
 
 /** Above this the run stops and asks: the map almost certainly broke, rather than this many codes left. */
 export const SYNC_RETIRE_LIMIT = 500;
@@ -88,7 +89,7 @@ export function hiddenVendorNotice(name: string): { title: string; message: stri
 export function ambiguousPairsNotice(ambiguousPairs: number): { title: string; message: string } | null {
   if (ambiguousPairs <= 0) return null;
   return {
-    message: `${ambiguousPairs} pharmacy code(s) now sit on more than one reference row under one vendor. Customer Validation reads those as ambiguous rather than matched, so they need clearing.`,
+    message: `${ambiguousPairs} pharmacy ${plural(ambiguousPairs, "code")} now sit on more than one reference row under one vendor. Customer Validation reads those as ambiguous rather than matched, so they need clearing.`,
     title: `Pharmacy codes turned ambiguous: ${ambiguousPairs}`,
   };
 }

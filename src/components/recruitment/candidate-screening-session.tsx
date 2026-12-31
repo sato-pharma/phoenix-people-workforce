@@ -99,6 +99,8 @@ import {
   adminRecessedDepthClassName,
   adminThumbBarDepthClassName,
 } from "@/components/admin/admin-design-tokens";
+import { plural } from "@/lib/format/plural";
+import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 
 type LoadedCandidate = {
   profile: CandidateProfile;
@@ -486,7 +488,7 @@ export function CandidateScreeningSession({
       } catch (caught) {
         setFailed((prev) => ({
           ...prev,
-          [candidateId]: caught instanceof Error ? caught.message : "Could not load this candidate.",
+          [candidateId]: readFailureMessage(caught, "Could not load this candidate."),
         }));
         inFlight.current.delete(candidateId);
       }
@@ -602,7 +604,7 @@ export function CandidateScreeningSession({
         // Auto-advance. Not advancing past the last one — the summary bar is the ending.
         if (index < total - 1) setIndex(index + 1);
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : "Could not save that decision.");
+        setError(saveFailureMessage(caught, "Could not save that decision."));
       } finally {
         setBusy(false);
       }
@@ -636,7 +638,7 @@ export function CandidateScreeningSession({
         setRated((prev) => ({ ...prev, [id]: parseCandidateRating(data.candidate?.rating) }));
       } catch (caught) {
         setRated((prev) => ({ ...prev, [id]: was }));
-        setError(caught instanceof Error ? caught.message : "Could not save that star.");
+        setError(saveFailureMessage(caught, "Could not save that star."));
       }
     },
     [current, rated],
@@ -835,7 +837,7 @@ export function CandidateScreeningSession({
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       // SELECT counts as typing. It is not a text field, but its own keys ARE letters — typing "n"
-      // in an open manager list jumps to Nosiba — so leaving it out would mean the shortcut for
+      // in an open manager list jumps to B-1 — so leaving it out would mean the shortcut for
       // the note field silently hijacked the picker the moment somebody used it.
       const typing =
         target?.tagName === "INPUT" ||
@@ -1173,7 +1175,7 @@ export function CandidateScreeningSession({
               <p className="max-w-sm text-xs text-slate-500">
                 {entry.profile.files.length === 0
                   ? "Nothing was attached to this candidate."
-                  : `${entry.profile.files.length} file(s) attached, none of them a CV this viewer can draw.`}
+                  : `${entry.profile.files.length} ${plural(entry.profile.files.length, "file")} attached, none of them a CV this viewer can draw.`}
               </p>
             </div>
           )}

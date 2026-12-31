@@ -325,7 +325,7 @@ export function describeDirectOrderAutoLinkRefusal(refusal: DirectOrderAutoLinkR
     case "no_candidate":
       return "These digits match no customer in any distributor's master database, so there is nothing to link.";
     case "ambiguous_candidates":
-      return "These digits are a customer at more than one distributor. Distributors use separate code spaces, so this is a coincidence rather than one pharmacy — pick the right one below.";
+      return "These digits are a customer in more than one distributor file, so Phoenix cannot tell which one is meant — pick the right one below.";
     case "owned_by_another_pharmacy":
       return "Another Phoenix pharmacy already holds this exact distributor customer. Linking it here would point two pharmacies at one customer and split its sales between them.";
   }

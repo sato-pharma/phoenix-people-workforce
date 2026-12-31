@@ -7,6 +7,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { replyMessage } from "@/lib/http/reply-words";
 
 // SFE + HR assessment capture (module completion C3/C4). The report already DISPLAYS assessments; this
 // is the WRITE surface. SFE section is for the SFE Manager / probation admin; HR section for the
@@ -65,7 +66,7 @@ function AssessmentSection({
         router.refresh();
       } else {
         const data = await res.json().catch(() => ({}));
-        setError(data.error ?? "Failed to save the assessment.");
+        setError(replyMessage(data, "Failed to save the assessment."));
       }
     } finally {
       setBusy(false);
@@ -95,9 +96,9 @@ function AssessmentSection({
         </label>
         {!scoreValid && <span className="text-phx-xs text-amber-600">Whole number {scale.min}–{scale.max}, or blank.</span>}
       </div>
-      <textarea value={comments} onChange={(e) => setComments(e.target.value)} rows={2} placeholder="Comments (optional)…" className={`${area} mt-2`} />
+      <textarea value={comments} onChange={(e) => setComments(e.target.value)} rows={2} placeholder="Comments (optional)" className={`${area} mt-2`} />
       {canSeeConfidential && (
-        <textarea value={confidentialNote} onChange={(e) => setConfidentialNote(e.target.value)} rows={2} placeholder="Confidential note (HR/CEO only, optional)…" className={`${area} mt-2`} />
+        <textarea value={confidentialNote} onChange={(e) => setConfidentialNote(e.target.value)} rows={2} placeholder="Confidential note (HR/CEO only, optional)" className={`${area} mt-2`} />
       )}
       {error && <p className="mt-2 text-xs text-rose-600">{error}</p>}
       <button disabled={busy || !scoreValid} onClick={submit} className="mt-2 rounded bg-slate-800 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50">
@@ -134,7 +135,7 @@ export function ProbationAssessmentsPanel({
           <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
             {sfeEvidence.metrics.map((m) => (
               <div key={m.key} className="text-xs text-slate-600">
-                <span className="text-slate-400">{m.label}: </span>
+                <span className="text-slate-500">{m.label}: </span>
                 {m.available && m.value != null ? `${m.value}${m.unit ? ` ${m.unit}` : ""}` : "—"}
               </div>
             ))}

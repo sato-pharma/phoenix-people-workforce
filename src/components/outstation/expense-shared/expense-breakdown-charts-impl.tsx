@@ -61,7 +61,7 @@ function ShareBarList({
             onClick={() => onSelect?.(row.key)}
             className="group flex w-full items-center gap-3 text-left"
           >
-            <span className="w-32 shrink-0 truncate text-xs font-semibold text-slate-700 group-hover:text-phx-accent-press">
+            <span className="w-32 shrink-0 min-w-0 break-words text-xs font-semibold text-slate-700 group-hover:text-phx-accent-press">
               {row.key}
             </span>
             <span className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
@@ -140,7 +140,7 @@ function Donut({
                   className="h-2.5 w-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }}
                 />
-                <span className="truncate text-xs font-semibold text-slate-700 group-hover:text-phx-accent-press">
+                <span className="min-w-0 break-words text-xs font-semibold text-slate-700 group-hover:text-phx-accent-press">
                   {slice.name}
                 </span>
               </span>

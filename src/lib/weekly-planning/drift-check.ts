@@ -10,6 +10,9 @@ import { createSystemNotification } from "@/lib/notifications/system";
 import { logError } from "@/lib/observability/log";
 import { resolveNotificationRoleRecipients } from "@/lib/notifications/role-recipients";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { planStatusWords } from "@/lib/weekly-planning/plan-labels";
+
+const NAME_NOT_ON_RECORD = "Name not on record";
 
 type DriftCounts = Record<"D1" | "D2" | "D3" | "D4" | "D5" | "D6", number>;
 
@@ -144,14 +147,16 @@ export async function runWeeklyPlansDriftCheck(): Promise<WeeklyPlansDriftResult
         if (gapRecords.length > 0) {
           lines.push("");
           lines.push("D4 stuck plans — needs reassignment (Approvals Hub → Stuck approvals):");
+          // Names and words only (plan-labels.ts): never an HR id, a stored status or an ellipsis.
           for (const record of gapRecords.slice(0, 25)) {
-            const manager = record.managerName ?? record.managerHrId ?? "no manager";
+            const employee = record.employeeName.trim() && record.employeeName !== record.employeeHrId ? record.employeeName.trim() : NAME_NOT_ON_RECORD;
+            const manager = record.managerName?.trim() || (record.managerHrId ? NAME_NOT_ON_RECORD : "no manager");
             lines.push(
-              `- ${record.employeeName} (${record.employeeHrId}) — ${record.status} — approver: ${manager} — /admin/weekly-plans?plan=${record.planId}`,
+              `- ${employee} — ${planStatusWords(record.status)} — approver: ${manager} — /admin/weekly-plans?plan=${record.planId}`,
             );
           }
           if (gapRecords.length > 25) {
-            lines.push(`…and ${gapRecords.length - 25} more.`);
+            lines.push(`and ${gapRecords.length - 25} more.`);
           }
         }
       } catch (listError) {

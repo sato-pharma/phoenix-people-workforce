@@ -600,7 +600,7 @@ export async function buildForecastWorkbook(model: ForecastExportModel): Promise
         ],
         rows: district.reps.map((rep) => [rep.name, rep.lineName, rep.areas.join(", "), rep.bricks, rep.value]),
         // The name alone, never "District Manager" after it: a Regional Manager can hold an area
-        // directly (Hany Saad, Pedia Sharkia, from October 2026) and is never called a District Manager.
+        // directly (PD-0001, Pedia Sharkia, from October 2026) and is never called a District Manager.
         title: `${district.name} · medical reps`,
         totals: [`${district.name} total`, null, null, null, district.value],
         note: COVER_NOTE,

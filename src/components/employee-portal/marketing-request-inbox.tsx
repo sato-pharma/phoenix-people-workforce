@@ -18,9 +18,12 @@ import {
   Undo2,
   Wallet,
   XCircle,
+  Workflow,
 } from "lucide-react";
 
+import { APPROVAL_CHART_TAB } from "@/lib/approval-charts/tabs";
 import { cn } from "@/lib/utils";
+import { ApprovalRoutes } from "@/components/approval-charts/approval-routes";
 import { phxButtonApproveDenseClassName } from "@/components/ui/form-tokens";
 import { MarketingAdvisoryCommentBox } from "@/components/employee-portal/marketing-advisory-comment-box";
 import {
@@ -243,7 +246,7 @@ function InboxRowCard({
           product line and every pharmacy on the request. */}
       <div className="grid gap-3 border-b border-slate-100 px-4 py-3 sm:grid-cols-4">
         <div className="flex flex-col">
-          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
             Estimated Cost
           </span>
           <span className="text-phx-md font-black text-slate-950">
@@ -251,7 +254,7 @@ function InboxRowCard({
           </span>
         </div>
         <div className="flex flex-col">
-          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
             Pay Date
           </span>
           <span className="flex items-center gap-1 text-phx-md font-bold text-slate-700">
@@ -260,7 +263,7 @@ function InboxRowCard({
           </span>
         </div>
         <div className="flex flex-col">
-          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
             Submitted
           </span>
           <span className="text-phx-md font-bold text-slate-700">
@@ -268,7 +271,7 @@ function InboxRowCard({
           </span>
         </div>
         <div className="flex flex-col">
-          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+          <span className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
             Waiting
           </span>
           <span className="whitespace-nowrap text-phx-md font-bold text-slate-700">
@@ -314,7 +317,7 @@ function InboxRowCard({
             )}
             Full request detail
           </span>
-          <span className="whitespace-nowrap text-phx-sm font-bold text-slate-400">
+          <span className="whitespace-nowrap text-phx-sm font-bold text-slate-500">
             {isDetailOpen ? "Hide" : "Show"}
           </span>
         </button>
@@ -331,7 +334,7 @@ function InboxRowCard({
 
           Live consequence, measured on production 2026-08-19: EVERY Finance Execution step ever
           created carries `allow_reject: false` — 6 of 6 — and one of them
-          (MKT-REQ-20260814-6CD456E4, B-185 Ahmed El Maraghy) is the CURRENT rung as this is
+          (MKT-REQ-20260814-6CD456E4, B-185) is the CURRENT rung as this is
           written. So this card was painting him a Reject button he cannot use.
 
           What that click actually did, traced rather than assumed: `?decision=reject` only
@@ -401,7 +404,7 @@ function AdvisoryRowCard({ onPosted, row }: { onPosted: () => void; row: Marketi
     <Card className="rounded-sm border border-l-[3px] border-sky-200 border-l-sky-500 bg-white p-0 shadow-[0_8px_24px_rgba(15,23,42,0.05)]">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 bg-gradient-to-r from-white via-sky-50/40 to-white px-4 py-3">
         <div className="min-w-0">
-          <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-sky-600">{row.requestCode}</p>
+          <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-sky-700">{row.requestCode}</p>
           {/* IT WRAPS. The note here used to read "never truncate with an ellipsis, never wrap to a
               second line" and only the first half is the owner's rule — AGENTS.md §4 says that where
               the no-ellipsis rule meets the no-horizontal-scroll rule, WRAPPING WINS. The measurement
@@ -683,7 +686,7 @@ function MarketingRequestInboxInner({ decisionBasePath }: { decisionBasePath: st
       {/* ------ Queue navigator ------------------------------------------------------------------- */}
       {!isLoading && segments.length > 1 ? (
         <div
-          className="flex w-full gap-1 overflow-x-auto rounded-sm border border-slate-200 bg-white p-1 shadow-[0_8px_24px_rgba(15,23,42,0.05)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex w-full flex-wrap gap-1 rounded-sm border border-slate-200 bg-white p-1 shadow-[0_8px_24px_rgba(15,23,42,0.05)]"
           role="tablist"
         >
           {segments.map((segment) => {
@@ -748,7 +751,7 @@ function MarketingRequestInboxInner({ decisionBasePath }: { decisionBasePath: st
               <input
                 className="min-h-10 w-full min-w-0 border-0 bg-transparent text-[16px] font-medium text-slate-800 outline-none placeholder:text-slate-400 sm:text-phx-md"
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search code, customer, requester, step"
+                placeholder="Code, customer or requester"
                 type="search"
                 value={search}
               />
@@ -925,6 +928,7 @@ function ChainWatchList({
   return (
     <Card className="overflow-hidden rounded-sm border border-slate-200 bg-white p-0 shadow-[0_8px_24px_rgba(15,23,42,0.05)]">
       <PortalResponsiveDataList
+        breakpoint="xl"
         empty={
           <p className="px-4 py-8 text-center text-phx-md font-bold text-slate-500">
             Nothing is in this list right now.
@@ -959,7 +963,7 @@ function ChainWatchList({
                   {row.requestCode} · Customer: {row.customerName} · {egp(row.estimatedCost)}
                 </span>
                 <span className="mt-1 block text-slate-700">{holder(row)}</span>
-                <span className="mt-0.5 block text-slate-400">{position(row)}</span>
+                <span className="mt-0.5 block text-slate-500">{position(row)}</span>
               </>
             }
             status={
@@ -972,16 +976,17 @@ function ChainWatchList({
         )}
         renderTable={() => (
           <PortalDesktopTable
+            breakpoint="xl"
             cols={
               <colgroup>
-                <col className="w-[10%]" />
-                <col className="w-[16%]" />
-                <col className="w-[13%]" />
-                <col className="w-[10%]" />
-                <col className="w-[18%]" />
+                <col className="w-[10.5%]" />
+                <col className="w-[15%]" />
+                <col className="w-[12.5%]" />
+                <col className="w-[9.5%]" />
+                <col className="w-[17.5%]" />
+                <col className="w-[12%]" />
                 <col className="w-[12%]" />
                 <col className="w-[11%]" />
-                <col className="w-[10%]" />
               </colgroup>
             }
           >
@@ -1088,11 +1093,12 @@ function ChainWatchList({
 /* --------- Tabs: live approvals, and everything already answered ------------------------------------------------- */
 /* --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
 
-type InboxTab = "approval" | "history";
+type InboxTab = "approval" | "chart" | "history";
 
 const INBOX_TABS: ReadonlyArray<{ description: string; icon: typeof Inbox; key: InboxTab; label: string }> = [
   { description: "Still moving through the chain", icon: Inbox, key: "approval", label: "In approval" },
   { description: "Approved, rejected or returned", icon: History, key: "history", label: "History" },
+  { description: "Who approves, in order", icon: Workflow, key: "chart", label: APPROVAL_CHART_TAB.marketing },
 ];
 
 /**
@@ -1110,7 +1116,7 @@ function MarketingInboxTabs({ decisionBasePath }: { decisionBasePath: string }) 
   return (
     <div className="space-y-4">
       <div
-        className="inline-flex w-full overflow-hidden rounded-sm border border-slate-200 bg-white p-1 shadow-[0_8px_24px_rgba(15,23,42,0.05)] sm:w-auto"
+        className="inline-flex w-full flex-wrap overflow-hidden rounded-sm border border-slate-200 bg-white p-1 shadow-[0_8px_24px_rgba(15,23,42,0.05)] sm:w-auto"
         role="tablist"
       >
         {INBOX_TABS.map((definition) => {
@@ -1154,6 +1160,7 @@ function MarketingInboxTabs({ decisionBasePath }: { decisionBasePath: string }) 
           <MarketingRequestHistory />
         </div>
       ) : null}
+      {tab === "chart" ? <ApprovalRoutes chart="marketing" /> : null}
     </div>
   );
 }

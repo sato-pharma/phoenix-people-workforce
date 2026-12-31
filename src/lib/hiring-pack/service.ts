@@ -22,10 +22,12 @@ import {
 } from "@/lib/employees/employee-directory";
 import { composeResidenceFromHiringAddress } from "@/lib/hiring-pack/residence-address";
 import { canonicalHrIdForDisplay, hrIdForStorage, hrIdsMatch } from "@/lib/hr-id";
+import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { loadReferenceLines } from "@/lib/reference/reference-lists";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { arabicDepartmentName } from "@/lib/hiring-pack/department-names";
+import { assertPayChangeConfirmed } from "@/lib/hiring-pack/pay-change";
 import { isRenewalObjectiveReasonCode } from "@/lib/hiring-pack/renewal-reasons";
 import { currentTemplateVersion } from "@/lib/hiring-pack/template-registry";
 import {
@@ -355,8 +357,10 @@ export function isHiringPackSchemaMissing(error: unknown) {
 }
 
 export function hiringPackErrorMessage(error: unknown) {
-  if (error instanceof Error && error.message) return error.message;
-  return "Unable to load the hiring pack.";
+  // Never the raw words of a database or network failure: the HR Forms routes put this in their
+  // answer, and Postgres names tables, columns and constraints. Those words go to the log
+  // (clientSafeErrorMessage writes them there); a refusal this module wrote passes through as written.
+  return clientSafeErrorMessage(error, "Unable to load the hiring pack.");
 }
 
 function cleanText(value: string | null | undefined) {
@@ -1470,6 +1474,10 @@ export async function saveHiringPackEmployeeFacts(
   const directory = await getEmployeeDirectory();
   const current = directory.employees.find((row) => hrIdsMatch(row.hrId, hrId));
   if (!current) throw new HiringPackEmployeeNotFoundError(hrId);
+
+  // The base printed on the contract is the base payroll pays. Nothing on this screen may move it
+  // without the person saving having seen the new monthly pay.
+  assertPayChangeConfirmed(current, toNumber(input.baseSalary), input.confirmedMonthlyPay);
 
   const merged = hiringFactsEmployeeMutation(current, input);
 
