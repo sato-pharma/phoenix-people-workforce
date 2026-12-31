@@ -30,6 +30,8 @@ const GEMINI_SPEECH = "src/lib/ai/gemini-transcription.ts";
 const GEMINI_READER = "src/lib/ai/gemini-speech.ts";
 // Workers AI, the second reader of text for meaning behind OpenAI (owner, 15 Dec 2026). Its address and its token.
 const CLOUDFLARE_EMBEDDINGS = "src/lib/ai/cloudflare-embeddings.ts";
+// The same account asked a short question in words: which of Fino's questions a person means (owner, 31 Dec 2026).
+const CLOUDFLARE_TEXT = "src/lib/ai/cloudflare-text.ts";
 // The AI library's list of provider HOST NAMES — names the test-account fence lets through, never a call.
 const AI_HOST_NAMES = "src/lib/ai/provider-hosts.ts";
 
@@ -72,9 +74,9 @@ const RULES: DoorRule[] = [
     what: "the Gemini address or key (speech to text goes through src/lib/ai/gemini-transcription.ts, reading aloud through src/lib/ai/gemini-speech.ts)",
   },
   {
-    allowed: (file) => file === CLOUDFLARE_EMBEDDINGS,
+    allowed: (file) => file === CLOUDFLARE_EMBEDDINGS || file === CLOUDFLARE_TEXT,
     pattern: /api\.cloudflare\.com\/client\/v4\/accounts\/[^"'`\s]*\/ai\/|env\s*(?:\.\s*|\[\s*["'])CLOUDFLARE_AI_TOKEN/,
-    what: "the Workers AI address or key (meaning vectors go through src/lib/ai/cloudflare-embeddings.ts)",
+    what: "the Workers AI address or key (meaning vectors go through src/lib/ai/cloudflare-embeddings.ts, words through cloudflare-text.ts)",
   },
 ];
 

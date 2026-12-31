@@ -40,6 +40,7 @@ async function ask<T>(path: string, body?: unknown): Promise<T> {
 const api: FinoApi = {
   answer: (id) => ask<FinoAnswer>(`answer?question=${encodeURIComponent(id)}`),
   ask: (question, ar, typed) => ask<FinoAnswer>("answer", { ar, question, typed }),
+  mean: (text, guesses) => ask("mean", { guesses, text }),
   missed: async (text) => void (await ask("missed", { text })),
   rate: async (rating) => void (await ask("rating", rating)),
   save: async (ids) => void (await ask("saved", { ids })),
@@ -50,7 +51,7 @@ const api: FinoApi = {
 };
 
 /** View as Seat is only a look: the stars and the kept questions work on the screen and are sent nowhere. */
-const looking: FinoApi = { ...api, ask: (id) => api.answer(id), missed: async () => {}, rate: async () => {}, read: async () => {}, save: async () => {}, seen: async () => {} };
+const looking: FinoApi = { ...api, ask: (id) => api.answer(id), mean: async () => ({ id: null, read: false }), missed: async () => {}, rate: async () => {}, read: async () => {}, save: async () => {}, seen: async () => {} };
 
 function whenIdle(run: () => void): () => void {
   let stop = () => {};

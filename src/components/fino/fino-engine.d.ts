@@ -9,6 +9,8 @@ export type FinoApi = {
   rate: (rating: FinoRating) => Promise<void>;
   save: (ids: string[]) => Promise<void>;
   missed: (text: string) => Promise<void>;
+  /** Which of his questions the words mean, asked of the free AI on the person's Enter. The names are already taken out. */
+  mean: (text: string, guesses: string[]) => Promise<{ id: string | null; read: boolean }>;
   seen: (what: "birthday" | "news" | "newYear") => Promise<void>;
   /** One notice of the bell was opened from his box. */
   read: (id: string) => Promise<void>;

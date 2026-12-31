@@ -60,7 +60,7 @@ mark{background:none;color:var(--press);font-weight:700}
 .save{margin-top:6px;display:flex;gap:8px;align-items:center;color:var(--ink2);font-weight:600;font-size:13px;white-space:nowrap}
 .save[aria-pressed=true]{color:var(--press)}.save[aria-pressed=true] svg.i,.row svg.full{--fill:currentColor}.row svg.full{color:var(--press)}
 .ans h2{font-size:25px;line-height:1.25;letter-spacing:-.012em;margin:0 0 4px;font-weight:650;text-wrap:balance}
-.ans .sub{margin:0;color:var(--ink2);font-size:15px}
+.ans .sub{margin:0;color:var(--ink2);font-size:15px}.ans .meant{margin:10px 0 0;color:var(--soft);font-size:13.5px;line-height:1.6}
 table{width:100%;border-collapse:collapse;margin-top:18px;table-layout:fixed}
 th{font-size:12.5px;font-weight:600;color:var(--soft);text-align:start;padding:8px 12px;border-bottom:1px solid var(--ink)}
 td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14.5px}td a{color:inherit;text-decoration-color:var(--line2);text-underline-offset:3px}td a:hover{color:var(--press)}
@@ -107,7 +107,7 @@ td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}td.lead{font-weight:6
  .ans{padding:18px 16px}.ans h2{font-size:22px}.q{gap:12px}.save span{display:none}.save{width:40px;height:40px;margin-top:-4px;justify-content:center}.save svg.i{width:20px;height:20px}
  table.big{display:none}.cards{display:block;margin-top:16px;border-top:1px solid var(--ink)}
  .card{border-bottom:1px solid var(--line);padding:12px 0}.card dl{margin:0;display:grid;grid-template-columns:minmax(96px,auto) 1fr;gap:6px 16px}.card dt{color:var(--soft);font-size:13.5px}.card dd{margin:0;font-weight:600;font-size:15px;text-align:end}.card a{color:inherit}.card .in{padding:10px 0;margin:-10px 0;text-align:end}
- .acts .btn{flex:1 1 100%;justify-content:center;height:48px;font-size:15px}.more{min-height:44px}
+ .meant .in{padding:10px 0;margin:-10px 0}.acts .btn{flex:1 1 100%;justify-content:center;height:48px;font-size:15px}.more{min-height:44px}
  .news .lg{height:44px}.news .row .go{display:none}
  .rate{padding:14px 16px}.stars button{width:48px;height:48px}.stars svg{width:31px;height:31px}
  .sorry{grid-template-columns:1fr;padding:4px 0 2px}.sorry .pic{width:112px;margin:0 auto}.why .btn{width:100%;height:46px;justify-content:center}.sorry textarea{font-size:16px}.do2 .btn{flex:1;height:48px}

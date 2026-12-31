@@ -105,6 +105,8 @@ export type FinoStart = {
   newYear: number | null;
   /** False while the owner looks at a seat (View as Seat): he answers, and nothing is kept. */
   keeps: boolean;
+  /** The free AI may be asked what a question means (`ai-reader.ts`): its key is set, and nobody is only looking. */
+  reads: boolean;
 };
 
 export type FinoRating = { question: string; stars: number; reasons?: number[]; comment?: string };

@@ -5,6 +5,7 @@ import { noticesToKnow, tellNotices } from "@/lib/fino/notices";
 import { NOT_OFFICIAL } from "@/lib/fino/not-official";
 import { finoPlace, finoReach, finoSpotAt } from "@/lib/fino/place";
 import { finoPointer } from "@/lib/fino/pointer";
+import { meantTogether, ownGuesses, withoutNames } from "@/lib/fino/reader";
 import { talkOf } from "@/lib/fino/talk";
 import { understander } from "@/lib/fino/understand";
 
@@ -13,9 +14,10 @@ import { understander } from "@/lib/fino/understand";
  * word he says were drawn with the owner first; this is that drawing, loading only what it needs.
  *
  * Everything he shows comes from the server (`opts.start`, `opts.api`): this file decides no access and works
- * out no figure. What he "understands" is a fixed rule on what is already on the person's screen. No AI, and
- * nothing about how a person moves or types is sent anywhere. A question he has no answer to is kept only when the person
- * presses Enter on it, and the screen says so.
+ * out no figure. What he "understands" is a fixed rule on what is already on the person's screen, and nothing about how
+ * a person moves or types is sent anywhere. Where the rule is not sure, and only on the person's Enter, a free AI is asked
+ * which of his questions they mean (`workOut`), without the names he knows. A question he has no answer to is kept only
+ * when the person presses for it, and the screen says so.
  *
  * It lives in its own shadow root, so no page style reaches him and he reaches no page.
  */
@@ -201,17 +203,39 @@ export function startFino(opts) {
     }
     return r;
   };
+  // What came of asking the free AI about these words, so it is asked once; and until when it is left alone.
+  const READ = new Map();
+  let away = 0;
   function find(q) {
-    const m = mean(q);
+    const told = READ.get(q.trim()),
+      own = mean(q),
+      m = !told ? own : told.open ? {
+        ...own,
+        ask: null,
+        good: [told.open],
+        who: null
+      } : {
+        ...own,
+        ask: told.offer.length ? told.ask : null,
+        good: told.offer,
+        guides: [],
+        near: own.near.filter(k => k !== told.not),
+        who: told.offer.length ? null : own.who
+      };
     const n = norm(q);
     const word = t => !!t && (norm(t).split(" ").some(w => w.startsWith(n)) || norm(t).includes(n));
-    const theirs = m.who ? m.who.customers : [];
+    const theirs = m.who ? m.who.customers : [],
+      people = n.length > 1 ? [...theirs, ...START.people.filter(p => !theirs.includes(p) && (word(p.name) || word(p.nameAr)))].slice(0, 8) : [],
+      pages = n.length > 1 ? START.pages.filter(p => word(p.label)) : [];
     return {
       ...m,
       // What Enter opens or offers: a question made of the words, one of his own, or a guide.
       hits: [...m.made.map(x => x.id), ...m.good],
-      people: n.length > 1 ? [...theirs, ...START.people.filter(p => !theirs.includes(p) && (word(p.name) || word(p.nameAr)))].slice(0, 8) : [],
-      pages: n.length > 1 ? START.pages.filter(p => word(p.label)) : []
+      people,
+      pages,
+      told,
+      // He is not sure, and no person and no page goes by these words: Enter asks the free AI what is meant.
+      toRead: START.reads && !told && !m.sure && n.length > 2 && !people.length && !pages.length && Date.now() > away
     };
   }
   const row = o => `<button class="row" ${o.href ? `data-href="${esc(o.href)}"` : `data-go="${esc(o.go)}"`}>${ic(o.i, o.full ? "full" : "")}<span class="t">${o.html}${o.small ? `<small>${esc(o.small)}</small>` : ""}</span>${o.w ? `<span class="w">${esc(o.w)}</span>` : ""}</button>`;
@@ -261,6 +285,13 @@ export function startFino(opts) {
     setDir(ar);
     const r = find(q),
       good = r.hits;
+    // The first line, so Enter asks; what he makes of it by himself stands under it, one press away.
+    if (r.toRead) {
+      const own = ownGuesses(r);
+      out.innerHTML = you(`<button class="row" data-mean="1">${ic("circle-help")}<span class="t">${ar ? "افهم قصدي" : "Work out what I mean"}<small>${ar ? "لما سؤالك يكمل، {اضغط|اضغطي} هنا أو Enter." : "When your question is complete, press here or Enter."}</small></span></button>${own.length ? `<div class="sec">${ar ? "ولا {تقصد|تقصدي} حاجة من دول؟" : "Or is it one of these?"}</div>` : ""}`) + own.map(id => qrow(id, q)).join("") + '<div style="height:10px"></div>';
+      pick(0);
+      return;
+    }
     if (r.who) {
       customers(r, q, ar);
       return;
@@ -294,7 +325,7 @@ export function startFino(opts) {
       // A list of guides says so, and guides that fit too stand under the questions.
       steps = good.length > 0 && good.every(id => id.startsWith("@how:")),
       guide = l => l.length ? `<div class="sec">${ar ? "إزاي" : "How do I…?"}</div>${l.map(id => qrow(id, q)).join("")}` : "";
-    out.innerHTML = (half ? you(`<div class="none"><h2>${ar ? "مش متأكد إني فهمت سؤالك يا {n}." : "I am not sure I understood, {n}."}</h2><p id="kept">${ar ? "{تقصد|تقصدي} حاجة من دول؟ لو لأ، {احفظ|احفظي} السؤال عشان يتضاف له إجابة." : "Is it one of these? If not, keep your question, so an answer can be added."}</p>${keepIt(ar)}${CONTACT ? `<p>${ar ? `ولو {مستعجل|مستعجلة}، {كلّم|كلّمي} ${esc(CONTACT.ar)}.` : `If it cannot wait, please contact ${esc(CONTACT.en)}.`}</p>` : ""}</div>`) : which ? you(`<div class="none"><h2 id="which">${ar ? "{تقصد|تقصدي} أنهي سؤال؟" : "Which one do you mean?"}</h2></div>`) : "") + (!good.length ? "" : which ? good.map(id => qrow(id, q)).join("") : steps ? guide(good) : `<div class="sec">${ar ? "إجابات" : "Answers"}</div>${good.map(id => qrow(id, q)).join("")}`) + guide(r.guides) + [["Customers", "عملاء", "stethoscope", r.people.filter(p => p.group)], ["People", "ناس", "user-round", r.people.filter(p => !p.group)]].map(([en, arabic, i, list]) => list.length ? `<div class="sec">${ar ? arabic : en}</div>${list.map(p => row({
+    out.innerHTML = (half ? you(`<div class="none"><h2>${ar ? "مش متأكد إني فهمت سؤالك يا {n}." : "I am not sure I understood, {n}."}</h2><p id="kept">${ar ? "{تقصد|تقصدي} حاجة من دول؟ لو لأ، {احفظ|احفظي} السؤال عشان يتضاف له إجابة." : "Is it one of these? If not, keep your question, so an answer can be added."}</p>${keepIt(ar)}${CONTACT ? `<p>${ar ? `ولو {مستعجل|مستعجلة}، {كلّم|كلّمي} ${esc(CONTACT.ar)}.` : `If it cannot wait, please contact ${esc(CONTACT.en)}.`}</p>` : ""}</div>`) : which ? you(`<div class="none"><h2 id="which">${ar ? "{تقصد|تقصدي} أنهي سؤال؟" : "Which one do you mean?"}</h2></div>`) : "") + (!good.length ? "" : which ? good.map(id => qrow(id, q)).join("") + (r.told && !half ? you(`<div class="none"><p id="kept">${ar ? "لو مش دول، {احفظ|احفظي} السؤال عشان يتضاف له إجابة." : "If it is none of these, keep your question, so an answer can be added."}</p>${keepIt(ar, false, "")}</div>`) : "") : steps ? guide(good) : `<div class="sec">${ar ? "إجابات" : "Answers"}</div>${good.map(id => qrow(id, q)).join("")}`) + guide(r.guides) + [["Customers", "عملاء", "stethoscope", r.people.filter(p => p.group)], ["People", "ناس", "user-round", r.people.filter(p => !p.group)]].map(([en, arabic, i, list]) => list.length ? `<div class="sec">${ar ? arabic : en}</div>${list.map(p => row({
       go: "@" + p.id,
       i,
       html: hl(ar && p.nameAr ? p.nameAr : p.name, q),
@@ -344,7 +375,7 @@ export function startFino(opts) {
   }
   // The button, or Enter, on a question he cannot answer keeps its words, and says so
   let keptText = "";
-  const keepIt = (ar, idea) => `<button class="btn p keep" data-keep="1">${ar ? idea ? "{احفظ|احفظي} الفكرة" : "{احفظ|احفظي} السؤال" : idea ? "Keep my idea" : "Keep my question"}</button>`;
+  const keepIt = (ar, idea, css = "p") => `<button class="btn ${css} keep" data-keep="1">${ar ? idea ? "{احفظ|احفظي} الفكرة" : "{احفظ|احفظي} السؤال" : idea ? "Keep my idea" : "Keep my question"}</button>`;
   function keepQuestion() {
     const q = inp.value.trim(),
       k = $("kept");
@@ -363,6 +394,91 @@ export function startFino(opts) {
       keptText = "";
       say(false, idea ? "الفكرة ماتحفظتش. {جرّب|جرّبي} تاني." : "السؤال ماتحفظش. {جرّب|جرّبي} تاني.", idea ? "Your idea was not kept. Please try again." : "Your question was not kept. Please try again.");
     });
+  }
+  // The question the free AI chose, and the words it chose it for: the answer says so, and one press takes it back.
+  let guessed = null;
+  async function workOut() {
+    const q = inp.value.trim(),
+      r = find(q),
+      ar = isAr(q),
+      no = ++askNo;
+    cur = null;
+    mood("wait");
+    hello(false);
+    busy(true);
+    out.innerHTML = `<div class="look">${ar ? "ثانية واحدة، بفهم قصدك…" : "One moment, working out what you mean…"}</div>`;
+    // Who is asked about says nothing about which question it is: the names stay here, and the one he did not find.
+    const names = r.who && r.who.name.split(" ").length < 3 ? [...START.people, {
+      name: r.who.name,
+      nameAr: ""
+    }] : START.people;
+    let said = null;
+    try {
+      said = await Promise.race([api.mean(withoutNames(q, names, [...START.questions, ...HOW]), ownGuesses(r)), new Promise(k => setTimeout(k, 9000, null))]);
+    } catch {/* he goes on without it */}
+    if (no !== askNo || dead) return;
+    busy(false);
+    if (inp.value.trim() !== q) return;
+    if (!said || !said.read) {
+      // Not there, or its day is used up: he does what he did before it, and leaves it alone for a while.
+      away = Date.now() + 600000;
+      if (r.good.length && !r.ask) press(r.good[0], ar);else list(q);
+      return;
+    }
+    const s = meantTogether(r, Q[said.id] ? said.id : null);
+    READ.set(q, s && s.open ? s : {
+      // They differ: one of them is nearly always it. It knows none: his own are only a guess.
+      ask: Q[said.id] ? "which" : "half",
+      offer: s ? s.offer : []
+    });
+    if (s && s.open) {
+      guessed = {
+        id: s.open,
+        typed: q
+      };
+      press(s.open, ar);
+    } else {
+      list(q);
+      feel(s ? "curious" : "dunno", 2.4);
+      if (s) talk(ar ? "{تقصد|تقصدي} حاجة من دول؟" : "Is it one of these?", "", 3000);else hello(false);
+    }
+  }
+  function notThis() {
+    const {
+        id,
+        typed
+      } = guessed,
+      own = meantTogether(mean(typed), null);
+    READ.set(typed, {
+      ask: "half",
+      not: id,
+      offer: own ? own.offer.filter(k => k !== id) : []
+    });
+    guessed = null;
+    inp.value = wrote = typed;
+    fit();
+    list(typed);
+    keepQuestion();
+  }
+  // A question is opened: by a press, by Enter, or because the free AI said it is the one that is meant.
+  function press(go, ar) {
+    let id = go;
+    if (!about(id)) return;
+    const now = inp.value.trim(),
+      typed = asking && asking.id === base(id) && id !== asking.id ? asking.typed : now === wrote ? now : "",
+      // A ready question pressed with nothing typed says its own month or day.
+      q = id === base(id) ? clarify(id, typed, START.today) : null;
+    asking = null;
+    if (guessed && guessed.id !== base(id)) guessed = null;
+    if (q && q.ask) {
+      askBack(id, q.ask, ar, typed);
+      return;
+    }
+    if (q) id = q.id;
+    const o = about(id);
+    wide = false;
+    inp.value = ar ? o.ar : o.t;
+    ask(id, ar, typed);
   }
   const link = v => Array.isArray(v) ? v : [v, null];
   // An address is a page, or («ask:») another answer inside the box, about whoever is named
@@ -410,7 +526,7 @@ export function startFino(opts) {
     cur = id;
     setDir(ar);
     const sv = saved.has(base(id));
-    out.innerHTML = you(`<div class="ans"><div class="q"><h2>${esc(A.h)}</h2>${o.hide ? "" : `<button class="save" id="save" aria-pressed="${sv}" aria-label="${ar ? sv ? "محفوظ" : "احفظ السؤال" : sv ? "Saved" : "Save this question"}">${ic("bookmark")}<span>${ar ? sv ? "محفوظ" : "{احفظ|احفظي} السؤال" : sv ? "Saved" : "Save this question"}</span></button>`}</div>${A.s ? `<p class="sub">${esc(A.s)}</p>` : ""}${A.steps ? `<div class="steps">${A.steps.map(([m, l]) => m === "h" ? `<b class="h">${named(l)}</b>` : `<p class="${/\d/.test(m) ? "n" : m ? "b" : ""}">${m ? `<i>${m}</i>` : ""}<span>${named(l)}</span></p>`).join("")}</div>` : ""}${rows.length ? tbl(A.cols, rows, X.num) : ""}${short ? `<button class="more" id="allrows">${wide ? ar ? "اعرض أول " + FEW + " بس" : "Show the first " + FEW : ar ? "اعرض الـ " + A.rows.length + " كلهم" : "Show all " + A.rows.length}</button>` : ""}${A.d ? `<div class="do"><b>${esc(A.d[0])}</b><p>${esc(A.d[1])}</p></div>` : ""}${X.actions.length ? `<div class="acts">${X.actions.map((b, i) => place2(b.href, ar ? b.ar : b.en, /~\d{4}-\d\d-\d\d$|@weak:/.test(b.href) ? ar ? b.ar : b.en : ar ? o.ar : o.t, `btn ${i ? "" : "p"}`)).join("")}</div>` : ""}<p class="src">${esc(ar ? X.source.ar : X.source.en)}</p><p class="guide">${ar ? NOT_OFFICIAL.ar : NOT_OFFICIAL.en}</p></div>${o.hide ? "" : rateRow(ar)}${otherPeriods(id, ar)}${X.next.length ? `<div class="next"><div class="sec">${ar ? "{اسأل|اسألي} كمان" : "Ask next"}</div>${X.next.filter(k => Q[k]).map(k => row({
+    out.innerHTML = you(`<div class="ans"><div class="q"><h2>${esc(A.h)}</h2>${o.hide ? "" : `<button class="save" id="save" aria-pressed="${sv}" aria-label="${ar ? sv ? "محفوظ" : "احفظ السؤال" : sv ? "Saved" : "Save this question"}">${ic("bookmark")}<span>${ar ? sv ? "محفوظ" : "{احفظ|احفظي} السؤال" : sv ? "Saved" : "Save this question"}</span></button>`}</div>${A.s ? `<p class="sub">${esc(A.s)}</p>` : ""}${guessed && guessed.id === base(id) ? `<p class="meant">${ar ? "ده اللي فهمته من" : "This is what I understood from"} «<bdi>${esc(guessed.typed)}</bdi>». <button class="in" data-notthis="1">${ar ? "مش ده قصدي، {احفظ|احفظي} سؤالي" : "Not what I meant, keep my question"}</button></p>` : ""}${A.steps ? `<div class="steps">${A.steps.map(([m, l]) => m === "h" ? `<b class="h">${named(l)}</b>` : `<p class="${/\d/.test(m) ? "n" : m ? "b" : ""}">${m ? `<i>${m}</i>` : ""}<span>${named(l)}</span></p>`).join("")}</div>` : ""}${rows.length ? tbl(A.cols, rows, X.num) : ""}${short ? `<button class="more" id="allrows">${wide ? ar ? "اعرض أول " + FEW + " بس" : "Show the first " + FEW : ar ? "اعرض الـ " + A.rows.length + " كلهم" : "Show all " + A.rows.length}</button>` : ""}${A.d ? `<div class="do"><b>${esc(A.d[0])}</b><p>${esc(A.d[1])}</p></div>` : ""}${X.actions.length ? `<div class="acts">${X.actions.map((b, i) => place2(b.href, ar ? b.ar : b.en, /~\d{4}-\d\d-\d\d$|@weak:/.test(b.href) ? ar ? b.ar : b.en : ar ? o.ar : o.t, `btn ${i ? "" : "p"}`)).join("")}</div>` : ""}<p class="src">${esc(ar ? X.source.ar : X.source.en)}</p><p class="guide">${ar ? NOT_OFFICIAL.ar : NOT_OFFICIAL.en}</p></div>${o.hide ? "" : rateRow(ar)}${otherPeriods(id, ar)}${X.next.length ? `<div class="next"><div class="sec">${ar ? "{اسأل|اسألي} كمان" : "Ask next"}</div>${X.next.filter(k => Q[k]).map(k => row({
       go: k,
       i: Q[k].i,
       html: esc(ar ? Q[k].ar : Q[k].t)
@@ -440,6 +556,11 @@ export function startFino(opts) {
     mood("wait");
     if (yes) {
       feel("smile", 1.1);
+      // Closed while he was still looking: nothing is on its way any more.
+      if (out.querySelector(".look")) {
+        busy(false);
+        if (inp.value.trim()) list(inp.value);else home();
+      }
       home0();
       // Measured while the box was shut, the line is 0px high and hides its own hint.
       fit();
@@ -457,7 +578,7 @@ export function startFino(opts) {
     busy(false);
     wide = false;
     // New words are a new question: what he had asked back is over.
-    asking = null;
+    asking = guessed = null;
     if (inp.value.trim()) {
       inp.dir = "auto";
       list(inp.value);
@@ -505,24 +626,7 @@ export function startFino(opts) {
       inp.value = known ? ar ? known.ar : known.t : d.name;
       fit();
       ask(d.ask, ar);
-    } else if (d.go) {
-      let id = d.go;
-      if (!about(id)) return;
-      const now = inp.value.trim(),
-        typed = asking && asking.id === base(id) && id !== asking.id ? asking.typed : now === wrote ? now : "",
-        // A ready question pressed with nothing typed says its own month or day.
-        q = id === base(id) ? clarify(id, typed, START.today) : null;
-      asking = null;
-      if (q && q.ask) {
-        askBack(id, q.ask, ar, typed);
-        return;
-      }
-      if (q) id = q.id;
-      const o = about(id);
-      wide = false;
-      inp.value = ar ? o.ar : o.t;
-      ask(id, ar, typed);
-    } else if (d.star) rate(+d.star);else if (d.why) pickWhy(t);else if (d.send) told();else if (d.skip) skipWhy();else if (d.others) {
+    } else if (d.go) press(d.go, ar);else if (d.mean) workOut();else if (d.notthis) notThis();else if (d.star) rate(+d.star);else if (d.why) pickWhy(t);else if (d.send) told();else if (d.skip) skipWhy();else if (d.others) {
       others = true;
       home();
     } else if (d.keep) {
@@ -2721,6 +2825,12 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
       feel("bite", 1.3);
       G.show = null;
       talk(isAr(was) ? "{غيّرت|غيّرتي} رأيك؟" : "Changed your mind?", "", 2200);
+    } else if (f.toRead) {
+      if (knew !== "read" && v.length > 7) {
+        knew = "read";
+        feel("curious", 1.6);
+        talk(ar ? "مش متأكد. {اضغط|اضغطي} Enter وأنا هفهم." : "Not sure yet. Press Enter and I will work it out.", "", 3000);
+      }
     } else if (v.length > 2) {
       const hit = f.hits[0] || (f.idea ? "idea" : null);
       if (hit && knew !== hit) {
