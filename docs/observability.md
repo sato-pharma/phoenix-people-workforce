@@ -132,6 +132,27 @@ every `process_health` and `event_loop_stall` line, and `waitedMs` on every `ser
 Pinned by the three tests above, `tests/master-map-plan-cache.test.ts` and `tests/page-code-warm-up.test.ts`, which also asks the
 installed Next for everything the loader leans on.
 
+### The slow minute after a release (31 December 2026)
+
+Owner: *"Fix the slow minute"*. Besides its pages' code (above), a new page server reads the weekly sales
+history (89,277 rows, 132 requests, eight at a time) and the double-visit weeks into memory. They set off 10 and 15 seconds
+after the start, which is when people arrive on a release whose CI was already green, and the database has two processors.
+Five releases in a row, every answer in the 60 seconds from the first visitor (page files left out):
+
+| Release | The three loads were done | Answers over 3 s | The worst |
+| --- | --- | ---: | ---: |
+| #1847 | 45 s before the first visitor | 3 of 217 | 7.5 s |
+| #1850 | 54 s before | 11 of 281 | 9.4 s |
+| #1851, the pages' code held | 25 s before, by luck for the two reads | 8 of 251 | 9.7 s |
+| #1849 | 16 s after him | 20 of 270 | 20.6 s |
+| #1848 | 27 s after him | 64 of 623 | 42.5 s |
+
+The loads were the same; only who was waiting beside them changed. So each of the three now takes its own hold on
+`/api/readyz` and the last to end lets people in, and the two reads set off after 3 and 8 seconds, because a release waits for
+them. `weekly_rows_warmed` and `double_visit_weeks_warmed` say how long each took.
+
+Pinned by `tests/page-code-warm-up.test.ts`.
+
 ## A page file lost on the way ("Failed to load chunk")
 
 - **What it is:** a page is many small script files. When one does not arrive, the row reads "Failed to load chunk <url> from module <id>". From 12 Nov to 15 Dec 2026 there were 30 such failures. Each was read against Railway's request log: 23 were files the server had and never refused (most likely the connection, which our side cannot prove), 3 were files a release had just replaced (404), and 4 were older than the log.

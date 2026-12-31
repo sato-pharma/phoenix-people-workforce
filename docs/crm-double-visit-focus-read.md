@@ -198,8 +198,8 @@ a day, starts a server with an empty copy, so many a first open read the year ag
 2. When the roster, the directory and the identity overrides are in, `visitsCountedFor` finds the days that name one of the
    panel's people, resolves the chain visits of those days from all their rows, and credits only the visits that reach one
    of the figures. For a district manager who had visited on 111 days that is 708 visits credited instead of 6,454.
-3. `warm-weeks.ts` reads the settled weeks once, 15 s after a production server starts, before or while people are moved
-   to it. It is the panel's own read, kept for the same hour.
+3. `warm-weeks.ts` reads the settled weeks once, 8 s after a production server starts and before anybody is moved to it
+   (`src/lib/platform/start-up-hold.ts`). It is the panel's own read, kept for the same hour.
 
 **What is kept.** The rows are frozen and shared, not copied: copying a year of them for each manager held the server up for
 everybody. A week without a visit is kept as empty only when the request that brought it brought visits for another week.

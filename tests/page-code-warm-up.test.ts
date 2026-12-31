@@ -4,8 +4,10 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { DOUBLE_VISIT_WARM_UP_DELAY_MS, _resetDoubleVisitWeeksWarmUp, startDoubleVisitWeeksWarmUp } from "../src/lib/double-visit-analytics/warm-weeks.ts";
 import { _resetPageCodeWarmUp, builtPages, filesOfPage, loadBeforeVisitors, loadPageCode, pageCodeWarmUpRefusal, startPageCodeWarmUp, type PageEntry } from "../src/lib/platform/page-code-warm-up.ts";
 import { START_UP_HOLD_LIMIT_MS, holdVisitors, visitorsAreHeld } from "../src/lib/platform/start-up-hold.ts";
+import { WEEKLY_WARM_UP_DELAY_MS, _resetWeeklyRowsWarmUp, startWeeklyRowsWarmUp } from "../src/lib/sales/weekly/warm-rows.ts";
 import { stripComments } from "./support/comment-strip.ts";
 import { withPostgrestStandIn } from "./support/postgrest-stand-in.ts";
 
@@ -17,6 +19,10 @@ import { withPostgrestStandIn } from "./support/postgrest-stand-in.ts";
 // 🔴 AND NOBODY IS LET IN MEANWHILE (the same day). The release after it shipped had its first visitor 17 seconds after the
 // start and took 32 to load its pages. Until they are loaded the server says it is not ready, and Railway keeps the old
 // version serving. The wait ends however the loading ends, and by itself after two minutes.
+//
+// 🔴 THE TWO SALES READS HOLD TOO, AND THE LAST LOAD LETS GO (the same day, "Fix the slow minute"). They began 10 and 15
+// seconds after the start, as people arrived: 64 of 623 answers in one release's first minute took over 3 s, the worst
+// 42 s, against 3 of 217 where every load was done first.
 
 const nextRequire = createRequire(import.meta.url);
 
@@ -161,8 +167,42 @@ async function nobodyIsLetInMeanwhile() {
   _resetPageCodeWarmUp();
 }
 
+/** Whichever of the three loads ends last lets people in, however it ended, and none of them starts late. */
+async function theLastLoadLetsThemIn() {
+  const web = { NODE_ENV: "production", PHOENIX_PROCESS_ROLE: "web", RAILWAY_ENVIRONMENT_NAME: "production" };
+  const report = { failed: [], loaded: 1, longestMs: 1, longestPage: "/x", ms: 1 };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 40));
+  const reset = () => [_resetPageCodeWarmUp, _resetWeeklyRowsWarmUp, _resetDoubleVisitWeeksWarmUp].forEach((again) => again());
+  const loads = ["pages", "weekly sales", "double-visit weeks"] as const;
+  for (const last of loads) {
+    for (const end of ["loaded", "failed"] as const) {
+      reset();
+      const finish = new Map<string, () => void>();
+      const load = <T,>(name: string, value: T) => () =>
+        new Promise<T>((resolve, reject) => finish.set(name, () => (end === "loaded" ? resolve(value) : reject(new Error("the database is away")))));
+      startPageCodeWarmUp(web, load("pages", report), 0);
+      startWeeklyRowsWarmUp(web, load<void>("weekly sales", undefined), 0);
+      startDoubleVisitWeeksWarmUp(web, load<void>("double-visit weeks", undefined), 0);
+      await settle();
+      for (const other of loads.filter((name) => name !== last)) finish.get(other)!();
+      await settle();
+      assert.equal(visitorsAreHeld(), true, `nobody is let in while the ${last} still load, though the other two have ${end}`);
+      finish.get(last)!();
+      await settle();
+      assert.equal(visitorsAreHeld(), false, `and they are once the ${last} have ${end}`);
+    }
+  }
+  reset();
+  assert.equal(startWeeklyRowsWarmUp({ ...web, PHOENIX_PROCESS_ROLE: "worker" }, async () => {}, 0).started, false);
+  assert.equal(startDoubleVisitWeeksWarmUp({ ...web, PHOENIX_PROCESS_ROLE: "worker" }, async () => {}, 0).started, false);
+  assert.equal(visitorsAreHeld(), false, "a server that reads nothing holds nobody");
+  assert.ok(Math.max(WEEKLY_WARM_UP_DELAY_MS, DOUBLE_VISIT_WARM_UP_DELAY_MS) <= 10_000, "a release waits for these, so they set off at once");
+  reset();
+}
+
 export async function runPageCodeWarmUpTests() {
   await nobodyIsLetInMeanwhile();
+  await theLastLoadLetsThemIn();
   await thePrintEngineToo();
   await everyPageOneStepAtATime();
   await itAsksNextTheWayNextDoes();
