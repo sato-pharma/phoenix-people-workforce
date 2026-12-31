@@ -23,6 +23,40 @@ Railway is **GitHub-connected**: it deploys from this repo on push to the defaul
 that commit's CI** (see "The deploy gate" below). There is no deploy workflow in
 `.github/workflows/` that ships production any more.
 
+## What Railway charges for
+
+Read on 31 Dec 2026 (owner: *"why I pay so much in Railway, deep audit and cut cost"*). Railway bills use, and **memory is
+82% of it**: $48.75 of the $59.34 charged since 1 Dec, against $2.30 for processor time. A service is billed for what it
+HOLDS every minute, busy or idle, at about $10 a month per GB. All five projects of the workspace share one bill.
+
+| Service | 1 Dec to 31 Dec, 08:30 | What held the memory |
+| --- | --- | --- |
+| The website | $16.81 | The pages, plus $4.48 of data sent out |
+| The tablet server | $12.25 | Java reserved its whole 768 MB at start and used 60 to 200 MB |
+| satopharma.com (three services) | $10.96 | About 1 GB on the `web` service, kept by the C library, not by the site |
+| The worker | $5.38 | Working memory, about 0.45 GB |
+| The robot | $4.89 | The same image, awake all day for a few minutes' work |
+| Staging | $3.67 | Awake all day; nobody had opened it in the hour measured |
+| The tablet server's database | $2.16 | — |
+| The nightly backup | $1.37 | The data it sends to Google Drive |
+
+**Changed that morning, on his word "All three now".** No code and no `config apply`: variables, one service setting, one
+`railway redeploy` each.
+
+- `phoenix-headwind`: `JAVA_TOOL_OPTIONS` became `-Xms64m -Xmx768m -XX:+UseSerialGC -XX:MinHeapFreeRatio=20
+  -XX:MaxHeapFreeRatio=40 -XX:ActiveProcessorCount=4`, and `MALLOC_ARENA_MAX=2` was added. The ceiling did not move, so it has
+  no less room than before. 🔴 **A `-Xmx` alone saves nothing on Railway**: Java starts its heap at 1/64 of the HOST's memory,
+  which there is above any cap worth setting, so it takes the whole cap at the first second. Always give `-Xms` too.
+- `satopharma` `web`: `MALLOC_ARENA_MAX=2`. A Debian (`-slim`) Node image on a 48-core host keeps up to 64 MB per thread
+  that it never gives back; the process map showed more than a dozen such blocks. Phoenix's own image is Alpine and does not do this.
+- Staging: `sleepApplication` on and `PHOENIX_PROCESS_ROLE=web`. The first visit after a quiet spell wakes it and can be slow or
+  answer 502 once. The role is needed because the film studio's timer reads the database every 20 seconds, and anything a
+  service sends keeps it awake. So on staging the four worker-only cron routes now answer 503 `wrong_process`.
+
+**To read it again:** `railway usage --json` and `railway usage projects --json` for the bill. The per-service split comes from the
+`usage` GraphQL query grouped by `SERVICE_ID` and `ENVIRONMENT_ID`, in windows of a week or less: a whole month in one call
+came back 12 to 18 times too small. Railway stops its 30-second health calls to a service that may sleep.
+
 ## The base image is pulled from AWS's mirror, not Docker Hub
 
 **Measured 2026-10-09, 20:58-21:10 Cairo.** Four merged PRs — #5711, #5712, #5713 and #5714 — sat
@@ -986,6 +1020,7 @@ which both releases hold. After that secret is changed, one release finds no lis
 | `no_list` | Nothing to read: the first release with this step, a changed `CRON_SECRET`, or a restart after a crash |
 | `out_of_time` | The live release was slow; what arrived is served |
 | `already_done` | The same container started again |
+| `not_needed` | The worker or the robot service: it shows nobody a page, so it copies nothing (31 Dec 2026) |
 | `skipped` / `failed` | No secret or no address, or the folder could not be written; the server started anyway |
 
 **What it does not cover.** The first release that carries this step has no list to read, so it helps from the
@@ -1870,7 +1905,8 @@ by default is the shipped code running against a throwaway database, not your un
   the specific broken data that motivated a fix generally is not there. Bulk or corrective work whose
   whole risk lives in the real data cannot be rehearsed here — only its SQL can.
 - **Scheduled jobs.** cron-job.org points at the production domain (§ Cron Jobs). Nothing fires
-  against staging on a schedule; a cron route has to be invoked by hand there.
+  against staging on a schedule; a cron route has to be invoked by hand there, and since 31 Dec 2026 the four
+  worker-only ones refuse, because staging runs as `web` so that it can sleep ("What Railway charges for").
 - 🔴 **A dev-auth role sweep — despite `PHOENIX_ENABLE_DEV_AUTH_HEADERS=true` being set there.**
   That variable is necessary but nowhere near sufficient. Both the `x-phoenix-role` header path
   (`isLocalDevHeaderRequest` in `src/lib/auth/server.ts`) and the `/api/dev-auth` route

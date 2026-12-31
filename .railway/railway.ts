@@ -175,7 +175,9 @@ export default defineRailway(() => {
     deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 10 },
     volumeMounts: { "/usr/local/tomcat/work/files": phoenixHeadwindVolume },
     // JAVA_TOOL_OPTIONS caps the Tomcat JVM heap (-Xmx768m, owner cost cuts 2026-10-14: the service held 60.6% of the project's memory-minutes at ~0 vCPU). preserve() keeps it, because dropping a name here deletes the variable on the next apply.
-    env: { ADMIN_EMAIL: preserve(), BASE_DOMAIN: preserve(), HEADWIND_IMAGE_TAG: preserve(), JAVA_TOOL_OPTIONS: preserve(), PHX_ACCESS_AUD: preserve(), PHX_ACCESS_TEAM_DOMAIN: preserve(), PROTOCOL: preserve(), SQL_BASE: preserve(), SQL_HOST: preserve(), SQL_PASS: preserve(), SQL_PORT: preserve(), SQL_USER: preserve() },
+    // Since 2026-12-31 it also says `-Xms64m -XX:+UseSerialGC` and MALLOC_ARENA_MAX is 2: a cap alone saved nothing, because
+    // Java reserved the whole 768 MB at start on a 48-core host (docs/deployment.md, "What Railway charges for").
+    env: { ADMIN_EMAIL: preserve(), BASE_DOMAIN: preserve(), HEADWIND_IMAGE_TAG: preserve(), JAVA_TOOL_OPTIONS: preserve(), MALLOC_ARENA_MAX: preserve(), PHX_ACCESS_AUD: preserve(), PHX_ACCESS_TEAM_DOMAIN: preserve(), PROTOCOL: preserve(), SQL_BASE: preserve(), SQL_HOST: preserve(), SQL_PASS: preserve(), SQL_PORT: preserve(), SQL_USER: preserve() },
   });
   // The nightly code backup (owner, 2026-11-03), and since 13 Nov 2026 the nightly database backup in the same run.
   // Created directly, never through a whole-project apply.

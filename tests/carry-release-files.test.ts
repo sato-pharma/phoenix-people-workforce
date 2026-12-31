@@ -20,6 +20,7 @@ import {
   CARRY_BUDGET_MS,
   KEEP_REPLACED_MS,
   MAX_CARRIED_BYTES,
+  answersPages,
   carryReleaseFiles,
   isSafeFilePath,
   listFileName,
@@ -216,6 +217,15 @@ async function testTheImageRunsItAndAlwaysStarts(root: string) {
   assert.equal(refused.status, 0);
   assert.equal(JSON.parse(refused.stdout).outcome, "no_list", "nobody answering is the normal restart after a crash");
   assert.ok(!refused.stdout.includes(SECRET) && !refused.stdout.includes(LIST), "🔴 the log names neither the secret nor the list");
+
+  // The worker and the robot show nobody a page, so they fetch nothing (31 Dec 2026, Railway cost audit).
+  for (const role of ["worker", "robot"]) {
+    const skipped = run(join(root, "run/lonely"), { CRON_SECRET: SECRET, PHOENIX_PROCESS_ROLE: role, RELEASE_FILES_ORIGIN: "http://127.0.0.1:1" });
+    assert.equal(skipped.status, 0);
+    const line = JSON.parse(skipped.stdout);
+    assert.deepEqual([line.outcome, line.severity], ["not_needed", "INFO"], `🔴 the ${role} must not fetch page files it never serves`);
+  }
+  for (const role of [undefined, "", "web", "all", "wroker"]) assert.equal(answersPages(role), true, `🔴 role ${role} still answers pages`);
 
   assert.equal(liveOrigin({ RAILWAY_PUBLIC_DOMAIN: "phoenix.example" }), "https://phoenix.example");
   assert.equal(liveOrigin({}), null, "off Railway there is no live release to ask");
