@@ -7,7 +7,10 @@
 //   the channels    the three switches of the Settings tab (./settings.ts, `reminders`). All three off
 //                   sends nothing; the weekly list also needs its own switch.
 //   the people      the District Manager for a step waiting on that manager, every Training Manager for
-//                   an appraisal waiting for the HR / L&D signature, and the Medical Rep ONLY once Rep
+//                   an appraisal waiting for the HR / L&D signature ONLY while the appraisal is open to
+//                   that seat (./rollout.ts, REP_DEVELOPMENT_APPRAISAL_OPEN_TO_TRAINING_MANAGER: closed by
+//                   the owner on 31 Dec 2026, so nobody is told and the Super Admin, who signs it, finds
+//                   it as the next step on the list), and the Medical Rep ONLY once Rep
 //                   Development is opened to reps (./rollout.ts, REP_DEVELOPMENT_OPEN_TO_REPS) — or,
 //                   for a Field Coaching Report alone, once the coaching door is open
 //                   (REP_DEVELOPMENT_COACHING_OPEN_TO_REPS, owner 13 Dec 2026). The Field Coaching
@@ -35,7 +38,11 @@ import {
 } from "@/emails/phoenix-email-layout";
 import { repDevelopmentHref } from "@/lib/coaching/rep-development/links";
 import { fieldCoachingGateMessage, owedDayLabel, owedKindLabel, type OwedRepDay } from "@/lib/coaching/rep-development/plan-gate";
-import { REP_DEVELOPMENT_COACHING_OPEN_TO_REPS, REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
+import {
+  REP_DEVELOPMENT_APPRAISAL_OPEN_TO_TRAINING_MANAGER,
+  REP_DEVELOPMENT_COACHING_OPEN_TO_REPS,
+  REP_DEVELOPMENT_OPEN_TO_REPS,
+} from "@/lib/coaching/rep-development/rollout";
 import type { RepDevelopmentReminderChannels, RepDevelopmentSettings } from "@/lib/coaching/rep-development/settings";
 import { readRepDevelopmentSettings } from "@/lib/coaching/rep-development/settings-store";
 import type {
@@ -98,7 +105,8 @@ function uniqueHrIds(values: ReadonlyArray<string | null | undefined>): string[]
 /**
  * Who one save event is told to.
  *
- *   appraisalShared        every Training Manager (the HR / L&D signature is next), and the rep
+ *   appraisalShared        every Training Manager (the HR / L&D signature is next) while the appraisal
+ *                          is open to that seat, and the rep
  *   appraisalSigned        the District Manager who wrote it
  *   surveySelfHandedIn     the District Manager (the development actions are next)
  *   coachingShared         the rep
@@ -114,13 +122,19 @@ function uniqueHrIds(values: ReadonlyArray<string | null | undefined>): string[]
  */
 export function repDevelopmentEventRecipients(
   event: Pick<RepDevelopmentSaveEvent, "kind" | "repHrId" | "managerHrId" | "actorHrId" | "secondLineHrId" | "writtenByTrainingManager">,
-  options: { openToReps: boolean; coachingOpenToReps?: boolean; trainingManagerHrIds: ReadonlyArray<string | null | undefined> },
+  options: {
+    openToReps: boolean;
+    coachingOpenToReps?: boolean;
+    /** Absent means closed: a Training Manager is told of an appraisal only where the caller says it is open. */
+    appraisalOpenToTrainingManager?: boolean;
+    trainingManagerHrIds: ReadonlyArray<string | null | undefined>;
+  },
 ): string[] {
   const repMayBeTold = repMayBeToldOf(event.kind, options);
   const rep = repMayBeTold ? [event.repHrId] : [];
   const chosen: Array<string | null | undefined> =
     event.kind === "appraisalShared"
-      ? [...options.trainingManagerHrIds, ...rep]
+      ? [...(options.appraisalOpenToTrainingManager === true ? options.trainingManagerHrIds : []), ...rep]
       : event.kind === "appraisalSigned" || event.kind === "surveySelfHandedIn"
         ? [event.managerHrId]
         : event.kind === "coachingShared" || event.kind === "surveyManagerHandedIn"
@@ -301,7 +315,7 @@ function eventAudience(kind: RepDevelopmentSaveEventKind, recipientHrId: string,
 /** One notice per recipient of a save event, each in the words for that reader. */
 export function repDevelopmentEventNotices(
   event: RepDevelopmentSaveEvent,
-  options: { openToReps: boolean; coachingOpenToReps?: boolean; trainingManagerHrIds: ReadonlyArray<string | null | undefined>; today: string },
+  options: Parameters<typeof repDevelopmentEventRecipients>[1] & { today: string },
 ): RepDevelopmentNotice[] {
   const actionUrl = repDevelopmentHref(`${PORTAL_LIST_PATH}/${encodeURIComponent(event.repHrId.trim())}`, {
     report: event.report ?? undefined,
@@ -360,11 +374,11 @@ function repCount(items: readonly RepDevelopmentWaitingItem[]): number {
 /**
  * The weekly list, one notice per reader: each District Manager with at least one step of their own
  * waiting gets those steps, and every Training Manager gets the appraisals waiting for the HR / L&D
- * signature. Somebody with nothing waiting gets nothing, and a Medical Rep is in neither list.
+ * signature while the appraisal is open to that seat. Somebody with nothing waiting gets nothing, and a Medical Rep is in neither list.
  */
 export function repDevelopmentWeeklyNotices(
   list: RepDevelopmentWaitingList,
-  options: { trainingManagerHrIds: ReadonlyArray<string | null | undefined> },
+  options: { appraisalOpenToTrainingManager?: boolean; trainingManagerHrIds: ReadonlyArray<string | null | undefined> },
 ): RepDevelopmentNotice[] {
   const week = repDevelopmentIsoWeek(list.today);
   const listUrl = repDevelopmentHref(PORTAL_LIST_PATH, { year: list.year });
@@ -389,7 +403,7 @@ export function repDevelopmentWeeklyNotices(
       title: `Rep Development: ${steps} waiting on you`,
     });
   }
-  if (list.hr.length > 0) {
+  if (options.appraisalOpenToTrainingManager === true && list.hr.length > 0) {
     const appraisals = countOf(list.hr.length, "appraisal is", "appraisals are");
     for (const recipientHrId of uniqueHrIds(options.trainingManagerHrIds)) {
       notices.push({
@@ -470,6 +484,8 @@ export type RepDevelopmentNotifyDeps = {
   openToReps: boolean;
   /** The coaching door alone (rollout.ts): a rep is told of his Field Coaching Reports while the rest stays closed. */
   coachingOpenToReps: boolean;
+  /** The appraisal's door for the Training Manager (rollout.ts): closed, that seat is told of no appraisal. */
+  appraisalOpenToTrainingManager: boolean;
   readSettings: () => Promise<RepDevelopmentSettings>;
   trainingManagerHrIds: () => Promise<string[]>;
   /** Of these HR ids, the ones whose login holds the Medical Rep role. Throws when it cannot be read. */
@@ -528,6 +544,7 @@ async function deliver(notice: RepDevelopmentNotice, channels: RepDevelopmentNot
 }
 
 const liveDeps: RepDevelopmentNotifyDeps = {
+  appraisalOpenToTrainingManager: REP_DEVELOPMENT_APPRAISAL_OPEN_TO_TRAINING_MANAGER,
   coachingOpenToReps: REP_DEVELOPMENT_COACHING_OPEN_TO_REPS,
   medicalRepHrIds: liveMedicalRepHrIds,
   openToReps: REP_DEVELOPMENT_OPEN_TO_REPS,
@@ -589,10 +606,12 @@ export async function notifyRepDevelopmentEvent(
   if (channels.length === 0) return { reason: "all_channels_off", skipped: 0, told: 0 };
   // The Training Managers are read only for the events that are theirs.
   const trainingManagerHrIds =
-    event.kind === "appraisalShared" || (event.kind === "coachingRepAcknowledged" && !event.writtenByTrainingManager)
+    (event.kind === "appraisalShared" && deps.appraisalOpenToTrainingManager) ||
+    (event.kind === "coachingRepAcknowledged" && !event.writtenByTrainingManager)
       ? await deps.trainingManagerHrIds()
       : [];
   const notices = repDevelopmentEventNotices(event, {
+    appraisalOpenToTrainingManager: deps.appraisalOpenToTrainingManager,
     coachingOpenToReps: deps.coachingOpenToReps,
     openToReps: deps.openToReps,
     today: deps.today(),
@@ -603,7 +622,7 @@ export async function notifyRepDevelopmentEvent(
 
 /**
  * Send the weekly list: to each District Manager what waits on that manager, to every Training
- * Manager the appraisals waiting for the HR / L&D signature. Off while the weekly-list switch or all
+ * Manager the appraisals waiting for the HR / L&D signature while they are open to that seat. Off while the weekly-list switch or all
  * three channels are off. Settings that cannot be read THROW, so the job reports a failed run rather
  * than a quiet week.
  */
@@ -616,11 +635,13 @@ export async function sendRepDevelopmentWeeklyList(
   if (settings.reminders.weeklyDigest !== true) return { reason: "weekly_list_off", skipped: 0, told: 0 };
   const channels = repDevelopmentReminderChannels(settings.reminders);
   if (channels.length === 0) return { reason: "all_channels_off", skipped: 0, told: 0 };
-  if (list.managers.every((manager) => manager.items.length === 0) && list.hr.length === 0) {
+  const { appraisalOpenToTrainingManager } = deps;
+  const appraisalsToTell = appraisalOpenToTrainingManager && list.hr.length > 0;
+  if (list.managers.every((manager) => manager.items.length === 0) && !appraisalsToTell) {
     return { reason: "nothing_waiting", skipped: 0, told: 0 };
   }
-  const trainingManagerHrIds = list.hr.length > 0 ? await deps.trainingManagerHrIds() : [];
-  return sendNotices(repDevelopmentWeeklyNotices(list, { trainingManagerHrIds }), channels, deps);
+  const trainingManagerHrIds = appraisalsToTell ? await deps.trainingManagerHrIds() : [];
+  return sendNotices(repDevelopmentWeeklyNotices(list, { appraisalOpenToTrainingManager, trainingManagerHrIds }), channels, deps);
 }
 
 /**

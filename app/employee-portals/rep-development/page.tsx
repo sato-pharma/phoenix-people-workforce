@@ -8,7 +8,7 @@ import { canOpenRepDevelopment } from "@/lib/coaching/rep-development/access";
 import { repDevelopmentUnavailableMessage } from "@/lib/coaching/rep-development/rollout";
 import { parseRepDevelopmentFilters } from "@/lib/coaching/rep-development/links";
 import { getRepDevelopmentModuleLinks, getRepDevelopmentWorkspace } from "@/lib/coaching/rep-development/service";
-import { repDevelopmentLead, repDevelopmentTitle } from "@/lib/coaching/rep-development/vocabulary";
+import { repDevelopmentLead, repDevelopmentLeadWithoutAppraisal, repDevelopmentTitle } from "@/lib/coaching/rep-development/vocabulary";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,7 +16,8 @@ export const dynamic = "force-dynamic";
 // Rep Development in the employee portal (owner, 9 Dec 2026, OF-0006's three forms): the District
 // Manager fills the Field Coaching Report, his side of the MR Competency Survey and the Performance
 // Appraisal for his own Medical Reps; the Regional Manager, the National Sales Manager and the
-// Training Manager read their chain or the company. A Medical Rep has no list — he is taken to his
+// Training Manager read their chain or the company (the Training Manager without the appraisal, closed
+// to that seat by the owner on 31 Dec 2026: rollout.ts). A Medical Rep has no list — he is taken to his
 // own three forms.
 
 type PageProps = {
@@ -56,7 +57,7 @@ export default async function RepDevelopmentPortalPage({ searchParams }: PagePro
   return (
     <EmployeePortalPageShell
       badge="Field Coaching"
-      description={repDevelopmentLead}
+      description={data.viewer.canOpenAppraisal ? repDevelopmentLead : repDevelopmentLeadWithoutAppraisal}
       errorBoundaryTitle="Rep Development is unavailable"
       title={repDevelopmentTitle}
     >

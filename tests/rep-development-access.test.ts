@@ -9,6 +9,7 @@ import {
   canFillForRep,
   canFillRepDevelopment,
   canGiveHrSignOff,
+  canOpenRepAppraisal,
   canOpenRepDevelopment,
   canOpenRepDevelopmentTeam,
   canReadRepAsManager,
@@ -22,6 +23,7 @@ import {
   repMayAcknowledgeSurvey,
 } from "../src/lib/coaching/rep-development/access.ts";
 import {
+  REP_DEVELOPMENT_APPRAISAL_OPEN_TO_TRAINING_MANAGER,
   REP_DEVELOPMENT_COACHING_OPEN_TO_REPS,
   REP_DEVELOPMENT_OPEN_TO_REPS,
   REP_DEVELOPMENT_REP_DOOR_OPEN,
@@ -437,8 +439,67 @@ function runSettingsAndTheWeeklyListsPeople() {
   );
 }
 
+// THE APPRAISAL IS CLOSED TO THE TRAINING MANAGER (owner, 31 Dec 2026). One switch, asked on the server
+// before an appraisal is returned or saved; the coaching report, the survey and the board stay open.
+function runTheAppraisalIsClosedToTheTrainingManager() {
+  const tm = viewer("Training Manager", "T-1");
+  assert.equal(
+    REP_DEVELOPMENT_APPRAISAL_OPEN_TO_TRAINING_MANAGER,
+    false,
+    "the appraisal is closed to the Training Manager until the owner says to open it",
+  );
+  assert.equal(canOpenRepAppraisal(tm), false, "the Training Manager opens no appraisal");
+  assert.equal(canOpenRepAppraisal(tm, true), true, "the one switch opens it again");
+  for (const role of ["District Manager", "Regional Manager", "National Sales Manager", "SFE Manager", "CEO", "Super Admin", "Medical Rep"] as const) {
+    assert.equal(canOpenRepAppraisal(viewer(role, "X-1")), true, `it closes nobody but the Training Manager: ${role}`);
+  }
+  // Everything else that seat does in Rep Development is as it was.
+  assert.equal(canOpenRepDevelopment(tm), true, "the Training Manager still opens Rep Development");
+  assert.equal(canReadRepAsManager(tm, otherRep, chain), true, "and reads every rep's coaching reports and survey");
+  assert.equal(canWriteCoachingReportForRep(tm, rep), true, "and writes a coaching report for any rep");
+  assert.equal(canChangeRepDevelopmentSettings(tm), true, "and keeps the Settings tab");
+
+  const service = source("../src/lib/coaching/rep-development/service.ts");
+  const record = functionBody(service, "function toRecord(");
+  assert.match(
+    record,
+    /const canOpenAppraisal = !otherFormsClosed && canOpenRepAppraisal\(access\);\s+const appraisal = canOpenAppraisal \? loaded\.appraisal : null;/,
+    "the record carries nothing of an appraisal to a viewer it is closed to",
+  );
+  assert.match(record, /appraisal: toAppraisalView\(appraisal, /, "and the view is built from that, never from the loaded row");
+  assert.match(record, /appraisalClosed: !canOpenAppraisal,/, "nor is its next step shown");
+  const workspace = functionBody(service, "export async function getRepDevelopmentWorkspace(");
+  assert.match(workspace, /const appraisal = canOpenAppraisal \? \(appraisalByRep\.get\(key\) \?\? null\) : null;/, "the list carries no status and no rating");
+  assert.match(workspace, /appraisalClosed: !canOpenAppraisal,/);
+  const save = functionBody(service, "export async function saveRepDevelopment(");
+  const refused = save.indexOf('if (input.form === "appraisal" && !canOpenRepAppraisal(access)) {');
+  assert.ok(refused >= 0 && refused < save.indexOf("await saveAppraisal("), "a save of the appraisal is refused before it is tried");
+
+  // The two rules that only score the appraisal go with it, and a save that does not show them never empties them.
+  const settingsView = functionBody(service, "async function buildSettingsView(");
+  assert.match(
+    settingsView,
+    /if \(!canOpenRepAppraisal\(access\)\) \{[\s\S]*?canSetAppraisalRules: false,\s+lines: \[\],\s+settings: \{ \.\.\.row\.settings, focusProducts, pharmacyCallsPerDay \}/,
+    "the appraisal's measures are sent blank",
+  );
+  const settingsSave = functionBody(service, "export async function saveRepDevelopmentSettings(");
+  const kept = settingsSave.search(
+    /if \(!canOpenRepAppraisal\(access\)\) \{\s+const stored = await readRepDevelopmentSettings\(\);\s+next\.focusProducts = stored\.focusProducts;\s+next\.pharmacyCallsPerDay = stored\.pharmacyCallsPerDay;/,
+  );
+  assert.ok(kept >= 0 && kept < settingsSave.indexOf("writeRepDevelopmentSettings("), "the stored measures are put back before the write");
+
+  // The screens draw what the server said, and an old address falls back to the coaching report.
+  const recordView = source("../src/components/coaching/rep-development/rep-development-record.tsx");
+  assert.match(recordView, /repDevelopmentTabOrder\.filter\(\(key\) => key !== "appraisal" \|\| record\.viewer\.canOpenAppraisal\)/, "no tab");
+  assert.match(recordView, /const tab: RepDevelopmentTab = tabs\.includes\(askedTab\) \? askedTab : "coaching";/, "and ?tab=appraisal opens the first form");
+  const finder = source("../src/components/coaching/rep-development/rep-development-finder.tsx");
+  assert.equal((finder.match(/\{appraisalOpen \? \(\s*<(?:FormField label=\{repDevelopmentTabs\.appraisal\}|QuickFilter|td|CardField)/g) ?? []).length, 4, "the filter, the figure, the cell and the card field are all behind it");
+  assert.match(finder, /\{appraisalOpen \? <th /, "and so is the column's heading");
+}
+
 function runSignOffAndPermissions() {
-  assert.equal(canGiveHrSignOff(viewer("Training Manager", "T-1")), true);
+  assert.equal(canGiveHrSignOff(viewer("Training Manager", "T-1")), false, "nobody signs a paper that is closed to them");
+  assert.equal(canGiveHrSignOff(viewer("Training Manager", "T-1"), true), true, "the signature comes back with the appraisal");
   assert.equal(canGiveHrSignOff(viewer("Super Admin", "B-10")), true);
   for (const role of ["District Manager", "Regional Manager", "National Sales Manager", "CEO", "SFE Manager", "Medical Rep", "HR Operations"] as const) {
     assert.equal(canGiveHrSignOff(viewer(role, "X-1")), false, `${role} does not sign for HR / L&D`);
@@ -590,6 +651,7 @@ export function runRepDevelopmentAccessTests() {
   runTheSavePathsAreGated();
   runOnlyOneFileTells();
   runSettingsAndTheWeeklyListsPeople();
+  runTheAppraisalIsClosedToTheTrainingManager();
   runSignOffAndPermissions();
   runWhatASignatureCloses();
   runWhatTheSurveyWaitsFor();

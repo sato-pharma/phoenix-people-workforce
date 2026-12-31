@@ -253,6 +253,13 @@ export const repDevelopmentExportColumns: Array<{ key: string; label: string; nu
   { key: "nextStep", label: "Next step", width: 44 },
 ];
 
+const appraisalExportKeys: ReadonlySet<string> = new Set(["appraisal", "finalRating", "rating"]);
+
+/** The sheet's columns for this viewer: without the appraisal's three where it is closed to him (access.ts). */
+export function repDevelopmentExportColumnsFor(appraisalOpen: boolean): typeof repDevelopmentExportColumns {
+  return appraisalOpen ? repDevelopmentExportColumns : repDevelopmentExportColumns.filter((column) => !appraisalExportKeys.has(column.key));
+}
+
 /** The slice of a list row the sheet reads. */
 export type RepDevelopmentExportSource = {
   name: string;

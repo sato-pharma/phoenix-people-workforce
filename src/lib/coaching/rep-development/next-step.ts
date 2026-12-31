@@ -9,7 +9,10 @@
 //                      write the next one when the last visit is overdue · rate the Competency Survey ·
 //                      confirm the agreed actions once both sides are in · write the appraisal ·
 //                      share it (sharing is his signature)
-//   HR / L&D           sign a shared appraisal (the Training Manager or the Super Admin)
+//   HR / L&D           sign a shared appraisal (access.ts, canGiveHrSignOff)
+//
+// A viewer the appraisal is closed to (access.ts, canOpenRepAppraisal) is shown no appraisal step at all:
+// not his own, and not the District Manager's either.
 //
 // Nothing here waits on the Medical Rep: his own side is his, and it is never shown as somebody
 // else's step. No step is invented that the forms do not have. "Overdue" is one number, the days
@@ -87,6 +90,8 @@ export type RepDevelopmentStepViewer = {
   canHrSignOff: boolean;
   /** The viewer is the Medical Rep the forms are about: he is shown no step. */
   isRep: boolean;
+  /** The appraisal is closed to this viewer: its steps are not shown. Absent means open. */
+  appraisalClosed?: boolean;
 };
 
 function managerStep(facts: RepDevelopmentStepFacts, viewer: RepDevelopmentStepViewer): RepDevelopmentStepKey | null {
@@ -97,6 +102,7 @@ function managerStep(facts: RepDevelopmentStepFacts, viewer: RepDevelopmentStepV
   if (facts.coaching.overdue) return "coachAgain";
   if (!facts.survey.managerHandedIn) return "rateSurvey";
   if (facts.survey.selfHandedIn && !facts.survey.managerConfirmed) return "agreeSurvey";
+  if (viewer.appraisalClosed) return null;
   // HR / L&D's signature and the rep's acknowledgement both close the appraisal to the District Manager.
   if (facts.appraisal.hrSigned || facts.appraisal.repAcknowledged) return null;
   if (!facts.appraisal.started) return "writeAppraisal";
@@ -111,7 +117,8 @@ function managerStep(facts: RepDevelopmentStepFacts, viewer: RepDevelopmentStepV
 export function repDevelopmentNextStep(facts: RepDevelopmentStepFacts, viewer: RepDevelopmentStepViewer): RepDevelopmentNextStep | null {
   if (viewer.isRep) return null;
   const manager = managerStep(facts, viewer);
-  const hr: RepDevelopmentStepKey | null = facts.appraisal.shared && !facts.appraisal.hrSigned ? "hrSignAppraisal" : null;
+  const hr: RepDevelopmentStepKey | null =
+    !viewer.appraisalClosed && facts.appraisal.shared && !facts.appraisal.hrSigned ? "hrSignAppraisal" : null;
   const pick = (key: RepDevelopmentStepKey, mine: boolean): RepDevelopmentNextStep => ({ ...repDevelopmentSteps[key], key, mine });
   if (viewer.canFill && manager) return pick(manager, true);
   if (viewer.canHrSignOff && hr) return pick(hr, true);

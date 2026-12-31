@@ -41,8 +41,12 @@ export function RepDevelopmentRecordView({
   // While Rep Development is closed to reps the coaching door alone may be open (rollout.ts): the rep
   // is then shown the Field Coaching Report tab and nothing else, whatever the address asks for.
   const coachingOnly = record.viewer.isRep && !record.viewer.repsCanOpen;
-  const tabs: readonly RepDevelopmentTab[] = coachingOnly ? ["coaching"] : repDevelopmentTabOrder;
-  const tab: RepDevelopmentTab = coachingOnly ? "coaching" : askedTab;
+  // The appraisal has no tab for a viewer it is closed to; the server sent nothing of it (service.ts), and
+  // an address that still names it opens the Field Coaching Report.
+  const tabs: readonly RepDevelopmentTab[] = coachingOnly
+    ? ["coaching"]
+    : repDevelopmentTabOrder.filter((key) => key !== "appraisal" || record.viewer.canOpenAppraisal);
+  const tab: RepDevelopmentTab = tabs.includes(askedTab) ? askedTab : "coaching";
   const latestYear = record.years[record.years.length - 1] ?? record.year;
   const year = record.year === latestYear ? undefined : record.year;
   const latestReport = record.coaching.reports[0];
@@ -84,7 +88,7 @@ export function RepDevelopmentRecordView({
       <ModuleLinks links={links} title={`More about ${record.rep.name}`} />
 
       <div className="flex flex-col gap-3 border border-slate-200 bg-white lg:flex-row lg:items-stretch lg:justify-between">
-        <nav aria-label="Forms" className={cn("grid", tabs.length === 1 ? "grid-cols-1" : "grid-cols-3")}>
+        <nav aria-label="Forms" className={cn("grid", tabs.length === 1 ? "grid-cols-1" : tabs.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
           {tabs.map((key) => {
             const active = key === tab;
             return (

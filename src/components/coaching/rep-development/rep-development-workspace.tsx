@@ -170,19 +170,22 @@ export function RepDevelopmentWorkspace({
   sort?: string | null;
 }) {
   const latestYear = data.years[data.years.length - 1] ?? data.year;
+  const appraisalOpen = data.viewer.canOpenAppraisal;
+  // An old link may still filter on the appraisal: a viewer it is closed to has no box to take that filter off.
+  const shownFilters: RepDevelopmentListFilters = appraisalOpen ? filters : { ...filters, appraisal: undefined };
 
   const list = (
     <div className="min-w-0 space-y-4">
       <CoachingDuties data={data} hrefBase={hrefBase} />
       <ModuleLinks links={links} />
 
-      <RepDevelopmentListScope initialFilters={filters} initialSort={sort} key={data.year}>
+      <RepDevelopmentListScope initialFilters={shownFilters} initialSort={sort} key={data.year}>
         <SurveyPanel
           action={<YearLinks baseHref={hrefBase} year={data.year} years={data.years} />}
           lead={
             data.viewer.canFill
               ? "Every cell opens its own form: the coaching figure opens the latest report, and the last column is the next step for that rep."
-              : "Where each Medical Representative's three forms stand. Every cell opens its own form, and the last column says what is waiting and on whom."
+              : `Where each Medical Representative's ${appraisalOpen ? "three" : "two"} forms stand. Every cell opens its own form, and the last column says what is waiting and on whom.`
           }
           title={`Medical Representatives · ${data.year}`}
         >
@@ -190,6 +193,7 @@ export function RepDevelopmentWorkspace({
             <p className="text-sm text-slate-600">No Medical Representative is in your team.</p>
           ) : (
             <RepDevelopmentRepList
+              appraisalOpen={appraisalOpen}
               hrefBase={hrefBase}
               latestYear={latestYear}
               overdueDays={data.overdueDays}

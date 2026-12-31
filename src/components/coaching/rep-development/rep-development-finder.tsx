@@ -45,7 +45,7 @@ import { downloadXlsxExport } from "@/lib/export/download-xlsx-client";
 import {
   describeRepDevelopmentFilters,
   parseRepDevelopmentSort,
-  repDevelopmentExportColumns,
+  repDevelopmentExportColumnsFor,
   repDevelopmentExportRow,
   repDevelopmentFilterKeys,
   repDevelopmentFilterQuery,
@@ -224,6 +224,7 @@ export function RepDevelopmentRepList({
   year,
   latestYear,
   overdueDays,
+  appraisalOpen,
 }: {
   reps: RepDevelopmentRepRow[];
   hrefBase: string;
@@ -231,6 +232,8 @@ export function RepDevelopmentRepList({
   latestYear: number;
   /** The days without a visit that make a rep overdue; null when the mark is off or the year is not this one. */
   overdueDays: number | null;
+  /** False where the appraisal is closed to this viewer: no column, filter, figure or Excel column for it. */
+  appraisalOpen: boolean;
 }) {
   const router = useRouter();
   const { filters, setFilters, setSort, sort } = useListState();
@@ -294,7 +297,7 @@ export function RepDevelopmentRepList({
     setExportError(null);
     try {
       await downloadXlsxExport({
-        columns: repDevelopmentExportColumns,
+        columns: repDevelopmentExportColumnsFor(appraisalOpen),
         rows: visible.map((rep) => repDevelopmentExportRow(rep)),
         sheetName: "Rep Development",
         subtitle: [
@@ -450,21 +453,23 @@ export function RepDevelopmentRepList({
             ))}
           </SearchableSelect>
         </FormField>
-        <FormField label={repDevelopmentTabs.appraisal}>
-          <SearchableSelect
-            aria-label={repDevelopmentTabs.appraisal}
-            className="w-full"
-            onValueChange={(value) => change("appraisal", value)}
-            value={filters.appraisal ?? ""}
-          >
-            <option value="">Any stage</option>
-            {options.appraisal.map((status) => (
-              <option key={status} value={status}>
-                {repDevelopmentStatus[status]}
-              </option>
-            ))}
-          </SearchableSelect>
-        </FormField>
+        {appraisalOpen ? (
+          <FormField label={repDevelopmentTabs.appraisal}>
+            <SearchableSelect
+              aria-label={repDevelopmentTabs.appraisal}
+              className="w-full"
+              onValueChange={(value) => change("appraisal", value)}
+              value={filters.appraisal ?? ""}
+            >
+              <option value="">Any stage</option>
+              {options.appraisal.map((status) => (
+                <option key={status} value={status}>
+                  {repDevelopmentStatus[status]}
+                </option>
+              ))}
+            </SearchableSelect>
+          </FormField>
+        ) : null}
         {options.action.length > 0 ? (
           <FormField label="Next step">
             <SearchableSelect
@@ -514,7 +519,11 @@ export function RepDevelopmentRepList({
       <div
         className={cn(
           "grid grid-cols-1 gap-px border border-slate-200 bg-slate-200 @min-[460px]:grid-cols-2",
-          overdueDays !== null ? "@min-[1100px]:grid-cols-5" : "@min-[980px]:grid-cols-4",
+          overdueDays !== null && appraisalOpen
+            ? "@min-[1100px]:grid-cols-5"
+            : overdueDays !== null || appraisalOpen
+              ? "@min-[980px]:grid-cols-4"
+              : "@min-[620px]:grid-cols-3",
         )}
       >
         {options.mine ? (
@@ -550,12 +559,14 @@ export function RepDevelopmentRepList({
           onPress={() => toggle("competency", "notStarted")}
           pressed={filters.competency === "notStarted"}
         />
-        <QuickFilter
-          count={appraisalNotStarted}
-          label="Appraisal not started"
-          onPress={() => toggle("appraisal", "notStarted")}
-          pressed={filters.appraisal === "notStarted"}
-        />
+        {appraisalOpen ? (
+          <QuickFilter
+            count={appraisalNotStarted}
+            label="Appraisal not started"
+            onPress={() => toggle("appraisal", "notStarted")}
+            pressed={filters.appraisal === "notStarted"}
+          />
+        ) : null}
       </div>
 
       {visible.length === 0 ? (
@@ -566,18 +577,18 @@ export function RepDevelopmentRepList({
         <>
           <table className="hidden w-full table-fixed border-collapse text-xs @min-[860px]:table">
             <colgroup>
-              <col className="w-[22%]" />
-              <col className="w-[19%]" />
-              <col className="w-[16%]" />
-              <col className="w-[18%]" />
-              <col className="w-[25%]" />
+              <col className={appraisalOpen ? "w-[22%]" : "w-[27%]"} />
+              <col className={appraisalOpen ? "w-[19%]" : "w-[24%]"} />
+              <col className={appraisalOpen ? "w-[16%]" : "w-[20%]"} />
+              {appraisalOpen ? <col className="w-[18%]" /> : null}
+              <col className={appraisalOpen ? "w-[25%]" : "w-[29%]"} />
             </colgroup>
             <thead>
               <tr className={surveyHeadRow}>
                 <th className={surveyHeadCell} scope="col">Medical Representative</th>
                 <th className={surveyHeadCell} scope="col">{fieldCoachingTitle}</th>
                 <th className={surveyHeadCell} scope="col">{competencySurveyTitle}</th>
-                <th className={surveyHeadCell} scope="col">{repDevelopmentTabs.appraisal}</th>
+                {appraisalOpen ? <th className={surveyHeadCell} scope="col">{repDevelopmentTabs.appraisal}</th> : null}
                 <th className={surveyHeadCell} scope="col">Next step</th>
               </tr>
             </thead>
@@ -598,9 +609,11 @@ export function RepDevelopmentRepList({
                   <td className={surveyBodyCell}>
                     <SurveyCell href={repHref(rep.hrId, { tab: "competency" })} rep={rep} />
                   </td>
-                  <td className={surveyBodyCell}>
-                    <AppraisalCell href={repHref(rep.hrId, { tab: "appraisal" })} rep={rep} />
-                  </td>
+                  {appraisalOpen ? (
+                    <td className={surveyBodyCell}>
+                      <AppraisalCell href={repHref(rep.hrId, { tab: "appraisal" })} rep={rep} />
+                    </td>
+                  ) : null}
                   <td className={surveyBodyCell}>{nextStepButton(rep)}</td>
                 </tr>
               ))}
@@ -616,16 +629,18 @@ export function RepDevelopmentRepList({
                   </Link>
                 </p>
                 <p className="mt-0.5 break-words text-slate-500">{repDetail(rep)}</p>
-                <dl className="mt-3 grid grid-cols-1 gap-2 @min-[460px]:grid-cols-3">
+                <dl className={cn("mt-3 grid grid-cols-1 gap-2", appraisalOpen ? "@min-[460px]:grid-cols-3" : "@min-[460px]:grid-cols-2")}>
                   <CardField label={fieldCoachingTitle}>
                     <CoachingCell href={coachingHref(rep)} rep={rep} />
                   </CardField>
                   <CardField label={competencySurveyTitle}>
                     <SurveyCell href={repHref(rep.hrId, { tab: "competency" })} rep={rep} />
                   </CardField>
-                  <CardField label={repDevelopmentTabs.appraisal}>
-                    <AppraisalCell href={repHref(rep.hrId, { tab: "appraisal" })} rep={rep} />
-                  </CardField>
+                  {appraisalOpen ? (
+                    <CardField label={repDevelopmentTabs.appraisal}>
+                      <AppraisalCell href={repHref(rep.hrId, { tab: "appraisal" })} rep={rep} />
+                    </CardField>
+                  ) : null}
                 </dl>
                 <div className="mt-3">
                   <p className="mb-1 text-phx-2xs font-bold uppercase text-slate-500">Next step</p>

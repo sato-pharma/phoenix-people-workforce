@@ -22,6 +22,8 @@ import { repDevelopmentTabOrder } from "../src/lib/coaching/rep-development/voca
 const districtManager: RepDevelopmentStepViewer = { canFill: true, canHrSignOff: false, isRep: false };
 const reader: RepDevelopmentStepViewer = { canFill: false, canHrSignOff: false, isRep: false };
 const trainingManager: RepDevelopmentStepViewer = { canFill: false, canHrSignOff: true, isRep: false };
+/** The Training Manager since 31 Dec 2026: the appraisal is closed to that seat (access.ts, canOpenRepAppraisal). */
+const appraisalClosed: RepDevelopmentStepViewer = { appraisalClosed: true, canFill: false, canHrSignOff: false, isRep: false };
 const theRep: RepDevelopmentStepViewer = { canFill: false, canHrSignOff: false, isRep: true };
 
 type Overrides = {
@@ -119,6 +121,14 @@ function runTheStepsInOrder() {
   );
   assert.equal(repDevelopmentNextStep(shared, trainingManager)?.mine, true, "the shared appraisal is the Training Manager's own step");
   assert.equal(repDevelopmentNextStep(shared, reader)?.mine, false);
+
+  // Where the appraisal is closed to the viewer no appraisal step is shown, his own or the District Manager's.
+  assert.equal(repDevelopmentNextStep(shared, appraisalClosed), null, "a shared appraisal is no step for a viewer it is closed to");
+  assert.equal(repDevelopmentNextStep(shared, { ...appraisalClosed, canHrSignOff: true }), null, "whatever else that viewer signs");
+  for (const appraisal of [{}, { started: true }]) {
+    assert.equal(repDevelopmentNextStep(facts({ appraisal, coaching: coached, survey: surveyAgreed }), appraisalClosed), null, "nor is writing or sharing it");
+  }
+  assert.equal(repDevelopmentNextStep(facts({ coaching: coached }), appraisalClosed)?.key, "rateSurvey", "the steps before it are shown as they were");
 
   const done = facts({ appraisal: { hrSigned: true, shared: true, started: true }, coaching: coached, survey: surveyAgreed });
   assert.equal(repDevelopmentNextStep(done, districtManager), null, "nothing waiting once HR / L&D signed");
@@ -222,7 +232,7 @@ function runTheScreensUseTheRule() {
   const service = read("../src/lib/coaching/rep-development/service.ts");
   assert.match(
     service,
-    /next: repDevelopmentNextStep\(stepFacts\(repReports, survey, appraisal, access\.hrId, overdue\.overdue\), \{\s+canFill,\s+canHrSignOff,\s+isRep: false,?\s+\}\),/,
+    /next: repDevelopmentNextStep\(stepFacts\(repReports, survey, appraisal, access\.hrId, overdue\.overdue\), \{\s+appraisalClosed: !canOpenAppraisal,\s+canFill,\s+canHrSignOff,\s+isRep: false,?\s+\}\),/,
     "the list's next step is the pure rule over that rep's own rows and whether his visit is overdue",
   );
   assert.match(

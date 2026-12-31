@@ -7,6 +7,7 @@ import {
   parseRepDevelopmentFilters,
   parseRepDevelopmentSort,
   repDevelopmentExportColumns,
+  repDevelopmentExportColumnsFor,
   repDevelopmentExportRow,
   repDevelopmentFilterQuery,
   repDevelopmentFilterValues,
@@ -210,6 +211,13 @@ function runTheSheet() {
     "an average, a rating and a count of days are never added down the rows; only the reports are",
   );
 
+  assert.equal(repDevelopmentExportColumnsFor(true), repDevelopmentExportColumns, "the whole sheet where the appraisal is open");
+  assert.deepEqual(
+    repDevelopmentExportColumnsFor(false).map((column) => column.key),
+    keys.filter((key) => !["appraisal", "finalRating", "rating"].includes(key)),
+    "without the appraisal and its two ratings where it is closed to the viewer",
+  );
+
   const full = repDevelopmentExportRow({
     appraisal: { finalRating: 3.4, provisional: true, rating: "Meets expectations", status: "shared" },
     coaching: { average: 3.25, count: 2, daysSinceVisit: 45, lastVisitDate: "2026-10-25", overdue: true },
@@ -256,7 +264,7 @@ function runTheSheet() {
   const finder = readFileSync(new URL("../src/components/coaching/rep-development/rep-development-finder.tsx", import.meta.url), "utf8");
   assert.match(finder, /rows: visible\.map\(\(rep\) => repDevelopmentExportRow\(rep\)\),/, "the sheet is the rows showing, in the order showing");
   assert.match(finder, /describeRepDevelopmentFilters\(filters, year\),/, "and it says which filters made it");
-  assert.match(finder, /await downloadXlsxExport\(\{\s+columns: repDevelopmentExportColumns,/, "through the house Excel export");
+  assert.match(finder, /await downloadXlsxExport\(\{\s+columns: repDevelopmentExportColumnsFor\(appraisalOpen\),/, "through the house Excel export");
   assert.match(
     finder,
     /\{overdueDays !== null \? <option value="overdue">/,
