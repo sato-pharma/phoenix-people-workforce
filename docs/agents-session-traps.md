@@ -804,8 +804,10 @@ this file already gives them)
   and names no default window at all, so about 12 minutes is a measurement, not a documented
   limit — never budget against it. Pass `--since` every time: it takes an ISO timestamp or ONE
   relative unit (`30s`, `5m`, `2h`, `1d`, `1w`); a compound `2h30m` is refused, so pass a timestamp
-  for anything else. And HTTP logs exist only for the CURRENT deployment: a REMOVED deployment
-  returns nothing at all, which again reads exactly like no traffic.
+  for anything else. With no deployment id it reads the CURRENT deployment alone, so a question about
+  last week answers nothing, which again reads exactly like no traffic. A REMOVED deployment IS
+  readable, given its id AND both `--since` and `--until`: 709 releases, 14 to 31 December 2026, were
+  read on 31 December with no failed read (this file said until then that it was not possible).
   **No memory file holds this trap, and this account is the record.**
 - **Judge a WhatsApp SILENCE by DELIVERY LAG, never by quiet alone.** On 2026-09-15 no inbound
   message arrived on either company line from 07:49 to 11:52 Cairo — about four hours, longer than
