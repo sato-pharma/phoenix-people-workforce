@@ -2657,6 +2657,7 @@ import { runUnhurriedXlsxTests } from "./unhurried-xlsx.test.ts";
 import { runSharedIntlTests } from "./shared-intl.test.ts";
 import { runPageServerShortStopsTests } from "./page-server-short-stops.test.ts";
 import { runFreezeRecorderTests } from "./freeze-recorder.test.ts";
+import { runPageCodeWarmUpTests } from "./page-code-warm-up.test.ts";
 import { runCustomerChannelPreparedStemsTests } from "./customer-channel-prepared-stems.test.ts";
 import { runMasterMapDistrictManagersTests } from "./master-map-district-managers.test.ts";
 import { runMasterMapFinderGridTests } from "./master-map-finder-grid.test.ts";
@@ -10436,6 +10437,7 @@ await runTest(
 await runTest("the server keeps one date, number and sorting formatter per format, and answers exactly what the engine does", runSharedIntlTests);
 await runTest("no page holds the page server in one go: Customer 360, Expense Approvals, Workforce Compliance, Weekly Sales, Potential vs sales", runPageServerShortStopsTests);
 await runTest("a freeze of the page server names the code that held it, and nothing is attached in between", runFreezeRecorderTests);
+await runTest("a new release loads every page's code before its first visitor, one step at a time", runPageCodeWarmUpTests);
 await runTest(
   "customer channel prepared stems (each keyword list is folded once, and not one classification moves against the old per-name folding)",
   runCustomerChannelPreparedStemsTests,

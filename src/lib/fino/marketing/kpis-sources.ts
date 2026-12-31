@@ -342,9 +342,9 @@ const customerSalesDrill: Drill = async (ask, code) => {
 
 // ── Prospection ─────────────────────────────────────────────────────────────────────────────────
 
-/** One region of the map. The loader never throws and says why in `unavailable`: a failed read is thrown here. */
+/** One region's places, without the borders only the map draws. The loader never throws and says why in `unavailable`: a failed read is thrown here. */
 async function readRegion(viewer: PhoenixCrmViewer, id: string | null) {
-  const view = await (await import("@/lib/prospection/server")).loadProspection(viewer, id);
+  const view = await (await import("@/lib/prospection/server")).loadProspection(viewer, id, { borders: false });
   if (view.unavailable === "map") throw new Error("The map of Prospection could not be read.");
   return view;
 }

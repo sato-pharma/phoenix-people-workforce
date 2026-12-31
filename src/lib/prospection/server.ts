@@ -17,10 +17,11 @@ import { boardSeats } from "@/lib/phoenix-crm/server/customer-potential-board";
 import { selectByIds } from "@/lib/phoenix-crm/server/db";
 import { mapSeats } from "@/lib/phoenix-crm/server/my-map";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
+import { runStepsPaced } from "@/lib/platform/yield-to-event-loop";
 import { marketerReach } from "@/lib/prospection/audience";
-import { areaBox, buildProspects, withoutStrays, type ListedCustomer } from "@/lib/prospection/match";
+import { areaBox, buildProspectsSteps, withoutStrays, type ListedCustomer } from "@/lib/prospection/match";
 import type { ProspectChoice, ProspectionView, ProspectRow } from "@/lib/prospection/rules";
-import { areasOf, marksOf, pickScope, prospectScopes, seatsCovering, type LineArea } from "@/lib/prospection/scopes";
+import { areasOf, marksOfSteps, pickScope, prospectScopes, seatsCovering, type LineArea } from "@/lib/prospection/scopes";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type CustomerRow = { id: string; list_type: string | null; name: string | null; speciality: string | null };
@@ -75,7 +76,8 @@ async function prospectionSeats(viewer: PhoenixCrmViewer): Promise<OrgSeat[]> {
   return mapSeats({ ...viewer, ownTerritories: [], scopeTerritories: seats });
 }
 
-export async function loadProspection(viewer: PhoenixCrmViewer, requestedId: string | null): Promise<ProspectionView> {
+/** `borders: false` for a caller that draws no map: working the borders out is most of the time this takes. */
+export async function loadProspection(viewer: PhoenixCrmViewer, requestedId: string | null, { borders = true }: { borders?: boolean } = {}): Promise<ProspectionView> {
   const own = new Set(viewer.ownTerritories.map((seat) => seat.seatId));
   const seats = await prospectionSeats(viewer).catch((error: unknown) => {
     logWarning("Prospection's territories could not be read", { error, labels: { event: "prospection_unreadable" } });
@@ -114,8 +116,9 @@ export async function loadProspection(viewer: PhoenixCrmViewer, requestedId: str
     const box = areaBox(bricks, areas);
     if (!box) return { ...view, choices, unavailable: "no_area" };
     const [customers, places] = await Promise.all([readOurLists(seatsCovering(viewer.org, areas, lineAreas), readWorldFor(viewer, null)), readPlacesWithin(box)]);
-    const built = buildProspects({ areas, bricks, customers, lineCode: scope.seat.lineCode, places });
-    return { ...view, ...built, choices, marks: marksOf({ areas, bricks, lineAreas, onLand, places: built.places, scope }), release: places[0]?.release ?? null };
+    const built = await runStepsPaced(buildProspectsSteps({ areas, bricks, customers, lineCode: scope.seat.lineCode, places }));
+    const marks = borders ? await runStepsPaced(marksOfSteps({ areas, bricks, lineAreas, onLand, places: built.places, scope })) : [];
+    return { ...view, ...built, choices, marks, release: places[0]?.release ?? null };
   } catch (error) {
     logWarning("Prospection could not be read", { error, labels: { event: "prospection_unreadable" } });
     return { ...view, unavailable: "map" };

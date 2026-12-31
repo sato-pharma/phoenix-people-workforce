@@ -5,6 +5,7 @@
 // itself: the price from and to, the batch, the shortage. What names no product of ours is on its own page.
 
 import { utcDate } from "@/lib/format/cairo-datetime";
+import { runSteps } from "@/lib/platform/yield-to-event-loop";
 
 import { bestSentence, priceMoves, type PriceMove } from "./article";
 import { foldText } from "./fold";
@@ -248,6 +249,11 @@ function launchMade({ brandKnown, pack }: NewPack, day: string): Made {
 
 /** Every followed product with what was found about it since a day, the latest first; an unended shortage always counts. */
 export function buildFeeds(sources: FeedSources, products: readonly WatchedProduct[], since: string, todayIso: string): ProductFeed[] {
+  return runSteps(buildFeedsSteps(sources, products, since, todayIso));
+}
+
+/** The same, one source at a time: hearing every medicine's name in a month of news takes over a second. */
+export function* buildFeedsSteps(sources: FeedSources, products: readonly WatchedProduct[], since: string, todayIso: string): Generator<void, ProductFeed[]> {
   const feeds = new Map<string, ProductFeed>(products.filter((product) => product.watchId !== null).map((product) => [product.productName, { ingredients: product.ingredients, items: [], productName: product.productName, watchId: product.watchId }]));
   const byName = new Map(products.map((product) => [product.productName, product]));
   const add = (mention: Mention, made: Made, always = false) => {
@@ -258,19 +264,28 @@ export function buildFeeds(sources: FeedSources, products: readonly WatchedProdu
     feed.items.push(item(mention, made, todayIso));
   };
 
-  for (const notice of sources.notices) for (const mention of noticeMentions(notice, products)) add(mention, noticeMade(notice));
-  for (const report of sources.reports) for (const mention of reportMentions(report, products)) add(mention, reportMade(report), report.ongoing);
+  for (const notice of sources.notices) {
+    yield;
+    for (const mention of noticeMentions(notice, products)) add(mention, noticeMade(notice));
+  }
+  for (const report of sources.reports) {
+    yield;
+    for (const mention of reportMentions(report, products)) add(mention, reportMade(report), report.ongoing);
+  }
   const packs = new Map(sources.packs.map((pack) => [pack.id, pack]));
   for (const change of sources.changes) {
+    yield;
     const pack = packs.get(change.itemId);
     for (const mention of priceMentions(pack ?? { contents: "", name: change.name, nameAr: change.name }, products)) add(mention, changeMade(change, pack, mention));
   }
   for (const added of newPacks(sources.packs)) {
     if (!added.pack.firstSeenOn) continue;
+    yield;
     for (const mention of priceMentions(added.pack, products)) if (mention.kind === "competitor") add(mention, launchMade(added, added.pack.firstSeenOn));
   }
   const stories = new Map<string, { mention: Mention; made: NewsMade[] }>();
   for (const news of sources.news) {
+    yield;
     for (const mention of newsMentions(news, products)) {
       const product = byName.get(mention.productName);
       if (!product) continue;

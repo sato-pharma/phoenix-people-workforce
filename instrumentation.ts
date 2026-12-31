@@ -175,6 +175,16 @@ export async function register() {
         console.error("[saved-keys] failed to start:", error);
       }
 
+      // Every page's own code, loaded before the first visitor: opening a page for the first time after a release held
+      // everybody for up to a second (src/lib/platform/page-code-warm-up.ts). Page server only, by its own guard.
+      try {
+        const { startPageCodeWarmUp } = await import("@/lib/platform/page-code-warm-up");
+        const result = startPageCodeWarmUp();
+        console.log(result.started ? "[page-code] loading every page's code" : `[page-code] not started: ${result.reason}`);
+      } catch (error) {
+        console.error("[page-code] failed to start:", error);
+      }
+
       // The weekly sales history, read into memory once on the page server, so the first manager to open Weekly
       // Sales after a release does not wait for all of it (src/lib/sales/weekly/warm-rows.ts).
       try {

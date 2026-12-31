@@ -21,8 +21,8 @@ import {
   MASTER_MAP_FLAT_COLUMNS,
   buildMasterMapTreeYielding,
   flatShopCount,
-  renderFlatRows,
-  renderMasterRows,
+  renderFlatRowsSteps,
+  renderMasterRowsSteps,
   renderRegionRows,
   type MasterMapTree,
 } from "@/lib/sales/master-map/tree";
@@ -101,7 +101,7 @@ type CachedWorkbook = {
    * RENDERS_KEPT of them. A repaint asks for one tab in dozens of slices, and each used to render
    * the whole tab again just to cut its piece out.
    */
-  renders: Map<string, RenderedSheet | null>;
+  renders: Map<string, Promise<RenderedSheet | null>>;
   /** Content fingerprint of every input the tree is built from — see fingerprintMasterMapSource. */
   sourceKey: string;
   stamp: string;
@@ -179,25 +179,24 @@ export async function fingerprintMasterMapSource(
   return digest.digest("hex").slice(0, 16);
 }
 
-/** Every tab the sync owns, rendered on demand. */
-function renderTab(workbook: CachedWorkbook, title: string, sheetId: number): RenderedSheet | null {
+/**
+ * Every tab the sync owns, rendered on demand, in steps: "Master" and "All customers" are about 100,000 rows each, and
+ * drawing one in a single go held every page for half a second.
+ */
+function* renderTabSteps(workbook: CachedWorkbook, title: string, sheetId: number): Generator<void, RenderedSheet | null> {
   // The two control tabs carry no data of their own — they are formulas over "All customers", so
   // they never need the tree and never move when a pharmacy changes.
   if (title === LOOKUP_TAB) return renderLookupSheet(sheetId);
   if (title === LISTS_TAB) return renderListsSheet(sheetId, flatShopCount(workbook.tree));
 
   if (title === MASTER_TAB) {
-    return renderSheet(renderMasterRows(workbook.tree, workbook.distributorName), sheetId, {
-      tabColor: rgb(15, 23, 42),
-    });
+    const rows = yield* renderMasterRowsSteps(workbook.tree, workbook.distributorName);
+    return renderSheet(rows, sheetId, { tabColor: rgb(15, 23, 42) });
   }
   if (title === FLAT_TAB) {
-    return renderFlatSheet(
-      MASTER_MAP_FLAT_COLUMNS,
-      renderFlatRows(workbook.tree, workbook.distributorName),
-      sheetId,
-      { tabColor: rgb(71, 85, 105) },
-    );
+    const rows = yield* renderFlatRowsSteps(workbook.tree, workbook.distributorName);
+    yield;
+    return renderFlatSheet(MASTER_MAP_FLAT_COLUMNS, rows, sheetId, { tabColor: rgb(71, 85, 105) });
   }
   if (title === GAPS_TAB) {
     return renderGapsSheet(workbook.tree, workbook.distributorName, sheetId);
@@ -296,6 +295,17 @@ export function createMasterMapPayload(deps: MasterMapPayloadDeps) {
   let cached: CachedWorkbook | null = null;
   let inFlight: Promise<CachedWorkbook> | null = null;
 
+  /** The tab, resting between its steps. */
+  async function renderTab(workbook: CachedWorkbook, title: string, sheetId: number): Promise<RenderedSheet | null> {
+    const steps = renderTabSteps(workbook, title, sheetId);
+    let step = steps.next();
+    while (!step.done) {
+      await deps.pause();
+      step = steps.next();
+    }
+    return step.value;
+  }
+
   async function loadWorkbook(): Promise<CachedWorkbook> {
     const stamp = await deps.readStamp();
     const source = await deps.loadSource();
@@ -352,8 +362,9 @@ export function createMasterMapPayload(deps: MasterMapPayloadDeps) {
       await deps.pause();
       // sheetId 0 is a placeholder — the plan needs only the text, never the formatting requests,
       // and the real tab id is supplied by the caller when it comes back for the slices.
-      const rendered = renderTab(workbook, title, 0);
+      const rendered = await renderTab(workbook, title, 0);
       if (!rendered) continue;
+      await deps.pause();
       tabs.push({
         columns: rendered.values.reduce((widest, row) => Math.max(widest, row.length), 1),
         hash: await hashValues(rendered.values, deps.pause),
@@ -386,16 +397,20 @@ export function createMasterMapPayload(deps: MasterMapPayloadDeps) {
    * function of the tree and the sheet id, so a kept one is the same answer; a new snapshot starts
    * with an empty map, so a changed tree is never answered from an old render.
    */
-  function renderedForSlices(workbook: CachedWorkbook, title: string, sheetId: number): RenderedSheet | null {
+  function renderedForSlices(workbook: CachedWorkbook, title: string, sheetId: number): Promise<RenderedSheet | null> {
     const key = `${title}\u001F${sheetId}`;
-    if (workbook.renders.has(key)) {
-      const kept = workbook.renders.get(key) ?? null;
+    const kept = workbook.renders.get(key);
+    if (kept) {
       workbook.renders.delete(key);
       workbook.renders.set(key, kept);
       return kept;
     }
+    // Kept while it is still being drawn, so two slices asked for at once share one drawing. One that failed is not kept.
     const rendered = renderTab(workbook, title, sheetId);
     workbook.renders.set(key, rendered);
+    rendered.catch(() => {
+      if (workbook.renders.get(key) === rendered) workbook.renders.delete(key);
+    });
     while (workbook.renders.size > RENDERS_KEPT) {
       const oldest = workbook.renders.keys().next().value;
       if (oldest === undefined) break;
@@ -414,7 +429,7 @@ export function createMasterMapPayload(deps: MasterMapPayloadDeps) {
     const workbook = await getWorkbook(options.stamp);
     const restart = workbook.stamp !== options.stamp;
 
-    const rendered = renderedForSlices(workbook, options.title, options.sheetId);
+    const rendered = await renderedForSlices(workbook, options.title, options.sheetId);
     if (!rendered) return null;
 
     // The clear is small and never chunked — it is two requests at most.
