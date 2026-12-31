@@ -88,9 +88,32 @@ export function runVacationPaidApprovalAtomicTests() {
       paidApproval.indexOf("perform pg_advisory_xact_lock(hashtext(v_lock_hr_id));") < paidApproval.indexOf("with spent as ("),
     "every one of them locked BEFORE the days are counted",
   );
-  assert.match(paidApproval, /round\(v_past_days, 2\) <> round\(p_seen_past_days, 2\)[\s\S]{0,200}errcode = '40001'/, "a price made from days that have moved is refused");
+  assert.match(paidApproval, /sum\(days\) filter \(where spent_on >= p_period_start and spent_on < p_period_end\), 0\),\s+coalesce\(sum\(days\) filter \(where spent_on >= p_past_from and spent_on < p_period_start\), 0\)/, "this leave year, and the years before it, each its own days");
+  assert.match(paidApproval, /p_seen_past_days is not null and round\(v_past_days, 3\) <> round\(p_seen_past_days, 3\)[\s\S]{0,200}errcode = '40001'/, "a price made from days that have moved is refused");
+  // At 2 decimals the two sides round a half apart, and the person is refused every time: the service's own total of
+  // half a day taken and a 0.285 day charge.
+  const seenByTheService = 0.5 + 0.285;
+  assert.notEqual(Math.round(seenByTheService * 100), 79, "control: at 2 decimals it reads 0.78, where SQL's exact 0.785 reads 0.79");
+  assert.equal(Math.round(seenByTheService * 1000), 785, "at 3 decimals, the ledger's own, both read 0.785");
   assert.match(paidApproval, /v_used := v_used \+ greatest\(0, coalesce\(p_carried_debt_days, 0\)\);/, "the debt carried from an earlier year is spent");
   assert.doesNotMatch(paidApproval.slice(0, paidApproval.indexOf("returns ")), /default/, "a caller that forgets the earlier record or the debt is an error, never a zero");
+
+  // The wrapper: what a server that does not send the new four is answered with, until the deploy.
+  const wrapperAt = inForce.search(/create or replace function public\.phx_apply_vacation_paid_approval_with_step\(/);
+  const wrapper = inForce.slice(wrapperAt, inForce.indexOf("\n$$;", wrapperAt));
+  assert.match(
+    wrapper,
+    /p_earlier_hr_ids text\[\] default '\{\}'::text\[\],\s+p_carried_debt_days numeric default 0,\s+p_seen_past_days numeric default null,\s+p_past_from date default null\s+\)/,
+    "null, never 0, for the past days: 0 would refuse the running server's approval of anyone with leave in an earlier year",
+  );
+  for (const [name, body, signature] of [
+    ["phx_apply_vacation_paid_approval", paidApproval, "uuid, text, text, text, text, text, timestamptz, numeric, date, date, numeric, text, text[], numeric, numeric, date"],
+    ["phx_apply_vacation_paid_approval_with_step", wrapper, "uuid, text, uuid, text, text, text, text, text, timestamptz, numeric, date, date, numeric, text, text[], numeric, numeric, date"],
+  ]) {
+    assert.match(body, /\nsecurity definer\nset search_path = public\nas \$\$/, `${name} runs as its owner, on a fixed search path`);
+    assert.ok(inForce.includes(`revoke execute on function public.${name}(${signature}) from public, anon, authenticated;`), `${name}: no browser role may call it`);
+    assert.ok(inForce.includes(`grant execute on function public.${name}(${signature}) to service_role;`), `${name}: the server may`);
+  }
 
   // ---- Service rewire: contended final approval routes through the atomic RPC. ----
   const service = source("src/lib/vacation/service.ts");

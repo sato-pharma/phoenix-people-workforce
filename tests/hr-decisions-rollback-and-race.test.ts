@@ -673,7 +673,9 @@ function vacationFunctions(trace: string[], faultBox: { fault: VacationFault }) 
     let used = spentIn(periodStart, periodEnd);
     if (annualPool(args.p_vacation_type)) {
       const pastDays = pastFrom == null ? 0 : spentIn(String(pastFrom), periodStart);
-      if (seenPastDays != null && round2(pastDays) !== round2(Number(seenPastDays))) {
+      // SQL adds exactly and compares at 3 decimals; the service adds in floating point.
+      const thousandths = (days: number) => Math.round(days * 1000);
+      if (seenPastDays != null && thousandths(pastDays) !== thousandths(Number(seenPastDays))) {
         throw new RpcRaise("40001", "The leave balance changed while this request was being approved. Refresh and try again.");
       }
       used += Math.max(0, Number(carriedDebt));

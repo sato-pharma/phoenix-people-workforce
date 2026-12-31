@@ -23,9 +23,11 @@
 --   them yet keeps working until the next deploy. The inner function has none: a caller that forgets
 --   them is an error. The old signatures are dropped in this same transaction, because PostgREST cannot
 --   choose between two functions that both accept the old call.
--- ROLLBACK: drop both functions below by their new signatures, then run section 7 of
---   20260915210000_weekly_digest_release_and_balance_choice.sql and section 2 of
---   20261113161725_vacation_step_and_request_atomic.sql, and revert the service with it.
+-- ROLLBACK, IN THIS ORDER: first revert the service and wait until that build is serving (its shorter call
+--   works on these functions, through the defaults); only then drop both functions below by their new
+--   signatures and run section 7 of 20260915210000_weekly_digest_release_and_balance_choice.sql and
+--   section 2 of 20261113161725_vacation_step_and_request_atomic.sql. The SQL first would leave the new
+--   server calling a function that does not take its arguments, and every final approval would fail.
 --
 -- Production has NO point-in-time recovery — 7 daily backups are the whole recovery story.
 -- Anything destructive or bulk is announced to the owner in plain words BEFORE it is applied.
@@ -135,7 +137,9 @@ begin
   if v_annual_pool then
     -- The carried debt, and the unused days inside p_entitlement_days, were worked out from the days
     -- of the leave years before this one. If those moved since, this price is no longer true.
-    if p_seen_past_days is not null and round(v_past_days, 2) <> round(p_seen_past_days, 2) then
+    -- Compared at 3 decimals, the ledger's own: the service adds in floating point, and at 2 a total
+    -- such as 0.785 rounds one way there and the other way here, refusing the person every time.
+    if p_seen_past_days is not null and round(v_past_days, 3) <> round(p_seen_past_days, 3) then
       raise exception 'The leave balance changed while this request was being approved. Refresh and try again.'
         using errcode = '40001';
     end if;

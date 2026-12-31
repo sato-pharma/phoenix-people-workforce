@@ -7666,7 +7666,7 @@ async function loadVacationReportData(access: AccessContext, clean: VacationRepo
     await getEmployeeDirectoryRows({ includeInactive: true }),
   );
   // Everyone who can have a row on the Entitlements tab, for its Used and Balance figures alone.
-  const balanceHrIds = buildBalanceHrIdSet(visibleIncludingDeparted);
+  const balanceHrIds = buildBalanceHrIdSet([...visibleEmployees, ...visibleIncludingDeparted]);
   const data = await fetchVacationReportRowsFromDatabase({ access, filters: clean, visibleEmployeeHrIds });
 
   const scopedRows = await withManagerDisplayNames(

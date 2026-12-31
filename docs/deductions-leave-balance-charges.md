@@ -507,7 +507,9 @@ emergency requests that reach the paid split were replayed in the order they wer
 spending a day. None was paid differently from what it should have been. The missing days were on 22
 approvals of three people (B-155, B-185 and CN-0013), all far inside their balance. CN-0013's requests of 9
 and 23 December are the plain trace: approved with 0.5 and 1.5 days used, where the price counted 10 and 11.
-Nobody holds a carried debt. No past row was changed; `used_paid_days` on a request is a display figure.
+Nobody holds a carried debt. No paid or unpaid day was changed. Those two requests' shown figures were corrected
+the same day on the owner's word (used 10 and 11, left 10 and 9.5), with the old ones in `audit_logs`;
+`used_paid_days` and the two balance columns on a request are display figures.
 
 **The fix** (`20261231035154_leave_approval_counts_every_spent_day.sql`):
 
@@ -517,9 +519,15 @@ Nobody holds a carried debt. No past row was changed; `used_paid_days` on a requ
   `carriedVacationDays` and nothing else, and a copy in SQL would be a second one. What the function does
   check is the days that sum was made from: the service sends their total and the first day they cover
   (`pastLeaveYears`), the function adds the same days up again under the lock, and an approval priced from
-  days that have moved is refused with a 409 and priced again on the next press;
+  days that have moved is refused with a 409 and priced again on the next press. The two totals are compared
+  at 3 decimals, the ledger's own: at 2, a past charge typed as 0.285 day would have refused that person's
+  every approval (risk review, before it was applied);
 - the wrapper's four new arguments have defaults, so the server already running kept working between the
   migration and the deploy. The inner function has none.
+
+Two writers still do not take the per-person lock, before this change and after it: a payroll settlement
+(`settlement-slot.ts`) and an admin's own create or edit of a request. One landing in the same instant as an
+approval is not seen by it.
 
 **The manager's Vacation Report** had the same gap for a re-hired person. Its Used and Balance were summed from
 the requests the viewer may open, and an earlier record has left and may have reported to someone else, so a
