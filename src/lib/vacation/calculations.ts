@@ -364,7 +364,8 @@ export function leaveDaysThatMove(unusedDays: number) {
  * A year that spent more paid annual days than it earned leaves the difference owed (`debtDays`), and
  * each later year's unspent entitlement pays it down. A year that spent less hands on at most
  * LEAVE_DAYS_THAT_MOVE of what is left (`movedInDays`), once the next year opens on or after
- * LEAVE_DAYS_MOVE_FROM. Days moved in are part of the next year's own balance, so an unused one
+ * LEAVE_DAYS_MOVE_FROM. Only a year that has ended hands days on: a request for next year, priced while
+ * this one is open, must not be paid out of days that can still be taken in this one. Days moved in are part of the next year's own balance, so an unused one
  * counts again towards that year's three. Never both: one of the two is always 0.
  *
  * Two callers, one fold. Request pricing (getCarriedDaysFromPreviousPeriods in service.ts) hands it
@@ -379,6 +380,8 @@ export function carriedVacationDays(input: {
   employeeHrId: string;
   hireDate: string;
   periods: ReadonlyArray<VacationBalancePeriod>;
+  /** Today in Cairo. Days leave a year only once it has ended: until then they can still be taken in it. */
+  today: string;
   usedPaidDaysOf: (period: VacationBalancePeriod, index: number) => number;
 }): { debtDays: number; movedInDays: number } {
   let debtDays = 0;
@@ -394,7 +397,8 @@ export function carriedVacationDays(input: {
       });
     const overspentDays = debtDays + usedPaidDays - entitlementDays;
     debtDays = Math.max(0, overspentDays);
-    movedInDays = compareDateOnly(period.periodEnd, LEAVE_DAYS_MOVE_FROM) >= 0 ? leaveDaysThatMove(-overspentDays) : 0;
+    const hasEnded = compareDateOnly(input.today, period.periodEnd) >= 0;
+    movedInDays = hasEnded && compareDateOnly(period.periodEnd, LEAVE_DAYS_MOVE_FROM) >= 0 ? leaveDaysThatMove(-overspentDays) : 0;
   });
   return { debtDays, movedInDays };
 }

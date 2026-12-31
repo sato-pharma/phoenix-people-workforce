@@ -338,8 +338,10 @@ Until then a leave year handed on a debt and nothing else: the new year opened w
   Vacation Report (table, card, the person's own panel, a CSV column) and on the Vacation Request page. It is not a review
   flag, because nothing is wrong with the row. Approval passes the same entitlement to the database, which works out paid
   and unpaid from it, so no migration was needed.
-- **A request for next year sent before this one ends** is priced on what is left on the day it is priced, and again when it
-  is approved.
+- **Days leave a year only once it has ended.** Next year's leave, asked for while this year is open, is priced on next
+  year's own 21: the days left now can still be taken now, and counting them in both years paid them twice (5 left, 24
+  asked for ahead and paid, then the 5 taken: 29 out of 26). Only a request past 21 days feels it, and one approved after
+  the year turns is priced with them.
 - **What stays behind** is not lost in law: Article 125 of Law 14 of 2025 has the employer settle the balance, or pay for it,
   at least every three years, and pay for what is left when somebody leaves. Phoenix does not keep that figure.
 - **Fino** sends whoever asks to HR and says nothing about it (owner, the same night).

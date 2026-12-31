@@ -7,8 +7,9 @@
 /** `p`: the page's own name, which is what many people type. */
 export type FinoAsked = { ar?: string; k: string; p?: string; t: string };
 
+/** The small marks over and under Arabic letters are no letters («أعدّل»), and «؟» is no part of the word before it. */
 export const normal = (text: string): string =>
-  text.toLowerCase().replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^a-z0-9\u0600-\u06ff ]+/g, " ").replace(/\s+/g, " ").trim();
+  text.toLowerCase().replace(/[\u0640\u064b-\u0652\u0670]/g, "").replace(/[\u060c\u061b\u061f\u06d4]/g, " ").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^a-z0-9\u0600-\u06ff ]+/g, " ").replace(/\s+/g, " ").trim();
 
 const bare = (word: string): string => (/^ال..../.test(word) ? word.slice(2) : word);
 

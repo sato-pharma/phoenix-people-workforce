@@ -1264,6 +1264,7 @@ export async function runDeductionsLeaveBalanceTests() {
         currentPeriodStart: getVacationBalancePeriod({ employeeHrId: hrId, hireDate: HIRED, referenceDate: today })!.periodStart,
         employeeHrId: hrId,
         hireDate: HIRED,
+        today,
       });
     assert.equal(getVacationBalancePeriod({ employeeHrId: "MR-20", hireDate: HIRED, referenceDate: TODAY })?.periodStart, "2026-01-10");
 
@@ -1360,7 +1361,7 @@ export async function runDeductionsLeaveBalanceTests() {
       ["2023-01-10|2024-01-10", "2024-01-10|2025-01-10", "2025-01-10|2026-01-10"],
     );
     assert.equal(
-      carriedVacationDays({ employeeHrId: "MR-28", hireDate: HIRED, periods, usedPaidDaysOf: (_period, index) => [20, 18, 21][index]! }).debtDays,
+      carriedVacationDays({ employeeHrId: "MR-28", hireDate: HIRED, periods, today: TODAY, usedPaidDaysOf: (_period, index) => [20, 18, 21][index]! }).debtDays,
       2,
     );
     assert.deepEqual(pastVacationBalancePeriods({ currentPeriodStart: HIRED, employeeHrId: "MR-28", hireDate: HIRED }), []);
@@ -1416,8 +1417,8 @@ export async function runDeductionsLeaveBalanceTests() {
     const people = { "MR-30": usedIn2026(19), "MR-31": usedIn2026(16), "MR-34": usedIn2026(23) };
     const walks = await priced(people, carriedInto(NEXT_YEAR));
     assert.deepEqual(walks, { "MR-30": { debtDays: 0, movedInDays: 2 }, "MR-31": { debtDays: 0, movedInDays: 3 }, "MR-34": { debtDays: 2, movedInDays: 0 } });
-    const asking = (vacationType: "annual" | "compensatory" | "emergency") => (hrId: string) =>
-      calculatePaymentForRequest({ durationDays: 24, employeeHrId: hrId, hireDate: HIRED, startDate: NEXT_YEAR, vacationType });
+    const asking = (vacationType: "annual" | "compensatory" | "emergency", today = NEXT_YEAR) => (hrId: string) =>
+      calculatePaymentForRequest({ durationDays: 24, employeeHrId: hrId, hireDate: HIRED, startDate: NEXT_YEAR, today, vacationType });
     const request = await priced(people, asking("annual"));
     assert.deepEqual(
       [request["MR-31"]!.entitlementDays, request["MR-31"]!.movedInDays, request["MR-31"]!.balanceBeforeDays, request["MR-31"]!.unpaidDurationDays],
@@ -1429,6 +1430,17 @@ export async function runDeductionsLeaveBalanceTests() {
     assert.equal("movedInDays" in request["MR-34"]!, false, "said only of whoever has them");
     assert.equal((await priced(people, asking("emergency")))["MR-31"]!.balanceBeforeDays, 24, "emergency leave is the same balance");
     assert.equal((await priced(people, asking("compensatory")))["MR-31"]!.entitlementDays, 0);
+
+    // DAYS LEAVE A YEAR ONLY ONCE IT HAS ENDED. Next year's leave, asked for while this year is open, is not paid out of days
+    // that can still be taken in this one: with 5 left, 24 paid ahead and the 5 taken too made 29 out of 26.
+    const LAST_DAY = "2027-01-09";
+    const early = (await priced(people, asking("annual", LAST_DAY)))["MR-31"]!;
+    assert.deepEqual([early.entitlementDays, early.paidDurationDays, early.unpaidDurationDays], [21, 21, 3], "the year before is still open");
+    assert.equal((await priced(people, asking("annual", "2027-01-10")))["MR-31"]!.unpaidDurationDays, 0, "and the day it ends, the three are there");
+    // An approved request moved from the old year into the new one is priced again without counting itself in the old.
+    const movedOver = await priced({ "MR-44": { requests: [{ days: 16, startDate: "2026-05-03" }, { days: 5, startDate: "2026-12-01" }] } }, (hrId) =>
+      calculatePaymentForRequest({ durationDays: 5, employeeHrId: hrId, excludeRequestId: `${hrId}-r1`, hireDate: HIRED, startDate: NEXT_YEAR, today: NEXT_YEAR, vacationType: "annual" }));
+    assert.equal(movedOver["MR-44"]!.movedInDays, 3);
 
     assert.equal(movedInLeaveLabel(fiveLeft.annualMovedInDays), "Includes 3 days from the leave year before");
     assert.equal(movedInLeaveLabel(1), "Includes 1 day from the leave year before");

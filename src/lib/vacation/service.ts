@@ -953,6 +953,7 @@ export function buildEmployeeEligibilityRows(input: {
               employeeHrId: employee.hrId,
               hireDate: employee.hireDate,
             }),
+            today: input.today,
             usedPaidDaysOf: usedPaidDaysIn,
           })
         : { debtDays: 0, movedInDays: 0 };
@@ -3362,9 +3363,13 @@ const DEFERRED_DEBT_PERIODS_READ_TOGETHER = 6;
  */
 export async function getCarriedDaysFromPreviousPeriods(input: {
   employeeHrId: string;
+  /** The request being priced again: moved from the old leave year into the new one, it is not spent in the old. */
+  excludeRequestId?: string;
   hireDate: string;
   currentPeriodStart: string;
   failClosedLedgerRead?: boolean;
+  /** Today in Cairo; given only by a test. */
+  today?: string;
 }, client?: VacationBalanceReadClient): Promise<{ debtDays: number; movedInDays: number }> {
   // THE PERIODS FIRST, THEN THEIR READS TOGETHER (2026-10-01, "slow to transfer between page and
   // page"). Which periods the walk visits is decided by dates alone — the same loop and the same
@@ -3385,6 +3390,7 @@ export async function getCarriedDaysFromPreviousPeriods(input: {
       periods.slice(first, first + DEFERRED_DEBT_PERIODS_READ_TOGETHER).map((period) =>
         approvedPaidDaysInPeriod({
           employeeHrId: input.employeeHrId,
+          excludeRequestId: input.excludeRequestId,
           failClosedLedgerRead: input.failClosedLedgerRead,
           periodStart: period.periodStart,
           periodEnd: period.periodEnd,
@@ -3402,6 +3408,7 @@ export async function getCarriedDaysFromPreviousPeriods(input: {
     employeeHrId: input.employeeHrId,
     hireDate: input.hireDate,
     periods: periods.slice(0, usedPaidDaysReads.length),
+    today: input.today ?? currentCairoDateOnlyIso(),
     usedPaidDaysOf: (_period, index) => settledValueOrThrow(usedPaidDaysReads[index]),
   });
 }
@@ -3435,6 +3442,8 @@ export async function calculatePaymentForRequest(input: {
   failClosedLedgerRead?: boolean;
   hireDate: string | null;
   startDate: string;
+  /** Today in Cairo; given only by a test. */
+  today?: string;
   vacationType: VacationType;
 }) {
   if (input.vacationType === "compensatory") {
@@ -3469,9 +3478,11 @@ export async function calculatePaymentForRequest(input: {
   if ((input.vacationType === "annual" || input.vacationType === "emergency") && period?.periodStart && input.hireDate) {
     ({ debtDays: carriedOverDebtDays, movedInDays } = await getCarriedDaysFromPreviousPeriods({
       employeeHrId: input.employeeHrId,
+      excludeRequestId: input.excludeRequestId,
       failClosedLedgerRead: input.failClosedLedgerRead,
       hireDate: input.hireDate,
       currentPeriodStart: period.periodStart,
+      today: input.today,
     }));
   }
 
