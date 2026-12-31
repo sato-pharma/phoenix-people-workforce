@@ -9,6 +9,10 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
  * whole company's month, a day per request (186 requests, 108,645 rows, 17-23 s for 28 reps). The `phx_crm_people_*`
  * functions take the people as a PARAMETER and answer the doors' own rows, in the doors' own order.
  *
+ * And a viewer of every line, who has nobody to name (31 Dec 2026, "fix the slow team visit frequency answer in Fino"):
+ * his board still read the company's month a day per request (175 requests, 34 MB, 13.3 s for the Marketing Manager).
+ * `phx_crm_company_*` answer the same tuples for everybody.
+ *
  * Only the doors call this file (`queryVisits`, `queryCheckins`, `scanPlanEntries`): it decides nothing, and every
  * answer is `null` when the database has not got the function yet, so the door runs its page walk instead.
  */
@@ -17,6 +21,8 @@ const PEOPLE_IDS_RPC = "phx_crm_people_ids";
 const PEOPLE_VISITS_RPC = "phx_crm_people_visits";
 const PEOPLE_CHECKINS_RPC = "phx_crm_people_checkins";
 const PEOPLE_PLANS_RPC = "phx_crm_people_plans";
+const COMPANY_VISITS_RPC = "phx_crm_company_visits";
+const COMPANY_PLANS_RPC = "phx_crm_company_plans";
 const DOUBLE_VISITS_RPC = "phx_crm_double_visit_rows";
 
 /** The columns of one tuple, in the function's order. Change one, change the migration. */
@@ -165,6 +171,33 @@ export async function readPeopleVisitRows<Row>(input: {
   );
 }
 
+/** The visits door's rows for the whole company, in its id order: the tuple of {@link readPeopleVisitRows}. */
+export async function readCompanyVisitRows<Row>(input: {
+  from: string;
+  to: string;
+  excludedCrmIds: readonly number[];
+  projection: string;
+  visitTypes: readonly number[] | null;
+  kpiOnly: boolean;
+  keepAwaitingValidation: boolean;
+}): Promise<Row[] | null> {
+  const places = tuplePlacesOf(input.projection, PEOPLE_VISIT_TUPLE_COLUMNS);
+  if (!places) return null;
+  return readTuples<Row>(
+    COMPANY_VISITS_RPC,
+    {
+      p_excluded_crm_ids: [...input.excludedCrmIds],
+      p_from: input.from,
+      p_keep_awaiting: input.keepAwaitingValidation,
+      p_kpi_only: input.kpiOnly,
+      p_to: input.to,
+      p_visit_types: input.visitTypes ? [...input.visitTypes] : null,
+    },
+    places,
+    "company's visits",
+  );
+}
+
 /**
  * The company's double visits of a stretch of days, in the visits door's id order (25 Dec 2026, "Fix Training
  * Manager"): a week was a request of its own, and the double-visit panel reads most of the year.
@@ -227,4 +260,11 @@ export async function readPeoplePlanRows<Row>(input: { from: string; to: string;
     places,
     "plans of these people",
   );
+}
+
+/** The plan view's rows for the whole company, in entry order: the tuple of {@link readPeoplePlanRows}. */
+export async function readCompanyPlanRows<Row>(input: { from: string; to: string; projection: string }): Promise<Row[] | null> {
+  const places = tuplePlacesOf(input.projection, PEOPLE_PLAN_TUPLE_COLUMNS);
+  if (!places) return null;
+  return readTuples<Row>(COMPANY_PLANS_RPC, { p_from: input.from, p_to: input.to }, places, "company's plans");
 }

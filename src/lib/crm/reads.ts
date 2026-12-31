@@ -13,7 +13,7 @@ import { fetchAllRows, fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin, rpcAll, toQueryError } from "@/lib/supabase/server";
 import { getEmployeeDirectoryRows, isActiveLifecycleStatus } from "@/lib/employees/employee-directory";
 import { indexCheckinsByAgentContactDay, pickCheckinForVisit } from "@/lib/crm/checkin-match";
-import { readDoubleVisitRows, readPeopleCheckinRows, readPeopleCrmIds, readPeopleVisitRows, type PeopleIds } from "@/lib/crm/people-rows";
+import { readCompanyVisitRows, readDoubleVisitRows, readPeopleCheckinRows, readPeopleCrmIds, readPeopleVisitRows, type PeopleIds } from "@/lib/crm/people-rows";
 // The doors read the UNIFIED VIEWS: iReports360 rows, and — for a team that works in Phoenix CRM, from
 // its start — that team's own Phoenix visits instead of its reps' vendor rows (phoenix-team-starts.ts).
 // CRM_VISITS_TABLE stays for the two IDENTITY reads only — who a CRM id belonged to is a fact about the
@@ -1104,6 +1104,26 @@ export function fitsOneStatement(options: Record<string, unknown>, door: "visits
   return Object.entries(options).every(([name, value]) => value === undefined || value === false || known.has(name));
 }
 
+/**
+ * The longest window of the WHOLE COMPANY's rows asked for in one answer. A month is about 5 MB, taken apart in one
+ * go; a year would be 60 MB, and a web server that takes that apart answers nobody else meanwhile. Longer windows
+ * keep the day walk.
+ */
+const COMPANY_STATEMENT_MAX_DAYS = 62;
+
+/** True when a company-wide read of these days may come back in one answer. Pure, exported for its unit test. */
+export function companyWindowFitsOneAnswer(days: readonly string[]): boolean {
+  return days.length <= COMPANY_STATEMENT_MAX_DAYS;
+}
+
+/** {@link fitsOneStatement} for the whole company's visits, which name nobody. Pure, exported for its unit test. */
+export function fitsOneCompanyVisitStatement(options: Record<string, unknown>): boolean {
+  if (options.inOneStatement !== true || options.agentCrmOrHrIds) return false;
+  const days = dayScanSlices(options.dateFrom as string | null | undefined, options.dateTo as string | null | undefined);
+  if (!days || !companyWindowFitsOneAnswer(days)) return false;
+  return Object.entries(options).every(([name, value]) => value === undefined || value === false || ONE_STATEMENT_VISIT_FILTERS.has(name));
+}
+
 /** What a one-statement read of the company's double visits may carry. Any other filter walks the pages. */
 const ONE_STATEMENT_DOUBLE_VISIT_FILTERS: ReadonlySet<string> = new Set([
   "dateFrom",
@@ -1429,8 +1449,8 @@ export async function queryVisits<T = CrmVisitRow>(
     reuseRecentWindow?: boolean;
     /** Opt-in, for an `agentCrmOrHrIds` read of a window: the people travel as a parameter and every row comes back
      * in one request (people-rows.ts), so a whole line can be named. The same rows in the same order; a filter or a
-     * column the function does not carry, or a database without it, walks the pages. A `doubleOnly` window that
-     * names nobody comes back the same way. */
+     * column the function does not carry, or a database without it, walks the pages. A window that names nobody, of
+     * every visit or `doubleOnly`, comes back the same way, and still through the shared copy. */
     inOneStatement?: boolean;
   },
 ): Promise<T[]> {
@@ -1530,8 +1550,21 @@ export async function queryVisits<T = CrmVisitRow>(
   const listedDays = options.visitDates ? new Set(options.visitDates) : null;
   const days = windowDays && listedDays ? windowDays.filter((day) => listedDays.has(day)) : windowDays;
   const sharedKey = options.reuseRecentWindow ? sharedReadKey({ excludedInList, options, pageSize, projection }) : null;
+  /** The company's window in one request, or null where it must be walked day by day. */
+  const readWindowAtOnce = async (): Promise<Row[] | null> =>
+    fitsOneCompanyVisitStatement(options)
+      ? readCompanyVisitRows<Row>({
+          excludedCrmIds: await getEffectiveExcludedAgentCrmIds(),
+          from: options.dateFrom as string,
+          keepAwaitingValidation: options.keepAwaitingValidation === true,
+          kpiOnly: options.kpiOnly === true,
+          projection,
+          to: options.dateTo as string,
+          visitTypes: options.visitTypes && options.visitTypes.length > 0 ? options.visitTypes : null,
+        })
+      : null;
   const rows: Row[] | null = days
-    ? await readWindowMaybeShared<Row>(CRM_VISIT_WINDOWS, sharedKey, () => readCompanyWindow<Row, readonly string[]>({
+    ? await readWindowMaybeShared<Row>(CRM_VISIT_WINDOWS, sharedKey, async () => (await readWindowAtOnce()) ?? readCompanyWindow<Row, readonly string[]>({
         // A run of listed days is a contiguous stretch of the sorted list, so any listed day between
         // its first and last is in it; the `visit_date IN` filter keeps every unlisted day out.
         days: dayScanRuns(days, options.sliceDays),

@@ -231,7 +231,7 @@ export async function runSharedReadCacheTests() {
     );
 
     const door = code("src/lib/crm/reads.ts");
-    assert.match(door, /readWindowMaybeShared<Row>\(CRM_VISIT_WINDOWS, sharedKey, \(\) => readCompanyWindow/);
+    assert.match(door, /readWindowMaybeShared<Row>\(CRM_VISIT_WINDOWS, sharedKey, async \(\) => \(await readWindowAtOnce\(\)\) \?\? readCompanyWindow/);
     assert.match(door, /readWindowMaybeShared<Row>\(CRM_CHECKIN_WINDOWS, sharedKey, \(\) => readCompanyWindow/);
     const keys = door.match(/sharedReadKey\(\{[^}]*\}\)/g) ?? [];
     assert.equal(keys.length, 2);
@@ -259,13 +259,18 @@ export async function runSharedReadCacheTests() {
     const board = code("src/lib/crm/kpis-board.ts");
     assert.equal(
       (board.match(/reuseRecentWindow: true/g) ?? []).length,
-      5,
-      "RED the KPIs board opts in on exactly its four company reads (call rate, doctor lists, rep KPI reports, the Phoenix half) and the open lists it asks early",
+      6,
+      "RED the KPIs board opts in on exactly its four company reads (call rate, doctor lists, rep KPI reports, the Phoenix half), and on the open lists and the reports' visits it asks early",
     );
     assert.match(
       board,
-      /if \(scope\.kind === "agents"\) loadPanelRows\(\{ reuseRecentWindow: true \}\)/,
+      /^\s*loadPanelRows\(\{ reuseRecentWindow: true \}\)/m,
       "RED the fifth is the open-list copy the reports and the Phoenix half already share, asked sooner — never a new reader of old rows",
+    );
+    assert.match(
+      board,
+      /readRepKpiReportVisits\(\{[^}]*\.\.\.\(agents \? \{ agents \} : \{ reuseRecentWindow: true \}\)/,
+      "RED the sixth is the reports' own company window, asked sooner — named people are still read live",
     );
     assert.match(board, /loadCallRateReport\(\{[^}]*reuseRecentWindow: true/, "RED the call rate shares the copy");
     assert.match(board, /getRepDoctorLists\(\{[\s\S]{0,700}?reuseRecentWindow: true/, "RED the doctor lists share the copy");
@@ -440,13 +445,13 @@ export async function runSharedReadCacheTests() {
     const lists = code("src/lib/crm/rep-doctor-lists.ts");
     assert.match(
       lists,
-      /: scanPlanEntries\(from, to, \{ reuseRecentWindow: input\.reuseRecentWindow === true \}\),/,
+      /: scanPlanEntries\(from, to, \{ inOneStatement: true, reuseRecentWindow: input\.reuseRecentWindow === true \}\),/,
       "RED THE DOCTOR LISTS READ THE COMPANY'S PLANS FRESH AGAIN: every KPI Coverage or Frequency open re-reads the whole month — or the option stopped defaulting OFF",
     );
     const phoenix = code("src/lib/crm/phoenix-kpi-data.ts");
     assert.match(
       phoenix,
-      /: scanPlanEntries\(input\.month\.start, input\.month\.end, \{ reuseRecentWindow \}\),/,
+      /: scanPlanEntries\(input\.month\.start, input\.month\.end, \{ inOneStatement: true, reuseRecentWindow \}\),/,
       "RED THE PHOENIX HALF READS THE COMPANY'S PLANS FRESH AGAIN: the second company plan read of every KPI open",
     );
     const scan = lists.slice(lists.indexOf("export async function scanPlanEntries("));

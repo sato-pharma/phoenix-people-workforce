@@ -45,7 +45,16 @@ import { canonicalHrIdKey, normalizeHrIdForAccess } from "@/lib/hr-id";
 /** PostgREST caps a page at 1000 rows; the open contact lists were 9,756 rows on 2026-09-14. */
 const PAGE_SIZE = 1000;
 
-const VISIT_COLUMNS = "agent_hr_id,contact_crm_id,visit_date,visit_type,visit_type_description,comment";
+/**
+ * What the reports and the Phoenix half read of a visit. ONE list, the longer of the two: a whole-company board asks
+ * for the same month under the same filters in both, so with the same columns the second takes the first's copy
+ * (CRM_VISIT_WINDOWS is keyed on them) and the month is read once.
+ *
+ * `source` and `crm_visit_id` tell a Phoenix CRM visit apart: it is its own check-in (rule 10, see
+ * `phoenixVisitHasCheckin`), and the check-in door never serves a vendor check-in on its day.
+ */
+export const KPI_VISIT_COLUMNS =
+  "agent_hr_id,agent_crm_id,contact_crm_id,visit_date,visit_type,visit_type_description,comment,ampm,speciality,crm_save_date,source,crm_visit_id";
 
 export type ContactRecord = {
   agent_crm_id: number | null;
@@ -264,12 +273,13 @@ export async function readRepKpiReportVisits(input: {
   return queryVisits<RepKpiReportVisit>({
     dateFrom: input.dateFrom,
     dateTo: input.dateTo,
-    columns: VISIT_COLUMNS,
+    columns: KPI_VISIT_COLUMNS,
     collapseDoubleVisits: true,
     reuseRecentWindow: input.reuseRecentWindow === true,
     // Counts visits: only the rows that count (counts_in_kpi — never a campaign, archived or uncounted copied old visit).
     kpiOnly: true,
-    ...(input.agents ? { agentCrmOrHrIds: { crmIds: input.agents.crmIds, hrIds: input.agents.hrIds }, inOneStatement: true } : {}),
+    inOneStatement: true,
+    ...(input.agents ? { agentCrmOrHrIds: { crmIds: input.agents.crmIds, hrIds: input.agents.hrIds } } : {}),
   });
 }
 
