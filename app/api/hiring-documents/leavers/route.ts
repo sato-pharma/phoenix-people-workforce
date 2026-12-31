@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { assertPermission } from "@/lib/auth/permissions";
+import { assertPageOpenForRole } from "@/lib/auth/seat-page-fences";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { getHiringLeavers } from "@/lib/hiring-documents/leavers";
 import { hiringDocumentsErrorMessage, isHiringDocumentsSchemaMissing } from "@/lib/hiring-documents/service";
@@ -24,6 +25,7 @@ export async function GET(request: Request) {
   try {
     const access = await resolveAccessContext(request);
     await assertPermission(access, "employee_documents", "read");
+    assertPageOpenForRole(access.role, "/hiring-documents");
     return NextResponse.json(await getHiringLeavers(access));
   } catch (error) {
     const { message, status } = apiError(error);

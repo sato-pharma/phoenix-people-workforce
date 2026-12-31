@@ -7,6 +7,7 @@ import {
   hrBundleGrants,
   HR_ROLE_BUNDLES,
   HR_SEAT_JOB_TITLES,
+  isSalaryBlindRole,
   UNASSIGNED_HR_FUNCTIONS,
 } from "../src/lib/auth/hr-functions.ts";
 import { resolveLandingPathForRole } from "../src/lib/auth/landing.ts";
@@ -28,6 +29,14 @@ import {
   SEAT_PAGE_FENCES,
 } from "../src/lib/auth/seat-page-fences.ts";
 import { canPrintBusinessCards } from "../src/lib/business-cards/access.ts";
+import {
+  assertMayPrintPaper,
+  assertMaySaveEmployeeFacts,
+  factsInputForViewer,
+  hrFormsAccessFor,
+  profileInputForViewer,
+} from "../src/lib/hiring-pack/paper-access.ts";
+import type { HiringPackEmployeeFactsInput } from "../src/lib/hiring-pack/types.ts";
 import { getVacationVisibilityScope } from "../src/lib/vacation/visibility-scope.ts";
 import { getNavigationSections } from "../src/config/system-navigation.ts";
 import { getSections, navigationItemVisible, type PermissionLookup } from "../src/lib/navigation/active-path.ts";
@@ -93,8 +102,8 @@ export async function runHrResourcingSeatTests() {
   // ── 1. The composition and what it withholds ──────────────────────────────────────────────
   assert.deepEqual(
     [...HR_ROLE_BUNDLES["HR Resourcing"]],
-    ["recruiting", "cv_lookup", "employee_requests", "workforce_context", "recognition", "team_reminders"],
-    "the Talent Acquisition seat is the recruiting pipeline, CV lookup, the two request desks, read-only workforce context, and the HR team's shared reminders (owner, 2026-10-17)",
+    ["recruiting", "cv_lookup", "employee_requests", "workforce_context", "recognition", "team_reminders", "hiring_desk"],
+    "the Talent Acquisition seat is the recruiting pipeline, CV lookup, the two request desks, read-only workforce context, the HR team's shared reminders (owner, 2026-10-17) and HR Forms (owner, 2026-12-31)",
   );
   assert.equal(HR_SEAT_JOB_TITLES["HR Resourcing"], "Talent Acquisition");
   assert.equal(displayTitleForRole("HR Resourcing"), "Talent Acquisition", "the key never reaches a person");
@@ -105,8 +114,6 @@ export async function runHrResourcingSeatTests() {
 
   const grants = hrBundleGrants("HR Resourcing") as Record<string, readonly string[] | undefined>;
   for (const withheld of [
-    // Contracts and salary letters — the owner left Hiring Documents and HR Forms out of her seat.
-    "employee_documents",
     "account_activation",
     "employees",
     "payroll",
@@ -117,6 +124,8 @@ export async function runHrResourcingSeatTests() {
   ]) {
     assert.equal(grants[withheld], undefined, `the Talent Acquisition seat must not hold ${withheld}`);
   }
+  // HR Forms (owner, 2026-12-31). The key also opens Hiring Documents, which is fenced below.
+  assert.deepEqual([...(grants.employee_documents ?? [])], ["read", "create", "update", "export"], "she works HR Forms");
   assert.ok(grants.recruitment?.includes("approve"), "she may mark an application hired (owner: hire = yes)");
   assert.ok(grants.offers?.includes("create") && grants.offers?.includes("update"), "she builds and sends offers");
   assert.ok(!grants.offers?.includes("approve"), "she never approves an offer (owner: build, never approve)");
@@ -158,6 +167,8 @@ export async function runHrResourcingSeatTests() {
     "/spotlight/cheques",
     // territory:read (the map, owner 2026-12-17) also opens Egypt Live, which he did not give her.
     "/sales/egypt-live",
+    // employee_documents (HR Forms, owner 2026-12-31) also opens Hiring Documents, which he did not name.
+    "/hiring-documents",
   ];
   assert.deepEqual(
     [...(SEAT_PAGE_FENCES["HR Resourcing"] ?? [])].sort(),
@@ -183,6 +194,8 @@ export async function runHrResourcingSeatTests() {
     "/recruitment",
     "/recruitment/screening",
     "/business-cards",
+    "/hiring-pack",
+    "/hiring-pack/bank-account-letter",
   ]) {
     assert.ok(!isPageFencedForRole(SEAT, open), `${open} was ticked and stays open`);
     assert.ok(!isPageFencedForRole(SEAT, `/hr${open}`), `/hr${open} was ticked and stays open`);
@@ -222,6 +235,15 @@ export async function runHrResourcingSeatTests() {
     ["app/api/recruitment/cv-lifecycle/share-links/route.ts", "/recruitment/cv-lifecycle-sheet"],
     ["app/api/recruitment/intake/analytics/route.ts", "/recruitment/intake-health"],
     ["app/api/recruitment/intake/retry/route.ts", "/recruitment/intake-health"],
+    ["app/api/hiring-documents/route.ts", "/hiring-documents"],
+    ["app/api/hiring-documents/export/route.ts", "/hiring-documents"],
+    ["app/api/hiring-documents/scan-inbox/route.ts", "/hiring-documents"],
+    ["app/api/hiring-documents/joiners/route.ts", "/hiring-documents"],
+    ["app/api/hiring-documents/leavers/route.ts", "/hiring-documents"],
+    ["app/api/hiring-documents/definitions/route.ts", "/hiring-documents"],
+    ["app/api/hiring-documents/definitions/[id]/route.ts", "/hiring-documents"],
+    ["app/api/hiring-documents/files/route.ts", "/hiring-documents"],
+    ["app/api/hiring-documents/files/[fileId]/route.ts", "/hiring-documents"],
   ] as const) {
     const text = source(route);
     const calls = text.split(`assertPageOpenForRole(access.role, "${page}")`).length - 1;
@@ -461,6 +483,29 @@ export async function runHrResourcingSeatTests() {
   assert.equal(canViewOrganogramSensitiveFields(her), false, "the money on an organogram node stays with the payroll seats");
 
   assert.equal(await canPrintBusinessCards(her), true, "she prints business cards from the request desk");
+
+  // HR Forms (owner, 2026-12-31). She opens and prints every paper; pay, the contract terms and the
+  // employee record show and take no change, on the screen and at the route.
+  assert.deepEqual(
+    await hrFormsAccessFor(her),
+    { canManage: true, canRead: true, contractTermsReadOnly: true, factsReadOnly: true, paperScope: null, salaryReadOnly: true },
+    "HR Forms opens to her with pay, terms and the employee record locked",
+  );
+  await assertMayPrintPaper(her, "contract", "read");
+  await assert.rejects(() => assertMaySaveEmployeeFacts(her), /^Error: Forbidden:/, "the employee record is not saved from her seat");
+  assert.equal("baseSalary" in factsInputForViewer(her, { baseSalary: 5000 } as HiringPackEmployeeFactsInput), false, "a salary she sends is dropped");
+  assert.deepEqual(
+    { ...profileInputForViewer(her, { contractDurationMonths: 99, nationality: "new" }, { contractDurationMonths: 12 }) }.contractDurationMonths,
+    12,
+    "a contract term she sends goes back to what is on record",
+  );
+  assert.equal(isSalaryBlindRole(SEAT), false, "she builds offers, so she is not the salary-blind seat elsewhere");
+  const formsScreen = source("src/components/hiring-pack/hiring-pack-manager.tsx");
+  assert.match(formsScreen, /const canEditFacts = canManage && !factsReadOnly;/, "the screen follows the same answer");
+  assert.match(formsScreen, /factsReadOnly \? FACTS_READ_ONLY_STORES : undefined/, "and so does the paper under it");
+  for (const page of ["app/(admin)/hiring-pack/page.tsx", "app/employee-portals/hiring-pack/page.tsx"]) {
+    assert.ok(source(page).includes("factsReadOnly={forms.factsReadOnly}"), `${page} hands the lock to the screen`);
+  }
   for (const seat of ["HR Operations"] as PhoenixRole[]) {
     assert.equal(await canPrintBusinessCards(accessFor(seat)), true, `${seat} still prints business cards`);
   }
@@ -529,9 +574,12 @@ export async function runHrResourcingSeatTests() {
   // Recruitment already held the eight rows the rule above allows.
   assert.deepEqual(
     rail.find((section) => section.id === "hr-offers")?.items.map((row) => `${row.label} → ${row.href}`),
-    ["Job Offers → /hr/offers", "Hiring Docs Tracker → /hr/recruitment/hiring-docs-tracker"],
+    ["Job Offers → /hr/offers", "Hiring Docs Tracker → /hr/recruitment/hiring-docs-tracker", "HR Forms → /hr/hiring-pack"],
     "Offers & Joining holds the offer and the papers it leads to",
   );
+  for (const [href, times] of [["/hr/hiring-pack", 1], ["/hr/business-cards", 1], ["/hr/hiring-documents", 0]] as const) {
+    assert.equal(rail.flatMap((section) => section.items).filter((row) => row.href === href).length, times, `${href} is on her rail ${times} time(s)`);
+  }
   assert.deepEqual(
     rail.find((section) => section.id === "hr-outreach")?.items.map((row) => row.label),
     ["WhatsApp Applicants", "WhatsApp Replies", "WhatsApp Inbox", "WhatsApp Templates", "Job Posts", "Screening Questions"],

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { assertPermission } from "@/lib/auth/permissions";
+import { assertPageOpenForRole } from "@/lib/auth/seat-page-fences";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { loadEmployeeDocumentReads } from "@/lib/hiring-documents/document-reader";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
@@ -55,6 +56,7 @@ export async function GET(request: Request) {
   try {
     const access = await resolveAccessContext(request);
     await assertPermission(access, "employee_documents", "read");
+    assertPageOpenForRole(access.role, "/hiring-documents");
     const dashboard = await getHiringDocumentsDashboard();
 
     const hrId = new URL(request.url).searchParams.get("hrId");
@@ -78,6 +80,7 @@ export async function PATCH(request: Request) {
 
     const access = await resolveAccessContext(request);
     await assertPermission(access, "employee_documents", "update");
+    assertPageOpenForRole(access.role, "/hiring-documents");
     const payload = (await request.json()) as {
       notes?: UpdateHiringDocumentNotesInput;
       status?: UpdateHiringDocumentStatusInput;

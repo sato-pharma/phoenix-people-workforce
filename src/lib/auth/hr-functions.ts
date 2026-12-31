@@ -627,7 +627,14 @@ export const HR_FUNCTIONS: readonly HrFunction[] = [
     //
     // NOT hiring_paperwork: that function also switches a joiner's portal login on (account_activation),
     // which he did not name, so it stays on UNASSIGNED_HR_FUNCTIONS.
-    jdSections: ["owner 2026-11-02 — HR Operations Specialist: joiner contact, hiring papers, full HR Forms"],
+    //
+    // The Talent Acquisition seat joined on 2026-12-31 (owner: "make the hr forms appear to" its holder).
+    // He named HR Forms alone, so Hiring Documents, which rides on the same key, is fenced off that seat
+    // (src/lib/auth/seat-page-fences.ts).
+    jdSections: [
+      "owner 2026-11-02 — HR Operations Specialist: joiner contact, hiring papers, full HR Forms",
+      "owner 2026-12-31 — Talent Acquisition: HR Forms",
+    ],
     grants: {
       employee_documents: MAINTAIN,
     },
@@ -718,7 +725,10 @@ export const HR_ROLE_BUNDLES = {
   // Partner the same evening and then retired that seat, before this one had a holder, so until he
   // hands it out the pipeline is worked by the Super Admin alone, by his choice.
   //
-  // No hiring_paperwork (he left Hiring Documents and HR Forms out), no hr_communication (he
+  // hiring_desk since 2026-12-31: the owner opened HR Forms to this seat. Hiring Documents, which he
+  // did not name, stays fenced, and pay, contract terms and the employee record are print only there.
+  //
+  // No hiring_paperwork (it also switches a joiner's login on), no hr_communication (he
   // answered "no" to system email), no engagement_retention, no workforce_insight, no
   // people_records, no time_attendance, no payroll_inputs.
   "HR Resourcing": [
@@ -728,6 +738,7 @@ export const HR_ROLE_BUNDLES = {
     "workforce_context",
     "recognition",
     "team_reminders",
+    "hiring_desk",
   ],
   // Shown as HR Operations Specialist (owner, 2026-10-20). Salary-blind by name — isSalaryBlindRole,
   // with HR Forms the one screen where she sees the salary since 2026-11-02 (hiring_desk).
@@ -801,6 +812,16 @@ export const HR_OPERATIONS_SPECIALIST_SEAT = "HR Administration" as const satisf
  */
 export function isSalaryBlindRole(role: string | null | undefined): boolean {
   return String(role ?? "") === HR_OPERATIONS_SPECIALIST_SEAT;
+}
+
+/**
+ * The seats that see and print the salary and the contract terms on HR Forms and change neither: the
+ * HR Operations Specialist (owner, 2026-11-02) and Talent Acquisition (2026-12-31, the same limits,
+ * because opening the forms did not name changing pay). NOT isSalaryBlindRole: Talent Acquisition
+ * builds offers, so that seat is not salary-blind elsewhere.
+ */
+export function printsPayAndTermsOnly(role: string | null | undefined): boolean {
+  return isSalaryBlindRole(role) || String(role ?? "") === ("HR Resourcing" satisfies HrBundleName);
 }
 
 /**

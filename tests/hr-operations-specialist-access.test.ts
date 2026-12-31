@@ -237,7 +237,7 @@ async function testHrFormsIsTheFullModuleForHer() {
   const forms = await hrFormsAccessFor(seat);
   assert.deepEqual(
     forms,
-    { canManage: true, canRead: true, contractTermsReadOnly: true, paperScope: null, salaryReadOnly: true },
+    { canManage: true, canRead: true, contractTermsReadOnly: true, factsReadOnly: false, paperScope: null, salaryReadOnly: true },
     "the whole screen, with the salary and the contract terms locked",
   );
   await assertMayUseHrForms(seat, "read");
@@ -247,7 +247,7 @@ async function testHrFormsIsTheFullModuleForHer() {
   const operations = await hrFormsAccessFor(accessFor(HR_OPERATIONS));
   assert.deepEqual(
     operations,
-    { canManage: true, canRead: true, contractTermsReadOnly: false, paperScope: null, salaryReadOnly: false },
+    { canManage: true, canRead: true, contractTermsReadOnly: false, factsReadOnly: false, paperScope: null, salaryReadOnly: false },
     "HR Operations is unchanged",
   );
 

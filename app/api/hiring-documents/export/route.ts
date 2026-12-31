@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { writeAuditLog } from "@/lib/admin/audit";
 import { assertPermission, isHiringPaperworkRole } from "@/lib/auth/permissions";
+import { assertPageOpenForRole } from "@/lib/auth/seat-page-fences";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import {
   buildHiringDocumentsWorkbook,
@@ -44,6 +45,7 @@ export async function GET(request: Request) {
   try {
     const access = await resolveAccessContext(request);
     await assertPermission(access, "employee_documents", "read");
+    assertPageOpenForRole(access.role, "/hiring-documents");
     if (!isHiringPaperworkRole(access.role)) {
       return NextResponse.json(
         { error: "forbidden", message: "Hiring documents are limited to the HR seats that receive them." },

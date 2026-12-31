@@ -620,7 +620,7 @@ export const RECORDS_SOURCES: Record<RecordsQuestionId, Source> = {
         today: ask.today,
       });
     },
-    may: async (access) => (await import("@/lib/auth/permissions")).isHiringPaperworkRole(access.role) && gate("employee_documents")(access),
+    may: async (access) => !isPageFencedForRole(access.role, "/hiring-documents") && (await import("@/lib/auth/permissions")).isHiringPaperworkRole(access.role) && gate("employee_documents")(access),
   },
   eexit: { answer: readExits, may: gate("resignations") },
   eforms: { answer: readPrints, may: async (access) => !inPortal(access) && (await (await import("@/lib/hiring-pack/paper-access")).hrFormsAccessFor(access)).canRead },

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { assertPermission } from "@/lib/auth/permissions";
+import { assertPageOpenForRole } from "@/lib/auth/seat-page-fences";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { readAndApplyHiringDocuments } from "@/lib/hiring-documents/document-reader";
 import { isHiringDocumentScanMode } from "@/lib/hiring-documents/document-scan";
@@ -41,6 +42,7 @@ export async function GET(request: Request) {
   try {
     const access = await resolveAccessContext(request);
     await assertPermission(access, "employee_documents", "read");
+    assertPageOpenForRole(access.role, "/hiring-documents");
 
     const url = new URL(request.url);
     const employeeHrId = url.searchParams.get("employeeHrId") ?? "";
@@ -68,6 +70,7 @@ export async function POST(request: Request) {
 
     const access = await resolveAccessContext(request);
     await assertPermission(access, "employee_documents", "update");
+    assertPageOpenForRole(access.role, "/hiring-documents");
 
     const formData = await request.formData();
     const employeeHrId = String(formData.get("employeeHrId") ?? "");

@@ -305,11 +305,12 @@ const GATE_SHAPE_NOT_MACHINE_READABLE: Record<string, string> = {
   "/hr/offers": "destructured Promise.all, gate is !canRead = offers:read — true for Advisory, the only seat offered it",
   "/hr/hiring-documents":
     "destructured Promise.all, gate is isHiringPaperworkRole && employee_documents:read — true for " +
-    "HR Operations and, since 2026-11-02, the HR Operations Specialist (hiring_desk)",
+    "HR Operations and, since 2026-11-02, the HR Operations Specialist (hiring_desk). HR Resourcing " +
+    "holds the key for HR Forms and is fenced off this page (seat-page-fences.ts)",
   "/hr/hiring-pack":
     "hrFormsAccessFor(access).canRead — for the HR authority seats the same isHrAuthorityRole && " +
-    "employee_documents:read as before — true for HR Operations; HR Resourcing holds no " +
-    "employee_documents and is not offered the row. Since 2026-11-02 it is ALSO true for the HR " +
+    "employee_documents:read as before — true for HR Operations and, since " +
+    "2026-12-31, HR Resourcing (hiring_desk; pay, terms and the employee record locked). Since 2026-11-02 it is ALSO true for the HR " +
     "Operations Specialist (HR Administration), who holds employee_documents through hiring_desk and " +
     "works the whole module; isHiringPaperworkRole admits her and her salary box is read only",
   // Both added 2026-08-29 with the owner's company-scope ruling, and both verified by CALLING the
@@ -328,8 +329,7 @@ const GATE_SHAPE_NOT_MACHINE_READABLE: Record<string, string> = {
     "canPrintBusinessCards(access) (src/lib/business-cards/access.ts) — an HR seat holding " +
     "employee_documents:read, or HR Resourcing holding business_card_requests:update. TRUE for all " +
     "three seats; Advisory and Operations pass on employee_documents exactly as before, HR " +
-    "Resourcing on the request desk — employee_documents is FALSE for her, so Hiring Documents and " +
-    "HR Forms stay shut. POST /api/business-cards calls the same predicate",
+    "Resourcing on either (employee_documents came with HR Forms, 2026-12-31). POST /api/business-cards calls the same predicate",
   "/hr/admin/company-calendar":
     "an inline const allowed = Finance Manager || HR Resourcing || the HR Operations Specialist || " +
     "canAccessSystemAdministratorWorkspace — TRUE for the two seats offered it, FALSE for Operations. " +

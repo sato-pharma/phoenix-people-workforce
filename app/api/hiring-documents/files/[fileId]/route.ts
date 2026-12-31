@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { assertPermission } from "@/lib/auth/permissions";
+import { assertPageOpenForRole } from "@/lib/auth/seat-page-fences";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import {
   getHiringDocumentFileForDownload,
@@ -52,6 +53,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
   try {
     const access = await resolveAccessContext(request);
     await assertPermission(access, "employee_documents", "read");
+    assertPageOpenForRole(access.role, "/hiring-documents");
 
     const { fileId } = await params;
     const file = await getHiringDocumentFileForDownload(access, fileId);
@@ -83,6 +85,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ f
 
     const access = await resolveAccessContext(request);
     await assertPermission(access, "employee_documents", "update");
+    assertPageOpenForRole(access.role, "/hiring-documents");
 
     const { fileId } = await params;
     const result = await removeHiringDocumentFile(access, fileId);

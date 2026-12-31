@@ -2617,10 +2617,12 @@ const hrNavigationSectionSeeds = [
       // name measures 153px against this rail's 157px budget, so it fits and the drift is closed.
       { href: "/hr/recruitment/manager-engagement", icon: Radar, label: "Manager CV Engagement", permissions: [{ resource: "recruitment" }], roles: ["HR Resourcing"] },
       // Not the HR Operations Specialist's copies: hers are the People rows above, and she is shown
-      // no "Recruitment" heading (Business Cards included, opened to her 2026-11-04).
+      // no "Recruitment" heading (Business Cards included, opened to her 2026-11-04). Nor Talent
+      // Acquisition's: HR Forms is under Offers & Joining, Business Cards under Employee Requests, and
+      // Hiring Documents is fenced off that seat.
       { href: "/hr/hiring-documents", icon: FileCheck2, label: "Hiring Documents", permissions: [{ resource: "employee_documents" }], excludedRoles: ["HR Administration"] },
-      { href: "/hr/hiring-pack", icon: FileSignature, label: "HR Forms", permissions: [{ resource: "employee_documents" }], excludedRoles: ["HR Administration"] },
-      { href: "/hr/business-cards", icon: IdCard, label: "Business Cards", permissions: [{ resource: "employee_documents" }], excludedRoles: ["HR Administration"] },
+      { href: "/hr/hiring-pack", icon: FileSignature, label: "HR Forms", permissions: [{ resource: "employee_documents" }], excludedRoles: ["HR Administration", "HR Resourcing"] },
+      { href: "/hr/business-cards", icon: IdCard, label: "Business Cards", permissions: [{ resource: "employee_documents" }], excludedRoles: ["HR Administration", "HR Resourcing"] },
       // NO Returned CVs and NO CV Sheet Links row here since 2026-10-08. Both were the HR Business
       // Partner's, and recruiting moved off her seat that day; the Talent Acquisition seat holds the
       // key but the owner fenced both pages off it (src/lib/auth/seat-page-fences.ts). No HR seat can
@@ -2649,6 +2651,8 @@ const hrNavigationSectionSeeds = [
       // Everyone who was sent an offer and the papers they still owe (owner, 17 Dec 2026). Same grant as
       // Job Offers, which is what the page asserts.
       { href: "/hr/recruitment/hiring-docs-tracker", icon: FolderCheck, label: "Hiring Docs Tracker", permissions: [{ resource: "offers", action: "read" }], roles: ["HR Resourcing"], excludedRoles: ["Super Admin"] },
+      // HR Forms for Talent Acquisition (owner, 2026-12-31): the papers that follow the offer.
+      { href: "/hr/hiring-pack", icon: FileSignature, label: "HR Forms", permissions: [{ resource: "employee_documents" }], roles: ["HR Resourcing"], excludedRoles: ["Super Admin"] },
     ],
     label: "Offers & Joining",
   },
@@ -2710,8 +2714,8 @@ const hrNavigationSectionSeeds = [
       // Every row gated `roles: ["HR Resourcing"]` in this catalogue is a page the owner ticked for
       // her on the access blueprint that no other HR seat is offered here. `excludedRoles` keeps the
       // Super Admin's HR rail exactly as it was (navigationItemVisible waives `roles` for him, never
-      // `excludedRoles`). Business Cards opens for her on the request desk she works, not on
-      // employee_documents, which she does not hold — src/lib/business-cards/access.ts.
+      // `excludedRoles`). Business Cards opens for her on the request desk she works —
+      // src/lib/business-cards/access.ts.
       { href: "/hr/business-cards", icon: IdCard, label: "Business Cards", permissions: [{ resource: "business_card_requests", action: "update" }], roles: ["HR Resourcing"], excludedRoles: ["Super Admin"] },
     ],
     label: "Employee Requests",

@@ -18,9 +18,13 @@
 // drops a salary she sends and `salaryReadOnly` locks the box and the paper's field on her screen.
 // THE CONTRACT TERMS ARE THE SAME (owner, 2026-11-02: "lock contract terms for aya, she only prints
 // them"): `profileInputForViewer` keeps the terms on record, and `contractTermsReadOnly` locks them.
+//
+// TALENT ACQUISITION HAS THE SAME TWO LOCKS (owner, 2026-12-31, HR Forms opened to that seat), through
+// `printsPayAndTermsOnly`. That seat does not hold employees:update either, so the employee record
+// shows there and takes no change: `factsReadOnly`.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
-import { isSalaryBlindRole } from "@/lib/auth/hr-functions";
+import { printsPayAndTermsOnly } from "@/lib/auth/hr-functions";
 import {
   assertPermission,
   canAccess,
@@ -86,13 +90,13 @@ export async function assertMayUseHrForms(access: AccessContext, action: FormsAc
 
 /**
  * The "What Phoenix already knows" save, which writes the `employees` row itself. A seat in the
- * table, and the salary-blind seat, also need employees:update for that — the Employee Master's own
+ * table, and a seat that only prints pay, also need employees:update for that — the Employee Master's own
  * grant — so the HR Forms screen is never a back door into a record they could not edit on the
  * Employee Master.
  */
 export async function assertMaySaveEmployeeFacts(access: AccessContext): Promise<void> {
   await assertMayUseHrForms(access, "update");
-  if (isSeatPaperViewer(access) || isSalaryBlindRole(access.role)) {
+  if (isSeatPaperViewer(access) || printsPayAndTermsOnly(access.role)) {
     await assertPermission(access, "employees", "update");
   }
 }
@@ -124,27 +128,33 @@ export type HrFormsAccess = {
   canManage: boolean;
   /** The papers this viewer is limited to, or null for every paper (the employee_documents holders). */
   paperScope: readonly HiringPackDocument[] | null;
-  /** True for the salary-blind seat: the salary shows and prints, and its box takes no change. */
+  /** True for a seat that only prints pay: the salary shows and prints, and its box takes no change. */
   salaryReadOnly: boolean;
-  /** True for the same seat: the contract terms show and print, and take no change. */
+  /** True for the same seats: the contract terms show and print, and take no change. */
   contractTermsReadOnly: boolean;
+  /** True when assertMaySaveEmployeeFacts would refuse: the employee record shows and takes no change. */
+  factsReadOnly: boolean;
 };
 
-/** The seat that prints the contract terms and does not change them. */
+/** A seat that prints the contract terms and does not change them. */
 export function areContractTermsReadOnly(access: Pick<AccessContext, "role">): boolean {
-  return isSalaryBlindRole(access.role);
+  return printsPayAndTermsOnly(access.role);
 }
 
 export async function hrFormsAccessFor(access: AccessContext): Promise<HrFormsAccess> {
   const paperScope = seatPapersFor(access.role);
-  const salaryReadOnly = isSalaryBlindRole(access.role);
+  const salaryReadOnly = printsPayAndTermsOnly(access.role);
   const contractTermsReadOnly = areContractTermsReadOnly(access);
+  // The same question assertMaySaveEmployeeFacts asks, so the screen never offers a save it refuses.
+  const factsReadOnly =
+    (isSeatPaperViewer(access) || printsPayAndTermsOnly(access.role)) &&
+    !(await canAccess(access, "employees", "update"));
   if (paperScope) {
     const [canRead, canManage] = await Promise.all([
       seatHoldsAny(access, "read"),
       seatHoldsAny(access, "update"),
     ]);
-    return { canManage: canRead && canManage, canRead, contractTermsReadOnly, paperScope, salaryReadOnly };
+    return { canManage: canRead && canManage, canRead, contractTermsReadOnly, factsReadOnly, paperScope, salaryReadOnly };
   }
   const [read, canManage] = await Promise.all([
     canAccess(access, "employee_documents", "read"),
@@ -154,6 +164,7 @@ export async function hrFormsAccessFor(access: AccessContext): Promise<HrFormsAc
     canManage,
     canRead: isHiringPaperworkRole(access.role) && read,
     contractTermsReadOnly,
+    factsReadOnly,
     paperScope: null,
     salaryReadOnly,
   };
@@ -175,7 +186,7 @@ export function packForViewer(access: Pick<AccessContext, "role">, pack: HiringP
 }
 
 /**
- * The facts a viewer may save. The salary-blind seat never sets a salary: the key is dropped, and
+ * The facts a viewer may save. A seat that only prints pay never sets a salary: the key is dropped, and
  * the save then keeps the salary already on record (resolveFactsCompensationFields treats a missing
  * base salary as "unchanged").
  */
@@ -183,7 +194,7 @@ export function factsInputForViewer(
   access: Pick<AccessContext, "role">,
   input: HiringPackEmployeeFactsInput,
 ): HiringPackEmployeeFactsInput {
-  if (!isSalaryBlindRole(access.role) || !input || typeof input !== "object") return input;
+  if (!printsPayAndTermsOnly(access.role) || !input || typeof input !== "object") return input;
   const { baseSalary: _dropped, ...rest } = input;
   return rest;
 }

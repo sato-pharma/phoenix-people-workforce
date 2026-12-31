@@ -170,15 +170,14 @@ export function runRecruitmentHubPortalCoverageTests() {
   }
 
   // ── 3. Every card she owns opens ────────────────────────────────────────────────────────────
-  assert.equal(
-    cards.length,
-    3,
-    "the hub must carry exactly three cards for the recruiting seat (Recruitment, Job Offers, " +
-      "WhatsApp Replies) — the Talent Acquisition seat since 2026-10-08. The owner's blueprint fences " +
-      "the CV Database, Inbound Intake Health, Missing Contact Details, Hiring Documents and HR Forms " +
-      "off her seat, and the hiring paperwork stayed with the HR Business Partner. If that count " +
-      "moves, decide the reachability of the new one in the same change. " +
-      `Got: ${cards.map((c) => c.href).join(", ")}`,
+  // By name since 2026-12-31, when the owner opened HR Forms to the seat. The same key clears Business
+  // Cards, which she already had; Hiring Documents rides on it too and stays fenced off her.
+  assert.deepEqual(
+    cards.map((card) => card.href).sort(),
+    ["/business-cards", "/hiring-pack", "/offers", "/recruitment", "/recruitment/whatsapp-replies"],
+    "the hub's cards for the Talent Acquisition seat. The CV Database, Inbound Intake Health, Missing " +
+      "Contact Details and Hiring Documents are fenced off her. If this list moves, decide the " +
+      "reachability of the new one in the same change.",
   );
   for (const card of cards) {
     assert.ok(
