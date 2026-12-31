@@ -2085,6 +2085,7 @@ const HAND_MODULES = [
     scope: "How a CV file becomes fields: text extraction and its isolated worker thread, scanned-CV OCR, the free rule pass, the paid model read and its limits — and the size limits on a CV the application PDF opens.",
     globs: [
       "src/lib/recruitment/cv-*",
+      "src/lib/recruitment/rule-extraction/**",
       "src/lib/recruitment/whatsapp-application-pdf.ts",
       "tests/*{cv-extraction,cv-text,rule-extraction}*",
     ],
