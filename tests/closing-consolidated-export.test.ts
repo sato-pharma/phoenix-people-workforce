@@ -9,6 +9,7 @@ import {
   canExportConsolidatedClosing,
   dashboardDownloadNeedsOneMonth,
   downloadsOneClosingMonthOnly,
+  windowNeedsOneMonth,
   ONE_CLOSING_MONTH_MESSAGE,
   consolidateEngineFill,
   consolidatedFilePeriod,
@@ -157,7 +158,13 @@ export async function runClosingConsolidatedExportTests() {
   assert.equal(dashboardDownloadNeedsOneMonth("SFE Manager", []), true, "no month picked is every month there, so it is refused too");
   for (const role of ["Super Admin", "CEO", "National Sales Manager", "District Manager", null, undefined]) {
     assert.equal(dashboardDownloadNeedsOneMonth(role, []), false, `${String(role)} keeps the dashboard download`);
+    assert.equal(windowNeedsOneMonth(role, "2026-07", "2026-11"), false, `${String(role)} keeps the DM Assessment window`);
   }
+  // The DM Assessment's Excel, which takes a From and a To (owner, the same day: "Limit it too").
+  assert.equal(windowNeedsOneMonth("SFE Manager", "2026-11", "2026-11"), false, "one month downloads");
+  assert.equal(windowNeedsOneMonth("SFE Manager", "2026-10", "2026-11"), true, "two months are refused");
+  assert.equal(windowNeedsOneMonth("SFE Manager", null, null), true, "no window asked is the whole one, so it is refused");
+  assert.equal(windowNeedsOneMonth("SFE Manager", "2026-11", null), true, "and so is a window with one end missing");
   // The two roles offered beside him on 2026-12-08 and not chosen, then everyone else.
   for (const role of ["Finance Manager", "Marketing Manager", "National Sales Manager", "Medical Rep", "Employee", "", null, undefined]) {
     assert.equal(canExportConsolidatedClosing(role), false, `${String(role)} is not offered a consolidated closing`);
@@ -274,6 +281,22 @@ export async function runClosingConsolidatedExportTests() {
   assert.ok(
     read("app/(admin)/sales/monthly-dashboard/page.tsx").includes("oneMonthDownloads={downloadsOneClosingMonthOnly(access.role)}"),
     "the Achievement Dashboard asks the same question as its route",
+  );
+  const assessmentExport = read("app/api/sales/dm-assessment/export/route.ts");
+  const askedFor = assessmentExport.indexOf('if (windowNeedsOneMonth(access.role, params.get("from"), params.get("to"))) return oneMonthOnly();');
+  const built = assessmentExport.indexOf("buildDmAssessmentPage({ access");
+  const wasRead = assessmentExport.indexOf("if (windowNeedsOneMonth(access.role, page.payload.from, page.payload.to)) return oneMonthOnly();");
+  const written = assessmentExport.indexOf("await buildDmAssessmentWorkbook(");
+  assert.ok(askedFor > 0 && built > askedFor, "the DM Assessment download refuses a longer window before it reads one");
+  assert.ok(wasRead > built && written > wasRead, "and asks again of the window it read: a month outside the history opens the whole one");
+  assert.ok(
+    read("app/(admin)/sales/dm-assessment/page.tsx").includes("oneMonthDownloads={downloadsOneClosingMonthOnly(access.role)}"),
+    "the DM Assessment asks the same question as its route",
+  );
+  assert.match(
+    read("src/components/sales/dm-assessment/dm-assessment-view.client.tsx"),
+    /oneMonthDownloads && payload\.from !== payload\.to\s*\? undefined/,
+    "and offers no file for a longer window",
   );
   const dashboard = read("src/components/sales/monthly-sales-dashboard-impl.tsx");
   assert.ok(dashboard.includes("const pickOneMonth = oneMonthDownloads && effectivePeriods.length !== 1;"), "no month picked is not one month");

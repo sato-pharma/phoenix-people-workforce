@@ -62,6 +62,14 @@ export function dashboardDownloadNeedsOneMonth(role: string | null | undefined, 
   return downloadsOneClosingMonthOnly(role) && new Set(periods).size !== 1;
 }
 
+/**
+ * The same limit on a file that takes a From and a To, the DM Assessment's Excel (owner, 2026-12-31: "Limit it too").
+ * A missing end is the whole window there, so it is refused like a long one.
+ */
+export function windowNeedsOneMonth(role: string | null | undefined, from: string | null | undefined, to: string | null | undefined): boolean {
+  return downloadsOneClosingMonthOnly(role) && (!from || from !== to);
+}
+
 export const ONE_CLOSING_MONTH_MESSAGE = "You can download one month at a time. Pick a single month, then export it.";
 
 /** One month is the ordinary closing, which already has its own three buttons. */

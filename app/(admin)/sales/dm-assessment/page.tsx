@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { DmAssessmentView } from "@/components/sales/dm-assessment/dm-assessment-view.client";
 import { assertPermission, resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
+import { downloadsOneClosingMonthOnly } from "@/lib/sales/closing-consolidated";
 import { buildDmAssessmentPage } from "@/lib/sales/dm-assessment/service";
 import { resolveVsTargetBound } from "@/lib/sales/vs-target-scope";
 
@@ -36,7 +37,7 @@ export default async function AdminDmAssessmentPage({
 
   return (
     <div className="p-4 sm:p-6">
-      <DmAssessmentView page={page} />
+      <DmAssessmentView page={page} oneMonthDownloads={downloadsOneClosingMonthOnly(access.role)} />
     </div>
   );
 }
