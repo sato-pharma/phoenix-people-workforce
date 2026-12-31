@@ -26,6 +26,7 @@
 
 import { buildTemplateMessage, type InboxTemplate } from "@/lib/whatsapp-inbox/graph";
 import { SATOSLIM_HEALTH_ANSWERS, type SatoslimHealthKey } from "../health-answers";
+import { addressFormMessage, addressFormTokenIn, asksForAddressChange, heldAddressForm, type SatoslimAddressFormOffer } from "./address-form";
 import { SATOSLIM_REMINDER_UNDELIVERED_PREFIX, SATOSLIM_UNDELIVERED_PREFIX } from "./delivery-shape";
 import { healthAnswersFor, healthConditionsIn, withoutAPress } from "./health-conditions";
 
@@ -128,6 +129,11 @@ export type SatoslimSettingsRow = {
   smart_replies?: boolean | null;
   reminder_enabled?: boolean | null;
   team_alerts?: boolean | null;
+  address_form_enabled?: boolean | null;
+  address_form_id?: string | null;
+  address_form_name?: string | null;
+  reorder_enabled?: boolean | null;
+  reorder_daily_cap?: number | null;
   template_name?: string | null;
   template_language?: string | null;
   template_body?: string | null;
@@ -146,6 +152,15 @@ export type SatoslimSettings = {
   reminderEnabled: boolean;
   /** A WhatsApp alert to the Satoslim team's line when a buyer needs a person. On unless he switched it off. */
   teamAlerts: boolean;
+  /** The small address form inside the chat. OFF until the owner switches it on, and silent until he publishes it. */
+  addressFormEnabled: boolean;
+  /** The published form's id on Meta, and the design it was published from; null = never published. */
+  addressFormId: string | null;
+  addressFormName: string | null;
+  /** One paid message before the boxes run out (reorder.ts). OFF until the owner switches it on. */
+  reorderEnabled: boolean;
+  /** The most of those messages in one Cairo day. */
+  reorderDailyCap: number;
   templateName: string;
   templateLanguage: string;
   /** What goes to Meta: the owner's wording, else the default. */
@@ -162,13 +177,21 @@ function clean(value: string | null | undefined): string | null {
   return trimmed ? trimmed : null;
 }
 
+/** The reorder reminder's daily cap: what it starts at, and the most the owner may set. */
+export const SATOSLIM_REORDER_CAP_DEFAULT = 20;
+export const SATOSLIM_REORDER_CAP_MAX = 100;
+
 /** A missing or unreadable row is the defaults — and the switch OFF. */
 export function settingsFromRow(row: SatoslimSettingsRow | null | undefined): SatoslimSettings {
   const body = clean(row?.template_body);
   const confirm = clean(row?.button_confirm);
   const change = clean(row?.button_change);
   const cancel = clean(row?.button_cancel);
+  const cap = row?.reorder_daily_cap;
   return {
+    addressFormEnabled: row?.address_form_enabled === true,
+    addressFormId: clean(row?.address_form_id),
+    addressFormName: clean(row?.address_form_name),
     buttons: {
       cancel: cancel ?? SATOSLIM_DEFAULT_BUTTONS.cancel,
       change: change ?? SATOSLIM_DEFAULT_BUTTONS.change,
@@ -177,6 +200,8 @@ export function settingsFromRow(row: SatoslimSettingsRow | null | undefined): Sa
     customised: { body: Boolean(body), cancel: Boolean(cancel), change: Boolean(change), confirm: Boolean(confirm) },
     enabled: row?.enabled === true,
     reminderEnabled: row?.reminder_enabled === true,
+    reorderDailyCap: typeof cap === "number" && Number.isInteger(cap) && cap >= 1 && cap <= SATOSLIM_REORDER_CAP_MAX ? cap : SATOSLIM_REORDER_CAP_DEFAULT,
+    reorderEnabled: row?.reorder_enabled === true,
     smartReplies: row?.smart_replies !== false,
     teamAlerts: row?.team_alerts !== false,
     templateBody: body ?? SATOSLIM_DEFAULT_TEMPLATE_BODY,
@@ -525,6 +550,8 @@ export type SatoslimInbound = {
   /** A voice note's (or audio file's) media id and type, for the smart layer to listen to. */
   mediaId?: string | null;
   mediaMime?: string | null;
+  /** What a filled-in form carried back (`nfm_reply.response_json`), unread. 🔴 It holds an address: never logged. */
+  formResponse?: string | null;
 };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -555,6 +582,8 @@ export function readSatoslimInbound(raw: unknown, phoneNumberId: string): Satosl
     const reply = asRecord(interactive?.button_reply) ?? asRecord(interactive?.list_reply);
     replyId = asText(reply?.id);
     text = asText(reply?.title);
+    const formResponse = asText(asRecord(interactive?.nfm_reply)?.response_json);
+    if (formResponse) return { formResponse, messageType, phoneNumberId, replyId: null, text: null, waId, wamid };
   } else if (messageType === "audio") {
     const audio = asRecord(message.audio);
     return { mediaId: asText(audio?.id), mediaMime: asText(audio?.mime_type), messageType, phoneNumberId, replyId, text, waId, wamid };
@@ -562,8 +591,8 @@ export function readSatoslimInbound(raw: unknown, phoneNumberId: string): Satosl
   return { messageType, phoneNumberId, replyId, text, waId, wamid };
 }
 
-/** The senders of every message on `lineId` in a delivery — the numbers worth looking up. */
-export function satoslimCandidateSenders(payload: unknown, lineId: string | null): string[] {
+/** The senders of every message on `lineId` in a delivery (or of the `wanted` ones) — the numbers worth looking up. */
+export function satoslimCandidateSenders(payload: unknown, lineId: string | null, wanted?: (inbound: SatoslimInbound) => boolean): string[] {
   const id = lineId?.trim();
   const root = asRecord(payload);
   if (!id || !root || !Array.isArray(root.entry)) return [];
@@ -574,7 +603,8 @@ export function satoslimCandidateSenders(payload: unknown, lineId: string | null
       if (String(asRecord(value?.metadata)?.phone_number_id ?? "").trim() !== id) continue;
       for (const message of Array.isArray(value?.messages) ? value.messages : []) {
         const from = asText(asRecord(message)?.from);
-        if (from) senders.add(from);
+        const inbound = from && wanted ? readSatoslimInbound(message, id) : null;
+        if (from && (!wanted || (inbound && wanted(inbound)))) senders.add(from);
       }
     }
   }
@@ -606,10 +636,10 @@ export function splitSatoslimDelivery(payload: unknown, lineId: string | null, b
       const kept = value.messages.filter((rawMessage) => {
         const from = asText(asRecord(rawMessage)?.from);
         if (!from || !buyerWaIds.has(from)) return true;
-        // A form filled in is never the buyer's: Satoslim sends none, and a job applicant can also be a buyer.
-        if (asRecord(asRecord(asRecord(rawMessage)?.interactive)?.nfm_reply)) return true;
         const inbound = readSatoslimInbound(rawMessage, id);
         if (!inbound) return true;
+        // A form is taken only when it is Satoslim's own: a job applicant's screening form can come from a buyer too.
+        if (inbound.formResponse && !addressFormTokenIn(inbound.formResponse)) return true;
         taken.push(inbound);
         return false;
       });
@@ -648,6 +678,7 @@ export type SatoslimAutoReplyKey =
   | "confirmed_ack"
   | "closing"
   | "change_ask"
+  | "address_form_ask"
   | "cancel_ack"
   | "unrecognised"
   | "decision_again"
@@ -660,6 +691,9 @@ export type SatoslimAutoReplyKey =
   | "faq_offers"
   | "offer_chosen"
   | "faq_doctor"
+  | "reorder_link"
+  | "reorder_chosen"
+  | "reorder_stopped"
   | "medical_menu"
   | `health_${SatoslimHealthKey}`;
 
@@ -694,11 +728,18 @@ export const SATOSLIM_AUTO_REPLIES: readonly SatoslimAutoReply[] = [
     note: "The buyer's next message is kept as what to change, then the message below goes with the two buttons.",
   },
   {
+    defaultBody: "لو التعديل في العنوان، العنوان الجديد يتكتب من الزرار ده 👇 أو هنا في رسالة واحدة.",
+    group: "chat",
+    key: "address_form_ask",
+    label: "With the address form",
+    note: "Sent with a button, تعديل العنوان, that opens the small address form inside the chat: right after the message above, or alone when the buyer writes that the address is wrong. Only while the address form is switched on and published; otherwise the buyer is asked to type, as above.",
+  },
+  {
     defaultBody: "شكراً يا {name} 🌿 سجلنا طلبك، وفريق ساتوسليم هيتواصل معاك قريب.",
     group: "chat",
     key: "closing",
     label: "After the buyer writes what to change",
-    note: "Sent with the two buttons once the buyer has written what to change. Phoenix adds the change to the order on Easy Orders as a private note, which the buyer never sees.",
+    note: "Sent with the two buttons once the buyer has written what to change, or has sent the address form. Phoenix adds the change to the order on Easy Orders as a private note, which the buyer never sees.",
   },
   {
     defaultBody: "تمام، وصلنا طلب إلغاء الطلب رقم {order} وهنبلغ الفريق فوراً. لو غيرت رأيك ابعتلنا في أي وقت 🌿",
@@ -777,6 +818,27 @@ export const SATOSLIM_AUTO_REPLIES: readonly SatoslimAutoReply[] = [
     key: "faq_doctor",
     label: "The doctor's page",
     note: "Sent under a tap on سؤال طبي, under the health answer of a buyer who typed their condition, and alone when the question is not about one of the six (a dose, a result, an age).",
+  },
+  {
+    defaultBody: "وممكن كمان الطلب يتعمل من صفحتنا هنا 👇",
+    group: "chat",
+    key: "reorder_link",
+    label: "Under the offers, after أطلب تاني",
+    note: "Sent right after the offers list when a buyer presses أطلب تاني under the reorder reminder. Phoenix adds the store's link under it, opened at the boxes of the last order.",
+  },
+  {
+    defaultBody: "تمام 👍 سجلنا اختيارك في طلب جديد: {offer} بـ {price} جنيه. فريق ساتوسليم هيكلمك يأكد الطلب معاك 🌿",
+    group: "chat",
+    key: "reorder_chosen",
+    label: "An offer picked after the reorder reminder",
+    note: "Sent when a buyer who got the reorder reminder picks an offer. {offer} and {price} become the offer and its price. The old order is not touched: the chat is marked \"Needs a person\", the team's line is told, and the team makes the new order.",
+  },
+  {
+    defaultBody: "تمام 🌿 وقفنا رسايل التذكير، ومش هنبعتها تاني.",
+    group: "chat",
+    key: "reorder_stopped",
+    label: "When a buyer stops the reminders",
+    note: "Sent when a buyer presses وقف الرسايل under the reorder reminder, or writes وقف or بلاش رسايل. That number gets no reminder ever again; a new order is still confirmed.",
   },
   {
     defaultBody: "سؤالك عن حاجة من دي؟ اختار من القائمة 👇",
@@ -1136,7 +1198,9 @@ export type SatoslimOutgoing =
   | { kind: "decision_buttons"; body: string }
   | { kind: "faq_menu"; body: string }
   | { kind: "medical_list"; body: string }
-  | { kind: "offer_list"; body: string };
+  | { kind: "offer_list"; body: string }
+  /** The address form; `fallback` is what goes as words when Meta refuses the form, null where they already went. */
+  | { kind: "address_form"; body: string; flowId: string; token: string; fallback: string | null };
 
 export type SatoslimStep = {
   outcome:
@@ -1152,6 +1216,7 @@ export type SatoslimStep = {
     | "not_text"
     | "smart_reply"
     | "handed_over"
+    | "opted_out"
     | "ignored";
   patch: {
     status?: SatoslimConversationStatus;
@@ -1167,6 +1232,8 @@ export type SatoslimStepContext = {
   replies: Record<SatoslimAutoReplyKey, string>;
   buttons: SatoslimButtonLabels;
   vars: SatoslimReplyVars;
+  /** The address form this turn may send, or nothing: then the buyer is asked to type, as before (./address-form.ts). */
+  addressForm?: SatoslimAddressFormOffer | null;
 };
 
 export function replyIn(ctx: SatoslimStepContext, key: SatoslimAutoReplyKey, extra: { offer?: string; price?: string } = {}): string {
@@ -1175,12 +1242,12 @@ export function replyIn(ctx: SatoslimStepContext, key: SatoslimAutoReplyKey, ext
   return filled.replace(/\{(offer|price)\}/g, (whole, name: "offer" | "price") => extra[name] ?? whole);
 }
 
-function typedAnswer(inbound: Pick<SatoslimInbound, "text">): string | null {
+export function typedAnswer(inbound: Pick<SatoslimInbound, "text">): string | null {
   const text = clean(inbound.text ?? null);
   return text ? text.slice(0, SATOSLIM_ANSWER_MAX) : null;
 }
 
-function keepLast(list: unknown, item: string, max: number): string[] {
+export function keepLast(list: unknown, item: string, max: number): string[] {
   const before = Array.isArray(list) ? (list as unknown[]).filter((entry): entry is string => typeof entry === "string") : [];
   return [...before.slice(-(max - 1)), item];
 }
@@ -1210,7 +1277,7 @@ function answerMedical(inbound: Pick<SatoslimInbound, "replyId" | "text">, ctx: 
 }
 
 /** What an ask is answered with: the offers and the health questions as lists to pick from, the rest as words. */
-function answerAsk(ask: SatoslimAsk, inbound: Pick<SatoslimInbound, "replyId" | "text">, ctx: SatoslimStepContext): SatoslimOutgoing[] {
+export function answerAsk(ask: SatoslimAsk, inbound: Pick<SatoslimInbound, "replyId" | "text">, ctx: SatoslimStepContext): SatoslimOutgoing[] {
   if (ask === "offers") return [{ body: replyIn(ctx, "faq_offers"), kind: "offer_list" }];
   if (ask === "medical") return answerMedical(inbound, ctx);
   return [{ kind: "text", text: replyIn(ctx, "team_contact") }];
@@ -1220,14 +1287,14 @@ function answerAsk(ask: SatoslimAsk, inbound: Pick<SatoslimInbound, "replyId" | 
  * The chat's answers after an ask, or undefined when nothing changes: the offers list is remembered, so a bare "2"
  * next is read as an offer; a buyer who asked for the specialist is marked "Needs a person" with their words.
  */
-function answersAfterAsk(ask: SatoslimAsk, answers: SatoslimAnswers, said: string | null): SatoslimAnswers | undefined {
+export function answersAfterAsk(ask: SatoslimAsk, answers: SatoslimAnswers, said: string | null): SatoslimAnswers | undefined {
   if (ask === "offers") return { ...answers, offers_shown: true };
   if (ask === "contact") return { ...answers, needs_human: keepLast(answers.needs_human, said ?? SATOSLIM_CONTACT_TITLE, 5) };
   return undefined;
 }
 
 /** Picking the specialist is handed over: the team's line is alerted (inbound.ts), at most once in six hours. */
-function askOutcome(ask: SatoslimAsk): SatoslimStep["outcome"] {
+export function askOutcome(ask: SatoslimAsk): SatoslimStep["outcome"] {
   return ask === "contact" ? "handed_over" : "faq_answered";
 }
 
@@ -1248,6 +1315,36 @@ function closeWithOffer(answers: SatoslimAnswers, offer: SatoslimOffer, ctx: Sat
   };
 }
 
+/** The address form for this chat, once a chat, with the chat's answers as they are kept beside it. Null = none to send. */
+function addressFormOnce(answers: SatoslimAnswers, ctx: SatoslimStepContext, fallback: string | null): { answers: SatoslimAnswers; outgoing: SatoslimOutgoing } | null {
+  const form = ctx.addressForm;
+  if (!form || heldAddressForm(answers)) return null;
+  return {
+    answers: { ...answers, address_form: { sent_at: form.at, token: form.token } },
+    outgoing: { body: replyIn(ctx, "address_form_ask"), fallback, flowId: form.flowId, kind: "address_form", token: form.token },
+  };
+}
+
+/**
+ * "العنوان غلط", "عايز اغير العنوان" with no address in it: the form goes at once, wherever the chat stands, and the words
+ * are kept as the change so the team knows even if the form never comes back. The chat waits on the change step, where a
+ * typed address is still taken. Null with no form to send, an offer or a health matter in the same message, or a
+ * cancelled order: the rules below then answer as they always did.
+ */
+function askWithAddressForm(state: SatoslimConversationState, answers: SatoslimAnswers, inbound: Pick<SatoslimInbound, "replyId" | "text">, ctx: SatoslimStepContext): SatoslimStep | null {
+  const said = typedAnswer(inbound);
+  if (!ctx.addressForm || inbound.replyId || !said || state.buyerDecision === "cancel") return null;
+  if (!asksForAddressChange(normaliseArabic(said), state.status !== "done" && state.currentQuestionKey === CHANGE_STEP)) return null;
+  if (parseOfferChoice(inbound, { offersShown: false }) || parseAsk(inbound) === "medical") return null;
+  const form = addressFormOnce(answers, ctx, replyIn(ctx, "change_ask"));
+  if (!form) return null;
+  return {
+    outcome: "change_requested",
+    patch: { answers: { ...form.answers, change_request: said }, buyer_decision: "change", current_question_key: CHANGE_STEP, status: "open" },
+    send: [form.outgoing],
+  };
+}
+
 /** The buyer's decision, carried out: confirm closes the chat at once (owner, 8 Dec 2026), change asks what to change. */
 function decide(decision: SatoslimDecision, answers: SatoslimAnswers, ctx: SatoslimStepContext): SatoslimStep {
   if (decision === "cancel") {
@@ -1256,13 +1353,19 @@ function decide(decision: SatoslimDecision, answers: SatoslimAnswers, ctx: Satos
   if (decision === "change") {
     const offer = satoslimOfferChoice(answers);
     if (offer) return closeWithOffer({ ...answers, change_request: answers.change_request ?? offerName(offer) }, offer, ctx, "change");
-    return { outcome: "change_requested", patch: { answers, buyer_decision: "change", current_question_key: CHANGE_STEP, status: "open" }, send: [{ kind: "text", text: replyIn(ctx, "change_ask") }] };
+    // The question goes as words first, so a phone that cannot open the form still shows it; then the form, if there is one.
+    const form = addressFormOnce(answers, ctx, null);
+    return {
+      outcome: "change_requested",
+      patch: { answers: form?.answers ?? answers, buyer_decision: "change", current_question_key: CHANGE_STEP, status: "open" },
+      send: [{ kind: "text", text: replyIn(ctx, "change_ask") }, ...(form ? [form.outgoing] : [])],
+    };
   }
   return { outcome: "confirmed", patch: { answers, buyer_decision: "confirmed", current_question_key: null, status: "done" }, send: [menu(replyIn(ctx, "confirmed_ack"))] };
 }
 
 /** The change is kept; the closing message goes with the two buttons. */
-function closeAfterChange(answers: SatoslimAnswers, ctx: SatoslimStepContext): SatoslimStep {
+export function closeAfterChange(answers: SatoslimAnswers, ctx: SatoslimStepContext): SatoslimStep {
   return { outcome: "completed", patch: { answers, current_question_key: null, status: "done" }, send: [menu(`${replyIn(ctx, "closing")}\n\n${replyIn(ctx, "faq_menu")}`)] };
 }
 
@@ -1331,6 +1434,8 @@ export function decideInboundStep(state: SatoslimConversationState, inbound: Pic
     if (state.buyerDecision === "cancel" && isReconfirm(inbound, ctx.buttons)) return reconfirmAfterCancel(answers, typed, ctx);
     const offer = parseOfferChoice(inbound, { offersShown: state.answers.offers_shown === true });
     if (offer) return { outcome: "offer_chosen", patch: { answers: withOffer(answers, offer) }, send: [menu(offerChosenText(offer, ctx))] };
+    const address = askWithAddressForm(state, answers, inbound, ctx);
+    if (address) return address;
     const ask = parseAsk(inbound);
     if (ask) {
       const next = answersAfterAsk(ask, answers, typed) ?? answers;
@@ -1344,6 +1449,8 @@ export function decideInboundStep(state: SatoslimConversationState, inbound: Pic
 
   const current = state.currentQuestionKey ?? DECISION_STEP;
   const offersShown = state.answers.offers_shown === true;
+  const address = current === DECISION_STEP || current === CHANGE_STEP ? askWithAddressForm(state, state.answers, inbound, ctx) : null;
+  if (address) return address;
 
   if (current === DECISION_STEP) {
     // A question before the choice is answered, and the three choices come again (owner, 7 Dec 2026).
@@ -1475,6 +1582,7 @@ export function outgoingMessage(outgoing: SatoslimOutgoing, labels: SatoslimButt
   if (outgoing.kind === "faq_menu") return faqMenuMessage(outgoing.body);
   if (outgoing.kind === "offer_list") return offerListMessage(outgoing.body);
   if (outgoing.kind === "medical_list") return medicalListMessage(outgoing.body);
+  if (outgoing.kind === "address_form") return addressFormMessage({ body: outgoing.body.slice(0, SATOSLIM_BODY_MAX), flowId: outgoing.flowId, token: outgoing.token });
   return decisionButtonsMessage(outgoing.body, labels);
 }
 

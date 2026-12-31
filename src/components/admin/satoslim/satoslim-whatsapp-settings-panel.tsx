@@ -20,29 +20,10 @@ import { SATOSLIM_BODY_MAX, SATOSLIM_BUTTON_MAX, SATOSLIM_TEAM_PHONE, templateVi
 
 import { askConfirm } from "@/components/ui/ask";
 import { satoslimWhatsAppCall } from "./satoslim-whatsapp-api";
+import { standingWords, STATUS_WORDS, SUBMITTABLE, type MetaStanding } from "./satoslim-whatsapp-template-words";
 
 type MetaTemplate = { name: string; language: string; status: string; rejectedReason: string | null; bodyText: string | null };
-type MetaStanding = { name: string; language: string; status: string; rejectedReason: string | null };
 type MetaAnswer = { template: MetaTemplate; reminder?: MetaStanding; alert?: MetaStanding };
-
-const STATUS_WORDS: Record<string, string> = {
-  APPROVED: "Approved by Meta — the bot can send it.",
-  DISABLED: "Disabled by Meta — reword it and submit it under a new name.",
-  IN_APPEAL: "Under appeal with Meta.",
-  MISSING: "Not submitted yet — Meta has no template by this name and language.",
-  PAUSED: "Paused by Meta (buyers reported it) — the bot cannot send it.",
-  PENDING: "Waiting for Meta's review (usually minutes, sometimes a day).",
-  REJECTED: "Rejected by Meta.",
-};
-
-/** A template Meta does not hold yet may be submitted from the page. */
-const SUBMITTABLE = new Set(["MISSING"]);
-
-function standingWords(standing: MetaStanding | null, metaError: string | null): string {
-  if (!standing) return metaError ? "Meta could not be asked." : "Asking Meta now.";
-  const words = STATUS_WORDS[standing.status] ?? `Meta says ${standing.status}.`;
-  return standing.rejectedReason ? `${words} Meta's reason: ${standing.rejectedReason}` : words;
-}
 
 /** The switch, the template's wording and where it stands with Meta. */
 export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSettings: SatoslimSettings }) {

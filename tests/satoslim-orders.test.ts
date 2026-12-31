@@ -320,13 +320,13 @@ export async function runSatoslimOrdersTests() {
   assert.equal(localPhoneOf(null, null), null);
   const orderRow = (over: Partial<SatoslimOrderExportRow>): SatoslimOrderExportRow => ({
     orderNumber: 25430, orderedAt: "2026-12-06T22:30:00Z", status: "Delivered", whatsAppStatus: "Confirmed", offerPicked: "", sentToEasyOrders: "", buyerName: "محمد أحمد", phone: "01012345678",
-    governorate: "الجيزة", district: "العمرانية", address: "12 شارع الهرم", items: [{ name: "Satoslim", quantity: 3, unitPrice: 180 }],
+    governorate: "الجيزة", district: "العمرانية", address: "12 شارع الهرم", addressCorrected: "الجيزة - الدقي - 3 شارع التجربة", items: [{ name: "Satoslim", quantity: 3, unitPrice: 180 }],
     units: 3, productsValue: 540, shippingValue: 60, totalValue: 600, paymentMethod: "cod", paymentStatus: "pending",
     trafficSource: "Facebook", campaign: "winter", lowQuality: false, returnedOn: null, returnReason: null,
     updatedAt: "2026-12-07T08:00:00Z", detailsCopied: true, ...over,
   });
   const ordersBook = buildSatoslimOrdersExport(
-    [orderRow({}), orderRow({ orderNumber: 1200, status: "Pending", whatsAppStatus: "No WhatsApp sent", offerPicked: "3 boxes · 660 EGP", sentToEasyOrders: "Waiting for the Easy Orders key", buyerName: null, address: null, detailsCopied: false, units: 2, productsValue: 360, shippingValue: 50, totalValue: 410, returnedOn: "2026-12-05", returnReason: "رفض الاستلام" })],
+    [orderRow({}), orderRow({ orderNumber: 1200, status: "Pending", whatsAppStatus: "No WhatsApp sent", offerPicked: "3 boxes · 660 EGP", sentToEasyOrders: "Waiting for the Easy Orders key", buyerName: null, address: null, addressCorrected: "", detailsCopied: false, units: 2, productsValue: 360, shippingValue: 50, totalValue: 410, returnedOn: "2026-12-05", returnReason: "رفض الاستلام" })],
     { from: "2026-12-01", to: "2026-12-07", generatedAtIso: "2026-12-07T08:30:00Z" },
   );
   const reread = new ExcelJS.Workbook();
@@ -350,6 +350,9 @@ export async function runSatoslimOrdersTests() {
   assert.equal(first.getCell(1).value, 25430, "newest first, as given");
   assert.equal(first.getCell(col("Phone")).value, "01012345678");
   assert.equal(first.getCell(col("Address")).value, "12 شارع الهرم");
+  assert.equal(col("Address corrected on WhatsApp"), col("Address") + 1, "an address corrected on WhatsApp stands beside the typed one");
+  assert.equal(first.getCell(col("Address corrected on WhatsApp")).value, "الجيزة - الدقي - 3 شارع التجربة");
+  assert.ok(!second.getCell(col("Address corrected on WhatsApp")).value, "and is blank when the buyer corrected nothing");
   assert.match(String(first.getCell(col("Items")).value), /Satoslim × 3 @ 180\.00 EGP/);
   assert.equal(second.getCell(col("Buyer name")).value, SATOSLIM_ORDERS_DETAILS_PENDING, "an order not yet re-read says so, never a blank");
   assert.equal(second.getCell(col("Address")).value, SATOSLIM_ORDERS_DETAILS_PENDING);

@@ -81804,6 +81804,25 @@ CREATE TABLE public.satoslim_order_sync_state (
 ALTER TABLE public.satoslim_order_sync_state OWNER TO postgres;
 
 --
+-- Name: satoslim_reorder_reminders; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_reorder_reminders (
+    easy_orders_id uuid NOT NULL,
+    wa_id text NOT NULL,
+    sent_at timestamp with time zone NOT NULL,
+    failure text
+);
+
+ALTER TABLE public.satoslim_reorder_reminders OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_reorder_reminders; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_reorder_reminders IS 'One row for each Satoslim order whose buyer got the reorder reminder on WhatsApp. Written before the send: losing the insert race means it already went. failure = why Meta refused it; it is never sent again.';
+
+--
 -- Name: satoslim_tiktok_spend_days; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -81936,6 +81955,25 @@ COMMENT ON COLUMN public.satoslim_whatsapp_conversations.team_answered_at IS 'Wh
 COMMENT ON COLUMN public.satoslim_whatsapp_conversations.team_answered_by_hr_id IS 'Who pressed Answered, by HR ID.';
 
 --
+-- Name: satoslim_whatsapp_opt_outs; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_whatsapp_opt_outs (
+    wa_id text NOT NULL,
+    how text NOT NULL,
+    opted_out_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT satoslim_whatsapp_opt_outs_how_check CHECK ((how = ANY (ARRAY['button'::text, 'typed'::text])))
+);
+
+ALTER TABLE public.satoslim_whatsapp_opt_outs OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_whatsapp_opt_outs; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_whatsapp_opt_outs IS 'WhatsApp numbers of Satoslim buyers who asked for no more reminders, by the button or in words. Read before every reminder. An order confirmation is not a reminder.';
+
+--
 -- Name: satoslim_whatsapp_questions; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -81984,7 +82022,13 @@ CREATE TABLE public.satoslim_whatsapp_settings (
     reminder_enabled boolean DEFAULT false NOT NULL,
     team_alerts boolean DEFAULT true NOT NULL,
     undelivered_alert_at timestamp with time zone,
-    CONSTRAINT satoslim_whatsapp_settings_id_check CHECK ((id = 1))
+    address_form_enabled boolean DEFAULT false NOT NULL,
+    address_form_id text,
+    address_form_name text,
+    reorder_enabled boolean DEFAULT false NOT NULL,
+    reorder_daily_cap integer DEFAULT 20 NOT NULL,
+    CONSTRAINT satoslim_whatsapp_settings_id_check CHECK ((id = 1)),
+    CONSTRAINT satoslim_whatsapp_settings_reorder_daily_cap_check CHECK (((reorder_daily_cap >= 1) AND (reorder_daily_cap <= 100)))
 );
 
 ALTER TABLE public.satoslim_whatsapp_settings OWNER TO postgres;
@@ -82018,6 +82062,36 @@ COMMENT ON COLUMN public.satoslim_whatsapp_settings.team_alerts IS 'True = when 
 --
 
 COMMENT ON COLUMN public.satoslim_whatsapp_settings.undelivered_alert_at IS 'When the Super Admin was last told by Telegram that Meta refused Satoslim confirmations (whatsapp/delivery.ts).';
+
+--
+-- Name: COLUMN satoslim_whatsapp_settings.address_form_enabled; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_whatsapp_settings.address_form_enabled IS 'True = a buyer who must change the address is sent the small form inside the chat, once the form is published. Off by default.';
+
+--
+-- Name: COLUMN satoslim_whatsapp_settings.address_form_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_whatsapp_settings.address_form_id IS 'The published address form''s id on Meta. Null = never published: the bot asks the buyer to type the address.';
+
+--
+-- Name: COLUMN satoslim_whatsapp_settings.address_form_name; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_whatsapp_settings.address_form_name IS 'The design that id was published from. When the code holds a newer design, the bot asks the buyer to type until it is published.';
+
+--
+-- Name: COLUMN satoslim_whatsapp_settings.reorder_enabled; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_whatsapp_settings.reorder_enabled IS 'True = one paid WhatsApp to a buyer shortly before the boxes run out. Off by default.';
+
+--
+-- Name: COLUMN satoslim_whatsapp_settings.reorder_daily_cap; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_whatsapp_settings.reorder_daily_cap IS 'The most reorder reminders in one Cairo day.';
 
 --
 -- Name: sensitive_data_access_audit; Type: TABLE; Schema: public; Owner: postgres
@@ -91518,6 +91592,13 @@ ALTER TABLE ONLY public.satoslim_order_sync_state
     ADD CONSTRAINT satoslim_order_sync_state_pkey PRIMARY KEY (id);
 
 --
+-- Name: satoslim_reorder_reminders satoslim_reorder_reminders_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_reorder_reminders
+    ADD CONSTRAINT satoslim_reorder_reminders_pkey PRIMARY KEY (easy_orders_id);
+
+--
 -- Name: satoslim_tiktok_spend_days satoslim_tiktok_spend_days_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -91551,6 +91632,13 @@ ALTER TABLE ONLY public.satoslim_whatsapp_conversations
 
 ALTER TABLE ONLY public.satoslim_whatsapp_conversations
     ADD CONSTRAINT satoslim_whatsapp_conversations_pkey PRIMARY KEY (id);
+
+--
+-- Name: satoslim_whatsapp_opt_outs satoslim_whatsapp_opt_outs_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_whatsapp_opt_outs
+    ADD CONSTRAINT satoslim_whatsapp_opt_outs_pkey PRIMARY KEY (wa_id);
 
 --
 -- Name: satoslim_whatsapp_questions satoslim_whatsapp_questions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -100448,6 +100536,18 @@ CREATE INDEX satoslim_online_orders_status_idx ON public.satoslim_online_orders 
 CREATE INDEX satoslim_order_returns_returned_on_idx ON public.satoslim_order_returns USING btree (returned_on);
 
 --
+-- Name: satoslim_reorder_reminders_sent_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_reorder_reminders_sent_idx ON public.satoslim_reorder_reminders USING btree (sent_at DESC);
+
+--
+-- Name: satoslim_reorder_reminders_wa_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_reorder_reminders_wa_idx ON public.satoslim_reorder_reminders USING btree (wa_id, sent_at DESC);
+
+--
 -- Name: satoslim_tiktok_spend_days_day_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -107062,6 +107162,13 @@ ALTER TABLE ONLY public.sales_records
 
 ALTER TABLE ONLY public.sales_records
     ADD CONSTRAINT sales_records_manager_hr_id_fkey FOREIGN KEY (manager_hr_id) REFERENCES public.employees(hr_id);
+
+--
+-- Name: satoslim_reorder_reminders satoslim_reorder_reminders_easy_orders_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_reorder_reminders
+    ADD CONSTRAINT satoslim_reorder_reminders_easy_orders_id_fkey FOREIGN KEY (easy_orders_id) REFERENCES public.satoslim_online_orders(easy_orders_id) ON DELETE CASCADE;
 
 --
 -- Name: satoslim_whatsapp_conversations satoslim_whatsapp_conversations_easy_orders_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
@@ -114247,6 +114354,12 @@ ALTER TABLE public.satoslim_order_returns ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.satoslim_order_sync_state ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: satoslim_reorder_reminders; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_reorder_reminders ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: satoslim_tiktok_spend_days; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -114269,6 +114382,12 @@ ALTER TABLE public.satoslim_whatsapp_auto_replies ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.satoslim_whatsapp_conversations ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_whatsapp_opt_outs; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_whatsapp_opt_outs ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: satoslim_whatsapp_questions; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -125645,6 +125764,12 @@ GRANT ALL ON TABLE public.satoslim_order_returns TO service_role;
 GRANT ALL ON TABLE public.satoslim_order_sync_state TO service_role;
 
 --
+-- Name: TABLE satoslim_reorder_reminders; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_reorder_reminders TO service_role;
+
+--
 -- Name: TABLE satoslim_tiktok_spend_days; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -125667,6 +125792,12 @@ GRANT ALL ON TABLE public.satoslim_whatsapp_auto_replies TO service_role;
 --
 
 GRANT ALL ON TABLE public.satoslim_whatsapp_conversations TO service_role;
+
+--
+-- Name: TABLE satoslim_whatsapp_opt_outs; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_whatsapp_opt_outs TO service_role;
 
 --
 -- Name: TABLE satoslim_whatsapp_questions; Type: ACL; Schema: public; Owner: postgres

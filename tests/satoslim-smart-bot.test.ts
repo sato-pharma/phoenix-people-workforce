@@ -265,7 +265,7 @@ export async function runSatoslimSmartBotTests() {
   assert.ok(handler.includes('approved: { delivery: replyIn(ctx, "team_contact"), medical: replyIn(ctx, "faq_doctor"), offers: replyIn(ctx, "faq_offers") }'), "the model is shown the specialist, the doctor's page and the offers");
   assert.ok(handler.includes('if (heard === undefined && wasHandled(before, inbound.wamid)) return "duplicate";'), "a redelivered message is answered once");
   const turnSave = handler.indexOf("const landed = await saveSatoslimTurn(conversation.id, version, {");
-  assert.ok(turnSave >= 0 && turnSave < handler.indexOf("await sendWhatsAppPayload("), "the answer is still saved before anything is sent");
+  assert.ok(turnSave >= 0 && turnSave < handler.indexOf("await sendSatoslimReplies("), "the answer is still saved before anything is sent");
   // 🔒 Two messages of one buyer in the same second: the turn is saved only where the chat has not moved since it was
   // read, and the one that lost reads the chat again. A plain update let the later save drop the earlier answer.
   assert.ok(handler.includes("if (!landed) continue;"), "a turn that lost the save is read again, never written over the other");

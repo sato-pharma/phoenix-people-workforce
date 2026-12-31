@@ -206,7 +206,7 @@ export async function runWhatsAppScreeningFormTests(): Promise<void> {
 
   // ── The other readers of a form ──
   const buyerForm = { entry: [{ changes: [{ value: { messages: [{ from: WA_ID, id: "w1", interactive: { nfm_reply: { response_json: "{}" } }, type: "interactive" }, { from: WA_ID, id: "w2", text: { body: "نعم" }, type: "text" }], metadata: { phone_number_id: LINE } } }] }] };
-  assert.deepEqual(splitSatoslimDelivery(buyerForm, LINE, new Set([WA_ID])).taken.map((message) => message.wamid), ["w2"], "Satoslim never takes a form");
+  assert.deepEqual(splitSatoslimDelivery(buyerForm, LINE, new Set([WA_ID])).taken.map((message) => message.wamid), ["w2"], "Satoslim never takes an applicant's form");
   const progress = conversationProgress({ ...(row(scene({ session: { ...WAITING, extra_current_question_key: "car", step: "extra" } })) as unknown as WhatsAppApplicantSession) }, new Map([["car", { bodyText: "Do you have a car?" }]]));
   assert.equal(progress.waitingOn, "The form with the rest of the questions", "a question nobody was asked is not what they wait on");
 }

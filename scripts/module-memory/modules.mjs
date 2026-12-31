@@ -455,7 +455,7 @@ const HAND_MODULES = [
       "tests/satoslim-*",
       "supabase/migrations/*satoslim*",
     ],
-    keywords: ["satoslim", "easy orders", "easy-orders"],
+    keywords: ["satoslim", "easy orders", "easy-orders", "address form", "reorder reminder"],
     tables: ["satoslim_"],
   },
   // 🔴 SPLIT 2026-11-27, FOR THE REASON `phoenix-crm-approvals` RECORDS: `direct-orders` measured a 4,012-byte

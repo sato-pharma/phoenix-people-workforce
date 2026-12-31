@@ -143,7 +143,7 @@ async function checkAnswered() {
   assert.deepEqual(stillWaiting(again, "needs_human", FIRST), ["المندوب اتأخر"], "🔴 a question asked after the answer waits, and the answered one stays off");
   const repeated = withAskedAt(asked, { ...asked, needs_human: ["مصري ولا مستورد", "مصري ولا مستورد"] }, LATER);
   assert.deepEqual(stillWaiting(repeated, "needs_human", FIRST), ["مصري ولا مستورد"], "the same words asked again wait again, once");
-  assert.match(readFileSync("src/lib/satoslim-orders/whatsapp/inbound.ts", "utf8"), /withHandled\(withAskedAt\(before, step\.patch\.answers \?\? before, at\), inbound\.wamid\)/, "every saved turn stamps what it passed on");
+  assert.match(readFileSync("src/lib/satoslim-orders/whatsapp/inbound.ts", "utf8"), /const next = \{\s*\.\.\.\(step\.patch\.answers \?\? before\),[\s\S]*?withHandled\(withAskedAt\(before, next, at\), inbound\.wamid\)/, "every saved turn stamps what it passed on");
 
   // ── The press itself, on the in-memory database ──
   const world: StandIn = { tables: { satoslim_whatsapp_conversations: [{ answers: asked, created_at: "2026-12-11T07:10:00.000Z", id: "chat-1", last_inbound_at: LATER }] } };

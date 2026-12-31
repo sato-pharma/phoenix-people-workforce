@@ -11,6 +11,7 @@ import {
   type SatoslimOrderExportItem,
   type SatoslimOrderExportRow,
 } from "./orders-workbook";
+import { correctedAddressText } from "./whatsapp/address-form";
 import { easyOrdersSentLabel } from "./whatsapp/easy-orders-plan";
 import { offerPickedLabel, whatsAppStateLabel } from "./whatsapp/rules";
 import { satoslimWhatsAppStateSince } from "./whatsapp/store";
@@ -140,6 +141,14 @@ export async function readSatoslimOrdersForExport(from: string, to: string): Pro
   // hold every one of its orders' chats.
   const chats = await satoslimWhatsAppStateSince(start);
   const now = new Date();
+  // An address corrected on WhatsApp stands beside the typed one. It is kept on the chat, which the sync never rewrites, and
+  // shown on Phoenix's replacement of the order too: that is the one that ships.
+  const correctedOnReplacement = new Map<number, string>();
+  for (const chat of chats.values()) {
+    const number = replacementNumberOf(chat.answers);
+    const address = correctedAddressText(chat.answers);
+    if (number !== null && address) correctedOnReplacement.set(number, address);
+  }
 
   return orders.map((order) => {
     const returned = returns.get(order.order_number);
@@ -156,6 +165,7 @@ export async function readSatoslimOrdersForExport(from: string, to: string): Pro
       governorate: order.governorate,
       district: order.district,
       address: order.customer_address,
+      addressCorrected: correctedAddressText(chat?.answers) || (correctedOnReplacement.get(order.order_number) ?? ""),
       items: itemsOf(order.items),
       units: order.units,
       productsValue: Number(order.products_value) || 0,

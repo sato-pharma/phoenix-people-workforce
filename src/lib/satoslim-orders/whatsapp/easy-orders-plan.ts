@@ -1,5 +1,6 @@
 import type { NewEasyOrder } from "../easy-orders-client";
 import { easyOrdersPhone, egyptianMobileE164, satoslimUnits, type EasyOrdersOrder } from "../normalize";
+import { correctedAddressText } from "./address-form";
 import { SATOSLIM_UNDELIVERABLE_REASON, SATOSLIM_UNDELIVERED_PREFIX } from "./delivery-shape";
 import { formatEgp, offerName, satoslimOfferChoice, SATOSLIM_OFFERS, SATOSLIM_ROUTE_WINDOW_MS, SATOSLIM_SKIP_WORDS, type SatoslimAnswers, type SatoslimOffer } from "./rules";
 
@@ -13,6 +14,8 @@ import { formatEgp, offerName, satoslimOfferChoice, SATOSLIM_OFFERS, SATOSLIM_RO
  *   - Cancelled → the status becomes **canceled**, only while it reads "pending" or "confirmed". Once the agency has
  *     moved the order on (processing, in delivery, delivered…) the status is left alone; the note still tells the team.
  *   - Change → a note, and each change the buyer typed is a note of its own.
+ *   - A corrected address, sent on the address form → a note. 🔴 Easy Orders has no call that changes an address, and an
+ *     address never replaces an order: the team reads the note.
  *   - An offer picked → a note ("3 علب بـ 660 جنيه") AND, when the order's boxes differ, THE ORDER IS REPLACED (owner,
  *     8 Dec 2026, 17:05: "I made the order as one box … I choose the 3 boxes offer. In easy order doesn't change"; his
  *     pick "Replace the order"). Easy Orders has no call that changes an order's boxes or total, so Phoenix creates a
@@ -211,6 +214,8 @@ const oneLine = (value: string): string => value.replace(/\s+/g, " ").trim();
 const offerFor = (boxes: number, price: number): SatoslimOffer => SATOSLIM_OFFERS.find((offer) => offer.boxes === boxes) ?? { boxes: boxes as SatoslimOffer["boxes"], price, was: price };
 
 export const EASY_ORDERS_NOTES = {
+  /** The address the buyer sent on the address form, on the order that ships. */
+  address: (address: string) => `العنوان الجديد اللي العميل كتبه على واتساب: ${address}`,
   cancel: "العميل طلب إلغاء الطلب على واتساب (رسالة ساتوسليم الآلية من فينكس).",
   change: "العميل طلب تعديل الطلب على واتساب (رسالة ساتوسليم الآلية من فينكس).",
   changeText: (typed: string) => `التعديل اللي العميل كتبه على واتساب: ${typed}`,
@@ -261,6 +266,8 @@ export function owedToEasyOrders(chat: SatoslimEasyOrdersChat): EasyOrdersWrite[
   const typed = typeof answers.change_request === "string" ? oneLine(answers.change_request).slice(0, NOTE_TEXT_MAX) : "";
   // An offer picked while changing writes the offer's name as the change: the offer's own note already says it.
   if (typed && !(offer && typed === offerName(offer))) writes.push({ key: `note:change:${textKey(typed)}`, kind: "note", note: EASY_ORDERS_NOTES.changeText(typed) });
+  const address = correctedAddressText(answers);
+  if (address) writes.push({ key: `note:address:${textKey(address)}`, kind: "note", note: EASY_ORDERS_NOTES.address(address) });
   const unreachable = decision ? null : unreachableOnWhatsApp(chat);
   if (unreachable) writes.push({ key: "note:unreachable", kind: "note", note: EASY_ORDERS_NOTES.unreachable[unreachable] });
   return writes;
@@ -317,14 +324,15 @@ const amount = (value: number | null | undefined): number => (typeof value === "
 /**
  * The body of the order that replaces `order` with the buyer's offer — same buyer, address, payment and shipping, the
  * offer's boxes at the offer's price (the store's own way: one box's price is the offer's price over its boxes, as
- * 247.5 for two boxes at 495). Its note names the order it replaces and keeps the buyer's own checkout note. Pure;
- * call it only when `replacementBlocker` answered null.
+ * 247.5 for two boxes at 495). Its note names the order it replaces, keeps the buyer's own checkout note and carries the
+ * address the buyer corrected on WhatsApp: that address's own note may be on the order this one replaces. Pure; call it
+ * only when `replacementBlocker` answered null.
  */
-export function replacementOrderBody(order: EasyOrdersOrder, offer: { boxes: number; price: number }): NewEasyOrder {
+export function replacementOrderBody(order: EasyOrdersOrder, offer: { boxes: number; price: number }, correctedAddress = ""): NewEasyOrder {
   const item = (order.cart_items ?? [])[0]!;
   const shipping = amount(order.shipping_cost);
   const buyerNote = order.note ? oneLine(order.note) : "";
-  const note = [EASY_ORDERS_NOTES.replacement(order.short_id, offer.boxes, offer.price), buyerNote ? `ملاحظة العميل على الطلب الأصلي: ${buyerNote}` : ""].filter(Boolean).join("\n").slice(0, ORDER_NOTE_MAX);
+  const note = [EASY_ORDERS_NOTES.replacement(order.short_id, offer.boxes, offer.price), correctedAddress ? EASY_ORDERS_NOTES.address(correctedAddress) : "", buyerNote ? `ملاحظة العميل على الطلب الأصلي: ${buyerNote}` : ""].filter(Boolean).join("\n").slice(0, ORDER_NOTE_MAX);
   const tracking = order.metadata && typeof order.metadata === "object" ? (order.metadata as { tracking?: unknown }).tracking : undefined;
   const government = text(order.government);
   // 🔴 Both phones go as Easy Orders's API takes them: its checkout keeps Arabic digits as typed, its create refuses them.
