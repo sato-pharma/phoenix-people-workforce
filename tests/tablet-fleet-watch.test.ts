@@ -5,10 +5,14 @@ import {
   assessTabletFleet,
   buildFleetWatchMessage,
   findFleetFaults,
+  parseAppBehindCheckIns,
   parseFleetLastGoodRead,
+  parseLauncherWantedSince,
+  TABLET_APP_BEHIND_CHECK_INS,
   type FleetWatchRead,
   type FleetWatchRow,
 } from "../src/lib/devices/headwind/fleet-watch.ts";
+import { appsBehindRules, isOlderVersion } from "../src/lib/devices/headwind/fleet-app-updates.ts";
 import { fleetWatchIdempotencyKey } from "../src/lib/devices/headwind/fleet-watch-alert.ts";
 import { operatorWatchBlocksTelegramFallback } from "../src/lib/notifications/operator-watch-channel-guard.ts";
 import { findAccessRegistryEntry } from "../src/lib/security/access-registry.ts";
@@ -39,7 +43,102 @@ function assess(read: FleetWatchRead, previousDetail: string | null = null) {
   return assessTabletFleet({ firstSeenAt: "2026-11-01T00:00:00Z", nowMs: NOW, previousDetail, read });
 }
 
+/**
+ * AN APP THE TABLET STOPPED UPDATING (owner, 31 Dec 2026: "Build the alert"). PHX-TAB-0007 skipped every Telegram
+ * update for a month after one failed install, checking in every hour the whole time, and nothing said so.
+ */
+function runAppBehindCases() {
+  assert.equal(isOlderVersion("6.9", "6.39"), true, "number by number: build 9 is older than build 39");
+  assert.equal(isOlderVersion("583.0.0.39.55", "583.0.0.39.56"), true, "to the last number, however many there are");
+  assert.equal(isOlderVersion("13.5", "13.5.0"), false, "a missing number is a zero");
+  assert.equal(isOlderVersion("2.26.47.70", "2.26.44.71"), false);
+  assert.equal(isOlderVersion("unknown", "1.0"), false, "an unreadable version is never called old");
+
+  const rule = (pkg: string, version: string, action = 1) => ({ action, name: pkg.toUpperCase(), pkg, version });
+  const rules = [rule("telegram", "13.3.1"), rule("whatsapp", "2.26.44.71"), rule("position", "1.0.0"), rule("com.hmdm.launcher", "6.51"), rule("netflix", "9.0", 2), rule("nameless", "0x")];
+  const reported = [{ pkg: "telegram", version: "13.2.1" }, { pkg: "whatsapp", version: "2.26.47.70" }, { pkg: "com.hmdm.launcher", version: "6.39" }, { pkg: "netflix", version: "1.0" }, { pkg: "nameless", version: null }];
+  assert.deepEqual(
+    appsBehindRules(reported, rules),
+    [
+      { name: "POSITION", pkg: "position", running: null, wanted: "1.0.0" },
+      { name: "TELEGRAM", pkg: "telegram", running: "13.2.1", wanted: "13.3.1" },
+    ],
+    "older or missing is behind; newer than the rules, the launcher (its own check), an app the rules remove and one with no version are not",
+  );
+  assert.deepEqual([appsBehindRules([], rules), appsBehindRules(undefined, rules)], [[], []], "a tablet that sent no app list says nothing either way");
+
+  // Hour by hour, as the watch runs. `contact` says whether the tablet checked in since the run before.
+  const telegram = { name: "Telegram", pkg: "org.telegram", running: "13.2.1", wanted: "13.3.1" };
+  const run = (hour: number, detail: string | null, contactHour: number, apps = [telegram]) =>
+    assessTabletFleet({
+      firstSeenAt: new Date(NOW - HOUR).toISOString(),
+      nowMs: NOW + hour * HOUR,
+      previousDetail: detail,
+      read: answered([
+        tablet({
+          agentVersion: "6.51",
+          appsBehind: apps,
+          deviceNumber: "0007",
+          lastContactAt: new Date(NOW + contactHour * HOUR - 60_000).toISOString(),
+          launcherVersion: "6.51",
+          locatedAt: new Date(NOW + contactHour * HOUR - 60_000).toISOString(),
+        }),
+      ]),
+    });
+  let detail: string | null = null;
+  for (let hour = 0; hour < TABLET_APP_BEHIND_CHECK_INS - 1; hour += 1) {
+    const early = run(hour, detail, hour);
+    assert.deepEqual(early.faults, [], `check-in ${hour + 1}: an update is still allowed to land`);
+    detail = early.detail;
+  }
+  // 🔴 Off for the night: fourteen hours of runs with no new check-in must not become fourteen strikes.
+  const lastSeen = TABLET_APP_BEHIND_CHECK_INS - 2;
+  for (let hour = lastSeen + 1; hour < lastSeen + 15; hour += 1) {
+    const off = run(hour, detail, lastSeen);
+    assert.equal(off.faults.some((fault) => fault.kind === "app_behind"), false, `🔴 off for ${hour - lastSeen} h: a tablet that is not on has had no chance to update`);
+    detail = off.detail;
+  }
+  // A slow server in between loses nothing.
+  const blip = assessTabletFleet({ firstSeenAt: null, nowMs: NOW + (lastSeen + 15) * HOUR, previousDetail: detail, read: { kind: "transient", message: "timeout" } });
+  assert.deepEqual(parseAppBehindCheckIns(blip.detail), parseAppBehindCheckIns(detail), "🔴 a blind run carries the counts forward");
+  const back = lastSeen + 16;
+  const named = run(back, blip.detail, back);
+  assert.deepEqual(
+    named.faults.map((fault) => `${fault.deviceNumber}:${fault.kind}:${fault.app?.name}:${fault.running}>${fault.wanted}`),
+    ["0007:app_behind:Telegram:13.2.1>13.3.1"],
+    `🔴 the check-in after that is number ${TABLET_APP_BEHIND_CHECK_INS}, and the tablet is named`,
+  );
+  assert.match(named.detail, /1 app update not taken/);
+  assert.ok(parseLauncherWantedSince(named.detail).has("6.51") && parseFleetLastGoodRead(named.detail), "the other clocks are still in the same detail");
+
+  const words = buildFleetWatchMessage(named);
+  assert.match(words, /• PHX-0007, held by A Rep: Telegram still on 13\.2\.1, its rules want 13\.3\.1\./);
+  assert.doesNotMatch(words, /switched off|disabled|tamper|refus/i, "what the tablet did, never what the rep did");
+  const missing = { ...named, faults: named.faults.map((fault) => ({ ...fault, running: undefined })) };
+  assert.match(buildFleetWatchMessage(missing), /Telegram not installed, its rules want 13\.3\.1/);
+
+  // Said once a day; a second app stuck the same day still gets through.
+  const key = (faults: typeof named.faults, day = "2026-11-04") => fleetWatchIdempotencyKey({ faults, unregistered: 0 }, day);
+  assert.equal(key(named.faults), key(named.faults));
+  assert.notEqual(key(named.faults), key(named.faults, "2026-11-05"), "again the next day while it stands");
+  assert.notEqual(key(named.faults), key([...named.faults, { ...named.faults[0], app: { name: "Waze", pkg: "com.waze" } }]), "🔴 a second app on the same tablet");
+
+  // Fixed, or asked for something newer: the count starts again.
+  assert.equal(parseAppBehindCheckIns(run(back + 1, named.detail, back + 1, []).detail).size, 0, "caught up: nothing is counted");
+  const newer = run(back + 1, named.detail, back + 1, [{ ...telegram, wanted: "13.5.0" }]);
+  assert.deepEqual([newer.faults, [...parseAppBehindCheckIns(newer.detail).values()]], [[], [1]], "a new version gets its own chances");
+
+  // A tablet in a cupboard is not judged, and a fleet of stuck tablets never pushes the other clocks out of the detail.
+  const cupboard = findFleetFaults([tablet({ appsBehind: [telegram], deviceNumber: "c", holderName: null, registerStatus: "in_stock" })], NOW, new Map(), new Map([["c/org.telegram/13.3.1", 50]]));
+  assert.deepEqual(cupboard, []);
+  const many = assess(answered(Array.from({ length: 200 }, (_, index) => tablet({ agentVersion: "6.51", appsBehind: [telegram], deviceNumber: `PHX-TAB-${index}` }))), `lastGoodRead=${ago(2)}`);
+  assert.ok(many.detail.length < 2_000, `🔴 the heartbeat detail is cut at 2,000 characters; this one is ${many.detail.length}`);
+  assert.ok(parseAppBehindCheckIns(many.detail).size > 10);
+}
+
 export function runTabletFleetWatchTests() {
+  runAppBehindCases();
+
   // Who it flags.
   const faults = findFleetFaults(
     [
@@ -138,8 +237,9 @@ export function runTabletFleetWatchTests() {
   assert.match(alert, /hrIdsForRoles\(\["Super Admin"\]\)/, "the Super Admin alone: reps never see any sign of it");
   assert.match(alert, /channels: \["in_app", "telegram", "push"\]/, "never email");
   const route = readFileSync("app/api/cron/tablet-fleet-watch/route.ts", "utf8");
-  assert.match(route, /getHeadwindFleet\(\)/, "it reads the fleet");
-  for (const source of [route, readFileSync("src/lib/devices/headwind/fleet-watch.ts", "utf8").replace(/\/\*\*[\s\S]*?\*\//g, ""), alert.replace(/\/\*\*[\s\S]*?\*\//g, "")]) {
+  assert.match(route, /Promise\.all\(\[getHeadwindFleet\(\), readTabletAppsBehind\(\)\]\)/, "it reads the fleet and its apps in one try, so an unread app list is a blind run");
+  const apps = readFileSync("src/lib/devices/headwind/fleet-app-updates.ts", "utf8");
+  for (const source of [route, apps.replace(/\/\*\*[\s\S]*?\*\//g, ""), readFileSync("src/lib/devices/headwind/fleet-watch.ts", "utf8").replace(/\/\*\*[\s\S]*?\*\//g, ""), alert.replace(/\/\*\*[\s\S]*?\*\//g, "")]) {
     assert.doesNotMatch(source, /callHeadwind|sync\/configuration|rest\/[a-z/]*notifications|registerTablet|recordHeadwind/, "the watch never writes to a tablet or the register");
   }
 

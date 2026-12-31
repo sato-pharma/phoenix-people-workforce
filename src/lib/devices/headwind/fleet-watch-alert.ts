@@ -30,7 +30,8 @@ export function fleetWatchIdempotencyKey(
   verdict: Pick<FleetWatchVerdict, "faults" | "unregistered"> & Partial<Pick<FleetWatchVerdict, "awaitingHardwareReport">>,
   cairoDay: string,
 ): string {
-  const tablets = verdict.faults.map((fault) => `${fault.deviceNumber}:${fault.kind}`).sort();
+  // An app is named in the key, so a second app stuck on the same tablet the same day still gets through.
+  const tablets = verdict.faults.map((fault) => `${fault.deviceNumber}:${fault.kind}${fault.app ? `:${fault.app.pkg}@${fault.wanted}` : ""}`).sort();
   const period = verdict.faults.some(isDailyFault) ? cairoDay : cairoDay.slice(0, 7);
   // Only when there is one, so the key a fleet with none already sent under is unchanged.
   const awaiting = verdict.awaitingHardwareReport ? `,awaiting-${verdict.awaitingHardwareReport}` : "";
