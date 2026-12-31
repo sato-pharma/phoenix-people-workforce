@@ -2,7 +2,7 @@
  * The tablet fleet watch's judgement (owner, 2026-11-03): read every hour whether a tablet held by a rep
  * has gone quiet, and tell the Super Admin alone.
  *
- * 🔴 READ ONLY, AND SILENT ON THE TABLET. The watch reads the server's device list and nothing else. It never
+ * 🔴 READ ONLY, AND SILENT ON THE TABLET. The watch reads the server's device list and its rules' app lists. It never
  * calls `sync/configuration` or `/notifications` for a real device, which consume the actions queued for it,
  * and it never pushes anything, so a rep sees no sign of it. It never registers a tablet either: an
  * unregistered tablet is a count in the message, and adding it to the register stays a person's press.
@@ -39,12 +39,20 @@
  * a weekend is never named for it. The line is a fact about the tablet — data off, no signal and a tablet that
  * is not on all look identical from the server — and never a word about what the rep did.
  *
+ * 🔴 AN APP LEFT BEHIND ITS RULES IS A FAULT TOO (owner, 31 Dec 2026). PHX-TAB-0007 skipped every Telegram update for a
+ * month: one install failed, and the launcher never tries that app again in the background. Which apps are behind is
+ * read in `fleet-app-updates.ts`. The wait is counted in CHECK-INS, not hours: a tablet switched off for a night or a
+ * weekend has had no chance to update, and an hours clock would name it the moment it came back. An app still behind
+ * after six separate check-ins, about a working day, is named. The counts ride in the heartbeat detail, LAST, because
+ * the detail is cut at 2,000 characters and nothing else may be lost to them.
+ *
  * A TABLET THAT NEVER SENT ITS HARDWARE REPORT IS COUNTED TOO. One with neither a serial nor an IMEI cannot be
  * added to custody, so `pendingRegistration` leaves it out — and the message used to leave it out with it. Its
  * first update run almost always stalled on an install link; it is said with the unregistered count, monthly.
  */
 
 import type { RepHeadwindRow } from "@/lib/devices/headwind/fleet";
+import type { TabletAppBehind } from "@/lib/devices/headwind/fleet-app-updates";
 import { plural } from "@/lib/format/plural";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -55,6 +63,10 @@ export const TABLET_NO_FIX_LIMIT_HOURS = 72;
 export const TABLET_LAUNCHER_BEHIND_LIMIT_HOURS = 24;
 /** How long a held tablet may say nothing INSIDE the Cairo working day before the watch names it. */
 export const TABLET_NETWORK_QUIET_LIMIT_HOURS = 3;
+/** How many separate check-ins a held tablet may make on an old app before the watch names it. */
+export const TABLET_APP_BEHIND_CHECK_INS = 6;
+/** Room for the check-in counts in a heartbeat detail that is cut at 2,000 characters. */
+const APP_BEHIND_MARKER_CHARS = 1_200;
 /** The Cairo working day the quiet is measured inside: Sunday to Thursday, 09:00 to 17:00. */
 const CAIRO_WORK_FIRST_HOUR = 9;
 const CAIRO_WORK_LAST_HOUR = 17;
@@ -136,7 +148,10 @@ export type FleetWatchRow = Pick<
   | "name"
   | "registerStatus"
 > &
-  Partial<Pick<RepHeadwindRow, "agentVersion" | "launcherVersion">>;
+  Partial<Pick<RepHeadwindRow, "agentVersion" | "launcherVersion">> & {
+    /** The apps this tablet runs older than its rules ask for, or lacks (`fleet-app-updates.ts`). */
+    appsBehind?: readonly TabletAppBehind[];
+  };
 
 export type FleetWatchRead =
   | {
@@ -154,12 +169,14 @@ export type FleetWatchRead =
 export type FleetTabletFault = {
   deviceNumber: string;
   holderName: string;
-  kind: "silent" | "network_quiet" | "no_fix" | "never_fixed" | "launcher_behind";
+  kind: "silent" | "network_quiet" | "no_fix" | "never_fixed" | "launcher_behind" | "app_behind";
   label: string;
   lastAt: string | null;
-  /** `launcher_behind` only: the version the tablet runs, and the one its rules want. */
+  /** `launcher_behind` and `app_behind`: the version the tablet runs, and the one its rules want. */
   running?: string;
   wanted?: string;
+  /** `app_behind` only. No `running` beside it means the app is not on the tablet at all. */
+  app?: { name: string; pkg: string };
 };
 
 export type FleetWatchVerdict = {
@@ -173,6 +190,7 @@ export type FleetWatchVerdict = {
 
 const MARKER = /lastGoodRead=(\S+)/;
 const WANTED_MARKER = /launcherWantedSince=(\S+)/;
+const APP_BEHIND_MARKER = /appBehindCheckIns=(\S+)/;
 /** A version written into the marker: no space, comma or `@`, so the marker always reads back whole. */
 const MARKER_VERSION = /^[0-9A-Za-z._-]+$/;
 
@@ -220,6 +238,54 @@ export function nextLauncherWantedSince(
   return next;
 }
 
+const appBehindKey = (deviceNumber: string, app: TabletAppBehind): string => `${deviceNumber}/${app.pkg}/${app.wanted}`;
+
+/** How many check-ins each tablet has made on each old app, out of the last heartbeat detail. */
+export function parseAppBehindCheckIns(detail: string | null | undefined): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const entry of (APP_BEHIND_MARKER.exec(detail ?? "")?.[1] ?? "").split(",")) {
+    const at = entry.lastIndexOf("=");
+    const count = Number(entry.slice(at + 1));
+    if (at > 0 && Number.isInteger(count) && count > 0) counts.set(entry.slice(0, at), count);
+  }
+  return counts;
+}
+
+function appBehindMarker(counts: ReadonlyMap<string, number>): string {
+  // The longest-standing first, so if the list ever outgrows its room it is the newest that waits.
+  const entries = [...counts.entries()].sort(([left, a], [right, b]) => b - a || left.localeCompare(right));
+  let written = "";
+  for (const [key, count] of entries) {
+    const next = `${written ? "," : ""}${key}=${count}`;
+    if (written.length + next.length > APP_BEHIND_MARKER_CHARS) break;
+    written += next;
+  }
+  return written ? ` appBehindCheckIns=${written}` : "";
+}
+
+/**
+ * The counts after this read. One is added only when the tablet has checked in since the last good read, so a
+ * tablet that is off keeps its count and does not grow it. An app that caught up, or whose wanted version changed,
+ * drops out. A key that could not be read back whole (a space or a comma in a version) is never written.
+ */
+export function nextAppBehindCheckIns(
+  rows: readonly FleetWatchRow[],
+  previous: ReadonlyMap<string, number>,
+  lastGoodRead: string,
+): Map<string, number> {
+  const next = new Map<string, number>();
+  for (const row of rows) {
+    const contact = row.lastContactAt ? Date.parse(row.lastContactAt) : Number.NaN;
+    const checkedIn = Number.isFinite(contact) && contact > Date.parse(lastGoodRead);
+    for (const app of row.appsBehind ?? []) {
+      const key = appBehindKey(row.deviceNumber, app);
+      const count = Math.min((previous.get(key) ?? 0) + (checkedIn ? 1 : 0), 99);
+      if (count > 0 && !/[\s,=]/.test(key)) next.set(key, count);
+    }
+  }
+  return next;
+}
+
 function olderThan(iso: string | null, nowMs: number, hours: number): boolean {
   if (!iso) return true;
   const at = Date.parse(iso);
@@ -231,12 +297,13 @@ function olderThan(iso: string | null, nowMs: number, hours: number): boolean {
  *
  * `launcherWantedSince` is the watch's own clock of when each wanted version was first seen (see the
  * header). Without an entry for a tablet's wanted version nothing can say how long it has been behind,
- * so no launcher fault is raised for it.
+ * so no launcher fault is raised for it. `appBehindCheckIns` is the same for the other apps, in check-ins.
  */
 export function findFleetFaults(
   rows: readonly FleetWatchRow[],
   nowMs: number,
   launcherWantedSince: ReadonlyMap<string, string> = new Map(),
+  appBehindCheckIns: ReadonlyMap<string, number> = new Map(),
 ): FleetTabletFault[] {
   const faults: FleetTabletFault[] = [];
   const workingQuietHour = isCairoWorkingQuietHour(nowMs);
@@ -283,6 +350,19 @@ export function findFleetFaults(
         wanted,
       });
     }
+    for (const app of row.appsBehind ?? []) {
+      if ((appBehindCheckIns.get(appBehindKey(row.deviceNumber, app)) ?? 0) < TABLET_APP_BEHIND_CHECK_INS) continue;
+      faults.push({
+        app: { name: app.name, pkg: app.pkg },
+        deviceNumber: row.deviceNumber,
+        holderName,
+        kind: "app_behind",
+        label,
+        lastAt: null,
+        ...(app.running ? { running: app.running } : {}),
+        wanted: app.wanted,
+      });
+    }
     if (!Number.isFinite(row.latitude) || !Number.isFinite(row.longitude)) {
       // 🔴 "NEVER FIXED" IS DECIDED BY THE COORDINATES, NOT THE TIME. A tablet that sent a position
       // without a time of its own HAS reported one; reading the missing time as "never" filed a located
@@ -293,7 +373,10 @@ export function findFleetFaults(
     }
   }
   return faults.sort(
-    (left, right) => left.deviceNumber.localeCompare(right.deviceNumber) || left.kind.localeCompare(right.kind),
+    (left, right) =>
+      left.deviceNumber.localeCompare(right.deviceNumber) ||
+      left.kind.localeCompare(right.kind) ||
+      (left.app?.pkg ?? "").localeCompare(right.app?.pkg ?? ""),
   );
 }
 
@@ -306,12 +389,13 @@ export function assessTabletFleet(input: {
   const nowIso = new Date(input.nowMs).toISOString();
   const lastGood = parseFleetLastGoodRead(input.previousDetail) ?? input.firstSeenAt ?? nowIso;
   const previousWanted = parseLauncherWantedSince(input.previousDetail);
+  const previousAppBehind = parseAppBehindCheckIns(input.previousDetail);
   const marker = (iso: string) => `lastGoodRead=${iso}`;
   // 🔴 A BLIND RUN CARRIES THE WANTED-VERSION CLOCK FORWARD UNCHANGED. Dropping it would restart the
   // 24-hour wait after every slow answer, and a tablet stuck for weeks would go quiet for another day.
   const blind = (detail: string, outcome: "success" | "fail", serverDown: boolean): FleetWatchVerdict => ({
     awaitingHardwareReport: 0,
-    detail: `${detail} ${marker(lastGood)}${wantedSinceMarker(previousWanted)}`,
+    detail: `${detail} ${marker(lastGood)}${wantedSinceMarker(previousWanted)}${appBehindMarker(previousAppBehind)}`,
     faults: [],
     outcome,
     serverDown,
@@ -341,16 +425,18 @@ export function assessTabletFleet(input: {
   }
 
   const wantedSince = nextLauncherWantedSince(input.read.rows, previousWanted, nowIso);
-  const faults = findFleetFaults(input.read.rows, input.nowMs, wantedSince);
+  const appBehind = nextAppBehindCheckIns(input.read.rows, previousAppBehind, lastGood);
+  const faults = findFleetFaults(input.read.rows, input.nowMs, wantedSince, appBehind);
   const silent = faults.filter((fault) => fault.kind === "silent").length;
   const quiet = faults.filter((fault) => fault.kind === "network_quiet").length;
   const noFix = faults.filter((fault) => fault.kind === "no_fix").length;
   const neverFixed = faults.filter((fault) => fault.kind === "never_fixed").length;
   const behind = faults.filter((fault) => fault.kind === "launcher_behind").length;
+  const oldApps = faults.filter((fault) => fault.kind === "app_behind").length;
   const awaiting = input.read.awaitingHardwareReport ?? 0;
   return {
     awaitingHardwareReport: awaiting,
-    detail: `${input.read.rows.length} ${plural(input.read.rows.length, "tablet")}, ${silent} silent, ${quiet} quiet inside the working day, ${noFix} lost their location fix, ${neverFixed} never reported one, ${behind} on a launcher behind their rules, ${input.read.pendingRegistration} unregistered, ${awaiting} never sent their hardware report. ${marker(nowIso)}${wantedSinceMarker(wantedSince)}`,
+    detail: `${input.read.rows.length} ${plural(input.read.rows.length, "tablet")}, ${silent} silent, ${quiet} quiet inside the working day, ${noFix} lost their location fix, ${neverFixed} never reported one, ${behind} on a launcher behind their rules, ${oldApps} app ${plural(oldApps, "update")} not taken, ${input.read.pendingRegistration} unregistered, ${awaiting} never sent their hardware report. ${marker(nowIso)}${wantedSinceMarker(wantedSince)}${appBehindMarker(appBehind)}`,
     faults,
     outcome: "success",
     serverDown: false,
@@ -379,6 +465,7 @@ export function buildFleetWatchMessage(
   const noFix = verdict.faults.filter((fault) => fault.kind === "no_fix");
   const neverFixed = verdict.faults.filter((fault) => fault.kind === "never_fixed");
   const behind = verdict.faults.filter((fault) => fault.kind === "launcher_behind");
+  const oldApps = verdict.faults.filter((fault) => fault.kind === "app_behind");
   const awaiting = verdict.awaitingHardwareReport ?? 0;
   if (quiet.length > 0) {
     // 🔴 FIRST, because this is the only sign Phoenix gets of the one switch no lock on the rules can hold.
@@ -405,6 +492,15 @@ export function buildFleetWatchMessage(
         `• ${fault.label}, held by ${fault.holderName}: runs ${fault.running}, its rules want ${fault.wanted}${since}. Its update run is probably stopping at an install link.`,
       );
     }
+  }
+  if (oldApps.length > 0) {
+    if (lines.length > 0) lines.push("");
+    lines.push(`Checks in, but has not taken an app update after ${TABLET_APP_BEHIND_CHECK_INS} check-ins:`);
+    for (const fault of oldApps) {
+      const has = fault.running ? `still on ${fault.running}` : "not installed";
+      lines.push(`• ${fault.label}, held by ${fault.holderName}: ${fault.app?.name} ${has}, its rules want ${fault.wanted}.`);
+    }
+    lines.push("One install probably failed, and the tablet skips that app from then on. It needs its download history cleared.");
   }
   if (noFix.length > 0) {
     if (lines.length > 0) lines.push("");

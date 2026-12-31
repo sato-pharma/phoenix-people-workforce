@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { HeadwindNotConfiguredError, isHeadwindConfigured } from "@/lib/devices/headwind/auth";
 import { HeadwindRequestError } from "@/lib/devices/headwind/client";
 import { getHeadwindFleet } from "@/lib/devices/headwind/fleet";
+import { readTabletAppsBehind } from "@/lib/devices/headwind/fleet-app-updates";
 import { assessTabletFleet, type FleetWatchRead } from "@/lib/devices/headwind/fleet-watch";
 import { notifyTabletFleet } from "@/lib/devices/headwind/fleet-watch-alert";
 import { describeThrown } from "@/lib/error-monitor/describe-thrown";
@@ -20,13 +21,14 @@ const JOB_SLUG = "phoenix-tablet-fleet-watch";
 async function readFleet(): Promise<FleetWatchRead> {
   if (!isHeadwindConfigured()) return { kind: "not_configured" };
   try {
-    const fleet = await getHeadwindFleet();
+    // In one try on purpose: app versions that could not be read are a blind run, never "all up to date".
+    const [fleet, appsBehind] = await Promise.all([getHeadwindFleet(), readTabletAppsBehind()]);
     return {
       awaitingHardwareReport: fleet.awaitingHardwareReport,
       kind: "answered",
       pendingRegistration: fleet.pendingRegistration,
       registerError: fleet.registerError,
-      rows: fleet.rows,
+      rows: fleet.rows.map((row) => ({ ...row, appsBehind: appsBehind.get(row.deviceNumber) ?? [] })),
     };
   } catch (error) {
     if (error instanceof HeadwindNotConfiguredError) return { kind: "not_configured" };
@@ -40,8 +42,8 @@ async function readFleet(): Promise<FleetWatchRead> {
 
 /**
  * Hourly: has a tablet held by a rep gone quiet (owner, 2026-11-03). The verdict and the reasons for it are
- * in src/lib/devices/headwind/fleet-watch.ts. It reads the server's device list and nothing else, so no
- * tablet can tell it ran.
+ * in src/lib/devices/headwind/fleet-watch.ts. It reads the server's device list and the rules' app lists, and
+ * nothing else, so no tablet can tell it ran.
  *
  * The switch is pinged directly, never through withDeadMansSwitch, which would report success on a run that
  * returned having seen nothing. `?dryRun=1` reads and reports, with no alert and no ping.
