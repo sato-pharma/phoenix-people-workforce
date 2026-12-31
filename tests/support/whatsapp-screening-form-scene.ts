@@ -62,6 +62,14 @@ export const QUESTIONS = [
   question("notice", 3, { body_text: "What is your notice period?\n\nSend it as a normal message, in weeks.", kind: "free_text", options: null }),
 ];
 
+/**
+ * A time in this chat, which began two days before the test runs. Never a written-down date: Phoenix treats a chat as
+ * over after a month without a word, so a chat dated 22 Dec 2026 would have turned these tests red on 21 Jan 2027.
+ */
+const CHAT_BEGAN = Date.now() - 2 * 86_400_000;
+export const chatTime = (clock: string, daysLater = 0): string =>
+  `${new Date(CHAT_BEGAN + daysLater * 86_400_000).toISOString().slice(0, 10)}T${clock}Z`;
+
 export function scene(
   over: {
     session?: Row;
@@ -92,7 +100,7 @@ export function scene(
           extra_answers: {}, extra_current_question_key: null, form_answered_at: null, form_sent_at: null,
           form_waiting: false, id: SESSION_ID, job_title_family: null, job_title_other_text: null,
           last_prompt_wamid: null, phone_number_id: LINE, region_code: null, region_other_text: null,
-          started_at: "2026-12-22T10:00:00Z", step: "job_title", updated_at: "2026-12-22T10:00:00Z", wa_id: WA_ID,
+          started_at: chatTime("10:00:00"), step: "job_title", updated_at: chatTime("10:00:00"), wa_id: WA_ID,
           ...over.session,
         },
       ],
@@ -136,7 +144,7 @@ export const ANSWERS = {
   gate_choice: "yes", gate_key: "cairo", q1_choice: "no", q1_key: "car", q2_key: "notice", q2_text: "Two weeks",
   region: "CA", salary: "12000 to 15000",
 };
-export const WAITING = { extra_current_question_key: null, form_sent_at: "2026-12-22T10:01:00Z", form_waiting: true, job_title_family: "medical_rep", step: "background" };
+export const WAITING = { extra_current_question_key: null, form_sent_at: chatTime("10:01:00"), form_waiting: true, job_title_family: "medical_rep", step: "background" };
 export const sendBack = (values: Record<string, unknown>, senderKeys = [WA_ID], sentAt?: string) =>
   handleScreeningFormReply({ phoneNumberId: LINE, responseJson: JSON.stringify(values), senderKeys, sentAt });
 

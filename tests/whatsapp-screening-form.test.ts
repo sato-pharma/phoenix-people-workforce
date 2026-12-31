@@ -12,7 +12,7 @@ import {
 import { conversationProgress, type WhatsAppApplicantSession } from "../src/lib/recruitment/whatsapp-applicants.ts";
 import { splitSatoslimDelivery } from "../src/lib/satoslim-orders/whatsapp/rules.ts";
 import {
-  ANSWERS,
+  chatTime, ANSWERS,
   chooseMedicalRep,
   deliver,
   FORM_ID,
@@ -137,7 +137,7 @@ export async function runWhatsAppScreeningFormTests(): Promise<void> {
   assert.ok(row(ended).completed_at);
 
   // ── A form sent after WhatsApp's 24 hours closed the conversation still counts ──
-  const late = scene({ session: { ...WAITING, completed_at: "2026-12-23T12:00:00Z", step: "done" } });
+  const late = scene({ session: { ...WAITING, completed_at: chatTime("12:00:00", 1), step: "done" } });
   await run(late, async () => assert.equal(await sendBack(ANSWERS), "completed"));
   assert.equal(row(late).area_name, "Nasr City");
 
