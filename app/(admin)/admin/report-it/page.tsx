@@ -58,9 +58,10 @@ export default async function AdminReportItPage() {
           Review and export adverse drug reaction reports submitted by employees.
         </p>
       </header>
-      <ReportItDueDesk initial={openReports} />
+      {/* The two lists keep their own rows, so a key draws them afresh when a report is filed from a comment. */}
+      <ReportItDueDesk initial={openReports} key={`due-${openReports.map((report) => report.id).join()}`} />
       <ReportItCommentFinds initial={commentFinds} />
-      <ReportItAdminDashboard kpis={kpis} initialRows={initial.rows} initialTotal={initial.total} />
+      <ReportItAdminDashboard kpis={kpis} initialRows={initial.rows} initialTotal={initial.total} key={`all-${initial.rows[0]?.id ?? "none"}`} />
       {accessOverview ? <ReportItAccessPanel employees={grantable} initial={accessOverview} /> : null}
     </main>
   );

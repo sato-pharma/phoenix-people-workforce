@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import type { AccessContext } from "@/lib/auth/permissions";
 import {
   COMMENT_FIND_MOVES,
+  commentAsReportText,
   commentFindMoveRefusal,
   type CommentFindStatus,
 } from "@/lib/report-it/comment-find-status";
@@ -11,8 +12,9 @@ import { changeCommentFindStatus, listCommentFinds, runCommentSafetyScan, visitW
 import { readCommentForSafety } from "@/lib/report-it/comment-side-effects";
 import { commentFindNotice, deliverCommentFindNotice } from "@/lib/report-it/notify";
 
+import { POST as submitRoute } from "../app/api/report-it/submit/route.ts";
 import { stripSqlComments } from "./support/comment-strip.ts";
-import { rpcCalls, withPostgrestStandIn, writesTo, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
+import { DEV_AUTH_ENV, devAuthRequest, RATE_LIMIT_ALLOWS, rpcCalls, withPostgrestStandIn, writesTo, writtenRow, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
 
 /**
  * SIDE EFFECTS WRITTEN IN VISIT COMMENTS REACH THE REPORT IT DESK (31 Dec 2026).
@@ -253,6 +255,53 @@ async function testTheNotice() {
   assert.match(commentFindNotice(3).message, /^3 visit comments may describe a side effect\. Read them on/u);
 }
 
+async function testAReportFiledFromAComment() {
+  const words = commentAsReportText({ areaName: null, customerName: "Customer One", followedUpBy: "Owner", id: FIND, lineName: null, products: ["Product A", "Product B"], quote: "الدواء بيعمل صداع", status: "following_up", visitDate: "2026-12-30" });
+  assert.equal(words, "From a comment written after a visit.\nCustomer: Customer One.\nVisit: 30 Dec 2026.\nProducts on the visit: Product A, Product B.\nWhat was written: الدواء بيعمل صداع");
+
+  const payload = { additionalComments: words, medicines: [{ name: "Product A" }], patientInitials: "J.D.", reactions: [{ symptom: "Headache" }] };
+  const OWNER = { hrId: "QA-9", role: "Manager" };
+  type Scene = { moved?: boolean; status?: string; who?: { hrId: string; role: string } };
+  async function file(body: Row, { moved = true, status = "following_up", who = OWNER }: Scene = {}) {
+    const scene = deskScene();
+    scene.tables.report_it_comment_finds[0].status = status;
+    scene.rpc = { ...RATE_LIMIT_ALLOWS, phx_report_it_set_find_status: () => moved };
+    // The number and the time are the database's own; the reply is made up in their shape.
+    scene.failWrites = { report_it_reports: { body: { created_at: NOW.toISOString(), id: "report-1", report_number: "ADR-2026-0001" }, status: 201 } };
+    let answer: { body: Row; status: number } = { body: {}, status: 0 };
+    const seen = await withPostgrestStandIn(scene, async () => {
+      const response = await submitRoute(devAuthRequest("POST", "/api/report-it/submit", who, { payload, ...body }));
+      answer = { body: (await response.json()) as Row, status: response.status };
+    }, { env: DEV_AUTH_ENV });
+    return { answer, moves: rpcCalls(seen, "phx_report_it_set_find_status"), reports: writesTo(seen, "report_it_reports") };
+  }
+
+  const filed = await file({ commentFindId: FIND });
+  assert.deepEqual([filed.answer.status, filed.answer.body.reportNumber, filed.answer.body.commentDone], [201, "ADR-2026-0001", true], JSON.stringify(filed.answer.body));
+  assert.equal((writtenRow(filed.reports[0]).report_payload as Row).additionalComments, words);
+  assert.deepEqual(filed.moves.map((move) => move.body), [{ p_actor_hr_id: "QA-9", p_find_id: FIND, p_from: "following_up", p_metadata: { reportNumber: "ADR-2026-0001", role: "Manager" }, p_to: "done" }], "the comment is done, and the log says which report it became");
+
+  // The report is stored: a comment that did not move is said, and never answered as a report that failed.
+  const stuck = await file({ commentFindId: FIND }, { moved: false });
+  assert.deepEqual([stuck.answer.status, stuck.answer.body.commentDone, stuck.reports.length], [201, false, 1]);
+
+  // Not being followed up any more, not a comment at all, or not the desk: refused before a report is stored.
+  for (const [body, scene, status] of [
+    [{ commentFindId: FIND }, { status: "done" }, 400],
+    [{ commentFindId: FIND }, { status: "new" }, 400],
+    [{ commentFindId: "88888888-8888-4888-8888-888888888888" }, {}, 400],
+    [{ commentFindId: null }, {}, 400],
+    [{ commentFindId: FIND }, { who: { hrId: "QA-77", role: "Medical Rep" } }, 403],
+  ] as Array<[Row, Scene, number]>) {
+    const refused = await file(body, scene);
+    assert.deepEqual([refused.answer.status, refused.reports.length, refused.moves.length], [status, 0, 0], `${JSON.stringify(body)} ${JSON.stringify(scene)}: ${JSON.stringify(refused.answer.body)}`);
+  }
+
+  // Everybody else's form names no comment, and nothing about it changed.
+  const plain = await file({}, { who: { hrId: "QA-77", role: "Medical Rep" } });
+  assert.deepEqual([plain.answer.status, "commentDone" in plain.answer.body, plain.moves.length], [201, false, 0]);
+}
+
 function testTheMovesMatchTheDatabase() {
   const sql = stripSqlComments(readFileSync(MIGRATION, "utf8")).replace(/\s+/gu, " ");
   for (const [from, moves] of Object.entries(COMMENT_FIND_MOVES) as Array<[CommentFindStatus, readonly CommentFindStatus[]]>) {
@@ -272,5 +321,6 @@ export async function runReportItCommentFindsTests() {
   await testTheScan();
   await testTheDesk();
   await testTheNotice();
+  await testAReportFiledFromAComment();
   testTheMovesMatchTheDatabase();
 }

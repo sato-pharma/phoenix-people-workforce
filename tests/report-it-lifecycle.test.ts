@@ -423,7 +423,7 @@ export async function runReportItLifecycleTests() {
     assert.doesNotMatch(desk, /overflow-x-auto|min-w-\[|\btruncate\b|text-ellipsis|line-clamp/, "no sideways scroll, no ellipsis");
     assert.doesNotMatch(desk, /HrId|hr_id/, "no HR id is shown");
     for (const page of ["app/(admin)/admin/report-it/page.tsx", "app/employee-portals/report-it/page.tsx"]) {
-      assert.match(code(page), /<ReportItDueDesk initial=\{openReports\} \/>/, `${page} shows the due-date view`);
+      assert.match(code(page), /<ReportItDueDesk initial=\{openReports\}/, `${page} shows the due-date view`);
     }
   }
 }

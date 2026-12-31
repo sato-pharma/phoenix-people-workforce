@@ -65,7 +65,7 @@ function DetailRow({ label, value }: { label: string; value: React.ReactNode }) 
       <span className="w-40 shrink-0 pt-0.5 text-phx-xs font-black uppercase tracking-wide text-slate-400">
         {label}
       </span>
-      <span className="flex-1 font-semibold text-slate-800">{value}</span>
+      <span className="min-w-0 flex-1 whitespace-pre-line break-words font-semibold text-slate-800">{value}</span>
     </div>
   );
 }

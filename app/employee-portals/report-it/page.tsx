@@ -66,9 +66,10 @@ export default async function ReportItPage() {
       title="Report It Dashboard"
       disableErrorBoundary={false}
     >
-      <ReportItDueDesk initial={openReports} />
+      {/* The two lists keep their own rows, so a key draws them afresh when a report is filed from a comment. */}
+      <ReportItDueDesk initial={openReports} key={`due-${openReports.map((report) => report.id).join()}`} />
       <ReportItCommentFinds initial={commentFinds} />
-      <ReportItEmployeeDashboard initialRows={initial.rows} initialTotal={initial.total} />
+      <ReportItEmployeeDashboard initialRows={initial.rows} initialTotal={initial.total} key={`all-${initial.rows[0]?.id ?? "none"}`} />
     </EmployeePortalPageShell>
   );
 }

@@ -2,14 +2,13 @@ import { todayInCairo } from "@/lib/date-only";
 import { createSystemNotification } from "@/lib/notifications/system";
 import { resolveSuperAdminRecipients } from "@/lib/private-calendar/notify-admin";
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
+import { checkCompanyAddress, readRegistry } from "@/lib/security/company-address";
 import { COMPANY_DOMAIN, lookalikeNames, lookalikeNotice, type Lookalike } from "@/lib/security/lookalike-domains";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 const TABLE = "lookalike_domains";
 /** Two public name services, asked over the web with no key. The second is asked only when the first fails. */
 export const NAME_SERVICES = ["https://dns.google/resolve", "https://cloudflare-dns.com/dns-query"] as const;
-/** The registry of .com and .net: the only two endings whose registration day is read. */
-export const REGISTRY = "https://rdap.verisign.com";
 const AT_ONCE = 12;
 /** A few names always go unanswered. Past this share of them, the week was not really looked at. */
 const UNREAD_SHARE = 0.1;
@@ -18,6 +17,8 @@ type Row = { domain: string; first_seen_at: string; mail_since: string | null; r
 
 export type LookalikeCheck = {
   detail: string;
+  /** The last day of satopharma.com itself, or null when the registry did not say. */
+  companyAddressEndsOn: string | null;
   /** Registered today and not on the list before. */
   fresh: string[];
   /** On the list before, and able to receive email only since today. */
@@ -63,31 +64,26 @@ async function receivesEmail(name: string, fetchImpl: typeof fetch): Promise<boo
   return answer ? Boolean(answer.Answer?.some((record) => record.type === MX && !/^\d+\s+\.$/.test(record.data ?? ""))) : null;
 }
 
-async function registeredOn(name: string, fetchImpl: typeof fetch): Promise<string | null> {
-  const ending = /^[^.]+\.(com|net)$/.exec(name)?.[1];
-  if (!ending) return null;
-  try {
-    const response = await fetchImpl(`${REGISTRY}/${ending}/v1/domain/${name}`, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) return null;
-    const { events } = (await response.json()) as { events?: { eventAction?: string; eventDate?: string }[] };
-    const day = events?.find((event) => event.eventAction === "registration")?.eventDate?.slice(0, 10);
-    return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
-  } catch {
-    return null;
-  }
-}
-
 async function listKnown(): Promise<Row[]> {
   const { data, error } = await getSupabaseAdmin().from(TABLE).select("domain, first_seen_at, mail_since, registered_on, told_at");
   if (error) throw error;
   return (data ?? []) as Row[];
 }
 
+type Options = { dryRun?: boolean; fetchImpl?: typeof fetch; now?: Date };
+
 /**
- * The weekly check. Adds each new address to the list, tells the Super Admin once, and does nothing else:
- * it never writes to an address or its owner. A dry run reads and answers, and writes and tells nothing.
+ * The weekly check: our own address first, then the ones that look like it. A dry run reads and answers, and
+ * writes and tells nothing.
  */
-export async function checkLookalikeDomains(options: { dryRun?: boolean; fetchImpl?: typeof fetch; now?: Date } = {}): Promise<LookalikeCheck> {
+export async function checkLookalikeDomains(options: Options = {}): Promise<LookalikeCheck> {
+  const own = await checkCompanyAddress(options);
+  const others = await checkOthers(options);
+  return { ...others, companyAddressEndsOn: own.endsOn, detail: `${others.detail} ${own.detail}`, outcome: own.ok ? others.outcome : "fail" };
+}
+
+/** Adds each new address to the list, tells the Super Admin once, and never writes to an address or its owner. */
+async function checkOthers(options: Options): Promise<Omit<LookalikeCheck, "companyAddressEndsOn">> {
   const now = options.now ?? new Date();
   const fetchImpl = options.fetchImpl ?? fetch;
 
@@ -119,7 +115,7 @@ export async function checkLookalikeDomains(options: { dryRun?: boolean; fetchIm
         first_seen_at: at,
         last_seen_at: at,
         mail_since: mail ? at : null,
-        registered_on: await registeredOn(domain, fetchImpl),
+        registered_on: (await readRegistry(domain, fetchImpl))?.registeredOn ?? null,
       }));
       const { error } = await table().insert(rows);
       if (error) throw error;

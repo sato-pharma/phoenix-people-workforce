@@ -333,7 +333,7 @@ fold splits off is in its parent's group by itself.
 | `platform-page-files` — Platform — the page files: how small they travel, and one that does not arrive (the retry, the previous release's files, the reload) | `src/lib/error-monitor/page-file-retry.ts` and 6 more |
 | `platform-page-timings` — Platform — the page timer (how long each page took, from the browser) | `src/components/layout/page-timing-beacon.tsx` and 4 more |
 | `platform-offsite-copy` — Platform — the off-site copy of the evidence photos (Cloudflare R2) | `src/lib/offsite-copy/**` and 3 more |
-| `platform-lookalike-domains` — Platform — web addresses that look like satopharma.com | `src/lib/security/lookalike-*.ts` and 3 more |
+| `platform-lookalike-domains` — Platform — web addresses that look like satopharma.com | `src/lib/security/lookalike-*.ts` and 4 more |
 | `phoenix-record` — The Phoenix record — the look of a PDF report Phoenix issues | `src/lib/pdf/phoenix-record/**` and 2 more |
 | `database` — Database, migrations and Supabase | `supabase/**` and 2 more |
 | `database-migrations` — Database — migrations, their ledger and the routes that apply them | `supabase/migrations/**` and 11 more |

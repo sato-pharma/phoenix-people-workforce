@@ -234,10 +234,30 @@ export async function commentFindsForPage(access: AccessContext): Promise<Commen
   }
 }
 
-/** Moves one sentence one step. Who may do it is checked before the sentence is even read. */
+/**
+ * Before a report is filed from a comment: only the desk may, and only while the comment is still being followed
+ * up. Without this, two people on the desk, or one press sent twice, would file the same case twice.
+ */
+export async function assertCommentFindAwaitsReport(access: AccessContext, findId: unknown): Promise<string> {
+  if (!(await canViewAllReports(access))) {
+    throw new Error("Forbidden: only the Report It desk can file a report from a comment.");
+  }
+  if (typeof findId !== "string" || !isUuid(findId)) throw new Error("Validation: choose a comment.");
+  const { data, error } = await getSupabaseAdmin().from(TABLE).select("status").eq("id", findId).eq("kind", "side_effect").maybeSingle();
+  if (error) throw new Error(`Failed to read the comment: ${error.message}`);
+  if ((data as { status: string } | null)?.status !== "following_up") {
+    throw new Error("Validation: This comment is no longer being followed up. Reload the desk.");
+  }
+  return findId;
+}
+
+/**
+ * Moves one sentence one step. Who may do it is checked before the sentence is even read. `reportNumber` is the
+ * report filed from it, kept in the log beside the move.
+ */
 export async function changeCommentFindStatus(
   access: AccessContext,
-  input: { findId: string; from: unknown; to: unknown },
+  input: { findId: string; from: unknown; reportNumber?: string; to: unknown },
 ): Promise<{ status: CommentFindStatus }> {
   if (!(await canViewAllReports(access))) {
     throw new Error("Forbidden: only the Report It desk can decide on these comments.");
@@ -254,7 +274,7 @@ export async function changeCommentFindStatus(
     p_actor_hr_id: actor,
     p_find_id: findId,
     p_from: input.from as string,
-    p_metadata: { role: access.role },
+    p_metadata: { role: access.role, ...(input.reportNumber ? { reportNumber: input.reportNumber } : {}) },
     p_to: input.to as string,
   });
   if (error) throw new Error(`Failed to save the decision: ${error.message}`);
