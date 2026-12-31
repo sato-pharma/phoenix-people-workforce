@@ -292,8 +292,8 @@ export async function runSatoslimWhatsAppTests() {
   const medicalTap = decideInboundStep(done(), { replyId: "FAQ|medical", text: "سؤال طبي" }, ctx);
   const HEALTH_LIST = `سؤالك عن حاجة من دي؟ اختار من القائمة 👇\n\n${DOCTOR}`;
   assert.deepEqual(medicalTap.send, [{ body: HEALTH_LIST, kind: "medical_list" }], "one message: the list, and the doctor's page for anything else");
-  type ListWire = { interactive: { type: string; body: { text: string }; action: { button: string; sections: Array<{ title: string; rows: Array<{ id: string; title: string }> }> } } };
-  const healthList = (outgoingMessage(medicalTap.send[0]!, SATOSLIM_DEFAULT_BUTTONS) as unknown as ListWire).interactive;
+  type HealthListWire = { interactive: { type: string; body: { text: string }; action: { button: string; sections: Array<{ title: string; rows: Array<{ id: string; title: string }> }> } } };
+  const healthList = (outgoingMessage(medicalTap.send[0]!, SATOSLIM_DEFAULT_BUTTONS) as unknown as HealthListWire).interactive;
   assert.equal(healthList.type, "list");
   assert.equal(healthList.body.text, HEALTH_LIST);
   assert.deepEqual(healthList.action.sections.flatMap((section) => section.rows.map((row) => row.title)), ["الحمل", "الرضاعة", "مشاكل الكلى", "مشاكل الكبد", "السكر أو الضغط", "حالة تانية أو أدوية"], "the six, by the names he picked");
