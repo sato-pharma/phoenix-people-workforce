@@ -178,8 +178,11 @@ reads logins and the audit trail and the module may not.
 - **WhatsApp puts the live link in the browser of the person who pressed**, inside the chat URL, until the new hire sets a
   password. He asked for it, and each send leaves an audit row. The URL is never stored, and the screen never re-reads,
   so it cannot be lost.
-- **A second press asks first**, because a new link cancels the last one. Last sent comes from the audit row. An email
+- **A second press asks first**, because a new send cancels the last one. Last sent comes from the audit row. An email
   that did not leave says not delivered, and one whose first try failed and went to the outbox says not confirmed.
+  Email and WhatsApp send a username and a temporary password since 12 Nov 2026, under an audit action of their own. The
+  page read only the older one until 31 Dec 2026, so those sends stood as "Not sent yet" and a second press did not ask.
+  `NEW_HIRE_SEND_ACTIONS` now names both, and the test reads the names from the sender itself.
 - **A private address is for this person-pressed link only.** The self-service reset code still goes to the Sato mailbox.
 - **The chosen mailbox passes the Recipient Assurance Guard by name** (3 Nov 2026). The guard knows only Sato addresses.
   The first private send, PD-0036's at 16:31 Cairo, was refused at every try because she has no Sato mailbox, while

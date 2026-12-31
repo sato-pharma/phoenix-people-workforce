@@ -1834,6 +1834,19 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   `F:\Phoenix Workforce\data-repair-backups\2026-12-09-employee-mobile-leading-zero-before.json`. Two active rows hold
   some other shape and were left alone.
 
+### Send a new starter their Phoenix login ("send X's login", "send it to the personal email")
+
+The New Hire Accounts page's own send: a username and a temporary password that works for 7 days.
+
+- **First:** the person is active, has a start date and has never set a password, and the address is the one he chose. Read
+  `audit_logs` for `temporary_password_sent` on that login: 🔴 a second send stops the first password.
+- **Run:** `sendNewHireAccount(viewer, { loginId, channel }, { actorLoginId: "B-10", origin })` from
+  `src/lib/new-hire-accounts/service.ts`, under `railway run`, with `channel` `private_email` or `sato_email`. The laptop's
+  `~/.claude/scripts/new-hire-login/send-login.ts` does it: `--dry <login id> <address>` first, then `--send` once.
+  🔴 Load `guard.mjs` (`~/.claude/scripts/pv-training-tell`) with `--import`, or the email leaves without its design.
+- The script refuses a second recipient, any copy, or an email with no password in it, and never prints the password.
+- **Proof:** the audit row, then `email.delivered` for that address in `email_delivery_events`.
+
 ## Attendance
 
 ### Switch off a leaver's fingerprint ID ("turn off the fingerprint IDs of the leavers")

@@ -30,7 +30,7 @@ export default async function NewHireAccountsPage() {
   return (
     <div className="space-y-5">
       <AdminPageHero
-        description="Send each new rep or district manager the link to set their password, by Sato email, private email or WhatsApp."
+        description="Send each new rep or district manager their username and a temporary password, by Sato email, private email or WhatsApp."
         eyebrow="CRM"
         icon={<KeyRound className="h-3.5 w-3.5" />}
         title="New hire accounts"

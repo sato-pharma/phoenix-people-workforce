@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { temporaryPasswordExpiryMs } from "../src/lib/auth/temporary-password.ts";
 import { stripComments } from "./support/comment-strip.ts";
 import {
   firstNewHireDate,
@@ -8,6 +9,7 @@ import {
   lastSendOf,
   lastSendOutcomeText,
   NEW_HIRE_ACCOUNTS_EXPLAINER,
+  NEW_HIRE_SEND_ACTIONS,
   newHireAddress,
   newHireMissingText,
   parseNewHireChannel,
@@ -78,7 +80,12 @@ function runChannelRules(): void {
   assert.deepEqual(lastSendOf({ deliveryMode: "email", delivery: "email_sent" }), { how: "Email", outcome: "sent" }, "an older row names no mailbox");
   assert.deepEqual(lastSendOf({ deliveryMode: "whatsapp", delivery: "whatsapp_link_prepared" }), { how: "WhatsApp", outcome: "prepared" }, "🔴 WhatsApp says prepared: Phoenix cannot know the chat was sent");
 
-  assert.ok(NEW_HIRE_ACCOUNTS_EXPLAINER.includes("48 hours") && NEW_HIRE_ACCOUNTS_EXPLAINER.includes("cancels the last one"), "the page says what a press does");
+  assert.deepEqual(lastSendOf({ deliveryMode: "whatsapp", delivery: "whatsapp_message_prepared", emailTo: null }), { how: "WhatsApp", outcome: "prepared" }, "a temporary password written into a chat");
+  assert.deepEqual(lastSendOf({ deliveryMode: "email", emailTo: "private", delivery: "email_not_delivered" }), { how: "Private email", outcome: "not_delivered" }, "🔴 a temporary password whose email did not leave never reads as sent");
+
+  const days = temporaryPasswordExpiryMs / (24 * 60 * 60 * 1000);
+  assert.ok(NEW_HIRE_ACCOUNTS_EXPLAINER.includes("username and a temporary password") && NEW_HIRE_ACCOUNTS_EXPLAINER.includes("cancels the last one"), "the page says what a press does");
+  assert.ok(NEW_HIRE_ACCOUNTS_EXPLAINER.includes(`works for ${days} days`) && !NEW_HIRE_ACCOUNTS_EXPLAINER.includes("48 hours"), "🔴 and for how long, as the sender sets it");
   assert.ok(NEW_HIRE_ACCOUNTS_EXPLAINER.includes("Nothing here changes anybody's role, line, manager or access"), "🔴 and what it never does");
 }
 
@@ -116,6 +123,12 @@ function runSenderRules(): void {
   assert.ok(!code.includes("personal_email") && !code.includes("resolveChosenEmail"), "🔴 the self-service reset code still goes to the Sato mailbox alone (2026-10-07)");
 
   const service = stripComments(read("src/lib/new-hire-accounts/service.ts"));
+  // 31 Dec 2026: the emailed and WhatsApp sends had been written under a second action since 12 Nov, the page read only the
+  // first, and every one of them stood as "Not sent yet". The names are read from the sender, so a third cannot be missed.
+  const sends = sender.slice(sender.indexOf("export async function sendPasswordSetupLink("), sender.indexOf("async function sendTemporaryPasswordTelegram("));
+  const recorded = [...sends.matchAll(/newValues: \{\s*action: "([a-z_]+)"/g)].map((match) => match[1]);
+  assert.deepEqual([...new Set(recorded)].sort(), [...NEW_HIRE_SEND_ACTIONS].sort(), "🔴 the page knows every record the sender writes, and no other");
+  assert.ok(service.includes('.in("new_values->>action", [...NEW_HIRE_SEND_ACTIONS])'), "🔴 and reads them all for the last send");
   const send = service.slice(service.indexOf("export async function sendNewHireAccount("));
   assert.match(send.slice(0, 240), /assertSender\(viewer\);/, "the service refuses by itself");
   assert.ok(send.indexOf("loadPeople(viewer, loginId)") >= 0 && send.indexOf("loadPeople(viewer, loginId)") < send.indexOf("sendPasswordSetupLink("), "🔴 the person is asked for again at the press, before any link exists");
