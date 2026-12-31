@@ -28,6 +28,7 @@ import {
 import { listPublishedPeriodsForLine } from "@/lib/sales/monthly-closing-publication";
 import { pickPortalClosingLine, resolvePortalClosingScope } from "@/lib/sales/monthly-closing-portal";
 import { loadSalesReferenceData } from "@/lib/sales/monthly-distributor-import";
+import { loadProductPeriodPrices } from "@/lib/sales/product-period-price";
 import {
   buildPharmacyActions,
   clampLookback,
@@ -183,6 +184,7 @@ export async function loadPortalPharmacyActions(input: {
     references: referencesLoad,
     operationalRegions: loadOperationalRegionResolver(),
     evenSplitCustomers: loadEvenSplitCustomerKeys(),
+    prices: loadProductPeriodPrices(),
     ...(repAreaCodes ? { medicalRepAreaCodes: Promise.resolve(repAreaCodes) } : {}),
   };
   // A month may return before awaiting one of these (an out-of-scope line answers first), so none may
@@ -191,6 +193,7 @@ export async function loadPortalPharmacyActions(input: {
   referencesLoad.catch(() => {});
   shared.operationalRegions?.catch(() => {});
   shared.evenSplitCustomers?.catch(() => {});
+  shared.prices?.catch(() => {});
 
   const loaded = await Promise.all(
     periods.map(async (period) => {
@@ -201,6 +204,8 @@ export async function loadPortalPharmacyActions(input: {
         availableLines: [line],
         availablePeriods: periods,
         unpaged: true,
+        // One request a month, not one a distributor file: every name, figure and address the lists show.
+        pharmacyLists: true,
         shared,
       });
       if (details.outOfScope) return null;

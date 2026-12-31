@@ -409,6 +409,9 @@ const FIGURES_ROW_SELECT =
  *  database function hands them over. */
 export const COUNTING_ROW_SELECT = `${FIGURES_ROW_SELECT},client_name,area_name,region_name,product_name`;
 export const CLOSING_COUNTING_ROWS_RPC = "phx_closing_counting_rows";
+/** The same and the customer's address (`pharmacyLists`), in the order its own function hands them over. */
+export const PHARMACY_ROW_SELECT = `${COUNTING_ROW_SELECT},client_address`;
+export const CLOSING_PHARMACY_ROWS_RPC = "phx_closing_pharmacy_rows";
 /** Such a row is a third to a half the size of a whole one, so a page carries more of them. */
 const FIGURES_PAGE = 5000;
 
@@ -516,18 +519,23 @@ export async function readImportRowsFrom(
  * row's line is still tested here. A database without the function pages through the files; any other failure, or an
  * answer that is not the whole of its columns, throws, because a short month reads as pharmacies that stopped buying.
  */
-async function readCountingRows(batchIds: string[], line: string): Promise<Array<Record<string, unknown>>> {
+async function readCountingRows(
+  batchIds: string[],
+  line: string,
+  rpc: string = CLOSING_COUNTING_ROWS_RPC,
+  select: string = COUNTING_ROW_SELECT,
+): Promise<Array<Record<string, unknown>>> {
   const supabase = getSupabaseAdmin();
   const lineKey = normalizeLineKey(line);
-  const { data, error } = await supabase.rpc(CLOSING_COUNTING_ROWS_RPC, {
+  const { data, error } = await supabase.rpc(rpc, {
     p_batch_ids: [...new Set(batchIds)],
     p_line_pattern: officialLineIlikePattern(lineKey),
   });
   if (error) {
-    if (isMissingRpcError(error)) return readImportRowsFrom(supabase, batchIds, line, FIGURES_PAGE, COUNTING_ROW_SELECT);
+    if (isMissingRpcError(error)) return readImportRowsFrom(supabase, batchIds, line, FIGURES_PAGE, select);
     throw error;
   }
-  const columns = COUNTING_ROW_SELECT.split(",");
+  const columns = select.split(",");
   if (!Array.isArray(data)) throw new Error("The closing's rows could not be read: the answer was not a list.");
   const rows: Array<Record<string, unknown>> = [];
   for (const values of data as unknown[]) {
@@ -535,6 +543,13 @@ async function readCountingRows(batchIds: string[], line: string): Promise<Array
     const row = Object.fromEntries(columns.map((column, index) => [column, values[index]]));
     if (normalizeLineKey(text(row.official_line)) === lineKey) rows.push(row);
   }
+  return rows;
+}
+
+/** The pharmacy lists' month in one request (31 Dec 2026, "Fix the bricks answer"), each blank address filled as below. */
+async function readPharmacyRows(batchIds: string[], line: string): Promise<Array<Record<string, unknown>>> {
+  const rows = await readCountingRows(batchIds, line, CLOSING_PHARMACY_ROWS_RPC, PHARMACY_ROW_SELECT);
+  await fillMissingAddresses(rows);
   return rows;
 }
 
@@ -666,6 +681,8 @@ export type LoadClosingDetailsInput = {
    * no invoice reference, no date, no block, no bonus and no validation state: never for a caller that shows one of those.
    */
   countingOnly?: boolean;
+  /** `countingOnly` and the address, for the pharmacy lists (`sos-pharmacy-actions-loader.ts`) and nobody else. */
+  pharmacyLists?: boolean;
   /** The Details screen only: take the month's raw rows from a read of the last ten seconds (`screenRows`). */
   shareRawRows?: boolean;
   /**
@@ -894,6 +911,8 @@ export async function loadMonthlyClosingDetails(
     ? await readImportRowsFrom(getSupabaseAdmin(), batchIds, line, FIGURES_PAGE, FIGURES_ROW_SELECT)
     : input.countingOnly
     ? await readCountingRows(batchIds, line)
+    : input.pharmacyLists
+    ? await readPharmacyRows(batchIds, line)
     : input.shareRawRows ? await readImportRowsForScreen(batchIds, line) : await readImportRows(batchIds, line);
 
   // Phoenix master lookups. The BRICK is the authoritative geography key — a row's area is
