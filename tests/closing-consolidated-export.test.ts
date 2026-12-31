@@ -7,6 +7,7 @@ import JSZip from "jszip";
 import {
   ConsolidatedClosingSelectionError,
   canExportConsolidatedClosing,
+  dashboardDownloadNeedsOneMonth,
   downloadsOneClosingMonthOnly,
   ONE_CLOSING_MONTH_MESSAGE,
   consolidateEngineFill,
@@ -149,6 +150,14 @@ export async function runClosingConsolidatedExportTests() {
     assert.equal(downloadsOneClosingMonthOnly(role), false, `${String(role)} keeps the Performance Review span it had`);
   }
   assert.match(ONE_CLOSING_MONTH_MESSAGE, /one month at a time/, "the refusal says what to do instead");
+  // The Achievement Dashboard too (owner, the same day), where no month picked means every month.
+  assert.equal(dashboardDownloadNeedsOneMonth("SFE Manager", ["2026-11"]), false, "one month downloads");
+  assert.equal(dashboardDownloadNeedsOneMonth("SFE Manager", ["2026-11", "2026-11"]), false, "the same month twice is one month");
+  assert.equal(dashboardDownloadNeedsOneMonth("SFE Manager", ["2026-10", "2026-11"]), true, "two months are refused");
+  assert.equal(dashboardDownloadNeedsOneMonth("SFE Manager", []), true, "no month picked is every month there, so it is refused too");
+  for (const role of ["Super Admin", "CEO", "National Sales Manager", "District Manager", null, undefined]) {
+    assert.equal(dashboardDownloadNeedsOneMonth(role, []), false, `${String(role)} keeps the dashboard download`);
+  }
   // The two roles offered beside him on 2026-12-08 and not chosen, then everyone else.
   for (const role of ["Finance Manager", "Marketing Manager", "National Sales Manager", "Medical Rep", "Employee", "", null, undefined]) {
     assert.equal(canExportConsolidatedClosing(role), false, `${String(role)} is not offered a consolidated closing`);
@@ -255,6 +264,20 @@ export async function runClosingConsolidatedExportTests() {
     read("src/components/sales/closing-performance-review-workspace.tsx").includes("disabled={isExporting || isLoading || (oneMonthDownloads && isMultiPeriod)}"),
     "his Export button is greyed out while several months are on screen",
   );
+
+  const dashboardExport = read("app/api/sales/monthly-dashboard/export/route.ts");
+  const asked = dashboardExport.indexOf("if (dashboardDownloadNeedsOneMonth(access.role, periods)) {");
+  const refused = dashboardExport.indexOf("ONE_CLOSING_MONTH_MESSAGE }, { status: 403 }");
+  const loaded = dashboardExport.indexOf("await getSalesDashboard(");
+  assert.ok(asked > 0 && refused > asked && loaded > refused, "the Achievement Dashboard download refuses before it reads a month");
+  assert.equal(dashboardExport.split('searchParams.get("periods")').length - 1, 1, "the months that are checked are the months that are loaded");
+  assert.ok(
+    read("app/(admin)/sales/monthly-dashboard/page.tsx").includes("oneMonthDownloads={downloadsOneClosingMonthOnly(access.role)}"),
+    "the Achievement Dashboard asks the same question as its route",
+  );
+  const dashboard = read("src/components/sales/monthly-sales-dashboard-impl.tsx");
+  assert.ok(dashboard.includes("const pickOneMonth = oneMonthDownloads && effectivePeriods.length !== 1;"), "no month picked is not one month");
+  assert.ok(dashboard.includes("disabled={downloading || loading || !hasData || pickOneMonth}"), "and the button waits for one");
 
   const registry = read("src/lib/security/access-registry.ts");
   for (const path of ["/api/sales/monthly-closing/consolidated-export", "/api/sales/monthly-closing/consolidated-premium-export"]) {

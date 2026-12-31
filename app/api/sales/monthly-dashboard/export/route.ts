@@ -4,6 +4,7 @@ import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
 import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
+import { dashboardDownloadNeedsOneMonth, ONE_CLOSING_MONTH_MESSAGE } from "@/lib/sales/closing-consolidated";
 import { buildMonthlySalesDashboardWorkbook } from "@/lib/sales/monthly-dashboard-workbook";
 import { getSalesDashboard } from "@/lib/sales/service";
 import type { SalesDashboardFilters } from "@/lib/sales/types";
@@ -53,13 +54,18 @@ export async function GET(request: Request) {
     });
 
     const { searchParams } = new URL(request.url);
+    const periods = splitList(searchParams.get("periods"));
+    // One month, never several, for the SFE Manager (owner, 2026-12-31) — asked before anything is read.
+    if (dashboardDownloadNeedsOneMonth(access.role, periods)) {
+      return NextResponse.json({ success: false, error: ONE_CLOSING_MONTH_MESSAGE }, { status: 403 });
+    }
     const filters: SalesDashboardFilters = {
       line: firstValue(searchParams.get("line")),
       salesType: firstValue(searchParams.get("salesType")),
       manager: firstValue(searchParams.get("manager")),
       territory: firstValue(searchParams.get("territory")),
       family: firstValue(searchParams.get("family")),
-      periods: splitList(searchParams.get("periods")),
+      periods,
       products: splitList(searchParams.get("products")),
     };
 
