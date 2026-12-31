@@ -674,6 +674,27 @@ First run 27 Nov 2026, on the owner's answer "Only bring back these three" (B-76
   `remove false`, the version you sent — and then the link report showing **0 broken on all three**
   (measured 26 Nov 2026: 0 of 12, 0 of 13, 0 of 13).
 
+### A tablet that stopped updating an app ("PHX-TAB-0007 is still on the old Telegram")
+
+31 Dec 2026. The hourly tablet watch now names one by itself: *"Telegram still on 13.2.1, its rules want 13.5.0"*.
+
+- **The cause, almost always.** One install failed. The launcher remembers that by the file's path and never tries that app
+  again in the background, whatever the version row says. The tablet's own log says
+  `Skip download due to previous install failure: <package>` at every check-in (`plugin_devicelog_log` in the tablet
+  server's database, read through `railway ssh -s phoenix-headwind`).
+- **The cure needs no restart and shows the rep nothing.** Send that one tablet the push message `clearDownloadHistory`,
+  then ask it to check in. There is no button and no `owner-ops` job. From an up-to-date tree, a small script run with
+  `railway run -s phoenix-people-workforce -e production -- node scripts/run-ts.mjs <file.ts>`:
+  1. `resolveHeadwindActionTarget("<tablet number>")`;
+  2. `callHeadwind("/rest/private/push", …)` with `broadcast: false`, `deviceNumbers: [target.deviceNumber]`,
+     `messageType: "clearDownloadHistory"`, `payload: ""`;
+  3. `writeRequiredAuditLog` with `entityType: "headwind_device_command"`, as `commands.ts` writes it;
+  4. `issueHeadwindCommand({ deviceNumber, command: "APPLY_SETTINGS" }, <his login>)`.
+- **Clear it once more after the install.** Two update runs at once fetch the same file: the first logs
+  `installed successfully` and deletes it, the second logs `Failed to install … ENOENT` and leaves the mark that blocks the
+  NEXT update. That late failure is not a failed update.
+- **Proof:** the version in the tablet's own app list at its next check-in, never the row and never the push's answer.
+
 ### Stop a rep turning the tablet's protections off ("protect the tablet")
 
 Owner, 26 Nov 2026: *"want to make sure he can't turn the location off. He can't turn the mobile network

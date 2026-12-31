@@ -31,7 +31,7 @@ import { strict as assert } from "node:assert";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { stripComments } from "./support/comment-strip.ts";
+import { stripComments, stripHashComments } from "./support/comment-strip.ts";
 
 const IAC = resolve(".railway/railway.ts");
 
@@ -283,4 +283,19 @@ export function runRailwayDeployConfigTests() {
     "🔴 phoenix-headwind no longer mounts its files disk at /usr/local/tomcat/work/files. An apply " +
       "would detach it and every tablet app download would answer 404.",
   );
+
+  // 14. THE WAITING REQUESTS A FREEZE CUT (owner, 31 Dec 2026: "Fix the cut requests"). Node keeps a quiet connection 5 s.
+  //     A page server that froze for longer cut every connection it held as it woke, and the requests that had arrived
+  //     meanwhile got a 502: 11 between 22 and 29 Dec 2026, a rep's saved potential among them.
+  const image = stripHashComments(dockerfile);
+  const runtime = image.slice(image.lastIndexOf("\nFROM "));
+  const held = [...runtime.matchAll(/^ENV KEEP_ALIVE_TIMEOUT[= ]"?(\d+)"?\s*$/gm)].map((match) => Number(match[1]));
+  assert.equal(held.length, 1, "🔴 the image that runs must set ENV KEEP_ALIVE_TIMEOUT once: without it Node keeps a quiet connection for 5 s, and a freeze longer than that cuts the requests that are waiting");
+  assert.ok(held[0] > 60_000, `🔴 KEEP_ALIVE_TIMEOUT is ${held[0]} ms. Railway closes a quiet connection after 60 s, and this server must hold it longer, or Railway sends a request down a connection that is being cut`);
+  assert.ok(held[0] <= 300_000, `KEEP_ALIVE_TIMEOUT is ${held[0]} ms: Railway is gone after 60 s, so past five minutes it only keeps dead connections`);
+  assert.doesNotMatch(iac, /\bKEEP_ALIVE_TIMEOUT\b/, "🔴 .railway/railway.ts sets KEEP_ALIVE_TIMEOUT: a service variable silently beats the image's own value, so it lives in the Dockerfile alone");
+  // The number does nothing unless Next still hands it to Node.
+  const next = (file: string) => readFileSync(resolve("node_modules/next/dist", file), "utf8");
+  assert.match(next("build/utils.js"), /let keepAliveTimeout = parseInt\(process\.env\.KEEP_ALIVE_TIMEOUT, 10\)/, "🔴 the server.js Next writes no longer reads KEEP_ALIVE_TIMEOUT, so the Dockerfile's number does nothing");
+  assert.match(next("server/lib/start-server.js"), /server\.keepAliveTimeout = keepAliveTimeout/, "🔴 Next no longer gives keepAliveTimeout to its server, so the Dockerfile's number does nothing");
 }

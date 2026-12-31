@@ -175,18 +175,18 @@ async function invalidateOutstandingTokens(loginId: string) {
 /**
  * The address a password setup/reset link may actually be mailed to, or null.
  *
- * Candidate order mirrors the notification recipient resolver: the explicit
- * `app_auth_users.email` override first, then the employee's real `employees.work_email`.
- * `auth_email` is never a candidate — see the note at the call site.
+ * 🔒 THE WORK EMAIL ON THE PERSON'S RECORD, `employees.work_email`, AND NO OTHER COLUMN (owner, 7 Oct 2026: "Sato
+ * work email only"). The login's own `app_auth_users.email` is a copy taken when the account was made, and correcting
+ * the address on the record never touches it. It was read first until 31 Dec 2026, when five current people had one no
+ * record holds. The send guard does not write to such an address: it turned their reset code to the shared HR mailbox,
+ * while the page told them it was sent. It is no fallback either: with no address on the record the guard stops the
+ * email, after the old password has been replaced. `auth_email` is never a candidate — see the note at the call site.
  *
  * A failed employees lookup degrades to "no deliverable address" rather than throwing: the caller
  * then either refuses the email send with a clear message or (in copy mode) proceeds normally, so
  * a transient directory problem can never block link GENERATION.
  */
-async function resolveDeliverableEmail(user: { email?: string | null; hr_id?: string | null }) {
-  const override = pickDeliverableEmail(user.email);
-  if (override) return override;
-
+async function resolveDeliverableEmail(user: { hr_id?: string | null }) {
   const hrId = String(user.hr_id ?? "").trim();
   if (!hrId) return null;
 
@@ -272,9 +272,9 @@ export async function sendPasswordSetupLink(input: {
     throw new Error(`User ${loginId} is inactive.`);
   }
   const deliveryMode = input.deliveryMode ?? "email";
-  // Same resolution the notification recipient resolver already uses (see resolveRecipient in
-  // src/lib/notifications/system.ts): app_auth_users.email is an optional override that is set for
-  // almost nobody, and the real mailbox lives on employees.work_email. Checking only the former
+  // The real mailbox lives on employees.work_email, where the notification recipient resolver reads it
+  // too (loadRecipientProfile in src/lib/notifications/system.ts); app_auth_users.email is an optional
+  // copy that is set for almost nobody. Checking only the latter
   // rejected 107 of 112 active production users with "does not have an email address" while their
   // @satopharma.com work address was on file the whole time.
   //
@@ -288,7 +288,7 @@ export async function sendPasswordSetupLink(input: {
   }
   if (deliveryMode === "email" && !deliverableEmail) {
     throw new Error(
-      `User ${loginId} has no deliverable email address (checked app_auth_users.email and employees.work_email). Use the copy-link delivery mode instead.`,
+      `User ${loginId} has no work email on the employee record. Add it there, or use the copy-link delivery mode instead.`,
     );
   }
 
@@ -1047,8 +1047,7 @@ export async function requestPasswordResetCode(input: {
   }
   if (!user.is_active) return;
 
-  // Same mailbox resolution the admin link uses: app_auth_users.email override, else the real
-  // employees.work_email. No real mailbox -> nothing to send (and nothing to leak).
+  // The work email on the record, like the admin link. No mailbox there -> nothing to send (and nothing to leak).
   const deliverableEmail = await resolveDeliverableEmail(user);
   if (!deliverableEmail) return;
 
