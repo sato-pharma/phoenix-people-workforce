@@ -135,6 +135,18 @@ export function runWhatsAppSelfClassificationTests() {
   assert.equal(parseDeclaredSalaryFigure("25,000"), 25000);
   assert.equal(parseDeclaredSalaryFigure("12500.5"), 12500.5);
 
+  // --- The same amount the salary filter reads (`public.ats_salary_band`). Real answers of 31 Dec 2026: stored
+  // --- as 10, 15 and 0 until then, and shown as "15 EGP".
+  assert.equal(parseDeclaredSalaryFigure("10.000"), 10000, "a dot before three digits separates thousands");
+  assert.equal(parseDeclaredSalaryFigure("1.250.000"), 1250000);
+  assert.equal(parseDeclaredSalaryFigure("15"), 15000, "a figure under 1,000 is in thousands");
+  assert.equal(parseDeclaredSalaryFigure("12.5"), 12500);
+  assert.equal(parseDeclaredSalaryFigure("١٥٠٠٠"), 15000, "Arabic digits are digits");
+  assert.equal(parseDeclaredSalaryFigure("1000"), 1000);
+  for (const nothing of ["0", "00000", "0.0", "1.2.3"]) {
+    assert.equal(parseDeclaredSalaryFigure(nothing), null, `"${nothing}" is no salary`);
+  }
+
   // ── The menus must satisfy Meta's limits, or the message is a 400 and the flow dies silently ──
 
   assert.deepEqual(menuViolations(jobTitleMenu()), [], "the role menu must satisfy every Cloud API limit");

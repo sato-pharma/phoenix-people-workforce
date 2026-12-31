@@ -112,7 +112,7 @@ fold splits off is in its parent's group by itself.
 | Module | Loads when a session touches |
 | --- | --- |
 | `time-off` — Vacations, attendance and calendars | `src/lib/{vacation,attendance,excuses,early-birds,hr-calendar,private-calendar,calendar}/**` and 7 more |
-| `leave-balance` — Leave balance — how it is worked out, charged and shown on the Vacation Report | `src/lib/vacation/{calculations,report-display,service,types}.ts` and 4 more |
+| `leave-balance` — Leave balance — how it is worked out, charged and shown on the Vacation Report | `src/lib/vacation/{calculations,leave-years-ending,report-display,service,types}.ts` and 4 more |
 | `national-holidays` — National holidays — the Google source, the confirmed dates and the readers that share them | `src/lib/vacation/{national-holidays,holiday-override-store,holiday-confirmation,company-holidays,employee-holiday-list}.ts` and 6 more |
 | `private-calendar` — Private calendar — its sources, tiles, timeline and disputes | `src/lib/private-calendar/**` and 3 more |
 | `company-activity-report` — The Company Activity Report and its export | `src/lib/company-activity-report/**` and 3 more |
@@ -138,7 +138,7 @@ fold splits off is in its parent's group by itself.
 | `recruitment` — Recruitment, CVs and offers | `src/lib/{recruitment,cv,offers,whatsapp-inbox,mailbox-monitor,zoom}/**` and 4 more |
 | `recruitment-workspace` — Recruitment — the /recruitment workspace, its tabs and Needs placing | `src/lib/recruitment/workspace/**` and 4 more |
 | `recruitment-inbound` — Recruitment — the WhatsApp bot, the screening questions and the careers form | `src/lib/recruitment/inbound/**` and 6 more |
-| `recruitment-cv-reading` — Recruitment — reading a CV file: its text, OCR, the rule pass and the model read | `src/lib/recruitment/cv-*` and 2 more |
+| `recruitment-cv-reading` — Recruitment — reading a CV file: its text, OCR, the rule pass and the model read | `src/lib/recruitment/cv-*` and 3 more |
 | `recruitment-interviews` — Recruitment — the interview calendar and interview outcomes | `src/lib/recruitment/interview*` and 3 more |
 | `recruitment-job-posts` — Job Posts and the careers page — the picture, the Publish press and the guard | `src/lib/recruitment/job-posts/**` and 4 more |
 | `recruitment-mr-hiring` — Recruitment — Medical Rep hiring, the 8 November 2026 workflow | `src/lib/recruitment/mr-hiring/**` and 4 more |

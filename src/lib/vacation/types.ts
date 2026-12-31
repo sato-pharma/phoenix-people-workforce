@@ -411,6 +411,27 @@ export type VacationEmployeeEligibilityRow = {
   sixMonthAnniversary: string | null;
 };
 
+/** One person whose leave year ends soon with more annual days left than can move (leave-years-ending.ts). */
+export type VacationLeaveYearEndingRow = {
+  /** leftDays + stillBuildingDays − waitingDays, less the three that move. Always above zero. */
+  daysAboveMoving: number;
+  /** 0 on the last day itself. */
+  daysUntilLastDay: number;
+  departmentName: string | null;
+  displayName: string;
+  hrId: string;
+  /** The last day of the open leave year; the next one opens the day after. */
+  lastDay: string;
+  /** The Entitlements row's own balance today. */
+  leftDays: number;
+  lineName: string | null;
+  managerName: string | null;
+  /** A first leave year earns 1.25 days a month until it ends; 0 for everyone else. */
+  stillBuildingDays: number;
+  /** Annual and emergency days of this leave year in a request nobody has decided yet. */
+  waitingDays: number;
+};
+
 export type VacationReportData = {
   canAdminManage: boolean;
   canExport: boolean;
@@ -451,6 +472,17 @@ export type VacationReportData = {
       lastWorkingDate: string | null;
       workDate: string;
     }>;
+  };
+  /**
+   * People whose leave year ends within `windowDays` with more than `daysThatMove` annual days left.
+   * Present only for a viewer seesLeaveYearsEnding admits. `failed` is true when the balance ledger
+   * could not be read, so the page says so instead of naming someone on a wrong figure.
+   */
+  leaveYearsEnding?: {
+    daysThatMove: number;
+    failed: boolean;
+    rows: VacationLeaveYearEndingRow[];
+    windowDays: number;
   };
   options: {
     departments: string[];

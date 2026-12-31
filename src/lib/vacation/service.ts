@@ -1,6 +1,7 @@
 import { approvalIdentity, raiseApproval } from "@/lib/approvals/raise-approval";
 import { randomUUID } from "node:crypto";
-import { getVacationVisibilityScope, isAllVacationVisibilityAccess } from "@/lib/vacation/visibility-scope";
+import { getVacationVisibilityScope, isAllVacationVisibilityAccess, seesLeaveYearsEnding } from "@/lib/vacation/visibility-scope";
+import { buildLeaveYearsEndingRows, LEAVE_YEAR_ENDING_WINDOW_DAYS } from "@/lib/vacation/leave-years-ending";
 
 import ExcelJS from "exceljs";
 import { unstable_cache } from "next/cache";
@@ -61,6 +62,7 @@ import {
   getVacationBalancePeriod,
   LATE_TODAY_WITH_LATER_DAYS,
   lateTodayWithLaterDays,
+  LEAVE_DAYS_THAT_MOVE,
   normalizeVacationDayPart,
   normalizeVacationPaymentStatus,
   normalizeVacationRequestStatus,
@@ -7848,6 +7850,20 @@ async function loadVacationReportData(access: AccessContext, clean: VacationRepo
         };
       }),
     },
+    leaveYearsEnding: seesLeaveYearsEnding(access)
+      ? {
+          daysThatMove: LEAVE_DAYS_THAT_MOVE,
+          failed: annualLedgerRead.failed,
+          rows: annualLedgerRead.failed
+            ? []
+            : buildLeaveYearsEndingRows({
+                requests: allScopedRows,
+                rows: employeeEligibility,
+                today: currentCairoDateOnlyIso(),
+              }),
+          windowDays: LEAVE_YEAR_ENDING_WINDOW_DAYS,
+        }
+      : undefined,
     options: buildReportOptions(visibleRowsWithWarnings, visibleEmployees),
     rows: filteredRows,
     summary: buildReportSummary(filteredRows),

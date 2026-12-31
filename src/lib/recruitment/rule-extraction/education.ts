@@ -18,7 +18,7 @@ import {
 } from "@/lib/recruitment/rule-extraction/dictionaries";
 import type { EducationParts } from "@/lib/recruitment/rule-extraction/education-line";
 import { isOngoingEducationLine, splitEducationLine } from "@/lib/recruitment/rule-extraction/education-line";
-import { containsPhrase, matchDictionary } from "@/lib/recruitment/rule-extraction/patterns";
+import { containsPhrase, indexOfPhrase, matchDictionary } from "@/lib/recruitment/rule-extraction/patterns";
 import { high, low } from "@/lib/recruitment/rule-extraction/result";
 import type { CvSection } from "@/lib/recruitment/rule-extraction/sections";
 import { linesOfKind, textOfKind } from "@/lib/recruitment/rule-extraction/sections";
@@ -143,13 +143,22 @@ export function findDegree(sections: readonly CvSection[]): ExtractedField<strin
   return matched ? high(matched) : null;
 }
 
+/** "Overall Grade: C+", "GPA: B" — the letter grades of the credit-hour faculties, only where labelled as one. */
+const LETTER_GRADE = /(?:[Gg]rade|GRADE|GPA|التقدير|تقدير)\s*[:\-–]?\s*([A-D][+-]?)(?![\p{L}\p{N}+-])/u;
+const PROJECT_GRADE = /project|مشروع/i;
+
 export function findGrade(sections: readonly CvSection[]): ExtractedField<string> | null {
-  const text = textOfKind(sections, "education");
+  // The graduation PROJECT has a grade of its own, usually beside the real one and usually better:
+  // "Overall Grade: C+ | Graduation Project: Excellent" was filed as Excellent (31 Dec 2026).
+  const text = textOfKind(sections, "education")
+    .split(/[\n|•;,]|\.\s/)
+    .filter((part) => !PROJECT_GRADE.test(part))
+    .join("\n");
   if (!text) return null;
   // Only when the CV frames it as a grade. "Good" is an ordinary English word and would otherwise
   // match a sentence about good communication skills.
   if (!/grade|gpa|estimate|التقدير|تقدير/i.test(text)) return null;
-  const matched = matchDictionary(text, GRADE_KEYWORDS);
+  const matched = matchDictionary(text, GRADE_KEYWORDS) ?? LETTER_GRADE.exec(text)?.[1] ?? null;
   return matched ? high(matched) : null;
 }
 
@@ -236,8 +245,42 @@ export function findCertifications(sections: readonly CvSection[]): ExtractedFie
   );
 }
 
+/** Where on the line each language it names begins and ends, in the order they are printed. */
+function languageSpans(line: string): Array<{ readonly start: number; readonly end: number; readonly aliases: readonly string[] }> {
+  return LANGUAGE_KEYWORDS.flatMap(({ aliases }) => {
+    const found = aliases
+      .map((alias) => ({ aliases, end: indexOfPhrase(line, alias) + alias.length, start: indexOfPhrase(line, alias) }))
+      .filter((span) => span.start >= 0)
+      .sort((a, b) => a.start - b.start);
+    return found.slice(0, 1);
+  }).sort((a, b) => a.start - b.start);
+}
+
 /**
- * Languages, with proficiency where the CV states one.
+ * The part of a line that speaks about one language.
+ *
+ * "Arabic: Native | English: Upper-Intermediate" is one line about two languages, and reading the whole line for
+ * each filed the English as Native too (31 Dec 2026). A line that names one language is read whole. Otherwise the
+ * piece between separators is read, and where that piece still names several, the words between this language and
+ * its neighbour: after it ("Arabic Native English Good"), or before it when the line leads with a level ("Native
+ * Arabic and fluent English"). A language with no level of its own in that part is left without one, never given
+ * its neighbour's.
+ */
+function partAboutLanguage(line: string, aliases: readonly string[]): string {
+  if (languageSpans(line).length < 2) return line;
+  const piece = line.split(/[|•;,،/]/).find((part) => aliases.some((alias) => containsPhrase(part, alias))) ?? line;
+  const spans = languageSpans(piece);
+  if (spans.length < 2) return piece;
+  const own = spans.findIndex((span) => span.aliases === aliases);
+  const levelComesFirst = matchDictionary(piece.slice(0, spans[0]!.start), LANGUAGE_PROFICIENCY) !== null;
+  return levelComesFirst
+    ? piece.slice(spans[own - 1]?.end ?? 0, spans[own]!.end)
+    : piece.slice(spans[own]!.start, spans[own + 1]?.start);
+}
+
+/**
+ * Languages, with the level where the CV states one, under the key the form shows: `level`. Until 31 Dec 2026 it
+ * was written as `proficiency`, which no screen reads, so 789 levels were stored and none was ever seen.
  *
  * Driven by the language dictionary rather than by splitting the block into items: the section is
  * written as "Arabic: Native", "English (Very Good)", or a two-column table that collapses
@@ -252,10 +295,10 @@ export function findLanguages(sections: readonly CvSection[]): ExtractedField<Ar
   for (const entry of LANGUAGE_KEYWORDS) {
     const line = lines.find((candidate) => entry.aliases.some((alias) => containsPhrase(candidate, alias)));
     if (!line) continue;
-    // Proficiency is read from the same line only — the word "Native" three lines down belongs to
+    // The level is read from the same line only — the word "Native" three lines down belongs to
     // whichever language is printed beside it, not to this one.
-    const proficiency = matchDictionary(line, LANGUAGE_PROFICIENCY);
-    found.push(proficiency ? { language: entry.canonical, proficiency } : { language: entry.canonical });
+    const level = matchDictionary(partAboutLanguage(line, entry.aliases), LANGUAGE_PROFICIENCY);
+    found.push(level ? { language: entry.canonical, level } : { language: entry.canonical });
   }
   return found.length > 0 ? high(found) : null;
 }

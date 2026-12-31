@@ -1398,6 +1398,7 @@ import { runVacationBalanceReservesPendingTests } from "./vacation-balance-reser
 import { runVacationEntitlementsBalanceIgnoresFiltersTests } from "./vacation-entitlements-balance-ignores-filters.test.ts";
 import { runVacationReadsStartedTogetherTests } from "./vacation-reads-started-together.test.ts";
 import { runDeductionsLeaveBalanceTests } from "./deductions-leave-balance.test.ts";
+import { runLeaveYearsEndingTests } from "./leave-years-ending.test.ts";
 import { runDeductionsPortalLedgerTests } from "./deductions-portal-ledger.test.ts";
 import { runPortalHomeAnnualLeaveLeftTests } from "./portal-home-annual-leave-left.test.ts";
 import { runPortalHomeAnnualLeaveLeftRmStandardTests } from "./portal-home-annual-leave-left-rm-standard.test.ts";
@@ -3069,6 +3070,7 @@ import { runInterviewReminderTests } from "./interview-reminders.test.ts";
 import { runInterviewOutcomeSettleTests } from "./interview-outcome-settle.test.ts";
 import { runRecruitmentAutomationTests } from "./recruitment-automation.test.ts";
 import { runRecruitmentManagerCvFoldersTests } from "./recruitment-manager-cv-folders.test.ts";
+import { runRecruitmentSendNamesItsSeatTests } from "./recruitment-send-names-its-seat.test.ts";
 import { runInterviewTier3Tests } from "./interview-tier3.test.ts";
 import { runInterviewRequestTests } from "./interview-requests.test.ts";
 import { runInterviewRoleAndOutcomeTests } from "./interview-role-and-outcome.test.ts";
@@ -6770,6 +6772,10 @@ await runTest(
 await runTest(
   "deductions: a CRM / half-day deduction can be taken from annual leave (split, ledger fold, report balance, decision guard, route, migration, screens)",
   runDeductionsLeaveBalanceTests,
+);
+await runTest(
+  "leave: HR sees whose leave year ends soon with more days left than can move",
+  runLeaveYearsEndingTests,
 );
 await runTest(
   "employee portal deductions: every deduction from the September salary on with HR's answer, the three filters, the September floor and the self-only scope",
@@ -12248,6 +12254,10 @@ await runTest(
 await runTest(
   "a manager's CV folders are filled by sends and nothing else (owner, 2026-10-16): every shelf starts empty off the organogram, a district manager holds his areas and a regional or national manager every area beneath, a CV a person sent is filed by the folder chosen or lands in Other CVs, taking a CV back deletes the send, the folder keeps reminding hourly 08:00-21:59 Cairo until the CV is opened and never by email, and the overview row appears for the three sales-manager seats",
   runRecruitmentManagerCvFoldersTests,
+);
+await runTest(
+  "a CV sent to a manager names its open seat (line + folder's area; two seats, another line or another job name none; a failed read never stops the send)",
+  runRecruitmentSendNamesItsSeatTests,
 );
 
 
