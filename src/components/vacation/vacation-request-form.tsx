@@ -36,6 +36,7 @@ import {
   getVacationPolicyToday,
   vacationUnpaidReasonLabel,
 } from "@/lib/vacation/calculations";
+import { movedInLeaveLabel } from "@/lib/vacation/report-display";
 import type {
   VacationBalanceSnapshot,
   VacationDayPart,
@@ -463,6 +464,7 @@ function VacationBalanceCard({
 }) {
   const isFirstSixMonthsLock = balance?.unpaidReason === "first_six_months";
   const headlineLabel = isFirstSixMonthsLock ? "Accrued balance" : "Available balance";
+  const movedInLabel = movedInLeaveLabel(balance?.movedInDays);
   // The headline counts leave the employee has already taken but nobody has decided yet. Without
   // this, someone who books a week and is still waiting on an approver sees an untouched balance
   // and books it again — the number only moved on approval, which can be weeks later.
@@ -497,6 +499,8 @@ function VacationBalanceCard({
       <p className="mt-2 text-phx-sm font-medium leading-5 text-slate-500">{description}</p>
 
       <BalanceUsageBar balance={balance} pendingPaidDays={pendingPaidDays} />
+
+      {movedInLabel ? <p className="mt-1.5 text-phx-sm font-medium leading-5 text-slate-500">{movedInLabel}</p> : null}
 
       {pendingPaidDays > 0 ? (
         <p className="mt-2 text-phx-sm font-semibold leading-5 text-amber-700">

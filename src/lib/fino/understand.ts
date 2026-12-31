@@ -2,13 +2,14 @@
  * What a person means by what they typed: one decision, made here, and drawn by the box (fino-engine.js). Pure, with no
  * AI, so `tests/fino-understands.test.ts` asks it the very sentences people typed.
  *
- * In order: they only talk; they have an idea; the words name a customer of theirs, a colleague or a product; they ask
+ * In order: they only talk; they have an idea; they ask if unused leave moves on, which is HR's to answer; the words name a customer of theirs, a colleague or a product; they ask
  * how a thing is done; or they ask one of his questions. What fits two things equally is asked back, never chosen.
  */
 import { clarify, fitsMoreThanOne, saysNothingYet, splitAsked, whenText } from "./clarify.ts";
 import { closingKey } from "./closing-answers.ts";
 import { asksHow, withoutHow } from "./how.ts";
 import type { CustomerFinder, NamedCustomers } from "./customers.ts";
+import { asksIfLeaveMoves } from "./leave-moves.ts";
 import { isAnswer, isHalfUnderstood, isSlipOf, LITTLE, matchScore, meansThePage, normal, rankQuestions, spokenWords } from "./match.ts";
 import { peopleFinder, type NamedPeople } from "./named-people.ts";
 import { isAnIdea, isOnlyTalk, talkOf, type FinoTalk } from "./talk.ts";
@@ -88,7 +89,9 @@ const knowsAll = (question: FinoQuestion, typed: string): boolean => meaningful(
 
 /** Prepared once for a person, then asked on every key they press. */
 export function understander(known: Known, customers: CustomerFinder<FinoPerson> | null): (typed: string) => Meaning {
-  const questions = entries(known.questions);
+  // A `typed` question is known by a rule of its own, so it is never one of several offered.
+  const questions = entries(known.questions.filter((question) => question.section !== "typed"));
+  const leaveMoves = known.questions.find((question) => question.id === "carry")?.id;
   const guides = entries(known.guides);
   const byId = new Map<string, FinoQuestion>([...questions, ...guides]);
   const titles = new Map(guides.flatMap(([id, guide]) => [[normal(guide.t), id], [normal(guide.ar), id]] as const));
@@ -142,6 +145,8 @@ export function understander(known: Known, customers: CustomerFinder<FinoPerson>
     const titled = titles.get(normal(typed));
     if (titled) return { ...nothing, good: [titled] };
     if (isAnIdea(typed)) return { ...nothing, idea: true, near: ranked.slice(0, 3).map(([id]) => id) };
+
+    if (leaveMoves && asksIfLeaveMoves(typed)) return { ...nothing, good: [leaveMoves] };
 
     const seen = toSee(typed);
     const good = seen ?? ranked.filter(isAnswer).slice(0, 5);

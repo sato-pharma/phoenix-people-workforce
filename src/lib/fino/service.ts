@@ -14,6 +14,7 @@ import { getEmployeeDirectory, getEmployeeDirectoryRows, type EmployeeDirectoryR
 
 import { finoKeeps } from "./access.ts";
 import {
+  askHrAboutLeaveAnswer,
   bellAnswer,
   contractsAnswer,
   deductionCausesAnswer,
@@ -22,7 +23,6 @@ import {
   holidayAnswer,
   joinedLeftAnswer,
   leaveLeftAnswer,
-  leaveYearAnswer,
   leaversHoldingAnswer,
   myDeductionsAnswer,
   myDisputeAnswer,
@@ -175,13 +175,9 @@ async function answerBell({ access, today }: Ask): Promise<FinoAnswer> {
 const OWN_SOURCES: Record<Exclude<FinoQuestionId, FinoFieldQuestionId | FinoOfficeQuestionId | FinoSalesQuestionId | FinoTeamQuestionId | FinoClosingQuestionId | BusinessQuestionId | KpisQuestionId | PeopleQuestionId | VisitsQuestionId | HiringQuestionId | PayQuestionId | RecordsQuestionId | TimeQuestionId>, Source> = {
   // The bell is the person's own and asks for no page's permission.
   bell: { answer: answerBell, may: async (access) => Boolean(access.hrId?.trim()) },
+  // Not his to answer: whoever types it is sent to HR (owner, 31 Dec 2026).
   carry: {
-    answer: async ({ access, page: at, today }) => {
-      const [{ getVacationRequestPageData }, { availableBalanceAfterPending }] = await Promise.all([import("@/lib/vacation/service"), import("@/lib/vacation/calculations")]);
-      const page = await getVacationRequestPageData(access);
-      if (!page.balance?.periodEnd || page.pendingPaidDaysUnread.includes("annual")) throw new Error("The leave year could not be read.");
-      return leaveYearAnswer({ firstSixMonths: page.balance.unpaidReason === "first_six_months", left: availableBalanceAfterPending(page.balance.balanceBeforeDays, page.pendingPaidDaysByType.annual ?? 0), next: page.balance.periodEnd, requestHref: at("carry"), today });
-    },
+    answer: async ({ access }) => askHrAboutLeaveAnswer({ how: inPortal(access) ? howKey("hr_support_request") : null }),
     may: (access) => canAccess(access, "leave", "create"),
   },
   cause: {
@@ -534,7 +530,7 @@ const pageOf = (access: AccessContext, question: FinoLine): string | null => (in
 async function mayAsk(access: AccessContext, question: (typeof FINO_LINES)[number]): Promise<boolean> {
   const { seats } = question;
   if (seats && !seats.includes(access.role) && access.role !== "Super Admin") return false;
-  if (question.section === "mine" && !access.hrId?.trim()) return false;
+  if (question.section !== "job" && !access.hrId?.trim()) return false;
   const href = pageOf(access, question);
   if (href === null || isPageFencedForRole(access.role, href)) return false;
   const [{ resolveModuleLocksForAccess }, { resolveLockedModuleForPath }] = await Promise.all([import("@/lib/auth/module-locks"), import("@/lib/navigation/module-catalog")]);

@@ -114,7 +114,10 @@ export type VacationRequestInput = {
 export type VacationBalanceSnapshot = {
   balanceAfterDays: number;
   balanceBeforeDays: number;
+  /** The year's own days, plus `movedInDays`. */
   entitlementDays: number;
+  /** Unused days that moved in from the leave year before, already inside `entitlementDays`; absent when none did. */
+  movedInDays?: number;
   paymentStatus: VacationPaymentStatus;
   paidDurationDays: number;
   periodEnd: string | null;
@@ -386,7 +389,10 @@ export type VacationEmployeeEligibilityRow = {
   annualBalanceDays: number;
   /** Annual days still owed from EARLIER leave periods, already taken out of annualBalanceDays. */
   annualCarriedDebtDays: number;
+  /** This leave year's days, plus annualMovedInDays. */
   annualEntitlementDays: number;
+  /** Unused days that moved in from the leave year before (three at most), already inside annualEntitlementDays. */
+  annualMovedInDays: number;
   annualUsedDays: number;
   daysSinceHire: number | null;
   daysUntilEligibility: number | null;

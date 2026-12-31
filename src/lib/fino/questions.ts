@@ -30,7 +30,8 @@ export type FinoLine = Pick<FinoQuestion, "ar" | "i" | "id" | "k" | "t"> & {
   /** Only where the Talent Acquisition menu has another name for the same page. */
   hrName?: string;
   seats?: readonly PhoenixRole[];
-  section: "job" | "mine";
+  /** `typed`: about the person too, but known only when it is asked: no list offers it. */
+  section: "job" | "mine" | "typed";
 };
 
 const OWNER = ["Super Admin"] as const;
@@ -157,7 +158,7 @@ export const FINO_QUESTIONS = [
   // about the person asking
   { admin: "", ar: "إيه اللي اتغير من آخر مرة؟", i: "history", id: "news", k: "news new changed change since yesterday morning last time اخبار الاخبار الجديد جديد اتغير امبارح ايه", p: "Phoenix", portal: "", section: "mine", t: "What changed since last time?" },
   { admin: "/workspace/leave-management/vacation-request", ar: "باقي لي كام يوم إجازة؟", i: "calendar-days", id: "left", k: "اخد اخذ take طلب اطلب ينفع الجاي next leave left balance days annual vacation remaining رصيد رصيدي اجازات اجازه باقي كام يوم اجازاتي اجازتي فاضل فاضلي قد", p: "Request Vacation", portal: "/employee-portals/vacation-request", portalName: "Vacation Request", section: "mine", t: "How many leave days do I have left?" },
-  { admin: "/workspace/leave-management/vacation-request", ar: "الإجازات الباقية بتترحل للسنة الجديدة؟", i: "history", id: "carry", k: "carry over carried roll rollover next new year expire lost keep unused leave days بتترحل يترحل ترحيل ترحل بترحل تترحل الجديده جديده سنه السنه بتضيع تضيع بتروح الباقي اجازات", p: "Request Vacation", portal: "/employee-portals/vacation-request", portalName: "Vacation Request", section: "mine", t: "Do unused leave days carry over to the new year?" },
+  { admin: "/workspace/leave-management/vacation-request", ar: "الإجازات الباقية بتترحل للسنة الجديدة؟", i: "history", id: "carry", k: "carry over carried roll rollover next new year expire lost keep unused leave days بتترحل يترحل ترحيل ترحل بترحل تترحل الجديده جديده سنه السنه بتضيع تضيع بتروح الباقي اجازات", p: "Request Vacation", portal: "/employee-portals/vacation-request", portalName: "Vacation Request", section: "typed", t: "Do unused leave days carry over to the new year?" },
   { admin: "/workspace/leave-management/vacation-report", ar: "طلب إجازتي مستني مين؟", i: "history", id: "reqw", k: "request sent status my leave waiting who طلب اجازتي مستني مين حاله", p: "Vacation Report", portal: "/employee-portals/vacation-report", section: "mine", t: "Who is my leave request waiting for?" },
   { admin: "/workspace/leave-management/vacation-request", ar: "إمتى الإجازة الرسمية الجاية؟", i: "calendar-days", id: "hol", k: "اخر السنه شركه year end راس official public holiday next eid feast اجازه رسميه الرسميه الجايه امتي عيد", p: "Official holidays", portal: "/employee-portals/vacation-request", section: "mine", t: "When is the next official holiday?" },
   { admin: "/workspace/deductions", ar: "عندي خصم الشهر ده؟", i: "receipt-text", id: "ded", k: "deduction deductions deducted why salary my month اتخصم اتخصملي مني عليا خصومات خصوماتي خصم خصمت مخصوم ليه الشهر عندي", p: "Deductions", portal: "/employee-portals/deductions", section: "mine", t: "Do I have a deduction this month?" },

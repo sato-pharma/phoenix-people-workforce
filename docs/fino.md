@@ -141,6 +141,9 @@ period is part of the question's address (`plan~2026-12-28`), is checked again o
 equally are both offered under "Which one do you mean?", and Enter does not choose for the person. Sales take a month or a
 quarter when the words name one; the incentive has none to choose yet.
 
+One question he knows and does not answer: whether unused leave moves to the new year. He says to contact HR, with no rule, no
+figure and no date (owner, 31 Dec 2026), and no list offers it (`section: "typed"`).
+
 ## The rep's bell
 
 `src/lib/fino/notices.ts` puts the bell's own notices in both languages. The question "What is new in my notifications?"
