@@ -2871,6 +2871,7 @@ import { runSidebarLayoutEditorModeTests } from "./sidebar-layout-editor-mode.te
 import { runNavRowWayBackTests } from "./nav-row-way-back.test.ts";
 import { runCiDependencyAuditTests } from "./ci-dependency-audit.test.ts";
 import { runNightlyLibraryWarningsTests } from "./nightly-library-warnings.test.ts";
+import { runNightlyNextSecurityTests } from "./nightly-next-security.test.ts";
 import { runVulnScanTests } from "./vuln-scan.test.ts";
 import { runCiDuplicatesReportTests } from "./ci-duplicates-report.test.ts";
 import { runAppsScriptPushTests } from "./apps-script-push.test.ts";
@@ -11336,6 +11337,10 @@ await runTest(
 await runTest(
   "a library warning that would block a deploy reaches the owner overnight, and an unanswered night is never called clear",
   runNightlyLibraryWarningsTests,
+);
+await runTest(
+  "a security fix Next.js publishes and Phoenix lacks reaches the owner that night, read from their own page and its hand-typed ranges",
+  runNightlyNextSecurityTests,
 );
 await runTest(
   "the vulnerability scan cannot pass while reading almost nothing: pnpm QUOTES every scoped key, so a pattern "

@@ -135,8 +135,9 @@ jobs:
   library-warnings:
     runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
     environment: main-secrets # its secrets live only in this main-only environment (docs/security/secret-rotation.md)
-    # 5 (check) + 3 (Telegram), above the five minutes of setup tests/github-workflow-validity.test.ts asks for.
-    timeout-minutes: 15
+    # 5 (check) + 3 (Telegram) + 2 (Next.js) + 3 (Telegram), above the five minutes of setup
+    # tests/github-workflow-validity.test.ts asks for.
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -169,6 +170,31 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           IS_TEST: ${{ inputs.test_alert }}
         run: node scripts/nightly-library-warnings.mjs --send
+
+      # ── A NEXT.JS SECURITY FIX WE DO NOT HAVE (owner, 31 Dec 2026: "Add the alert") ──────────────────
+      # The audit above and Dependabot alerts read GitHub's public advisory feed. Next.js published eight
+      # fixes on its own page on 15 Dec, five of them high, and sixteen days later that feed still did not
+      # have the five, so production ran without them and every alarm was clean. This reads their page.
+      # `github.token` only lifts GitHub's hourly limit on a public page. `always()`, so a killed audit step
+      # above cannot silence it. Pinned by tests/nightly-next-security.test.ts.
+      - name: Ask whether Next.js published a security fix we lack
+        id: next_security
+        if: ${{ always() && !inputs.test_alert }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/nightly-next-security.mjs
+
+      - name: Notify Telegram of a missing Next.js security fix
+        if: ${{ always() && steps.next_security.outcome == 'failure' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ALERT_CHAT_ID: ${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/nightly-next-security.mjs --send
 
   # Every switchable `runs-on` reads `${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}` (2026-11-05): the free
   # plan's Actions minutes ran out, so CI moves to a free self-hosted ARM64 machine while the repository
