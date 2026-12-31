@@ -19,16 +19,18 @@ import { CircleCheck, Sunrise } from "lucide-react";
 import { crmPost, messageOf } from "@/components/phoenix-crm/api";
 import { cairoClock } from "@/components/phoenix-crm/format";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
-import { silentFixPayload, useSilentFix } from "@/components/phoenix-crm/use-silent-fix";
+import { heardWithin, silentFixPayload, SILENT_FIX_WAIT_MS, useSilentFix } from "@/components/phoenix-crm/use-silent-fix";
 import { CrmBlock, CrmButton, CrmNote } from "@/components/phoenix-crm/ui";
 import {
   DAY_START_BUTTON_LABEL,
   DAY_START_BUTTON_NOTE,
   DAY_START_DONE_NOTE,
+  DAY_START_FIX_WITHIN_MS,
   DAY_START_LOCATION_NOTE,
   dayStartDoneTitle,
   minuteClock,
   NO_FIX_FOR_A_DAY_START,
+  NO_NEW_FIX_FOR_A_DAY_START,
   type DayStartView,
 } from "@/lib/phoenix-crm/day-start-rules";
 
@@ -77,9 +79,10 @@ export function DayStartBlock({
     const pressedAt = Date.now();
     setSaving(true);
     setProblem(null);
-    const fix = await readFix();
-    if (!fix) {
-      setProblem(NO_FIX_FOR_A_DAY_START);
+    // His place now, never the one this screen kept from the last time it was open.
+    const fix = await readFix(SILENT_FIX_WAIT_MS, DAY_START_FIX_WITHIN_MS);
+    if (!fix || !heardWithin(fix, DAY_START_FIX_WITHIN_MS)) {
+      setProblem(fix ? NO_NEW_FIX_FOR_A_DAY_START : NO_FIX_FOR_A_DAY_START);
       setSaving(false);
       return;
     }

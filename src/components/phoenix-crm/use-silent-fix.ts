@@ -21,14 +21,27 @@ import { useCallback, useEffect, useRef } from "react";
 import { locationReaderPayload, noteReading, readingMarksPayload } from "@/components/phoenix-crm/location-reader";
 import { VISIT_MAX_ACCURACY_METERS, withinAccuracy } from "@/lib/phoenix-crm/entry-rules";
 
-/** One reading of the phone's position. `at` is when the phone took it, on the phone's clock. */
-export type SilentFix = { lat: number; lon: number; accuracyMeters: number | null; at: number };
+/**
+ * One reading of the phone's position. `at` is when the phone took it, on the phone's clock; `heardAt` is when this page was
+ * handed it, on the clock the press is read from, so its age is right whatever the phone's satellites say the time is.
+ */
+export type SilentFix = { lat: number; lon: number; accuracyMeters: number | null; at: number; heardAt?: number };
+
+/**
+ * Whether a reading reached this page inside the last `withinMs`. A page left open while the phone sleeps keeps its last
+ * reading: opened the next morning, that is yesterday's.
+ */
+export function heardWithin(fix: SilentFix, withinMs: number, now: number = Date.now()): boolean {
+  return fix.heardAt !== undefined && Math.abs(now - fix.heardAt) <= withinMs;
+}
 
 /**
  * Answers with the kept reading, waiting up to `waitMs` for one the visit save will take; null when
- * there is none at all.
+ * there is none at all. With `withinMs`, a reading older than that is not enough and a new one is asked for: only "I started
+ * working" says so, because its screen can stay open from one day to the next. When none comes in time the old one is still
+ * the answer, and the caller asks `heardWithin` before sending it. A visit never says so, and can lose nothing by it.
  */
-export type SilentFixReader = (waitMs?: number) => Promise<SilentFix | null>;
+export type SilentFixReader = (waitMs?: number, withinMs?: number) => Promise<SilentFix | null>;
 
 /** How long Log visit waits for a first reading, or a sharper one, before it sends what it has. */
 export const SILENT_FIX_WAIT_MS = 8_000;
@@ -88,6 +101,7 @@ export function useSilentFix(active: boolean = true): SilentFixReader {
           lon: position.coords.longitude,
           accuracyMeters: Number.isFinite(position.coords.accuracy) ? position.coords.accuracy : null,
           at: position.timestamp || Date.now(),
+          heardAt: Date.now(),
         };
         if (replaces(bestRef.current, reading)) bestRef.current = reading;
         wake();
@@ -112,27 +126,31 @@ export function useSilentFix(active: boolean = true): SilentFixReader {
   }, [active, start, stop]);
 
   return useCallback(
-    (waitMs: number = SILENT_FIX_WAIT_MS) => {
-      if (goodEnough(bestRef.current)) return Promise.resolve(bestRef.current);
+    (waitMs: number = SILENT_FIX_WAIT_MS, withinMs?: number) => {
+      const enough = () => goodEnough(bestRef.current) && (withinMs === undefined || heardWithin(bestRef.current, withinMs));
+      if (enough()) return Promise.resolve(bestRef.current);
+      // Asked again from the start: a phone lying still may give a running watch nothing new.
+      if (withinMs !== undefined && bestRef.current && !heardWithin(bestRef.current, withinMs)) stop();
       if (!start()) return Promise.resolve(bestRef.current);
       return new Promise<SilentFix | null>((resolve) => {
         const waiters = waitersRef.current;
         const finish = () => {
           window.clearTimeout(timer);
           waiters.delete(check);
-          resolve(bestRef.current);
+          // Refused while an old one was kept: his location is off, whatever this screen remembers.
+          resolve(withinMs !== undefined && watchRef.current === null && !enough() ? null : bestRef.current);
         };
         // Woken by every reading and by a refusal: answers once the kept reading is one the save
         // takes, or the watch has stopped and nothing more will come. Otherwise the clock answers it
         // with whatever is kept, and the server's own sentence says what to switch on.
         const check = () => {
-          if (goodEnough(bestRef.current) || watchRef.current === null) finish();
+          if (enough() || watchRef.current === null) finish();
         };
         const timer = window.setTimeout(finish, waitMs);
         waiters.add(check);
       });
     },
-    [start],
+    [start, stop],
   );
 }
 
