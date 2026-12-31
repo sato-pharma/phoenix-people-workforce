@@ -631,13 +631,22 @@ run and runs nothing.
 
 | Exit | Meaning | Then |
 | --- | --- | --- |
-| 0 | every picked test and the contract gates passed | open the PR |
+| 0 | every picked test and the contract gates passed, on a spare or on this laptop (the last line says which) | open the PR |
 | 1 | a test or a gate failed | fix it on the branch first; the FAIL line names the test file |
-| 5 | the lock was not free within 10 minutes (a full run holds it ~43; `-WaitMinutes` changes the limit) | open the PR; CI answers |
-| 6 | no spare answered | open the PR; CI answers |
+| 5 | nothing was proven: no spare was free in time (a full run holds the lock ~43 minutes; `-WaitMinutes` changes the limit) and this laptop did not run them either | open the PR; CI answers |
+| 6 | no spare answered, and the change is too wide for this laptop | open the PR; CI answers |
 | 7 | more than 300 tests affected (measured 20 Dec 2026: one line added to `src/lib/auth/permissions.ts` reaches 318) | open the PR; CI's four shards answer |
 
 A changed test file that `tests/run-tests.ts` never calls is named as `NOT REGISTERED`, because it would run nowhere.
+
+**A few tests do not wait for a busy spare (owner, 2026-12-31: _"Run small tests here"_).** PR 1834 waited eleven minutes
+for one test and got no answer. A change that reaches at most 20 tests (53% of the last 120 merges) now waits ONE minute;
+when no spare took it, the same tests and the contract gates run on the main laptop, in the checkout as it is, at low
+priority. It starts only with 3,000 MB free, one such run at a time, and stops itself under 1,900 MB or after 6 minutes
+(measured on a 19-test change with the gates: about three minutes, 951 MB at most). A stopped run is exit 5, never a failed
+test, and its last line says how many tests had passed; a test that did fail before the stop is exit 1. The session's own
+keys and tokens are left out, as on the spares. With less memory free at the start, or more than 20 tests, it waits the ten
+minutes for the spare as before. This is the one test run the main laptop makes for a PR; a full run still never happens there.
 
 🔴 **EVERY RUN ON EITHER SPARE WAITS IN ARRIVAL ORDER (owner, 2026-12-20: _"Make it fair"_).** Until then each waiting run
 retried the one test lock on its own and the quickest won, so with Phoenix and AEGIS sessions queuing all afternoon a

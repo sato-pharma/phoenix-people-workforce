@@ -1,5 +1,13 @@
-// tests/alias-loader.mjs, registered through `module.register` — the route Node itself recommends
-// in the warning it prints for `--experimental-loader`.
+// tests/alias-loader.mjs, answering in the main thread through `module.registerHooks`.
+//
+// 🔴 IN THE MAIN THREAD, BECAUSE THE OTHER ROUTE MADE EVERY IMPORT WAIT FOR A SECOND THREAD (31 Dec 2026, owner:
+// "Speed up test loading"). `module.register` runs the hooks in a thread of their own, and the main thread
+// stops for each answer: 33 of the 42 seconds of tests/fino.test.ts on the owner's laptop went there. The
+// same test with the same result took 39 to 50 s that way and 12 to 17 s this way.
+//
+// 🔴 WITH A SECOND `--import` THE HOOKS GO BACK TO THEIR OWN THREAD. Main-thread hooks answer BEFORE any loader
+// added with `module.register`, whatever the order, so a stub somebody adds on top
+// (`node scripts/run-ts.mjs --import <stub.mjs> …`) would never be asked.
 //
 // 🔴 NOT A STYLE CHOICE: `--experimental-loader` makes every allocating regular-expression call in
 // the MAIN thread many times slower. Measured 20 Nov 2026 on Node 24.15.0 with the hooks file EMPTY:
@@ -17,10 +25,20 @@
 // went red on tests/session-unavailable-crash-screen.test.ts: an earlier test in the same shard had already
 // loaded the store as the stand-in, so setting the global inside that test came too late.
 import { AsyncLocalStorage } from "node:async_hooks";
-import { register } from "node:module";
+import { register, registerHooks } from "node:module";
+
+import { load, resolve } from "./alias-loader.mjs";
 
 if (typeof globalThis.AsyncLocalStorage !== "function") {
   globalThis.AsyncLocalStorage = AsyncLocalStorage;
 }
 
-register("./alias-loader.mjs", import.meta.url);
+const imports = process.execArgv.filter((arg) => arg === "--import" || arg.startsWith("--import=")).length;
+if (imports > 1) {
+  register("./alias-loader.mjs", import.meta.url);
+} else {
+  // A `require()` never went through the hooks thread, and must not start to: a package that requires its own
+  // .json (@pdf-lib/standard-fonts) would be handed the module text `load` writes for an import.
+  const imported = (hook) => (subject, context, next) => (context.conditions?.includes("require") ? next(subject, context) : hook(subject, context, next));
+  registerHooks({ resolve: imported(resolve), load: imported(load) });
+}

@@ -1,4 +1,8 @@
-import { access, readFile } from "node:fs/promises";
+// 🔴 EVERY FUNCTION HERE ANSWERS AT ONCE, NEVER WITH A PROMISE OF ITS OWN (31 Dec 2026, owner: "Speed up test
+// loading"). tests/register-alias-loader.mjs runs them in the main thread, where a hook must answer
+// synchronously; scripts/needs-you-fit-loader.mjs, scripts/post-deploy-errors.mjs and the evals run the
+// same ones in Node's hooks thread, which takes a plain answer too. One set of rules, both routes.
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -16,16 +20,14 @@ const emailStubs = new Map([
 
 const hasExtension = (value) => path.extname(value) !== "";
 
-async function fileExists(filePath) {
-  try {
-    await access(filePath);
-    return true;
-  } catch {
-    return false;
-  }
-}
+// Where each path was found. One import tries up to 28 names, and a big page asks for the same few hundred
+// files thousands of times. Only a file that was FOUND is remembered: a test may write one it missed before.
+const found = new Map();
 
-async function resolveFile(basePath) {
+function resolveFile(basePath) {
+  const known = found.get(basePath);
+  if (known) return known;
+
   const candidates = [];
 
   if (hasExtension(basePath)) {
@@ -40,33 +42,35 @@ async function resolveFile(basePath) {
   }
 
   for (const candidate of candidates) {
-    if (await fileExists(candidate)) {
-      return pathToFileURL(candidate).href;
+    if (existsSync(candidate)) {
+      const url = pathToFileURL(candidate).href;
+      found.set(basePath, url);
+      return url;
     }
   }
 
   return null;
 }
 
-async function resolveAlias(specifier) {
+function resolveAlias(specifier) {
   const relativePath = specifier.replace(/^@\//, "");
 
   for (const root of aliasRoots) {
-    const resolved = await resolveFile(path.resolve(projectRoot, root, relativePath));
+    const resolved = resolveFile(path.resolve(projectRoot, root, relativePath));
     if (resolved) return resolved;
   }
 
   return null;
 }
 
-async function resolveRelative(specifier, parentURL) {
+function resolveRelative(specifier, parentURL) {
   if (!parentURL || !specifier.startsWith(".")) return null;
 
   const parentPath = fileURLToPath(parentURL);
   return resolveFile(path.resolve(path.dirname(parentPath), specifier));
 }
 
-export async function resolve(specifier, context, nextResolve) {
+export function resolve(specifier, context, nextResolve) {
   if (specifier === "next/server" || specifier === "next/headers") {
     return nextResolve(`${specifier}.js`, context);
   }
@@ -77,8 +81,8 @@ export async function resolve(specifier, context, nextResolve) {
   }
 
   const resolved = specifier.startsWith("@/")
-    ? await resolveAlias(specifier)
-    : await resolveRelative(specifier, context.parentURL);
+    ? resolveAlias(specifier)
+    : resolveRelative(specifier, context.parentURL);
 
   if (resolved) {
     return { url: resolved, shortCircuit: true };
@@ -98,9 +102,9 @@ export async function resolve(specifier, context, nextResolve) {
  * Parsed at runtime rather than inlined into the source string, so a value that is valid JSON but
  * awkward JS cannot change meaning on the way through.
  */
-export async function load(url, context, nextLoad) {
+export function load(url, context, nextLoad) {
   if (url.endsWith(".json") && context.importAttributes?.type !== "json") {
-    const source = await readFile(fileURLToPath(url), "utf8");
+    const source = readFileSync(fileURLToPath(url), "utf8");
     return {
       format: "module",
       shortCircuit: true,
