@@ -127,7 +127,7 @@ function testUnusedLeaveIsKnownAndNeverOffered() {
     const others = [...NOT_LEAVE_MOVES, ...TYPED.filter(([, , said]) => said !== "carry").map(([, typed]) => typed)];
     for (const typed of others) assert.ok(!JSON.stringify(hear(typed)).includes('"carry"'), `${role} typed «${typed}» and was offered the question that is HR's`);
   }
-  assert.equal(finoSays(finoHears("Medical Rep")("ازاي أعدّل خطتي؟")), "@how:crm_plan", "a shadda and a question mark are no letters");
+  assert.equal(finoSays(finoHears("Medical Rep")("ازاي أعدّل خطتي؟")), "@how:crm_plan", "a shadda is no letter");
 }
 
 /** The approvals of a marketing manager are four queues: "what waits for my approval" comes first among them. */

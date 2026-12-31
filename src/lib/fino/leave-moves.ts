@@ -3,7 +3,7 @@
  * contact the HR"), so it is known by this one rule and never by shared words: shared words sent "transfer my leave
  * balance" to the leave balance, and put this question on the list of somebody who only asked how many days are left.
  */
-import { normal } from "./match.ts";
+import { normal, unmarked } from "./match.ts";
 
 const LEAVE = /اجاز|رصيد|leave|vacation|annual|holidays?( |$)|days? off|unused days|(ايام|days) (الباقيه|الفاضله|left)/;
 /** Words that are about nothing else, once leave is in the sentence. */
@@ -17,7 +17,7 @@ const OF_THE_REST = /unused|remaining|left ?over|leftover|(last|previous|next|ne
 const A_COUNT = /(^| )(كام|how many|how much|when|امتي|قد ايه)( |$)/;
 
 export function asksIfLeaveMoves(typed: string): boolean {
-  const text = normal(typed);
+  const text = normal(unmarked(typed).replace(/[؟،؛]/g, " "));
   if (!LEAVE.test(text)) return false;
   return MOVES.test(text) || MOVES_AR.test(text) || (MAY_MOVE.test(text) && OF_THE_REST.test(text) && !A_COUNT.test(text));
 }

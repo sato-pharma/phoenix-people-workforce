@@ -7,9 +7,11 @@
 /** `p`: the page's own name, which is what many people type. */
 export type FinoAsked = { ar?: string; k: string; p?: string; t: string };
 
-/** The small marks over and under Arabic letters are no letters («أعدّل»), and «؟» is no part of the word before it. */
 export const normal = (text: string): string =>
-  text.toLowerCase().replace(/[\u0640\u064b-\u0652\u0670]/g, "").replace(/[\u060c\u061b\u061f\u06d4]/g, " ").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^a-z0-9\u0600-\u06ff ]+/g, " ").replace(/\s+/g, " ").trim();
+  text.toLowerCase().replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^a-z0-9\u0600-\u06ff ]+/g, " ").replace(/\s+/g, " ").trim();
+
+/** Without the small marks over and under its letters: «أعدّل» typed is «أعدل». Never done to a question's own words, where «موقّع» (signed) is not «موقع» (a place). */
+export const unmarked = (text: string): string => text.replace(/[\u0640\u064b-\u0652\u0670]/g, "");
 
 const bare = (word: string): string => (/^ال..../.test(word) ? word.slice(2) : word);
 
@@ -63,7 +65,7 @@ function wordWorth(question: FinoAsked, word: string): number {
   let found = worth.get(word);
   if (found === undefined) {
     const known = [...own];
-    if (own.has(word)) found = 2;
+    if (own.has(word) || own.has(unmarked(word))) found = 2;
     else if (spelled.has(bones(word))) found = 1.8;
     else if (word.length > 2 && known.some((one) => one.startsWith(word) || (one.length > 4 && word.endsWith(one)))) found = 1.2;
     else found = known.some((one) => isSlipOf(word, one)) ? 1.1 : 0;
