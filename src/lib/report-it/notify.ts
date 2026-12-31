@@ -3,13 +3,17 @@ import { createHash } from "node:crypto";
 import { systemDeployment } from "@/config/system-settings";
 import {
   renderEmailParagraphs,
+  renderPhoenixDataGrid,
+  renderPhoenixDataGridText,
   renderPhoenixEmailHtml,
   renderPhoenixEmailText,
+  type PhoenixEmailGridCell,
   type PhoenixEmailMetadataRow,
 } from "@/emails/phoenix-email-layout";
 import { ACTIVE_EMPLOYMENT_STATUSES } from "@/lib/auth/session-lifecycle";
+import { todayInCairo } from "@/lib/date-only";
 import type { SendPhoenixEmailResult } from "@/lib/email/send-phoenix-email";
-import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
+import { cairoDate, cairoDateTime12h } from "@/lib/format/cairo-datetime";
 import { canonicalHrIdKey, hrIdLookupKeys } from "@/lib/hr-id";
 import { afterResponse } from "@/lib/http/after-response";
 import type { DurableEmailMessage } from "@/lib/notifications/direct-email-payload";
@@ -298,23 +302,66 @@ export function commentFindNotice(count: number): { message: string; title: stri
   };
 }
 
-/** The same count and link by email, in the shared Phoenix layout. */
-export function buildCommentFindEmail(input: { count: number; deskUrl: string }): NewReportEmail {
-  const { message, title } = commentFindNotice(input.count);
+/** One waiting comment as a notice knows it: the visit and what was written after it, never the customer or the rep. */
+export type CommentFindNews = {
+  areaName: string | null;
+  lineName: string | null;
+  /** The rep's own words; each line is a separate part of the comment. */
+  quote: string;
+  /** The comment and the version of its words: the same comment changed is a new notice. */
+  version: string;
+  visitDate: string;
+};
+
+const COMMENT_FIND_COLUMNS = [{ label: "Visit" }, { label: "Line" }, { label: "Area" }] as const;
+/** Longer than this the email stops being read; the desk holds them all. */
+const COMMENT_FINDS_IN_EMAIL = 30;
+
+/**
+ * The table: the newest visit first, how long ago it was, because a safety report has a clock on it, and under each
+ * visit what was written after it.
+ */
+export function commentFindEmailTable(finds: readonly CommentFindNews[], now: Date): { rows: PhoenixEmailGridCell[][]; under: string[] } {
+  const today = Date.parse(todayInCairo(now));
+  const shown = [...finds].sort((a, b) => b.visitDate.localeCompare(a.visitDate)).slice(0, COMMENT_FINDS_IN_EMAIL);
+  return {
+    rows: shown.map((find) => {
+      const days = Math.round((today - Date.parse(find.visitDate)) / 86_400_000);
+      const ago = days < 1 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+      return [{ sub: ago, text: cairoDate(find.visitDate) }, { text: find.lineName }, { text: find.areaName }];
+    }),
+    under: shown.map((find) => find.quote),
+  };
+}
+
+/** The same news by email, in a zebra table (owner, 31 Dec 2026: "PREMIUM POLISHED ZEBRA TABLED", "SHOW THE COMMENT UNDER EACH CASE"). */
+export function buildCommentFindEmail(input: { deskUrl: string; finds: readonly CommentFindNews[]; now?: Date }): NewReportEmail {
+  const { message, title } = commentFindNotice(input.finds.length);
+  const { rows, under } = commentFindEmailTable(input.finds, input.now ?? new Date());
+  const more = input.finds.length - rows.length;
+  const below = `${more > 0 ? `${more} more are on the desk. ` : ""}The customers' names are on your desk.`;
   const action = { href: input.deskUrl, label: "Open my Report It desk" };
   return {
-    html: renderPhoenixEmailHtml({ action, bodyHtml: renderEmailParagraphs(message), previewText: message, subject: title, title }),
+    html: renderPhoenixEmailHtml({
+      action,
+      bodyHtml: `${renderEmailParagraphs(message)}${renderPhoenixDataGrid(COMMENT_FIND_COLUMNS, rows, under)}<br />${renderEmailParagraphs(below)}`,
+      previewText: message,
+      subject: title,
+      subtitle: "Pharmacovigilance: side effects written in visit comments",
+      title,
+    }),
     subject: title,
-    text: renderPhoenixEmailText({ action, bodyText: message, title }),
+    text: renderPhoenixEmailText({ action, bodyText: [message, renderPhoenixDataGridText(COMMENT_FIND_COLUMNS, rows, under), below].join("\n\n"), title }),
   };
 }
 
 /**
  * Tells every owner that visit comments are waiting, on the bell and by email (owner, 31 Dec 2026: "EMAIL AND BELL").
- * Both carry a count and the link, so no patient, customer, medicine or rep can leak from them. Answers false when
- * nobody could be told, and the caller then tries again the next hour. The same comments are told once on each.
+ * The bell carries a count. The email lists the visits with what was written under each, by his word; the customer and
+ * the rep are in neither. Answers false when nobody could be told, and the caller then tries again the next hour. The same comments are
+ * told once on each.
  */
-export async function deliverCommentFindNotice(versions: readonly string[], deps: ReportItNoticeDeps = defaultDeps): Promise<boolean> {
+export async function deliverCommentFindNotice(finds: readonly CommentFindNews[], deps: ReportItNoticeDeps = defaultDeps): Promise<boolean> {
   const owners = await deps.readOwners();
   if (owners.length === 0) {
     logWarning("Report It: nobody holds dashboard access, so nobody was told of the visit comments", {
@@ -322,10 +369,10 @@ export async function deliverCommentFindNotice(versions: readonly string[], deps
     });
     return false;
   }
-  const key = `report_it:comment_finds:${createHash("sha256").update([...versions].sort().join(",")).digest("hex")}`;
+  const key = `report_it:comment_finds:${createHash("sha256").update(finds.map((find) => find.version).sort().join(",")).digest("hex")}`;
   await deps.notifyInApp(
     {
-      ...commentFindNotice(versions.length),
+      ...commentFindNotice(finds.length),
       actionUrl: REPORT_IT_DESK_PATH,
       category: "general",
       channels: ["in_app"],
@@ -336,7 +383,7 @@ export async function deliverCommentFindNotice(versions: readonly string[], deps
     owners.map((owner) => owner.hrId),
   );
   await emailOwners(owners, deps, {
-    ...buildCommentFindEmail({ count: versions.length, deskUrl: reportItDeskUrl() }),
+    ...buildCommentFindEmail({ deskUrl: reportItDeskUrl(), finds }),
     origin: { eventType: REPORT_IT_COMMENT_FINDS_EVENT, module: REPORT_IT_NOTIFICATION_MODULE },
     failed: "Report It: the email about visit comments failed",
     keyFor: (hrId) => `${key}:${canonicalHrIdKey(hrId) ?? hrId}`,

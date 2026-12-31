@@ -10,7 +10,7 @@ import {
 } from "@/lib/report-it/comment-find-status";
 import { changeCommentFindStatus, listCommentFinds, runCommentSafetyScan, visitWords } from "@/lib/report-it/comment-finds";
 import { readCommentForSafety } from "@/lib/report-it/comment-side-effects";
-import { buildCommentFindEmail, commentFindNotice, deliverCommentFindNotice, type ReportItNoticeDeps } from "@/lib/report-it/notify";
+import { buildCommentFindEmail, commentFindEmailTable, commentFindNotice, deliverCommentFindNotice, type CommentFindNews, type ReportItNoticeDeps } from "@/lib/report-it/notify";
 
 import { POST as submitRoute } from "../app/api/report-it/submit/route.ts";
 import { stripSqlComments } from "./support/comment-strip.ts";
@@ -128,7 +128,7 @@ function scanScene(): StandIn {
         visit("99999999-9999-4999-8999-999999999999", { comment: "الدواء بيعمل صداع", imported_from_ireports360_at: "2026-11-06T10:00:00Z" }),
       ],
       report_it_comment_finds: [
-        { id: FIND, kind: "side_effect", status: "new", told_at: null, updated_at: "2026-12-31T07:00:00Z" },
+        { id: FIND, kind: "side_effect", quote: "words", seat_id: null, status: "new", told_at: null, updated_at: "2026-12-31T07:00:00Z", visit_date: "2026-12-30" },
         { id: "77777777-7777-4777-8777-777777777777", kind: "taste", status: "new", told_at: null },
         { id: "88888888-8888-4888-8888-888888888888", kind: "side_effect", status: "new", told_at: "2026-12-30T08:00:00Z" },
       ],
@@ -175,10 +175,10 @@ function testTheWords() {
 
 async function testTheScan() {
   const seen = await withPostgrestStandIn(scanScene(), async (requests) => {
-    const told: string[][] = [];
-    const scan = await runCommentSafetyScan({ now: NOW, tell: async (ids) => { told.push(ids); return true; } });
+    const told: CommentFindNews[][] = [];
+    const scan = await runCommentSafetyScan({ now: NOW, tell: async (finds) => { told.push(finds); return true; } });
     assert.deepEqual(scan, { found: 2, read: 3, stored: 2, told: 1 }, "a visit made long ago and written up yesterday is read too; a test visit and one copied from the old system are not");
-    assert.deepEqual(told, [[`${FIND}@2026-12-31T07:00:00Z`]], "told once, about the side effects nobody was told of — never a taste, never one already told");
+    assert.deepEqual(told, [[{ areaName: null, lineName: null, quote: "words", version: `${FIND}@2026-12-31T07:00:00Z`, visitDate: "2026-12-30" }]], "told once, about the side effects nobody was told of — never a taste, never one already told");
 
     const rows = (rpcCalls(requests, "phx_report_it_save_comment_finds")[0].body as { p_rows: Row[] }).p_rows;
     assert.deepEqual(rows.map((row) => row.visit_id).sort(), [VISIT, LATE_VISIT]);
@@ -244,8 +244,9 @@ async function testTheNotice() {
     readOwners: async () => [{ email: "owner@example.com", hrId: "QA-9", name: "Owner" }],
     sendEmail: async (...email) => { emails.push(email); return { skipped: false }; },
   };
-  assert.equal(await deliverCommentFindNotice([FIND, VISIT], deps), true);
-  assert.equal(await deliverCommentFindNotice([VISIT, FIND], deps), true);
+  const news = (version: string, visitDate = "2026-12-30"): CommentFindNews => ({ areaName: "Area One", lineName: "Line One", quote: `words of ${version}`, version, visitDate });
+  assert.equal(await deliverCommentFindNotice([news(FIND), news(VISIT)], deps), true);
+  assert.equal(await deliverCommentFindNotice([news(VISIT), news(FIND)], deps), true);
   assert.deepEqual(sent[0].to, ["QA-9"], "only whoever holds Report It access is told");
   assert.deepEqual(sent[0].input.channels, ["in_app"], "the bell; the email is its own durable send");
   const [message, options] = emails[0];
@@ -254,16 +255,24 @@ async function testTheNotice() {
   assert.equal(options.dedupeKey, emails[1][1].dedupeKey, "the same comments are one email, whatever their order");
   assert.equal(email?.origin?.recipientHrId, "QA-9", "the address is checked against its owner");
   assert.deepEqual(sent[0].input.metadata, sent[1].input.metadata, "the same comments are one notice, whatever their order");
-  await deliverCommentFindNotice([`${FIND}@2`, VISIT], deps);
+  await deliverCommentFindNotice([news(`${FIND}@2`), news(VISIT)], deps);
   assert.notDeepEqual(sent[0].input.metadata, sent[2].input.metadata, "a comment whose words changed is told again, never taken as already sent");
   assert.notEqual(options.dedupeKey, emails[2][1].dedupeKey);
-  for (const carried of [sent[0].input, email]) assert.ok(!JSON.stringify(carried).includes(FIND), "both carry a count and the desk's link, and nothing that names a visit");
-  assert.match(buildCommentFindEmail({ count: 13, deskUrl: "https://example.test/admin/report-it" }).text, /13 visit comments may describe a side effect\. Read them on your Report It desk and decide\./u);
+  assert.ok(!JSON.stringify(sent[0].input).includes(FIND), "the bell carries a count and the desk's link, and nothing that names a comment");
+  // The table: newest visit first, a long list cut at 30 with the rest counted, and the day in words.
+  const visits = [news("a", "2026-10-04"), news("b", "2026-12-31"), news("c", "2026-12-30"), ...Array.from({ length: 30 }, (_, index) => news(`old-${index}`, "2026-09-01"))];
+  const { rows, under } = commentFindEmailTable(visits, NOW);
+  assert.deepEqual(rows.slice(0, 3).map(([visit, line, area]) => [visit.text, visit.sub, line.text, area.text]), [["31 Dec 2026", "today", "Line One", "Area One"], ["30 Dec 2026", "yesterday", "Line One", "Area One"], ["04 Oct 2026", "88 days ago", "Line One", "Area One"]]);
+  assert.deepEqual([rows.length, under.length, ...under.slice(0, 3)], [30, 30, "words of b", "words of c", "words of a"], "each comment under its own visit");
+  const { html, text } = buildCommentFindEmail({ deskUrl: "https://example.test/admin/report-it", finds: visits, now: NOW });
+  assert.match(html, /<th>Visit<\/th><th>Line<\/th><th>Area<\/th>[\s\S]*31 Dec 2026[\s\S]*Area One[\s\S]*words of b[\s\S]*30 Dec 2026[\s\S]*words of c/u);
+  assert.match(text, /33 visit comments may describe a side effect\. Read them on your Report It desk and decide\./u);
+  assert.match(text, /3 more are on the desk\. The customers' names are on your desk\./u);
   // No work email, or an email the provider refused (it waits in the outbox): the bell still went, so she was told.
-  assert.equal(await deliverCommentFindNotice([FIND], { ...deps, readOwners: async () => [{ email: null, hrId: "QA-9", name: "Owner" }] }), true);
+  assert.equal(await deliverCommentFindNotice([news(FIND)], { ...deps, readOwners: async () => [{ email: null, hrId: "QA-9", name: "Owner" }] }), true);
   assert.equal(emails.length, 3);
-  assert.equal(await deliverCommentFindNotice([FIND], { ...deps, sendEmail: async () => { throw new Error("Queued for retry: provider down"); } }), true);
-  assert.equal(await deliverCommentFindNotice([FIND], { ...deps, readOwners: async () => [] }), false);
+  assert.equal(await deliverCommentFindNotice([news(FIND)], { ...deps, sendEmail: async () => { throw new Error("Queued for retry: provider down"); } }), true);
+  assert.equal(await deliverCommentFindNotice([news(FIND)], { ...deps, readOwners: async () => [] }), false);
   assert.match(commentFindNotice(1).message, /^A visit comment may describe a side effect\. Read it on/u);
   assert.match(commentFindNotice(3).message, /^3 visit comments may describe a side effect\. Read them on/u);
 }

@@ -121,18 +121,18 @@ function gridCellText(cell: PhoenixEmailGridCell | string | number | null | unde
   return typeof cell === "object" ? String(cell.text ?? "") : String(cell);
 }
 
-export function renderPhoenixDataGrid(columns: readonly PhoenixEmailGridColumn[], rows: readonly PhoenixEmailGridRow[]) {
+export function renderPhoenixDataGrid(columns: readonly PhoenixEmailGridColumn[], rows: readonly PhoenixEmailGridRow[], under?: readonly (string | null | undefined)[]) {
   if (columns.length === 0 || rows.length === 0) return "";
   const head = columns.map((column) => `<th>${escapeEmailHtml(column.label)}</th>`).join("");
   const body = rows
-    .map((row) => `<tr>${columns.map((_column, index) => `<td>${escapeEmailHtml(gridCellText(row[index]))}</td>`).join("")}</tr>`)
+    .map((row, at) => `<tr>${columns.map((_column, index) => `<td>${escapeEmailHtml(gridCellText(row[index]))}</td>`).join("")}</tr>${under?.[at] ? `<tr><td>${escapeEmailHtml(under[at])}</td></tr>` : ""}`)
     .join("");
   return `<table><tr>${head}</tr>${body}</table>`;
 }
 
-export function renderPhoenixDataGridText(columns: readonly PhoenixEmailGridColumn[], rows: readonly PhoenixEmailGridRow[]) {
+export function renderPhoenixDataGridText(columns: readonly PhoenixEmailGridColumn[], rows: readonly PhoenixEmailGridRow[], under?: readonly (string | null | undefined)[]) {
   if (columns.length === 0 || rows.length === 0) return "";
-  return [columns.map((column) => column.label), ...rows.map((row) => columns.map((_column, index) => gridCellText(row[index])))]
+  return [columns.map((column) => column.label), ...rows.flatMap((row, at) => [columns.map((_column, index) => gridCellText(row[index])), ...(under?.[at] ? [[under[at]]] : [])])]
     .map((cells) => cells.join(" | "))
     .join("\n");
 }

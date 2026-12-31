@@ -29,7 +29,7 @@ import {
   type CommentFindsView,
 } from "./comment-find-status";
 import { readCommentForSafety } from "./comment-side-effects";
-import { deliverCommentFindNotice } from "./notify";
+import { deliverCommentFindNotice, type CommentFindNews } from "./notify";
 import { canViewAllReports, logReportRead } from "./service";
 
 const TABLE = "report_it_comment_finds";
@@ -83,8 +83,8 @@ async function recentVisits(since: Date): Promise<VisitRow[]> {
   return [...new Map([...visited, ...writtenUp].map((row) => [row.id, row])).values()];
 }
 
-/** Tells the desk's owners about these versions of the comments; false when nobody could be told. */
-type Tell = (versions: string[]) => Promise<boolean>;
+/** Tells the desk's owners about these comments; false when nobody could be told. */
+type Tell = (finds: CommentFindNews[]) => Promise<boolean>;
 
 export type CommentScan = { found: number; read: number; stored: number; told: number };
 
@@ -136,17 +136,23 @@ export async function runCommentSafetyScan(
 async function tellOwners(now: Date, tell: Tell): Promise<number> {
   const { data, error } = await getSupabaseAdmin()
     .from(TABLE)
-    .select("id,updated_at")
+    .select("id,updated_at,visit_date,seat_id,quote")
     .eq("kind", "side_effect")
     .eq("status", "new")
     .is("told_at", null)
     .order("id", { ascending: true })
     .limit(IDS_AT_ONCE);
   if (error) throw new Error(`Failed to read the new comments: ${error.message}`);
-  const rows = (data ?? []) as Array<{ id: string; updated_at: string }>;
+  const rows = (data ?? []) as Array<{ id: string; quote: string; seat_id: string | null; updated_at: string; visit_date: string }>;
+  if (rows.length === 0) return 0;
   const ids = rows.map((row) => row.id);
+  const places = await seatPlaces();
   // The version travels with the id: a comment whose words changed is a new notice, never "already sent".
-  if (rows.length === 0 || !(await tell(rows.map((row) => `${row.id}@${row.updated_at}`)))) return 0;
+  const finds = rows.map((row): CommentFindNews => {
+    const place = row.seat_id ? places.get(row.seat_id) : undefined;
+    return { areaName: place?.areaName ?? null, lineName: place?.lineName ?? null, quote: row.quote, version: `${row.id}@${row.updated_at}`, visitDate: row.visit_date };
+  });
+  if (!(await tell(finds))) return 0;
   const { error: writeError } = await getSupabaseAdmin().from(TABLE).update({ told_at: now.toISOString() }).in("id", ids);
   if (writeError) throw new Error(`Failed to record the notice: ${writeError.message}`);
   return ids.length;

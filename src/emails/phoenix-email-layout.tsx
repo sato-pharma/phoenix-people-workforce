@@ -230,10 +230,14 @@ function gridCell(cell: PhoenixEmailGridCell | string | number | null | undefine
  * inherited. The legacy `bgcolor` attribute still carries an opaque hex, because the one engine
  * that ignores all of this (Outlook's Word renderer) has no dark mode either.
  * Pinned by tests/email-zebra-survives-sanitizer.test.ts.
+ *
+ * `under` holds a sentence for each row, drawn across the full width beneath it in the row's own tint, so the two
+ * read as one. Each line takes its own side: one with Arabic in it reads from the right, whatever word it starts with.
  */
 export function renderPhoenixDataGrid(
   columns: readonly PhoenixEmailGridColumn[],
   rows: readonly (readonly (PhoenixEmailGridCell | string | number | null | undefined)[])[],
+  under?: readonly (string | null | undefined)[],
 ) {
   if (columns.length === 0 || rows.length === 0) return "";
 
@@ -274,7 +278,16 @@ export function renderPhoenixDataGrid(
           return `<td class="phoenix-grid-cell${altClass}" bgcolor="${rowBg.attr}" style="background-color:${rowBg.css};border:${hairline};padding:8px 3px;mso-padding-alt:10px 12px;font-family:${font};font-size:13px;line-height:1.5;text-align:${column.align === "right" ? "right" : "left"}">${value}${subHtml}${noteHtml}</td>`;
         })
         .join("");
-      return `<tr class="phoenix-grid-row${altClass}" bgcolor="${rowBg.attr}">${cells}</tr>`;
+      const sentence = (under?.[index] ?? "").split("\n").filter((line) => line.trim());
+      const underRow = sentence.length === 0
+        ? ""
+        : `<tr class="phoenix-grid-row${altClass}" bgcolor="${rowBg.attr}"><td class="phoenix-grid-cell${altClass}" colspan="${columns.length}" bgcolor="${rowBg.attr}" style="background-color:${rowBg.css};border:${hairline};padding:8px 3px;mso-padding-alt:10px 12px;font-family:${font};font-size:14px;line-height:1.7">${sentence
+            .map((line) => {
+              const arabic = /[\u0600-\u06ff]/.test(line);
+              return `<div dir="${arabic ? "rtl" : "ltr"}" style="text-align:${arabic ? "right" : "left"}">${ink(escapeEmailHtml(line.trim()), 14, "normal")}</div>`;
+            })
+            .join("")}</td></tr>`;
+      return `<tr class="phoenix-grid-row${altClass}" bgcolor="${rowBg.attr}">${cells}</tr>${underRow}`;
     })
     .join("");
 
@@ -290,6 +303,7 @@ export function renderPhoenixDataGrid(
 export function renderPhoenixDataGridText(
   columns: readonly PhoenixEmailGridColumn[],
   rows: readonly (readonly (PhoenixEmailGridCell | string | number | null | undefined)[])[],
+  under?: readonly (string | null | undefined)[],
 ) {
   if (columns.length === 0 || rows.length === 0) return "";
 
@@ -307,7 +321,8 @@ export function renderPhoenixDataGridText(
   const line = (cells: readonly string[]) =>
     cells.map((cell, index) => cell.padEnd(widths[index]!)).join("  |  ").trimEnd();
 
-  return [line(columns.map((column) => column.label)), ...matrix.map(line)].join("\n");
+  const body = matrix.flatMap((cells, index) => (under?.[index]?.trim() ? [line(cells), under[index]!.trim(), ""] : [line(cells)]));
+  return [line(columns.map((column) => column.label)), ...body].join("\n").trimEnd();
 }
 
 /** Several headed zebra tables in sequence — the sectioned alternative to one long
