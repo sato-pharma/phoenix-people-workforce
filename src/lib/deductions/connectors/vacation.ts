@@ -1,13 +1,14 @@
 // Unified Deductions module: Unpaid Vacation + Insufficient Balance Vacation
 // category connectors — one shared query builder, split by
 // v2_vacation_requests.unpaid_reason (a real, already-coded enum:
-// 'first_six_months' | 'insufficient_balance' | 'missing_hire_date').
+// 'first_six_months' | 'insufficient_balance' | 'late_emergency' | 'missing_hire_date').
 //
 // insufficient_balance is the one reason that's a genuine balance-math
 // shortfall; first_six_months (a flat policy block, pre-entitlement) and
 // missing_hire_date (a data-quality fallback with no balance period to
 // compute) both represent "not entitled to paid leave right now" for reasons
 // unrelated to balance math, so they land together as plain Unpaid Vacation.
+// So does late_emergency, same-day leave sent after the morning cutoff (owner, 31 Dec 2026).
 // Ported from deductions-governance/connectors/vacation.ts's query shape,
 // which took every unpaid_duration_days > 0 row with no reason filter at all.
 
@@ -15,7 +16,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { canonicalHrIdKey } from "@/lib/hr-id.ts";
 import { scanVisitsForRangeIncludingDeparted } from "@/lib/crm/reads.ts";
-import { normalizeVacationDayPart } from "@/lib/vacation/calculations.ts";
+import { EMERGENCY_CUTOFF_LABEL, normalizeVacationDayPart } from "@/lib/vacation/calculations.ts";
 import { calculatePaymentForRequest } from "@/lib/vacation/service.ts";
 import { getBaseSalaryMap } from "@/lib/payroll/copilot/feeders.ts";
 import { assertBaseSalaryMapLoaded, assertSourceScanned } from "./health.ts";
@@ -466,7 +467,9 @@ async function collectVacationCandidatesByReason(input: {
       calculationStatus: estimatedAmount != null && alsoWorked.length === 0 ? "calculated" : "requires_review",
       severity: alsoWorked.length > 0 ? "Review" : "Medium",
       reason: reasonWithDayNotes([
-        input.reasonLabel,
+        row.unpaid_reason === "late_emergency"
+          ? `Approved emergency vacation is unpaid because it was sent after ${EMERGENCY_CUTOFF_LABEL} on the day itself`
+          : input.reasonLabel,
         clipped.spansMonthBoundary
           ? `${clipped.daysInMonth} of ${totalUnpaidDays} unpaid ${plural(totalUnpaidDays, "day")} fall in this month (request runs ${startDate} to ${endDate})`
           : null,
@@ -836,7 +839,7 @@ export async function collectUnpaidVacationCandidates(input: {
   month: number;
   year: number;
 }): Promise<DeductionsCandidateDraft[]> {
-  const unpaidReasons = ["first_six_months", "missing_hire_date"];
+  const unpaidReasons = ["first_six_months", "late_emergency", "missing_hire_date"];
   const [fromRequests, fromCrm] = await Promise.all([
     collectVacationCandidatesByReason({
       ...input,

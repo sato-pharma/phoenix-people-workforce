@@ -17,12 +17,15 @@ import {
   isWithinFirstSixMonths,
   pastVacationBalancePeriods,
 } from "../src/lib/vacation/calculations.ts";
+import { createAccessContext } from "../src/lib/auth/permissions.ts";
 import { DEPARTED_EMPLOYMENT_STATUSES, hasDepartedEmployment } from "../src/lib/auth/session-lifecycle.ts";
+import { currentCairoDateOnlyIso } from "../src/lib/i18n/format.ts";
 import {
   annualBalanceLedgerDays,
   buildEmployeeEligibilityRows,
   calculatePaymentForRequest,
   getCarriedDaysFromPreviousPeriods,
+  getVacationReportData,
   requestableAnnualLeaveDays,
 } from "../src/lib/vacation/service.ts";
 import { annualBalanceLabel, carriedLeaveDebtLabel, movedInLeaveLabel } from "../src/lib/vacation/report-display.ts";
@@ -1259,13 +1262,15 @@ export async function runDeductionsLeaveBalanceTests() {
       );
       return answers;
     };
-    const carriedInto = (today: string) => (hrId: string) =>
-      getCarriedDaysFromPreviousPeriods({
+    const carriedInto = (today: string) => async (hrId: string) => {
+      const { debtDays, movedInDays } = await getCarriedDaysFromPreviousPeriods({
         currentPeriodStart: getVacationBalancePeriod({ employeeHrId: hrId, hireDate: HIRED, referenceDate: today })!.periodStart,
         employeeHrId: hrId,
         hireDate: HIRED,
         today,
       });
+      return { debtDays, movedInDays };
+    };
     assert.equal(getVacationBalancePeriod({ employeeHrId: "MR-20", hireDate: HIRED, referenceDate: TODAY })?.periodStart, "2026-01-10");
 
     // (a) THE HEADLINE. 23 days against 21 in the period that ended 2026-01-10 leaves 2 owed; 3 days
@@ -1446,5 +1451,59 @@ export async function runDeductionsLeaveBalanceTests() {
     assert.equal(movedInLeaveLabel(1), "Includes 1 day from the leave year before");
     assert.equal(movedInLeaveLabel(0), null);
     assert.deepEqual(fiveLeft.reviewFlags, rowFor("MR-31", usedIn2026(21), HIRED, NEXT_YEAR).reviewFlags, "days that moved in are no fault to review");
+  }
+
+  // 13. A MANAGER'S REPORT AND THE PRICE OF THE NEXT REQUEST ARE ONE FIGURE FOR A RE-HIRED PERSON TOO (31 Dec
+  // 2026). The report itself, run as the District Manager: it read only the requests he may OPEN, which leaves out
+  // the earlier record's (B-3 has left, and never reported to him), so CN-0013 read with 9 more days than a request
+  // is priced on. The days are counted now, and still not one of those requests is shown to him.
+  {
+    const HIRED_AGAIN = "2026-11-01";
+    const today = currentCairoDateOnlyIso();
+    const inThisYear = getVacationBalancePeriod({ employeeHrId: "CN-0013", hireDate: HIRED_AGAIN, referenceDate: today })!.periodStart;
+    const person = (hrId: string, name: string, more: Record<string, unknown>) => ({
+      employment_status: "active", full_name: name, hire_date: "2021-01-10", hr_id: hrId, job_title: "Medical Representative", ...more,
+    });
+    const leave = (hrId: string, id: string, days: number, startDate: string) => ({
+      created_at: "2026-01-01T08:00:00+00:00", day_part: "full_day", duration_days: days, employee_hr_id: hrId, employee_name: hrId, end_date: startDate, id,
+      paid_duration_days: days, payment_status: "paid", request_code: id, start_date: startDate, status: "approved", unpaid_duration_days: 0, vacation_type: "annual",
+    });
+    const leaverYear = getVacationBalancePeriod({ employeeHrId: "MR-51", hireDate: "2021-01-10", referenceDate: today })!.periodStart;
+    await withPostgrestStandIn(
+      {
+        tables: {
+          attendance_annual_balance_charges: [
+            { days: 1, employee_hr_id: "MR-51", id: 1, source: "weekly_review", work_date: leaverYear },
+            { days: 1, employee_hr_id: "B-3", id: 2, source: "weekly_review", work_date: inThisYear },
+          ],
+          employees: [
+            person("MR-50", "Stand-in District Manager", { job_title: "District Manager", manager_hr_id: null }),
+            person("CN-0013", "Stand-in Rehired", { hire_date: HIRED_AGAIN, manager_hr_id: "MR-50" }),
+            person("B-3", "Stand-in Rehired", { employment_status: "resigned", hire_date: "2023-03-04", manager_hr_id: "MR-59" }),
+            person("MR-51", "Stand-in Leaver", { employment_status: "resigned", manager_hr_id: "MR-50" }),
+            person("MR-52", "Stand-in Stranger", { manager_hr_id: "MR-59" }),
+          ],
+          v2_vacation_requests: [
+            leave("B-3", "VAC-EARLIER", 8, inThisYear),
+            leave("CN-0013", "VAC-OWN", 0.5, inThisYear),
+            leave("MR-51", "VAC-LEAVER", 2, leaverYear),
+            leave("MR-52", "VAC-STRANGER", 5, leaverYear),
+          ],
+        },
+      },
+      async () => {
+        const manager = createAccessContext({ hrId: "MR-50", loginId: "mr-50", role: "District Manager", source: "session" });
+        const report = await getVacationReportData(manager, {});
+        const row = (hrId: string) => report.employeeEligibility.find((candidate) => candidate.hrId === hrId);
+        const priced = await calculatePaymentForRequest({ durationDays: 1, employeeHrId: "CN-0013", hireDate: HIRED_AGAIN, startDate: today, vacationType: "annual" });
+        assert.equal(priced.usedPaidDays, 9.5, "a request is priced on 9.5 days used, 9 of them under the earlier record");
+        assert.equal(row("CN-0013")?.annualUsedDays, 9.5, "HEADLINE: the manager's report counts the days a re-hired person took under the earlier record");
+        assert.equal(row("CN-0013")?.annualBalanceDays, priced.balanceBeforeDays, "HEADLINE: and shows the balance the next request is priced on, never more");
+        assert.equal(row("MR-51")?.annualUsedDays, 3, "a leaver with a row reads the same way: 2 taken and 1 charged");
+        assert.deepEqual(report.rows.map((request) => request.id), ["VAC-OWN"], "WHICH requests he may open has not moved: not the earlier record's, not the leaver's");
+        assert.equal(row("MR-52"), undefined, "and nobody else's balance came with it");
+        assert.equal(row("B-3"), undefined, "the earlier record gets no row of its own");
+      },
+    );
   }
 }

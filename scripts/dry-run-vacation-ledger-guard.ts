@@ -171,7 +171,7 @@ async function main() {
         .select("id,employee_hr_id,employee_name,start_date,end_date,unpaid_duration_days,unpaid_reason")
         .eq("status", "approved")
         .gt("unpaid_duration_days", 0)
-        .in("unpaid_reason", ["first_six_months", "missing_hire_date"])
+        .in("unpaid_reason", ["first_six_months", "late_emergency", "missing_hire_date"])
         .lte("start_date", `${monthKey}-31`)
         .gte("end_date", `${monthKey}-01`),
     "id",

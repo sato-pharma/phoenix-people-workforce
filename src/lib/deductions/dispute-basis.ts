@@ -14,6 +14,7 @@
 // a WHITELIST of keys per source, never from walking the object: an unknown key is left out rather
 // than printed, which is the safe direction for a screen the owner reads names on.
 
+import { EMERGENCY_CUTOFF_LABEL } from "@/lib/vacation/calculations.ts";
 import type {
   DeductionDisputeBasis,
   DeductionDisputeDecision,
@@ -89,9 +90,9 @@ const SOURCE_PROFILES: Record<string, SourceProfile> = {
       "The CRM recorded the person on vacation, and the leave balance did not cover it, so those days are unpaid.",
   },
   vacation_balance: {
-    detectedBy: "Leave balance — vacation beyond the entitlement",
+    detectedBy: "Leave request — approved with unpaid days",
     explanation:
-      "An approved vacation request used more days than the leave balance allowed. The days beyond the entitlement are unpaid and are charged to the month they fall in.",
+      "An approved vacation request has unpaid days, for the reason given here. They are charged to the month they fall in.",
   },
   holiday_bridge: {
     detectedBy: "Holiday bridge",
@@ -146,6 +147,7 @@ const UNPAID_REASON_LABELS: Record<string, string> = {
   first_six_months: "Still inside the first six months of service, so there is no paid entitlement yet",
   missing_hire_date: "No hire date on record, so the entitlement could not be worked out",
   insufficient_balance: "The leave balance did not cover the request",
+  late_emergency: `Leave for the same day, sent after ${EMERGENCY_CUTOFF_LABEL}`,
   no_balance: "No leave balance was available",
 };
 

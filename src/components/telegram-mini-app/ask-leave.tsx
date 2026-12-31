@@ -18,7 +18,14 @@ import { utcDate } from "@/lib/format/cairo-datetime";
 import { isConnectionFailure, readFailureMessage } from "@/lib/http/connection-words";
 import type { AskLeaveDetails, AskLeaveReceipt } from "@/lib/notifications/telegram-mini-app/ask";
 import { ASK_UNCONFIRMED } from "@/lib/notifications/telegram-mini-app/ask-words";
-import { calculateVacationDurationDays, getVacationPolicyToday, getVacationPolicyWarnings } from "@/lib/vacation/calculations";
+import {
+  calculateVacationDurationDays,
+  EMERGENCY_CUTOFF_HOUR,
+  emergencySentLate,
+  getVacationPolicyToday,
+  LATE_TODAY_WITH_LATER_DAYS,
+  lateTodayWithLaterDays,
+} from "@/lib/vacation/calculations";
 import { VACATION_DAY_PARTS, VACATION_REQUEST_TYPES, type VacationDayPart } from "@/lib/vacation/types";
 import { BreakableCode } from "@/components/ui/breakable-code";
 
@@ -110,8 +117,8 @@ export function AskLeave({ initData, leave, onBack, onSent }: { initData: string
 
   // The service files a one-day annual request for today as Emergency; the person is told before, not after.
   const sameDay = type === "annual" && run !== null && run.start === today && run.end === today;
-  const tooLateToday =
-    sameDay && getVacationPolicyWarnings({ dayPart, endDate: today, startDate: today, vacationType: "emergency" }).length > 0;
+  const tooLateToday = sameDay && emergencySentLate({ dayPart, startDate: today, vacationType: "emergency" });
+  const todayGoesAlone = run !== null && lateTodayWithLaterDays({ dayPart, endDate: run.end, startDate: run.start, vacationType: type });
   const overBalance = type === "annual" && !leave.note && duration !== null && !duration.error && duration.days > leave.availableDays;
 
   // A compensatory day is used from the event's own day up to 14 days after it.
@@ -121,6 +128,7 @@ export function AskLeave({ initData, leave, onBack, onSent }: { initData: string
     !run ||
     !duration ||
     Boolean(duration.error) ||
+    todayGoesAlone ||
     (type === "sick" && documents.length === 0) ||
     (type === "other" && !reason.trim()) ||
     (type === "compensatory" && (!event.name.trim() || !event.date || !event.location.trim() || !event.manager1.trim() || !photo));
@@ -332,7 +340,8 @@ export function AskLeave({ initData, leave, onBack, onSent }: { initData: string
               </p>
             )}
             {sameDay ? <Notice>Leave for today is filed as Emergency Vacation.</Notice> : null}
-            {tooLateToday ? <Notice tone="warn">It is past 10:00, so a full day or a morning off today is filed as unpaid.</Notice> : null}
+            {tooLateToday ? <Notice tone="warn">It is past {EMERGENCY_CUTOFF_HOUR}:00, so a full day or a morning off today is unpaid.</Notice> : null}
+            {todayGoesAlone ? <Notice tone="warn">{LATE_TODAY_WITH_LATER_DAYS}</Notice> : null}
             {overBalance ? (
               <Notice tone="warn">This is more than the {dayCount(leave.availableDays).toLowerCase()} you have left. The extra may be unpaid.</Notice>
             ) : null}
