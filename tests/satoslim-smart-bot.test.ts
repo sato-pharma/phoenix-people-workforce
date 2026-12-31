@@ -141,16 +141,19 @@ export async function runSatoslimSmartBotTests() {
   assert.equal(deliveryAsked.outcome, "faq_answered");
   assert.equal(sent(deliveryAsked).text, ctx.replies.team_contact, "🔒 a delivery question gets the specialist's number, never a time");
   assert.ok(!JSON.stringify(deliveryAsked.send).includes("يومين"), "the model's delivery time is never sent");
-  // 🔒 A health question never gets the model's words, whatever it wrote: the doctor's page, and nothing else.
+  // 🔒 A health question never gets the model's words, whatever it wrote: the owner's approved answer to the condition the
+  // buyer named, with the doctor's page under it (31 Dec 2026), or the doctor's page alone.
   const medical = smart(done({ doneReplySent: true }), "انا باخد دوا للغدة ينفع معاه", { intent: "question", reply: "أيوه ينفع تاخده مع دوا الغدة", topic: "medical" });
   assert.equal(medical.outcome, "faq_answered");
-  assert.equal(sent(medical).text, ctx.replies.faq_doctor, "a medical question gets the doctor's Facebook page");
+  assert.equal(sent(medical).text, `${ctx.replies.health_other}\n\n${ctx.replies.faq_doctor}`, "the approved answer for any other condition, then the doctor's Facebook page");
+  const dose = smart(done({ doneReplySent: true }), "الجرعه", { intent: "question", reply: "قرصين في اليوم", topic: "medical" });
+  assert.deepEqual(dose.send, [{ kind: "text", text: ctx.replies.faq_doctor }], "a dose is none of the six: the doctor's page alone");
   assert.match(sent(medical).text ?? "", /facebook\.com/);
   assert.ok(!JSON.stringify(medical.send).includes("أيوه ينفع"), "the model's health answer is never sent");
   // The backstop: a reading that MISSED the health question (no topic, its own answer) still sends the doctor's page.
   const missed = smart(done({ doneReplySent: true }), "ينفع اخده مع دوا الضغط؟", { intent: "question", reply: "أيوه مفيش مشكلة خالص 🌿" });
   assert.equal(missed.outcome, "faq_answered", "a health question the reading missed still goes to the doctor's page");
-  assert.equal(sent(missed).text, ctx.replies.faq_doctor);
+  assert.equal(sent(missed).text, `${ctx.replies.health_diabetes}\n\n${ctx.replies.faq_doctor}`);
   assert.ok(!JSON.stringify(missed.send).includes("مفيش مشكلة"), "and the model's words on it are never sent");
   const healthInReply = smart(done({ doneReplySent: true }), "ينفع لبنتي؟", { intent: "question", reply: "مناسب ومن غير أي أعراض جانبية 🌿" });
   assert.ok(!JSON.stringify(healthInReply.send).includes("مناسب"), "a reply that itself talks health is never sent");

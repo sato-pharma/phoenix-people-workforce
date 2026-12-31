@@ -25,7 +25,9 @@
  */
 
 import { buildTemplateMessage, type InboxTemplate } from "@/lib/whatsapp-inbox/graph";
+import { SATOSLIM_HEALTH_ANSWERS, type SatoslimHealthKey } from "../health-answers";
 import { SATOSLIM_REMINDER_UNDELIVERED_PREFIX, SATOSLIM_UNDELIVERED_PREFIX } from "./delivery-shape";
+import { healthAnswersFor, healthConditionsIn, withoutAPress } from "./health-conditions";
 
 // ── Limits (Meta's own, so a message is refused here with a sentence rather than by Meta with a code) ──
 
@@ -657,7 +659,9 @@ export type SatoslimAutoReplyKey =
   | "faq_menu"
   | "faq_offers"
   | "offer_chosen"
-  | "faq_doctor";
+  | "faq_doctor"
+  | "medical_menu"
+  | `health_${SatoslimHealthKey}`;
 
 export type SatoslimAutoReply = {
   key: SatoslimAutoReplyKey;
@@ -665,10 +669,13 @@ export type SatoslimAutoReply = {
   note: string;
   defaultBody: string;
   /** The page groups the two choices' answers apart from the chat's own replies. */
-  group: "chat" | "questions" | "smart";
+  group: "chat" | "questions" | "health" | "smart";
 };
 
-/** The doctor's page (owner, 8 Dec 2026: a medical question gets "the Facebook page link only"). */
+/**
+ * The doctor's page (owner, 8 Dec 2026). Since 31 Dec 2026 ("Send the six answers") it no longer stands alone: a buyer who
+ * names a condition gets the approved answer first, and a tap on سؤال طبي opens the list of the six.
+ */
 export const SATOSLIM_DOCTOR_PAGE = "https://www.facebook.com/share/1GTaJyMMQ9/";
 
 export const SATOSLIM_AUTO_REPLIES: readonly SatoslimAutoReply[] = [
@@ -768,9 +775,25 @@ export const SATOSLIM_AUTO_REPLIES: readonly SatoslimAutoReply[] = [
     defaultBody: `لأي سؤال طبي، كلم دكتور ساتوسليم على صفحتنا على فيسبوك:\n${SATOSLIM_DOCTOR_PAGE} 🩺`,
     group: "questions",
     key: "faq_doctor",
-    label: "سؤال طبي — the doctor's page",
-    note: "Answers سؤال طبي, and every health question a buyer types: the doctor's Facebook page only. The bot never answers a medical question itself.",
+    label: "The doctor's page",
+    note: "Sent under a tap on سؤال طبي, under the health answer of a buyer who typed their condition, and alone when the question is not about one of the six (a dose, a result, an age).",
   },
+  {
+    defaultBody: "سؤالك عن حاجة من دي؟ اختار من القائمة 👇",
+    group: "health",
+    key: "medical_menu",
+    label: "سؤال طبي: the list",
+    note: "Sent when the buyer taps سؤال طبي, with the doctor's page under it and a list of the six questions below. A tap on one sends its answer.",
+  },
+  ...SATOSLIM_HEALTH_ANSWERS.map(
+    (answer): SatoslimAutoReply => ({
+      defaultBody: answer.whatsapp ?? answer.text,
+      group: "health",
+      key: `health_${answer.key}`,
+      label: answer.label,
+      note: "Sent when the buyer picks this from the list, or types it. The words are the ones you approved. A change here changes WhatsApp only, never the comments page.",
+    }),
+  ),
   {
     defaultBody: "",
     group: "smart",
@@ -922,6 +945,26 @@ export type SatoslimFaqTopic = "offers" | "medical";
 /** What a buyer can ask: the two choices, when the order arrives (→ the specialist's number), or a person. */
 export type SatoslimAsk = SatoslimFaqTopic | "specialist" | "contact";
 
+/** The six questions under سؤال طبي, as the buyer reads them on the list (Meta: at most 24 characters). */
+export const SATOSLIM_HEALTH_TITLES: Record<SatoslimHealthKey, string> = {
+  breastfeeding: "الرضاعة",
+  diabetes: "السكر أو الضغط",
+  kidney: "مشاكل الكلى",
+  liver: "مشاكل الكبد",
+  other: "حالة تانية أو أدوية",
+  pregnancy: "الحمل",
+};
+const HEALTH_PREFIX = "HEALTH";
+
+export function healthReplyId(key: SatoslimHealthKey): string {
+  return `${HEALTH_PREFIX}|${key}`;
+}
+
+/** The row of the health list a tap names, or null. */
+function healthFromReplyId(replyId: string | null): SatoslimHealthKey | null {
+  return SATOSLIM_HEALTH_ANSWERS.find((answer) => healthReplyId(answer.key) === replyId)?.key ?? null;
+}
+
 /** Button words live in code (Meta: at most 20 characters); the replies they open are the owner's. */
 export const SATOSLIM_FAQ_BUTTONS: Record<SatoslimFaqTopic, string> = { medical: "سؤال طبي", offers: "العروض والأسعار" };
 export const SATOSLIM_FAQ_MAIN: readonly SatoslimFaqTopic[] = ["offers", "medical"];
@@ -945,6 +988,7 @@ export function askReplyId(ask: SatoslimAsk): string {
 
 function askFromReplyId(replyId: string | null): SatoslimAsk | null {
   if (!replyId) return null;
+  if (healthFromReplyId(replyId)) return "medical";
   return (Object.keys(ASK_REPLY_IDS) as SatoslimAsk[]).find((ask) => ASK_REPLY_IDS[ask] === replyId) ?? LEGACY_ASK_IDS.get(replyId) ?? null;
 }
 
@@ -966,9 +1010,14 @@ export function parseAsk(inbound: Pick<SatoslimInbound, "replyId" | "text">): Sa
   const text = normaliseArabic(inbound.text ?? "");
   if (!text) return null;
   if (text === normaliseArabic(SATOSLIM_CONTACT_TITLE)) return "contact";
-  const words = new Set(text.split(" "));
-  for (const [ask, list] of ASK_WORDS) if (list.some((word) => words.has(word))) return ask;
-  return null;
+  // A named condition is a medical question, kidney and liver included. "Any other condition" is left to the AI reading,
+  // which tells a question from a complaint — unless the message would be answered with the prices alone.
+  const conditions = healthConditionsIn(text);
+  if (conditions.some((key) => key !== "other")) return "medical";
+  // "ضغط علي الطلب بالخطا" is a press by mistake, never blood pressure.
+  const words = new Set(withoutAPress(text).split(" "));
+  const ask = ASK_WORDS.find(([, list]) => list.some((word) => words.has(word)))?.[0] ?? null;
+  return ask && conditions.length > 0 ? "medical" : ask;
 }
 
 /** Words that make a message a question, after normaliseArabic. */
@@ -1086,6 +1135,7 @@ export type SatoslimOutgoing =
   | { kind: "text"; text: string }
   | { kind: "decision_buttons"; body: string }
   | { kind: "faq_menu"; body: string }
+  | { kind: "medical_list"; body: string }
   | { kind: "offer_list"; body: string };
 
 export type SatoslimStep = {
@@ -1140,10 +1190,29 @@ function menu(body: string): SatoslimOutgoing {
   return { body, kind: "faq_menu" };
 }
 
-/** What an ask is answered with: the offers as the list to pick from, a medical question as the doctor's page only. */
-function answerAsk(ask: SatoslimAsk, ctx: SatoslimStepContext): SatoslimOutgoing[] {
+/**
+ * What a medical question is answered with (owner, 31 Dec 2026: "Send the six answers"). 🔒 Only his approved answers and
+ * the doctor's page, never a word of the bot's own:
+ *  - a row of the list → its answer (the doctor's page stands on the list just above it);
+ *  - a condition the buyer typed → its answer, with the doctor's page under it;
+ *  - سؤال طبي with nothing named → the list of the six, with the doctor's page in it;
+ *  - anything else (a dose, a result, an age, a side effect) → the doctor's page, as before.
+ */
+function answerMedical(inbound: Pick<SatoslimInbound, "replyId" | "text">, ctx: SatoslimStepContext): SatoslimOutgoing[] {
+  const doctor = replyIn(ctx, "faq_doctor");
+  const picked = healthFromReplyId(inbound.replyId);
+  if (picked) return [{ kind: "text", text: replyIn(ctx, `health_${picked}`) }];
+  const said = normaliseArabic(inbound.text ?? "");
+  const answers = healthAnswersFor(healthConditionsIn(said)).map((key) => replyIn(ctx, `health_${key}`));
+  if (answers.length > 0) return [...answers.slice(0, -1), `${answers.at(-1)}\n\n${doctor}`].map((text) => ({ kind: "text", text }));
+  if (!said || said.split(" ").includes("طبي")) return [{ body: `${replyIn(ctx, "medical_menu")}\n\n${doctor}`, kind: "medical_list" }];
+  return [{ kind: "text", text: doctor }];
+}
+
+/** What an ask is answered with: the offers and the health questions as lists to pick from, the rest as words. */
+function answerAsk(ask: SatoslimAsk, inbound: Pick<SatoslimInbound, "replyId" | "text">, ctx: SatoslimStepContext): SatoslimOutgoing[] {
   if (ask === "offers") return [{ body: replyIn(ctx, "faq_offers"), kind: "offer_list" }];
-  if (ask === "medical") return [{ kind: "text", text: replyIn(ctx, "faq_doctor") }];
+  if (ask === "medical") return answerMedical(inbound, ctx);
   return [{ kind: "text", text: replyIn(ctx, "team_contact") }];
 }
 
@@ -1231,7 +1300,7 @@ function resumeParked(state: SatoslimConversationState, inbound: Pick<SatoslimIn
   if (offer) return closeWithOffer(withOffer(state.buyerDecision === "change" ? { ...answers, change_request: typed ?? offerName(offer) } : answers, offer), offer, ctx);
   if (state.buyerDecision !== "confirmed") return decide(state.buyerDecision, answers, ctx);
   const ask = parseAsk(inbound);
-  if (ask) return { outcome: askOutcome(ask), patch: { answers: answersAfterAsk(ask, answers, typed) ?? answers, current_question_key: null, status: "done" }, send: answerAsk(ask, ctx) };
+  if (ask) return { outcome: askOutcome(ask), patch: { answers: answersAfterAsk(ask, answers, typed) ?? answers, current_question_key: null, status: "done" }, send: answerAsk(ask, inbound, ctx) };
   return { outcome: "completed", patch: { answers, current_question_key: null, status: "done" }, send: [menu(replyIn(ctx, "confirmed_ack"))] };
 }
 
@@ -1265,7 +1334,7 @@ export function decideInboundStep(state: SatoslimConversationState, inbound: Pic
     const ask = parseAsk(inbound);
     if (ask) {
       const next = answersAfterAsk(ask, answers, typed) ?? answers;
-      return { outcome: askOutcome(ask), patch: next !== state.answers ? { answers: next } : {}, send: answerAsk(ask, ctx) };
+      return { outcome: askOutcome(ask), patch: next !== state.answers ? { answers: next } : {}, send: answerAsk(ask, inbound, ctx) };
     }
     if (state.doneReplySent) return { outcome: "kept_after_done", patch: typed ? { answers } : {}, send: [] };
     return { outcome: "after_done", patch: { ...(typed ? { answers } : {}), done_reply_sent: true }, send: [menu(replyIn(ctx, "after_done"))] };
@@ -1283,7 +1352,7 @@ export function decideInboundStep(state: SatoslimConversationState, inbound: Pic
       return {
         outcome: askOutcome(ask),
         patch: { ...(answers ? { answers } : {}), status: "open" },
-        send: [...answerAsk(ask, ctx), { body: replyIn(ctx, "decision_again"), kind: "decision_buttons" }],
+        send: [...answerAsk(ask, inbound, ctx), { body: replyIn(ctx, "decision_again"), kind: "decision_buttons" }],
       };
     };
     const asked = parseMidChatQuestion(inbound);
@@ -1303,7 +1372,7 @@ export function decideInboundStep(state: SatoslimConversationState, inbound: Pic
     const asked = parseMidChatQuestion(inbound);
     if (asked) {
       const answers = answersAfterAsk(asked, state.answers, typedAnswer(inbound));
-      return { outcome: askOutcome(asked), patch: answers ? { answers } : {}, send: [...answerAsk(asked, ctx), { kind: "text", text: replyIn(ctx, "change_ask") }] };
+      return { outcome: askOutcome(asked), patch: answers ? { answers } : {}, send: [...answerAsk(asked, inbound, ctx), { kind: "text", text: replyIn(ctx, "change_ask") }] };
     }
     const typed = typedAnswer(inbound);
     const offer = parseOfferChoice(inbound, { offersShown });
@@ -1388,10 +1457,24 @@ export function offerListMessage(body: string): Record<string, unknown> & { type
   };
 }
 
+/** سؤال طبي: the six health questions, as a list the buyer taps. */
+export function medicalListMessage(body: string): Record<string, unknown> & { type: string } {
+  const rows = SATOSLIM_HEALTH_ANSWERS.map(({ key }) => ({ id: healthReplyId(key), title: SATOSLIM_HEALTH_TITLES[key].slice(0, SATOSLIM_LIST_ROW_MAX) }));
+  return {
+    interactive: {
+      action: { button: "اختار سؤالك", sections: [{ rows: rows.slice(0, SATOSLIM_LIST_ROWS_MAX), title: SATOSLIM_FAQ_BUTTONS.medical }] },
+      body: { text: body.slice(0, SATOSLIM_BODY_MAX) },
+      type: "list",
+    },
+    type: "interactive",
+  };
+}
+
 export function outgoingMessage(outgoing: SatoslimOutgoing, labels: SatoslimButtonLabels): Record<string, unknown> & { type: string } {
   if (outgoing.kind === "text") return { text: { body: outgoing.text, preview_url: false }, type: "text" };
   if (outgoing.kind === "faq_menu") return faqMenuMessage(outgoing.body);
   if (outgoing.kind === "offer_list") return offerListMessage(outgoing.body);
+  if (outgoing.kind === "medical_list") return medicalListMessage(outgoing.body);
   return decisionButtonsMessage(outgoing.body, labels);
 }
 

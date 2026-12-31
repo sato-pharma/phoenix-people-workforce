@@ -1031,7 +1031,7 @@ function testReadyAnswers(): void {
   assert.match(readFileSync("src/components/admin/satoslim/satoslim-comment-lists.tsx", "utf8"), /^\s*<SatoslimCommentReadyAnswers \/>$/m, "they stand on the page beside who is waiting");
   assert.doesNotMatch(panel, /fetch\(|<textarea|<input|contentEditable/i, "the panel copies and sends nothing");
   assert.doesNotMatch(panel, /rounded|overflow-x-auto|overflow-x-scroll|min-w-\[|truncate|line-clamp/, "square edges, no sideways scroll, text wraps");
-  for (const file of ["run.ts", "readings.ts", "meta.ts", "rules.ts"]) assert.doesNotMatch(readFileSync(`src/lib/satoslim-orders/comments/${file}`, "utf8"), /ready-answers/, "nothing that sends can reach them");
+  for (const file of ["run.ts", "readings.ts", "meta.ts", "rules.ts"]) assert.doesNotMatch(readFileSync(`src/lib/satoslim-orders/comments/${file}`, "utf8"), /ready-answers|health-answers/, "nothing that sends under a comment can reach them");
 }
 
 /** The public privacy page tells strangers, and Meta, how long their words are kept: it may never say another number. */
