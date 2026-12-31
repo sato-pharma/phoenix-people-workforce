@@ -20,6 +20,9 @@
 // drained inside THIS module. `timings` and `jobs` are recorded from other chunks, which left both empty
 // until 24 Oct 2026; their stores now live on `globalThis`, so every chunk records into the one drained here.
 //
+// Since 2026-12-31 it also carries `processor`: how long this minute the page thread ran, and how long it was ready to run
+// but Railway's machine gave it no processor (processor-share.ts). A long wait beside a freeze is the machine, not our code.
+//
 // Started once from instrumentation.ts, production only: a dev server or a test run has no use
 // for a line every minute, and the timer is unref'd so it never holds a process open.
 
@@ -27,6 +30,7 @@ import { PerformanceObserver, constants as perfConstants, monitorEventLoopDelay 
 import { getHeapStatistics } from "node:v8";
 
 import { logInfo, logWarning } from "@/lib/observability/log";
+import { processorShareBetween, readProcessorShare } from "@/lib/observability/processor-share";
 import { drainJobWindow } from "@/lib/observability/running-jobs";
 import { drainTimings } from "@/lib/observability/timings";
 import { resolveProcessRole, type ProcessRole } from "@/lib/platform/process-role";
@@ -174,6 +178,7 @@ export function startProcessHealthReporter(): void {
   const histogram = monitorEventLoopDelay({ resolution: 20 });
   histogram.enable();
   let lastStallAtMs: number | null = null;
+  let processorBefore = readProcessorShare();
 
   // The collections of the current minute, observed and drained in this module instance.
   const gcWindow = createGcWindow();
@@ -202,6 +207,9 @@ export function startProcessHealthReporter(): void {
         recordGc(gcWindow, gcKindOf(entry as unknown as GcEntryLike), entry.duration);
       }
       const gc = drainGcWindow(gcWindow);
+      const processorNow = readProcessorShare();
+      const processor = processorShareBetween(processorBefore, processorNow);
+      processorBefore = processorNow;
       logInfo("process health", {
         labels: { event: "process_health" },
         context: {
@@ -212,6 +220,7 @@ export function startProcessHealthReporter(): void {
           heapLimitMb: toMb(getHeapStatistics().heap_size_limit),
           heapUsedMb: toMb(memory.heapUsed),
           jobs,
+          processor,
           role,
           rssMb: toMb(memory.rss),
           timings: drainTimings(),
@@ -233,6 +242,7 @@ export function startProcessHealthReporter(): void {
             gcTotalMs: gc.totalMs,
             heapUsedMb: toMb(memory.heapUsed),
             jobs,
+            processor,
             role,
             rssMb: toMb(memory.rss),
             sinceLastStallS,

@@ -850,8 +850,24 @@ function employeeEligibilityFilterMatches(
     .some((value) => String(value).toLowerCase().includes(search));
 }
 
+/**
+ * Rows by the person they are filed under, for a list that is asked once per employee. Asking every leave row "is this
+ * his?" for each employee and each of his leave years held the page server for 0.8 s (31 Dec 2026).
+ */
+function rowsByPerson<T extends { employeeHrId: string }>(rows: readonly T[]): (hrIds: readonly string[]) => T[] {
+  const byPerson = new Map<string, T[]>();
+  for (const row of rows) {
+    const key = canonicalHrId(row.employeeHrId);
+    if (!key) continue;
+    const own = byPerson.get(key);
+    if (own) own.push(row);
+    else byPerson.set(key, [row]);
+  }
+  return (hrIds) => [...new Set(hrIds.map(canonicalHrId))].flatMap((key) => (key ? byPerson.get(key) ?? [] : []));
+}
+
+/** `rows` are one person's own, those of an earlier record of theirs included. */
 function approvedPaidDaysFromRows(input: {
-  employeeHrId: string;
   periodEnd: string | null;
   periodStart: string | null;
   rows: VacationRequestRecord[];
@@ -860,10 +876,7 @@ function approvedPaidDaysFromRows(input: {
   const periodStart = input.periodStart;
   const periodEnd = input.periodEnd;
   if (!periodStart || !periodEnd) return 0;
-
   return input.rows.reduce((sum, row) => {
-    // The person's own rows and those of an earlier record of theirs (continuous-service.ts).
-    if (!ownAndEarlierRecordHrIds(input.employeeHrId).some((hrId) => hrIdsMatch(row.employeeHrId, hrId))) return sum;
     if (row.status !== "approved") return sum;
     if (row.startDate < periodStart || row.startDate >= periodEnd) return sum;
 
@@ -929,6 +942,8 @@ export function buildEmployeeEligibilityRows(input: {
    */
   balanceChargesUnavailable?: boolean;
 }): VacationEmployeeEligibilityRow[] {
+  const requestsOf = rowsByPerson(input.allScopedRows);
+  const chargesOf = rowsByPerson(input.balanceCharges ?? []);
   return input.employees
     .filter((employee) => employeeEligibilityFilterMatches(employee, input.filters))
     .map((employee) => {
@@ -941,19 +956,19 @@ export function buildEmployeeEligibilityRows(input: {
       // annual-balance ledger day. Asked for the current period, and for each EARLIER one below.
       // Both are counted under the person's own HR id and any earlier one, as request pricing does.
       const ledgerHrIds = ownAndEarlierRecordHrIds(employee.hrId);
+      const ownRequests = requestsOf(ledgerHrIds);
+      const ownCharges = chargesOf(ledgerHrIds);
       const usedPaidDaysIn = (window: { periodEnd: string; periodStart: string } | null) =>
         approvedPaidDaysFromRows({
-          employeeHrId: employee.hrId,
           periodEnd: window?.periodEnd ?? null,
           periodStart: window?.periodStart ?? null,
-          rows: input.allScopedRows,
+          rows: ownRequests,
           vacationType: "annual",
         }) +
-        (input.balanceCharges ?? [])
+        ownCharges
           .filter(
             (charge) =>
               Boolean(window) &&
-              ledgerHrIds.some((hrId) => hrIdsMatch(charge.employeeHrId, hrId)) &&
               charge.workDate >= (window?.periodStart ?? "") &&
               charge.workDate < (window?.periodEnd ?? ""),
           )

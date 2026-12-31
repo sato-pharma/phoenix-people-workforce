@@ -88,9 +88,15 @@ routes load lazily, so the entry is an empty shell and the page's own code, with
 production build (the staging copy, a second server with no keys): 0.8 s for the portal's home, 0.67 s for the first
 sign-in check. `src/lib/platform/page-code-warm-up.ts` now loads the code of all 2,109 pages and answers when the server
 starts: 3.5 s after Next's own start-up loading, none failed, 0.3 s the longest step, and the first sign-in check then held the
-server for 13 ms. A new server waited at least 73 s for its first visitor on each of 14 releases, so it is done in time.
-It keeps about 95 MB more (195 MB in the first minutes, before memory is cleaned). The browser's half of a page is left alone: 0.02 to 0.12 s.
+server for 13 ms. It keeps about 95 MB more (195 MB in the first minutes, before memory is cleaned). The browser's half of a page is left alone: 0.02 to 0.12 s.
 The log line is `page_code_warmed`; `PHOENIX_PAGE_CODE_WARM_UP=off` switches it off.
+
+**Nobody is let in until the pages are loaded.** The first version counted on time: 14 releases had each waited at least 73 s
+for their first visitor. That was CI still running behind the release gate, and the very next release came with its CI already
+green. Its first visitor arrived 17 s after the start while the loading took 32 s; the release after that, 20.8 s of loading
+with people already in, held them for 2.2 s. Now `/api/readyz` answers "not ready" (`checks.pages: false`) until the loading ends, and
+Railway keeps the old version serving (`src/lib/platform/start-up-hold.ts`). The hold ends however the loading ended, and by
+itself after two minutes, so a page that never loads cannot stop a release.
 
 Two were too short to say. The other six were sums, measured the same way as above, the answer the same byte for byte:
 
@@ -107,6 +113,21 @@ Two were too short to say. The other six were sums, measured the same way as abo
 4.6 s one was traced from Railway's request log: one line is written as each answer ends, so the freeze is the gap in which none
 ended, and the answer that began before it and ended with it was the cause. A freeze of two seconds or more is now
 always read (`FREEZE_ALWAYS_READ_AFTER_MS`).
+
+**Two more it named the same day, on the releases after:**
+
+| What | Longest stop before | After | Why |
+| --- | ---: | ---: | --- |
+| The Vacation Report's balances | 0.8 s | 0.03 s | 1,029 leave requests asked "is this his?" for each of 269 people and each of his leave years. Same answer byte for byte |
+| The first paper, card or certificate printed after a release | 0.86 s | none | The print engine was loaded by whoever printed first; it is loaded at start-up now |
+
+**And two of 1.2 and 1.3 s that named no code: the machine.** Railway runs many customers on one machine. That one carried
+110 to 140 jobs on 48 processors, and since its start the page thread had run for 140 s and waited 139 s for a processor to run on
+(`/proc/1/schedstat`). The same small loop ran three times faster on staging's machine, whose load was 25, and a full
+memory clean-up took 196 ms on average (700 at worst) against 32 (63) there. No code of ours changes that; a release lands on whichever
+machine Railway picks, and the next one landed on a busy one too. So the log now says it: `processor: { ranMs, waitedMs }` on
+every `process_health` and `event_loop_stall` line, and `waitedMs` on every `server_freeze_reading`
+(`src/lib/observability/processor-share.ts`). A long wait beside a freeze is the machine; a short one is our code.
 
 Pinned by the three tests above, `tests/master-map-plan-cache.test.ts` and `tests/page-code-warm-up.test.ts`, which also asks the
 installed Next for everything the loader leans on.

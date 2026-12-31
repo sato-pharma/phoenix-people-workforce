@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 import { FREEZE_ALWAYS_READ_AFTER_MS, FREEZE_RECORD_AFTER_MS, FREEZE_STACK_EXPRESSION, FREEZE_WATCHER_SOURCE, freezeRecorderRefusal, watchForFreezes, type FreezeReading } from "../src/lib/observability/freeze-recorder.ts";
 import { EVENT_LOOP_STALL_ALERT_MS } from "../src/lib/observability/process-health.ts";
+import { parseProcessorShare, processorShareBetween, readProcessorShare } from "../src/lib/observability/processor-share.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // 🔴 A FREEZE NAMES ITS OWN CODE (31 Dec 2026). Of 171 freezes of the page server in three days about 100 could not be
@@ -100,6 +103,44 @@ async function aLongOneIsAlwaysRead() {
   }
 }
 
+async function itSaysWhatWasTheMachines() {
+  // 31 Dec 2026: two freezes of 1.2 and 1.3 s named no code. Railway's machine was full, and the page thread had waited
+  // for a processor for as long as it had worked. The kernel's account of it is a file; the test keeps its own.
+  assert.deepEqual(parseProcessorShare("140331848572 139271707417 372382\n"), { ranMs: 140_332, waitedMs: 139_272 }, "production's own line that morning");
+  assert.equal(parseProcessorShare(""), null, "no account is no answer, never a zero");
+  assert.deepEqual(processorShareBetween({ ranMs: 100, waitedMs: 40 }, { ranMs: 350, waitedMs: 90 }), { ranMs: 250, waitedMs: 50 });
+  assert.equal(processorShareBetween(null, { ranMs: 1, waitedMs: 1 }), null);
+  if (process.platform === "linux") assert.ok(Number(readProcessorShare()?.ranMs) > 0, "Linux keeps one for this very process");
+
+  const folder = mkdtempSync(path.join(tmpdir(), "phx-processor-"));
+  const shareFile = path.join(folder, "schedstat");
+  const readings: FreezeReading[] = [];
+  const read = async (file: string, change: () => void) => {
+    readings.length = 0;
+    const watch = watchForFreezes({ afterMs: 300, forMs: 200, gapMs: 0, onReading: (reading) => readings.push(reading), shareFile: file });
+    try {
+      for (let attempt = 0; attempt < 5 && readings.length === 0; attempt += 1) {
+        writeFileSync(shareFile, "5000000000 100000000 9\n");
+        await wait(400);
+        change();
+        holdTheThreadOnPurpose(900);
+        await until(() => readings.length > 0, 1_500);
+      }
+      assert.ok(readings.length > 0, "the freeze is read");
+      return readings[0].waitedMs;
+    } finally {
+      await watch.stop();
+    }
+  };
+  try {
+    // Written with the thread already held, so it can only be counted as part of the freeze.
+    assert.equal(await read(shareFile, () => writeFileSync(shareFile, "5200000000 730000000 11\n")), 630, "the reading says how much of the freeze was spent waiting for a processor");
+    assert.equal(await read(path.join(folder, "no such file"), () => {}), null, "and says nothing where the kernel keeps no account");
+  } finally {
+    rmSync(folder, { force: true, recursive: true });
+  }
+}
+
 function whoKeepsOne() {
   const web = { NODE_ENV: "production", PHOENIX_PROCESS_ROLE: "web" };
   assert.equal(freezeRecorderRefusal(web), null, "the page server does");
@@ -122,6 +163,11 @@ function wiring() {
   // Starting V8's profiler lists every compiled function on the held thread: 1.4 s more freeze in a large process.
   assert.ok(!/Profiler\.|Debugger\./.test(FREEZE_WATCHER_SOURCE + FREEZE_STACK_EXPRESSION), "and no profiler or debugger is started: the reading never lengthens the freeze it reads");
 
+  // Both lines an operator reads: the minute's own, and the alarm's.
+  const health = read("src/lib/observability/process-health.ts");
+  assert.match(health, /const processor = processorShareBetween\(processorBefore, processorNow\);\s*processorBefore = processorNow;/, "the minute's own share, not the total since the start");
+  assert.equal(health.match(/^\s+processor,$/gm)?.length, 2, "the minute's line and the freeze's both carry it");
+
   const boot = read("instrumentation.ts");
   const production = boot.slice(boot.indexOf('if (process.env.NODE_ENV === "production") {'));
   assert.match(production, /await import\("@\/lib\/observability\/freeze-recorder"\)/, "started at boot, in a production build only");
@@ -133,4 +179,5 @@ export async function runFreezeRecorderTests() {
   await aFreezeNamesItself();
   await aShortOneIsLeftAlone();
   await aLongOneIsAlwaysRead();
+  await itSaysWhatWasTheMachines();
 }

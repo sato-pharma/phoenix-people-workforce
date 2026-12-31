@@ -4,13 +4,19 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { _resetPageCodeWarmUp, builtPages, filesOfPage, loadPageCode, pageCodeWarmUpRefusal, startPageCodeWarmUp, type PageEntry } from "../src/lib/platform/page-code-warm-up.ts";
+import { _resetPageCodeWarmUp, builtPages, filesOfPage, loadBeforeVisitors, loadPageCode, pageCodeWarmUpRefusal, startPageCodeWarmUp, type PageEntry } from "../src/lib/platform/page-code-warm-up.ts";
+import { START_UP_HOLD_LIMIT_MS, holdVisitors, visitorsAreHeld } from "../src/lib/platform/start-up-hold.ts";
 import { stripComments } from "./support/comment-strip.ts";
+import { withPostgrestStandIn } from "./support/postgrest-stand-in.ts";
 
 // 🔴 A PAGE'S CODE IS LOADED BEFORE ITS FIRST VISITOR (31 Dec 2026, "Fix the server freezes"). Nine of the first seventeen
 // freezes that named themselves were a page opened for the first time after a release: up to a second in which nobody was
 // answered. Pinned: every page of the build is asked for, a page's files are all run, the server rests after each step, a
 // page that fails stops no other, and what the loader asks of Next is what the installed Next has.
+//
+// 🔴 AND NOBODY IS LET IN MEANWHILE (the same day). The release after it shipped had its first visitor 17 seconds after the
+// start and took 32 to load its pages. Until they are loaded the server says it is not ready, and Railway keeps the old
+// version serving. The wait ends however the loading ends, and by itself after two minutes.
 
 const nextRequire = createRequire(import.meta.url);
 
@@ -88,7 +94,76 @@ async function whoLoadsIt() {
   assert.match(production, /await import\("@\/lib\/platform\/page-code-warm-up"\);\s*const result = startPageCodeWarmUp\(\);/, "started with the server, in a production build only");
 }
 
+async function thePrintEngineToo() {
+  const did: string[] = [];
+  const page: PageEntry = { routeModule: { ensureUserland: async () => void did.push("page") } };
+  const report = await loadBeforeVisitors({ load: async () => page, pages: async () => ["/api/a/route"] }, async () => void did.push("print engine"));
+  assert.deepEqual({ did, loaded: report.loaded }, { did: ["page", "print engine"], loaded: 1 }, "the first card printed after a release does not hold everybody while its engine loads");
+  const loader = stripComments(readFileSync(new URL("../src/lib/platform/page-code-warm-up.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n"));
+  assert.match(loader, /await import\("@\/lib\/pdf\/chromium"\)\)\.isChromiumAvailable\(\)/, "the engine every print uses, asked in the way that never throws");
+  assert.match(loader, /load: \(\) => Promise<WarmUpReport> = loadBeforeVisitors,/, "and this is what a server starts with");
+}
+
+async function nobodyIsLetInMeanwhile() {
+  const web = { NODE_ENV: "production", PHOENIX_PROCESS_ROLE: "web", RAILWAY_ENVIRONMENT_NAME: "production" };
+  const done = { failed: [], loaded: 1, longestMs: 1, longestPage: "/x", ms: 1 };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 40));
+  const { GET } = await import("../app/api/readyz/route.ts");
+  const asked = async () => {
+    const answer = await GET();
+    const { checks, status } = (await answer.json()) as { checks: { database: boolean; pages: boolean }; status: string };
+    return { code: answer.status, database: checks.database, pages: checks.pages, status };
+  };
+  const ready = { code: 200, database: true, pages: true, status: "ready" };
+  const notYet = { code: 503, database: true, pages: false, status: "not_ready" };
+
+  await withPostgrestStandIn(
+    { tables: { app_error_events: [], workflow_modules: [] } },
+    async () => {
+      for (const end of ["loaded", "failed"] as const) {
+        _resetPageCodeWarmUp();
+        assert.deepEqual(await asked(), ready, "a server that loads nothing is ready at once");
+        let finish: () => void = () => {};
+        const load = () => new Promise<typeof done>((resolve, reject) => (finish = () => (end === "loaded" ? resolve(done) : reject(new Error("the list of pages is missing")))));
+        startPageCodeWarmUp(web, load, 0);
+        assert.deepEqual(await asked(), notYet, "from the first moment, before the loading has even begun, it asks to be given nobody");
+        await settle();
+        assert.deepEqual(await asked(), notYet, "and all the while it loads");
+        finish();
+        await settle();
+        assert.deepEqual(await asked(), ready, `and it takes visitors once the pages have ${end}`);
+      }
+
+      _resetPageCodeWarmUp();
+      startPageCodeWarmUp({ ...web, PHOENIX_PROCESS_ROLE: "worker" }, async () => done, 0);
+      assert.deepEqual(await asked(), ready, "a server that has no pages to load holds nobody");
+
+      // The route and the start-up file are bundled apart, so each has its own copy of this module.
+      const another = (await import(`../src/lib/platform/start-up-hold.ts?${"copy"}`)) as { holdVisitors: typeof holdVisitors };
+      assert.notEqual(another.holdVisitors, holdVisitors, "a second copy, as in the build");
+      const letIn = another.holdVisitors();
+      assert.deepEqual(await asked(), notYet, "a hold taken in one is seen from the other");
+      letIn();
+      letIn();
+      assert.deepEqual(await asked(), ready);
+    },
+    { env: { CRON_SECRET: "made-up-for-this-test", PHOENIX_AUTH_SECRET: "made-up-for-this-test" } },
+  );
+
+  holdVisitors(30);
+  assert.equal(visitorsAreHeld(), true);
+  await settle();
+  assert.equal(visitorsAreHeld(), false, "a loading that never ends lets the release through by itself");
+  const railway = readFileSync(new URL("../.railway/railway.ts", import.meta.url), "utf8");
+  const windows = [...railway.matchAll(/healthcheckTimeout: (\d+),/g)].map((found) => Number(found[1]) * 1_000);
+  assert.ok(windows.length > 0 && windows.every((window) => START_UP_HOLD_LIMIT_MS <= window / 4), `the wait stays far inside the time Railway gives a release: ${windows}`);
+  assert.ok(START_UP_HOLD_LIMIT_MS >= 3 * 32_000, "and well over the 32 s the busiest machine measured took");
+  _resetPageCodeWarmUp();
+}
+
 export async function runPageCodeWarmUpTests() {
+  await nobodyIsLetInMeanwhile();
+  await thePrintEngineToo();
   await everyPageOneStepAtATime();
   await itAsksNextTheWayNextDoes();
   await whoLoadsIt();
