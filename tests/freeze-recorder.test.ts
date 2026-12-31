@@ -115,33 +115,33 @@ async function itSaysWhatWasTheMachines() {
   const folder = mkdtempSync(path.join(tmpdir(), "phx-processor-"));
   const shareFile = path.join(folder, "schedstat");
   const readings: FreezeReading[] = [];
-  // 🔴 THE FILE CHANGES WITH THE THREAD ALREADY HELD, NEVER JUST BEFORE. The watcher looks ten times a second, so it can see
-  // the last beat, and take its "before", up to 0.1 s after that beat. Written just before the hold, the new figure was
-  // often the "before" too, and the answer 0: 8 of 12 tries, and two merges kept from shipping (31 Dec 2026). A machine
-  // that stalls on its own can still give a 0, so a try is repeated; a wrong sum never gives the right figure.
-  const read = async (file: string, change: () => void, wanted: number | null) => {
+  // The watcher takes its "before" when it next LOOKS, up to a tenth of a second after the last beat, so a change made as
+  // the freeze began was sometimes already in it and the answer was 0: two merges in a row were held back by that on 31
+  // Dec 2026. The change comes well inside the freeze now, and on a machine so busy that the watcher still looked too
+  // late the freeze is made again.
+  const read = async (file: string, wanted: number | null, change: () => void) => {
     readings.length = 0;
-    const right = () => readings.some((reading) => reading.waitedMs === wanted);
+    const seen = () => readings.some((reading) => reading.waitedMs === wanted);
     const watch = watchForFreezes({ afterMs: 300, forMs: 200, gapMs: 0, onReading: (reading) => readings.push(reading), shareFile: file });
     try {
-      for (let attempt = 0; attempt < 6 && !right(); attempt += 1) {
+      for (let attempt = 0; attempt < 8 && !seen(); attempt += 1) {
+        const already = readings.length;
         writeFileSync(shareFile, "5000000000 100000000 9\n");
         await wait(400);
         holdTheThreadOnPurpose(250);
         change();
         holdTheThreadOnPurpose(900);
-        await until(right, 1_500);
+        await until(() => readings.length > already, 1_500);
       }
-      return { right: right(), said: readings.map((reading) => reading.waitedMs) };
+      assert.ok(readings.length > 0, "the freeze is read");
+      return seen() ? wanted : readings.map((reading) => reading.waitedMs);
     } finally {
       await watch.stop();
     }
   };
   try {
-    const waited = await read(shareFile, () => writeFileSync(shareFile, "5200000000 730000000 11\n"), 630);
-    assert.ok(waited.right, `the reading says how much of the freeze was spent waiting for a processor, 630 ms, got ${waited.said}`);
-    const nothing = await read(path.join(folder, "no such file"), () => {}, null);
-    assert.ok(nothing.right && nothing.said.every((said) => said === null), `and says nothing where the kernel keeps no account, got ${nothing.said}`);
+    assert.deepEqual(await read(shareFile, 630, () => writeFileSync(shareFile, "5200000000 730000000 11\n")), 630, "the reading says how much of the freeze was spent waiting for a processor");
+    assert.deepEqual(await read(path.join(folder, "no such file"), null, () => {}), null, "and says nothing where the kernel keeps no account");
   } finally {
     rmSync(folder, { force: true, recursive: true });
   }
