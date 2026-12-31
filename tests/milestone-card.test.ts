@@ -646,17 +646,17 @@ export async function runMilestoneCardTests() {
   );
   // Photo resolution now lives in ONE place (loadMilestonePhotoBytes), so the card, the framing
   // focus and every caller agree on which picture is used. Order: a handed-in upload wins, then the
-  // uploaded record photo, then — the 2026-09-30 fix — the bundled static photo the portal already
-  // shows (an account whose portal photo was a static file used to export a card with NO picture).
+  // uploaded record photo, then — the 2026-09-30 fix — the company photo the portal already
+  // shows (an account whose portal photo was the company's used to export a card with NO picture).
   assert.ok(
     service.includes("loadMilestonePhotoBytes") &&
       service.includes("if (upload) return upload;") &&
-      service.includes("readStaticProfilePhoto"),
-    "an upload wins, then the uploaded record photo, then the bundled static photo — one resolver, so portal and card finally agree",
+      service.includes("return companyPhotoBytes(hrId)"),
+    "an upload wins, then the uploaded record photo, then the company photo — one resolver, so portal and card finally agree",
   );
   assert.match(
     /import \{([^}]*)\} from "@\/lib\/employees\/employee-photo";/.exec(service)?.[1] ?? "",
-    /^\s*streamEmployeePhoto,?\s*$/,
+    /^\s*companyPhotoBytes, streamEmployeePhoto,?\s*$/,
     "and the ONLY thing it may do to the photo store is READ it — a card is printed, never filed",
   );
   assert.ok(
