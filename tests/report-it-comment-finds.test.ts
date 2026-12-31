@@ -10,7 +10,7 @@ import {
 } from "@/lib/report-it/comment-find-status";
 import { changeCommentFindStatus, listCommentFinds, runCommentSafetyScan, visitWords } from "@/lib/report-it/comment-finds";
 import { readCommentForSafety } from "@/lib/report-it/comment-side-effects";
-import { commentFindNotice, deliverCommentFindNotice } from "@/lib/report-it/notify";
+import { buildCommentFindEmail, commentFindNotice, deliverCommentFindNotice, type ReportItNoticeDeps } from "@/lib/report-it/notify";
 
 import { POST as submitRoute } from "../app/api/report-it/submit/route.ts";
 import { stripSqlComments } from "./support/comment-strip.ts";
@@ -238,18 +238,31 @@ async function testTheDesk() {
 
 async function testTheNotice() {
   const sent: Array<{ input: Record<string, unknown>; to: string[] }> = [];
-  const deps = {
-    notifyInApp: async (input: unknown, to: string[]) => { sent.push({ input: input as Record<string, unknown>, to }); },
+  const emails: Array<Parameters<ReportItNoticeDeps["sendEmail"]>> = [];
+  const deps: ReportItNoticeDeps = {
+    notifyInApp: async (input, to) => { sent.push({ input: input as unknown as Record<string, unknown>, to }); },
     readOwners: async () => [{ email: "owner@example.com", hrId: "QA-9", name: "Owner" }],
+    sendEmail: async (...email) => { emails.push(email); return { skipped: false }; },
   };
   assert.equal(await deliverCommentFindNotice([FIND, VISIT], deps), true);
   assert.equal(await deliverCommentFindNotice([VISIT, FIND], deps), true);
   assert.deepEqual(sent[0].to, ["QA-9"], "only whoever holds Report It access is told");
-  assert.deepEqual(sent[0].input.channels, ["in_app", "telegram", "push"], "never an email");
+  assert.deepEqual(sent[0].input.channels, ["in_app"], "the bell; the email is its own durable send");
+  const [message, options] = emails[0];
+  const email = message.sender === "phoenix" ? message.input : null;
+  assert.deepEqual([emails.length, email?.to, email?.cc, email?.bcc, email?.subject], [2, ["owner@example.com"], undefined, undefined, "2 visit comments to read"], "and one email to the same person, with no copy to anyone");
+  assert.equal(options.dedupeKey, emails[1][1].dedupeKey, "the same comments are one email, whatever their order");
+  assert.equal(email?.origin?.recipientHrId, "QA-9", "the address is checked against its owner");
   assert.deepEqual(sent[0].input.metadata, sent[1].input.metadata, "the same comments are one notice, whatever their order");
   await deliverCommentFindNotice([`${FIND}@2`, VISIT], deps);
   assert.notDeepEqual(sent[0].input.metadata, sent[2].input.metadata, "a comment whose words changed is told again, never taken as already sent");
-  assert.ok(!JSON.stringify(sent[0].input).includes(FIND), "the notice carries a count and the desk's link, and nothing that names a visit");
+  assert.notEqual(options.dedupeKey, emails[2][1].dedupeKey);
+  for (const carried of [sent[0].input, email]) assert.ok(!JSON.stringify(carried).includes(FIND), "both carry a count and the desk's link, and nothing that names a visit");
+  assert.match(buildCommentFindEmail({ count: 13, deskUrl: "https://example.test/admin/report-it" }).text, /13 visit comments may describe a side effect\. Read them on your Report It desk and decide\./u);
+  // No work email, or an email the provider refused (it waits in the outbox): the bell still went, so she was told.
+  assert.equal(await deliverCommentFindNotice([FIND], { ...deps, readOwners: async () => [{ email: null, hrId: "QA-9", name: "Owner" }] }), true);
+  assert.equal(emails.length, 3);
+  assert.equal(await deliverCommentFindNotice([FIND], { ...deps, sendEmail: async () => { throw new Error("Queued for retry: provider down"); } }), true);
   assert.equal(await deliverCommentFindNotice([FIND], { ...deps, readOwners: async () => [] }), false);
   assert.match(commentFindNotice(1).message, /^A visit comment may describe a side effect\. Read it on/u);
   assert.match(commentFindNotice(3).message, /^3 visit comments may describe a side effect\. Read them on/u);

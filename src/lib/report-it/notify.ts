@@ -241,22 +241,40 @@ export async function deliverNewReportNotices(facts: NewReportNoticeFacts, deps:
     });
   }
 
-  const email = buildNewReportEmail({ deskUrl: reportItDeskUrl(), reportNumber: facts.reportNumber, submittedAt: facts.submittedAt });
+  await emailOwners(owners, deps, {
+    ...buildNewReportEmail({ deskUrl: reportItDeskUrl(), reportNumber: facts.reportNumber, submittedAt: facts.submittedAt }),
+    origin: { eventType: REPORT_IT_NEW_REPORT_EVENT, module: REPORT_IT_NOTIFICATION_MODULE },
+    failed: "Report It: the email of a new report failed",
+    keyFor: (hrId) => newReportEmailKey(facts.reportId, hrId),
+    labels: { report_number: facts.reportNumber },
+  });
+}
+
+type OwnersEmail = NewReportEmail & {
+  origin: { eventType: string; module: string };
+  /** The log line when it fails. The provider's failure is already queued for another try by then. */
+  failed: string;
+  keyFor: (ownerHrId: string) => string;
+  labels?: Record<string, string>;
+};
+
+/** One plain Phoenix email to each owner's work address, through the durable outbox, and never a copy to anyone. */
+async function emailOwners(owners: ReportItOwner[], deps: Pick<ReportItNoticeDeps, "sendEmail">, email: OwnersEmail): Promise<void> {
   for (const owner of owners) {
     if (!owner.email) {
       logWarning("Report It: a report owner has no work email, so only the in-app notice reached her", {
-        labels: { event: "report_it_owner_without_email", report_number: facts.reportNumber },
+        labels: { event: "report_it_owner_without_email", ...email.labels },
       });
       continue;
     }
-    const key = newReportEmailKey(facts.reportId, owner.hrId);
+    const key = email.keyFor(owner.hrId);
     try {
       await deps.sendEmail(
         {
           input: {
             html: email.html,
             idempotencyKey: key,
-            origin: { eventType: REPORT_IT_NEW_REPORT_EVENT, module: REPORT_IT_NOTIFICATION_MODULE, recipientHrId: owner.hrId },
+            origin: { ...email.origin, recipientHrId: owner.hrId },
             subject: email.subject,
             text: email.text,
             to: [owner.email],
@@ -266,15 +284,12 @@ export async function deliverNewReportNotices(facts: NewReportNoticeFacts, deps:
         { dedupeKey: key },
       );
     } catch (error) {
-      logError("Report It: the email of a new report failed", {
-        error,
-        labels: { event: "report_it_new_report_email_failed", report_number: facts.reportNumber },
-      });
+      logError(email.failed, { error, labels: { event: `${email.origin.eventType}_email_failed`, ...email.labels } });
     }
   }
 }
 
-/** What the bell, Telegram and the phone say about new visit comments: how many, and where to read them. */
+/** What the bell and the email say about new visit comments: how many, and where to read them. */
 export function commentFindNotice(count: number): { message: string; title: string } {
   const comments = count === 1 ? "A visit comment" : `${count} visit comments`;
   return {
@@ -283,15 +298,23 @@ export function commentFindNotice(count: number): { message: string; title: stri
   };
 }
 
+/** The same count and link by email, in the shared Phoenix layout. */
+export function buildCommentFindEmail(input: { count: number; deskUrl: string }): NewReportEmail {
+  const { message, title } = commentFindNotice(input.count);
+  const action = { href: input.deskUrl, label: "Open my Report It desk" };
+  return {
+    html: renderPhoenixEmailHtml({ action, bodyHtml: renderEmailParagraphs(message), previewText: message, subject: title, title }),
+    subject: title,
+    text: renderPhoenixEmailText({ action, bodyText: message, title }),
+  };
+}
+
 /**
- * Tells every owner that visit comments are waiting: one notice each, never an email. It carries a count and the
- * link, so no patient, customer, medicine or rep can leak from it. Answers false when nobody could be told, and the
- * caller then tries again the next hour.
+ * Tells every owner that visit comments are waiting, on the bell and by email (owner, 31 Dec 2026: "EMAIL AND BELL").
+ * Both carry a count and the link, so no patient, customer, medicine or rep can leak from them. Answers false when
+ * nobody could be told, and the caller then tries again the next hour. The same comments are told once on each.
  */
-export async function deliverCommentFindNotice(
-  versions: readonly string[],
-  deps: Pick<ReportItNoticeDeps, "notifyInApp" | "readOwners"> = defaultDeps,
-): Promise<boolean> {
+export async function deliverCommentFindNotice(versions: readonly string[], deps: ReportItNoticeDeps = defaultDeps): Promise<boolean> {
   const owners = await deps.readOwners();
   if (owners.length === 0) {
     logWarning("Report It: nobody holds dashboard access, so nobody was told of the visit comments", {
@@ -299,20 +322,25 @@ export async function deliverCommentFindNotice(
     });
     return false;
   }
+  const key = `report_it:comment_finds:${createHash("sha256").update([...versions].sort().join(",")).digest("hex")}`;
   await deps.notifyInApp(
     {
       ...commentFindNotice(versions.length),
       actionUrl: REPORT_IT_DESK_PATH,
       category: "general",
-      // Never email: operator-watch-channel-guard.ts holds the same rule when Telegram fails.
-      channels: ["in_app", "telegram", "push"],
+      channels: ["in_app"],
       eventType: REPORT_IT_COMMENT_FINDS_EVENT,
-      metadata: { idempotencyKey: `report_it:comment_finds:${createHash("sha256").update([...versions].sort().join(",")).digest("hex")}` },
+      metadata: { idempotencyKey: key },
       module: REPORT_IT_NOTIFICATION_MODULE,
-      telegram: { ctaLabel: "Open Report It", ctaUrl: REPORT_IT_DESK_PATH },
     },
     owners.map((owner) => owner.hrId),
   );
+  await emailOwners(owners, deps, {
+    ...buildCommentFindEmail({ count: versions.length, deskUrl: reportItDeskUrl() }),
+    origin: { eventType: REPORT_IT_COMMENT_FINDS_EVENT, module: REPORT_IT_NOTIFICATION_MODULE },
+    failed: "Report It: the email about visit comments failed",
+    keyFor: (hrId) => `${key}:${canonicalHrIdKey(hrId) ?? hrId}`,
+  });
   return true;
 }
 
