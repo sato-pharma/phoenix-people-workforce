@@ -12,10 +12,19 @@
 // `test` script and case 1 names it; put it in any tracked script and case 2 names the file; point a
 // register file at a hooks file that is not there and case 3 names it; point an `--import` at a
 // register file that does not exist and case 4 names it.
+//
+// 31 Dec 2026 (owner: "Speed up test loading"): cases 5 and 6 keep the suite's loader answering in the main thread and
+// remembering what it found. Make either hook `async` or drop the memory and case 5 fires; send
+// tests/register-alias-loader.mjs back to `register` alone, let it touch a `require()`, or drop its second
+// `--import` branch and case 6 fires.
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { resolve as resolveHook } from "./alias-loader.mjs";
 
 const ROOT = process.cwd();
 
@@ -112,4 +121,81 @@ export function runNoExperimentalLoaderTests() {
       assert.ok(existsSync(path.join(ROOT, imported[1])), `package.json "${name}" imports ${imported[1]}, which does not exist`);
     }
   }
+
+  const dir = mkdtempSync(path.join(tmpdir(), "phx-loader-"));
+  try {
+    checkTheLoaderRemembers(dir);
+    checkTheLoaderAnswersInTheMainThread(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+type Answer = { url: string } | { passedOn: string };
+const ask = (specifier: string, parent: string): Answer =>
+  (resolveHook as (s: string, c: { parentURL: string }, n: (s: string) => Answer) => Answer)(
+    specifier,
+    { parentURL: pathToFileURL(parent).href },
+    (passedOn) => ({ passedOn }),
+  );
+
+/** ── 5. The rules answer at once, the same way as ever, and remember a file they FOUND, never one they missed. */
+function checkTheLoaderRemembers(dir: string) {
+  const parent = path.join(dir, "asker.ts");
+  const at = (file: string) => pathToFileURL(path.resolve(ROOT, file)).href;
+  assert.ok(!(ask("@/lib/utils", parent) instanceof Promise), "🔴 the resolve hook must answer at once: a main-thread hook cannot wait for a promise");
+  assert.equal((ask("@/lib/utils", parent) as { url: string }).url, at("lib/utils.ts"), "@/ looks in the root before src/");
+  assert.equal((ask("@/config/system-settings", parent) as { url: string }).url, at("src/config/system-settings.ts"), "@/ then looks in src/");
+  assert.equal((ask("next/cache", parent) as { url: string }).url, at("tests/stubs/next-cache.ts"), "next/cache is the test stand-in");
+  assert.deepEqual(ask("next/headers", parent), { passedOn: "next/headers.js" });
+  assert.deepEqual(ask("react", parent), { passedOn: "react" }, "a package is left to Node");
+
+  const late = path.join(dir, "late.ts");
+  assert.deepEqual(ask("./late", parent), { passedOn: "./late" }, "nothing is there yet");
+  writeFileSync(late, "export {};\n");
+  assert.deepEqual(ask("./late", parent), { shortCircuit: true, url: pathToFileURL(late).href }, "🔴 a file written after a miss must be found: a miss is never remembered");
+  rmSync(late);
+  assert.deepEqual(ask("./late", parent), { shortCircuit: true, url: pathToFileURL(late).href }, "🔴 a file that was found must be remembered, or every import tries up to 28 names again");
+}
+
+/** ── 6. The suite's own door: main thread, `require()` untouched, and a second loader on top still asked first. */
+function checkTheLoaderAnswersInTheMainThread(dir: string) {
+  const node = (args: string[]) =>
+    JSON.parse(
+      execFileSync(process.execPath, ["--experimental-strip-types", "--disable-warning=ExperimentalWarning", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "--import", "./tests/register-alias-loader.mjs", ...args], {
+        cwd: ROOT,
+        encoding: "utf8",
+      }),
+    ) as Record<string, unknown>;
+
+  writeFileSync(path.join(dir, "plain.json"), '{ "ok": true }');
+  writeFileSync(
+    path.join(dir, "one.mjs"),
+    `import fs from "node:fs";
+import { createRequire, syncBuiltinESMExports } from "node:module";
+const real = fs.existsSync;
+let asked = 0;
+fs.existsSync = (file) => { asked += 1; return real(file); };
+syncBuiltinESMExports();
+const { systemAssets } = await import("@/config/system-settings");
+const here = asked > 0;
+const imported = (await import("./plain.json")).default.ok;
+let required = "refused";
+try { required = createRequire(import.meta.url)("./plain.json").ok; } catch {}
+console.log(JSON.stringify({ here, icon: systemAssets.iconLogo, imported, required }));`,
+  );
+  assert.deepEqual(
+    node([path.join(dir, "one.mjs")]),
+    { here: true, icon: "/brand/phoenix-bird-icon.png", imported: true, required: true },
+    "🔴 the suite's loader must answer in the main thread (here), give a .json its default export (imported) and leave require() alone (required)",
+  );
+
+  const stub = "data:text/javascript," + encodeURIComponent('export const resolve = (s, c, n) => (s === "@/config/system-settings" ? { shortCircuit: true, url: "data:text/javascript,export const systemAssets = { iconLogo: %22the stub%22 };" } : n(s, c));');
+  writeFileSync(path.join(dir, "stub-door.mjs"), `import { register } from "node:module";\nregister(${JSON.stringify(stub)});\n`);
+  writeFileSync(path.join(dir, "two.mjs"), 'const { systemAssets } = await import("@/config/system-settings");\nconsole.log(JSON.stringify({ icon: systemAssets.iconLogo }));');
+  assert.deepEqual(
+    node(["--import", pathToFileURL(path.join(dir, "stub-door.mjs")).href, path.join(dir, "two.mjs")]),
+    { icon: "the stub" },
+    "🔴 a loader added with a second --import must still be asked first, or its stub is silently skipped",
+  );
 }
