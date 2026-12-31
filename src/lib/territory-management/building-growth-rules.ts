@@ -29,6 +29,7 @@
  * picture of North Sinai, so Arish reads nothing at all; two city pins a few metres apart can leave one with nothing.
  */
 
+import { runSteps } from "@/lib/platform/yield-to-event-loop";
 import type { UnlocatedBrick } from "@/lib/territory-management/service";
 
 /** Each year's picture is of 30 June. */
@@ -167,19 +168,28 @@ export function nearestPinFinder<P extends GrowthPin>(pins: Iterable<P>, reachKm
   };
 }
 
+/** Cells worked out between two places where the page server may answer somebody else: a few milliseconds of them. */
+export const CELLS_PER_STEP = 500;
+
+type AssignInput = { cells: Iterable<BuildingCell>; pins: readonly GrowthPin[]; reachKm?: number };
+type Assigned = { byBrick: Map<string, BuildingFigures>; beyond: BuildingCell[]; beyondReach: BuildingFigures; total: BuildingFigures };
+
 /** Every cell's buildings to its nearest pin within reach, and what is left over. */
-export function assignBuildingsToBricks(input: {
-  cells: Iterable<BuildingCell>;
-  pins: readonly GrowthPin[];
-  reachKm?: number;
-}): { byBrick: Map<string, BuildingFigures>; beyond: BuildingCell[]; beyondReach: BuildingFigures; total: BuildingFigures } {
+export function assignBuildingsToBricks(input: AssignInput): Assigned {
+  return runSteps(assignBuildingsSteps(input));
+}
+
+/** The same, a few cells at a time: Egypt is over a hundred thousand of them. */
+export function* assignBuildingsSteps(input: AssignInput): Generator<void, Assigned> {
   const nearestPin = nearestPinFinder(input.pins, input.reachKm);
   // A placed brick with nothing built near it is a true zero, so it is there from the start.
   const byBrick = new Map(input.pins.map((pin) => [pin.brickId, noBuildings()]));
   const total = noBuildings();
   const beyondReach = noBuildings();
   const beyond: BuildingCell[] = [];
+  let done = 0;
   for (const cell of input.cells) {
+    if ((done += 1) % CELLS_PER_STEP === 0) yield;
     addBuildings(total, cell);
     const nearest = nearestPin(cell.lat, cell.lng);
     const holder = nearest ? byBrick.get(nearest.brickId) : undefined;
@@ -206,13 +216,19 @@ export function builtInOneYear(counts: BuildingCounts): boolean {
  * The new building no brick is near, gathered into places (`groupOf` names the patch of ground a point falls in),
  * each told by its distance and direction from the nearest pin. Biggest first; hamlets and one-year jumps left out.
  */
-export function placesWithoutBrick<P extends GrowthPin>(input: {
-  cells: Iterable<BuildingCell>;
-  pins: readonly P[];
-  groupOf: (lat: number, lng: number) => string;
-}): Array<BuildingFigures & { lat: number; lng: number; km: number; direction: string; nearest: P }> {
+export function placesWithoutBrick<P extends GrowthPin>(input: PlacesInput<P>): Array<Place<P>> {
+  return runSteps(placesWithoutBrickSteps(input));
+}
+
+type PlacesInput<P> = { cells: Iterable<BuildingCell>; pins: readonly P[]; groupOf: (lat: number, lng: number) => string };
+type Place<P> = BuildingFigures & { lat: number; lng: number; km: number; direction: string; nearest: P };
+
+/** The same, a few cells at a time. */
+export function* placesWithoutBrickSteps<P extends GrowthPin>(input: PlacesInput<P>): Generator<void, Array<Place<P>>> {
   const groups = new Map<string, { figures: BuildingFigures; weight: number; north: number; east: number }>();
+  let done = 0;
   for (const cell of input.cells) {
+    if ((done += 1) % CELLS_PER_STEP === 0) yield;
     const key = input.groupOf(cell.lat, cell.lng);
     const group = groups.get(key) ?? { east: 0, figures: noBuildings(), north: 0, weight: 0 };
     addBuildings(group.figures, cell);
@@ -223,8 +239,9 @@ export function placesWithoutBrick<P extends GrowthPin>(input: {
     groups.set(key, group);
   }
 
-  const places = [];
+  const places: Array<Place<P>> = [];
   for (const { east, figures, north, weight } of groups.values()) {
+    if ((done += 1) % CELLS_PER_STEP === 0) yield;
     if (buildingGain(figures.counts, "all") < PLACE_MIN_GAIN || builtInOneYear(figures.counts)) continue;
     const lat = north / weight;
     const lng = east / weight;

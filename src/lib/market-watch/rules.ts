@@ -2,6 +2,7 @@
 
 import { addDaysToDateOnly, todayInCairo } from "@/lib/date-only";
 import { utcDate } from "@/lib/format/cairo-datetime";
+import { runSteps } from "@/lib/platform/yield-to-event-loop";
 
 import { wholeSummary } from "./article";
 import { foldText } from "./fold";
@@ -154,8 +155,18 @@ export function filterQuery(filters: MarketFilters, change: Partial<MarketFilter
 }
 
 export function withMentions(notices: readonly StoredNotice[], products: readonly WatchedProduct[], todayIso: string): NoticeRow[] {
+  return runSteps(withMentionsSteps(notices, products, todayIso));
+}
+
+/** The same, with a place to pause before each notice. */
+export function* withMentionsSteps(notices: readonly StoredNotice[], products: readonly WatchedProduct[], todayIso: string): Generator<void, NoticeRow[]> {
   const since = addDays(todayIso, -FRESH_DAYS);
-  return notices.map((notice) => ({ ...notice, fresh: notice.publishedOn !== null && notice.publishedOn >= since, mentions: noticeMentions(notice, products) }));
+  const rows: NoticeRow[] = [];
+  for (const notice of notices) {
+    yield;
+    rows.push({ ...notice, fresh: notice.publishedOn !== null && notice.publishedOn >= since, mentions: noticeMentions(notice, products) });
+  }
+  return rows;
 }
 
 export type NoticeBoard = { rows: NoticeRow[]; total: number; page: number; pages: number };
@@ -200,15 +211,24 @@ export function weeksWithNews(news: readonly Pick<StoredNews, "publishedAt">[]):
  * latest. Each is sorted by its own words again here, so a stricter word list clears the old rows too.
  */
 export function weekStories(news: readonly StoredNews[], week: string, products: readonly WatchedProduct[]): NewsRow[] {
-  const ofWeek = news.flatMap((item) => {
-    if (weekStart(newsDay(item)) !== week) return [];
+  return runSteps(weekStoriesSteps(news, week, products));
+}
+
+/** The same, with a place to pause before each headline. */
+export function* weekStoriesSteps(news: readonly StoredNews[], week: string, products: readonly WatchedProduct[]): Generator<void, NewsRow[]> {
+  const ofWeek: Array<StoredNews & { topic: NewsTopic }> = [];
+  for (const item of news) {
+    yield;
+    if (weekStart(newsDay(item)) !== week) continue;
     const topic = newsTopic(item, newsMentions(item, products).length > 0);
-    return topic ? [{ ...item, topic }] : [];
-  });
-  return groupStories(ofWeek)
-    .map(({ alsoIn, news: item }) => {
-      const sources = new Map(alsoIn.filter((other) => other.source !== item.source).map((other) => [other.source, { source: other.source, url: other.url }]));
-      return { alsoIn: [...sources.values()], day: newsDay(item), language: item.language, mentions: newsMentions(item, products), source: item.source, summary: wholeSummary(item.about, item.title), title: item.title, topic: item.topic, url: item.url };
-    })
+    if (topic) ofWeek.push({ ...item, topic });
+  }
+  const rows: NewsRow[] = [];
+  for (const { alsoIn, news: item } of groupStories(ofWeek)) {
+    yield;
+    const sources = new Map(alsoIn.filter((other) => other.source !== item.source).map((other) => [other.source, { source: other.source, url: other.url }]));
+    rows.push({ alsoIn: [...sources.values()], day: newsDay(item), language: item.language, mentions: newsMentions(item, products), source: item.source, summary: wholeSummary(item.about, item.title), title: item.title, topic: item.topic, url: item.url });
+  }
+  return rows
     .sort((left, right) => NEWS_TOPICS.indexOf(left.topic) - NEWS_TOPICS.indexOf(right.topic) || right.alsoIn.length - left.alsoIn.length || right.day.localeCompare(left.day));
 }

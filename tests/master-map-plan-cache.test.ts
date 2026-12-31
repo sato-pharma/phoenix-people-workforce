@@ -10,6 +10,7 @@ import {
   hashValues,
   type MasterMapPayloadDeps,
 } from "../src/lib/sales/master-map/payload.ts";
+import { FLAT_TAB, MASTER_TAB } from "../src/lib/sales/master-map/sync.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // The sheet's script asks Phoenix for the whole plan once an hour whatever the cheap stamp says, and that
@@ -195,6 +196,29 @@ export async function runMasterMapPlanCacheTests() {
   assert.equal(builds, 2, "the hour after a heal rebuilds nothing");
   assert.deepEqual(after.tabs, healed.tabs);
 
+  // Two slices asked for at once share one drawing of the tab, and the server rests while it is drawn: "Master" and
+  // "All customers" are about 100,000 rows each and held every page for half a second (31 Dec 2026).
+  let drawings = 0;
+  let rests = 0;
+  const drawn = createMasterMapPayload({
+    buildTree: (input) => {
+      const tree = buildMasterMapTree(input);
+      return { ...tree, get regions() { drawings += 1; return tree.regions; } };
+    },
+    loadSource: async () => source,
+    now: () => nowMs,
+    pause: async () => void (rests += 1),
+    readStamp: async () => stamp,
+  });
+  await drawn.getMasterMapPlan();
+  for (const title of [MASTER_TAB, FLAT_TAB]) {
+    [drawings, rests] = [0, 0];
+    const both = await Promise.all([7, 7].map((sheetId) => drawn.getMasterMapSlice({ chunk: 0, part: "values", sheetId, stamp, title })));
+    assert.deepEqual(both[0], both[1]);
+    assert.equal(drawings, 1, `${title}: two slices at once are cut from one drawing`);
+    assert.ok(rests >= 1, `${title}: and the server rests while it is drawn`);
+  }
+
   // A plan that fails to cut is not remembered: the next call tries again.
   let failOnce = true;
   const flaky = createMasterMapPayload({
@@ -233,7 +257,7 @@ export async function runMasterMapPlanCacheTests() {
   );
   assert.match(
     payload2,
-    /const rendered = renderedForSlices\(workbook, options\.title, options\.sheetId\);/,
+    /const rendered = await renderedForSlices\(workbook, options\.title, options\.sheetId\);/,
     "a slice cuts its piece from the kept render, never from a whole new render of the tab",
   );
   assert.match(payload2, /plan: null,\s*renders: new Map\(\),/, "a rebuilt snapshot starts with no kept renders");

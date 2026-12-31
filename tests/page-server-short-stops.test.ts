@@ -1,12 +1,21 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { buildProspects, buildProspectsSteps } from "@/lib/prospection/match";
+import { marksOf, marksOfSteps, type ProspectScope } from "@/lib/prospection/scopes";
+
 import { matchNamedPharmacy, type MapShopRow, type MatchResult } from "../src/lib/customer-360/pharmacy-matcher.ts";
 import { foldCustomerName } from "../src/lib/customer-master/name-key.ts";
+import { buildFeeds, buildFeedsSteps } from "../src/lib/market-watch/feed.ts";
+import { weekStories, weekStoriesSteps, withMentions, withMentionsSteps } from "../src/lib/market-watch/rules.ts";
+import type { StoredNews, StoredNotice, WatchedProduct } from "../src/lib/market-watch/types.ts";
 import { cairoDateOnly } from "../src/lib/outstation/departure-evidence.ts";
 import { pharmacyNameKey } from "../src/lib/phoenix-crm/pharmacy-call-rules.ts";
-import { runSteps, runStepsPaced } from "../src/lib/platform/yield-to-event-loop.ts";
+import { runSteps, runStepsPaced, sortSteps } from "../src/lib/platform/yield-to-event-loop.ts";
 import { classifyCustomerChannel } from "../src/lib/sales/customer-channel.ts";
+import { type BrickBorder, insideBorder } from "../src/lib/territory-management/brick-border-rules.ts";
+import { shareOutSteps } from "../src/lib/territory-management/building-growth.ts";
+import { assignBuildingsSteps, assignBuildingsToBricks, BUILDING_YEARS, CELLS_PER_STEP, placesWithoutBrick, placesWithoutBrickSteps } from "../src/lib/territory-management/building-growth-rules.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // 🔴 THE PAGE SERVER ANSWERS EVERYONE ON ONE THREAD, SO NO PAGE'S SUMS HOLD IT IN ONE GO (31 Dec 2026, "fix the 113
@@ -146,6 +155,139 @@ async function oneRuleTwoWaysToRunIt() {
   assert.ok(answered >= 3, `everyone else is answered while it runs: ${answered}`);
 }
 
+// ── The second list: what the recorder named on 31 Dec 2026 ("Fix the server freezes") ─────────────────────────────────
+// Building growth 3.4 s to 0.1 s, the Market Watch notices 2.1 s to 0.2 s, Fino's Prospection answer 1.2 s to 0.3 s, the
+// customer master sheet 0.6 s to 0.25 s and the trips' places 0.3 s to 0.2 s, on production's own rows, the same answers.
+
+/** Runs the steps to the end and says the most `count` rose by between two places where it may pause. */
+function mostInOneStep<T>(steps: Generator<void, T>, count: () => number): { answer: T; most: number; stops: number } {
+  let [before, most, stops] = [count(), 0, 0];
+  for (;;) {
+    const step = steps.next();
+    most = Math.max(most, count() - before);
+    before = count();
+    if (step.done) return { answer: step.value, most, stops };
+    stops += 1;
+  }
+}
+
+function oneSortInSteps() {
+  for (const size of [0, 1, 2, 999, 1_000, 1_001, 7_300]) {
+    const rows = Array.from({ length: size }, (_, at) => ({ at, key: (at * 7_919) % 211 }));
+    let compared = 0;
+    const compare = (left: { key: number }, right: { key: number }) => ((compared += 1), left.key - right.key);
+    const { answer, most } = mostInOneStep(sortSteps(rows, compare, 100), () => compared);
+    assert.deepEqual(answer, [...rows].sort((left, right) => left.key - right.key), `${size} rows: the very order sort gives, equal rows left as they stood`);
+    assert.ok(most <= 100 * 8, `${size} rows: never more than one slice between two rests, got ${most} comparisons`);
+  }
+}
+
+function buildingsAFewCellsAtATime() {
+  let asked = 0;
+  const h3 = {
+    cellOf: (lat: number, lng: number, resolution: number) => ((asked += 1), `${resolution}:${Math.floor(lat * (resolution + 1))}:${Math.floor(lng * (resolution + 1))}`),
+    centreOf: (cell: string) => {
+      asked += 1;
+      const [first, lat, lng] = cell.split(":").map(Number);
+      return cell.startsWith("c") ? { lat: 24 + (Number(cell.slice(1)) % 700) / 100, lng: 29 + (Number(cell.slice(1)) % 430) / 100 } : { lat: lat / (first + 1), lng: lng / (first + 1) };
+    },
+  };
+  const count = 4 * CELLS_PER_STEP + 3;
+  const figures = (at: number) => BUILDING_YEARS.map((_, year) => (at % 13) * year);
+  const packed = Array.from({ length: count }, (_, at) => [`c${at}`, ...figures(at), 100].join(",")).join(";");
+  const pins = Array.from({ length: 40 }, (_, at) => ({ brickId: `B${at}`, lat: 24 + at / 6, lng: 29 + at / 10 }));
+  const { answer, most, stops } = mostInOneStep(shareOutSteps(h3, packed, pins), () => asked);
+  assert.ok(most <= 2 * CELLS_PER_STEP + 2, `Egypt's cells are worked out a few hundred at a time, got ${most} at once`);
+  // Read, laid in hexagons, shared out between the bricks: each goes through every cell.
+  assert.ok(stops >= 3 * 4, `and each of its passes can pause, got ${stops}`);
+
+  const cells = Array.from({ length: count }, (_, at) => ({ ...h3.centreOf(`c${at}`), all: 100, counts: figures(at) }));
+  assert.equal(mostInOneStep(assignBuildingsSteps({ cells, pins }), () => 0).stops, 4, "sharing them out rests by itself");
+  assert.equal(mostInOneStep(placesWithoutBrickSteps({ cells, groupOf: () => "one", pins }), () => 0).stops, 4, "and so does gathering what no brick is near");
+  const whole = assignBuildingsToBricks({ cells, pins });
+  assert.deepEqual([answer.byBrick, answer.beyondReach, answer.egypt], [whole.byBrick, whole.beyondReach, whole.total], "and it is the answer of doing it in one go");
+  assert.ok(whole.beyond.length > 0 && whole.byBrick.values().some((held) => held.all > 0), "with buildings on both sides of the reach");
+  assert.deepEqual(answer.places, placesWithoutBrick({ cells: whole.beyond, groupOf: (lat, lng) => h3.cellOf(lat, lng, 5), pins }));
+}
+
+function marketWatchOneHeadlineAtATime() {
+  const products: WatchedProduct[] = [{ childrenOnly: false, competitorNames: ["Tavanic"], ingredients: ["levofloxacin"], leaveOut: [], ownNames: ["Royafloxacin"], productName: "Royafloxacin", sameIngredient: [], watchId: "w1" }];
+  let looked = 0;
+  const titled = <T extends object>(row: T, title: string): T => Object.defineProperty(row, "title" in row ? "title" : "product", { enumerable: true, get: () => ((looked += 1), title) }) as T;
+  const news = Array.from({ length: 60 }, (_, at) => titled({ about: "", language: "en", named: at % 3 === 0 ? ["Tavanic is short in pharmacies"] : [], publishedAt: `2026-12-2${at % 7}T10:00:00Z`, source: `paper ${at % 5}`, title: "", topic: "shortage", url: `https://x/${at}` } as unknown as StoredNews, `Medicine shortage number ${at + 10}`));
+  const notices = Array.from({ length: 20 }, (_, at) => titled({ batches: null, expiry: null, id: `n${at}`, kind: "recall", letterUrl: "", maker: null, number: at, product: "", publishedOn: "2026-12-20", reason: null, recallClass: null, year: 2026 } as unknown as StoredNotice, "Tavanic 500 mg"));
+  const sources = { changes: [], news, notices, packs: [], reports: [] };
+  // What one headline costs, read by itself: no step may cost more than two of them.
+  const alone = mostInOneStep(buildFeedsSteps({ ...sources, news: news.slice(0, 1), notices: [] }, products, "2026-12-01", "2026-12-27"), () => looked).most;
+  assert.ok(alone > 0);
+  const feeds = mostInOneStep(buildFeedsSteps(sources, products, "2026-12-01", "2026-12-27"), () => looked);
+  assert.ok(feeds.stops >= 80 && feeds.most <= 2 * alone, `a place to pause at each headline and notice: ${feeds.stops} stops, ${feeds.most} at once, ${alone} for one`);
+  assert.ok(feeds.answer[0].items.length > 0, "the names were heard");
+  assert.deepEqual(feeds.answer, buildFeeds(sources, products, "2026-12-01", "2026-12-27"));
+  const week = mostInOneStep(weekStoriesSteps(news, "2026-12-20", products), () => looked);
+  assert.ok(week.stops >= 60, `the week's stories too: ${week.stops}`);
+  assert.deepEqual(week.answer, weekStories(news, "2026-12-20", products));
+  const board = mostInOneStep(withMentionsSteps(notices, products, "2026-12-27"), () => looked);
+  assert.ok(board.stops >= 20, `and the notices: ${board.stops}`);
+  assert.deepEqual(board.answer, withMentions(notices, products, "2026-12-27"));
+
+  const bell = read("src/lib/market-watch/notify.ts");
+  const page = read("src/lib/market-watch/service.ts");
+  for (const [name, source] of [["the bell", bell], ["the page", page]] as const) {
+    for (const steps of ["buildFeedsSteps", "weekStoriesSteps", "withMentionsSteps"]) assert.match(source, new RegExp(`await runStepsPaced\\(${steps}\\(`), `${name} rests through ${steps}`);
+    assert.ok(!/\b(?:buildFeeds|weekStories|withMentions)\(/.test(source), `${name} never runs one of them in a single go`);
+  }
+}
+
+function prospectionOnePlaceAtATime() {
+  const at = (lat: number, lon: number, areaCode: string) => ({ areaCode, areaName: `Area ${areaCode}`, brickName: `Brick ${lat}`, lat, lon });
+  const bricks = [at(30, 31, "A"), at(30.1, 31.1, "A"), at(30.3, 31.3, "B"), at(30.4, 31.4, "B")];
+  const places = Array.from({ length: 50 }, (_, n) => ({ id: `p${n}`, kind: "clinic", lat: 30 + n / 120, lon: 31 + n / 120, name: `Clinic ${n}`, phone: null, release: "r", speciality: "Pediatrics" }));
+  const input = { areas: new Set(["A", "B"]), bricks, customers: [], lineCode: null, places } as unknown as Parameters<typeof buildProspects>[0];
+  const built = mostInOneStep(buildProspectsSteps(input), () => 0);
+  assert.ok(built.stops >= places.length, `a place to pause at every place of the map: ${built.stops}`);
+  assert.deepEqual(built.answer, buildProspects(input));
+
+  const seat = (areaCode: string) => ({ areaCode, areaName: `Area ${areaCode}`, seatId: `S${areaCode}` });
+  const scope = { kind: "region", region: null, seat: { areaCode: null, areaName: null, seatId: "DM" }, seats: [seat("A"), seat("B")] } as unknown as ProspectScope;
+  const marks = { areas: new Set(["A", "B"]), bricks, lineAreas: [], onLand: () => true, places: [], scope };
+  const drawn = mostInOneStep(marksOfSteps(marks), () => 0);
+  assert.equal(drawn.stops, 2, "and before each rep's border");
+  assert.equal(drawn.answer.length, 3);
+  assert.deepEqual(drawn.answer, marksOf(marks));
+
+  const reader = read("src/lib/prospection/server.ts");
+  assert.match(reader, /await runStepsPaced\(buildProspectsSteps\(/);
+  assert.match(reader, /borders \? await runStepsPaced\(marksOfSteps\(.*\)\) : \[\]/, "the borders are worked out only for a caller that draws them");
+  assert.match(read("src/lib/fino/marketing/kpis-sources.ts"), /loadProspection\(viewer, id, \{ borders: false \}\)/, "and Fino draws none: he asks for every region at once");
+}
+
+function aBorderFarAwayIsNotRead() {
+  let read = 0;
+  const corner = (lng: number, lat: number): [number, number] => {
+    const pair: [number, number] = [lng, lat];
+    return Object.defineProperty(pair, 1, { get: () => ((read += 1), lat) });
+  };
+  const square = (west: number, south: number, side: number) => [corner(west, south), corner(west + side, south), corner(west + side, south + side), corner(west, south + side), corner(west, south)];
+  // Two pieces, the first with a hole in it.
+  const border: BrickBorder = [[square(31, 30, 1), square(31.4, 30.4, 0.2)], [square(33, 30, 0.5)]];
+  const slow = (lat: number, lng: number) => {
+    const inSquare = (west: number, south: number, side: number) => lng > west && lng < west + side && lat > south && lat < south + side;
+    return (inSquare(31, 30, 1) && !inSquare(31.4, 30.4, 0.2)) || inSquare(33, 30, 0.5);
+  };
+  let inside = 0;
+  for (let lat = 29.55; lat < 31.5; lat += 0.1) {
+    for (let lng = 30.55; lng < 34; lng += 0.1) {
+      assert.equal(insideBorder(lat, lng, border), slow(lat, lng), `${lat.toFixed(2)}, ${lng.toFixed(2)}`);
+      if (slow(lat, lng)) inside += 1;
+    }
+  }
+  assert.ok(inside > 80, "both pieces and the hole were tried");
+  read = 0;
+  for (let point = 0; point < 200; point += 1) insideBorder(26 + point / 100, 31.5, border);
+  assert.equal(read, 0, "a place far from a border never walks round it: each of 470 trips is asked of 339 borders");
+}
+
 function thePagesLetTheSiteIn() {
   const between = (source: string, from: string, to: string) => {
     const [start, end] = [source.indexOf(from), source.indexOf(to, source.indexOf(from))];
@@ -186,5 +328,10 @@ export async function runPageServerShortStopsTests() {
   namesFoldTheSame();
   noFormatterPerRow();
   await oneRuleTwoWaysToRunIt();
+  oneSortInSteps();
+  buildingsAFewCellsAtATime();
+  marketWatchOneHeadlineAtATime();
+  prospectionOnePlaceAtATime();
+  aBorderFarAwayIsNotRead();
   thePagesLetTheSiteIn();
 }

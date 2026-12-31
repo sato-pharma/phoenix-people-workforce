@@ -15,25 +15,31 @@
  * The counts change only when a new release is loaded, so the worked-out figures are kept for half a day and
  * dropped the moment a pin or a brick changes. Only those figures are kept, never the cells.
  *
+ * 🔴 WORKED OUT A FEW CELLS AT A TIME, NEVER IN ONE GO. The figures are kept in memory, so the first person to open the
+ * screen after every release waits for the whole of Egypt: over a hundred thousand cells, and until 31 Dec 2026 every page of Phoenix waited
+ * with them (4.6 s at 10:36 that day). `shareOutSteps` marks where it may pause; `runStepsPaced` pauses it.
+ *
  * 🔴 IT NEVER THROWS TO THE SCREEN. A source that could not be read logs and answers `unavailable: true`.
  */
 
 import type { AccessContext } from "@/lib/auth/permissions";
 import { loadH3Cells } from "@/lib/maps/h3-cells";
 import { logWarning } from "@/lib/observability/log";
+import { runSteps, runStepsPaced } from "@/lib/platform/yield-to-event-loop";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import {
   addBuildings,
-  assignBuildingsToBricks,
+  assignBuildingsSteps,
   BUILDING_YEARS,
   type BuildingCell,
   type BuildingFigures,
   type BuildingGrowthView,
+  CELLS_PER_STEP,
   emptyBuildingGrowthView,
   type GrowthPin,
   nearestPinFinder,
   noBuildings,
-  placesWithoutBrick,
+  placesWithoutBrickSteps,
 } from "@/lib/territory-management/building-growth-rules";
 import { TERRITORY_HEX_RESOLUTION } from "@/lib/territory-management/hexagon-rules";
 import { loadBricksInForce, loadTerritoryFilters, type PlacedBrick } from "@/lib/territory-management/service";
@@ -46,7 +52,7 @@ type SharedOut = {
   byHexagon: Map<string, BuildingFigures>;
   /** The brick nearest to each of those hexagons, within reach. */
   brickOfHexagon: Map<string, string>;
-  places: ReturnType<typeof placesWithoutBrick<GrowthPin>>;
+  places: Array<BuildingFigures & { lat: number; lng: number; km: number; direction: string; nearest: GrowthPin }>;
 };
 
 /** The patch of ground a place without a brick is gathered in: about 250 km², a city and its outskirts. */
@@ -54,34 +60,52 @@ const PLACE_RESOLUTION = 5;
 
 /** "cell,n2016,…,n2023,all;cell,…" back into cells. A piece that misses a figure is a broken read, never a zero. */
 export function parsePackedCounts(packed: string): Array<BuildingFigures & { cell: string }> {
-  return packed.split(";").map((piece) => {
-    const [cell, ...text] = piece.split(",");
+  return runSteps(packedCountSteps(packed));
+}
+
+function* packedCountSteps(packed: string): Generator<void, Array<BuildingFigures & { cell: string }>> {
+  const cells: Array<BuildingFigures & { cell: string }> = [];
+  for (let from = 0, end = -1; end < packed.length; from = end + 1) {
+    end = packed.indexOf(";", from);
+    if (end < 0) end = packed.length;
+    const [cell, ...text] = packed.slice(from, end).split(",");
     const figures = text.map((figure) => (figure === "" ? Number.NaN : Number(figure)));
     if (!cell || figures.length !== BUILDING_YEARS.length + 1 || figures.some((figure) => !Number.isFinite(figure))) {
       throw new Error("The building counts could not be read in full.");
     }
-    return { cell, counts: figures.slice(0, -1), all: figures[figures.length - 1] };
-  });
+    cells.push({ cell, counts: figures.slice(0, -1), all: figures[figures.length - 1] });
+    if (cells.length % CELLS_PER_STEP === 0) yield;
+  }
+  return cells;
 }
 
 async function shareOut(pins: GrowthPin[]): Promise<SharedOut> {
   const [h3, { data, error }] = await Promise.all([loadH3Cells(), getSupabaseAdmin().rpc("geo_open_building_counts_packed")]);
   if (error) throw error;
   if (typeof data !== "string" || data.length === 0) throw new Error("The building counts are empty.");
+  return runStepsPaced(shareOutSteps(h3, data, pins));
+}
+
+/** Everything worked out from the counts, with the places where it may pause. */
+export function* shareOutSteps(h3: Pick<Awaited<ReturnType<typeof loadH3Cells>>, "cellOf" | "centreOf">, packed: string, pins: GrowthPin[]): Generator<void, SharedOut> {
   const byHexagon = new Map<string, BuildingFigures>();
-  const cells: BuildingCell[] = parsePackedCounts(data).map(({ all, cell, counts }) => {
+  const cells: BuildingCell[] = [];
+  for (const { all, cell, counts } of yield* packedCountSteps(packed)) {
     const { lat, lng } = h3.centreOf(cell);
     const hexagon = h3.cellOf(lat, lng, TERRITORY_HEX_RESOLUTION);
     const sum = byHexagon.get(hexagon) ?? noBuildings();
     addBuildings(sum, { all, counts });
     byHexagon.set(hexagon, sum);
-    return { all, counts, lat, lng };
-  });
-  const { beyond, beyondReach, byBrick, total } = assignBuildingsToBricks({ cells, pins });
-  const places = placesWithoutBrick({ cells: beyond, groupOf: (lat, lng) => h3.cellOf(lat, lng, PLACE_RESOLUTION), pins });
+    cells.push({ all, counts, lat, lng });
+    if (cells.length % CELLS_PER_STEP === 0) yield;
+  }
+  const { beyond, beyondReach, byBrick, total } = yield* assignBuildingsSteps({ cells, pins });
+  const places = yield* placesWithoutBrickSteps({ cells: beyond, groupOf: (lat, lng) => h3.cellOf(lat, lng, PLACE_RESOLUTION), pins });
   const nearestPin = nearestPinFinder(pins);
   const brickOfHexagon = new Map<string, string>();
+  let asked = 0;
   for (const hexagon of byHexagon.keys()) {
+    if ((asked += 1) % CELLS_PER_STEP === 0) yield;
     const { lat, lng } = h3.centreOf(hexagon);
     const nearest = nearestPin(lat, lng);
     if (nearest) brickOfHexagon.set(hexagon, nearest.brickId);

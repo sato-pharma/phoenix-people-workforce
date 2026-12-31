@@ -36,6 +36,11 @@ export const FREEZE_RECORD_AFTER_MS = 600;
 export const FREEZE_RECORD_FOR_MS = 1_000;
 /** One reading a minute at most, and this many an hour: a server in trouble is not made to explain itself all day. */
 export const FREEZE_RECORD_GAP_MS = 60_000;
+/**
+ * A freeze this long is read whatever was read a moment ago. On the first morning (31 Dec 2026) a 0.8 s freeze took the
+ * minute's reading, and the 4.6 s one that came ten seconds later, the longest of the day, left nothing to go on.
+ */
+export const FREEZE_ALWAYS_READ_AFTER_MS = 2_000;
 export const FREEZE_RECORDS_PER_HOUR = 20;
 const BEAT_MS = 100;
 /** How often the open calls are read during a reading. */
@@ -97,7 +102,7 @@ const { parentPort, workerData } = require("node:worker_threads");
 const { readFileSync } = require("node:fs");
 const { fileURLToPath } = require("node:url");
 const inspector = require("node:inspector");
-const { afterMs, beatMs, beats, everyMs, expression, forMs, gapMs, perHour, stackSource } = workerData;
+const { afterMs, alwaysAfterMs, beatMs, beats, everyMs, expression, forMs, gapMs, perHour, stackSource } = workerData;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // One file at a time and none kept: production's files are megabytes on a line.
 const codeAt = (file, lineNumber, columnNumber) => {
@@ -193,7 +198,7 @@ setInterval(() => {}, 60000);
     const beat = Atomics.load(beats, 0);
     // The watcher itself was held: the whole machine was, so it cannot tell a freeze from a pause.
     if (beat !== seen || beat === 0 || now - slept > beatMs * 4) { seen = beat; since = now; continue; }
-    if (now - since < afterMs || now - last < gapMs) continue;
+    if (now - since < afterMs || (now - last < gapMs && now - since < alwaysAfterMs)) continue;
     times = times.filter((time) => now - time < 3600000);
     if (times.length >= perHour) continue;
     last = now;
@@ -208,6 +213,7 @@ setInterval(() => {}, 60000);
 
 type Options = {
   afterMs?: number;
+  alwaysAfterMs?: number;
   forMs?: number;
   gapMs?: number;
   onFailure?: (reason: string) => void;
@@ -230,6 +236,7 @@ export function watchForFreezes(options: Options = {}): { stop: () => Promise<vo
     resourceLimits: { maxOldGenerationSizeMb: 128 },
     workerData: {
       afterMs: options.afterMs ?? FREEZE_RECORD_AFTER_MS,
+      alwaysAfterMs: options.alwaysAfterMs ?? FREEZE_ALWAYS_READ_AFTER_MS,
       beatMs: BEAT_MS,
       beats,
       everyMs: READ_EVERY_MS,

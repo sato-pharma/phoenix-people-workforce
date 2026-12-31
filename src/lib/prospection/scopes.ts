@@ -4,6 +4,7 @@
  */
 
 import { isManagerTier, personKey, seatOccupants, territoryName, TERRITORY_TIER, type OrgIndex, type OrgSeat } from "@/lib/phoenix-crm/scope";
+import { runSteps } from "@/lib/platform/yield-to-event-loop";
 import { areaMark, type MarkPoint } from "@/lib/prospection/area-marks";
 import type { ProspectBrick } from "@/lib/prospection/match";
 import type { Prospect, ProspectMark } from "@/lib/prospection/rules";
@@ -77,14 +78,21 @@ export function seatsCovering(org: OrgIndex, areas: ReadonlySet<string>, lineAre
 }
 
 /** The marks of one choice: its own border, and inside a region the border and name of each rep's area. */
-export function marksOf(input: {
+export function marksOf(input: MarksInput): ProspectMark[] {
+  return runSteps(marksOfSteps(input));
+}
+
+type MarksInput = {
   areas: ReadonlySet<string>;
   bricks: readonly ProspectBrick[];
   lineAreas: readonly LineArea[];
   onLand: (point: MarkPoint) => boolean;
   places: readonly Pick<Prospect, "area" | "lat" | "lon">[];
   scope: ProspectScope;
-}): ProspectMark[] {
+};
+
+/** The same, with a place to pause before each border: one takes tens of milliseconds, and a region has one a rep. */
+export function* marksOfSteps(input: MarksInput): Generator<void, ProspectMark[]> {
   const { areas, bricks, lineAreas, onLand, places, scope } = input;
   const mark = (codes: ReadonlySet<string>) => {
     const own = bricks.filter((brick) => brick.areaCode !== null && codes.has(brick.areaCode));
@@ -98,5 +106,10 @@ export function marksOf(input: {
   const perRep = scope.seats.map((seat) => ({ codes: areasOf({ ...scope, kind: "territory", seat, seats: [seat] }, lineAreas), name: seat.areaName }));
   const covered = new Set(perRep.flatMap((entry) => [...entry.codes]));
   const onlyTheManagers = [...areas].filter((code) => !covered.has(code)).map((code) => ({ codes: new Set([code]), name: bricks.find((brick) => brick.areaCode === code)?.areaName ?? null }));
-  return [...[...perRep, ...onlyTheManagers].map((entry): ProspectMark => ({ edge: "inner", name: entry.name, polygons: mark(entry.codes) })), outer];
+  const inner: ProspectMark[] = [];
+  for (const entry of [...perRep, ...onlyTheManagers]) {
+    yield;
+    inner.push({ edge: "inner", name: entry.name, polygons: mark(entry.codes) });
+  }
+  return [...inner, outer];
 }

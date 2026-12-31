@@ -54,6 +54,37 @@ export function runSteps<T>(work: Generator<void, T>): T {
   return step.value;
 }
 
+/**
+ * The rows in the very order `[...rows].sort(compare)` gives, equal rows left as they stood, sorted `slice` at a time
+ * and then joined, with a place to pause after each. One `sort` of 100,000 names holds the thread for over half a second.
+ */
+export function* sortSteps<T>(rows: readonly T[], compare: (left: T, right: T) => number, slice = 1_000): Generator<void, T[]> {
+  let runs: T[][] = [];
+  for (let at = 0; at < rows.length; at += slice) {
+    runs.push(rows.slice(at, at + slice).sort(compare));
+    yield;
+  }
+  while (runs.length > 1) {
+    const joined: T[][] = [];
+    for (let at = 0; at < runs.length; at += 2) joined.push(at + 1 < runs.length ? yield* joinSteps(runs[at], runs[at + 1], compare, slice) : runs[at]);
+    runs = joined;
+  }
+  return runs[0] ?? [];
+}
+
+/** Two sorted lists as one. The left row goes first when neither is before the other, as `sort` leaves it. */
+function* joinSteps<T>(left: readonly T[], right: readonly T[], compare: (left: T, right: T) => number, slice: number): Generator<void, T[]> {
+  const joined: T[] = [];
+  let l = 0;
+  let r = 0;
+  while (l < left.length || r < right.length) {
+    const takeRight = l >= left.length || (r < right.length && compare(left[l], right[r]) > 0);
+    joined.push(takeRight ? right[r++] : left[l++]);
+    if (joined.length % slice === 0) yield;
+  }
+  return joined;
+}
+
 /** The same work, letting everyone else be answered whenever it has held the thread for its share. */
 export async function runStepsPaced<T>(work: Generator<void, T>, holdMs: number = PACE_MS): Promise<T> {
   const pace = createPacer(holdMs);
