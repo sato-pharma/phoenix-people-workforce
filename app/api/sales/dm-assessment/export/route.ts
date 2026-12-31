@@ -5,6 +5,7 @@ import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { toApiError } from "@/lib/http/api-errors";
 import { assertExportRateLimit } from "@/lib/http/assert-export-rate-limit";
 import { resolveMarketingExporterName } from "@/lib/marketing-requests/roi-report-service";
+import { ONE_CLOSING_MONTH_MESSAGE, windowNeedsOneMonth } from "@/lib/sales/closing-consolidated";
 import { buildDmAssessmentPage } from "@/lib/sales/dm-assessment/service";
 import { buildDmAssessmentWorkbook, dmAssessmentFileName } from "@/lib/sales/dm-assessment/workbook";
 import { resolveVsTargetBound } from "@/lib/sales/vs-target-scope";
@@ -13,6 +14,8 @@ import { isApiRateLimitError } from "@/lib/security/api-rate-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
+
+const oneMonthOnly = () => NextResponse.json({ error: "forbidden", message: ONE_CLOSING_MONTH_MESSAGE, success: false }, { status: 403 });
 
 /**
  * DM Assessment's Excel file — the same DM and window as the screen. GET, so the page's Export link is
@@ -34,6 +37,8 @@ export async function GET(request: Request) {
     await assertExportRateLimit({ actor: access.loginId ?? access.hrId, request, scope: "export:sales:dm-assessment" });
 
     const params = new URL(request.url).searchParams;
+    // One month, never several, for the SFE Manager (owner, 2026-12-31) — asked before anything is read.
+    if (windowNeedsOneMonth(access.role, params.get("from"), params.get("to"))) return oneMonthOnly();
     const [page, generatedBy] = await Promise.all([
       buildDmAssessmentPage({ access, dm: params.get("dm"), from: params.get("from"), to: params.get("to") }),
       resolveMarketingExporterName(access),
@@ -41,6 +46,8 @@ export async function GET(request: Request) {
     if (!page.ok) {
       return NextResponse.json({ error: "not_found", message: page.message, success: false }, { status: 404 });
     }
+    // A month outside the history opens the whole window instead, so the window that was READ is asked too.
+    if (windowNeedsOneMonth(access.role, page.payload.from, page.payload.to)) return oneMonthOnly();
 
     const generatedAt = new Date().toISOString();
     const buffer = await buildDmAssessmentWorkbook({ payload: page.payload, generatedAt, generatedBy });

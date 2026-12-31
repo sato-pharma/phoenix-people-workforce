@@ -175,7 +175,7 @@ function Filter({ page, dm, from, to, exportHref }: { page: DmAssessmentPage; dm
           ))}
         </select>
       </label>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className={phxButtonAccentClassName}>
           Show
         </button>
@@ -187,7 +187,9 @@ function Filter({ page, dm, from, to, exportHref }: { page: DmAssessmentPage; dm
           <a href={exportHref} className={phxButtonGhostClassName}>
             Export Excel
           </a>
-        ) : null}
+        ) : (
+          <span className="text-sm font-bold text-slate-600">To export, pick one month: the same From and To.</span>
+        )}
       </div>
     </form>
   );
@@ -712,7 +714,14 @@ function CustomerCountSection({ payload }: { payload: DmAssessmentPayload }) {
 
 // ── The page ─────────────────────────────────────────────────────────────────
 
-export function DmAssessmentView({ page }: { page: DmAssessmentPage }) {
+export function DmAssessmentView({
+  page,
+  oneMonthDownloads = false,
+}: {
+  page: DmAssessmentPage;
+  /** This reader downloads one month at a time (`downloadsOneClosingMonthOnly`); the route refuses a longer window. */
+  oneMonthDownloads?: boolean;
+}) {
   if (!page.ok) {
     return (
       <div className="space-y-5">
@@ -757,7 +766,11 @@ export function DmAssessmentView({ page }: { page: DmAssessmentPage }) {
             dm={dm.seatId}
             from={payload.from}
             to={payload.to}
-            exportHref={`${EXPORT_ACTION}?${new URLSearchParams({ dm: dm.seatId, from: payload.from, to: payload.to }).toString()}`}
+            exportHref={
+              oneMonthDownloads && payload.from !== payload.to
+                ? undefined
+                : `${EXPORT_ACTION}?${new URLSearchParams({ dm: dm.seatId, from: payload.from, to: payload.to }).toString()}`
+            }
           />
         }
       />
