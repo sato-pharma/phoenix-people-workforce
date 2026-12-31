@@ -60,7 +60,7 @@ function lhr(path: string, performance: number, lcp: number) {
 export function runDevQualityToolsTests() {
   // ── 1. Knip ─────────────────────────────────────────────────────────────────────────────────────
   const pkg = JSON.parse(read("package.json"));
-  assert.equal(pkg.devDependencies.knip, "6.56.0", "knip is pinned to an exact version");
+  assert.equal(pkg.devDependencies.knip, "6.58.0", "knip is pinned to an exact version");
   assert.match(pkg.scripts["report:dead-code"] ?? "", /^knip --no-exit-code$/, "the dead-code report never exits red — it is a report, not a gate");
   const knip = JSON.parse(read("knip.json"));
   assert.ok(knip.ignore.includes("mobile/**"), "Knip never reads the frozen mobile app");
@@ -102,7 +102,7 @@ export function runDevQualityToolsTests() {
   assert.equal((pane.match(/<\/script>/g) ?? []).length, 3, "three whole script tags: the fit readings, axe-core, then the two helpers");
 
   // ── 3. Lighthouse against production ───────────────────────────────────────────────────────────
-  assert.equal(pkg.devDependencies.lighthouse, "13.8.0", "lighthouse is pinned to an exact version");
+  assert.equal(pkg.devDependencies.lighthouse, "13.9.1", "lighthouse is pinned to an exact version");
   const journeyRoutes = readdirSync("tests/synthetic/journeys")
     .map((file) => read(join("tests/synthetic/journeys", file)))
     .join("\n");
