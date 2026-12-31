@@ -802,6 +802,7 @@ function LeaveYearsEndingPanel({ data }: { data: NonNullable<VacationReportData[
           </button>
         ) : null
       }
+      bodyClassName="@container"
       count={data.failed ? undefined : data.rows.length}
       description={`Leave year ends within ${data.windowDays} days, with more than ${data.daysThatMove} annual days left. Up to ${data.daysThatMove} days move into the new leave year.`}
       title="Leave years ending soon"
@@ -816,43 +817,46 @@ function LeaveYearsEndingPanel({ data }: { data: NonNullable<VacationReportData[
         </p>
       ) : (
         <>
-          <table className="hidden w-full table-fixed border-collapse text-left text-phx-sm xl:table">
-            <colgroup>
-              <col className="w-[30%]" />
-              <col className="w-[20%]" />
-              <col className="w-[16%]" />
-              <col className="w-[20%]" />
-              <col className="w-[14%]" />
-            </colgroup>
-            <thead className={reportTableHeadClassName}>
-              <tr>
-                <th className={reportTableHeadCellClassName}>Employee</th>
-                <th className={reportTableHeadCellClassName}>Manager</th>
-                <th className={reportTableHeadCellClassName}>Leave year ends</th>
-                <th className={reportTableHeadCellClassName}>Days left</th>
-                <th className="border-b border-slate-100 px-4 py-2.5">{aboveLabel}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data.rows.map((row, index) => (
-                <tr className={cn(reportTableRowClassName, isLater(index) && !showAll ? "hidden print:table-row" : null)} key={row.hrId}>
-                  <td className={reportTableCellClassName}>
-                    <p className="break-words font-bold text-slate-900">{row.displayName}</p>
-                    <p className="mt-0.5 break-words text-phx-xs font-medium text-slate-500">{under(row)}</p>
-                  </td>
-                  <td className={reportTableCellClassName}>
-                    <p className="break-words font-semibold text-slate-700">{row.managerName ?? "—"}</p>
-                  </td>
-                  <td className={reportTableCellClassName}>{lastDay(row)}</td>
-                  <td className={reportTableCellClassName}>{daysLeft(row)}</td>
-                  <td className="px-4 py-3">
-                    <p className="font-bold tabular-nums text-slate-900">{vacationDaysLabel(row.daysAboveMoving)}</p>
-                  </td>
+          {/* On the panel's own width, not the window's: the side menu takes a third of it. */}
+          <div className="hidden @4xl:block">
+            <table className="w-full table-fixed border-collapse text-left text-phx-sm">
+              <colgroup>
+                <col className="w-[30%]" />
+                <col className="w-[20%]" />
+                <col className="w-[16%]" />
+                <col className="w-[20%]" />
+                <col className="w-[14%]" />
+              </colgroup>
+              <thead className={reportTableHeadClassName}>
+                <tr>
+                  <th className={reportTableHeadCellClassName}>Employee</th>
+                  <th className={reportTableHeadCellClassName}>Manager</th>
+                  <th className={reportTableHeadCellClassName}>Leave year ends</th>
+                  <th className={reportTableHeadCellClassName}>Days left</th>
+                  <th className="border-b border-slate-100 px-4 py-2.5">{aboveLabel}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <ul className="grid gap-2.5 bg-slate-50/60 p-3 md:grid-cols-2 xl:hidden">
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.rows.map((row, index) => (
+                  <tr className={cn(reportTableRowClassName, isLater(index) && !showAll ? "hidden print:table-row" : null)} key={row.hrId}>
+                    <td className={reportTableCellClassName}>
+                      <p className="break-words font-bold text-slate-900">{row.displayName}</p>
+                      <p className="mt-0.5 break-words text-phx-xs font-medium text-slate-500">{under(row)}</p>
+                    </td>
+                    <td className={reportTableCellClassName}>
+                      <p className="break-words font-semibold text-slate-700">{row.managerName ?? "—"}</p>
+                    </td>
+                    <td className={reportTableCellClassName}>{lastDay(row)}</td>
+                    <td className={reportTableCellClassName}>{daysLeft(row)}</td>
+                    <td className="px-4 py-3">
+                      <p className="font-bold tabular-nums text-slate-900">{vacationDaysLabel(row.daysAboveMoving)}</p>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className="grid gap-2.5 bg-slate-50/60 p-3 @xl:grid-cols-2 @4xl:hidden">
             {data.rows.map((row, index) => (
               <li className={cn("p-3.5", reportCardSurfaceClassName, isLater(index) && !showAll ? "hidden print:block" : null)} key={row.hrId}>
                 <p className="break-words text-phx-md font-bold text-slate-900">{row.displayName}</p>
