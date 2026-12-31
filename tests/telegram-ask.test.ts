@@ -19,7 +19,7 @@ import {
 import { askForExcuse, askForLeave, readAskHome, type AskDeps, type AskLeaveSubmission } from "../src/lib/notifications/telegram-mini-app/ask.ts";
 import { ASK_UNCONFIRMED, askFormFromText } from "../src/lib/notifications/telegram-mini-app/ask-words.ts";
 import { signMiniAppFields } from "../src/lib/notifications/telegram-mini-app/init-data.ts";
-import { getVacationPolicyToday } from "../src/lib/vacation/calculations.ts";
+import { getVacationPolicyToday, LEAVE_DAYS_MOVE_FROM, LEAVE_DAYS_THAT_MOVE } from "../src/lib/vacation/calculations.ts";
 import { getCompanyHolidaysForMonth, getEgyptFixedPublicHolidaysForMonth } from "../src/lib/vacation/company-holidays.ts";
 import { buildPendingVacationAttachmentPath } from "../src/lib/vacation/attachment-transport.ts";
 import { RATE_LIMIT_ALLOWS, registryModuleRow, rpcCalls, withPostgrestStandIn, writesTo, type Row, type Seen, type StandIn } from "./support/postgrest-stand-in.ts";
@@ -71,12 +71,24 @@ function workingDay(offset = 0): string {
   return addDaysToDateOnly(day, offset) as string;
 }
 
+/**
+ * Everybody here was hired on a 15 January, so that is when their leave year opens. One that opens from 31 Dec 2026 on
+ * starts with the three unused days that move into it: 21 days until 14 January 2027, and 24 after.
+ */
+const LEAVE_YEAR_OPENS = "01-15";
+function annualDaysNow(): number {
+  const today = getVacationPolicyToday();
+  const thisYears = `${today.slice(0, 4)}-${LEAVE_YEAR_OPENS}`;
+  const opened = today >= thisYears ? thisYears : `${Number(today.slice(0, 4)) - 1}-${LEAVE_YEAR_OPENS}`;
+  return 21 + (opened >= LEAVE_DAYS_MOVE_FROM ? LEAVE_DAYS_THAT_MOVE : 0);
+}
+
 function person(hrId: string, name: string, manager: string | null, extra: Row = {}): Row {
   return {
     department_name: "Sales",
     employment_status: "active",
     full_name: name,
-    hire_date: "2020-01-15",
+    hire_date: `2020-${LEAVE_YEAR_OPENS}`,
     hr_id: hrId,
     id: hrId,
     is_active: true,
@@ -133,7 +145,7 @@ async function testTheScreenOpens() {
       assert.equal(rep.status, 200);
       const home = rep.body.home as Record<string, unknown> & { leave: { ok: boolean; details: Record<string, unknown> } };
       assert.equal(home.name, "Rep Test");
-      assert.equal(home.leave.details.availableDays, 21, "the balance the website's own form opens with");
+      assert.equal(home.leave.details.availableDays, annualDaysNow(), "the balance the website's own form opens with");
       assert.deepEqual(home.leave.details.approvers, ["Manager Test", "National Test"], "who decides, by name, in order");
       assert.equal(home.excuse, null, "a rep's job has no excuses, so the button is not offered");
       assert.equal(home.decides, false);

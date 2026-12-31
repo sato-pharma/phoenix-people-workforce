@@ -251,7 +251,7 @@ export async function loadCalendar(
     options.week && isDateKey(options.week)
       ? weekStartFor(options.week)
       : upcomingWeekStart(now);
-  const { year, month } = options.month ?? currentCairoDateParts();
+  const { year, month } = options.month ?? currentCairoDateParts(now);
 
   // The grid is arithmetic, so it exists whether or not the company calendar answers, and the month's
   // interviews are read beside that calendar, never after it.

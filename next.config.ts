@@ -404,6 +404,11 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
+    // The second paragraph Next writes into AGENTS.md at every `next dev`, new in 16.5 and on by default ("security"):
+    // it tells every session to follow the upgrade reminders the CLI prints. Same reason as `agentRules` above. Off, it
+    // also takes back a paragraph already written. A security release still reaches the owner the same night
+    // (the nightly Next.js check). Pinned by tests/next-leaves-agents-md-alone.test.ts.
+    agentUpgrade: false,
     // 🔴 THE PAGE-DATA WORKER POOL, CAPPED ONLY WHERE THE HOST LIES ABOUT ITS CPUs.
     //
     // `next build` sizes this pool from the CPUs it can SEE. In a container that is the HOST's count,

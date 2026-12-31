@@ -13,7 +13,7 @@ import { withStableOptionValues } from "../src/lib/recruitment/inbound/whatsapp-
 import { handleExtraQuestionReply } from "../src/lib/recruitment/inbound/whatsapp-screening-questions-session.ts";
 import type { Row, StandIn } from "./support/postgrest-stand-in.ts";
 import {
-  ANSWERS,
+  chatTime, ANSWERS,
   CANDIDATE_ID,
   chooseMedicalRep,
   deliver,
@@ -40,7 +40,7 @@ import {
 // The owner, 22 Dec 2026: "If any error … that appear to them, it would be a crisis."
 
 const FINISHED = {
-  area_name: "Nasr City", background: "pharmacy", completed_at: "2026-12-22T11:00:00Z", expected_salary: "9000",
+  area_name: "Nasr City", background: "pharmacy", completed_at: chatTime("11:00:00"), expected_salary: "9000",
   experience: "1_3", form_waiting: false, region_code: "CA", step: "done",
 };
 const LINKED = { applied_candidate_id: CANDIDATE_ID };
@@ -49,7 +49,7 @@ const quiet = (standIn: StandIn) => reaskQuietSession(structuredClone(row(standI
 const said = (body: string, id: string, over: Row = {}): Row => ({ from: WA_ID, id, text: { body }, timestamp: "1797936000", type: "text", ...over });
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const outbound = (over: Row): Row => ({
-  contact_wa_id: WA_ID, direction: "outbound", id: "m1", origin: "phoenix", sent_at: "2026-12-22T12:00:00Z", sent_by_hr_id: null, template_name: null, ...over,
+  contact_wa_id: WA_ID, direction: "outbound", id: "m1", origin: "phoenix", sent_at: chatTime("12:00:00"), sent_by_hr_id: null, template_name: null, ...over,
 });
 
 async function twoAtOnce(): Promise<void> {
@@ -85,7 +85,7 @@ async function writingInsteadOfTheForm(): Promise<void> {
   const polite = scene({ session: WAITING });
   await run(polite, async (seen) => {
     for (const text of ["Ok", "Thank you so much", "تمام شكراً", "👍"]) assert.equal(await write(text), "waiting_on_form", text);
-    assert.equal(await write("I have applied before", "2026-12-22T10:01:03Z"), "waiting_on_form", "typed before the form reached them");
+    assert.equal(await write("I have applied before", chatTime("10:01:03")), "waiting_on_form", "typed before the form reached them");
     assert.deepEqual(kinds(seen), [], "the form is in front of them, so nothing is sent beside it");
   });
   assert.equal(row(polite).form_waiting, true);
@@ -99,7 +99,7 @@ async function writingInsteadOfTheForm(): Promise<void> {
 
   const quick = scene({ session: WAITING });
   await run(quick, async () => {
-    assert.equal(await write("It does not open", "2026-12-22T10:01:06Z"), "asked_in_chat", "six seconds is enough to try it and say so");
+    assert.equal(await write("It does not open", chatTime("10:01:06")), "asked_in_chat", "six seconds is enough to try it and say so");
   });
 
   const salaryLeft = { ...WAITING, area_name: "Nasr City", background: "pharmacy", experience: "1_3", region_code: "CA" };
@@ -166,7 +166,7 @@ async function formNeverArrived(): Promise<void> {
 }
 
 async function nobodyIsAskedWhoShouldNotBe(): Promise<void> {
-  for (const candidate of [{ status: "rejected" }, { status: "hired" }, { archived_at: "2026-12-22T11:00:00Z" }, { status: "rejected", status_changed_at: "2026-12-22T11:00:00Z" }]) {
+  for (const candidate of [{ status: "rejected" }, { status: "hired" }, { archived_at: chatTime("11:00:00") }, { status: "rejected", status_changed_at: chatTime("11:00:00") }]) {
     const closed = scene({ candidate, session: { ...WAITING, ...LINKED } });
     await run(closed, async (seen) => {
       await write("Any news?");
@@ -399,7 +399,7 @@ async function formComesBack(): Promise<void> {
 
   // They sent a new CV before the old form: one number has one open conversation, and it gets the answers.
   const second = "33333333-3333-4333-8333-333333333333";
-  const startedAgain = scene({ session: { ...WAITING, completed_at: "2026-12-22T11:00:00Z", step: "done" } });
+  const startedAgain = scene({ session: { ...WAITING, completed_at: chatTime("11:00:00"), step: "done" } });
   startedAgain.tables[SESSIONS].push({ ...structuredClone(row(startedAgain)), completed_at: null, form_sent_at: null, form_waiting: false, id: second, job_title_family: null, step: "job_title" });
   startedAgain.failWrites = {
     [SESSIONS]: (seen) =>
