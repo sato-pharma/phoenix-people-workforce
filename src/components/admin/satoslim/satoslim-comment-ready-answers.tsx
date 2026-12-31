@@ -27,7 +27,7 @@ export function SatoslimCommentReadyAnswers() {
   return (
     <SatoslimPanel
       title="Ready answers"
-      description="Copy the one that fits, send it on Facebook or Instagram, then press Answered on the comment. Send the words as they are. Phoenix never sends the health answers itself; the pharmacy one it also sends, when a comment asks only about pharmacies."
+      description="Copy the one that fits, send it on Facebook or Instagram, then press Answered on the comment. Send the words as they are. Phoenix never sends a health answer under a comment itself; the pharmacy one it also sends, when a comment asks only about pharmacies."
     >
       <div className="@container">
         <ul className="divide-y divide-slate-200">

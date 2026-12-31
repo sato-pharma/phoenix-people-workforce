@@ -12,10 +12,11 @@
 // English at all").
 //
 // 🔒 WHAT IT MAY NEVER DO:
-//  - HEALTH. It never writes a health answer. Every medical question is `medical`, the doctor's Facebook page and
-//    nothing else (owner, 8 Dec 2026). `mentionsHealth` is the backstop for a reading that missed it: a message or a
-//    reply with a health word in it never carries the AI's words — the doctor's page goes, or the hand-over when the
-//    buyer needs a person (a side effect).
+//  - HEALTH. It never writes a health answer. Every medical question is `medical`: the rules pick one of the owner's six
+//    approved answers from the buyer's own words, or the doctor's Facebook page (31 Dec 2026, rules.ts
+//    `answerMedical`). `mentionsHealth` is the backstop for a reading that missed it: a message or a reply with a health
+//    word in it never carries the AI's words — the same approved words go, or the hand-over when the buyer needs a person
+//    (a side effect).
 //  - DELIVERY. It never states a delivery time; a buyer who asks is given the specialist's number (`delivery`).
 //  - FACTS. Its reply may state only what the approved replies, the "What the bot knows" box and the order say.
 //    `guardSmartReply` drops any reply carrying a number or a link that is in none of them — an invented price, fee,

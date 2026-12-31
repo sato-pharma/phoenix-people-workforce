@@ -26,6 +26,7 @@ function draftsFrom(replies: SatoslimReplyEditorRow[]): Record<string, string> {
 const GROUPS: Array<{ id: SatoslimAutoReply["group"]; title: string }> = [
   { id: "chat", title: "The chat" },
   { id: "questions", title: "The two choices (العروض والأسعار, سؤال طبي)" },
+  { id: "health", title: "The health answers" },
   { id: "smart", title: "What the bot knows (smart replies)" },
 ];
 

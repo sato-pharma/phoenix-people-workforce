@@ -1618,6 +1618,26 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   every `.en` row, are dead: removing them is a delete on `satoslim_whatsapp_auto_replies` by key (announced first,
   with the rows kept in an undo file) plus one `writeAuditLog` per key, entity type `satoslim_whatsapp_bot`.
   `saveSatoslimReply` refuses a key that is no longer a reply, so it cannot do that delete.
+- **31 Dec 2026: the six approved health answers are replies too** (`health_pregnancy`, `health_breastfeeding`,
+  `health_kidney`, `health_liver`, `health_diabetes`, `health_other`, and `medical_menu` for the line above the list).
+  A saved row changes WhatsApp only; the comments page reads `src/lib/satoslim-orders/health-answers.ts`. Any health
+  wording needs his yes to the exact text first.
+- **Used 31 Dec 2026, 05:37 Cairo**, for `confirmed_ack` ("Remove the sentence"): the promise that the team will be in
+  touch is gone from the message after Confirm. The code default still holds it, so a reset brings it back.
+
+### Switch the Satoslim bot's reminder on or off ("switch on the reminder")
+
+- **Not a runner job yet.** Call `saveSatoslimSettings({ reminderEnabled: true }, "B-10")`
+  (`src/lib/satoslim-orders/whatsapp/store.ts`) and then `writeAuditLog` (entity type `satoslim_whatsapp_bot`), from a
+  short script run with the runner's own command line above; `false` switches it off. The same call takes `enabled`,
+  `smartReplies` and `teamAlerts`.
+- **What it does:** one reminder to a buyer who never answered the first message, 3 to 20 hours after it, between 10:00
+  and 21:00 Cairo (`whatsapp/reminder.ts`, run by the two-minute order sync). Switched on at night, the first ones go
+  at 10:00.
+- **Before switching it on:** the template `satoslim_order_reminder` must read approved at Meta.
+- **Proof:** `select reminder_enabled, updated_at from satoslim_whatsapp_settings`, then after 10:00 the chats with a
+  `reminder_sent_at` and the status ticks of those messages in `whatsapp_inbox_messages`.
+- **First used 31 Dec 2026, 05:35 Cairo**, on his word.
 
 ### Give the Easy Orders key the right to write ("tick orders:update", "the WhatsApp choices are not reaching Easy Orders")
 

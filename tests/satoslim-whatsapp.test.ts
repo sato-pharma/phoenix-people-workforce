@@ -1,16 +1,19 @@
 // Satoslim order-confirmation WhatsApp bot (owner, 6 Dec 2026; the chat rebuilt 8 Dec 2026) — the pure rules only. No
 // database, no network, no send: the start guards, the inbound routing and split, the template's three blanks and button
 // payloads, and what each reply does to a chat — Arabic only, Confirm closes the chat, and the two choices
-// (العروض والأسعار with the specialist, سؤال طبي with the doctor's page).
+// (العروض والأسعار with the specialist, سؤال طبي with the six approved health answers and the doctor's page).
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 
 import {
   decideInboundStep,
   decisionButtonsMessage,
   effectiveAutoReplies,
   faqMenuMessage,
+  healthReplyId,
   isRoutableConversation,
+  normaliseArabic,
   orderSkipReason,
   outgoingMessage,
   parseAsk,
@@ -27,6 +30,7 @@ import {
   SATOSLIM_DEFAULT_TEMPLATE_BODY,
   SATOSLIM_DOCTOR_PAGE,
   SATOSLIM_FAQ_BUTTONS,
+  SATOSLIM_HEALTH_TITLES,
   SATOSLIM_LIST_ROW_MAX,
   SATOSLIM_LIST_ROWS_MAX,
   SATOSLIM_OFFERS,
@@ -46,6 +50,8 @@ import {
   type SatoslimOutgoing,
   type SatoslimStepContext,
 } from "../src/lib/satoslim-orders/whatsapp/rules.ts";
+import { SATOSLIM_HEALTH_ANSWERS, type SatoslimHealthKey } from "../src/lib/satoslim-orders/health-answers.ts";
+import { healthAnswersFor, healthConditionsIn } from "../src/lib/satoslim-orders/whatsapp/health-conditions.ts";
 
 const LINE = "1319071451278873";
 const OTHER_LINE = "477586495433549";
@@ -280,15 +286,87 @@ export async function runSatoslimWhatsAppTests() {
   assert.equal(SATOSLIM_TEAM_PHONE, "01050277042", "the team line he chose");
   assert.deepEqual(contact.patch.answers?.needs_human, ["التواصل مع مختص"], "the chat reads \"Needs a person\"");
   assert.equal(parseAsk({ replyId: null, text: "عايز اكلم مختص" }), "contact", "asked in words too");
-  // سؤال طبي: the doctor's Facebook page and nothing else — no sub-menu.
+  // سؤال طبي (owner, 31 Dec 2026: "Send the six answers", "Open a list of six"): the list, with the doctor's page in it.
   const DOCTOR = `لأي سؤال طبي، كلم دكتور ساتوسليم على صفحتنا على فيسبوك:\n${SATOSLIM_DOCTOR_PAGE} 🩺`;
   assert.equal(SATOSLIM_DOCTOR_PAGE, "https://www.facebook.com/share/1GTaJyMMQ9/");
   const medicalTap = decideInboundStep(done(), { replyId: "FAQ|medical", text: "سؤال طبي" }, ctx);
-  assert.deepEqual(medicalTap.send, [{ kind: "text", text: DOCTOR }], "the link only, with no buttons under it");
-  for (const worry of ["انا حامل ينفع اخده؟", "عندي ضغط ينفع؟", "I have diabetes", "is it safe in pregnancy?"]) {
-    assert.equal(sent(decideInboundStep(done(), { replyId: null, text: worry }, ctx)).text, DOCTOR, `"${worry}" gets the doctor's page`);
+  const HEALTH_LIST = `سؤالك عن حاجة من دي؟ اختار من القائمة 👇\n\n${DOCTOR}`;
+  assert.deepEqual(medicalTap.send, [{ body: HEALTH_LIST, kind: "medical_list" }], "one message: the list, and the doctor's page for anything else");
+  type HealthListWire = { interactive: { type: string; body: { text: string }; action: { button: string; sections: Array<{ title: string; rows: Array<{ id: string; title: string }> }> } } };
+  const healthList = (outgoingMessage(medicalTap.send[0]!, SATOSLIM_DEFAULT_BUTTONS) as unknown as HealthListWire).interactive;
+  assert.equal(healthList.type, "list");
+  assert.equal(healthList.body.text, HEALTH_LIST);
+  assert.deepEqual(healthList.action.sections.flatMap((section) => section.rows.map((row) => row.title)), ["الحمل", "الرضاعة", "مشاكل الكلى", "مشاكل الكبد", "السكر أو الضغط", "حالة تانية أو أدوية"], "the six, by the names he picked");
+  for (const title of [...Object.values(SATOSLIM_HEALTH_TITLES), healthList.action.sections[0]!.title]) assert.ok(title.length <= SATOSLIM_LIST_ROW_MAX, `${title} fits a list row`);
+  assert.ok(healthList.action.button.length <= 20, "the list's button fits");
+
+  // 🔒 The words are the owner's, letter for letter: the comments' own for pregnancy and breastfeeding, and his "Fit men
+  // and women" wording for the four a man can get.
+  const healthReply = (key: SatoslimHealthKey) => ctx.replies[`health_${key}`];
+  const healthWords = SATOSLIM_HEALTH_ANSWERS.map((answer) => healthReply(answer.key));
+  assert.equal(createHash("sha256").update(healthWords.join("\n")).digest("hex").slice(0, 16), "5aab8558af0d3ddd", "these words were approved one by one: a changed letter needs the owner's new yes, and then this fingerprint moves");
+  for (const words of healthWords) {
+    assert.ok(words.includes("مكمل غذائي") && words.includes("طبيبك"), "a supplement, and ask your doctor");
+    assert.doesNotMatch(words, /علاج|دواء|آمن|طبيعي|فعال|حرق|تخسيس|مضمون|الدم|إنسولين|انسولين|وزن|كيلو|http|[0-9٠-٩]/, "no cure, no promise, no weight, no number and no link");
+    assert.doesNotMatch(words, /(?<!مش )مناسب/, "it never says that Satoslim suits somebody");
   }
-  assert.equal(sent(decideInboundStep(done(), { replyId: "FAQ|med_pregnancy", text: null }, ctx)).text, DOCTOR, "an old medical button still tapped gets the page");
+  for (const { key } of SATOSLIM_HEALTH_ANSWERS) {
+    const forAWomanOnly = key === "pregnancy" || key === "breastfeeding";
+    assert.equal(/بيكي|تاخديه|تسألي|اسألي|بتاخدي/.test(healthReply(key)), forAWomanOnly, `${key}: only pregnancy and breastfeeding speak to a woman alone`);
+    // A row of the list sends its answer alone: the doctor's page stands on the list just above it.
+    const row = decideInboundStep(done({ doneReplySent: true }), { replyId: healthReplyId(key), text: SATOSLIM_HEALTH_TITLES[key] }, ctx);
+    assert.equal(row.outcome, "faq_answered");
+    assert.deepEqual(row.send, [{ kind: "text", text: healthReply(key) }], `the ${key} row sends the ${key} answer`);
+  }
+
+  // A buyer who TYPES the condition gets its answer, with the doctor's page under it. Written the way buyers
+  // write, never one buyer's own message: this repository is public.
+  const TYPED: Array<[string, SatoslimHealthKey]> = [
+    ["الجرعات المناسبه لمريض السكر النوع التاني", "diabetes"],
+    ["ينفع لمريض ضغط عالي", "diabetes"],
+    ["انا عندي ضغط وبخد دوا ليه", "diabetes"],
+    ["انا برضع دلوقتي", "breastfeeding"],
+    ["سمعت انه مينفعش مع الرضاعه", "breastfeeding"],
+    ["عندي دهون علي الكبد ومقاومة انسولين هل ينفعني", "liver"],
+    ["عايزه العرض التالت بس هو يناسب مرضى الغده واللي عامل دعامه", "other"],
+    ["انا حامل ينفع اخده؟", "pregnancy"],
+    ["للحوامل", "pregnancy"],
+    ["is it safe in pregnancy?", "pregnancy"],
+    ["ana 7amel", "pregnancy"],
+    ["I have diabetes", "diabetes"],
+    ["عندي ضغط علي شويه", "diabetes"],
+    ["معنديش فيس بوك وعندي ضغط", "diabetes"],
+    ["ينفع لمرضى الكلى", "kidney"],
+    ["عندي كبد دهني", "liver"],
+  ];
+  for (const [worry, key] of TYPED) {
+    const answered = decideInboundStep(done(), { replyId: null, text: worry }, ctx);
+    assert.equal(answered.outcome, "faq_answered", `"${worry}" is answered`);
+    assert.deepEqual(answered.send, [{ kind: "text", text: `${healthReply(key)}\n\n${DOCTOR}` }], `"${worry}" gets the ${key} answer, then the doctor's page`);
+  }
+  // Kidney and diabetes are two answers; "do not take it" stands alone.
+  assert.deepEqual(decideInboundStep(done(), { replyId: null, text: "عندي سكر وكلى" }, ctx).send, [{ kind: "text", text: healthReply("diabetes") }, { kind: "text", text: `${healthReply("kidney")}\n\n${DOCTOR}` }]);
+  assert.deepEqual(healthAnswersFor(["diabetes", "breastfeeding", "other"]), ["breastfeeding"]);
+  assert.deepEqual(healthAnswersFor(["other", "kidney"]), ["kidney"], "the nearer answer goes, never the general one beside it");
+  // What none of the six is for: a condition the buyer does not have, a side effect they are having, a mis-tap, a total.
+  const conditions = (text: string) => healthConditionsIn(normaliseArabic(text));
+  for (const text of ["معنديش ضغط ولا سكر", "مش حامل ولا برضع", "الدوا عمل لي حساسيه", "من ساعة ما اخدته عندي مغص والضغط عالي", "لا شكرا ضغط علي الطلب بالخطا", "المبلغ الكلي كام", "عمليه الدفع ازاي", "شكرا من القلب", "باخد الدوا ازاي", "الجرعه", "ينفع لسن 14 سنة", "هو بيخسس قد ايه"]) {
+    assert.deepEqual(conditions(text), [], `"${text}" names no condition to answer`);
+  }
+  assert.deepEqual(conditions("معلش انا عندي تعب في معدتي"), ["other"]);
+  assert.deepEqual(conditions("يصلح بعد عمليه التكميم"), ["other"]);
+  assert.deepEqual(conditions("باخد دوا للسيوله"), ["other"]);
+  assert.equal(sent(decideInboundStep(done(), { replyId: null, text: "معنديش ضغط ولا سكر" }, ctx)).text, DOCTOR, "a medical message that names none of the six gets the doctor's page, as before");
+  assert.equal(parseAsk({ replyId: null, text: "لا شكرا ضغط علي الطلب بالخطا" }), null, "pressing the button by mistake is not blood pressure");
+  assert.equal(sent(decideInboundStep(done(), { replyId: null, text: "عندي سؤال طبي" }, ctx)).kind, "medical_list", "the button's words, typed");
+  assert.equal(sent(decideInboundStep(done(), { replyId: "FAQ|med_pregnancy", text: null }, ctx)).kind, "medical_list", "an old medical button still tapped gets the list");
+  // Before the choice: the list, then the answer, and the three choices come again each time. A cancel stays a cancel.
+  assert.deepEqual(decideInboundStep(state({}), { replyId: "FAQ|medical", text: "سؤال طبي" }, ctx).send.map((outgoing) => outgoing.kind), ["medical_list", "decision_buttons"]);
+  const pickedFirst = decideInboundStep(state({}), { replyId: healthReplyId("liver"), text: "مشاكل الكبد" }, ctx);
+  assert.deepEqual(pickedFirst.send.map((outgoing) => outgoing.kind), ["text", "decision_buttons"]);
+  assert.equal(pickedFirst.patch.buyer_decision, undefined);
+  assert.equal(decideInboundStep(state({}), { replyId: null, text: "الغي الطلب عندي كبد" }, ctx).outcome, "cancelled", "a cancel that says why is still a cancel");
+  assert.equal(decideInboundStep(done(), { replyId: null, text: "الغي الطلب انا حامل" }, ctx).outcome, "cancelled", "after the chat too");
   // 🔒 No delivery time, anywhere: when the order arrives is the specialist's to say.
   for (const when of ["الشحن هيوصل امتي؟", "هيوصل امتى", "when will it arrive?"]) {
     const asked = decideInboundStep(done({ doneReplySent: true }), { replyId: null, text: when }, ctx);
@@ -386,7 +464,7 @@ export async function runSatoslimWhatsAppTests() {
   const worryFirst = decideInboundStep(state({}), { replyId: null, text: "عندي سكر" }, ctx);
   assert.equal(worryFirst.outcome, "faq_answered", "a worry written before the buttons is answered too");
   assert.deepEqual(worryFirst.send.map((outgoing) => outgoing.kind), ["text", "decision_buttons"]);
-  assert.equal(sent(worryFirst).text, DOCTOR);
+  assert.equal(sent(worryFirst).text, `${ctx.replies.health_diabetes}\n\n${DOCTOR}`);
   const offerFirst = decideInboundStep(state({ answers: { offers_shown: true } }), { replyId: "OFFER|3", text: "3 علب - 660 جنيه" }, ctx);
   assert.equal(offerFirst.outcome, "offer_chosen", "an offer picked before the buttons ends the chat on the offer, with no language question");
   assert.equal(offerFirst.patch.buyer_decision, "change", "it is a change to the order");
