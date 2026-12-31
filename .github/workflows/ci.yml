@@ -197,6 +197,17 @@ jobs:
   # (scripts/setup-self-hosted-runner.sh registers two). A superseded pull
   # request run is cancelled by the `concurrency` block above, which hands its slots to the newest push.
   #
+  # 🔴 LIBRARY UPDATES SHARE FIVE MACHINES BETWEEN THEM (owner, 2026-12-31: "Yes, do it"). The organization's
+  # free plan runs 20 jobs at once. At 04:56 that day a rewrite of the history restarted 13 pull requests and
+  # `main` in the same seconds; 9 of them were Dependabot's, ran twice and took about half of the CI minutes,
+  # and a job that normally waits 7 seconds for a machine waited up to 7.5 minutes, his own merges included.
+  # So on a pull request whose branch starts with `dependabot/`, `static` and each `unit` part join a
+  # concurrency group that EVERY library update shares: one `static` and one of each part at a time, five
+  # machines at most however many updates are open. Every other run (`main`, his pull requests, a dispatch) gets a
+  # group named after its own run, so it never waits here. `queue: max` is load-bearing: the default keeps ONE
+  # waiting job and CANCELS the others, which would turn `checks` red on updates that did nothing wrong.
+  # Nothing is skipped; an update runs every test and finishes later. Pinned by tests/ci-runner-switch.test.ts.
+  #
   # THE JOBS ARE SHORT ON PURPOSE: GitHub bills and caps by job, so the unit suite is two jobs (not
   # twelve) — every job re-pays ~70 s of setup and rounds up to a whole billed minute.
 
@@ -647,6 +658,10 @@ jobs:
   static:
     runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 20
+    # Library updates take turns here; every other run has a group of its own (see the note above `validate`).
+    concurrency:
+      group: ${{ startsWith(github.head_ref, 'dependabot/') && 'library-updates-static' || format('static-{0}', github.run_id) }}
+      queue: max
     # READ-ONLY additions for the tree-reuse SHADOW (owner, 2026-10-14; shadow mode 2026-10-26):
     # `actions: read` lets the push run read a PR run's jobs and step names, `pull-requests: read` lets
     # it find the PR. Nothing here can write. Account: scripts/ci-tree-reuse.mjs, docs/ci-self-hosted-runner.md.
@@ -1024,6 +1039,11 @@ jobs:
     # This job never writes a cache on any event (owner, 2026-10-26): the Actions service itself refuses a
     # save from it. Pinned by tests/ci-cache-main-only.test.ts.
     cache-mode: read
+    # Library updates take turns here, one lane per part; every other run has groups of its own (see the
+    # note above `validate`).
+    concurrency:
+      group: ${{ startsWith(github.head_ref, 'dependabot/') && format('library-updates-unit-{0}', matrix.part) || format('unit-{0}-{1}', github.run_id, matrix.part) }}
+      queue: max
     strategy:
       # Every part reports whatever the others did: `checks` judges the whole set, and one red part must
       # not cancel a second red one out of view.
