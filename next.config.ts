@@ -268,6 +268,13 @@ const nextConfig: NextConfig = {
   // scanner which framework (and so which advisories) to try first. Pinned by
   // tests/public-surface-hardening.test.ts.
   poweredByHeader: false,
+  // The picture resizer (/_next/image) answers anyone, signed in or not, and works in the web
+  // server's own memory. Without a list it takes any address on this site that opens without a
+  // sign-in (it never carries the visitor's own, so a private file stayed private); it now opens
+  // Phoenix's own pictures in public/brand and nothing else, and a refused path answers 400. No other
+  // site is named, so none is allowed. A picture from anywhere else is drawn with `unoptimized`,
+  // which never comes here. Pinned by tests/public-surface-hardening.test.ts.
+  images: { localPatterns: [{ pathname: "/brand/**", search: "" }] },
   // `typecheck` already runs as a required, separate step ahead of `build` in both
   // the `pnpm run ci` script and the required `typecheck` CI job. Next.js 16
   // has no built-in ESLint-during-build integration anymore (no `eslint` NextConfig
