@@ -323,7 +323,7 @@ To read a new app: `~/.claude/scripts/false-location-audit/real-tablet`.
 Owner, 26 December 2026: *"enhance detecting"*. A sign reads one position. An app that moves its point a little on purpose, or a
 computer driving the phone, writes no figure a sign could catch, but several saves of the same person still give it away. After
 every visit, every start of work and every blocked try, one database function (`phoenix_crm_find_location_patterns`) looks at that
-person's last 14 days for six patterns:
+person's last 14 days for eight patterns, six here and the two of the height in the next section:
 
 | Pattern | What it says | Named between 1 October and 26 December 2026 |
 | --- | --- | --- |
@@ -334,7 +334,7 @@ person's last 14 days for six patterns:
 | `long_points` | three visits from Chrome on Android with a place or an error longer than Android writes, saved because the phone has no ordinary save to compare with ("The length of the number") | B-136 |
 | `still_readings` | two visits on which ten readings or more gave one single point, under 50 m, beside figures that name no app. The lowest of 379 honest visits gave three points | nobody: every one was refused or ruled on already |
 
-Neither of the last two counts a visit already left out of the figures, and `long_points` falls silent when eight other people's phones
+Neither of `long_points` and `still_readings` counts a visit already left out of the figures, and `long_points` falls silent when eight other people's phones
 write so at once.
 
 `two_number_styles` needs whole-number errors on at least 70% of the long positions, and that line stays: two honest phones write
@@ -356,7 +356,54 @@ The first four together name ten people since 1 October, nobody the audits had n
 - They run after the reply and swallow every failure, so they can never cost anybody a visit.
 
 Code: `src/lib/phoenix-crm/server/location-patterns.ts`; the page: `src/components/admin/location-patterns-view.tsx`; database:
-`20261226143145`, `20261226144639` and `20261226184317`.
+`20261226143145`, `20261226144639`, `20261226184317` and `20261231033059`.
+
+## The height
+
+Owner, 31 December 2026: *"Add height check"*, the morning he asked whether anybody uses an app, *"either Phoenix know the app or an
+unknown app"*. Every other check needs the app's name, its figures, or a point that is too still or too long. A phone's height needs
+none of them, because an app has to make one up. Two more patterns read it:
+
+| Pattern | What it says | Measured on the visits of 26 to 30 December 2026 |
+| --- | --- | --- |
+| `made_up_height` | one visit from Chrome on Android with a height written more finely than Android writes one, from a phone that has also written three ordinary ones in the same 14 days | all 8 made-up visits, by four people; none of 2,858 real ones, by 63 people |
+| `height_off_ground` | visits to two different customers, each over 60 m from the height other people's phones read there | one of the four people, both visits; nobody honest |
+
+**How it is written.** Android's location service hands Chrome a height as a 32-bit figure or with at most three decimals. An app
+that shakes its height keeps the full 64-bit figure, such as 100.00665036864511. 38.4 can arrive as 38.400000000000006, so a short
+decimal has a small margin. An iPhone mostly writes the full figure and Firefox reads the satellites itself, so neither is asked. A
+Huawei writes it on every visit and may call itself plain Android, so the phone's own other heights are asked too: one phone writes
+one way. The four phones that sent the eight made-up visits had written 35 to 55 ordinary heights beside them.
+
+**Against the ground.** The ground is what other people's phones read within 1.5 km in the same 14 days, at an error under 50 m. Of
+3,218 visits that could be judged, 99 in 100 came within 28 m of it. An iPhone counts from the sea and Android from the globe's own
+shape, 10 m apart here, so 10 is added to an iPhone's. A visit is off when it stands over 60 m from the middle of three readings or
+more, by two people or more, and over 45 m from the nearest of them. A height its own phone calls more than 30 m uncertain is neither judged
+nor ground, and somebody else's finely written one is not ground either. The made-up ones stood 73 to 78 m off, the nearest reading 59 m away.
+🔴 One honest visit did it too, 106 m under the ground, so two different customers are asked for. A visit with no two other people
+near it is not judged.
+
+**What each app writes**, from the readings taken when the apps were run:
+
+| App | Height | Caught by its writing |
+| --- | --- | --- |
+| Fake GPS Location Professional | about 100 m, a full figure | yes |
+| Fake GPS Location - LocaEdit | 100 to 102 m, a full figure | yes |
+| Fake GPS Pro: Location Test, whose point moves | the place's own, a full figure | yes, 63 readings of 70 |
+| GPS JoyStick, whose point moves | 62 to 68 m, a full figure | yes, 30 readings of 33 |
+| Fake GPS Location by Lexa, whose point moves | 42 to 47 m, a 32-bit figure | no; only where the ground is far from it |
+| Fake GPS Go Lite | 99 to 101 m, a 32-bit figure | no; only where the ground is far from it |
+| the ones with one fixed height (0, 65, 119, 135) | a whole figure | no; only where the ground is far from it |
+| the tablet itself, not touched | a short decimal | nothing to catch |
+
+So an app nobody has met is seen when it shakes its height, or when it keeps one height and the person works where the ground is
+another. One that copies the ground and rounds the way Android does is not seen by its height, and neither is a phone that has never
+written an ordinary one: `long_points` is what is left for that.
+
+- **They refuse nothing** and are told exactly as the patterns above are: to HR alone, once, with the visits and the figure the phone gave.
+- `made_up_height` falls silent when eight other people's phones write so within three days, because then Google changed something.
+- A visit left out of the figures is neither news nor part of the ground.
+- One look takes 0.2 seconds, after the reply.
 
 ## The visits from before Phoenix refused them
 
