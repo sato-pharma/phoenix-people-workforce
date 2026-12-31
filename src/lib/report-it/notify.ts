@@ -3,13 +3,17 @@ import { createHash } from "node:crypto";
 import { systemDeployment } from "@/config/system-settings";
 import {
   renderEmailParagraphs,
+  renderPhoenixDataGrid,
+  renderPhoenixDataGridText,
   renderPhoenixEmailHtml,
   renderPhoenixEmailText,
+  type PhoenixEmailGridCell,
   type PhoenixEmailMetadataRow,
 } from "@/emails/phoenix-email-layout";
 import { ACTIVE_EMPLOYMENT_STATUSES } from "@/lib/auth/session-lifecycle";
+import { todayInCairo } from "@/lib/date-only";
 import type { SendPhoenixEmailResult } from "@/lib/email/send-phoenix-email";
-import { cairoDateTime12h } from "@/lib/format/cairo-datetime";
+import { cairoDate, cairoDateTime12h } from "@/lib/format/cairo-datetime";
 import { canonicalHrIdKey, hrIdLookupKeys } from "@/lib/hr-id";
 import { afterResponse } from "@/lib/http/after-response";
 import type { DurableEmailMessage } from "@/lib/notifications/direct-email-payload";
@@ -46,6 +50,8 @@ const REPORT_IT_COMMENT_FINDS_EVENT = "report_it_comment_finds";
 const REPORT_IT_NOTIFICATION_MODULE = "report_it";
 /** The desk the owner follows open reports on. A portal-mode viewer is sent on to her own desk. */
 export const REPORT_IT_DESK_PATH = "/admin/report-it";
+/** The page of the side effects written in visit comments. An admin-mode reader is sent on to the admin copy. */
+export const VISIT_SIDE_EFFECTS_PATH = "/employee-portals/visit-side-effects";
 
 /** The only facts about a report a notice may carry. Nothing about the patient is in this type. */
 export type NewReportNoticeFacts = {
@@ -62,10 +68,10 @@ export type ReportItOwner = {
 
 export type NewReportEmail = { html: string; subject: string; text: string };
 
-function reportItDeskUrl(): string {
+function absoluteUrl(path: string): string {
   const base = (process.env.NOTIFICATION_DASHBOARD_URL || process.env.NEXT_PUBLIC_APP_URL || systemDeployment.productionUrl)
     .replace(/\/+$/, "");
-  return `${base}${REPORT_IT_DESK_PATH}`;
+  return `${base}${path}`;
 }
 
 export type NewReportEmailContent = {
@@ -241,22 +247,40 @@ export async function deliverNewReportNotices(facts: NewReportNoticeFacts, deps:
     });
   }
 
-  const email = buildNewReportEmail({ deskUrl: reportItDeskUrl(), reportNumber: facts.reportNumber, submittedAt: facts.submittedAt });
+  await emailOwners(owners, deps, {
+    ...buildNewReportEmail({ deskUrl: absoluteUrl(REPORT_IT_DESK_PATH), reportNumber: facts.reportNumber, submittedAt: facts.submittedAt }),
+    origin: { eventType: REPORT_IT_NEW_REPORT_EVENT, module: REPORT_IT_NOTIFICATION_MODULE },
+    failed: "Report It: the email of a new report failed",
+    keyFor: (hrId) => newReportEmailKey(facts.reportId, hrId),
+    labels: { report_number: facts.reportNumber },
+  });
+}
+
+type OwnersEmail = NewReportEmail & {
+  origin: { eventType: string; module: string };
+  /** The log line when it fails. The provider's failure is already queued for another try by then. */
+  failed: string;
+  keyFor: (ownerHrId: string) => string;
+  labels?: Record<string, string>;
+};
+
+/** One plain Phoenix email to each owner's work address, through the durable outbox, and never a copy to anyone. */
+async function emailOwners(owners: ReportItOwner[], deps: Pick<ReportItNoticeDeps, "sendEmail">, email: OwnersEmail): Promise<void> {
   for (const owner of owners) {
     if (!owner.email) {
       logWarning("Report It: a report owner has no work email, so only the in-app notice reached her", {
-        labels: { event: "report_it_owner_without_email", report_number: facts.reportNumber },
+        labels: { event: "report_it_owner_without_email", ...email.labels },
       });
       continue;
     }
-    const key = newReportEmailKey(facts.reportId, owner.hrId);
+    const key = email.keyFor(owner.hrId);
     try {
       await deps.sendEmail(
         {
           input: {
             html: email.html,
             idempotencyKey: key,
-            origin: { eventType: REPORT_IT_NEW_REPORT_EVENT, module: REPORT_IT_NOTIFICATION_MODULE, recipientHrId: owner.hrId },
+            origin: { ...email.origin, recipientHrId: owner.hrId },
             subject: email.subject,
             text: email.text,
             to: [owner.email],
@@ -266,32 +290,80 @@ export async function deliverNewReportNotices(facts: NewReportNoticeFacts, deps:
         { dedupeKey: key },
       );
     } catch (error) {
-      logError("Report It: the email of a new report failed", {
-        error,
-        labels: { event: "report_it_new_report_email_failed", report_number: facts.reportNumber },
-      });
+      logError(email.failed, { error, labels: { event: `${email.origin.eventType}_email_failed`, ...email.labels } });
     }
   }
 }
 
-/** What the bell, Telegram and the phone say about new visit comments: how many, and where to read them. */
+/** What the bell and the email say about new visit comments: how many, and where to read them. */
 export function commentFindNotice(count: number): { message: string; title: string } {
   const comments = count === 1 ? "A visit comment" : `${count} visit comments`;
   return {
-    message: `${comments} may describe a side effect. Read ${count === 1 ? "it" : "them"} on your Report It desk and decide.`,
+    message: `${comments} may describe a side effect. Read ${count === 1 ? "it" : "them"} on Visit Side Effects and decide.`,
     title: count === 1 ? "A visit comment to read" : `${count} visit comments to read`,
   };
 }
 
+/** One waiting comment as a notice knows it: the visit and what was written after it, never the customer or the rep. */
+export type CommentFindNews = {
+  areaName: string | null;
+  lineName: string | null;
+  /** The rep's own words; each line is a separate part of the comment. */
+  quote: string;
+  /** The comment and the version of its words: the same comment changed is a new notice. */
+  version: string;
+  visitDate: string;
+};
+
+const COMMENT_FIND_COLUMNS = [{ label: "Visit" }, { label: "Line" }, { label: "Area" }] as const;
+/** Longer than this the email stops being read; the desk holds them all. */
+const COMMENT_FINDS_IN_EMAIL = 30;
+
 /**
- * Tells every owner that visit comments are waiting: one notice each, never an email. It carries a count and the
- * link, so no patient, customer, medicine or rep can leak from it. Answers false when nobody could be told, and the
- * caller then tries again the next hour.
+ * The table: the newest visit first, how long ago it was, because a safety report has a clock on it, and under each
+ * visit what was written after it.
  */
-export async function deliverCommentFindNotice(
-  versions: readonly string[],
-  deps: Pick<ReportItNoticeDeps, "notifyInApp" | "readOwners"> = defaultDeps,
-): Promise<boolean> {
+export function commentFindEmailTable(finds: readonly CommentFindNews[], now: Date): { rows: PhoenixEmailGridCell[][]; under: string[] } {
+  const today = Date.parse(todayInCairo(now));
+  const shown = [...finds].sort((a, b) => b.visitDate.localeCompare(a.visitDate)).slice(0, COMMENT_FINDS_IN_EMAIL);
+  return {
+    rows: shown.map((find) => {
+      const days = Math.round((today - Date.parse(find.visitDate)) / 86_400_000);
+      const ago = days < 1 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+      return [{ sub: ago, text: cairoDate(find.visitDate) }, { text: find.lineName }, { text: find.areaName }];
+    }),
+    under: shown.map((find) => find.quote),
+  };
+}
+
+/** The same news by email, in a zebra table (owner, 31 Dec 2026: "PREMIUM POLISHED ZEBRA TABLED", "SHOW THE COMMENT UNDER EACH CASE"). */
+export function buildCommentFindEmail(input: { finds: readonly CommentFindNews[]; now?: Date; pageUrl: string }): NewReportEmail {
+  const { message, title } = commentFindNotice(input.finds.length);
+  const { rows, under } = commentFindEmailTable(input.finds, input.now ?? new Date());
+  const more = input.finds.length - rows.length;
+  const below = `${more > 0 ? `${more} more are on the page. ` : ""}The customers' names are on the page.`;
+  const action = { href: input.pageUrl, label: "Open Visit Side Effects" };
+  return {
+    html: renderPhoenixEmailHtml({
+      action,
+      bodyHtml: `${renderEmailParagraphs(message)}${renderPhoenixDataGrid(COMMENT_FIND_COLUMNS, rows, under)}<br />${renderEmailParagraphs(below)}`,
+      previewText: message,
+      subject: title,
+      subtitle: "Pharmacovigilance: side effects written in visit comments",
+      title,
+    }),
+    subject: title,
+    text: renderPhoenixEmailText({ action, bodyText: [message, renderPhoenixDataGridText(COMMENT_FIND_COLUMNS, rows, under), below].join("\n\n"), title }),
+  };
+}
+
+/**
+ * Tells every owner that visit comments are waiting, on the bell and by email (owner, 31 Dec 2026: "EMAIL AND BELL").
+ * The bell carries a count. The email lists the visits with what was written under each, by his word; the customer and
+ * the rep are in neither. Answers false when nobody could be told, and the caller then tries again the next hour. The same comments are
+ * told once on each.
+ */
+export async function deliverCommentFindNotice(finds: readonly CommentFindNews[], deps: ReportItNoticeDeps = defaultDeps): Promise<boolean> {
   const owners = await deps.readOwners();
   if (owners.length === 0) {
     logWarning("Report It: nobody holds dashboard access, so nobody was told of the visit comments", {
@@ -299,20 +371,25 @@ export async function deliverCommentFindNotice(
     });
     return false;
   }
+  const key = `report_it:comment_finds:${createHash("sha256").update(finds.map((find) => find.version).sort().join(",")).digest("hex")}`;
   await deps.notifyInApp(
     {
-      ...commentFindNotice(versions.length),
-      actionUrl: REPORT_IT_DESK_PATH,
+      ...commentFindNotice(finds.length),
+      actionUrl: VISIT_SIDE_EFFECTS_PATH,
       category: "general",
-      // Never email: operator-watch-channel-guard.ts holds the same rule when Telegram fails.
-      channels: ["in_app", "telegram", "push"],
+      channels: ["in_app"],
       eventType: REPORT_IT_COMMENT_FINDS_EVENT,
-      metadata: { idempotencyKey: `report_it:comment_finds:${createHash("sha256").update([...versions].sort().join(",")).digest("hex")}` },
+      metadata: { idempotencyKey: key },
       module: REPORT_IT_NOTIFICATION_MODULE,
-      telegram: { ctaLabel: "Open Report It", ctaUrl: REPORT_IT_DESK_PATH },
     },
     owners.map((owner) => owner.hrId),
   );
+  await emailOwners(owners, deps, {
+    ...buildCommentFindEmail({ finds, pageUrl: absoluteUrl(VISIT_SIDE_EFFECTS_PATH) }),
+    origin: { eventType: REPORT_IT_COMMENT_FINDS_EVENT, module: REPORT_IT_NOTIFICATION_MODULE },
+    failed: "Report It: the email about visit comments failed",
+    keyFor: (hrId) => `${key}:${canonicalHrIdKey(hrId) ?? hrId}`,
+  });
   return true;
 }
 

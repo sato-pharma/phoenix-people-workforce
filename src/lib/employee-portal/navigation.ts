@@ -356,6 +356,8 @@ export type EmployeePortalNavVisibility = {
   // My Training — the training of the first month (owner, 27 Dec 2026: everybody who joins from 1 January 2027). By the day
   // the person joined (takesCourse); it stays afterwards, with their score and certificate. The page asks again.
   showMyTrainingTab?: boolean;
+  /** Visit Side Effects (owner, 31 Dec 2026), answered by `holdsReportItDesk`. */
+  showVisitSideEffectsTab?: boolean;
   // Satoslim Online Sales — the confidential online-store dashboard (owner, 6 and 7 Dec 2026): the Marketing
   // Manager by role, and OF-0001 by HR id (his app role is the plain Employee). The page and the returns route
   // re-ask the same helper (src/lib/satoslim-orders/access.ts), so this row is UX only.
@@ -697,6 +699,7 @@ export function resolveEmployeePortalNavVisibility(
   hasProspection?: boolean,
   hasPotentialSummary?: boolean,
   hasMyTraining?: boolean,
+  hasVisitSideEffects?: boolean,
 ): EmployeePortalNavVisibility {
   const resolvedRole = resolvePortalRole(roleLabel, accessRole);
   const normalizedLine = String(employeeLineName ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -1389,6 +1392,8 @@ export function resolveEmployeePortalNavVisibility(
     showMarketingWatchedProductsTab,
     showPvTrainingEvidenceTab,
     showMyTrainingTab: Boolean(hasMyTraining),
+    // Whoever holds the Report It desk, by name on its own list, never a role (owner, 31 Dec 2026).
+    showVisitSideEffectsTab: hasVisitSideEffects === true,
     showSatoslimTab,
     showSatoslimChatsTab,
     showSatoslimCommentsTab,

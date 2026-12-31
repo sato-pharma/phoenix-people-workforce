@@ -10,6 +10,8 @@ import {
 } from "@/lib/employees/employee-org-labels";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { hrIdLookupKeys } from "@/lib/hr-id";
+import { logError } from "@/lib/observability/log";
+import { assertCommentFindAwaitsReport, changeCommentFindStatus } from "@/lib/report-it/comment-finds";
 import { reportItJsonError, reportItSignedOut } from "@/lib/report-it/http";
 import { notifyOwnersOfNewReport } from "@/lib/report-it/notify";
 import { REPORT_IT_MAX_PAYLOAD_BYTES, reportPayloadRefusal, submitReport } from "@/lib/report-it/service";
@@ -33,15 +35,17 @@ export async function POST(request: Request) {
     if (raw.length > REPORT_IT_MAX_PAYLOAD_BYTES + 1_000) {
       return NextResponse.json({ error: "The report is too large." }, { status: 413 });
     }
-    let body: { payload?: unknown } | null = null;
+    let body: { commentFindId?: unknown; payload?: unknown } | null = null;
     try {
-      body = JSON.parse(raw) as { payload?: unknown };
+      body = JSON.parse(raw) as { commentFindId?: unknown; payload?: unknown };
     } catch {
       body = null;
     }
     const refusal = reportPayloadRefusal(body?.payload);
     if (refusal) return NextResponse.json({ error: refusal }, { status: 400 });
     const payload = body?.payload as ReportItPayload;
+    // A report filed from a visit comment on the desk. Checked before anything is stored.
+    const commentFindId = body?.commentFindId === undefined ? null : await assertCommentFindAwaitsReport(access, body.commentFindId);
 
     // Fetch employee record for submitter metadata. Match on canonical hr_id
     // keys (case-insensitive + alias variants) so the name/department/line
@@ -86,7 +90,19 @@ export async function POST(request: Request) {
     // in-app notice and an email carrying the reference, the time and the link, never patient data.
     await notifyOwnersOfNewReport({ reportId: result.id, reportNumber: result.reportNumber, submittedAt: result.createdAt });
 
-    return NextResponse.json({ reportNumber: result.reportNumber, id: result.id }, { status: 201 });
+    // The comment became this report, so it leaves the desk. The report is already stored: a move that fails is
+    // said, and never answered as a report that failed, which would be filed a second time.
+    let commentDone: boolean | undefined;
+    if (commentFindId) {
+      commentDone = await changeCommentFindStatus(access, { findId: commentFindId, from: "following_up", reportNumber: result.reportNumber, to: "done" })
+        .then(() => true)
+        .catch((error: unknown) => {
+          logError("Report It: a report was filed and its visit comment stayed open", { error, labels: { event: "report_it_comment_not_closed" } });
+          return false;
+        });
+    }
+
+    return NextResponse.json({ reportNumber: result.reportNumber, id: result.id, commentDone }, { status: 201 });
   } catch (error) {
     return reportItJsonError(error, "Failed to submit report.");
   }

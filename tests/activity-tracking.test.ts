@@ -56,6 +56,7 @@ function testModuleResolver() {
 
   // Employee portal maps to friendly modules; activity-control resolves itself.
   assert.equal(resolveActivityModule("/employee-portals/report-it").key, "report_it");
+  assert.equal(resolveActivityModule("/employee-portals/visit-side-effects").key, "report_it");
   assert.equal(resolveActivityModule("/employee-portals").key, "employee_portal");
   assert.equal(resolveActivityModule("/admin/activity-control").key, "activity_control");
 

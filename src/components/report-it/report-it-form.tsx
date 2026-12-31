@@ -677,7 +677,7 @@ function Step4Additional({
           onChange={(e) => set({ additionalComments: e.target.value })}
           placeholder="Any additional information relevant to this report"
           rows={5}
-          className={textareaClass}
+          className={`${textareaClass} field-sizing-content min-h-32`}
         />
       </div>
     </div>
@@ -688,7 +688,13 @@ function Step4Additional({
 
 type ReportItFormVariant = "employee" | "admin";
 
+/** A visit comment this report is filed from: its words come with it, and it leaves the desk once filed. */
+export type ReportItFormComment = { findId: string; words: string };
+
 type ReportItFormProps = {
+  comment?: ReportItFormComment;
+  /** Takes over from the confirmation screen, for a page that says it in its own place. */
+  onFiled?: (filed: { commentDone: boolean; reportNumber: string }) => void;
   onSubmitSuccess?: () => void;
   variant?: ReportItFormVariant;
 };
@@ -787,13 +793,14 @@ const STEPS: FormWizardStep[] = [
   { label: "Additional Info", description: "Context and comments", title: "Additional Information" },
 ];
 
-export function ReportItForm({ onSubmitSuccess, variant = "employee" }: ReportItFormProps = {}) {
+export function ReportItForm({ comment, onFiled, onSubmitSuccess, variant = "employee" }: ReportItFormProps = {}) {
   const [step, setStep] = useState(1);
-  const [payload, setPayload] = useState<ReportItPayload>(initialPayload);
+  const [payload, setPayload] = useState<ReportItPayload>(() => ({ ...initialPayload(), additionalComments: comment?.words ?? "" }));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reportNumber, setReportNumber] = useState<string | null>(null);
   const isAdmin = variant === "admin";
+  const commentFindId = comment?.findId;
 
   // Returning false keeps the wizard on this step; the rail only ever jumps
   // BACK, so forward movement always passes through this gate.
@@ -819,17 +826,18 @@ export function ReportItForm({ onSubmitSuccess, variant = "employee" }: ReportIt
       const res = await fetch("/api/report-it/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ payload }),
+        body: JSON.stringify({ commentFindId, payload }),
       });
-      const data = (await res.json()) as { reportNumber?: string; error?: string };
+      const data = (await res.json()) as { commentDone?: boolean; reportNumber?: string; error?: string };
       if (!res.ok) throw new Error(replyMessage(data, "Submission failed."));
-      setReportNumber(data.reportNumber ?? "—");
+      if (onFiled) onFiled({ commentDone: data.commentDone === true, reportNumber: data.reportNumber ?? "—" });
+      else setReportNumber(data.reportNumber ?? "—");
     } catch (e) {
       setError(saveFailureMessage(e, "Submission failed. Please try again."));
     } finally {
       setSubmitting(false);
     }
-  }, [payload]);
+  }, [commentFindId, onFiled, payload]);
 
   if (reportNumber) {
     return (

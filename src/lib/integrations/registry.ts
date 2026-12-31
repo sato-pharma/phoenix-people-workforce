@@ -799,8 +799,8 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     name: "Lookalike web addresses",
     provider: "Google and Cloudflare public DNS, and Verisign's .com registry",
     category: "Open data and assets",
-    usedFor: "Asks every Sunday whether somebody registered a web address spelled almost like satopharma.com, and tells the Super Admin once.",
-    credential: { kind: "none", why: "Public services with no key. Only the spellings are sent." },
+    usedFor: "Asks every Sunday whether somebody registered a web address spelled almost like satopharma.com, and when satopharma.com itself runs out. Tells the Super Admin.",
+    credential: { kind: "none", why: "Public services with no key. Only the web addresses are sent." },
     health: { kind: "heartbeat", slugs: ["phoenix-lookalike-domains"] },
   },
   {

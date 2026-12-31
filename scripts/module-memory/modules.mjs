@@ -2870,7 +2870,7 @@ const HAND_MODULES = [
     globs: [
       "src/lib/report-it/**",
       "src/components/report-it/**",
-      "app/**/{report-it,pharmacovigilance}/**",
+      "app/**/{report-it,pharmacovigilance,visit-side-effects}/**",
       "tests/*report-it*",
     ],
     keywords: ["report it", "report-it", "pharmacovigilance", "adverse event", "adr", "side effect in a comment", "side effects in visit comments", "taste complaint"],
@@ -3137,14 +3137,15 @@ const HAND_MODULES = [
   {
     id: "platform-lookalike-domains",
     title: "Platform — web addresses that look like satopharma.com",
-    scope: "The weekly check that asks which web addresses spelled almost like satopharma.com are registered: the spellings, the name services it asks, the list it remembers and the one notice to the Super Admin.",
+    scope: "The weekly check that asks which web addresses spelled almost like satopharma.com are registered: the spellings, the name services it asks, the list it remembers and the one notice to the Super Admin, and the day satopharma.com itself runs out.",
     globs: [
       "src/lib/security/lookalike-*.ts",
+      "src/lib/security/company-address.ts",
       "app/api/cron/lookalike-domains/**",
       "tests/lookalike-domains*",
       "supabase/migrations/*lookalike_domains*",
     ],
-    keywords: ["lookalike", "lookalike domain", "lookalike address", "fake satopharma", "typosquat", "domain like satopharma"],
+    keywords: ["lookalike", "lookalike domain", "lookalike address", "fake satopharma", "typosquat", "domain like satopharma", "domain expiry", "domain runs out", "renew satopharma"],
     tables: ["lookalike_domains"],
   },
   // Its own module from the start (15 Dec 2026): its rule took `platform-observability` to a 4,154-byte

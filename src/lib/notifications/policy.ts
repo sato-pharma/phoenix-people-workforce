@@ -517,7 +517,7 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
   "satoslim": { eventTypes: ["satoslim_daily_report", "satoslim_returns_reminder"], why: "direct emails to the people the owner named (6, 10 and 22 Dec 2026), addressed by the sender; no policy is read" },
   "sales": { eventTypes: ["weekly_sales_uploaded", "targets_uploaded", "sos_monthly_closing_report"], why: "direct emails built and addressed by the sales module; no policy is read" },
   // ── Engine notices that name their own recipients and channels and take the default row for the rest ──
-  "report_it": { eventTypes: ["report_it_new_report", "report_it_comment_finds"], why: "to the report's owners, who are named by the sender: a new report in-app, its email a durable direct email; visit comments by the bell, Telegram and push, never email" },
+  "report_it": { eventTypes: ["report_it_new_report", "report_it_comment_finds"], why: "to the report's owners, who are named by the sender: a new report and visit comments in-app, each with its own durable direct email" },
   "holiday_confirmation": { eventTypes: ["holiday_confirmation_reminder"], why: "today's behaviour: the default row" },
   "coaching": { eventTypes: ["report_submitted"], why: "today's behaviour: the default row" },
   "business_card_requests": { eventTypes: ["business_card_request_created"], why: "today's behaviour: the default row; the sender names the seat it addresses" },
@@ -569,6 +569,7 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
       "search_console_not_indexed",
       "fuel_price_changed",
       "lookalike_domain_found",
+      "company_address_ending",
       "employee_mailbox_missing",
       "mailboxes_due_for_deletion",
       "scheduled_job_stranded",

@@ -12,7 +12,7 @@
  */
 
 import type { AccessContext } from "@/lib/auth/permissions";
-import { namesByHrId } from "@/lib/employees/names-by-hr-id";
+import { namesByHrId, type EmployeeNameIndex } from "@/lib/employees/names-by-hr-id";
 import { hrIdForStorage } from "@/lib/hr-id";
 import { isUuid } from "@/lib/http/uuid";
 import { logError } from "@/lib/observability/log";
@@ -27,9 +27,10 @@ import {
   type CommentFindItem,
   type CommentFindStatus,
   type CommentFindsView,
+  type DecidedCommentFindsView,
 } from "./comment-find-status";
 import { readCommentForSafety } from "./comment-side-effects";
-import { deliverCommentFindNotice } from "./notify";
+import { deliverCommentFindNotice, type CommentFindNews } from "./notify";
 import { canViewAllReports, logReportRead } from "./service";
 
 const TABLE = "report_it_comment_finds";
@@ -83,8 +84,8 @@ async function recentVisits(since: Date): Promise<VisitRow[]> {
   return [...new Map([...visited, ...writtenUp].map((row) => [row.id, row])).values()];
 }
 
-/** Tells the desk's owners about these versions of the comments; false when nobody could be told. */
-type Tell = (versions: string[]) => Promise<boolean>;
+/** Tells the desk's owners about these comments; false when nobody could be told. */
+type Tell = (finds: CommentFindNews[]) => Promise<boolean>;
 
 export type CommentScan = { found: number; read: number; stored: number; told: number };
 
@@ -136,17 +137,23 @@ export async function runCommentSafetyScan(
 async function tellOwners(now: Date, tell: Tell): Promise<number> {
   const { data, error } = await getSupabaseAdmin()
     .from(TABLE)
-    .select("id,updated_at")
+    .select("id,updated_at,visit_date,seat_id,quote")
     .eq("kind", "side_effect")
     .eq("status", "new")
     .is("told_at", null)
     .order("id", { ascending: true })
     .limit(IDS_AT_ONCE);
   if (error) throw new Error(`Failed to read the new comments: ${error.message}`);
-  const rows = (data ?? []) as Array<{ id: string; updated_at: string }>;
+  const rows = (data ?? []) as Array<{ id: string; quote: string; seat_id: string | null; updated_at: string; visit_date: string }>;
+  if (rows.length === 0) return 0;
   const ids = rows.map((row) => row.id);
+  const places = await seatPlaces();
   // The version travels with the id: a comment whose words changed is a new notice, never "already sent".
-  if (rows.length === 0 || !(await tell(rows.map((row) => `${row.id}@${row.updated_at}`)))) return 0;
+  const finds = rows.map((row): CommentFindNews => {
+    const place = row.seat_id ? places.get(row.seat_id) : undefined;
+    return { areaName: place?.areaName ?? null, lineName: place?.lineName ?? null, quote: row.quote, version: `${row.id}@${row.updated_at}`, visitDate: row.visit_date };
+  });
+  if (!(await tell(finds))) return 0;
   const { error: writeError } = await getSupabaseAdmin().from(TABLE).update({ told_at: now.toISOString() }).in("id", ids);
   if (writeError) throw new Error(`Failed to record the notice: ${writeError.message}`);
   return ids.length;
@@ -173,6 +180,22 @@ async function seatPlaces(): Promise<Map<string, { areaName: string | null; line
     logError("Report It: the areas could not be read for the visit comments", { error, labels: { event: "report_it_comment_areas_failed" } });
     return new Map();
   }
+}
+
+type Places = Awaited<ReturnType<typeof seatPlaces>>;
+
+function findItem(row: Omit<FindRow, "line_code">, places: Places, names: EmployeeNameIndex): CommentFindItem {
+  return {
+    areaName: (row.seat_id ? places.get(row.seat_id)?.areaName : null) ?? null,
+    customerName: row.customer_name,
+    followedUpBy: row.status === "following_up" && row.decided_by_hr_id ? names.get(row.decided_by_hr_id) ?? null : null,
+    id: row.id,
+    lineName: (row.seat_id ? places.get(row.seat_id)?.lineName : null) ?? null,
+    products: row.products ?? [],
+    quote: row.quote,
+    status: isCommentFindStatus(row.status) ? row.status : "new",
+    visitDate: row.visit_date,
+  };
 }
 
 /**
@@ -205,23 +228,73 @@ export async function listCommentFinds(access: AccessContext, now: Date = new Da
   }
 
   const [places, names] = await Promise.all([seatPlaces(), namesByHrId(open.map((row) => row.decided_by_hr_id))]);
-  const item = (row: FindRow): CommentFindItem => ({
-    areaName: (row.seat_id ? places.get(row.seat_id)?.areaName : null) ?? null,
-    customerName: row.customer_name,
-    followedUpBy: row.status === "following_up" && row.decided_by_hr_id ? names.get(row.decided_by_hr_id) ?? null : null,
-    id: row.id,
-    lineName: (row.seat_id ? places.get(row.seat_id)?.lineName : null) ?? null,
-    products: row.products ?? [],
-    quote: row.quote,
-    status: isCommentFindStatus(row.status) ? row.status : "new",
-    visitDate: row.visit_date,
-  });
+  const item = (row: FindRow) => findItem(row, places, names);
   return {
     open: open.map(item),
     openTotal: openRes.count ?? open.length,
     taste: taste.map(item),
     tasteTotal: tasteRes.count ?? taste.length,
   };
+}
+
+/** What was decided, newest first, with the number of the report a comment became. Logged like every other read. */
+export async function listDecidedCommentFinds(access: AccessContext): Promise<DecidedCommentFindsView> {
+  if (!(await canViewAllReports(access))) {
+    throw new Error("Forbidden: only the Report It desk can read these comments.");
+  }
+  const { count, data, error } = await getSupabaseAdmin()
+    .from(TABLE)
+    .select("id,visit_date,customer_name,seat_id,products,quote,status,decided_by_hr_id,decided_at", { count: "exact" })
+    .eq("kind", "side_effect")
+    .in("status", ["done", "not_side_effect"])
+    .order("decided_at", { ascending: false })
+    .order("id", { ascending: true })
+    .limit(OPEN_SHOWN);
+  if (error) throw new Error(`Failed to read the decided comments: ${error.message}`);
+  const rows = (data ?? []) as Array<FindRow & { decided_at: string | null }>;
+  if (rows.length === 0) return { items: [], total: count ?? 0 };
+
+  await logReportRead(access, {
+    action: "comments_listed",
+    metadata: { count: rows.length, findIds: rows.map((row) => row.id), scope: "decided" },
+    reportId: null,
+  });
+
+  // The number is in the log beside the move that closed the comment.
+  const oldest = rows.reduce((first, row) => (row.decided_at && row.decided_at < first ? row.decided_at : first), rows[0].decided_at ?? new Date().toISOString());
+  const { data: moves, error: movesError } = await getSupabaseAdmin()
+    .from("report_it_audit_logs")
+    .select("metadata")
+    .eq("action", "comment_status_changed")
+    .gte("created_at", oldest)
+    .order("created_at", { ascending: true });
+  if (movesError) throw new Error(`Failed to read the reports filed from comments: ${movesError.message}`);
+  const reports = new Map(
+    ((moves ?? []) as Array<{ metadata: { findId?: string; reportNumber?: string } | null }>).flatMap(({ metadata }) =>
+      metadata?.findId && metadata.reportNumber ? [[metadata.findId, metadata.reportNumber] as const] : [],
+    ),
+  );
+
+  const [places, names] = await Promise.all([seatPlaces(), namesByHrId(rows.map((row) => row.decided_by_hr_id))]);
+  return {
+    items: rows.map((row) => ({
+      ...findItem(row, places, names),
+      decidedAt: row.decided_at,
+      decidedBy: row.decided_by_hr_id ? names.get(row.decided_by_hr_id) ?? null : null,
+      reportNumber: row.status === "done" ? reports.get(row.id) ?? null : null,
+    })),
+    total: count ?? rows.length,
+  };
+}
+
+/** The decided list for a page, or null when it could not be read. */
+export async function decidedCommentFindsForPage(access: AccessContext): Promise<DecidedCommentFindsView | null> {
+  try {
+    return await listDecidedCommentFinds(access);
+  } catch (error) {
+    logError("Report It: the decided visit comments could not be shown", { error, labels: { event: "report_it_comment_finds_read_failed" } });
+    return null;
+  }
 }
 
 /** The desk's list for a page, or null when it could not be read: the page then says so and never shows "none". */
@@ -234,10 +307,30 @@ export async function commentFindsForPage(access: AccessContext): Promise<Commen
   }
 }
 
-/** Moves one sentence one step. Who may do it is checked before the sentence is even read. */
+/**
+ * Before a report is filed from a comment: only the desk may, and only while the comment is still being followed
+ * up. Without this, two people on the desk, or one press sent twice, would file the same case twice.
+ */
+export async function assertCommentFindAwaitsReport(access: AccessContext, findId: unknown): Promise<string> {
+  if (!(await canViewAllReports(access))) {
+    throw new Error("Forbidden: only the Report It desk can file a report from a comment.");
+  }
+  if (typeof findId !== "string" || !isUuid(findId)) throw new Error("Validation: choose a comment.");
+  const { data, error } = await getSupabaseAdmin().from(TABLE).select("status").eq("id", findId).eq("kind", "side_effect").maybeSingle();
+  if (error) throw new Error(`Failed to read the comment: ${error.message}`);
+  if ((data as { status: string } | null)?.status !== "following_up") {
+    throw new Error("Validation: This comment is no longer being followed up. Reload the desk.");
+  }
+  return findId;
+}
+
+/**
+ * Moves one sentence one step. Who may do it is checked before the sentence is even read. `reportNumber` is the
+ * report filed from it, kept in the log beside the move.
+ */
 export async function changeCommentFindStatus(
   access: AccessContext,
-  input: { findId: string; from: unknown; to: unknown },
+  input: { findId: string; from: unknown; reportNumber?: string; to: unknown },
 ): Promise<{ status: CommentFindStatus }> {
   if (!(await canViewAllReports(access))) {
     throw new Error("Forbidden: only the Report It desk can decide on these comments.");
@@ -254,7 +347,7 @@ export async function changeCommentFindStatus(
     p_actor_hr_id: actor,
     p_find_id: findId,
     p_from: input.from as string,
-    p_metadata: { role: access.role },
+    p_metadata: { role: access.role, ...(input.reportNumber ? { reportNumber: input.reportNumber } : {}) },
     p_to: input.to as string,
   });
   if (error) throw new Error(`Failed to save the decision: ${error.message}`);

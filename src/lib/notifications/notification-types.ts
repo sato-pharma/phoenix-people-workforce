@@ -447,8 +447,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   // To the report's owner (whoever holds report_it_dashboard_access) only: an in-app notice and one
   // durable email, neither carrying patient data (REC-033).
   { module: "report_it", eventType: "report_it_new_report", label: "A new safety report is waiting on your Report It desk", sentFrom: ["src/lib/report-it/notify.ts"], delivery: "both" },
-  // To the same owner: the bell, Telegram and the phone, never email. A count and the desk's link, nothing else.
-  { module: "report_it", eventType: "report_it_comment_finds", label: "Visit comments that may describe a side effect are waiting on your Report It desk", sentFrom: ["src/lib/report-it/notify.ts"] },
+  // To the same owner, on the same two roads. The email lists the visits with the comment under each, never the customer or the rep.
+  { module: "report_it", eventType: "report_it_comment_finds", label: "Visit comments that may describe a side effect are waiting on your Report It desk", sentFrom: ["src/lib/report-it/notify.ts"], delivery: "both" },
 
   // ── Sales ───────────────────────────────────────────────────────────────────────────────────
   { module: "sales", eventType: "closing_published", label: "A monthly closing was published", sentFrom: ["src/lib/sales/closing-publish-notification.ts"], delivery: "both" },
@@ -481,6 +481,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "system", eventType: "search_console_not_indexed", label: "A careers page is not on Google, or Search Console has not let Phoenix in", sentFrom: ["src/lib/observability/search-console-index-watch-alert.ts"] },
   { module: "system", eventType: "fuel_price_changed", label: "Petrol prices changed, with what the per-km rate would become", sentFrom: ["src/lib/outstation/fuel-price-watch.ts"] },
   { module: "system", eventType: "lookalike_domain_found", label: "A new web address that looks like satopharma.com", sentFrom: ["src/lib/security/lookalike-watch.ts"] },
+  { module: "system", eventType: "company_address_ending", label: "satopharma.com is about to run out, or was switched off", sentFrom: ["src/lib/security/company-address.ts"] },
   { module: "system", eventType: "employee_mailbox_missing", label: "A current employee has no working company mailbox", sentFrom: ["src/lib/turbify/missing-mailboxes.ts"] },
   { module: "system", eventType: "mailboxes_due_for_deletion", label: "Leavers' mailboxes due for deletion", sentFrom: ["src/lib/turbify/mailboxes-due-for-deletion.ts"] },
   { module: "system", eventType: "scheduled_job_stranded", label: "A scheduled job has stopped running", sentFrom: ["src/lib/observability/job-heartbeat-alert.ts"] },

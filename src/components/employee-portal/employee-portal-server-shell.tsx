@@ -28,6 +28,7 @@ import { PATH_HEADER } from "@/lib/navigation/shell-headers";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { NO_PHOENIX_CRM_ENTRIES, phoenixCrmSidebarEntries } from "@/lib/phoenix-crm/server/sidebar-entries";
 import { hasInterviewCalendarAccess } from "@/lib/recruitment/interview-calendar";
+import { holdsReportItDesk } from "@/lib/report-it/desk-holders";
 import { isNamedForCourse, showsMyTraining } from "@/lib/training-courses/named";
 
 type EmployeePortalServerShellProps = {
@@ -85,17 +86,20 @@ export async function EmployeePortalServerShell({
   let launches: ModuleLaunch[] = [];
   // Whether the owner put this person on My Training by name. It never rejects, and is from memory for five minutes at a time.
   let namedForTraining = false;
+  // Whether this person holds the Report It desk, and so has Visit Side Effects. The same two promises: never rejects, from memory.
+  let holdsSafetyDesk = false;
   // The saved nav-row arrangement used to be read here, in this same Promise.all. The portal has
   // no horizontal rows any more (owner rule, 2026-09-03 — see EmployeePortalChrome), so the read
   // went with them: it crossed the Atlantic to Frankfurt on every portal page render.
   try {
-    [data, hasDeviceMapping, sharedInterviewCalendar, phoenixCrm, launches, namedForTraining] = await Promise.all([
+    [data, hasDeviceMapping, sharedInterviewCalendar, phoenixCrm, launches, namedForTraining, holdsSafetyDesk] = await Promise.all([
       getEmployeePortalShellData(access),
       access.hrId ? employeeHasActiveDeviceMapping(access.hrId).catch(() => false) : Promise.resolve(false),
       access.hrId ? hasInterviewCalendarAccess(access).catch(() => false) : Promise.resolve(false),
       access.hrId ? phoenixCrmSidebarEntries(access).catch(() => NO_PHOENIX_CRM_ENTRIES) : Promise.resolve(NO_PHOENIX_CRM_ENTRIES),
       recentModuleLaunches(),
       isNamedForCourse(access.hrId),
+      holdsReportItDesk(access.hrId),
     ]);
   } catch (error) {
     logPortalFailure(
@@ -148,6 +152,7 @@ export async function EmployeePortalServerShell({
     phoenixCrm.prospection,
     phoenixCrm.potentialSummary,
     showsMyTraining(data.hrContract.hireDate, namedForTraining),
+    holdsSafetyDesk,
   );
 
   // The tab stays in the sidebar wearing a padlock — taking it away would say "this was removed",

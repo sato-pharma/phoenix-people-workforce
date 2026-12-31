@@ -6,7 +6,8 @@ import { INTEGRATIONS } from "../src/lib/integrations/registry.ts";
 import { findJobSchedule } from "../src/lib/observability/job-schedule.ts";
 import { findAccessRegistryEntry } from "../src/lib/security/access-registry.ts";
 import { COMPANY_DOMAIN, lookalikeNames, lookalikeNotice, type Lookalike } from "../src/lib/security/lookalike-domains.ts";
-import { checkLookalikeDomains, NAME_SERVICES, REGISTRY } from "../src/lib/security/lookalike-watch.ts";
+import { checkCompanyAddress, companyAddressNotice, readRegistry, REGISTRY, WARN_FROM_DAYS, type RegistryEntry } from "../src/lib/security/company-address.ts";
+import { checkLookalikeDomains, NAME_SERVICES } from "../src/lib/security/lookalike-watch.ts";
 import { withPostgrestStandIn, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
 
 // The name services and the registry are made up here, in the shape the real ones answered on 26 Dec 2026.
@@ -15,17 +16,26 @@ import { withPostgrestStandIn, type Row, type StandIn } from "./support/postgres
 const SUNDAY = new Date("2026-12-27T07:29:00Z");
 const NEXT_SUNDAY = new Date("2027-01-03T07:29:00Z");
 
-type World = { down?: string[]; mail?: string[]; nullMail?: string[]; registered: string[]; since?: Record<string, string>; silent?: (name: string) => boolean };
+type World = { down?: string[]; mail?: string[]; nullMail?: string[]; ourEnd?: string | null; ourStatus?: string[]; registered: string[]; since?: Record<string, string>; silent?: (name: string) => boolean };
+
+/** Verisign's answer about satopharma.com, in the shape it had on 31 Dec 2026. */
+const ourEntry = (end: string, status: string[]) => ({
+  entities: [{ roles: ["registrar"], vcardArray: ["vcard", [["version", {}, "text", "4.0"], ["fn", {}, "text", "Tucows Domains Inc."]]] }],
+  events: [{ eventAction: "registration", eventDate: "2014-08-26T06:58:36Z" }, { eventAction: "expiration", eventDate: `${end}T06:58:36Z` }],
+  status,
+});
 
 /** Google's and Cloudflare's answers, and Verisign's, for a world where only these addresses exist. */
-function world({ down = [], mail = [], nullMail = [], registered, since = {}, silent = () => false }: World) {
+function world({ down = [], mail = [], nullMail = [], ourEnd = "2027-08-26", ourStatus = ["active"], registered, since = {}, silent = () => false }: World) {
   const asked: URL[] = [];
   const fetchImpl = (async (url: string) => {
     const at = new URL(url);
     asked.push(at);
     if (down.some((service) => url.startsWith(service))) return new Response("", { status: 503 });
     if (url.startsWith(REGISTRY)) {
-      const day = since[at.pathname.split("/").pop()!];
+      const name = at.pathname.split("/").pop()!;
+      if (name === COMPANY_DOMAIN) return ourEnd ? Response.json(ourEntry(ourEnd, ourStatus)) : new Response("", { status: 503 });
+      const day = since[name];
       return day ? Response.json({ events: [{ eventAction: "expiration", eventDate: "2030-01-01T00:00:00Z" }, { eventAction: "registration", eventDate: `${day}T10:00:00Z` }] }) : new Response("", { status: 404 });
     }
     const name = at.searchParams.get("name")!;
@@ -138,7 +148,8 @@ export async function runLookalikeWatchTests() {
       const check = await checkLookalikeDomains({ fetchImpl: blind.fetchImpl, now: SUNDAY });
       assert.equal(check.outcome, "fail");
       assert.match(check.detail, /could not find satopharma\.com itself/);
-      assert.ok(blind.asked.length <= 2, "and it stops there");
+      assert.ok(blind.asked.filter((url) => !url.href.startsWith(REGISTRY)).length <= 2, "and it stops there");
+      assert.equal(check.companyAddressEndsOn, "2027-08-26", "our own last day is still read");
     }
     // A handful of silent names is a normal week. A fifth of them is a week that was not looked at.
     const few = await checkLookalikeDomains({ fetchImpl: world({ registered: real, silent: (name) => name === "satopharm.com" }).fetchImpl, now: SUNDAY });
@@ -160,6 +171,50 @@ export async function runLookalikeWatchTests() {
     assert.equal((await checkLookalikeDomains({ fetchImpl: world({ down: [...NAME_SERVICES], registered: [] }).fetchImpl, now: NEXT_SUNDAY })).told, 1);
   });
   assert.equal(noticesOf(mute).length, 1);
+}
+
+export async function runCompanyAddressTests() {
+  const entry = (change: Partial<RegistryEntry> = {}): RegistryEntry => ({ endsOn: "2027-08-26", registeredOn: "2014-08-26", seller: "Tucows Domains Inc.", status: ["active"], ...change });
+  const title = (today: string, change: Partial<RegistryEntry> = {}) => companyAddressNotice(entry(change), today)?.title ?? null;
+  assert.deepEqual(await readRegistry(COMPANY_DOMAIN, world({ registered: [] }).fetchImpl), entry());
+
+  assert.equal(title("2027-07-28"), null, "29 days before, the day a renewal has reached the registry: silent");
+  assert.equal(title("2027-07-29"), `satopharma.com runs out in ${WARN_FROM_DAYS} days`);
+  assert.deepEqual([title("2027-08-25"), title("2027-08-26"), title("2027-08-27")], ["satopharma.com runs out in 1 day", "satopharma.com runs out today", "satopharma.com has run out"]);
+  // The registry adds a year by itself when the end day passes, so a name given up can still show a far-off day.
+  for (const status of ["redemption period", "pending delete"]) assert.equal(title("2027-01-03", { status: ["active", status] }), "satopharma.com is being given up by the registry");
+  for (const status of ["client hold", "server hold"]) assert.equal(title("2027-01-03", { status: [status] }), "satopharma.com has been switched off");
+  assert.equal(title("2027-01-03", { status: ["client transfer prohibited"] }), null, "an ordinary lock is not a fault");
+  const { message } = companyAddressNotice(entry(), "2027-08-01")!;
+  assert.match(message, /gives 26 August 2027 as its last day\. .*The registry names Tucows Domains Inc\.$/);
+  assert.doesNotMatch(companyAddressNotice(entry({ seller: null }), "2027-08-01")!.message, /names/);
+
+  const august = new Date("2027-08-01T06:29:00Z");
+  const near = database([]);
+  const { fetchImpl } = world({ registered: [COMPANY_DOMAIN] });
+  await withPostgrestStandIn(near, async (seen) => {
+    assert.deepEqual([(await checkCompanyAddress({ fetchImpl, now: SUNDAY })).told, (await checkCompanyAddress({ dryRun: true, fetchImpl, now: august })).told], [0, 0]);
+    assert.equal(seen.filter((request) => request.kind === "write").length, 0, "a normal week and a dry run tell nobody");
+
+    const check = await checkLookalikeDomains({ fetchImpl, now: august });
+    assert.deepEqual([check.companyAddressEndsOn, check.outcome], ["2027-08-26", "success"]);
+    assert.match(check.detail, /satopharma\.com runs out in 25 days \(last day 2027-08-26\)/);
+    await checkCompanyAddress({ fetchImpl, now: august });
+    assert.equal(noticesOf(near).length, 1, "the same Sunday asked twice is one notice");
+    await checkCompanyAddress({ fetchImpl, now: new Date("2027-08-08T06:29:00Z") });
+    assert.ok(!seen.some((request) => request.table === "notification_outbox"), "never by email");
+  });
+  assert.deepEqual(noticesOf(near).map((row) => [row.employee_hr_id, row.event_type]), [["B-10", "company_address_ending"], ["B-10", "company_address_ending"]], "and again the next Sunday, to the Super Admin alone");
+  assert.ok(!near.tables.notification_deliveries!.some((row) => row.channel === "email"));
+
+  // A registry that does not answer is asked twice, then the week is red: it is never read as "nothing to do".
+  const silent = world({ ourEnd: null, registered: [COMPANY_DOMAIN] });
+  await withPostgrestStandIn(database([]), async () => {
+    const check = await checkLookalikeDomains({ fetchImpl: silent.fetchImpl, now: SUNDAY });
+    assert.deepEqual([check.companyAddressEndsOn, check.outcome], [null, "fail"]);
+    assert.match(check.detail, /The registry did not say when satopharma\.com runs out\./);
+  });
+  assert.equal(silent.asked.filter((url) => url.href.startsWith(REGISTRY)).length, 2);
 }
 
 export async function runLookalikeWiringTests() {

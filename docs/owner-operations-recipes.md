@@ -2184,8 +2184,18 @@ Not a job of the runner above: it reads one Excel file, writes nothing and opens
 - **Did any of our email go to one:** `recipients` in `email_delivery_events` and `recipient_address` in
   `notification_deliveries`. On 26 December 2026: none, to any of the ten.
 - **Never call an address a fraud, and never write to its owner.** Nobody can see who owns most of them.
-- **The job is red (`phoenix-lookalike-domains`):** the name services did not answer, or could not even find satopharma.com.
-  Run it again; nothing was lost. One more spelling to watch goes in `src/lib/security/lookalike-domains.ts`.
+- **The job is red (`phoenix-lookalike-domains`):** the name services did not answer, or could not even find satopharma.com,
+  or the registry did not say when it runs out. Run it again; nothing was lost. One more spelling to watch goes in
+  `src/lib/security/lookalike-domains.ts`.
+
+### When does satopharma.com run out ("when does the domain expire", "did we renew the address")
+
+- **Ask now, writing and telling nothing:** `checkCompanyAddress({ dryRun: true })` (`src/lib/security/company-address.ts`) in a
+  one-off `.ts` run. On 31 December 2026 the registry gave 26 August 2027, through Tucows Domains Inc., and had last changed
+  the name on 28 July 2026.
+- **He is told** on the bell, Telegram and the phone, never by email, every Sunday from 28 days before the end, or once the
+  registry has switched the name off. Renewing it is his: the account is with the company it was bought through, and
+  Claude neither signs in there nor pays.
 
 ## Monthly closing
 

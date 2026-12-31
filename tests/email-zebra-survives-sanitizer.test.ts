@@ -100,8 +100,8 @@ export function runEmailZebraSurvivesSanitizerTests() {
   );
   assert.equal(
     grid.split("background-color:${rowBg.css}").length - 1,
-    1,
-    "the grid's body cell must set background-color from the row's own tint",
+    2,
+    "the grid's body cell, and the sentence drawn under a row, must each set background-color from the row's own tint",
   );
   assert.ok(
     grid.includes('bgcolor="${rowBg.attr}"'),
@@ -150,6 +150,10 @@ export function runEmailZebraSurvivesSanitizerTests() {
   assert.ok(headed.includes("background-color:rgba(100,116,139,0.18)"), "the header band's fill must survive");
   assert.ok(headed.includes('bgcolor="#e2e8f0"'), "the header band must keep its bgcolor for Outlook");
   assert.ok(headed.includes("text-align:right"), "a numeric column must keep its right alignment");
+
+  // The sentence under a row crosses every column, and an Arabic one reads from the right.
+  const under = sanitizeEmailTemplateHtml('<table><tr><td colspan="3" bgcolor="#f1f5f9"><div dir="rtl" style="text-align:right">x</div></td></tr></table>');
+  assert.ok(under.includes('colspan="3"') && under.includes('dir="rtl"') && under.includes("text-align:right"), under);
 
   runEmailFitsAPhoneTests(layout);
 }

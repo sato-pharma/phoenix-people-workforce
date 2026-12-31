@@ -3690,7 +3690,7 @@ import { runFinoQuestionsTests } from "./fino-questions.test.ts";
 import { runFinoUnderstandsTests } from "./fino-understands.test.ts";
 import { runFinoTests } from "./fino.test.ts";
 import { runHomeScreenShortcutsTests } from "./home-screen-shortcuts.test.ts";
-import { runLookalikeNamesTests, runLookalikeWatchTests, runLookalikeWiringTests } from "./lookalike-domains.test.ts";
+import { runCompanyAddressTests, runLookalikeNamesTests, runLookalikeWatchTests, runLookalikeWiringTests } from "./lookalike-domains.test.ts";
 import { runBadgeCertificateTests, runMyBadgesLinkedInTests, runMyBadgesReadTests } from "./my-badges.test.ts";
 import { runClosingDetailsBrowserFilterTests } from "./closing-details-browser-filter.test.ts";
 import { runCvMeaningSearchTests } from "./cv-meaning-search.test.ts";
@@ -14553,6 +14553,7 @@ await runTest("petrol prices: the daily job is guarded, scheduled and declared",
 await runTest("lookalike addresses (26 Dec 2026): the spellings asked about, never our own, and a notice that accuses nobody", runLookalikeNamesTests);
 await runTest("lookalike addresses: a new one, or one that starts to receive email, is told once, to the Super Admin, never by email; a week the name services were blind is red", runLookalikeWatchTests);
 await runTest("lookalike addresses: the weekly job is guarded, scheduled and declared", runLookalikeWiringTests);
+await runTest("satopharma.com itself: the Super Admin is told from four weeks before it runs out, or once it is switched off, never by email", runCompanyAddressTests);
 await runTest("a person's own badges (26 Dec 2026): Add to LinkedIn carries the public page's facts and nothing else", runMyBadgesLinkedInTests);
 await runTest("a person's own badges: their own, newest first, never a withdrawn one; a failed read says so", runMyBadgesReadTests);
 await runTest("a badge's public page (26 Dec 2026): Sato Pharma's own sheet, drawn only after the signature checks", runBadgeCertificateTests);

@@ -14,7 +14,8 @@ const JOB_SLUG = "phoenix-lookalike-domains";
 
 /**
  * Weekly, Sunday 09:29 Cairo: has anybody registered a web address spelled almost like satopharma.com (owner,
- * 2026-12-26). The rules are in src/lib/security/lookalike-watch.ts.
+ * 2026-12-26), and when does satopharma.com itself run out. The rules are in src/lib/security/lookalike-watch.ts
+ * and company-address.ts.
  *
  * The switch is pinged directly, never through withDeadMansSwitch, which would report success for a week the
  * name services did not answer. `?dryRun=1` reads and answers, with nothing stored, nobody told and no ping.

@@ -107,6 +107,7 @@ import {
   ShoppingBag,
   MessageCircle,
   MessageSquareReply,
+  MessageSquareText,
 } from "lucide-react";
 import { EmployeePortalBottomNav } from "@/components/employee-portal/employee-portal-bottom-nav";
 import { SessionSecurityGuard } from "@/components/auth/session-security-guard";
@@ -466,6 +467,7 @@ function buildEmployeePortalSections({
   showMarketingWatchedProductsTab = false,
   showPvTrainingEvidenceTab = false,
   showMyTrainingTab = false,
+  showVisitSideEffectsTab = false,
   showSatoslimTab = false,
   showSatoslimChatsTab = false,
   showSatoslimCommentsTab = false,
@@ -821,6 +823,8 @@ function buildEmployeePortalSections({
         // same page (showReportItDashboardTab), everyone else the report form (showReportItTab). The
         // two flags are exclusive, so nobody sees it twice.
         ...(showReportItDashboardTab || showReportItTab ? [{ href: "/employee-portals/report-it", label: "Report It", icon: FileText }] : []),
+        // Side effects written in visit comments (owner, 31 Dec 2026), for whoever holds the Report It desk alone.
+        ...(showVisitSideEffectsTab ? [{ href: "/employee-portals/visit-side-effects", label: "Visit Side Effects", icon: MessageSquareText }] : []),
         ...(showSupportTab ? [{ href: "/employee-portals/contact-hr-support", label: "Request Support", icon: Headphones }] : []),
         // Phoenix Support on Telegram, for any question (owner, 9 Dec 2026: "Phoenix Support in the menu").
         ...(showPhoenixSupportTab ? [{ href: "/employee-portals/phoenix-support", label: "Phoenix Support", icon: LifeBuoy }] : []),
