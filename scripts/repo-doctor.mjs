@@ -1810,7 +1810,7 @@ let autoloadedIndexBytes = null;
       );
       if (kept === null) console.log("  -> the private repository could not be read, so some of these may be safe there already.");
       if (old.length) {
-        console.log(`  ${num(old.length)} more from before the 27 Nov 2026 rewrite. NEVER push one, anywhere: it would bring back`);
+        console.log(`  ${num(old.length)} more from before the 31 Dec 2026 rewrite. NEVER push one, anywhere: it would bring back`);
         console.log("     the history that was purged that day. They stay on this laptop.");
       }
 
@@ -1853,9 +1853,9 @@ let autoloadedIndexBytes = null;
     if (laptopOnly.length > shown.length) {
       console.log(`    ... and ${num(laptopOnly.length - shown.length)} more not listed — re-run with --deep for the full list.`);
     }
-    // No push line on purpose: a branch from before the 27 Nov 2026 history rewrite carries the purged commits.
+    // No push line on purpose: a branch from before the 31 Dec 2026 history rewrite carries the purged commits.
     console.log("  -> the work may be on main under another SHA. Read a branch before deleting it, and never push one");
-    console.log("     from before 27 Nov 2026: it would bring back the history that was purged that day.");
+    console.log("     from before 31 Dec 2026: it would bring back the history that was purged that day.");
   }
 }
 

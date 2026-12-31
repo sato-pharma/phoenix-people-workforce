@@ -59,8 +59,11 @@ import { execFileSync } from "node:child_process";
  */
 export const ARCHIVE_REMOTE = "https://github.com/sato-pharma/phoenix-engineering-hub.git";
 
-/** The first commit of today's history. A ref without it is from before the rewrite of 27 November 2026. */
-export const REWRITTEN_HISTORY = "fe65161e4f6f08037b245eb9bd3cc81de06f6fdf";
+/**
+ * The first commit that only today's history holds: the history was rewritten on 27 November and again on 31 December
+ * 2026, and the four commits before this one are the same on both sides of the second rewrite. A ref without it is old.
+ */
+export const REWRITTEN_HISTORY = "bbe480a60890106789c1476f44ca31e9e3338a3d";
 
 /**
  * Split archives into those on today's history and those from before it. An old one is never pushed anywhere: it would

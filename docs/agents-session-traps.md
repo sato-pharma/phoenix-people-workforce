@@ -2445,7 +2445,7 @@ git ls-remote https://github.com/sato-pharma/phoenix-engineering-hub.git 'refs/b
 ```
 
 🔴 **An archive goes to that private repository, never to `origin`, which is public** (owner, 31 December 2026: the
-1,992 saved copies on origin were removed that day). One from before the 27 November 2026 rewrite is pushed nowhere.
+1,992 saved copies on origin were removed that day). One from before the 31 December 2026 rewrite is pushed nowhere.
 
 `git-branch-d-is-not-a-safety-gate-after-a-squash-merge` ·
 `a-squash-merge-makes-a-stacked-branch-rebuild-not-merge`
