@@ -139,6 +139,7 @@ const NOT_A_CUSTOMER_NAME: Readonly<Record<string, string>> = {
   "src/lib/recruitment/inbound/whatsapp-form-waiting.ts": "an applicant's \"ok\" or \"thank you\"",
   "src/lib/recruitment/inbound/whatsapp-text-only-applicant.ts": "an applicant's message",
   "src/lib/recruitment/my-candidates-find.ts": "a candidate's name",
+  "src/lib/report-it/comment-side-effects.ts": "the words of a visit comment",
   "src/lib/sales/closing-organogram-regions.ts": "a region of the organogram",
   "src/lib/sales/normalizer/address-brick.ts": "an address",
   "src/lib/sales/normalizer/branch-regions.ts": "the name of a Ramco branch",

@@ -10,6 +10,7 @@ import { runHeldSignboardRecheck } from "@/lib/phoenix-crm/server/signboard-hold
 import { runSignWinsSweep } from "@/lib/phoenix-crm/server/sign-wins";
 import { runPhoenixCrmVisitRollup } from "@/lib/phoenix-crm/server/visit-rollup";
 import { VISIT_ROLLUP_JOB_SLUG } from "@/lib/phoenix-crm/visit-rollup-rules";
+import { runCommentSafetyScan } from "@/lib/report-it/comment-finds";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
 
 export const runtime = "nodejs";
@@ -49,6 +50,15 @@ export async function GET(request: Request) {
       logInfo("Phoenix CRM visit comments read", {
         labels: { event: "phoenix_crm_comment_reading" },
         context: { ...reading },
+      });
+    });
+    // The side effects reps write in their comments, for the Report It desk (owner, 31 Dec 2026), on the same
+    // terms: after the reply, and never failing the roll-up. Plain rules, no model.
+    await afterResponse("report_it_comment_scan", async () => {
+      const scan = await runCommentSafetyScan();
+      logInfo("Report It visit comments read", {
+        labels: { event: "report_it_comment_scan" },
+        context: { ...scan },
       });
     });
     // The captures whose location check could not read its whole history (owner, 23 Dec 2026: "the stored
