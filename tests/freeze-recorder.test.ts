@@ -115,27 +115,33 @@ async function itSaysWhatWasTheMachines() {
   const folder = mkdtempSync(path.join(tmpdir(), "phx-processor-"));
   const shareFile = path.join(folder, "schedstat");
   const readings: FreezeReading[] = [];
-  const read = async (file: string, change: () => void) => {
+  // 🔴 THE FILE CHANGES WITH THE THREAD ALREADY HELD, NEVER JUST BEFORE. The watcher looks ten times a second, so it can see
+  // the last beat, and take its "before", up to 0.1 s after that beat. Written just before the hold, the new figure was
+  // often the "before" too, and the answer 0: 8 of 12 tries, and two merges kept from shipping (31 Dec 2026). A machine
+  // that stalls on its own can still give a 0, so a try is repeated; a wrong sum never gives the right figure.
+  const read = async (file: string, change: () => void, wanted: number | null) => {
     readings.length = 0;
+    const right = () => readings.some((reading) => reading.waitedMs === wanted);
     const watch = watchForFreezes({ afterMs: 300, forMs: 200, gapMs: 0, onReading: (reading) => readings.push(reading), shareFile: file });
     try {
-      for (let attempt = 0; attempt < 5 && readings.length === 0; attempt += 1) {
+      for (let attempt = 0; attempt < 6 && !right(); attempt += 1) {
         writeFileSync(shareFile, "5000000000 100000000 9\n");
         await wait(400);
+        holdTheThreadOnPurpose(250);
         change();
         holdTheThreadOnPurpose(900);
-        await until(() => readings.length > 0, 1_500);
+        await until(right, 1_500);
       }
-      assert.ok(readings.length > 0, "the freeze is read");
-      return readings[0].waitedMs;
+      return { right: right(), said: readings.map((reading) => reading.waitedMs) };
     } finally {
       await watch.stop();
     }
   };
   try {
-    // Written with the thread already held, so it can only be counted as part of the freeze.
-    assert.equal(await read(shareFile, () => writeFileSync(shareFile, "5200000000 730000000 11\n")), 630, "the reading says how much of the freeze was spent waiting for a processor");
-    assert.equal(await read(path.join(folder, "no such file"), () => {}), null, "and says nothing where the kernel keeps no account");
+    const waited = await read(shareFile, () => writeFileSync(shareFile, "5200000000 730000000 11\n"), 630);
+    assert.ok(waited.right, `the reading says how much of the freeze was spent waiting for a processor, 630 ms, got ${waited.said}`);
+    const nothing = await read(path.join(folder, "no such file"), () => {}, null);
+    assert.ok(nothing.right && nothing.said.every((said) => said === null), `and says nothing where the kernel keeps no account, got ${nothing.said}`);
   } finally {
     rmSync(folder, { force: true, recursive: true });
   }

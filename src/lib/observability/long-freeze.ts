@@ -11,7 +11,7 @@
 //
 // 🔴 ONE MESSAGE IN TEN MINUTES, AND NONE IS DROPPED. The freezes in between wait and go together in the next one.
 
-import { cairoWallClock } from "@/lib/format/cairo-zone";
+import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 
 /** Two seconds: a page visibly hangs. It is also the length from which the recorder always takes a reading. */
 export const LONG_FREEZE_MS = 2_000;
@@ -76,7 +76,8 @@ export function keepForNextMessage(watch: LongFreezeWatch, freezes: LongFreeze[]
 }
 
 const seconds = (ms: number) => `${(Math.round(ms / 100) / 10).toFixed(1)} seconds`;
-const clock = (at: number) => cairoWallClock(new Date(at)).toISOString().slice(11, 16);
+const cairoClock = stableEnGbFormatter({ hour: "2-digit", minute: "2-digit", timeZone: "Africa/Cairo" });
+const clock = (at: number) => cairoClock.format(new Date(at));
 
 const WHY: Record<FreezeCause, string> = {
   machine: "Why: Railway's machine was full, and Phoenix was waiting for its turn.",

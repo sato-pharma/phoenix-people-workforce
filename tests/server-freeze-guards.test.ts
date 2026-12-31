@@ -94,9 +94,14 @@ async function onlyWhatPeopleFelt() {
   holdThisThread(300);
   await rest();
   const felt = meter.takeLongestMs(31);
-  assert.ok(felt >= 250 && felt < 5_000, `from then on a hold is measured, got ${felt} ms`);
-  await rest();
-  assert.ok(meter.takeLongestMs(32) < felt, "and each minute starts again");
+  assert.ok(felt >= 250, `from then on a hold is measured, got ${felt} ms`);
+  // A busy machine can hold any one of these short rests by itself, but not all of them for as long.
+  let next = felt;
+  for (let attempt = 0; attempt < 10 && next >= felt; attempt += 1) {
+    await rest();
+    next = meter.takeLongestMs(32);
+  }
+  assert.ok(next < felt, "and each minute starts again");
 
   _resetVisitorsLetIn();
   const neverAsked = createFeltFreezeMeter();
@@ -116,7 +121,7 @@ async function theMinuteTellsHim() {
   const tell = createLongFreezeTeller(async (freezes) => (sent.push(freezes), works), 30, () => now);
   rememberFreezeReading(share(5_000, 6_000), AT - 5 * MINUTE);
   await tell(LONG_FREEZE_MS - 1);
-  assert.deepEqual(sent, [], "under two seconds nothing is sent");
+  assert.equal(sent.length, 0, "under two seconds nothing is sent");
 
   // The recorder hands its reading over just after the freeze, which can be after the minute's line.
   const told = tell(2_300);

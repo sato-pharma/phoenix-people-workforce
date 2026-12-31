@@ -162,9 +162,9 @@ async function nobodyIsLetInMeanwhile() {
     { env: { CRON_SECRET: "made-up-for-this-test", PHOENIX_AUTH_SECRET: "made-up-for-this-test" } },
   );
 
-  holdVisitors(30);
+  holdVisitors(1_000);
   assert.equal(visitorsAreHeld(), true);
-  await settle();
+  await new Promise((resolve) => setTimeout(resolve, 1_100));
   assert.equal(visitorsAreHeld(), false, "a loading that never ends lets the release through by itself");
   const railway = readFileSync(new URL("../.railway/railway.ts", import.meta.url), "utf8");
   const windows = [...railway.matchAll(/healthcheckTimeout: (\d+),/g)].map((found) => Number(found[1]) * 1_000);
