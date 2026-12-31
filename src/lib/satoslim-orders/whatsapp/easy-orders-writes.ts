@@ -13,6 +13,7 @@ import {
   type NewEasyOrder,
 } from "../easy-orders-client";
 import { egyptianMobileE164, type EasyOrdersOrder } from "../normalize";
+import { correctedAddressText } from "./address-form";
 import {
   EASY_ORDERS_CHATS_PER_RUN,
   EASY_ORDERS_CREATE_RETRY_MS,
@@ -394,7 +395,7 @@ export async function writeSatoslimChatsToEasyOrders(now = new Date(), deps: Sat
             return;
           }
           calls += 1;
-          const created = await deps.createOrder(apiKey, replacementOrderBody(current, offer));
+          const created = await deps.createOrder(apiKey, replacementOrderBody(current, offer, correctedAddressText(chat.answers)));
           if (created.kind === "created") {
             adopted = { id: created.id, orderNumber: created.orderNumber ?? 0 };
             madeNow = true;

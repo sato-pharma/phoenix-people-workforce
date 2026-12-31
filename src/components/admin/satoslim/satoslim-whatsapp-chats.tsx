@@ -266,6 +266,11 @@ function ChatThread({ backHref, thread }: { backHref: string; thread: SatoslimCh
             <bdi>{thread.changeRequest}</bdi>
           </p>
         ) : null}
+        {thread.addressCorrected ? (
+          <p className="break-words border-l-[3px] border-amber-500 pl-2 text-xs leading-snug text-slate-800">
+            <span className="font-bold">New address sent on the form.</span> It goes to the order&rsquo;s private note on Easy Orders and to the orders export.
+          </p>
+        ) : null}
         {thread.needsHuman.length > 0 ? (
           <div className="border-l-[3px] border-orange-600 pl-2 text-xs leading-snug text-slate-800">
             <span className="font-bold">Waiting for a person from the team:</span>

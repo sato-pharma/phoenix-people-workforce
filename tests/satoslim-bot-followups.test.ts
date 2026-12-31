@@ -158,6 +158,7 @@ export async function runSatoslimBotFollowupsTests() {
     },
     line: () => ({ businessAccountId: "waba", phoneNumberId: "line-1" }),
     now: () => noon,
+    optedOut: async () => new Set<string>(),
     order: async () => ORDER,
     production: () => true,
     send: async (input) => {
@@ -221,6 +222,16 @@ export async function runSatoslimBotFollowupsTests() {
   assert.equal(behindUnreadable.sent, 1, "the buyer behind twenty unreadable chats is still reminded");
   assert.ok(calls.includes("claim:after"));
 
+  // 🔒 "Stop these messages" (31 Dec 2026) stops this reminder too, and a list that cannot be read reminds nobody.
+  const stopped = await run({ optedOut: async () => new Set(["201001234567"]) });
+  assert.deepEqual([stopped.due, stopped.sent], [0, 0], "a number that asked for no more messages is never reminded");
+  assert.deepEqual([...calls], ["read"]);
+  const unreadStops = async (): Promise<Set<string>> => {
+    throw new Error("network");
+  };
+  assert.equal(await run({ optedOut: unreadStops }).catch(() => "threw"), "threw");
+  assert.ok(!calls.some((call) => call.startsWith("claim") || call.startsWith("send")), "nobody is claimed while the stops are unread");
+
   // ── The team alert ──
   const alertMessage = satoslimAlertMessage(25412, "الاوردر اتأخر\nومحدش   بيرد") as unknown as { template: { name: string; components: Array<{ type: string; parameters: Array<{ text: string }> }> } };
   assert.equal(alertMessage.template.name, "satoslim_team_alert");
@@ -271,7 +282,8 @@ export async function runSatoslimBotFollowupsTests() {
   const voiceClaim = handler.indexOf("if (!(await saveSatoslimTurn(conversation.id, version, { answers: withHandled(before, inbound.wamid), last_inbound_at: claimedAt }))) continue;");
   assert.ok(voiceClaim >= 0 && voiceClaim < handler.indexOf("await writeOutSatoslimVoice("), "🔒 the voice note is claimed before the slow listening, so a redelivery is answered once");
   assert.ok(handler.includes('if (step.outcome === "handed_over" && alertDue(before, now)) {'), "the team is alerted only for a buyer who needs a person, once in six hours");
-  assert.ok(handler.indexOf("await sendWhatsAppPayload(") < handler.indexOf("await alertSatoslimTeam("), "the buyer is answered before the team is told");
+  const answered = handler.indexOf("await sendSatoslimReplies(");
+  assert.ok(answered >= 0 && answered < handler.indexOf("await alertSatoslimTeam("), "the buyer is answered before the team is told");
   const cron = readFileSync(new URL("../app/api/cron/satoslim-orders-sync/route.ts", import.meta.url), "utf8");
   const confirmations = cron.indexOf("await startSatoslimConfirmations(toGreet)");
   assert.ok(confirmations >= 0 && confirmations < cron.indexOf("await remindSilentSatoslimBuyers()"), "the reminder runs with the two-minute sync, after the confirmations");

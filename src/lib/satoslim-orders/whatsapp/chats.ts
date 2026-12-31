@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { WHATSAPP_INBOX_MESSAGES_TABLE } from "@/lib/whatsapp-inbox/record";
 import { recruitmentInboxLine } from "@/lib/whatsapp-inbox/lines";
 
+import { correctedAddressOf } from "./address-form";
 import { easyOrdersSentLabel, readEasyOrdersRecord } from "./easy-orders-plan";
 import {
   bubbleOf,
@@ -60,6 +61,8 @@ export type SatoslimChatThread = {
   bubbles: SatoslimChatBubble[];
   /** What the buyer asked to change, as typed. */
   changeRequest: string | null;
+  /** True once the buyer sent the address form. The address itself is never on this page: the store and the export have it. */
+  addressCorrected: boolean;
   /** What still waits for a person from the team, in the buyer's own words. */
   needsHuman: string[];
   /** The buyer's last message on this page: what "Answered" is pressed through. */
@@ -120,6 +123,7 @@ async function threadFor(chat: SatoslimConversationRow, row: SatoslimChatListRow
       : null,
     answeredThrough: chat.last_inbound_at ?? chat.created_at,
     bubbles: [] as SatoslimChatBubble[],
+    addressCorrected: correctedAddressOf(answers) !== null,
     changeRequest: typeof answers.change_request === "string" ? answers.change_request : null,
     chat: row,
     needsHuman: stillWaiting(answers, "needs_human", chat.team_answered_through),

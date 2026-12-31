@@ -14,6 +14,7 @@ import {
   SATOSLIM_GREET_WITHIN_MS,
   SATOSLIM_REMIND_AFTER_MS,
   SATOSLIM_REMIND_BEFORE_MS,
+  SATOSLIM_REORDER_CAP_MAX,
   SATOSLIM_ROUTE_WINDOW_MS,
   settingsFromRow,
   templateViolations,
@@ -61,6 +62,11 @@ export type SatoslimSettingsPatch = {
   reminderEnabled?: boolean;
   /** The WhatsApp alert to the team's line when a buyer needs a person. */
   teamAlerts?: boolean;
+  /** The address form inside the chat. */
+  addressFormEnabled?: boolean;
+  /** The one paid message before the boxes run out, and the most of them in one Cairo day. */
+  reorderEnabled?: boolean;
+  reorderDailyCap?: number;
   templateName?: string;
   templateLanguage?: string;
   /** Blank = back to the default. */
@@ -86,6 +92,8 @@ export async function saveSatoslimSettings(patch: SatoslimSettingsPatch, actorHr
     name: patch.templateName !== undefined ? patch.templateName.trim() : current.templateName,
   };
   const problems = templateViolations({ body: next.body, buttons: next.buttons, language: next.language, name: next.name });
+  const cap = patch.reorderDailyCap;
+  if (cap !== undefined && !(Number.isInteger(cap) && cap >= 1 && cap <= SATOSLIM_REORDER_CAP_MAX)) problems.push(`The daily limit is a whole number from 1 to ${SATOSLIM_REORDER_CAP_MAX}.`);
   if (problems.length > 0) throw new Error(problems.join(" "));
 
   const { error } = await getSupabaseAdmin()
@@ -97,6 +105,10 @@ export async function saveSatoslimSettings(patch: SatoslimSettingsPatch, actorHr
         button_confirm: blankToNull(next.buttons.confirm, SATOSLIM_DEFAULT_BUTTONS.confirm),
         enabled: patch.enabled !== undefined ? patch.enabled : current.enabled,
         id: 1,
+        // Written only when they change: every other save works on a database that has not got these columns yet.
+        ...(patch.addressFormEnabled !== undefined ? { address_form_enabled: patch.addressFormEnabled } : {}),
+        ...(patch.reorderEnabled !== undefined ? { reorder_enabled: patch.reorderEnabled } : {}),
+        ...(cap !== undefined ? { reorder_daily_cap: cap } : {}),
         reminder_enabled: patch.reminderEnabled !== undefined ? patch.reminderEnabled : current.reminderEnabled,
         smart_replies: patch.smartReplies !== undefined ? patch.smartReplies : current.smartReplies,
         team_alerts: patch.teamAlerts !== undefined ? patch.teamAlerts : current.teamAlerts,
@@ -109,6 +121,15 @@ export async function saveSatoslimSettings(patch: SatoslimSettingsPatch, actorHr
       { onConflict: "id" },
     );
   if (error) throw new Error(`The Satoslim WhatsApp settings could not be saved: ${error.message}`);
+  return loadSatoslimSettings();
+}
+
+/** Keeps the address form just published on Meta: until this is saved, the bot asks the buyer to type. Not the switch. */
+export async function saveSatoslimAddressForm(form: { id: string; name: string }, actorHrId: string | null): Promise<SatoslimSettings> {
+  const { error } = await getSupabaseAdmin()
+    .from(SETTINGS)
+    .upsert({ address_form_id: form.id, address_form_name: form.name, id: 1, updated_at: new Date().toISOString(), updated_by_hr_id: hrIdForStorage(actorHrId) }, { onConflict: "id" });
+  if (error) throw new Error(`The address form is on Meta, but Phoenix could not save it: ${error.message}`);
   return loadSatoslimSettings();
 }
 
@@ -383,6 +404,13 @@ export async function satoslimChatsForEasyOrders(now: Date): Promise<SatoslimCha
     const order = byId.get(row.easy_orders_id);
     return { ...row, order_number: order ? Number(order.order_number) : null, order_status: order?.status ?? null };
   });
+}
+
+/** The chat of one order, or null. The reorder reminder's answers are kept on the chat of the order it was about. */
+export async function loadSatoslimConversationOfOrder(easyOrdersId: string): Promise<SatoslimConversationRow | null> {
+  const { data, error } = await getSupabaseAdmin().from(CONVERSATIONS).select(CONVERSATION_COLUMNS).eq("easy_orders_id", easyOrdersId).maybeSingle();
+  if (error) throw new Error(`The Satoslim WhatsApp conversation could not be read: ${error.message}`);
+  return (data as SatoslimConversationRow | null) ?? null;
 }
 
 export async function loadSatoslimConversation(id: string): Promise<SatoslimConversationRow | null> {

@@ -4,6 +4,7 @@ import { Ban, CheckCheck, MessageCircle, Power } from "lucide-react";
 
 import { AdminPageHero, AdminStatCard } from "@/components/admin/admin-design-system";
 import { SatoslimPanel } from "@/components/admin/satoslim/satoslim-panel";
+import { SatoslimWhatsAppExtrasPanel } from "@/components/admin/satoslim/satoslim-whatsapp-extras-panel";
 import { SatoslimWhatsAppRepliesEditor } from "@/components/admin/satoslim/satoslim-whatsapp-replies-editor";
 import { SatoslimWhatsAppSettingsPanel } from "@/components/admin/satoslim/satoslim-whatsapp-settings-panel";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
@@ -64,6 +65,7 @@ export default async function SatoslimWhatsAppPage() {
       </div>
 
       <SatoslimWhatsAppSettingsPanel initialSettings={settings} />
+      <SatoslimWhatsAppExtrasPanel initialSettings={settings} />
       <SatoslimWhatsAppRepliesEditor initialReplies={SATOSLIM_AUTO_REPLIES.map((reply) => ({ ...reply, savedBody: overrides.get(reply.key) ?? null }))} />
       <SatoslimPanel title="The chats" description="Every conversation, both sides, with what each buyer decided and what reached Easy Orders.">
         <div className="space-y-2 p-4 sm:p-5">

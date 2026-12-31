@@ -3034,7 +3034,9 @@ import { runDbLoadCustomerCodeIndexTests } from "./db-load-customer-code-index.t
 import { runMigrationPreimageGuardedTests } from "./migration-preimage-guarded.test.ts";
 import { runWeeklyUploadLineNotificationTests } from "./weekly-upload-line-notification.test.ts";
 import { runTargetsUploadedNotificationTests } from "./targets-uploaded-notification.test.ts";
+import { runSatoslimAddressFormTests } from "./satoslim-address-form.test.ts";
 import { runSatoslimBotFollowupsTests } from "./satoslim-bot-followups.test.ts";
+import { runSatoslimReorderReminderTests } from "./satoslim-reorder-reminder.test.ts";
 import { runSatoslimCommentReadingsTests } from "./satoslim-comment-readings.test.ts";
 import { runSatoslimCommentRepliesTests } from "./satoslim-comment-replies.test.ts";
 import { runSatoslimEasyOrdersWritesTests } from "./satoslim-easy-orders-writes.test.ts";
@@ -12007,6 +12009,16 @@ await runTest(
 await runTest(
   "the Satoslim bot listens to a voice note within its budget and never throws, lists the questions it could not answer (newest first, each once), reminds a silent buyer once and only behind its own switch, the main gate, the Cairo hours, Meta's approval and a claim written before the send, and alerts the team's line with the order number and the buyer's words only for a buyer who needs a person, once in six hours, once Meta approves the message",
   runSatoslimBotFollowupsTests,
+);
+
+await runTest(
+  "a Satoslim buyer corrects the address on a small form inside the chat: off until its switch and until it is published, today's words otherwise and when Meta refuses the form, one form a chat, taken once and only with that chat's own token, a late or unreadable one gives the team's number, the address goes to Easy Orders as a private note and into no log line, and a job applicant's form still goes to recruitment",
+  runSatoslimAddressFormTests,
+);
+
+await runTest(
+  "a Satoslim buyer who confirmed gets one paid reorder reminder before the boxes run out (15 days a box), and never one who cancelled, returned, ordered again, was told not to take it, wrote of a side effect or asked for no more: off by default, production only, 10:00 to 21:00 Cairo, after Meta's approval, under the day's cap and the line's room, claimed before the send, and an answer to it never changes the old order",
+  runSatoslimReorderReminderTests,
 );
 
 await runTest(

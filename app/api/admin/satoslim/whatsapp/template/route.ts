@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { readJsonBody, satoslimActor, satoslimApiError, satoslimProblem, satoslimWhatsAppForbidden } from "@/app/api/admin/satoslim/whatsapp/_lib/http";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { resolveAccessContext } from "@/lib/auth/server";
+import { reorderSubmissionRequest, SATOSLIM_REORDER_TEMPLATE } from "@/lib/satoslim-orders/whatsapp/reorder-shape";
 import {
   alertSubmissionRequest,
   reminderSubmissionRequest,
@@ -27,7 +28,8 @@ export const maxDuration = 60;
  * Meta keeps one template per name and language: a reworded template goes in under a NEW name (save the name first).
  *
  * The reminder and the team alert (owner, 7 Dec 2026) are two further templates with fixed wording (rules.ts): GET
- * reports where each stands, and POST { which: "reminder" | "alert" } submits that one.
+ * reports where each stands, and POST { which: "reminder" | "alert" } submits that one. The reorder reminder (31 Dec 2026)
+ * is a fourth, "reorder", submitted as marketing.
  */
 export async function GET(request: Request) {
   try {
@@ -45,6 +47,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       alert: standing(SATOSLIM_ALERT_TEMPLATE),
       reminder: standing(SATOSLIM_REMINDER_TEMPLATE),
+      reorder: standing(SATOSLIM_REORDER_TEMPLATE),
       template: match
         ? { bodyText: match.bodyText, language: match.language, name: match.name, rejectedReason: match.rejectedReason, status: match.status }
         : { bodyText: null, language: settings.templateLanguage, name: settings.templateName, rejectedReason: null, status: "MISSING" },
@@ -65,15 +68,20 @@ export async function POST(request: Request) {
 
     const settings = await loadSatoslimSettings();
     const which = (await readJsonBody(request).catch(() => ({}) as Record<string, unknown>)).which;
-    if (which === "reminder" || which === "alert") {
-      const template = which === "reminder" ? SATOSLIM_REMINDER_TEMPLATE : SATOSLIM_ALERT_TEMPLATE;
-      const submitted = await submitWhatsAppTemplate(recruitmentInboxLine().businessAccountId, which === "reminder" ? reminderSubmissionRequest(settings.buttons) : alertSubmissionRequest());
+    const fixed = {
+      alert: { label: "team alert", request: alertSubmissionRequest, template: SATOSLIM_ALERT_TEMPLATE },
+      reminder: { label: "reminder", request: () => reminderSubmissionRequest(settings.buttons), template: SATOSLIM_REMINDER_TEMPLATE },
+      reorder: { label: "reorder reminder", request: reorderSubmissionRequest, template: SATOSLIM_REORDER_TEMPLATE },
+    };
+    if (which === "reminder" || which === "alert" || which === "reorder") {
+      const { label, request: submission, template } = fixed[which];
+      const submitted = await submitWhatsAppTemplate(recruitmentInboxLine().businessAccountId, submission());
       await writeAuditLog({
         actorLoginId: satoslimActor(access),
         entityId: submitted.id,
         entityType: "satoslim_whatsapp_bot",
         newValues: { language: template.language, name: template.name, status: submitted.status },
-        summary: `Submitted the Satoslim ${which === "reminder" ? "reminder" : "team alert"} template ${template.name} to Meta from the Recruitment line.`,
+        summary: `Submitted the Satoslim ${label} template ${template.name} to Meta from the Recruitment line.`,
       });
       return NextResponse.json({ success: true, ...submitted }, { status: 201 });
     }

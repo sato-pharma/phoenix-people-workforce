@@ -27,6 +27,7 @@ import {
   type SatoslimOrderForMessage,
   type SatoslimSettings,
 } from "./rules";
+import { satoslimOptOutsIfKept } from "./reorder-store";
 import { claimSatoslimReminder, loadOrderForMessage, loadSatoslimSettings, silentSatoslimConversations, updateSatoslimConversation, type SatoslimConversationRow } from "./store";
 
 /** The most reminders one run sends; the next run, two minutes later, takes the rest. */
@@ -44,6 +45,8 @@ export type SatoslimReminderDeps = {
   line: () => Line | null;
   templateStatus: (line: Line) => Promise<TemplateApprovalStatus>;
   silent: (now: Date) => Promise<SatoslimConversationRow[]>;
+  /** Of these numbers, the ones that asked for no more reminders. */
+  optedOut: (waIds: string[]) => Promise<Set<string>>;
   claim: (id: string, at: string) => Promise<boolean>;
   order: (easyOrdersId: string) => Promise<SatoslimOrderForMessage | null>;
   update: typeof updateSatoslimConversation;
@@ -57,6 +60,7 @@ const realDeps: SatoslimReminderDeps = {
     return line.phoneNumberId && line.businessAccountId ? { businessAccountId: line.businessAccountId, phoneNumberId: line.phoneNumberId } : null;
   },
   now: () => new Date(),
+  optedOut: satoslimOptOutsIfKept,
   order: loadOrderForMessage,
   production: isProductionRuntime,
   send: ({ message, orderNumber, phoneNumberId, toWaId }) =>
@@ -86,7 +90,10 @@ export async function remindSilentSatoslimBuyers(options: { deps?: Partial<Satos
   const now = deps.now();
   if (!reminderHour(now)) return off("Reminders go out between 10:00 and 21:00 Cairo only.");
 
-  const due = (await deps.silent(now)).filter((row) => row.wa_id && reminderDue(row, now));
+  const silent = (await deps.silent(now)).filter((row) => row.wa_id && reminderDue(row, now));
+  // 🔴 "Stop these messages" (reorder-shape.ts) stops this reminder too. Unread, nobody is reminded in this run.
+  const optedOut = silent.length > 0 ? await deps.optedOut(silent.map((row) => row.wa_id!)) : new Set<string>();
+  const due = silent.filter((row) => !optedOut.has(row.wa_id!));
   const result: SatoslimReminderResult = { alreadyClaimed: 0, because: null, due: due.length, failed: 0, outcome: "ran", sent: 0 };
   if (due.length === 0) return result;
 

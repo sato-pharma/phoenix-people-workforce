@@ -195,6 +195,14 @@ const JOBS = {
     schedule: { hours: [-1], minutes: [25], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
+  "satoslim-reorder-reminder": {
+    title: "Phoenix — Satoslim reorder reminder",
+    path: "/api/cron/satoslim-reorder-reminder",
+    // Every hour at :52 from 10:52 to 20:52 Cairo (owner, 31 Dec 2026), matching JOB_SCHEDULES: nobody is messaged
+    // before 10:00 or after 21:00. Off by default: with the switch off a run reads one row and sends nothing.
+    schedule: { hours: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], minutes: [52], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
   "satoslim-comment-replies": {
     title: "Phoenix — Satoslim comment replies",
     path: "/api/cron/satoslim-comment-replies",

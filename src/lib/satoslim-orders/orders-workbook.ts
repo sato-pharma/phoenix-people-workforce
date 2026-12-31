@@ -46,6 +46,8 @@ export type SatoslimOrderExportRow = {
   governorate: string | null;
   district: string | null;
   address: string | null;
+  /** The address the buyer sent on the WhatsApp form, on one line; empty when none. The store keeps the typed one. */
+  addressCorrected: string;
   items: SatoslimOrderExportItem[];
   units: number;
   productsValue: number;
@@ -133,6 +135,7 @@ const COLUMNS: readonly Column[] = [
   { header: "Governorate", width: 15, value: (r) => r.governorate ?? "" },
   { header: "District", width: 17, wrap: true, value: (r) => r.district ?? "" },
   { header: "Address", width: 44, wrap: true, rtl: true, details: true, value: (r) => (r.detailsCopied ? (r.address ?? "") : SATOSLIM_ORDERS_DETAILS_PENDING) },
+  { header: "Address corrected on WhatsApp", width: 40, wrap: true, rtl: true, value: (r) => r.addressCorrected },
   { header: "Items", width: 38, wrap: true, value: (r) => itemsText(r.items) },
   { header: "Satoslim boxes", width: 10, numFmt: WHOLE, total: "sum", center: true, value: (r) => r.units },
   { header: "Products value (EGP)", width: 14, numFmt: EGP, total: "sum", value: (r) => money(r.productsValue) },

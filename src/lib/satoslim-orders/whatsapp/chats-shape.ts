@@ -147,14 +147,15 @@ const MEDIA_WORDS: Record<string, string> = {
 };
 
 function offeredChoices(payload: unknown): string[] {
-  const interactive = (payload as { interactive?: { action?: { buttons?: unknown; sections?: unknown } } } | null)?.interactive;
+  const interactive = (payload as { interactive?: { action?: { buttons?: unknown; parameters?: { flow_cta?: unknown }; sections?: unknown } } } | null)?.interactive;
   const action = interactive?.action;
   if (!action) return [];
   const buttons = Array.isArray(action.buttons) ? (action.buttons as Array<{ reply?: { title?: unknown } }>).map((button) => button.reply?.title) : [];
   const rows = Array.isArray(action.sections)
     ? (action.sections as Array<{ rows?: Array<{ title?: unknown }> }>).flatMap((section) => (Array.isArray(section.rows) ? section.rows.map((row) => row.title) : []))
     : [];
-  return [...buttons, ...rows].filter((title): title is string => typeof title === "string" && title.trim() !== "");
+  // The address form's own button.
+  return [...buttons, ...rows, action.parameters?.flow_cta].filter((title): title is string => typeof title === "string" && title.trim() !== "");
 }
 
 /**

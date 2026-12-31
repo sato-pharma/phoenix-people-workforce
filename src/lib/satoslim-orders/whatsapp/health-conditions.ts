@@ -90,6 +90,21 @@ function denied(words: string[], at: number, deniedBefore: boolean): boolean {
 const HAVING_A_SIDE_EFFECT =
   /(?:^| )(?:عملي|عمللي|عملتلي|عمل لي|عملت لي|عاملي|عامللي|سببلي|سبب لي|تعبني|تعبتني|(?:من ساعه|من يوم|من وقت|بعد|لما) ما? ?(?:اخدت|خدت)[^ ]*|(?:جالي|جاتلي|جاني|حصلي|حصل لي) .*(?:منه|منها|من (?:الدوا|الدواء|المنتج|العلاج|الحبوب|البرشام|ساتوسليم)))(?: |$)/;
 
+/** What a buyer feels after taking something, as normaliseArabic leaves it. */
+const SYMPTOM = whole(
+  "مغص|ترجيع|بستفرغ|استفراغ|غثيان|دوخه|دايخ|دايخه|اسهال|امساك|طفح|هرش|حكه|تورم|خفقان|هبوط|زغلله|حرقان|حموضه|صداع|وجع|بيوجعني|بتوجعني|واجعني|وجعاني|تعبت|تعبني|تعبتني|تعبان|تعبانه|" +
+    "nausea|vomit[a-z]*|dizz[a-z]*|rash|itch[a-z]*|diarrh[a-z]*|headaches?|palpitations?",
+);
+
+/**
+ * True when the buyer may be telling us the product did not agree with them. 🔴 WIDE ON PURPOSE: it answers nobody, it only
+ * keeps the reorder reminder (reorder.ts) from being sent, so a word too many costs one message that is not sent. Pure.
+ */
+export function reportsSideEffect(flat: string): boolean {
+  const text = withoutAPress(flat);
+  return HAVING_A_SIDE_EFFECT.test(text) || wordsOf(text).some((word) => SYMPTOM.test(word));
+}
+
 /** The conditions the buyer names, each once, in the order they wrote them. Empty when none can be named. Pure. */
 export function healthConditionsIn(flat: string): SatoslimHealthKey[] {
   const text = withoutAPress(flat);
@@ -107,7 +122,7 @@ export function healthConditionsIn(flat: string): SatoslimHealthKey[] {
 }
 
 /** The three answers that say "do not take it", first. */
-const DO_NOT_TAKE_IT: readonly SatoslimHealthKey[] = ["pregnancy", "breastfeeding", "liver"];
+export const DO_NOT_TAKE_IT: readonly SatoslimHealthKey[] = ["pregnancy", "breastfeeding", "liver"];
 
 /**
  * Which answers go for what the buyer named. "Do not take it" stands alone, whatever else they have; "any other
