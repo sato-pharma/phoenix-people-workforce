@@ -34,6 +34,12 @@
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
+/**
+ * The question that decides a deploy. Exported so scripts/nightly-library-warnings.mjs, which warns the
+ * owner overnight, asks exactly this one and never a second spelling of it.
+ */
+export const AUDIT_ARGS = Object.freeze(["audit", "--audit-level=high", "--prod"]);
+
 /** How many times to ask the registry before giving up on it. */
 const ATTEMPTS = 3;
 
@@ -87,7 +93,7 @@ export function isTransportFailure(output) {
 function runAudit() {
   const result = spawnSync(
     process.platform === "win32" ? "pnpm.cmd" : "pnpm",
-    ["audit", "--audit-level=high", "--prod"],
+    [...AUDIT_ARGS],
     { encoding: "utf8", shell: process.platform === "win32" },
   );
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
