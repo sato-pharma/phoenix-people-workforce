@@ -111,13 +111,14 @@ function employee(overrides: Partial<ProvisionEmployeeFacts> = {}): ProvisionEmp
     hireDate: "2026-10-05",
     hrId: "B-501",
     isActiveEmployee: true,
+    personalEmail: "mariam.test@example.com",
     workEmail: null,
     ...overrides,
   };
 }
 
 function task(overrides: Partial<ProvisionTaskFacts> = {}): ProvisionTaskFacts {
-  return { emailAddress: "mariam.hoseiny@satopharma.com", status: "pending", ...overrides };
+  return { emailAddress: "mariam.hoseiny@satopharma.com", invitedAt: null, status: "pending", ...overrides };
 }
 
 function verdict(overrides: Partial<ProvisionSafetyInput> = {}) {
@@ -610,7 +611,7 @@ function runExistenceWiringCases(): void {
   // earlier version of this assertion used a regex that could not cross a ")" and let a reinstated
   // scan through — caught by break-and-watch, which is the only reason it is written this way.
   const createStart = driver.indexOf("async createMailbox(");
-  const createEnd = driver.indexOf("async setMailboxPassword(", createStart);
+  const createEnd = driver.indexOf("async resetAndCapture(", createStart);
   assert.ok(createStart > 0 && createEnd > createStart, "could not locate the createMailbox method");
   const createBody = driver.slice(createStart, createEnd);
   assert.equal(
@@ -618,22 +619,12 @@ function runExistenceWiringCases(): void {
     "the create step must not read page text at all — it carries the last attempt's residue",
   );
   assert.match(createBody, /readExistingRow/, "and it must read existence from the row reader");
-  // 🔴 A CREATE THAT SHOWED NO PASSWORD MUST STILL SAY WHAT IT LEFT BEHIND. Turbify's create makes
-  // the mailbox PENDING and hands the password over by invitation, so "no dialog" is not "nothing
-  // happened" — two real mailboxes were created while the run reported none provisioned.
-  assert.match(
-    createBody, /createWithoutPasswordError/,
-    "the create step must report what it actually left behind",
-  );
-  // 🔴 AND THE THROW MUST CARRY WHETHER THE MAILBOX NOW EXISTS (5 Dec 2026). The report is built by
-  // describeCreateWithoutPassword, which re-reads the row; the error it becomes must carry that
-  // answer as `mailboxCreated`, or the runner counts a live Pending mailbox as a plain failure.
-  const errorStart = driver.indexOf("async function createWithoutPasswordError(");
-  const errorEnd = driver.indexOf("const settle =", errorStart);
-  assert.ok(errorStart > 0 && errorEnd > errorStart, "could not locate createWithoutPasswordError");
-  assert.match(
-    driver.slice(errorStart, errorEnd), /mailboxCreated: created/,
-    "the created-without-password error must be flagged with whether the re-read row showed the mailbox",
+  // 🔴 AND IT READS THE LIST AGAIN AFTER SAVING. Turbify's create shows no success message, so whether
+  // the mailbox was made is asked of the list: two real ones were made while a run reported none. That
+  // a made one is flagged `mailboxCreated` (5 Dec 2026) is pinned in new-hire-mailbox-invitation.
+  assert.equal(
+    createBody.split("readExistingRow(page, address)").length - 1, 2,
+    "existence is read before the form is opened and again after it is saved",
   );
   // And the fresh load before the search.
   assert.match(flat, /page\.goto\(consoleUrl/, "each existence check must start from a fresh page load");
@@ -1096,11 +1087,9 @@ async function runAlreadyExistsLogLevelCases(): Promise<void> {
     task: task(),
   };
   const deps: JoinerRunnerDeps = {
-    companyPassword: () => "Sato@2027",
-    inviteInboxUnreadable: async () => null,
     loadCandidates: async () => [candidate],
-    record: async () => {
-      throw new Error("record must not be called for a mailbox that was never provisioned");
+    recordInvitation: async () => {
+      throw new Error("nothing may be recorded for a mailbox that was never made");
     },
     today: () => TODAY,
   };
@@ -1199,16 +1188,14 @@ async function runExistingMailboxTakesNoSlotCases(): Promise<void> {
   /** A console in which `existing` addresses are already there; every create is recorded. */
   const consoleWith = (existing: ReadonlySet<string>, lookedUp: string[]): JoinerConsoleDriver => ({
     close: async () => {},
-    createMailbox: async ({ local }: { local: string }) => {
+    createMailbox: async ({ inviteTo, local }: { inviteTo: string; local: string }) => {
       const address = `${local}@satopharma.com`;
       lookedUp.push(local);
       if (existing.has(local)) {
         throw new TurbifyJoinerStepError(`${address} already exists in Turbify`, { alreadyExists: true });
       }
-      return { address, oneTimePassword: "Otp-1234!" };
+      return { address, invitedTo: inviteTo };
     },
-    generateAppPassword: async () => ({ appPassword: "abcdabcdabcdabcd" }),
-    setMailboxPassword: async () => {},
     signIn: async () => {},
   }) as unknown as JoinerConsoleDriver;
 
@@ -1223,10 +1210,8 @@ async function runExistingMailboxTakesNoSlotCases(): Promise<void> {
     try {
       const result = await runTurbifyJoinerRobot({
         deps: {
-          companyPassword: () => "Sato@2027",
-          inviteInboxUnreadable: async () => null,
           loadCandidates: async () => hires,
-          record: async ({ hrId }) => void recorded.push(hrId),
+          recordInvitation: async ({ hrId }) => void recorded.push(hrId),
           today: () => TODAY,
           ...extra,
         },
@@ -1252,12 +1237,12 @@ async function runExistingMailboxTakesNoSlotCases(): Promise<void> {
     "three existing hires take no slot, and the three slots go to the next three allowed hires",
   );
   assert.deepEqual(headed.recorded, ["B-904", "B-905", "B-906"], "the three created mailboxes are recorded");
-  assert.equal(headed.result.provisioned, 3);
+  assert.equal(headed.result.invited, 3);
 
   // ── the cap still holds: never more than three REAL create attempts ──────────────────────────
   const none = await runWith(new Set());
   assert.deepEqual(none.lookedUp, ["hire.1", "hire.2", "hire.3"], "with nothing existing, exactly three are attempted");
-  assert.equal(none.result.provisioned, 3);
+  assert.equal(none.result.invited, 3);
 
   // A real console failure is a create attempt and DOES take a slot — only the proven
   // already-exists refusal hands its slot on.
@@ -1275,10 +1260,8 @@ async function runExistingMailboxTakesNoSlotCases(): Promise<void> {
   try {
     await runTurbifyJoinerRobot({
       deps: {
-        companyPassword: () => "Sato@2027",
-        inviteInboxUnreadable: async () => null,
         loadCandidates: async () => hires,
-        record: async () => {},
+        recordInvitation: async () => {},
         today: () => TODAY,
       },
       driver: failing,
@@ -1758,19 +1741,13 @@ export async function runNewHireMailboxRobotTests(): Promise<void> {
   assert.match(describeLocator(ECP_LOCATORS.searchBox), /placeholder "Search users\.\.\."/);
 
   // ── the company password the Super Admin hands over ──────────────────────────────────────────
-  // 🔴 THE INVITE RECIPIENT CHANGED ON 2026-10-03, AND THE OLD ASSERTION HERE DEMANDED THE BUG.
-  // It pinned an EMPTY recipient, on the belief that nobody should be emailed a credential. Then
-  // Turbify's create turned out to hand back no password at all: it emails a `Temp Password:` line,
-  // so with no recipient the only credential a new mailbox ever has went nowhere, and three real
-  // mailboxes were stranded `Pending` while the sweep reported `provisioned: 0`.
-  //
-  // The intent behind the old line is kept, and it is the stronger half: no PERSON is emailed a new
-  // hire's credential. The recipient is a mailbox Phoenix itself owns and reads.
+  // Phoenix's own mailbox. It received new hires' invitations from 3 Oct to 31 Dec 2026; they go to the
+  // person now (tests/new-hire-mailbox-invitation.test.ts). It is still the ONE address the hand-run
+  // reset and app-password checks may touch, so it must stay a mailbox that belongs to no employee.
   assert.equal(
     TURBIFY_INVITE_RECIPIENT, "hr.mailbox@satopharma.com",
-    "the invitation must go to the mailbox Phoenix reads, so the robot can finish the mailbox itself",
+    "the hand-run mailbox checks are tied to Phoenix's own mailbox and to no other",
   );
-  assert.notEqual(TURBIFY_INVITE_RECIPIENT, "", "an empty recipient strands every mailbox the robot creates");
   assert.equal(INITIAL_PASSWORD_AUDIENCE, "super_admin_only");
 
   // 🔴 THE HEADLINE ASSERTION. With no company password configured the robot gets NOTHING, so it
@@ -1870,24 +1847,27 @@ export async function runNewHireMailboxRobotTests(): Promise<void> {
   // findMatches filters rather than throwing, for checking a page is the expected one.
   assert.equal((await findMatches(pageOf([resetButton, { aria: "Edit", tag: "button" }]), ECP_LOCATORS.resetPassword)).length, 1);
 
-  // ── the step order, which is itself a safety property ────────────────────────────────────────
-  // The app password can only ever be minted in the window before the mailbox is handed over, so a
-  // reordering that put it last-but-one, or dropped it, must not pass quietly.
-  assert.deepEqual([...JOINER_STEP_ORDER], ["createMailbox", "setMailboxPassword", "generateAppPassword"]);
+  // ── the daily run's one step ─────────────────────────────────────────────────────────────────
+  // A step added here runs unattended on somebody's mailbox every morning. Setting a password and
+  // minting an app password left it on 31 Dec 2026: the person chooses their own.
+  assert.deepEqual([...JOINER_STEP_ORDER], ["createMailbox"]);
 
   const driver = createDryRunJoinerDriver();
   await driver.signIn();
-  const made = await driver.createMailbox({ displayName: "Mariam Hoseiny Ali", local: "mariam.hoseiny" });
-  assert.equal(made.address, "mariam.hoseiny@satopharma.com");
-  await driver.setMailboxPassword({ address: made.address, newPassword: "x", oneTimePassword: made.oneTimePassword });
+  const made = await driver.createMailbox({
+    displayName: "Mariam Hoseiny Ali", inviteTo: "mariam.test@example.com", local: "mariam.hoseiny",
+  });
+  assert.deepEqual(made, { address: "mariam.hoseiny@satopharma.com", invitedTo: "mariam.test@example.com" });
+  const reset = await driver.resetAndCapture({ address: made.address });
+  await driver.setMailboxPassword({ address: made.address, newPassword: "x", oneTimePassword: reset.oneTimePassword });
   const minted = await driver.generateAppPassword({ address: made.address, password: "x" });
   await driver.close();
   assert.equal(
     driver.calls.join(" > "),
-    "signIn > createMailbox:mariam.hoseiny > setMailboxPassword:mariam.hoseiny@satopharma.com "
-    + "> generateAppPassword:mariam.hoseiny@satopharma.com > close",
+    "signIn > createMailbox:mariam.hoseiny > resetAndCapture:mariam.hoseiny@satopharma.com "
+    + "> setMailboxPassword:mariam.hoseiny@satopharma.com > generateAppPassword:mariam.hoseiny@satopharma.com > close",
   );
   // A dry run invents nothing that could be mistaken for a real credential.
-  assert.match(made.oneTimePassword, /^DRY-RUN/);
+  assert.match(reset.oneTimePassword, /^DRY-RUN/);
   assert.match(minted.appPassword, /^DRY-RUN/);
 }

@@ -1,29 +1,33 @@
 /**
- * What the joiner robot needs a Turbify console to be able to do, and in what order.
+ * What the mailbox robots need a Turbify console to be able to do, and in what order.
  *
  * ─────────────────────────────────────────────────────────────────────────────────────────────────
- * THE ORDER IS THE SAFETY PROPERTY, so it is stated here rather than left to a runner to remember:
+ * A NEW HIRE IS ONE STEP: `createMailbox` (owner, 31 Dec 2026). The mailbox is made, Turbify emails
+ * its invitation to the person's own personal email, and the console itself is read back to prove the
+ * invitation went there. The person opens it, accepts the terms and chooses their own password, so
+ * Phoenix never sets, sees or stores one.
  *
- *   1. `createMailbox`      — the mailbox exists, and Turbify shows a ONE-TIME password. No invite
- *                             is sent: the invite field is left empty (`TURBIFY_INVITE_RECIPIENT`).
- *   2. `setMailboxPassword` — sign in AS the new mailbox with that one-time password and change it to
- *                             the company pattern, which is what the owner hands to the new joiner.
- *   3. `generateAppPassword`— still inside that mailbox, mint the app password named "Phoenix email".
- *                             Turbify cannot issue one centrally, so this is the ONLY window in
- *                             which Phoenix can get one without asking the employee.
+ * It replaced a chain of three (create, set the company password, mint an app password) that never
+ * once finished: the second step stops on Yahoo's terms, which only a person may accept, and each run
+ * left a mailbox nobody could open.
  *
- * 🔴 STEP 3 CANNOT BE RETRIED LATER. Once the mailbox is handed over and the employee changes the
- * password, nobody but them can mint an app password again. So a run that completes 1 and 2 but
- * fails 3 has produced a working mailbox with no Phoenix access, and that state must be REPORTED
- * rather than recorded as success — `connected` in the register means all three steps landed.
+ * 🔴 IT IS ALSO THE IRREVERSIBLE STEP. It consumes a mailbox seat, creates a live account and emails a
+ * credential to somebody outside the company. Everything that can be checked must be checked BEFORE
+ * it, which is why `evaluateProvisionSafety` runs against the register and the employee record.
  *
- * 🔴 AND STEP 1 IS THE IRREVERSIBLE ONE for a different reason: it consumes a mailbox seat and
- * creates a live account. Everything that can be checked must be checked BEFORE it — which is why
- * `evaluateProvisionSafety` runs against the register and the employee record, not against the
- * console, and why a missing company password refuses before the driver is ever built.
+ * `resetAndCapture`, `setMailboxPassword` and `generateAppPassword` belong to ADOPTION (`adopt.ts`), the
+ * hand-run path for a mailbox that already exists. The daily run calls none of them.
  */
 
 import type { RobotStepResult } from "@/lib/mailbox-offboarding/robot/driver";
+
+/** A new hire's mailbox, made and invited. There is no password here because Phoenix never holds one. */
+export type InvitedMailbox = {
+  /** The full company address, as the console lists it. */
+  address: string;
+  /** Where the console says the invitation went — read back from Turbify, never assumed. */
+  invitedTo: string;
+};
 
 export type CreatedMailbox = {
   /** The full address, as Turbify recorded it. */
@@ -41,13 +45,14 @@ export type JoinerConsoleDriver = {
   /** Sign in as the Turbify administrator. Throws unless the account list is actually reached. */
   signIn: () => Promise<void>;
   /**
-   * Create the mailbox and return its one-time password.
+   * Create the mailbox, have Turbify send its invitation to `inviteTo`, and prove that it did.
    *
-   * Refuses rather than proceeding if the address already appears in the list — the register's
-   * `address_taken` gate is checked against Phoenix's own data, and this is the same question asked
-   * of the console itself, which is the only place that knows the truth.
+   * An address already in the console is never created again. One that is ACTIVE belongs to somebody
+   * who has opened it, so it is refused. One still PENDING was made but never opened (an earlier run
+   * that stopped half-way, or a person by hand), so its invitation is checked, and sent to `inviteTo`
+   * only when it had gone somewhere else.
    */
-  createMailbox: (input: { local: string; displayName: string }) => Promise<CreatedMailbox>;
+  createMailbox: (input: { local: string; displayName: string; inviteTo: string }) => Promise<InvitedMailbox>;
   /**
    * Reset an EXISTING mailbox's password and return the one-time password Turbify shows.
    *
@@ -221,10 +226,10 @@ export function createDryRunJoinerDriver(domain = "satopharma.com"): JoinerConso
   return {
     calls,
     async signIn() { calls.push("signIn"); },
-    async createMailbox({ displayName, local }) {
+    async createMailbox({ displayName, inviteTo, local }) {
       calls.push(`createMailbox:${local}`);
       void displayName;
-      return { address: `${local}@${domain}`, oneTimePassword: "DRY-RUN-ONE-TIME" };
+      return { address: `${local}@${domain}`, invitedTo: inviteTo };
     },
     async resetAndCapture({ address }) {
       calls.push(`resetAndCapture:${address}`);
@@ -296,5 +301,8 @@ export function createDryRunJoinerDriver(domain = "satopharma.com"): JoinerConso
   };
 }
 
-/** The order every real run must follow. Pinned by the tests so a reordering cannot pass quietly. */
-export const JOINER_STEP_ORDER = ["createMailbox", "setMailboxPassword", "generateAppPassword"] as const;
+/**
+ * Every step the daily run may take for a new hire. Pinned by the tests: a step added here is a step
+ * that runs unattended on somebody's mailbox every morning.
+ */
+export const JOINER_STEP_ORDER = ["createMailbox"] as const;

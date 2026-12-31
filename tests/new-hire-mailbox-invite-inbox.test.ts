@@ -314,18 +314,21 @@ async function runRunnerCases(): Promise<void> {
   assert.match(bothFail.detail ?? "", /MAY ALREADY HAVE BEEN RESET/);
 
   // 🔴 THE FALLBACK IS SCOPED TO THIS MAILBOX. An EMPLOYEE changes their password at handover, so
-  // for them the app password is the only credential that survives — those runners must still treat
-  // a failure as fatal, and must never grow this fallback.
+  // for them the app password is the only credential that survives — adoption must still treat a
+  // failure as fatal, and must never grow this fallback. A NEW hire is never given a password at all
+  // (31 Dec 2026), so the daily run must name neither.
   const root = new URL("../", import.meta.url);
   assert.ok(
     readFileSync(new URL("src/lib/new-hire-mailbox/robot/invite-inbox-runner.ts", root), "utf8")
       .includes("appPassword ?? companyPassword"),
     "this runner falls back to the company password",
   );
-  for (const path of [
-    "src/lib/new-hire-mailbox/robot/runner.ts",
-    "src/lib/new-hire-mailbox/robot/adopt-runner.ts",
-  ]) {
+  assert.doesNotMatch(
+    readFileSync(new URL("src/lib/new-hire-mailbox/robot/runner.ts", root), "utf8"),
+    /generateAppPassword|setMailboxPassword|companyPassword/,
+    "the daily run sets no password and mints none: the new starter chooses their own",
+  );
+  for (const path of ["src/lib/new-hire-mailbox/robot/adopt-runner.ts"]) {
     const source = readFileSync(new URL(path, root), "utf8");
     assert.ok(
       source.includes("const { appPassword } = await"),

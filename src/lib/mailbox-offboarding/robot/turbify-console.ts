@@ -26,7 +26,7 @@
 
 import { loadPuppeteer, resolveChromiumPath, type ChromiumPage } from "@/lib/pdf/chromium";
 import { assertRobotDriverAllowedHere } from "@/lib/platform/robot-service";
-import { CONSOLE_VIEWPORT } from "@/lib/turbify/click-delivery";
+import { CONSOLE_VIEWPORT, pressIfOwnRowInPage } from "@/lib/turbify/click-delivery";
 import { MAILBOX_LIST_URL, readAllMailboxes } from "@/lib/turbify/mailbox-list";
 // The exactly-one-row rule is stated ONCE for the whole Turbify console, in the shared resolver,
 // so the revocation driver and the provisioning driver cannot drift into two different ideas of
@@ -177,27 +177,6 @@ function readTurbifyCredentials(
   const password = String(env.password ?? "");
   if (!username || !password) return null;
   return { username, password };
-}
-
-/**
- * Press this "Reset password" button if, and only if, its OWN row carries the address.
- *
- * 🔴 THE CHECK AND THE PRESS ARE ONE STEP, RUN IN THE PAGE (24 Dec 2026, before the first live run).
- * Until then the driver proved that the leaver's row was SOMEWHERE on the page and then clicked the
- * first "Reset password" in the document. Every one of the ~290 rows carries that button, one press
- * resets with no confirm step, and the row check passes on the unfiltered list too. So a filter that
- * was late, or a second address the substring search also matched, would have locked a working
- * employee out of their mail, and the dialog check would have found out afterwards. Nothing can come
- * between a check and a press that happen in the same call, and no cookie banner can take the press.
- *
- * A real function handed to `handle.evaluate`, so it closes over nothing.
- */
-function pressIfOwnRowInPage(element: Element, address: string): "pressed" | "another_row" {
-  const row = element.closest("tr, [role=row]");
-  const cells = row ? Array.from(row.querySelectorAll("td, th, [role=cell], [role=gridcell]")) : [];
-  if (!cells.some((cell) => (cell.textContent ?? "").trim().toLowerCase() === address)) return "another_row";
-  (element as HTMLElement).click();
-  return "pressed";
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));

@@ -7,11 +7,10 @@
  * address, it is sealed under the hire's own login, and the address is on their employee record) or
  * `not_needed` (a named person ruled this hire gets no mailbox, with a reason).
  *
- * WHY A PERSON STILL DOES THE MIDDLE. Turbify publishes no API that creates a mailbox or an app
- * password; both exist only as buttons in its own screens (checked against its help pages the same
- * day). So whoever holds the Turbify admin login spends two minutes there, and everything either
- * side of that — choosing the address, telling them, checking the password with Turbify, storing it,
- * filling in the employee record — is Phoenix's.
+ * WHO DOES THE MIDDLE. The mailbox robot makes the mailbox every morning, and Turbify emails its
+ * invitation to the person's own personal email (owner, 31 Dec 2026). `invited_at` and `invited_to` say
+ * when and where. They open it and choose their own password, so nobody at the company ever holds one.
+ * A task stays open after that until My email is connected here or somebody rules it is not needed.
  *
  * THIS TABLE HOLDS NO CREDENTIAL. The app password goes straight to the personal-mailbox service,
  * which seals it; nothing here keeps, logs or returns it.
@@ -31,7 +30,13 @@ import {
 import { logError } from "@/lib/observability/log";
 import { connectNewHireMailbox } from "@/lib/personal-mailbox/service";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { COMPANY_MAIL_DOMAIN, isCompanyAddress, taskMailboxAddress, typedTaskAddress } from "@/lib/new-hire-mailbox/address";
+import {
+  COMPANY_MAIL_DOMAIN,
+  invitableEmail,
+  isCompanyAddress,
+  taskMailboxAddress,
+  typedTaskAddress,
+} from "@/lib/new-hire-mailbox/address";
 import type { NewHireMailboxSubject } from "@/lib/new-hire-mailbox/messages";
 
 export const NEW_HIRE_MAILBOX_TABLE = "new_hire_mailbox_tasks" as const;
@@ -56,6 +61,10 @@ export type NewHireMailboxTask = {
   /** False when the hire has no active Phoenix login yet: connecting would be refused. */
   hasLogin: boolean;
   id: string;
+  /** When Turbify's invitation went to the person, or null when it has not. */
+  invitedAt: string | null;
+  /** The personal email it went to. */
+  invitedTo: string | null;
   openedAt: string;
   resolutionNote: string | null;
   resolvedAt: string | null;
@@ -77,6 +86,8 @@ type TaskDbRow = {
   email_address?: string | null;
   employee_hr_id?: string | null;
   id?: string | null;
+  invited_at?: string | null;
+  invited_to?: string | null;
   opened_at?: string | null;
   resolution_note?: string | null;
   resolved_at?: string | null;
@@ -86,7 +97,7 @@ type TaskDbRow = {
 };
 
 const TASK_COLUMNS =
-  "id,employee_hr_id,email_address,status,source,opened_at,resolved_at,resolved_by_hr_id,resolution_note";
+  "id,employee_hr_id,email_address,status,source,opened_at,resolved_at,resolved_by_hr_id,resolution_note,invited_at,invited_to";
 
 /**
  * "The table is not there" and nothing else: PGRST205 through PostgREST, 42P01 through the driver.
@@ -115,7 +126,11 @@ function isUniqueViolation(error: unknown): boolean {
   return Boolean(error && typeof error === "object" && (error as { code?: unknown }).code === "23505");
 }
 
-export function subjectFromEmployee(employee: EmployeeDirectoryRow, emailAddress: string | null): NewHireMailboxSubject {
+export function subjectFromEmployee(
+  employee: EmployeeDirectoryRow,
+  emailAddress: string | null,
+  personalEmail: string | null | undefined,
+): NewHireMailboxSubject {
   return {
     displayName: employee.displayName || employee.fullName,
     emailAddress,
@@ -123,7 +138,30 @@ export function subjectFromEmployee(employee: EmployeeDirectoryRow, emailAddress
     hrId: employee.hrId,
     jobTitle: employee.jobTitle,
     lineName: employee.lineName,
+    personalEmail,
   };
+}
+
+/**
+ * Each person's own email, by canonical HR-id key: null when there is none an invitation can go to, by the
+ * same rule the robot's gate asks. The employee directory does not carry it.
+ */
+async function personalEmailsByKey(hrIds: string[]): Promise<Map<string, string | null>> {
+  const emails = new Map<string, string | null>();
+  const lookup = Array.from(new Set(hrIds.flatMap((hrId) => hrIdLookupKeys(hrId))));
+  // In groups, because a filter that is long enough comes back empty and says nothing.
+  for (let start = 0; start < lookup.length; start += 100) {
+    const { data, error } = await getSupabaseAdmin()
+      .from("employees")
+      .select("hr_id,personal_email")
+      .in("hr_id", lookup.slice(start, start + 100));
+    if (error) throw error;
+    for (const row of (data ?? []) as Array<{ hr_id: string | null; personal_email: string | null }>) {
+      const key = canonicalHrIdKey(row.hr_id);
+      if (key) emails.set(key, invitableEmail(row.personal_email));
+    }
+  }
+  return emails;
 }
 
 function byKey(rows: EmployeeDirectoryRow[]): Map<string, EmployeeDirectoryRow> {
@@ -187,12 +225,25 @@ export async function openNewHireMailboxTasks(input: {
     // Carry on: the table's own unique index still refuses a duplicate address below.
   }
 
+  // For the notice alone, so a failed read costs a sentence in it and never the task.
+  let personal: Map<string, string | null> | null = null;
+  try {
+    personal = await personalEmailsByKey(input.hires.map((hire) => hire.hrId));
+  } catch (error) {
+    warnings.push("The new hires' personal emails could not be read for the notice.");
+    logError("New hire personal emails could not be read", {
+      error: error instanceof Error ? error : new Error(JSON.stringify(error)),
+      labels: { event: "new_hire_mailbox_personal_email_read_failed" },
+    });
+  }
+
   const opened: NewHireMailboxSubject[] = [];
   const seen = new Set<string>();
   for (const hire of input.hires) {
     const key = canonicalHrIdKey(hire.hrId);
     if (!key || seen.has(key)) continue;
     seen.add(key);
+    const personalEmail = personal ? personal.get(key) ?? null : undefined;
 
     // 🔴 THE TYPED ADDRESS, OR NONE AT ALL (owner, 2026-10-03): "I will enter the email of the hired
     // in the employee master in his record, you take what I enter and make his email with it."
@@ -221,13 +272,13 @@ export async function openNewHireMailboxTasks(input: {
           .from(NEW_HIRE_MAILBOX_TABLE)
           .upsert({ ...row, email_address: null }, { ignoreDuplicates: true, onConflict: "employee_hr_id_key" }));
         if (!error) {
-          opened.push(subjectFromEmployee(hire, null));
+          opened.push(subjectFromEmployee(hire, null, personalEmail));
           continue;
         }
       }
       if (error) throw error;
       if (proposed) hold(proposed, hire.hrId);
-      opened.push(subjectFromEmployee(hire, proposed));
+      opened.push(subjectFromEmployee(hire, proposed, personalEmail));
     } catch (error) {
       const detail = error instanceof Error ? error.message : JSON.stringify(error);
       if (isNewHireMailboxSchemaMissing(error)) {
@@ -274,7 +325,7 @@ export async function getNewHireMailboxQueue(): Promise<NewHireMailboxQueue> {
 
   const employees = byKey(await getEmployeeDirectoryRows({ includeInactive: true }));
   const pendingIds = rows.filter((row) => statusOf(row.status) === "pending").map((row) => String(row.employee_hr_id ?? ""));
-  const withLogin = await hrKeysWithActiveLogin(pendingIds);
+  const [withLogin, personal] = await Promise.all([hrKeysWithActiveLogin(pendingIds), personalEmailsByKey(pendingIds)]);
 
   const tasks: NewHireMailboxTask[] = rows.map((row) => {
     const hrId = String(row.employee_hr_id ?? "").trim();
@@ -291,6 +342,8 @@ export async function getNewHireMailboxQueue(): Promise<NewHireMailboxQueue> {
       employeeFound: Boolean(employee),
       hasLogin: withLogin.has(key),
       id: String(row.id ?? hrId),
+      invitedAt: row.invited_at ?? null,
+      invitedTo: row.invited_to ?? null,
       openedAt: String(row.opened_at ?? ""),
       resolutionNote: row.resolution_note ?? null,
       resolvedAt: row.resolved_at ?? null,
@@ -298,8 +351,8 @@ export async function getNewHireMailboxQueue(): Promise<NewHireMailboxQueue> {
       source: sourceOf(row.source),
       status: statusOf(row.status),
       subject: employee
-        ? subjectFromEmployee(employee, emailAddress)
-        : { displayName: hrId, emailAddress, hireDate: null, hrId, jobTitle: null, lineName: null },
+        ? subjectFromEmployee(employee, emailAddress, personal.get(key) ?? null)
+        : { displayName: hrId, emailAddress, hireDate: null, hrId, jobTitle: null, lineName: null, personalEmail: null },
     };
   });
 
@@ -321,6 +374,29 @@ async function loadTask(hrId: string): Promise<TaskDbRow> {
   if (error) throw error;
   if (!data) throw new NewHireMailboxError("This new hire has no mailbox task. Reload the page.", 404);
   return data as TaskDbRow;
+}
+
+/**
+ * Write down that Turbify's invitation went to this hire, and where. The task stays open: they still
+ * have to open it. Throws when nothing was written, because an invitation nobody recorded is looked up
+ * again tomorrow and the page would say it never went.
+ */
+export async function recordNewHireInvitation(input: {
+  address: string;
+  hrId: string;
+  invitedTo: string;
+}): Promise<void> {
+  const now = new Date().toISOString();
+  const { data, error } = await getSupabaseAdmin()
+    .from(NEW_HIRE_MAILBOX_TABLE)
+    .update({ email_address: lower(input.address), invited_at: now, invited_to: lower(input.invitedTo), updated_at: now })
+    .eq("employee_hr_id_key", canonicalHrIdKey(input.hrId) ?? "")
+    .eq("status", "pending")
+    .select("id");
+  if (error) throw error;
+  if ((data ?? []).length !== 1) {
+    throw new NewHireMailboxError("The invitation went out, but this hire's open mailbox task was not found to write it on.", 409);
+  }
 }
 
 function actorForStorage(actorHrId: string | null): string {

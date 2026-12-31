@@ -91,8 +91,36 @@ export const ECP_LOCATORS = {
   emailLocal: named("emailLocal", "the new mailbox's local part"),
   /** The name shown on outgoing mail. */
   displayName: named("displayName", "the new mailbox's display name"),
-  /** Where Turbify sends its invite. Never an employee's address — see the driver. */
+  /** Where Turbify sends its invite: the new starter's own personal email (owner, 31 Dec 2026). */
   inviteSendTo: named("inviteSendTo", "the address Turbify sends its invite to"),
+} as const;
+
+/**
+ * The "Resend invitation" window of a mailbox that has never been opened (Pending).
+ *
+ * Read and used on the live console on 31 Dec 2026, 08:37 Cairo, for one new starter. The row's
+ * envelope opens it; it names the mailbox, shows a temporary password, and under "Invitation status"
+ * says when the last invitation went and to whom:
+ *
+ *   Resend invitation / Email account: / <mailbox> / Temporary password: / … /
+ *   Invitation status / Last invitation sent on: / 12/31/2026 06:21:24 /
+ *   Last invitation sent to: / <email> / … / Send invitation to: / * / Send / Print
+ *
+ * That "sent to" line is the only place the console says where an invitation went. The mailbox above
+ * had been made by the robot sixteen minutes earlier and the line named the address typed in the
+ * create form, so saving that form is what sends the invitation. "Send" stays disabled until the box
+ * holds an address; afterwards the window closes and the page says "Resend invitation sent to <email>".
+ */
+export const RESEND_INVITATION = {
+  /** The envelope on the row. A Pending row carries it in place of "Reset password". */
+  open: aria("Resend invitation", "the row's Resend invitation button"),
+  /** The window's own heading, on a line of its own. */
+  heading: "Resend invitation",
+  accountLabel: "Email account:",
+  sentToLabel: "Last invitation sent to:",
+  sendTo: { kind: "placeholder", purpose: "the invitation window's email field", tags: ["input"], value: "Email address" } as Locator,
+  send: text("Send", "the invitation window's Send button"),
+  close: aria("Close modal", "the invitation window's close button"),
 } as const;
 
 /**

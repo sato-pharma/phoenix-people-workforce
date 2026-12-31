@@ -18,7 +18,7 @@
  * no "first match" variant: a caller that wants one would be the bug.
  */
 
-import { missingControl, type Locator } from "./locators";
+import { missingControl, RESEND_INVITATION, type Locator } from "./locators";
 
 /** One candidate read off the page, with whatever identifies it and a way to act on it. */
 export type ElementCandidate = {
@@ -369,6 +369,47 @@ function article(word: string): string {
 /** Whether the locator resolves at all, without throwing. For verifying a page is the expected one. */
 export async function isPresent(page: CandidateReader, locator: Locator): Promise<boolean> {
   return (await findMatches(page, locator)).length > 0;
+}
+
+export type InvitationWindow =
+  /** `sentTo` is null when the window names no earlier invitation. */
+  | { open: true; sentTo: string | null }
+  | { open: false; why: string };
+
+/**
+ * Read the open "Resend invitation" window out of the page's text: which mailbox it is about, and
+ * where its last invitation went. See `RESEND_INVITATION` for the window as it was read.
+ *
+ * 🔴 THE WINDOW MUST NAME THIS MAILBOX, compared whole. Its "sent to" line decides whether a mailbox's
+ * only password is on its way to the right person, and the same line about somebody else's mailbox
+ * would read exactly as well.
+ *
+ * 🔴 NOTHING BUT THE EMAIL ADDRESS LEAVES HERE. The same text holds the mailbox's temporary password,
+ * so no refusal quotes what it read.
+ */
+export function readInvitationWindow(pageText: string | null | undefined, address: string): InvitationWindow {
+  const lines = String(pageText ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const start = lines.lastIndexOf(RESEND_INVITATION.heading);
+  if (start < 0) return { open: false, why: "the Resend invitation window is not open" };
+  const shown = lines.slice(start);
+  const after = (label: string): string | null => {
+    const at = shown.findIndex((line) => line.toLowerCase() === label.toLowerCase());
+    return at < 0 ? null : (shown[at + 1] ?? "").toLowerCase();
+  };
+  const account = after(RESEND_INVITATION.accountLabel);
+  if (account === null) return { open: false, why: "the Resend invitation window does not say which mailbox it is for" };
+  if (account !== address.trim().toLowerCase()) {
+    return { open: false, why: "the Resend invitation window is about a different mailbox" };
+  }
+  const sentTo = after(RESEND_INVITATION.sentToLabel);
+  return { open: true, sentTo: sentTo && /^[^\s@]+@[^\s@]+$/.test(sentTo) ? sentTo : null };
+}
+
+/** Whether the page is saying, right now, that an invitation went to this email. Compared whole. */
+export function saysInvitationSentTo(pageText: string | null | undefined, email: string): boolean {
+  const wanted = email.trim().toLowerCase();
+  return [...String(pageText ?? "").matchAll(/invitation sent to\s+(\S+)/gi)]
+    .some((match) => match[1].toLowerCase().replace(/[.,;]+$/, "") === wanted);
 }
 
 /** One row of the console's mailbox table, as the ROW itself reports it. */

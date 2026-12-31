@@ -92,25 +92,16 @@ export function explainUnusableInitialPassword(password: string | null | undefin
 export const INITIAL_PASSWORD_AUDIENCE = "super_admin_only" as const;
 
 /**
- * Where Turbify sends the activation invitation for a mailbox the robot creates.
+ * Phoenix's own mailbox, and the only one its two hand-run tests may touch.
  *
- * 🔴 THIS WAS EMPTY, AND THAT IS WHY NO MAILBOX THE ROBOT MADE COULD EVER BE FINISHED. Measured on
- * production 2026-10-03: Turbify's CREATE does not hand back a password — it makes the mailbox
- * `Pending` and emails the credential, as a plain `Temp Password:` line. With no recipient that
- * email went nowhere, so three real mailboxes sat `Pending` with no password and no route to one,
- * while the sweep reported `provisioned: 0`. The instruction behind the blank was that nobody should
- * be emailed; it was written while the one-time-password dialog was believed to carry the password,
- * and a permanently unreachable mailbox is not what it was protecting.
+ * It used to receive every new hire's invitation, so the robot could read the password out of it. Since
+ * 31 Dec 2026 (owner) an invitation goes to the new starter's own personal email and nothing is sent
+ * here. What is left is its second job: resetting a mailbox and minting an app password on one are
+ * tried on this address and refused on any other, because it belongs to no employee.
  *
- * It is a mailbox **Phoenix itself owns and reads** — not an employee, not the owner's personal
- * address — so no person ever receives a new hire's credential. `hr.mailbox@satopharma.com` exists
- * for this and nothing else, and the robot reads its invitations over IMAP
- * (`src/lib/new-hire-mailbox/robot/invitation.ts`).
- *
- * Still a constant rather than an env var, for two reasons: `railway variables --set` triggers a
- * redeploy that BYPASSES the CI deploy gate (AGENTS.md §2.3), and the address this points at decides
- * where every new hire's credential is delivered — that belongs in a reviewed diff, not a dashboard
- * field. If Turbify ever refuses the form, the robot fails closed and reports it rather than
- * inventing a recipient.
+ * 🔴 NEVER PUT IT BACK IN THE CREATE FORM. Whoever is in that box gets the mailbox's only password, and
+ * the step after it stops on Yahoo's terms, which only a person may accept: every mailbox made that way
+ * sat Pending with a password nobody could use. The create step takes `inviteTo` from the employee's
+ * record and has no fallback.
  */
 export const TURBIFY_INVITE_RECIPIENT = "hr.mailbox@satopharma.com" as const;

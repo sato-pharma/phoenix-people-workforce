@@ -25,8 +25,11 @@ export function newHireMailboxHref(hrId?: string | null): string {
   return trimmed ? `${NEW_HIRE_MAILBOX_PATH}?hrId=${encodeURIComponent(trimmed)}` : NEW_HIRE_MAILBOX_PATH;
 }
 
-/** Where the mailbox is created. Turbify's own control panel: it publishes no API for this. */
+/** Turbify's own control panel, for looking at a mailbox by hand: it publishes no API. */
 export const TURBIFY_CONTROL_PANEL_URL = "https://ecp.turbify.com/";
+
+/** How early the robot makes a mailbox. Its own limit is ROBOT_MAX_DAYS_BEFORE_HIRE; a test holds them equal. */
+export const DAYS_BEFORE_FIRST_DAY = 14;
 
 /** The name the app password is given in Turbify, so it can be found and deleted later. */
 const NEW_HIRE_APP_PASSWORD_NAME = "Phoenix email" as const;
@@ -39,11 +42,14 @@ export type NewHireMailboxSubject = {
   hrId: string;
   jobTitle: string | null;
   lineName: string | null;
+  /** Where Turbify's invitation goes. Null when the record has none, undefined when it was not read. */
+  personalEmail?: string | null;
 };
 
 /** A missing value prints as this rather than as a blank a reader takes for a rendering fault. */
 export const NOT_RECORDED = "Not recorded";
-export const NO_ADDRESS_YET = "Type one on the page";
+export const NO_ADDRESS_YET = "Type one on their employee record";
+export const NO_PERSONAL_EMAIL = "No personal email on their record";
 
 function stated(value: string | null | undefined, fallback = NOT_RECORDED): string {
   const text = String(value ?? "").trim();
@@ -61,17 +67,39 @@ export function formatHireDate(value: string | null | undefined): string {
     .format(new Date(`${text}T00:00:00Z`));
 }
 
-export function newHireMailboxTitle(subject: NewHireMailboxSubject): string {
-  return `New employee — company email needed: ${subject.displayName}`;
+/** True when a person must add something before the robot can invite this hire. */
+function needsSomething(subject: NewHireMailboxSubject): boolean {
+  return !subject.emailAddress || subject.personalEmail === null;
 }
 
-/** The body, read on a phone: who, which address, and what to do — in that order. */
-export function newHireMailboxMessage(subject: NewHireMailboxSubject): string {
-  const address = subject.emailAddress
-    ? `Create ${subject.emailAddress} in Turbify`
-    : "Create their mailbox in Turbify";
-  return `${subject.displayName} has been added. ${address}, make an app password named "${NEW_HIRE_APP_PASSWORD_NAME}" inside it, and paste it on the New Hire Mailboxes page. Their My email in Phoenix is then connected, with nothing for them to do.`;
+export function newHireMailboxTitle(subject: NewHireMailboxSubject): string {
+  return needsSomething(subject)
+    ? `New employee — company email needed: ${subject.displayName}`
+    : `New employee: ${subject.displayName}`;
 }
+
+/**
+ * The body, read on a phone: who, and what is missing, if anything. Phoenix makes the mailbox and
+ * Turbify sends the invitation, so with both addresses on the record there is nothing to do.
+ */
+export function newHireMailboxMessage(subject: NewHireMailboxSubject): string {
+  const who = subject.displayName;
+  if (!subject.emailAddress) {
+    const both = subject.personalEmail === null
+      ? " Add their personal email there too, because the invitation is sent to it."
+      : "";
+    return `${who} has been added without a company email. Type it on their employee record, and Phoenix makes the mailbox in its next morning run.${both}`;
+  }
+  if (subject.personalEmail === null) {
+    return `${who} has been added without a personal email. Add it to their employee record: Phoenix makes ${subject.emailAddress} and has the invitation sent there, and it waits until there is one.`;
+  }
+  const where = subject.personalEmail ?? "their personal email";
+  return `${who} has been added. Phoenix makes ${subject.emailAddress} in its morning run, from ${DAYS_BEFORE_FIRST_DAY} days before their first day, and Turbify sends the invitation to ${where}. They open it and choose their own password. Nothing for you to do.`;
+}
+
+/** The two rows the page words differently once the invitation has gone. */
+export const EMAIL_TO_CREATE = "Email to create";
+export const INVITATION_GOES_TO = "Invitation goes to";
 
 /** The detail rows the in-app notice carries. No mobile number and no HR id: neither is needed. */
 export function newHireMailboxDetails(subject: NewHireMailboxSubject): Array<{ label: string; value: string }> {
@@ -80,14 +108,18 @@ export function newHireMailboxDetails(subject: NewHireMailboxSubject): Array<{ l
     { label: "Job title", value: stated(subject.jobTitle) },
     { label: "Line", value: stated(subject.lineName) },
     { label: "Hiring date", value: formatHireDate(subject.hireDate) },
-    { label: "Email to create", value: stated(subject.emailAddress, NO_ADDRESS_YET) },
+    { label: EMAIL_TO_CREATE, value: stated(subject.emailAddress, NO_ADDRESS_YET) },
+    {
+      label: INVITATION_GOES_TO,
+      value: stated(subject.personalEmail, subject.personalEmail === null ? NO_PERSONAL_EMAIL : NOT_RECORDED),
+    },
   ];
 }
 
-/** The steps the page shows above the queue. Turbify's own wording for each screen. */
+/** What happens for each new hire, as the page says it above the queue. */
 export const NEW_HIRE_MAILBOX_STEPS: readonly string[] = [
-  "In Turbify: My Services → Email → Email user, and create the address shown on the card.",
-  "Sign in to the new mailbox with the temporary password Turbify gives you, and set a new one.",
-  `In that mailbox: Manage your account → Manage App Passwords → Generate, named "${NEW_HIRE_APP_PASSWORD_NAME}".`,
-  "Paste the app password on the card and press Connect. Phoenix checks it with Turbify before saving it.",
+  `Every morning Phoenix makes the address on the card in Turbify, from ${DAYS_BEFORE_FIRST_DAY} days before the person's first day.`,
+  "Turbify sends the invitation to their own personal email. The card shows where it went and when.",
+  "They open it, accept the terms and choose their own password. Nobody at the company sees it.",
+  `To read their mail in Phoenix, they make an app password named "${NEW_HIRE_APP_PASSWORD_NAME}" in that mailbox and connect it on My email.`,
 ];

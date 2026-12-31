@@ -38,6 +38,21 @@ export function isCompanyAddress(address: string | null | undefined): boolean {
 }
 
 /**
+ * The personal email Turbify's invitation may be sent to, or null when there is none to use.
+ *
+ * Owner, 31 Dec 2026: the robot sends every new starter's invitation to their own personal email. The
+ * invitation carries the mailbox's only password, so a company address is refused: the one being made
+ * cannot be opened yet, and any other belongs to somebody else.
+ */
+export function invitableEmail(value: string | null | undefined): string | null {
+  const text = String(value ?? "").trim().toLowerCase();
+  const match = /^[^\s@,;:<>()"]+@([^\s@,;:<>()"]+\.[a-z]{2,})$/.exec(text);
+  if (!match) return null;
+  const host = match[1];
+  return host === COMPANY_MAIL_DOMAIN || host.endsWith(`.${COMPANY_MAIL_DOMAIN}`) ? null : text;
+}
+
+/**
  * The address a new hire's task OPENS with: the company address HR typed on the hire's own record,
  * or null.
  *

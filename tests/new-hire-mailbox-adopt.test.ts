@@ -48,7 +48,7 @@ function spyDriver(failAt?: "resetAndCapture" | "setMailboxPassword" | "generate
   return {
     calls,
     async signIn() { calls.push("signIn"); },
-    async createMailbox({ local }) { calls.push("createMailbox"); return { address: `${local}@satopharma.com`, oneTimePassword: "OTP" }; },
+    async createMailbox({ inviteTo, local }) { calls.push("createMailbox"); return { address: `${local}@satopharma.com`, invitedTo: inviteTo }; },
     async resetAndCapture({ address }) {
       calls.push(`resetAndCapture:${address}`);
       if (failAt === "resetAndCapture") throw new Error("two rows matched after filtering");

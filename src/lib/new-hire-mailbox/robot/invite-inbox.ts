@@ -2,10 +2,10 @@
  * Adopting the INVITE INBOX — the one mailbox Phoenix reads rather than hands to a person.
  *
  * ─────────────────────────────────────────────────────────────────────────────────────────────────
- * WHY THIS EXISTS. Turbify's create hands back no password: it makes the mailbox `Pending` and
- * emails a `Temp Password:` line (`./invitation.ts`). So the robot can only finish a mailbox it
- * created if it can READ the inbox that invitation went to — and that inbox is
- * `hr.mailbox@satopharma.com`, which Phoenix owns for this and nothing else.
+ * WHY THIS EXISTS. `hr.mailbox@satopharma.com` is a mailbox Phoenix owns. It was made to receive new
+ * hires' invitations, so the robot could read each password out of it. Since 31 Dec 2026 an invitation
+ * goes to the new starter's own personal email, and what is left for this mailbox is the hand-run App
+ * Passwords checks, which sign in as it because it belongs to no employee.
  *
  * Reading it needs a credential in the mailbox monitor, because that is where
  * `@/lib/mailbox-monitor/imap-client` takes its connection from. `addMonitor` both PROVES the
@@ -110,8 +110,7 @@ export function evaluateInviteInboxAdoption(
  */
 export function inviteInboxHandoverNote(address: string): string {
   return (
-    `${address} is now monitored, so the robot can read the activation invitations Turbify sends `
-    + "there and finish each new hire's mailbox itself. Nothing to hand to anybody — this mailbox "
+    `${address} is now monitored, so Phoenix can read it. Nothing to hand to anybody — this mailbox `
     + "belongs to Phoenix, not to a person."
   );
 }

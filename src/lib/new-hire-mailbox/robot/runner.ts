@@ -1,46 +1,40 @@
 /**
- * One pass of the new-hire mailbox robot: queue → gates → console → sealed store.
+ * One pass of the new-hire mailbox robot: queue → gates → console → who was invited, and when.
  *
  * ─────────────────────────────────────────────────────────────────────────────────────────────────
- * THE ORDER OF REFUSALS IS THE DESIGN. Creating a mailbox consumes a seat and makes a live account,
- * so everything that can be decided from Phoenix's own data is decided BEFORE a browser is launched:
+ * THE ORDER OF REFUSALS IS THE DESIGN. Creating a mailbox consumes a seat, makes a live account and
+ * emails its password to somebody outside the company, so everything that can be decided from
+ * Phoenix's own data is decided BEFORE a browser is launched:
  *
  *   1. not enabled              → read nothing, launch nothing
- *   2. no company password      → refuse the whole pass, launch nothing. A run that created a
- *                                 mailbox and then found it had no password to set would leave a live
- *                                 account on a one-time password nobody holds.
- *   3. the gates, per candidate → `evaluateProvisionSafety`, against the register and the employee
- *                                 record. An address anybody else holds never reaches the console.
- *   4. the per-run cap          → a runaway creates accounts, which cost money and seats. A hire
- *                                 whose mailbox the console shows ALREADY EXISTS takes no slot:
- *                                 nothing was created, so the run moves on to the next allowed hire
- *                                 (see "AN EXISTING MAILBOX TAKES NO SLOT" below).
- *   5. the invite inbox         → a LIVE pass refuses whole, before the browser, when the inbox
- *                                 Turbify mails each new mailbox's only password to cannot be read.
- *                                 A create it cannot read the password for leaves a live PENDING
- *                                 mailbox nobody holds a password for (5 Dec 2026, two of them).
+ *   2. the gates, per candidate → `evaluateProvisionSafety`, against the register and the employee
+ *                                 record. An address anybody else holds, a hire already invited and a
+ *                                 hire with no personal email never reach the console.
+ *   3. the per-run cap          → a runaway creates accounts, which cost money and seats. A hire
+ *                                 whose mailbox is already in use takes no slot: nothing was created,
+ *                                 so the run moves on to the next allowed hire (see "AN EXISTING
+ *                                 MAILBOX TAKES NO SLOT" below).
  *
  * Only then does a driver appear, and on a dry run it is the one that touches nothing.
  *
- * 🔴 PARTIAL SUCCESS IS NOT SUCCESS. The three console steps are create → set password → mint the
- * app password, and the last has no retry: once the employee changes their password nobody but them
- * can mint one. So a candidate whose mailbox was created but whose app password was not minted is
- * counted as `partial` and is NEVER recorded as connected. The register keeps the task open, which
- * is the truthful state — the mailbox exists and Phoenix cannot read it — and a person can finish it
- * by hand. Recording it as connected would hide a mailbox nobody can reach.
+ * WHAT IT NO LONGER ASKS FOR (owner, 31 Dec 2026). Phoenix used to have the invitation sent to an
+ * inbox of its own, read the password out of it, set a company password and mint an app password. The
+ * invitation goes to the person now and they choose their own password, so a pass needs neither the
+ * company password nor that inbox, and neither one stops it.
  *
- * 🔴 AND A DRY RUN STORES NOTHING. Not the app password, not the initial password, not the status.
- * It reports the plan. That is what makes enabling the robot safe before trusting it.
+ * 🔴 PARTIAL SUCCESS IS NOT SUCCESS. A mailbox that was made while its invitation could not be proved,
+ * or could not be written down, is counted `partial` and never recorded as invited. The next morning's
+ * run finds it Pending, reads where its invitation went, and either writes that down or sends it.
+ *
+ * 🔴 AND A DRY RUN STORES NOTHING. It reports the plan.
  */
 
 import { logError, logInfo } from "@/lib/observability/log";
 import { rotateForToday } from "@/lib/turbify/daily-window";
 
-import { createDryRunJoinerDriver, type JoinerConsoleDriver } from "./driver";
-import { explainUnusableInitialPassword, isUsableInitialPassword } from "./initial-password";
+import { createDryRunJoinerDriver, type InvitedMailbox, type JoinerConsoleDriver } from "./driver";
 import { TurbifyJoinerStepError } from "./turbify-joiner";
 import {
-  ROBOT_ACTOR,
   ROBOT_DEFAULT_MAX_CREATES_PER_RUN,
   ROBOT_MAX_CONSOLE_LOOKUPS_PER_RUN,
   evaluateProvisionSafety,
@@ -63,7 +57,9 @@ type JoinerOutcome = {
   hrId: string;
   displayName: string;
   address: string | null;
-  status: "provisioned" | "partial" | "refused" | "deferred" | "exists" | "failed";
+  status: "invited" | "partial" | "refused" | "deferred" | "exists" | "failed";
+  /** Where the invitation went, on an `invited` outcome. */
+  invitedTo?: string;
   /** The gate that refused it, when one did. */
   refusal?: ProvisionRefusal;
   detail?: string;
@@ -74,17 +70,17 @@ export type JoinerRunResult = {
   dryRun: boolean;
   /** Candidates the gates were run against. */
   considered: number;
-  /** All three console steps landed and the task was recorded connected. */
-  provisioned: number;
-  /** The mailbox exists but Phoenix has no access — task left OPEN on purpose. */
+  /** The mailbox is there, its invitation is proved sent to the person, and that is written down. */
+  invited: number;
+  /** The mailbox was made but its invitation could not be proved or written down. */
   partial: number;
   /** A gate said no, for a reason worth reading. */
   refused: number;
   /** A gate said no for ordinary reasons — already done, not needed, too early. */
   deferred: number;
   /**
-   * The console showed the mailbox ALREADY EXISTS, so nothing was created and the task stays open for
-   * a person (adoption). Never counted in `failed`: the robot read the console correctly and declined.
+   * The console showed the mailbox already IN USE, so nothing was created and nobody was invited.
+   * Never counted in `failed`: the robot read the console correctly and declined.
    */
   existing: number;
   /** The console failed in a way that is not a gate, and is not an existing mailbox. */
@@ -97,28 +93,12 @@ export type JoinerRunResult = {
 /** Everything the runner touches that is not pure logic, injected so this is provable. */
 export type JoinerRunnerDeps = {
   loadCandidates: () => Promise<readonly JoinerCandidate[]>;
-  /** The company pattern, from the environment. Null when unset. */
-  companyPassword: () => string | null;
   /**
-   * Record a fully provisioned mailbox: the app password (sealed by the store), the initial password
-   * (sealed under its own context) and the task's status. Called ONLY after all three steps landed,
-   * and never on a dry run.
+   * Write down that this hire was invited, and where. Called ONLY once the console has shown the
+   * invitation went there, and never on a dry run.
    */
-  record: (input: {
-    hrId: string;
-    address: string;
-    appPassword: string;
-    initialPassword: string;
-    actor: string;
-  }) => Promise<void>;
+  recordInvitation: (input: { hrId: string; address: string; invitedTo: string }) => Promise<void>;
   today: () => string;
-  /**
-   * Why the invite inbox cannot be read right now, or `null` when it can. Asked once per LIVE pass,
-   * after the gates and before the browser; a reason refuses the whole pass (`blocked`), so the
-   * robots' heartbeat turns red with it and nothing is created. Required, not optional: a pass that
-   * could skip this question is the pass that made two unfinishable mailboxes on 5 Dec 2026.
-   */
-  inviteInboxUnreadable: () => Promise<string | null>;
   /** Mailboxes the run may try to create. Defaults to ROBOT_DEFAULT_MAX_CREATES_PER_RUN (3). */
   maxPerRun?: number;
   /** Hires the run may look up in the console at all. Defaults to ROBOT_MAX_CONSOLE_LOOKUPS_PER_RUN. */
@@ -127,8 +107,8 @@ export type JoinerRunnerDeps = {
 
 function emptyResult(enabled: boolean, dryRun: boolean, blocked: string | null = null): JoinerRunResult {
   return {
-    blocked, considered: 0, deferred: 0, dryRun, enabled, existing: 0, failed: 0, outcomes: [],
-    partial: 0, provisioned: 0, refused: 0,
+    blocked, considered: 0, deferred: 0, dryRun, enabled, existing: 0, failed: 0, invited: 0, outcomes: [],
+    partial: 0, refused: 0,
   };
 }
 
@@ -147,26 +127,13 @@ export async function runTurbifyJoinerRobot(options: {
   const { deps, dryRun, enabled } = options;
   if (!enabled) return emptyResult(false, dryRun);
 
-  // Gate 2 — the password, before anything is read or launched. Fail the PASS, not a candidate:
-  // without it every candidate would fail identically, after a mailbox had been created.
-  const companyPassword = deps.companyPassword();
-  if (!companyPassword || !isUsableInitialPassword(companyPassword)) {
-    const blocked = explainUnusableInitialPassword(companyPassword)
-      ?? "The company mailbox password is not usable, so no mailbox was created.";
-    logError("New hire mailbox robot refused the whole pass", {
-      error: new Error(blocked),
-      labels: { event: "new_hire_robot_blocked" },
-    });
-    return emptyResult(true, dryRun, blocked);
-  }
-
   const candidates = await deps.loadCandidates();
   const result = emptyResult(true, dryRun);
   result.considered = candidates.length;
 
-  // Gate 3 — the gates, before the browser. Allowed candidates are collected; refusals are recorded
+  // Gate 2 — the gates, before the browser. Allowed candidates are collected; refusals are recorded
   // and never reach the console.
-  const allowed: Array<{ candidate: JoinerCandidate; address: string }> = [];
+  const allowed: Array<{ candidate: JoinerCandidate; address: string; inviteTo: string }> = [];
   for (const candidate of candidates) {
     const verdict = evaluateProvisionSafety({
       addressHeldBy: candidate.addressHeldBy,
@@ -175,7 +142,7 @@ export async function runTurbifyJoinerRobot(options: {
       today: deps.today(),
     });
     if (verdict.allowed) {
-      allowed.push({ address: verdict.address, candidate });
+      allowed.push({ address: verdict.address, candidate, inviteTo: verdict.inviteTo });
       continue;
     }
     const quiet = isQuietRefusal(verdict.refusal);
@@ -191,14 +158,14 @@ export async function runTurbifyJoinerRobot(options: {
     });
   }
 
-  // Gate 4 — the cap.
+  // Gate 3 — the cap.
   //
   // 🔴 AN EXISTING MAILBOX TAKES NO SLOT. The cap used to be a `slice(0, 3)` over a stable order, and
   // `createMailbox` refuses a mailbox the console already holds (the `alreadyExists` throw, before
   // any create control is pressed). So the same three hires — CN-0009, AI-0026
   // and PD-0021, read in the production logs on 10 and 11 Nov 2026 — came first
   // every morning, were declined, and used up the whole run: the seven hires behind them were never
-  // looked at. Now the slot is counted per hire the run actually tried to CREATE (provisioned,
+  // looked at. Now the slot is counted per hire the run actually tried to CREATE (invited,
   // partial or a real failure), and an already-exists hire hands its slot to the next allowed hire.
   // The cap of real create attempts is unchanged; `lookupLimit` bounds the read-only lookups.
   const createLimit = normalizeRunLimit(deps.maxPerRun ?? ROBOT_DEFAULT_MAX_CREATES_PER_RUN);
@@ -209,29 +176,6 @@ export async function runTurbifyJoinerRobot(options: {
   if (!driver) {
     result.blocked = "A live run was asked for without a console driver, so nothing was created.";
     return result;
-  }
-
-  // Gate 5 — the invite inbox, before the browser, on a live pass only (a dry run creates nothing and
-  // needs no password). 🔴 5 Dec 2026, 08:20 Cairo: the inbox had not been readable since 4 Oct, the
-  // robot found out only AFTER saving each create form, and it left two real mailboxes PENDING with
-  // their only password unreadable. Asking first turns that into a refused pass that creates nothing,
-  // names the reason on the heartbeat, and resumes by itself on the first run the inbox can be read.
-  if (!dryRun) {
-    let unreadable: string | null;
-    try {
-      unreadable = await deps.inviteInboxUnreadable();
-    } catch (error) {
-      unreadable = `The invite inbox check itself failed. (${error instanceof Error ? error.message : String(error)})`;
-    }
-    if (unreadable) {
-      result.blocked = "No mailbox was created: the inbox Turbify sends each new mailbox's password to "
-        + `cannot be read, so any mailbox made now would be left Pending with no password. ${unreadable}`;
-      logError("New hire mailbox robot refused the whole pass", {
-        error: new Error(result.blocked),
-        labels: { event: "new_hire_robot_blocked" },
-      });
-      return result;
-    }
   }
 
   // 🔴 THE LOOK-UP WINDOW MOVES THROUGH THE QUEUE, ONE WINDOW A DAY (5 Dec 2026). A hire whose mailbox
@@ -248,42 +192,29 @@ export async function runTurbifyJoinerRobot(options: {
 
     let createSlotsTaken = 0;
     let lookups = 0;
-    for (const { address, candidate } of lookupWindow) {
+    for (const { address, candidate, inviteTo } of lookupWindow) {
       if (createSlotsTaken >= createLimit || lookups >= lookupLimit) break;
       lookups += 1;
       // Every attempt takes a slot unless the console proves the mailbox already existed.
       let tookCreateSlot = true;
       const { displayName, hrId } = candidate.employee;
       const local = address.slice(0, address.indexOf("@"));
-      let created: { address: string; oneTimePassword: string } | null = null;
+      let invited: InvitedMailbox | null = null;
       try {
-        created = await driver.createMailbox({ displayName, local });
-        await driver.setMailboxPassword({
-          address: created.address,
-          newPassword: companyPassword,
-          oneTimePassword: created.oneTimePassword,
-        });
-        const { appPassword } = await driver.generateAppPassword({ address: created.address, password: companyPassword });
-
+        invited = await driver.createMailbox({ displayName, inviteTo, local });
         // A dry run proves the walk and stores nothing.
-        if (!dryRun) {
-          await deps.record({
-            actor: ROBOT_ACTOR,
-            address: created.address,
-            appPassword,
-            hrId,
-            initialPassword: companyPassword,
-          });
-        }
-        result.provisioned += 1;
-        result.outcomes.push({ address: created.address, displayName, hrId, status: "provisioned" });
+        if (!dryRun) await deps.recordInvitation({ address: invited.address, hrId, invitedTo: invited.invitedTo });
+        result.invited += 1;
+        result.outcomes.push({
+          address: invited.address, displayName, hrId, invitedTo: invited.invitedTo, status: "invited",
+        });
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
-        // 🔴 The distinction that matters: did the mailbox get made? If it did, this is PARTIAL —
-        // a live account Phoenix cannot read — and the task stays open so a person finishes it.
-        // A throw from INSIDE `createMailbox` can also come after the save: the form went in, the row
-        // re-read showed the mailbox, and only its password could not be had (`mailboxCreated`).
-        const partial = created !== null || (error instanceof TurbifyJoinerStepError && error.mailboxCreated);
+        // 🔴 The distinction that matters: did the mailbox get made? If it did, this is PARTIAL, and the
+        // next run finishes it: a throw after the save means the row re-read showed the mailbox and only
+        // its invitation could not be proved (`mailboxCreated`); a throw after `createMailbox` returned
+        // means the invitation went and only writing that down failed.
+        const partial = invited !== null || (error instanceof TurbifyJoinerStepError && error.mailboxCreated);
         // 🔴 AN EXISTING MAILBOX IS NOT A FAILURE, IN THE COUNT AS WELL AS IN THE LOG. Until 4 Dec 2026
         // it was logged at INFO (below) but still counted in `failed`, so the first run after the
         // robots' heartbeat began reading `failed` (robots-run-verdict.ts) went red on eleven hires
@@ -295,9 +226,9 @@ export async function runTurbifyJoinerRobot(options: {
         else if (expectedExists) result.existing += 1;
         else result.failed += 1;
         result.outcomes.push({
-          address: created?.address ?? address,
+          address: invited?.address ?? address,
           detail: partial
-            ? `The mailbox was created but the run did not finish, so Phoenix has no access to it and the task stays open: ${detail}`
+            ? `The mailbox was created but the run did not finish, so the next run checks its invitation: ${detail}`
             : detail,
           displayName,
           hrId,
@@ -306,13 +237,12 @@ export async function runTurbifyJoinerRobot(options: {
         // 🔴 THE ONE EXPECTED FAILURE IS NOT LOGGED AT ERROR. When `createMailbox` finds the mailbox
         // already exists in Turbify it throws with `alreadyExists`, and that is not a console failure
         // — the robot read the console correctly and declined. The task stays OPEN and surfaced on
-        // the New Hire Mailboxes card for a Super Admin to finish (adoption and the invitation never
-        // run on a sweep), so writing the same row to app_error_events every daily sweep was pure
-        // duplication that buried genuinely-new failures. It logs at INFO instead, searchable via
+        // the New Hire Mailboxes card (adoption never runs on a sweep), so writing the same row to
+        // app_error_events every daily sweep was pure duplication that buried genuinely-new failures. It logs at INFO instead, searchable via
         // `event=new_hire_robot_exists` — the identical treatment the outstation auto-release gives
         // its expected "awaiting a decision" skip (#5453). Every OTHER failure, partial or not, is a
         // real console problem and stays at ERROR. A partial can never be this case: `createMailbox`
-        // throws its existence refusal before `created` is ever set, so `partial` is always false
+        // throws its existence refusal before `invited` is ever set, so `partial` is always false
         // here — the `!partial` guard only makes that explicit.
         if (expectedExists) {
           // Nothing was created, so the slot goes to the next allowed hire.
@@ -333,18 +263,16 @@ export async function runTurbifyJoinerRobot(options: {
     await driver.close().catch(() => {});
   }
 
-  if (result.provisioned > 0 || result.partial > 0) {
+  if (result.invited > 0 || result.partial > 0) {
     logInfo("New hire mailbox robot ran", {
       labels: {
         dryRun,
         event: "new_hire_robot_run",
+        invited: result.invited,
         partial: result.partial,
-        provisioned: result.provisioned,
         refused: result.refused,
       },
     });
   }
   return result;
 }
-
-export { ROBOT_ACTOR };

@@ -22,6 +22,8 @@
  * new-hire flow, is gate one. Nothing else in this module can be reached without it.
  */
 
+import { invitableEmail } from "../address";
+
 /** The actor recorded against everything the robot does, so a human's work is never confused with it. */
 export const ROBOT_ACTOR = "system:turbify-joiner-robot" as const;
 
@@ -56,6 +58,8 @@ export type ProvisionRefusal =
   | "already_connected"
   /** The task was marked as not needing a mailbox. A quiet skip. */
   | "marked_not_needed"
+  /** Their invitation has already been sent; the rest is theirs. A quiet skip. */
+  | "already_invited"
   /** The person is not an active employee any more. */
   | "not_an_active_employee"
   /** No address to create, or one that is not a well-formed company address. */
@@ -65,10 +69,12 @@ export type ProvisionRefusal =
   /** The employee already holds a different company address. A human decides. */
   | "work_email_already_set"
   /** The hire date is further off than the robot provisions for. */
-  | "too_early_before_hire";
+  | "too_early_before_hire"
+  /** No personal email to send the invitation to, so the mailbox waits until HR adds one. */
+  | "no_personal_email";
 
 /** The refusals that are ordinary emptiness rather than something to look at. */
-const QUIET: readonly ProvisionRefusal[] = ["already_connected", "marked_not_needed", "too_early_before_hire"];
+const QUIET: readonly ProvisionRefusal[] = ["already_connected", "marked_not_needed", "already_invited", "too_early_before_hire"];
 
 export function isQuietRefusal(refusal: ProvisionRefusal): boolean {
   return QUIET.includes(refusal);
@@ -83,12 +89,16 @@ export type ProvisionEmployeeFacts = {
   hireDate: string | null;
   /** Whatever the employee record currently shows, which may be a personal address or null. */
   workEmail: string | null;
+  /** The person's own email on their record: where Turbify sends the invitation. */
+  personalEmail: string | null;
 };
 
 export type ProvisionTaskFacts = {
   status: "pending" | "connected" | "not_needed";
   /** The address Phoenix proposed or HR typed. Null when there was nothing to build one from. */
   emailAddress: string | null;
+  /** When the invitation went out, or null when it has not. */
+  invitedAt: string | null;
 };
 
 export type ProvisionSafetyInput = {
@@ -104,7 +114,7 @@ export type ProvisionSafetyInput = {
 };
 
 export type ProvisionVerdict =
-  | { allowed: true; address: string }
+  | { allowed: true; address: string; inviteTo: string }
   | { allowed: false; refusal: ProvisionRefusal; detail: string };
 
 function dateOnly(value: string | null | undefined): string | null {
@@ -149,6 +159,12 @@ export function evaluateProvisionSafety(input: ProvisionSafetyInput): ProvisionV
   }
   if (task.status !== "pending") {
     return { allowed: false, detail: `${employee.displayName} has no open new-hire mailbox task.`, refusal: "no_open_task" };
+  }
+
+  // Invited once. The person opens it and chooses their own password, so there is nothing left for the
+  // robot: asking the console again every morning would only spend a look-up on a finished job.
+  if (task.invitedAt) {
+    return { allowed: false, detail: `${employee.displayName}'s invitation has already been sent.`, refusal: "already_invited" };
   }
 
   // G2 — they still work here. A resigned person must never be handed a live mailbox.
@@ -205,7 +221,18 @@ export function evaluateProvisionSafety(input: ProvisionSafetyInput): ProvisionV
     }
   }
 
-  return { address, allowed: true };
+  // G7 — somewhere to send the invitation. It carries the mailbox's only password, so a mailbox made
+  // without one could be opened by nobody. Last, so a name reported here is waiting for this alone.
+  const inviteTo = invitableEmail(employee.personalEmail);
+  if (!inviteTo) {
+    return {
+      allowed: false,
+      detail: `${employee.displayName} has no personal email on their employee record, so the invitation has nowhere to go. Add it there and the next morning's run creates the mailbox.`,
+      refusal: "no_personal_email",
+    };
+  }
+
+  return { address, allowed: true, inviteTo };
 }
 
 /** Trim a queue to the per-run cap, newest work last so a stable order is provisioned first. */

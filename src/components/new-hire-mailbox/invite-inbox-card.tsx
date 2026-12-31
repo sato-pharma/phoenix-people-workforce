@@ -4,17 +4,17 @@ import { useState } from "react";
 import { Inbox, Loader2, ShieldAlert } from "lucide-react";
 
 /**
- * Adopt the INVITE INBOX — the System Administrator's card, and the only trigger.
+ * Reconnect PHOENIX'S OWN MAILBOX (the "invite inbox") — the System Administrator's card, and the only
+ * trigger.
  *
  * ─────────────────────────────────────────────────────────────────────────────────────────────────
  * WHY IT IS ITS OWN CARD rather than a row in the adopt card: that card returns null when there are
- * no pending new hires, and this action has nothing to do with the queue. It is done ONCE, and from
- * then on the robot finishes every mailbox it creates without anybody clicking anything.
+ * no pending new hires, and this action has nothing to do with the queue.
  *
- * WHAT IT ACTUALLY DOES. Turbify's create hands back no password — it emails a `Temp Password:` line
- * to whatever the invite field held. So the robot can only finish a mailbox if it can READ the inbox
- * that email went to. This resets that inbox, takes an app password for it, and hands it to the
- * mailbox monitor, which proves the IMAP login before storing it.
+ * WHAT IT ACTUALLY DOES. It resets that mailbox, takes an app password for it, and hands it to the
+ * mailbox monitor, which proves the IMAP login before storing it. New starters' invitations used to be
+ * sent there; since 31 Dec 2026 they go to the person's own email, so no new hire waits on this. The two
+ * App Passwords checks on the same page still sign in as this mailbox.
  *
  * 🔴 TWO STEPS, DELIBERATELY, like the adopt card. The first button is a dry run that touches
  * nothing. Only the second resets anything, and its label says so.
@@ -83,14 +83,13 @@ export function InviteInboxCard({ inviteInbox }: { inviteInbox: string }) {
       <div className="flex flex-wrap items-center gap-2">
         <Inbox aria-hidden="true" className="h-4 w-4 shrink-0 text-sky-700" />
         <h2 className="text-xs font-black uppercase tracking-wider text-slate-500">
-          Adopt the invite inbox
+          Reconnect Phoenix&rsquo;s own mailbox
         </h2>
       </div>
       <p className="mt-2 text-xs leading-5 text-slate-600">
-        Turbify never shows a new mailbox&rsquo;s password — it emails it. So the robot can only finish
-        a mailbox it creates if Phoenix can read the inbox that email arrives in. This resets{" "}
-        <span className="font-semibold text-slate-900">{inviteInbox}</span>, takes an app password for
-        it, and proves the connection before storing it. Done once.
+        New hires do not wait on this: their invitations go to their own personal email. This resets{" "}
+        <span className="font-semibold text-slate-900">{inviteInbox}</span>, the mailbox the two checks
+        below sign in to, takes an app password for it, and proves the connection before storing it.
       </p>
 
       <div className="mt-3 flex items-start gap-2 border border-sky-200 bg-sky-50 px-3 py-2">

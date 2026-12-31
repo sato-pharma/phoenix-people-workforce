@@ -13,18 +13,16 @@
  *
  * A pass FAILED, for this heartbeat, when it was switched on and:
  *   - could not run at all (`error`: the sign-in was refused, the driver could not be built), or
- *   - refused the whole run before touching anything (`blocked`: no usable company password, or —
- *     since 5 Dec 2026 — an invite inbox that cannot be read, the cause of that morning's two
- *     mailboxes left Pending; the refusal names the inbox and its error), or
+ *   - refused the whole run before touching anything (`blocked`), or
  *   - had a mailbox fail in the console (`failed > 0`).
  * So did the mailbox watch (24 Dec 2026) when it could not read the whole list or could not reach the
  * website: silence from it must only ever mean that every current employee has a mailbox.
  * A switched-off pass, a dry run's plan, a gate's refusal for a person to read (`refused`), a
  * deferral, a mailbox the console showed ALREADY EXISTS (`existing` — counted apart from `failed`
  * since 4 Dec 2026, when eleven of them turned this heartbeat red on its first honest run) and a
- * half-finished mailbox (`partial` — Turbify's own terms page, or a create the console shows made
- * whose password could not be had, is a step only a person may finish; each is still logged at
- * ERROR as `new_hire_robot_partial`, and its task stays open) are NOT failures of the job.
+ * half-finished mailbox (`partial` — the console shows it made but its invitation could not be proved
+ * or written down; each is logged at ERROR as `new_hire_robot_partial`, and the next run finds it
+ * Pending and either writes the invitation down, sends it, or counts it `failed`) are NOT failures.
  */
 
 import type { RobotSweepReport } from "@/lib/mailbox-offboarding/robot/sweep-hook";

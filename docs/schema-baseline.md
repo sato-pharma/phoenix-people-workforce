@@ -43,7 +43,15 @@ Commit the refreshed file in the same pull request as the migration. It needs a 
 `DATABASE_URL`, else `PHOENIX_PRODUCTION_DATABASE_URL`, else `SUPABASE_DB_URL` in `.env.local` (the
 primary checkout and every worktree already have that). The script refuses any URL that does not name the
 production project. On the home network a dump can hang while connecting; the script gives up after 240
-seconds, so run it again rather than diagnosing.
+seconds.
+
+**A dump that gave up can leave its connection open on production** (31 Dec 2026). The pooler kept one
+`idle in transaction` ten minutes after `pg_dump` had ended here, still holding read locks on 888 tables and
+indexes, and any migration that alters one of them waits behind it. So after a timeout, look before running it
+again: in `pg_stat_activity`, `application_name = 'Supavisor'`, `query like 'EXECUTE dumpFunc%'`, and a
+`state_change` minutes old. Close that one `pid` with `pg_terminate_backend`, only when its `backend_start` is
+the minute your own run started. A dump at work has a `state_change` under a second old: leave it. When the
+network here is slow, use the button below: it needs nothing from this laptop.
 
 ### From a cloud session: the Schema Baseline Refresh button
 

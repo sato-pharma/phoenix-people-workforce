@@ -1,16 +1,15 @@
 /**
  * The new-hire mailbox robot's runner and sweep wiring — what this file protects.
  *
- * Creating a mailbox consumes a seat and makes a live account in the company domain, and the step
- * that gives Phoenix access to it has NO retry. So the order of refusals is the design, and three
+ * Creating a mailbox consumes a seat, makes a live account in the company domain and emails its only
+ * password to somebody outside the company. So the order of refusals is the design, and three
  * properties are pinned here:
  *
- *   1. 🔴 A pass with no usable company password launches NOTHING. Without it every candidate would
- *      fail identically — but only AFTER a mailbox had been created, leaving a live account on a
- *      one-time password nobody holds.
- *   2. 🔴 Partial success is never recorded as success. A mailbox created but not minted leaves the
- *      task OPEN, which is the truthful state: the mailbox exists and Phoenix cannot read it.
- *      Recording it connected would hide a mailbox nobody can reach.
+ *   1. 🔴 The daily run takes ONE step per hire: make the mailbox and have it invited. It never sets a
+ *      password, never mints one, and never resets anything. A hire with no personal email never
+ *      reaches the console at all.
+ *   2. 🔴 Partial success is never recorded as success. A mailbox whose invitation could not be proved,
+ *      or could not be written down, is not "invited", and the next run looks at it again.
  *   3. 🔴 A dry run stores nothing and the robot is OFF by default, so merging the wiring changes
  *      the sweep by nothing until somebody sets a flag deliberately.
  */
@@ -31,10 +30,9 @@ import {
   runJoinerSweepPass,
   type JoinerSweepDeps,
 } from "../src/lib/new-hire-mailbox/robot/sweep-hook.ts";
-import { ROBOT_ACTOR } from "../src/lib/new-hire-mailbox/robot/safety.ts";
 
 const TODAY = "2026-10-02";
-const PATTERN = "Testco@9931";
+const PERSONAL = "mariam.test@example.com";
 
 function candidate(overrides: Partial<JoinerCandidate> = {}): JoinerCandidate {
   return {
@@ -44,22 +42,21 @@ function candidate(overrides: Partial<JoinerCandidate> = {}): JoinerCandidate {
       hireDate: "2026-10-05",
       hrId: "B-501",
       isActiveEmployee: true,
+      personalEmail: PERSONAL,
       workEmail: null,
     },
-    task: { emailAddress: "mariam.hoseiny@satopharma.com", status: "pending" },
+    task: { emailAddress: "mariam.hoseiny@satopharma.com", invitedAt: null, status: "pending" },
     ...overrides,
   };
 }
 
-type Recorded = { hrId: string; address: string; appPassword: string; initialPassword: string; actor: string };
+type Recorded = { hrId: string; address: string; invitedTo: string };
 
 function deps(overrides: Partial<JoinerRunnerDeps> = {}): JoinerRunnerDeps & { recorded: Recorded[] } {
   const recorded: Recorded[] = [];
   return {
-    companyPassword: () => PATTERN,
-    inviteInboxUnreadable: async () => null,
     loadCandidates: async () => [candidate()],
-    record: async (input) => { recorded.push(input); },
+    recordInvitation: async (input) => { recorded.push(input); },
     recorded,
     today: () => TODAY,
     ...overrides,
@@ -67,15 +64,15 @@ function deps(overrides: Partial<JoinerRunnerDeps> = {}): JoinerRunnerDeps & { r
 }
 
 /** A driver that records its calls and can be told to fail at a chosen step. */
-function spyDriver(failAt?: "createMailbox" | "setMailboxPassword" | "generateAppPassword"): JoinerConsoleDriver & { calls: string[] } {
+function spyDriver(failAt?: "createMailbox"): JoinerConsoleDriver & { calls: string[] } {
   const calls: string[] = [];
   return {
     calls,
     async signIn() { calls.push("signIn"); },
-    async createMailbox({ local }) {
+    async createMailbox({ inviteTo, local }) {
       calls.push("createMailbox");
       if (failAt === "createMailbox") throw new Error("the create form had no submit button");
-      return { address: `${local}@satopharma.com`, oneTimePassword: "OTP-TEST" };
+      return { address: `${local}@satopharma.com`, invitedTo: inviteTo };
     },
     // The adoption path's step. The joiner runner must NEVER call it — a new hire's mailbox does
     // not exist yet, so there is nothing to reset — and the call list below proves that.
@@ -83,14 +80,13 @@ function spyDriver(failAt?: "createMailbox" | "setMailboxPassword" | "generateAp
       calls.push(`resetAndCapture:${address}`);
       return { address, oneTimePassword: "OTP-RESET" };
     },
+    // Adoption's two last steps. A new hire chooses their own password, so the daily run calls neither.
     async setMailboxPassword() {
       calls.push("setMailboxPassword");
-      if (failAt === "setMailboxPassword") throw new Error("no password field was found");
       return "done";
     },
     async generateAppPassword() {
       calls.push("generateAppPassword");
-      if (failAt === "generateAppPassword") throw new Error("no app password could be read");
       return { appPassword: "APP-PASSWORD-TEST" };
     },
     // The read-only calibration step, which the joiner runner must NEVER call: it is a hand-run
@@ -132,61 +128,63 @@ export async function runNewHireMailboxRunnerTests(): Promise<void> {
   assert.equal(off.enabled, false);
   assert.equal(off.considered, 0, "a disabled robot reads nothing");
 
-  // 🔴 HEADLINE 1. No company password → the whole pass refuses, and NO driver is touched.
-  const noPasswordDriver = spyDriver();
-  const blocked = await runTurbifyJoinerRobot({
-    deps: deps({ companyPassword: () => null }),
-    driver: noPasswordDriver,
-    dryRun: false,
-    enabled: true,
-  });
-  assert.equal(blocked.provisioned, 0, "no mailbox may be created without a usable company password");
-  assert.equal(blocked.considered, 0, "candidates are not even read without a password");
-  assert.match(blocked.blocked ?? "", /PHOENIX_NEW_MAILBOX_INITIAL_PASSWORD/);
-  assert.deepEqual(noPasswordDriver.calls, [], "no console call may happen without a company password");
-
-  // A configured but UNUSABLE password is refused the same way — before anything exists.
-  const weakDriver = spyDriver();
-  const weak = await runTurbifyJoinerRobot({
-    deps: deps({ companyPassword: () => "nocapsordigits" }),
-    driver: weakDriver,
-    dryRun: false,
-    enabled: true,
-  });
-  assert.match(weak.blocked ?? "", /missing/);
-  assert.deepEqual(weakDriver.calls, [], "an unusable password must not reach the console either");
-
-  // ── the happy path, live ─────────────────────────────────────────────────────────────────────
+  // 🔴 HEADLINE 1. One step per hire, to the person's own email, and what is written down is where
+  // TURBIFY says it went.
   const liveDeps = deps();
   const liveDriver = spyDriver();
   const live = await runTurbifyJoinerRobot({ deps: liveDeps, driver: liveDriver, dryRun: false, enabled: true });
-  assert.equal(live.provisioned, 1);
+  assert.equal(live.invited, 1);
   assert.equal(live.partial, 0);
   assert.equal(live.failed, 0);
   assert.equal(
-    liveDriver.calls.join(" > "),
-    "signIn > createMailbox > setMailboxPassword > generateAppPassword > close",
-    "the three steps run in order and the browser is always closed",
+    liveDriver.calls.join(" > "), "signIn > createMailbox > close",
+    "the daily run makes the mailbox and has it invited, sets no password, mints none, and always closes the browser",
   );
-  assert.equal(liveDeps.recorded.length, 1);
-  assert.equal(liveDeps.recorded[0].address, "mariam.hoseiny@satopharma.com");
-  assert.equal(liveDeps.recorded[0].appPassword, "APP-PASSWORD-TEST");
-  assert.equal(liveDeps.recorded[0].initialPassword, PATTERN, "the stored initial password is the company pattern");
-  assert.equal(liveDeps.recorded[0].actor, ROBOT_ACTOR);
+  assert.deepEqual(
+    liveDeps.recorded, [{ address: "mariam.hoseiny@satopharma.com", hrId: "B-501", invitedTo: PERSONAL }],
+    "one invitation, to the email on their own record",
+  );
+  assert.equal(live.outcomes[0].invitedTo, PERSONAL);
 
-  // 🔴 HEADLINE 2. The mailbox was created but the app password could not be minted: PARTIAL, and
-  // NOTHING is recorded, so the task stays open rather than claiming a mailbox Phoenix cannot read.
-  const partialDeps = deps();
-  const partial = await runTurbifyJoinerRobot({
-    deps: partialDeps,
-    driver: spyDriver("generateAppPassword"),
+  // Nowhere to send the invitation: nothing is made, and the browser is not even opened.
+  const nowhereDriver = spyDriver();
+  const nowhere = await runTurbifyJoinerRobot({
+    deps: deps({ loadCandidates: async () => [candidate({ employee: { ...candidate().employee, personalEmail: null } })] }),
+    driver: nowhereDriver,
     dryRun: false,
     enabled: true,
   });
-  assert.equal(partial.partial, 1, "a created-but-unminted mailbox is partial");
-  assert.equal(partial.provisioned, 0, "partial is never counted as provisioned");
-  assert.equal(partialDeps.recorded.length, 0, "a partial run must record nothing");
-  assert.match(partial.outcomes[0].detail ?? "", /Phoenix has no access to it and the task stays open/);
+  assert.equal(nowhere.outcomes[0].refusal, "no_personal_email");
+  assert.equal(nowhere.refused, 1, "it is reported, because somebody has to add the email");
+  assert.deepEqual(nowhereDriver.calls, [], "a hire with no personal email never reaches the console");
+
+  // Already invited: a finished job spends no look-up and no second email.
+  const againDriver = spyDriver();
+  const again = await runTurbifyJoinerRobot({
+    deps: deps({ loadCandidates: async () => [candidate({ task: { ...candidate().task, invitedAt: "2026-10-01T06:20:00Z" } })] }),
+    driver: againDriver,
+    dryRun: false,
+    enabled: true,
+  });
+  assert.equal(again.deferred, 1);
+  assert.deepEqual(againDriver.calls, [], "nobody is invited twice");
+
+  // 🔴 HEADLINE 2. The invitation went but writing it down failed: PARTIAL, never "invited".
+  const realError = console.error;
+  console.error = () => {};
+  try {
+    const unwritten = await runTurbifyJoinerRobot({
+      deps: deps({ recordInvitation: async () => { throw new Error("the database did not answer"); } }),
+      driver: spyDriver(),
+      dryRun: false,
+      enabled: true,
+    });
+    assert.equal(unwritten.partial, 1, "a mailbox whose invitation was not written down is partial");
+    assert.equal(unwritten.invited, 0, "partial is never counted as invited");
+    assert.match(unwritten.outcomes[0].detail ?? "", /the next run checks its invitation: the database did not answer/);
+  } finally {
+    console.error = realError;
+  }
 
   // Failing BEFORE the mailbox exists is `failed`, not `partial` — nothing was created.
   const failedDeps = deps();
@@ -203,7 +201,7 @@ export async function runNewHireMailboxRunnerTests(): Promise<void> {
   // 🔴 HEADLINE 3. A dry run walks the steps and stores NOTHING.
   const dryDeps = deps();
   const dry = await runTurbifyJoinerRobot({ deps: dryDeps, dryRun: true, enabled: true });
-  assert.equal(dry.provisioned, 1, "a dry run reports what it would do");
+  assert.equal(dry.invited, 1, "a dry run reports what it would do");
   assert.equal(dryDeps.recorded.length, 0, "a dry run must store nothing");
   // A live driver handed to a dry run is ignored — the runner builds its own that touches nothing.
   const ignored = spyDriver();
@@ -224,7 +222,7 @@ export async function runNewHireMailboxRunnerTests(): Promise<void> {
 
   // An ordinary refusal is deferred, not alarmed about.
   const doneAlready = await runTurbifyJoinerRobot({
-    deps: deps({ loadCandidates: async () => [candidate({ task: { emailAddress: "x@satopharma.com", status: "connected" } })] }),
+    deps: deps({ loadCandidates: async () => [candidate({ task: { emailAddress: "x@satopharma.com", invitedAt: null, status: "connected" } })] }),
     driver: spyDriver(),
     dryRun: false,
     enabled: true,
@@ -235,7 +233,7 @@ export async function runNewHireMailboxRunnerTests(): Promise<void> {
   // The per-run cap bounds how many accounts one pass can create.
   const many = Array.from({ length: 9 }, (_, i) => candidate({
     employee: { ...candidate().employee, hrId: `B-${600 + i}` },
-    task: { emailAddress: `person${i}@satopharma.com`, status: "pending" },
+    task: { emailAddress: `person${i}@satopharma.com`, invitedAt: null, status: "pending" },
   }));
   const capped = await runTurbifyJoinerRobot({
     deps: deps({ loadCandidates: async () => many, maxPerRun: 2 }),
@@ -244,15 +242,14 @@ export async function runNewHireMailboxRunnerTests(): Promise<void> {
     enabled: true,
   });
   assert.equal(capped.considered, 9);
-  assert.equal(capped.provisioned, 2, "the cap bounds creations per run");
+  assert.equal(capped.invited, 2, "the cap bounds creations per run");
 
   // A live run with no driver creates nothing rather than falling back to one.
   const noDriver = await runTurbifyJoinerRobot({ deps: deps(), dryRun: false, enabled: true });
-  assert.equal(noDriver.provisioned, 0);
+  assert.equal(noDriver.invited, 0);
   assert.match(noDriver.blocked ?? "", /without a console driver/);
 
-  await runInviteInboxGateCases();
-  await runCreatedWithoutPasswordCases();
+  await runCreatedNotInvitedCases();
   await runLookupWindowCases();
 
   // ── the sweep wiring ─────────────────────────────────────────────────────────────────────────
@@ -300,7 +297,7 @@ export async function runNewHireMailboxRunnerTests(): Promise<void> {
   assert.equal(dryPass.ran, true);
   assert.equal(dryPass.dryRun, true);
   assert.equal(built, 0, "a dry run must never build the real console driver");
-  assert.equal(dryPass.result?.provisioned, 1);
+  assert.equal(dryPass.result?.invited, 1);
 
   // A driver that cannot be built is reported, never thrown — the sweep's own switch must not go red.
   const brokenPass = await runJoinerSweepPass({
@@ -321,98 +318,12 @@ export async function runNewHireMailboxRunnerTests(): Promise<void> {
 }
 
 /**
- * 🔴 THE INVITE INBOX IS ASKED BEFORE ANYTHING IS CREATED (5 Dec 2026). At 08:20 Cairo that morning
- * the robot made two real mailboxes and only then found it could not read hr.mailbox@satopharma.com,
- * the inbox Turbify mails each new mailbox's one password to (last good read: 4 Oct). Both were left
- * PENDING with no password anybody held. Break-the-fix: delete Gate 5 in runner.ts and the "no console
- * call" assertion below fires, with signIn and createMailbox in the call list.
- */
-async function runInviteInboxGateCases(): Promise<void> {
-  const reason = "Could not read hr.mailbox@satopharma.com. (Command failed)";
-  const asked: string[] = [];
-  const blockedDriver = spyDriver();
-  const realError = console.error;
-  console.error = () => {};
-  let blocked: Awaited<ReturnType<typeof runTurbifyJoinerRobot>>;
-  let threw: Awaited<ReturnType<typeof runTurbifyJoinerRobot>>;
-  const throwingDriver = spyDriver();
-  try {
-    blocked = await runTurbifyJoinerRobot({
-      deps: deps({ inviteInboxUnreadable: async () => { asked.push("asked"); return reason; } }),
-      driver: blockedDriver,
-      dryRun: false,
-      enabled: true,
-    });
-    // A check that throws is a refusal too — never a pass.
-    threw = await runTurbifyJoinerRobot({
-      deps: deps({ inviteInboxUnreadable: async () => { throw new Error("monitor table unreachable"); } }),
-      driver: throwingDriver,
-      dryRun: false,
-      enabled: true,
-    });
-  } finally {
-    console.error = realError;
-  }
-  assert.deepEqual(
-    blockedDriver.calls, [],
-    `an unreadable invite inbox must stop the pass before the browser — the console saw ${blockedDriver.calls.join(" > ")}`,
-  );
-  assert.equal(blocked.provisioned + blocked.partial + blocked.failed + blocked.existing, 0, "nothing reached the console");
-  assert.equal(blocked.considered, 1, "the gates still ran, so the report says who was waiting");
-  assert.match(blocked.blocked ?? "", /No mailbox was created/);
-  assert.ok((blocked.blocked ?? "").includes(reason), "the inbox's own reason is carried into the refusal");
-  assert.deepEqual(asked, ["asked"], "the inbox is asked exactly once per pass");
-
-  // The refusal turns the robots' heartbeat red, naming the inbox — the 5 Dec run said only
-  // "failed on 2 mailbox(es) in the Turbify console", which pointed at the wrong place.
-  const off = { dryRun: true, enabled: false, error: null, ran: false, result: null };
-  assert.match(
-    mailboxRobotsRunFailure(off, { dryRun: false, enabled: true, error: null, ran: true, result: blocked }) ?? "",
-    /refused the whole run: No mailbox was created: the inbox Turbify sends/,
-  );
-
-  assert.deepEqual(throwingDriver.calls, [], "a check that failed must not let the pass through");
-  assert.match(threw.blocked ?? "", /monitor table unreachable/);
-
-  // A readable inbox changes nothing: the live pass runs exactly as before.
-  const readableDriver = spyDriver();
-  const readable = await runTurbifyJoinerRobot({ deps: deps(), driver: readableDriver, dryRun: false, enabled: true });
-  assert.equal(readable.blocked, null);
-  assert.equal(readable.provisioned, 1);
-
-  // A dry run creates nothing and needs no password, so it does not ask.
-  const dryAsked: string[] = [];
-  const dry = await runTurbifyJoinerRobot({
-    deps: deps({ inviteInboxUnreadable: async () => { dryAsked.push("asked"); return reason; } }),
-    dryRun: true,
-    enabled: true,
-  });
-  assert.deepEqual(dryAsked, [], "a dry run never reads the invite inbox");
-  assert.equal(dry.blocked, null);
-  assert.equal(dry.provisioned, 1, "and still reports its plan");
-
-  // Nobody to create for: no read of the inbox at all, and no refusal to turn anything red.
-  const idleAsked: string[] = [];
-  const idle = await runTurbifyJoinerRobot({
-    deps: deps({
-      inviteInboxUnreadable: async () => { idleAsked.push("asked"); return reason; },
-      loadCandidates: async () => [candidate({ task: { emailAddress: "x@satopharma.com", status: "connected" } })],
-    }),
-    driver: spyDriver(),
-    dryRun: false,
-    enabled: true,
-  });
-  assert.deepEqual(idleAsked, [], "with no allowed hire the inbox is not read");
-  assert.equal(idle.blocked, null);
-}
-
-/**
  * 🔴 A CREATE THAT LEFT A LIVE MAILBOX IS PARTIAL, EVEN WHEN createMailbox ITSELF THREW (5 Dec 2026).
  * Both of that morning's mailboxes threw from inside createMailbox with "The mailbox WAS CREATED and is
- * PENDING", so the runner never held a `created` value and counted each in `failed`. Break-the-fix:
+ * PENDING", so the runner never held a result and counted each in `failed`. Break-the-fix:
  * drop the `mailboxCreated` half of `partial` in runner.ts and the partial assertion fires.
  */
-async function runCreatedWithoutPasswordCases(): Promise<void> {
+async function runCreatedNotInvitedCases(): Promise<void> {
   const throwing = (error: Error): JoinerConsoleDriver => {
     const driver = spyDriver();
     driver.createMailbox = async () => { driver.calls.push("createMailbox"); throw error; };
@@ -424,7 +335,7 @@ async function runCreatedWithoutPasswordCases(): Promise<void> {
     const pending = await runTurbifyJoinerRobot({
       deps: deps(),
       driver: throwing(new TurbifyJoinerStepError(
-        "Turbify did not show the dialog. The mailbox WAS CREATED and is PENDING.",
+        "The mailbox WAS CREATED, but its invitation is not proved.",
         { mailboxCreated: true },
       )),
       dryRun: false,
@@ -472,7 +383,7 @@ async function runLookupWindowCases(): Promise<void> {
   // And the runner uses it: twenty hires whose mailboxes all exist, fifteen look-ups a day.
   const hires = Array.from({ length: 20 }, (_, index) => candidate({
     employee: { ...candidate().employee, hrId: `B-7${String(index).padStart(2, "0")}` },
-    task: { emailAddress: `hire.${index}@satopharma.com`, status: "pending" },
+    task: { emailAddress: `hire.${index}@satopharma.com`, invitedAt: null, status: "pending" },
   }));
   const lookedUpOn = async (today: string): Promise<string[]> => {
     const lookedUp: string[] = [];

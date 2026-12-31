@@ -69202,6 +69202,7 @@ CREATE TABLE public.fino_people (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     off_since timestamp with time zone,
     off_by text,
+    new_year_seen_on date,
     CONSTRAINT fino_people_saved CHECK ((cardinality(saved_questions) <= 40)),
     CONSTRAINT fino_people_since CHECK (((news_since IS NULL) OR (news_since < figures_on)))
 );
@@ -73471,8 +73472,11 @@ CREATE TABLE public.new_hire_mailbox_tasks (
     sealed_initial_password text,
     initial_password_set_at timestamp with time zone,
     initial_password_set_by_hr_id text,
+    invited_at timestamp with time zone,
+    invited_to text,
     CONSTRAINT new_hire_mailbox_tasks_address_shape CHECK (((email_address IS NULL) OR ((email_address = lower(btrim(email_address))) AND (email_address ~~ '%_@_%.__%'::text)))),
     CONSTRAINT new_hire_mailbox_tasks_connected_has_address CHECK (((status <> 'connected'::text) OR (email_address IS NOT NULL))),
+    CONSTRAINT new_hire_mailbox_tasks_invited_complete CHECK ((((invited_at IS NULL) AND (invited_to IS NULL)) OR ((invited_at IS NOT NULL) AND (invited_to IS NOT NULL) AND (invited_to = lower(btrim(invited_to))) AND (invited_to ~~ '%_@_%.__%'::text)))),
     CONSTRAINT new_hire_mailbox_tasks_not_needed_has_reason CHECK (((status <> 'not_needed'::text) OR (btrim(COALESCE(resolution_note, ''::text)) <> ''::text))),
     CONSTRAINT new_hire_mailbox_tasks_resolution_complete CHECK (((status = 'pending'::text) OR ((resolved_at IS NOT NULL) AND (btrim(COALESCE(resolved_by_hr_id, ''::text)) <> ''::text)))),
     CONSTRAINT new_hire_mailbox_tasks_source_check CHECK ((source = ANY (ARRAY['manual_add'::text, 'employee_import'::text]))),
@@ -73522,6 +73526,18 @@ COMMENT ON COLUMN public.new_hire_mailbox_tasks.initial_password_set_at IS 'When
 --
 
 COMMENT ON COLUMN public.new_hire_mailbox_tasks.initial_password_set_by_hr_id IS 'Actor that set it — system:turbify-joiner-robot for a robot run, an HR id when a person did it.';
+
+--
+-- Name: COLUMN new_hire_mailbox_tasks.invited_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.new_hire_mailbox_tasks.invited_at IS 'When Turbify''s invitation went to the new starter. NULL means they have not been invited yet.';
+
+--
+-- Name: COLUMN new_hire_mailbox_tasks.invited_to; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.new_hire_mailbox_tasks.invited_to IS 'The personal email the invitation went to, as the Turbify console reported it.';
 
 --
 -- Name: notification_channel_settings; Type: TABLE; Schema: public; Owner: postgres

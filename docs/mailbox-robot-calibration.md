@@ -1785,3 +1785,51 @@ the employee record is misspelled and the real mailbox is still live. Only a per
 
 The new-hire robot refused its whole pass in the same run, because `hr.mailbox@` could not be read. The recruitment
 inboxes had been answering "Command failed" since 10:14, before this change was live.
+
+## 2026-12-31: every new starter's invitation goes to their own personal email
+
+**The owner's decision.** Asked whether the robot should send every new starter's invitation to their personal
+email from now on, and told that Phoenix would no longer set or know the first password, he answered "Build it".
+
+**What had been wrong.** The robot had the invitation sent to `hr.mailbox@`, read the temporary password out of
+it, and then signed in as the new mailbox to set the company password. That sign-in lands on Yahoo's terms, which only
+a person may accept, so the chain never finished one mailbox. Each run left a Pending mailbox whose invitation
+the new starter had never seen. A mailbox that has never been opened has no "Reset password" button either, so
+adoption could not finish it. The fix each time was a person pressing "Resend invitation" by hand.
+
+**What was measured that morning, on the live console.** The robot made one mailbox at 08:21 Cairo. At 08:37 its row's
+"Resend invitation" window read:
+
+```
+Resend invitation / Email account: / <the mailbox> / Temporary password: / … / Login at: / …
+Invitation status / Last invitation sent on: / 12/31/2026 06:21:24 / Last invitation sent to: / hr.mailbox@satopharma.com
+How do you want to inform the user? / Send invitation to: / * / Send / Print
+```
+
+Two facts follow. Saving the create form is what sends the invitation, to whatever `inviteSendTo` held. And
+that window is the one place the console says where an invitation went, so it is the proof. The box is
+`input[type=email][placeholder="Email address"]`; Send stays disabled until it holds an address; after the press
+the window closes and the page says "Resend invitation sent to <email>". The time on it is UTC.
+
+**What the robot does now.**
+
+1. The gates first. `already_invited` is a quiet skip. `no_personal_email` stops the mailbox being made: there
+   would be nobody to open it. A company address in that field counts as none.
+2. An address that is not in the console is created with the person's own email in the invite box, read back from the
+   box before the save.
+3. The list is loaded again. If the mailbox is not there, the run failed and says what the page showed.
+4. The mailbox's own invitation window is opened and read. If it names the person's email, nothing more is sent.
+   If it names anybody else, the invitation is sent to the person, and the page's answer (or the window, read again)
+   has to name them.
+5. `invited_at` and `invited_to` are written on the task, and the New Hire Mailboxes page shows them.
+
+A mailbox found still Pending goes straight to step 4, so one left half-way by an earlier run, or made by hand, is
+finished by the next one.
+
+**What went away.** `invitation.ts`, `invite-inbox-reader.ts`, the create path's use of the company password and of
+app passwords, and the gate of 5 Dec that refused the pass when `hr.mailbox@` could not be read. Adoption keeps all
+of its steps. My email in Phoenix is connected afterwards, by the person, with an app password they make
+themselves, because only they can sign in.
+
+**What a test cannot show.** The create form with somebody's real personal email in it has not run yet. The first new
+starter after the merge is its first live run, and step 4 is what says whether it worked.

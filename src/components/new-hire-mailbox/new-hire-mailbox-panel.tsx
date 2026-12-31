@@ -14,6 +14,8 @@ import { PremiumHero } from "@/components/ui/premium-hero";
 import { employeeLeftLabel } from "@/lib/employees/left-flag";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import {
+  EMAIL_TO_CREATE,
+  INVITATION_GOES_TO,
   NEW_HIRE_MAILBOX_STEPS,
   newHireMailboxDetails,
   NOT_RECORDED,
@@ -127,6 +129,15 @@ function PendingCard({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {task.invitedAt ? (
+            <span className="border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-800">
+              Invited {formatInstant(task.invitedAt)}
+            </span>
+          ) : task.employeeFound && !task.employeeLeft && !task.subject.personalEmail ? (
+            <span className="border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-800">
+              No personal email to invite
+            </span>
+          ) : null}
           {task.employeeLeft ? (
             <span className="border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700">
               {employeeLeftLabel(task.employeeLeft)}
@@ -149,10 +160,18 @@ function PendingCard({
         {/* The name is the card heading already; the other four facts sit under it. */}
         {newHireMailboxDetails(task.subject)
           .filter((detail) => detail.label !== "Employee")
+          // Once it has gone, the card says where it went, whatever the record says today.
+          .map((detail) => {
+            if (!task.invitedTo) return detail;
+            if (detail.label === INVITATION_GOES_TO) return { label: "Invitation sent to", value: task.invitedTo };
+            return detail.label === EMAIL_TO_CREATE ? { ...detail, label: "Company email" } : detail;
+          })
           .map((detail) => (
           <div className="min-w-0" key={detail.label}>
             <dt className="text-[11px] font-black uppercase tracking-wider text-slate-500">{detail.label}</dt>
-            <dd className="break-words text-sm font-medium text-slate-800">{detail.value}</dd>
+            <dd className="break-words text-sm font-medium text-slate-800">
+              {detail.value.includes("@") ? <BreakableCode value={detail.value} /> : detail.value}
+            </dd>
           </div>
           ))}
       </dl>
@@ -269,6 +288,7 @@ export function NewHireMailboxPanel({
     router.refresh();
   }
 
+  const invited = rows.filter((task) => task.invitedAt).length;
   const term = search.trim().toLowerCase();
   const filtered = useMemo(() => {
     const matching = term
@@ -296,7 +316,7 @@ export function NewHireMailboxPanel({
     <div className="min-w-0 max-w-full overflow-x-hidden">
       <PremiumHero
         kicker="Onboarding"
-        subtitle="Every new hire waiting for a company email. Create the mailbox in Turbify, paste its app password here, and their My email in Phoenix is connected before their first day — with nothing for them to do."
+        subtitle="Every new hire's company email. Phoenix makes the mailbox, and Turbify sends the invitation to their own personal email. Each card shows where it went and when."
         title="New hire mailboxes"
       />
 
@@ -341,9 +361,8 @@ export function NewHireMailboxPanel({
 
         {canAdopt ? <AdoptMailboxCard pending={pending} /> : null}
 
-        {/* Same audience as adoption: it resets a mailbox password. Unlike the adopt card it
-            does not depend on the queue — the invite inbox is adopted once, and from then on
-            the robot finishes every mailbox it creates without anybody clicking. */}
+        {/* Same audience as adoption: it resets a mailbox password. It is Phoenix's own mailbox,
+            which the two checks below sign in to, and it has nothing to do with the queue. */}
         {canAdopt ? <InviteInboxCard inviteInbox={INVITE_INBOX_ADDRESS} /> : null}
 
         {/* The one trigger for the App Passwords capture. It changes nothing — it signs in with the
@@ -360,8 +379,9 @@ export function NewHireMailboxPanel({
               "Every new hire has a connected company email or was ruled not to need one."
             ) : (
               <>
-                <span className="font-bold text-slate-900">{rows.length}</span>
-                {rows.length === 1 ? " new hire is" : " new hires are"} waiting for a company email.
+                <span className="font-bold text-slate-900">{rows.length - invited}</span>
+                {rows.length - invited === 1 ? " new hire is" : " new hires are"} waiting for a company email.{" "}
+                <span className="font-bold text-slate-900">{invited}</span> invited.
               </>
             )}
           </p>
