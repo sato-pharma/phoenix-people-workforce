@@ -1009,6 +1009,8 @@ type Props = {
   salaryReadOnly?: boolean;
   /** True for the same seat: the contract terms show and print, and take no change. */
   contractTermsReadOnly?: boolean;
+  /** True for a seat that may not save the employee record: it shows and prints, and takes no change. */
+  factsReadOnly?: boolean;
   /**
    * Where the bank account-opening letter lives, or null to offer no link. Passed only by the admin
    * page, and only for a viewer the letter's own gate admits (not a paper-scoped seat).
@@ -1041,6 +1043,9 @@ const STANDARD_FORMS_LAYOUT: StoredFormsLayout = {
  */
 const SCOPED_SEAT_READ_ONLY_STORES: readonly PaperStore[] = ["profile"];
 
+/** A seat that may not save the employee record sees its values locked on the paper. Stable. */
+const FACTS_READ_ONLY_STORES: readonly PaperStore[] = ["employee"];
+
 /** What a seat limited to its own papers is offered of the company templates: nothing. Stable. */
 const NO_TEMPLATES: StoredTemplate[] = [];
 
@@ -1061,9 +1066,11 @@ export function HiringPackManager({
   paperScope = null,
   salaryReadOnly = false,
   contractTermsReadOnly = false,
+  factsReadOnly = false,
   formsLayout = STANDARD_FORMS_LAYOUT,
 }: Props) {
   const scoped = paperScope !== null;
+  const canEditFacts = canManage && !factsReadOnly;
   // The Control tab's arrangement, replaced in place after a save there so the wizard follows at once.
   const [storedLayout, setStoredLayout] = useState<StoredFormsLayout>(formsLayout);
   const [screenTab, setScreenTab] = useState<"forms" | "control">("forms");
@@ -1991,7 +1998,7 @@ export function HiringPackManager({
     return (
             <AdminTableShell
               action={
-                canManage ? (
+                canEditFacts ? (
                   <Button
                     className="h-10 gap-2"
                     disabled={busy === "save-facts"}
@@ -2006,7 +2013,11 @@ export function HiringPackManager({
                   </Button>
                 ) : undefined
               }
-              description="Editing here writes straight to the employee record — every other screen reads the change from the same place."
+              description={
+                factsReadOnly
+                  ? "The employee record these papers print from. You print it; HR changes it on the employee record."
+                  : "Editing here writes straight to the employee record — every other screen reads the change from the same place."
+              }
               title={`What Phoenix already knows · ${employee.fullName}`}
             >
               <div className="flex flex-col gap-6 px-5 py-5 sm:px-6">
@@ -2025,7 +2036,7 @@ export function HiringPackManager({
                       </label>
                       <Input
                         className={inputClassName}
-                        disabled={!canManage}
+                        disabled={!canEditFacts}
                         id={`hiring-pack-fact-${field.key}`}
                         onChange={(event) =>
                           setFactsForm((current) => ({ ...current, [field.key]: event.target.value }))
@@ -2099,7 +2110,7 @@ export function HiringPackManager({
                       {lines.length > 0 ? (
                         <SearchableSelect
                           className={cn(inputClassName, "w-full")}
-                          disabled={!canManage || employee.departed}
+                          disabled={!canEditFacts || employee.departed}
                           id="hiring-pack-fact-lineId"
                           onValueChange={(value) =>
                             setFactsForm((current) => ({ ...current, lineId: value }))
@@ -2784,7 +2795,7 @@ export function HiringPackManager({
                 canEditCompany={companyTemplates.canManage}
                 // A seat limited to its own papers: no layout editing and the hiring profile locked.
                 canEditLayout={!scoped}
-                readOnlyStores={scoped ? SCOPED_SEAT_READ_ONLY_STORES : undefined}
+                readOnlyStores={scoped ? SCOPED_SEAT_READ_ONLY_STORES : factsReadOnly ? FACTS_READ_ONLY_STORES : undefined}
                 salaryReadOnly={salaryReadOnly}
                 contractTermsReadOnly={contractTermsReadOnly}
                 copies={resolveCopyCount(copies[preview.documentKey], preview.documentKey)}

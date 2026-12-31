@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { assertPermission } from "@/lib/auth/permissions";
+import { assertPageOpenForRole } from "@/lib/auth/seat-page-fences";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { getHiringJoiners, saveHiringJoinerContact } from "@/lib/hiring-documents/joiners";
 import { HiringJoinerInputError, parseHiringJoinerUpdate } from "@/lib/hiring-documents/joiners-logic";
@@ -27,6 +28,7 @@ export async function GET(request: Request) {
   try {
     const access = await resolveAccessContext(request);
     await assertPermission(access, "employee_documents", "read");
+    assertPageOpenForRole(access.role, "/hiring-documents");
     return NextResponse.json(await getHiringJoiners());
   } catch (error) {
     const { message, status } = apiError(error);
@@ -42,6 +44,7 @@ export async function PATCH(request: Request) {
 
     const access = await resolveAccessContext(request);
     await assertPermission(access, "employee_documents", "update");
+    assertPageOpenForRole(access.role, "/hiring-documents");
 
     await saveHiringJoinerContact(access, parseHiringJoinerUpdate(await request.json()));
     return NextResponse.json(await getHiringJoiners());

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { assertPermission, isHiringPaperworkRole } from "@/lib/auth/permissions";
+import { assertPageOpenForRole } from "@/lib/auth/seat-page-fences";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { readAndApplyHiringDocuments } from "@/lib/hiring-documents/document-reader";
 import { receiveScan } from "@/lib/hiring-documents/scan-inbox";
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
 
     const access = await resolveAccessContext(request);
     await assertPermission(access, "employee_documents", "update");
+    assertPageOpenForRole(access.role, "/hiring-documents");
     // Sorting looks a paper up against every employee, so it belongs to the seats that hold the whole checklist.
     if (!isHiringPaperworkRole(access.role)) {
       return NextResponse.json({ error: "forbidden", message: "Only HR can sort scanned papers." }, { status: 403 });

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { HiringDocumentsManager } from "@/components/hiring-documents/hiring-documents-manager";
 import { AppRouteLoadingState } from "@/components/ui/loading-state";
 import { canAccess, isHiringPaperworkRole, type AccessContext } from "@/lib/auth/permissions";
+import { guardSeatPage } from "@/lib/auth/seat-page-guard";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import {
   filterHiringDocumentsForAccess,
@@ -27,6 +28,7 @@ function hiringDocumentsPageError(error: unknown) {
 
 export default async function HiringDocumentsPage() {
   const access = await resolveAccessContextFromPage();
+  guardSeatPage(access, "/hiring-documents");
   const [canRead, canManage] = await Promise.all([
     canAccess(access, "employee_documents", "read"),
     canAccess(access, "employee_documents", "update"),

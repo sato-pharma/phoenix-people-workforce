@@ -59,7 +59,7 @@ export default async function EmployeePortalHiringPackPage({
   if (!forms.canRead) {
     return (
       <EmployeePortalEmptyState
-        message="The hiring pack is available to the HR Generalist, the HR Operations Specialist and the Super Admin only."
+        message="The hiring pack is available to the HR Generalist, the HR Operations Specialist, Talent Acquisition and the Super Admin only."
         title="HR Forms Unavailable"
       />
     );
@@ -147,6 +147,7 @@ async function HiringPackContent({
       paperScope={forms.paperScope}
       salaryReadOnly={forms.salaryReadOnly}
       contractTermsReadOnly={forms.contractTermsReadOnly}
+      factsReadOnly={forms.factsReadOnly}
     />
   );
 }

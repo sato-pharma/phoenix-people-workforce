@@ -123,6 +123,7 @@ async function HiringPackContent({
         paperScope={forms.paperScope}
         salaryReadOnly={forms.salaryReadOnly}
         contractTermsReadOnly={forms.contractTermsReadOnly}
+        factsReadOnly={forms.factsReadOnly}
       />
     </>
   );

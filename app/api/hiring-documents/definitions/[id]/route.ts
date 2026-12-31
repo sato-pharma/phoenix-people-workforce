@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { assertPermission } from "@/lib/auth/permissions";
+import { assertPageOpenForRole } from "@/lib/auth/seat-page-fences";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import {
   deleteHiringDocumentDefinition,
@@ -35,6 +36,7 @@ export async function DELETE(
 
     const access = await resolveAccessContext(request);
     await assertPermission(access, "employee_documents", "update");
+    assertPageOpenForRole(access.role, "/hiring-documents");
     const { id } = await params;
 
     await deleteHiringDocumentDefinition(access, id);

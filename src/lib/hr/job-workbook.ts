@@ -938,7 +938,7 @@ export const COMPANY_ROLE_WORKBOOKS: readonly CompanyRoleWorkbook[] = [
     // anti-fabrication pin in tests/hr-job-workbook.test.ts.
     role: "HR Resourcing",
     purpose:
-      "Recruiting pipeline and offers (builds and sends, never approves), CV lookup, the HR support and business-card desks, and read-only workforce context.",
+      "Recruiting pipeline and offers (builds and sends, never approves), CV lookup, HR Forms (pay and contract terms print only), the HR support and business-card desks, and read-only workforce context.",
     hasWrittenJd: false,
   },
   {

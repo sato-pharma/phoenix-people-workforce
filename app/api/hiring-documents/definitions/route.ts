@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { assertPermission } from "@/lib/auth/permissions";
+import { assertPageOpenForRole } from "@/lib/auth/seat-page-fences";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import {
   createHiringDocumentDefinition,
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
 
     const access = await resolveAccessContext(request);
     await assertPermission(access, "employee_documents", "update");
+    assertPageOpenForRole(access.role, "/hiring-documents");
     const payload = (await request.json()) as {
       document?: CreateHiringDocumentDefinitionInput;
     };

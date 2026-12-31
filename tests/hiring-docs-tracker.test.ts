@@ -18,6 +18,7 @@ import {
   type TrackerReads,
 } from "../src/lib/offers/hiring-docs-tracker-logic.ts";
 import { permissionMatrix } from "../src/lib/auth/permissions.ts";
+import { isPageFencedForRole } from "../src/lib/auth/seat-page-fences.ts";
 import { canonicalHrIdKey } from "../src/lib/hr-id.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -241,7 +242,7 @@ export function runHiringDocsTrackerTests() {
   assert.match(loader, /const offers = trackedOffers\(sentOffers\);/, "the offers counted at the top are the ones listed");
   assert.doesNotMatch(loader, /salary|net_pay|gross|allowance|national_id_number|storage_path|file_name|createSignedUrl/i, "no pay, no ID number, no file leaves this read");
   assert.equal(permissionMatrix["HR Resourcing"].offers?.includes("read"), true, "Talent Acquisition can open it");
-  assert.equal((permissionMatrix["HR Resourcing"].employee_documents ?? []).length, 0, "and Hiring Documents stays shut to her");
+  assert.equal(isPageFencedForRole("HR Resourcing", "/hiring-documents"), true, "and Hiring Documents stays shut to her");
   const page = stripComments(readFileSync("app/(admin)/recruitment/hiring-docs-tracker/page.tsx", "utf8"));
   assert.match(page, /if \(!\(await canAccess\(access, "offers", "read"\)\)\) redirect\(/, "the page is gated before it reads");
   assert.match(page, /could not be read just now/, "a failed read says so");

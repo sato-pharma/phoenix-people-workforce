@@ -61,6 +61,10 @@ export const SEAT_PAGE_FENCES: Partial<Record<PhoenixRole, readonly string[]>> =
     // 2026-12-17). It draws a day's visits by rep, which he did not give her. Its routes ask
     // assertEgyptLiveAccess, which checks this fence too.
     "/sales/egypt-live",
+    // Hiring Documents — carried in by the employee_documents she was given for HR Forms (owner,
+    // 2026-12-31). He named HR Forms alone; the joiners' checklist and their scans were left out on
+    // 2026-10-08. Every /api/hiring-documents route asks this fence too.
+    "/hiring-documents",
   ],
   // The HR Operations Specialist seat (`HR Administration`), built 2026-10-20 from the owner's
   // answers: she reviews attendance through her own Daily & Weekly Reports and never sees a salary,
