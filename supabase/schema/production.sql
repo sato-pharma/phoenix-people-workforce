@@ -12510,6 +12510,9 @@ with v as materialized (
     coalesce(c.queued_seconds, 0) > 120 or coalesce(c.fix_age_seconds, 0) > 120 as read_earlier,
     greatest(length(split_part(x.lat::text, '.', 2)), length(split_part(x.lon::text, '.', 2))) > 8 as long_number,
     public.phoenix_crm_is_long_point(x.lat, x.lon) or public.phoenix_crm_is_fine_error((c.reading_marks->>'accuracy')::double precision) as finer, c.reading_marks as marks,
+    (c.reading_marks->>'altitude')::double precision as height,
+    coalesce((c.reading_marks->>'altitudeAccuracy')::double precision, 0) as height_error,
+    public.phoenix_crm_level_height((c.reading_marks->>'altitude')::double precision, c.user_agent) as level_height,
     exists (select 1 from public.phoenix_crm_visits_left_out l where l.visit_id = x.id) as left_out
   from public.phoenix_crm_visits x
   left join public.phoenix_crm_visit_capture_provenance c on c.visit_id = x.id
@@ -12608,6 +12611,53 @@ still_readings as (
   where v.a < 50 and not v.left_out and (v.marks->>'points')::numeric = 1 and (v.marks->>'readings')::numeric >= 10
   group by v.p having count(*) >= 2
 ),
+-- ── made_up_height ───────────────────────────────────────────────────────────────────────────────────────────────
+-- One is enough, beside three ordinary ones from the same phone: a phone writes its heights one way. A Huawei that calls itself
+-- plain Android writes every one of them finely, and is never named.
+ordinary_height as (
+  select v.phone, count(*) as n from v
+  where v.phone is not null and v.height is not null and public.phoenix_crm_is_android_chrome(v.ua) and not public.phoenix_crm_is_free_height(v.height)
+  group by v.phone having count(*) >= 3
+),
+free_height as (
+  select v.*, own.n as ordinary from v join ordinary_height own on own.phone = v.phone
+  where v.a < 1000 and not v.left_out and public.phoenix_crm_is_android_chrome(v.ua) and public.phoenix_crm_is_free_height(v.height)
+),
+-- ── height_off_ground ────────────────────────────────────────────────────────────────────────────────────────────
+-- What other people's phones read within about 1.5 km is the ground. Both must disagree: their middle, and the nearest of them.
+-- A height its own phone calls more than 30 m uncertain is neither judged nor ground; Android gives no such figure, an iPhone does.
+measured as materialized (
+  select * from v where v.a < 50 and not v.left_out and v.level_height is not null and v.height_error <= 30
+),
+box as materialized (
+  select min(lat) - 0.0135 as south, max(lat) + 0.0135 as north, min(lon) - 0.0155 as west, max(lon) + 0.0155 as east from measured
+),
+ground as materialized (
+  select upper(x.entered_by_hr_id) as p, x.lat, x.lon,
+    public.phoenix_crm_level_height((c.reading_marks->>'altitude')::double precision, c.user_agent) as level_height
+  from box
+  join public.phoenix_crm_visits x on x.lat between box.south and box.north and x.lon between box.west and box.east
+  join public.phoenix_crm_visit_capture_provenance c on c.visit_id = x.id
+  where x.visit_date >= (p_from at time zone 'Africa/Cairo')::date - 1 and x.visit_date <= (p_to at time zone 'Africa/Cairo')::date
+    and x.captured_at >= p_from and x.captured_at < p_to
+    and not x.is_test and x.imported_from_ireports360_at is null and x.linked_from_visit_id is null and x.accuracy_meters < 50
+    and c.reading_marks->>'altitude' is not null and coalesce((c.reading_marks->>'altitudeAccuracy')::double precision, 0) <= 30
+    -- A made-up height is nobody's ground, whether he has been told of it yet or not.
+    and not (public.phoenix_crm_is_android_chrome(c.user_agent) and public.phoenix_crm_is_free_height((c.reading_marks->>'altitude')::double precision))
+    and not exists (select 1 from public.phoenix_crm_visits_left_out l where l.visit_id = x.id)
+),
+off_ground as (
+  select v.p, v.d, v.t, v.lat, v.lon, v.customer_id, v.height, v.level_height - near.middle as off, near.people
+  from measured v
+  cross join lateral (
+    select count(*) as n, count(distinct e.p) as people, min(abs(e.level_height - v.level_height)) as nearest,
+      percentile_cont(0.5) within group (order by e.level_height) as middle
+    from ground e
+    where e.p <> v.p and e.level_height is not null
+      and e.lat between v.lat - 0.0135 and v.lat + 0.0135 and e.lon between v.lon - 0.0155 and v.lon + 0.0155
+  ) near
+  where near.n >= 3 and near.people >= 2 and abs(v.level_height - near.middle) > 60 and near.nearest > 45
+),
 -- ── one_phone_two_people ──────────────────────────────────────────────────────────────────────────────────────────
 -- A rep's own visits only: a manager may log his own visit on the phone of the rep he is out with.
 shared_phone as materialized (
@@ -12649,6 +12699,32 @@ from long_points l where (select f.other_people from public.phoenix_crm_long_poi
 union all
 select r.p, 'still_readings', '', r.n::integer, r.days::integer, r.first_at, r.last_at, jsonb_build_object('readings', r.readings)
 from still_readings r
+union all
+select h.p, 'made_up_height', '', count(*)::integer, count(distinct h.d)::integer, min(h.t), max(h.t),
+  jsonb_build_object('ordinary', max(h.ordinary), 'examples', (
+    select jsonb_agg(jsonb_build_object('at', e.t, 'lat', e.lat, 'lon', e.lon, 'height', e.height, 'customer_id', e.customer_id) order by e.t desc)
+    from (select * from free_height x where x.p = h.p order by x.t desc limit 3) e))
+from free_height h
+group by h.p
+-- When many other people's phones write so at once, Google changed something, and it is nobody's news.
+having (
+  select count(distinct upper(x.entered_by_hr_id))
+  from public.phoenix_crm_visits x
+  join public.phoenix_crm_visit_capture_provenance c on c.visit_id = x.id
+  where x.visit_date >= ((p_to - interval '3 days') at time zone 'Africa/Cairo')::date - 1
+    and x.captured_at >= p_to - interval '3 days' and x.captured_at < p_to
+    and upper(x.entered_by_hr_id) <> h.p
+    and not x.is_test and x.imported_from_ireports360_at is null and x.linked_from_visit_id is null
+    and public.phoenix_crm_is_android_chrome(c.user_agent) and public.phoenix_crm_is_free_height((c.reading_marks->>'altitude')::double precision)
+    and not exists (select 1 from public.phoenix_crm_visits_left_out l where l.visit_id = x.id)
+) < 8
+union all
+select g.p, 'height_off_ground', '', count(*)::integer, count(distinct g.d)::integer, min(g.t), max(g.t),
+  jsonb_build_object('farthest_metres', round(max(abs(g.off))), 'examples', (
+    select jsonb_agg(jsonb_build_object('at', e.t, 'lat', e.lat, 'lon', e.lon, 'height', round(e.height::numeric), 'off', round(e.off::numeric),
+      'people', e.people, 'customer_id', e.customer_id) order by e.t desc)
+    from (select * from off_ground x where x.p = g.p order by x.t desc limit 3) e))
+from off_ground g group by g.p having count(*) >= 2 and count(distinct g.customer_id) >= 2
 union all
 select r.p, 'one_phone_two_people', r.owner, sum(r.n)::integer, sum(r.days)::integer, min(r.first_at), max(r.last_at),
   jsonb_build_object('phones', count(*))
@@ -13680,6 +13756,21 @@ $$;
 ALTER FUNCTION public.phoenix_crm_is_fine_error(p_error double precision) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_is_free_height(double precision); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_is_free_height(p_height double precision) RETURNS boolean
+    LANGUAGE sql IMMUTABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case when abs(p_height) between 1e-6 and 1e6
+    then abs(p_height - round(p_height::numeric, 3)::double precision) > 1e-9 * greatest(1, abs(p_height)) and p_height::real::double precision <> p_height
+    else false end
+$$;
+
+ALTER FUNCTION public.phoenix_crm_is_free_height(p_height double precision) OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_is_home_line(text, text, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -13744,6 +13835,22 @@ CREATE FUNCTION public.phoenix_crm_is_super_admin(p_hr_id text) RETURNS boolean
 $$;
 
 ALTER FUNCTION public.phoenix_crm_is_super_admin(p_hr_id text) OWNER TO postgres;
+
+--
+-- Name: phoenix_crm_level_height(double precision, text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_level_height(p_height double precision, p_user_agent text) RETURNS double precision
+    LANGUAGE sql IMMUTABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case
+    when p_user_agent is null or p_user_agent ~* '(HMSCore|Huawei|Harmony)' or abs(p_height) > 1e6 then null
+    when p_user_agent ~* '(iphone|ipad|macintosh)' then p_height + 10
+    else p_height end
+$$;
+
+ALTER FUNCTION public.phoenix_crm_level_height(p_height double precision, p_user_agent text) OWNER TO postgres;
 
 --
 -- Name: phoenix_crm_list_only_reps(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -76003,7 +76110,7 @@ CREATE TABLE public.phoenix_crm_location_patterns (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT phoenix_crm_location_patterns_other_check CHECK (((pattern = 'one_phone_two_people'::text) = (other_hr_id <> ''::text))),
-    CONSTRAINT phoenix_crm_location_patterns_pattern_check CHECK ((pattern = ANY (ARRAY['home_line'::text, 'held_point'::text, 'two_number_styles'::text, 'one_phone_two_people'::text, 'long_points'::text, 'still_readings'::text])))
+    CONSTRAINT phoenix_crm_location_patterns_pattern_check CHECK ((pattern = ANY (ARRAY['home_line'::text, 'held_point'::text, 'two_number_styles'::text, 'one_phone_two_people'::text, 'long_points'::text, 'still_readings'::text, 'made_up_height'::text, 'height_off_ground'::text])))
 );
 
 ALTER TABLE public.phoenix_crm_location_patterns OWNER TO postgres;
@@ -116469,6 +116576,13 @@ REVOKE ALL ON FUNCTION public.phoenix_crm_is_fine_error(p_error double precision
 GRANT ALL ON FUNCTION public.phoenix_crm_is_fine_error(p_error double precision) TO service_role;
 
 --
+-- Name: FUNCTION phoenix_crm_is_free_height(p_height double precision); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_is_free_height(p_height double precision) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_is_free_height(p_height double precision) TO service_role;
+
+--
 -- Name: FUNCTION phoenix_crm_is_home_line(p_hr_id text, p_address text, p_at timestamp with time zone); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -116488,6 +116602,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_is_long_point(p_lat double precision, p
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_is_super_admin(p_hr_id text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_is_super_admin(p_hr_id text) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_level_height(p_height double precision, p_user_agent text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_level_height(p_height double precision, p_user_agent text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_level_height(p_height double precision, p_user_agent text) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_list_only_reps(); Type: ACL; Schema: public; Owner: postgres
