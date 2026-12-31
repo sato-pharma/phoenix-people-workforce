@@ -11,6 +11,7 @@ import {
 } from "@/lib/employees/employee-directory";
 import { uploadEmployeePhoto } from "@/lib/employees/employee-photo";
 import { generateNextHrIdForLine } from "@/lib/employees/hr-id-helper";
+import { regionTeamIdFor } from "@/lib/employees/region-team";
 import { resolveGovernorate } from "@/lib/geo/egypt-locations";
 import {
   downloadHiringDocumentFile,
@@ -263,6 +264,27 @@ async function loadSeat(vacancy: OfferVacancyOption | null): Promise<JoiningForm
     positionTitle: vacancy.positionTitle,
     regionName: vacancy.regionName,
   };
+}
+
+/**
+ * The team of the seat he is hired into (owner, 2026-12-31: "Fix the joining form"). The form left it empty on
+ * everybody it hired, and HR's Add Employee has a person picking it. Never stops a hire: with no single answer, or
+ * when the teams cannot be read, the record is made without one and the error log says so.
+ */
+export async function joiningFormTeamId(seat: Pick<JoiningFormSeat, "areaId" | "lineId" | "regionName"> | null, offerId: string): Promise<number | null> {
+  if (!seat?.areaId) return null;
+  try {
+    const teamId = await regionTeamIdFor(seat);
+    if (teamId === null) throw new Error("No single active team on the seat's area carries its region's name.");
+    return teamId;
+  } catch (error) {
+    logError("The joining form could not work out the new hire's team, so the record was made without one", {
+      context: { areaId: seat.areaId, offerId },
+      error: error instanceof Error ? error : new Error(String(error)),
+      labels: { event: "offer_joining_form_team_unset" },
+    });
+    return null;
+  }
 }
 
 /**
@@ -1420,6 +1442,7 @@ async function hireFromJoiningForm(input: {
     socialInsurance: pay.socialInsurance,
     socialInsuranceWage: pay.insuranceWage,
     taxes: pay.taxes,
+    teamId: await joiningFormTeamId(seat, offer.id),
   };
 
   let hrId = "";

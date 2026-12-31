@@ -764,6 +764,7 @@ import { runOfferWithdrawTests } from "./offer-withdraw.test.ts";
 import { runOfferHrManagerApprovalTests } from "./offer-hr-manager-approval.test.ts";
 import { runOfferEmailMessageAndUpdateTests } from "./offer-email-message-and-update.test.ts";
 import { runOfferJoiningFormTests } from "./offer-joining-form.test.ts";
+import { runJoiningFormTeamTests } from "./joining-form-team.test.ts";
 import { runOfferVacancyReadFailureTests } from "./offer-vacancy-read-failure.test.ts";
 import { runRecruitmentHiringAnalyticsLayoutTests } from "./recruitment-hiring-analytics-layout.test.ts";
 import { runSourceOfHireTests } from "./source-of-hire.test.ts";
@@ -5449,6 +5450,10 @@ await runTest("withdraw job offer (every live offer, in view on both surfaces, s
 await runTest("job offers wait for the HR Manager's approval before any email reaches the candidate", runOfferHrManagerApprovalTests);
 await runTest("job offers: a Sent by column, HR's own message in the offer email (never the PDF), and an updated offer that keeps the sent version and goes out only through Send", runOfferEmailMessageAndUpdateTests);
 await runTest("the offer joining form — the Accept link, the seat rule, the form's checks, and HR's own new-hire chain", runOfferJoiningFormTests);
+await runTest(
+  "the joining form sets the new hire's team from the seat, and never guesses one",
+  runJoiningFormTeamTests,
+);
 await runTest("a failed seat read is never a filled seat — the joining form, the hire draft and the Offers screen (REC-034)", runOfferVacancyReadFailureTests);
 await runTest("the offer row: Withdraw, and an accepted letter carrying the hire to its vacant seat", runOfferHireBridgeTests);
 await runTest("the offer out on a vacant seat, and the package landing in the NET box", runOfferOutOnSeatsTests);
