@@ -23,7 +23,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 const vacationRequestsTable = "v2_vacation_requests";
 
 /** Filed and live but not decided — the same three as service.ts's IN_FLIGHT_VACATION_STATUSES. */
-const WAITING_STATUSES = ["needs_assignment", "pending_manager", "pending_hr"] as const;
+export const WAITING_STATUSES = ["needs_assignment", "pending_manager", "pending_hr"] as const;
 
 export type EarlierWaitingRequest = {
   endDate: string;

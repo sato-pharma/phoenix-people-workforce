@@ -529,6 +529,12 @@ export async function pushCandidatesToManager(input: {
    * the send exactly as the position does, and a send to a second manager can name a different one.
    */
   folderByCandidate?: Readonly<Record<string, string | null>>;
+  /**
+   * The open seat each candidate is sent for, by candidate id, where the folder named one (folder-seat.ts).
+   * Wins over `position`, which then holds the area and the job in words only: the caller never looks a seat
+   * up when the recruiter picked a vacancy.
+   */
+  positionByCandidate?: Readonly<Record<string, SentForPosition>>;
 }): Promise<{ count: number; managerHrId: string; managerName: string; sentAt: string }> {
   if (input.candidates.length === 0) {
     throw new Error("Choose at least one candidate to send.");
@@ -613,15 +619,18 @@ export async function pushCandidatesToManager(input: {
   // and frozen for the same reason: a vacancy that closes or is renamed next month must not re-file
   // a send made today under a folder nobody chose. Empty when no position was given, which is a
   // legitimate send — it was the only kind that existed before 2026-08-28.
-  const position = input.position
-    ? {
-        sent_for_area: input.position.areaName,
-        sent_for_job_title: input.position.jobTitle,
-        sent_for_line: input.position.lineName,
-        sent_for_region: input.position.regionName,
-        sent_for_vacancy_id: input.position.vacancyId,
-      }
-    : {};
+  const positionFor = (candidateId: string): SentForPosition | null =>
+    input.positionByCandidate?.[candidateId] ?? input.position ?? null;
+  const positionColumns = (position: SentForPosition | null) =>
+    position
+      ? {
+          sent_for_area: position.areaName,
+          sent_for_job_title: position.jobTitle,
+          sent_for_line: position.lineName,
+          sent_for_region: position.regionName,
+          sent_for_vacancy_id: position.vacancyId,
+        }
+      : {};
 
   // THREE tiers, not two, and they are ordered widest-first. The seat columns and the position
   // columns arrive in SEPARATE migrations, so a database can genuinely have one and not the other —
@@ -629,15 +638,28 @@ export async function pushCandidatesToManager(input: {
   // dropped the seat as well, undoing yesterday's work to fix today's. Each tier is tried once per
   // send, never once per batch: whether a column exists is a property of the schema, so re-asking
   // per batch would double every write on an un-migrated database.
-  const tiers = [
-    { ...identity, ...seat, ...position },
+  const tiersFor = (position: SentForPosition | null) => [
+    { ...identity, ...seat, ...positionColumns(position) },
     { ...identity, ...seat },
     identity,
   ];
 
+  // One stamp per SEAT, because the CVs of one push can be for different seats of the same manager.
+  const idsBySeat = new Map<string, { ids: string[]; position: SentForPosition | null }>();
+  for (const candidate of input.candidates) {
+    const position = positionFor(candidate.id);
+    const key = JSON.stringify(position);
+    const group = idsBySeat.get(key) ?? { ids: [], position };
+    group.ids.push(candidate.id);
+    idsBySeat.set(key, group);
+  }
+
   const supabase = getSupabaseAdmin();
   let tier = 0;
-  for (const batch of chunkIds(input.candidates.map((candidate) => candidate.id))) {
+  const batches = [...idsBySeat.values()].flatMap(({ ids, position }) =>
+    chunkIds(ids).map((batch) => ({ batch, tiers: tiersFor(position) })),
+  );
+  for (const { batch, tiers } of batches) {
     // One update per batch, every column of the chosen tier together — so a stamp is never
     // half-written and mapCandidate never has to render a send attributed to nobody.
     let lastError: unknown = null;
@@ -675,14 +697,18 @@ export async function pushCandidatesToManager(input: {
   // one tolerated case is the table not existing yet — recordManagerSends returns false rather than
   // throwing for that, because code ships minutes before its migration is applied.
   //
-  // One write per FOLDER: a send's folder is the area stored on its own row, and the candidates of one
-  // push can belong in different folders of the same manager's shelf.
-  const idsByFolder = new Map<string, string[]>();
+  // One write per FOLDER AND SEAT: a send's folder is the area stored on its own row, and the candidates of
+  // one push can belong in different folders of the same manager's shelf.
+  const sends = new Map<string, { candidateIds: string[]; folder: string; position: SentForPosition | null }>();
   for (const candidate of input.candidates) {
     const folder = input.folderByCandidate?.[candidate.id] ?? "";
-    idsByFolder.set(folder, [...(idsByFolder.get(folder) ?? []), candidate.id]);
+    const position = positionFor(candidate.id);
+    const key = JSON.stringify([folder, position]);
+    const group = sends.get(key) ?? { candidateIds: [], folder, position };
+    group.candidateIds.push(candidate.id);
+    sends.set(key, group);
   }
-  for (const [folder, candidateIds] of idsByFolder) {
+  for (const { candidateIds, folder, position } of sends.values()) {
     await recordManagerSends({
       actorHrId: input.actorHrId,
       candidateIds,
@@ -691,7 +717,7 @@ export async function pushCandidatesToManager(input: {
       managerJobTitle: manager.jobTitle,
       managerName,
       managerRegion: manager.regionName,
-      position: folder ? positionInFolder(input.position ?? null, folder) : (input.position ?? null),
+      position: folder ? positionInFolder(position, folder) : position,
       sentAt,
     });
   }

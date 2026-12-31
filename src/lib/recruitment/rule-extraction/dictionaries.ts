@@ -302,11 +302,17 @@ export const LANGUAGE_KEYWORDS: ReadonlyArray<{ readonly canonical: string; read
 
 export const LANGUAGE_PROFICIENCY: ReadonlyArray<{ readonly canonical: string; readonly aliases: readonly string[] }> = [
   { aliases: ["native", "mother tongue", "mother language", "اللغة الأم", "لغة الأم"], canonical: "Native" },
-  { aliases: ["fluent", "proficient", "full professional", "طلاقة", "بطلاقة"], canonical: "Fluent" },
-  { aliases: ["very good", "upper intermediate", "advanced", "جيد جدا"], canonical: "Very Good" },
-  { aliases: ["intermediate", "conversational", "متوسط"], canonical: "Intermediate" },
-  { aliases: ["good", "working knowledge", "جيد"], canonical: "Good" },
+  { aliases: ["fluent", "proficient", "full professional", "c2", "طلاقة", "بطلاقة"], canonical: "Fluent" },
+  { aliases: ["excellent", "ممتاز", "ممتازة"], canonical: "Excellent" },
+  // The European scale (A1 to C2) is read beside the words the CVs pair it with: "Intermediate (B2)" stays Intermediate
+  // only because its own word is listed first, so the letters come last in the list below.
+  { aliases: ["very good", "upper intermediate", "upper-intermediate", "advanced", "professional working", "جيد جدا"], canonical: "Very Good" },
+  { aliases: ["intermediate", "conversational", "limited working", "متوسط"], canonical: "Intermediate" },
+  { aliases: ["good", "working knowledge", "working proficiency", "جيد"], canonical: "Good" },
   { aliases: ["basic", "beginner", "elementary", "fair", "مبتدئ", "أساسي"], canonical: "Basic" },
+  { aliases: ["c1", "b2"], canonical: "Very Good" },
+  { aliases: ["b1"], canonical: "Intermediate" },
+  { aliases: ["a2", "a1"], canonical: "Basic" },
 ];
 
 // ---------------------------------------------------------------------------
@@ -326,6 +332,7 @@ export const JOB_TITLE_KEYWORDS: readonly string[] = [
   "generalist", "representative", "rep", "agent", "engineer", "accountant", "auditor",
   "recruiter", "trainer", "instructor", "intern", "trainee", "clerk", "secretary", "advisor",
   "partner", "associate", "team leader", "chief", "president", "founder", "owner",
+  "pharmacist", "teacher", "technician",
   "أخصائي", "اخصائي", "مدير", "مشرف", "منسق", "مسؤول", "مساعد", "محاسب", "مندوب", "رئيس",
 ];
 

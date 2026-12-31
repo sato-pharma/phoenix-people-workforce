@@ -158,7 +158,7 @@ export function runVacationModuleTests() {
   // from TEAM), this must fail.
   assert.match(
     serviceSource,
-    /import \{ getVacationVisibilityScope, isAllVacationVisibilityAccess \} from "@\/lib\/vacation\/visibility-scope";/,
+    /import \{ getVacationVisibilityScope, isAllVacationVisibilityAccess, seesLeaveYearsEnding \} from "@\/lib\/vacation\/visibility-scope";/,
     "the vacation service reads its visibility scope from the one switch in visibility-scope.ts",
   );
   assert.doesNotMatch(

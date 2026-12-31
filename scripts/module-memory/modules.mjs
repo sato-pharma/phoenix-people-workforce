@@ -2085,6 +2085,7 @@ const HAND_MODULES = [
     scope: "How a CV file becomes fields: text extraction and its isolated worker thread, scanned-CV OCR, the free rule pass, the paid model read and its limits — and the size limits on a CV the application PDF opens.",
     globs: [
       "src/lib/recruitment/cv-*",
+      "src/lib/recruitment/rule-extraction/**",
       "src/lib/recruitment/whatsapp-application-pdf.ts",
       "tests/*{cv-extraction,cv-text,rule-extraction}*",
     ],
@@ -2453,11 +2454,11 @@ const HAND_MODULES = [
     title: "Leave balance — how it is worked out, charged and shown on the Vacation Report",
     scope: "A person's annual leave balance: the leave periods, the debt and the up to three unused days carried across a rollover, continuous service for a re-hire, the deduction days charged to the balance from Deductions, and what the Vacation Report's Balance column and the portal's Annual leave left tile show.",
     globs: [
-      "src/lib/vacation/{calculations,report-display,service,types}.ts",
+      "src/lib/vacation/{calculations,leave-years-ending,report-display,service,types}.ts",
       "src/lib/deductions/leave-balance*.ts",
       "src/components/vacation/vacation-report{,-kit}.tsx",
       "app/**/vacation-report/**",
-      "tests/{deductions-leave-balance,vacation-balance-reserves-pending,continuous-service}*",
+      "tests/{deductions-leave-balance,vacation-balance-reserves-pending,continuous-service,leave-years-ending}*",
     ],
     keywords: ["leave balance", "annual balance", "vacation balance", "balance column", "carried debt", "leave period", "below zero", "annual leave left", "رصيد الاجازات", "رصيد الإجازات"],
     tables: ["attendance_annual_balance_charges"],

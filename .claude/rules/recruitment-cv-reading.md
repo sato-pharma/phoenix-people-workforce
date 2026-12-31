@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/lib/recruitment/cv-*"
+  - "src/lib/recruitment/rule-extraction/**"
   - "src/lib/recruitment/whatsapp-application-pdf.ts"
   - "tests/*{cv-extraction,cv-text,rule-extraction}*"
 ---
@@ -19,6 +20,7 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **THE APPLICATION PDF SIZES A CV BEFORE OPENING IT** (audit, 2026-10-26, point 34). `whatsapp-application-pdf.ts` opens a stranger's CV with pdf-lib, mammoth and sharp in the web process, so `cvRefusedBeforeOpening` leaves out a file over `maxInboundCvBytes()` (the intake's 15 MB knob, never a second number) or a PDF whose plain page objects pass `MAX_APPLICATION_CV_PAGES` (50); pdf-lib's own count, and Chromium's count of a Word file, catch the rest before a page is copied. The sheet is still made, and its footer says why. Pinned by `runWhatsAppApplicationCvCapTests` in `tests/whatsapp-application-print.test.ts`.
 - 🔴 **EVERY CV READ IS SCRUBBED OF NUL BYTES AND LONE SURROGATES ONCE, IN `finishCvRead` AT THE ONE EXIT — NEVER AT A SINGLE WRITE** (4 Dec 2026). Production 21 Nov and 3 Dec: one NUL in an ordinary field made intake's auto-apply raise 22P05 and lose every high-confidence field, because the 2026-09-04 scrub sat only on the extraction INSERT and the re-read. `extractCvFieldsFromBytes` returns `finishCvRead(...)`: `withoutUnstorableCharacters` (`cv-extraction-fields.ts`) first, then the webmail-ending fix, so identity, the row and the gap-fill all get clean text; the INSERT keeps its idempotent guard. A paired surrogate, Arabic, tab and newline are kept. Pinned by `tests/cv-auto-apply-unstorable-characters.test.ts`.
 - 🔴 **DOCLING READS A PDF OR WORD CV FIRST ONLY WHEN `DOCLING_URL` NAMES A CONTAINER THIS COMPANY RUNS, AND ANY FAILURE FALLS BACK TO THE BOUNDED LOCAL READER** (owner, 15 Dec 2026). `readCvTextWithDocling` (`cv-docling.ts`) is dormant when the address is blank, refuses plain http off this machine (a CV is personal data), sends `X-Api-Key` from `DOCLING_API_KEY`, and answers null for a refusal, a timeout or text too short to be a CV. Never a public demo instance. Pinned by `tests/cv-docling.test.ts`.
+- 🔴 **A LANGUAGE'S LEVEL IS READ FROM ITS OWN PART OF THE LINE, A PROJECT'S GRADE IS NEVER THE DEGREE'S, AND DATES PRINTED UNDER A TITLE TAKE THE LINES ABOVE THEM** (31 Dec 2026, old against new on 230 real CVs). "Arabic: Native | English: Good" had filed the English as Native on one CV in five; a language with no level of its own is left without one, never lent its neighbour's (`partAboutLanguage`), and the level is stored as `level`, the key the form shows (789 were stored as `proficiency` and never seen). "Graduation Project: Excellent" is skipped by `findGrade`. In `work.ts` the lines above the dates count only when a bullet follows the dates. After a change here compare old and new over real CVs and read every value that is LOST. Pinned by `tests/recruitment-rule-extraction.test.ts`.
 <!-- module-memory:rules:end -->
 
 **Memory notes (0):** none filed under this module yet.
