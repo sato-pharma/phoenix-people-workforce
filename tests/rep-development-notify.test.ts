@@ -461,7 +461,7 @@ export async function runRepDevelopmentNotifyTests() {
   {
     const { deps, sent, reads } = fakeDeps({ appraisalOpenToTrainingManager: false });
     const result = await notifyRepDevelopmentEvent(event("appraisalShared"), deps);
-    assert.deepEqual(sent, [], "a shared appraisal sends nothing");
+    assert.equal(sent.length, 0, "a shared appraisal sends nothing");
     assert.equal(result.reason, "nobody_to_tell");
     assert.ok(!reads.includes("training-managers"), "and the Training Managers are not even read");
     assert.deepEqual(await sendRepDevelopmentWeeklyList(weeklyList, deps), { skipped: 0, told: 1 }, "the weekly list goes to the District Manager");
