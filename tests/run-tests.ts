@@ -9275,6 +9275,10 @@ await runTest(
 await runTest(
   "NEW HIRE ACCOUNTS: the SFE Manager sends a new hire their account and can change nobody's access (owner, 2026-11-03 — \"without changing in access or authorities or anything\")",
   runNewHireAccountsTests,
+);
+
+await runTest(
+  "STARTER LOGINS: Phoenix sends each new starter their login by itself, once, from 3 days before the start date (owner, 31 Dec 2026 — \"Send logins itself\")",
   runStarterLoginsTests,
 );
 
