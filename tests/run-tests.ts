@@ -3771,6 +3771,7 @@ import { runSosWeeklyReviewFixesTests } from "./sos-weekly-review-fixes.test.ts"
 import { runHeadOfficeAttendanceCellLinkTests, runStoredSupportNoticeRemapTests, runSupportNoticeReviewLinkTests } from "./dead-links-attendance-cell-and-support-notice.test.ts";
 import { runRecruitmentReviewFixesTests } from "./recruitment-review-fixes.test.ts";
 import { runWeeklyVanishedDepotSalesTests } from "./weekly-vanished-depot-sales.test.ts";
+import { runWeeklyTrendYearsTests } from "./weekly-trend-years.test.ts";
 import { runPagedListTests } from "./paged-list.test.ts";
 
 import { runPageNotFoundTests } from "./page-not-found.test.ts";
@@ -14581,6 +14582,7 @@ await runTest("dead links: a stored support notice carrying the retired /admin/n
 await runTest("field CRM exports and stored ids (23 Dec 2026): the eleventh export in a minute is refused in words the page shows, an unreadable limit answers a sentence, a mapping stores the HR id as it is written, a file is named by the Cairo day, and a flagged visit counted elsewhere is not called uncounted", runFieldCrmExportsAndIdsTests);
 await runTest("the recruitment review's fixes (23 Dec 2026): one booking to a session's slot and its own Zoom meeting kept until the slot is saved, a session moves over its own neighbours, a seat that could not be read is said as that on the joining form and on Mark as hired, a Facebook lead nobody asked Meta about keeps its attempt, a job title's author is stored in the stored spelling, and Facebook's size limit is counted in bytes before the body is read", runRecruitmentReviewFixesTests);
 await runTest("weekly sales on an earlier sheet that the distributor's last sheet of the month no longer holds are named on the Weekly Sales Dashboard, in the viewer's own scope and selection, and no figure changes", runWeeklyVanishedDepotSalesTests);
+await runTest("the weekly sales trend draws the newest year in focus and the year before it receding, and names no year", runWeeklyTrendYearsTests);
 await runTest("Monthly Closing review fixes (23 Dec 2026): a published or locked month's targets are neither saved nor dropped, not even when the guard cannot be read; a month published again after a withdrawal takes a new time; a National Sales Manager opens his whole line and a rep does not; a manager with no line sees no sales; and a brick drill-down follows its own month", runMonthlyClosingReviewFixesTests);
 await runTest("Monthly Closing review fixes, the other six (23 Dec 2026): the territory re-stamp holds back a published line and not its month; area names follow their own month; a portal screen never prints database text; only an offered line and month can be published; a withdrawal names its person; and a month published again takes new figures", runMonthlyClosingReviewFixes2Tests);
 await runTest("the brick list on Sales Upload, SoS Mapping and Master Database opens against its own box and inside the screen, and a file held by unmapped pharmacies is never called importable", runBrickListUnderItsBoxTests);

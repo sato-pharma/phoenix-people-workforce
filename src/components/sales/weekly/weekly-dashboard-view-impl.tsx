@@ -58,6 +58,7 @@ import {
   weeklyWeekUnits,
 } from "@/lib/sales/weekly/unit-totals";
 import { cairoDate } from "@/lib/format/cairo-datetime";
+import { trendYearOf, trendYearRole, type TrendYearRole } from "@/lib/sales/weekly/trend-years";
 
 // THE FITS-THE-SCREEN AND SQUARE-EDGE GOLDEN RULES (AGENTS.md §4). Every table here is `w-full
 // table-fixed` with its column widths declared in weekly-table-widths.ts, so none can grow past the
@@ -1478,19 +1479,18 @@ function PanelTitle({
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Weekly sales-value trend — year-aware smooth area chart (white surface, calm).
-// 2025 = muted slate-blue (the "past"); 2026 = brand orange (the "now"); any other
-// year falls back to neutral slate so the chart never breaks on long/odd spans.
+// The newest year drawn = brand orange (the "now"); the year before it = muted blue; older
+// years = neutral slate (src/lib/sales/weekly/trend-years.ts). No year is named here.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Per-year stroke colors. Distributors are NEVER drawn as extra lines — they live
+// Stroke color by the year's role. Distributors are NEVER drawn as extra lines — they live
 // only inside the tooltip, so the chart stays quiet.
-const TREND_YEAR_COLOR: Record<string, string> = {
-  "2025": "#60A5FA", // blue-400 — quiet past year
-  "2026": "#F97316", // brand orange — current year (focal)
+const TREND_ROLE_COLOR: Record<TrendYearRole, string> = {
+  now: "#F97316", // brand orange — the newest year (focal)
+  before: "#60A5FA", // blue-400 — the year before, quiet
+  older: "#94A3B8", // slate — anything older
 };
-const TREND_YEAR_FALLBACK = "#94A3B8"; // slate — any other year
 const TREND_SELECTED = "#EA580C"; // deep brand orange — selected emphasis
-const trendYearColor = (year: string) => TREND_YEAR_COLOR[year] ?? TREND_YEAR_FALLBACK;
 
 const TREND_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 // Full-date x-axis tick: "2026-05-18" -> "18 May".
@@ -1522,15 +1522,18 @@ type TrendDatum = {
   weekStart: string;
   /** "W1 May" week-of-month label for the axis + tooltip */
   label: string;
-  year: string;
+  role: TrendYearRole;
   total: number;
   selected: boolean;
   wow: number | null; // week-over-week ratio vs the previous in-scope week
   byDistributor: { distributorCode: string; distributorName: string; salesValue: number }[];
-  v2025: number | null;
-  v2026: number | null;
-  vOther: number | null;
+  vNow: number | null;
+  vBefore: number | null;
+  vOlder: number | null;
 };
+
+/** The value channel each role is drawn from. */
+const TREND_ROLE_CHANNEL = { now: "vNow", before: "vBefore", older: "vOlder" } as const;
 
 // Per-point dot — a small clean ring on every week, and a larger ringed marker on
 // selected weeks. Keyed off the datum payload (NOT the x category), so it can never
@@ -1542,7 +1545,7 @@ type TrendDotProps = {
   color?: string;
 };
 
-function TrendDot({ cx, cy, payload, color = TREND_YEAR_FALLBACK }: TrendDotProps) {
+function TrendDot({ cx, cy, payload, color = TREND_ROLE_COLOR.older }: TrendDotProps) {
   if (cx == null || cy == null) return null;
   if (payload?.selected) {
     return (
@@ -1566,7 +1569,7 @@ function TrendTooltip({
   const datum = active ? payload?.find((entry) => entry.payload)?.payload : undefined;
   if (!datum) return null;
 
-  const color = trendYearColor(datum.year);
+  const color = TREND_ROLE_COLOR[datum.role];
   const breakdown = [...datum.byDistributor].filter((d) => d.salesValue > 0).sort((a, b) => b.salesValue - a.salesValue);
   const top = breakdown.slice(0, 4);
   const rest = breakdown.slice(4);
@@ -1634,26 +1637,28 @@ function TrendStrip({ trend, selected }: { trend: WeeklyDashboard["trend"]; sele
 
   const { chartData, years, multiYear, yearBoundaries } = useMemo(() => {
     const seen = new Set<string>();
-    const boundaries: string[] = [];
+    const boundaries: Array<{ weekStart: string; year: string }> = [];
+    const newestYear = trend.map(trendYearOf).sort().at(-1) ?? "";
     const rows: TrendDatum[] = trend.map((point, index) => {
-      const year = point.weekStart.slice(0, 4);
+      const year = trendYearOf(point);
+      const role = trendYearRole(year, newestYear);
       if (!seen.has(year)) {
         seen.add(year);
-        boundaries.push(point.weekStart);
+        boundaries.push({ weekStart: point.weekStart, year });
       }
       const prev = index > 0 ? trend[index - 1] : null;
       const wow = prev && prev.salesValue !== 0 ? (point.salesValue - prev.salesValue) / prev.salesValue : null;
       return {
         weekStart: point.weekStart,
         label: weekOfMonthLabel(point.weekNumber, point.cycleMonth, point.weekStart),
-        year,
+        role,
         total: point.salesValue,
         selected: selectedSet.has(point.weekStart),
         wow,
         byDistributor: point.byDistributor ?? [],
-        v2025: year === "2025" ? point.salesValue : null,
-        v2026: year === "2026" ? point.salesValue : null,
-        vOther: year === "2025" || year === "2026" ? null : point.salesValue,
+        vNow: role === "now" ? point.salesValue : null,
+        vBefore: role === "before" ? point.salesValue : null,
+        vOlder: role === "older" ? point.salesValue : null,
       };
     });
 
@@ -1662,16 +1667,13 @@ function TrendStrip({ trend, selected }: { trend: WeeklyDashboard["trend"]; sele
     for (let i = 1; i < rows.length; i += 1) {
       const prevRow = rows[i - 1];
       const currRow = rows[i];
-      if (prevRow.year === currRow.year) continue;
-      if (currRow.v2026 !== null) prevRow.v2026 = prevRow.total;
-      else if (currRow.v2025 !== null) prevRow.v2025 = prevRow.total;
-      else prevRow.vOther = prevRow.total;
+      if (prevRow.role !== currRow.role) prevRow[TREND_ROLE_CHANNEL[currRow.role]] = prevRow.total;
     }
 
     const ys = [...seen].sort();
     return {
       chartData: rows,
-      years: ys,
+      years: ys.map((year) => ({ role: trendYearRole(year, newestYear), year })),
       multiYear: ys.length > 1,
       yearBoundaries: boundaries.slice(1), // first year needs no divider
     };
@@ -1707,7 +1709,7 @@ function TrendStrip({ trend, selected }: { trend: WeeklyDashboard["trend"]; sele
     );
   }
 
-  const hasOther = chartData.some((d) => d.vOther !== null);
+  const hasOlder = chartData.some((d) => d.vOlder !== null);
   const labelByWeekStart = new Map(chartData.map((d) => [d.weekStart, d.label]));
 
   return (
@@ -1722,9 +1724,9 @@ function TrendStrip({ trend, selected }: { trend: WeeklyDashboard["trend"]; sele
             <span className="text-phx-xs font-bold text-phx-ink-faint">{trend.length} weeks</span>
             {multiYear && (
               <span className="flex items-center gap-2 border-l border-phx-line pl-2.5">
-                {years.map((year) => (
+                {years.map(({ role, year }) => (
                   <span className="flex items-center gap-1" key={year}>
-                    <span className="inline-block h-1.5 w-3" style={{ background: trendYearColor(year) }} />
+                    <span className="inline-block h-1.5 w-3" style={{ background: TREND_ROLE_COLOR[role] }} />
                     <span className="text-phx-sm font-bold tabular-nums text-phx-ink-faint">{year}</span>
                   </span>
                 ))}
@@ -1750,15 +1752,15 @@ function TrendStrip({ trend, selected }: { trend: WeeklyDashboard["trend"]; sele
         <ResponsiveContainer height="100%" width="100%">
           <AreaChart data={chartData} margin={{ bottom: 4, left: -12, right: 10, top: 14 }}>
             <defs>
-              <linearGradient id="trendFill2026" x1="0" x2="0" y1="0" y2="1">
+              <linearGradient id="trendFillNow" x1="0" x2="0" y1="0" y2="1">
                 <stop offset="0%" stopColor="#F97316" stopOpacity={0.2} />
                 <stop offset="100%" stopColor="#F97316" stopOpacity={0.01} />
               </linearGradient>
-              <linearGradient id="trendFill2025" x1="0" x2="0" y1="0" y2="1">
+              <linearGradient id="trendFillBefore" x1="0" x2="0" y1="0" y2="1">
                 <stop offset="0%" stopColor="#60A5FA" stopOpacity={0.16} />
                 <stop offset="100%" stopColor="#60A5FA" stopOpacity={0.01} />
               </linearGradient>
-              <linearGradient id="trendFillOther" x1="0" x2="0" y1="0" y2="1">
+              <linearGradient id="trendFillOlder" x1="0" x2="0" y1="0" y2="1">
                 <stop offset="0%" stopColor="#94A3B8" stopOpacity={0.14} />
                 <stop offset="100%" stopColor="#94A3B8" stopOpacity={0.01} />
               </linearGradient>
@@ -1797,53 +1799,53 @@ function TrendStrip({ trend, selected }: { trend: WeeklyDashboard["trend"]; sele
               yearBoundaries.map((boundary) => (
                 <ReferenceLine
                   ifOverflow="extendDomain"
-                  key={boundary}
-                  label={{ fill: "#94A3B8", fontSize: 10, fontWeight: 700, position: "insideTopRight", value: boundary.slice(0, 4) }}
+                  key={boundary.weekStart}
+                  label={{ fill: "#94A3B8", fontSize: 10, fontWeight: 700, position: "insideTopRight", value: boundary.year }}
                   stroke="#CBD5E1"
                   strokeDasharray="2 4"
-                  x={boundary}
+                  x={boundary.weekStart}
                 />
               ))}
 
-            {/* Prior year (2025) — calm blue, recedes. */}
+            {/* The year before — calm blue, recedes. */}
             <Area
               activeDot={{ fill: "#FFFFFF", r: 4, stroke: "#60A5FA", strokeWidth: 2.5 }}
               animationDuration={650}
               animationEasing="ease-out"
               connectNulls
-              dataKey="v2025"
+              dataKey="vBefore"
               dot={<TrendDot color="#60A5FA" />}
-              fill="url(#trendFill2025)"
+              fill="url(#trendFillBefore)"
               isAnimationActive
               stroke="#60A5FA"
               strokeWidth={2}
               type="monotone"
             />
-            {/* Current year (2026) — brand orange, the focal line. */}
+            {/* The newest year — brand orange, the focal line. */}
             <Area
               activeDot={{ fill: "#FFFFFF", r: 5, stroke: "#F97316", strokeWidth: 3 }}
               animationBegin={140}
               animationDuration={700}
               animationEasing="ease-out"
               connectNulls
-              dataKey="v2026"
+              dataKey="vNow"
               dot={<TrendDot color="#F97316" />}
-              fill="url(#trendFill2026)"
+              fill="url(#trendFillNow)"
               isAnimationActive
               stroke="#F97316"
               strokeWidth={2.5}
               type="monotone"
             />
-            {/* Fallback for any year that is not 2025/2026 — never breaks. */}
-            {hasOther && (
+            {/* Anything older than that. */}
+            {hasOlder && (
               <Area
                 activeDot={{ fill: "#FFFFFF", r: 4, stroke: "#94A3B8", strokeWidth: 2.5 }}
                 animationDuration={650}
                 animationEasing="ease-out"
                 connectNulls
-                dataKey="vOther"
+                dataKey="vOlder"
                 dot={<TrendDot color="#94A3B8" />}
-                fill="url(#trendFillOther)"
+                fill="url(#trendFillOlder)"
                 isAnimationActive
                 stroke="#94A3B8"
                 strokeWidth={2}
