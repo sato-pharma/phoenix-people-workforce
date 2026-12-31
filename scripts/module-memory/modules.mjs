@@ -676,6 +676,7 @@ const HAND_MODULES = [
       "src/components/new-hire-accounts/**",
       "app/**/new-hire-accounts/**",
       "tests/new-hire-accounts*",
+      "tests/starter-logins*",
     ],
     keywords: ["new hire accounts", "new hire account", "send the account"],
     tables: [],

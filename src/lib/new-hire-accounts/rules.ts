@@ -148,4 +148,4 @@ export function newHireMissingText(channel: NewHireChannel): string {
 
 /** What the page's one note says: what a press does, and what it never does. */
 export const NEW_HIRE_ACCOUNTS_EXPLAINER =
-  "These are new medical reps and district managers who have not set a password yet. Each button sends one person their username and a temporary password. The temporary password works for 7 days, and sending again cancels the last one. Nothing here changes anybody's role, line, manager or access. A person leaves this list when they set their password.";
+  "These are new medical reps and district managers who have not set a password yet. Each button sends one person their username and a temporary password. The temporary password works for 7 days, and sending again cancels the last one. Phoenix sends it by itself to the private email from 3 days before the hire date, if nobody has sent it yet. Nothing here changes anybody's role, line, manager or access. A person leaves this list when they set their password.";

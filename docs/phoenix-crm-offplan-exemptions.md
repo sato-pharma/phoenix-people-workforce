@@ -183,7 +183,13 @@ reads logins and the audit trail and the module may not.
   Email and WhatsApp send a username and a temporary password since 12 Nov 2026, under an audit action of their own. The
   page read only the older one until 31 Dec 2026, so those sends stood as "Not sent yet" and a second press did not ask.
   `NEW_HIRE_SEND_ACTIONS` now names both, and the test reads the names from the sender itself.
-- **A private address is for this person-pressed link only.** The self-service reset code still goes to the Sato mailbox.
+- **A private address is for a person's press here and for the automatic send below.** The self-service reset code still
+  goes to the Sato mailbox.
+- **Phoenix sends it by itself since 31 Dec 2026** (owner: "Send logins itself"). The morning job `starter-logins` emails
+  the username and a temporary password to the personal address of each new starter who was never sent one, of any role but
+  Super Admin and CEO, from 3 days before the start date until 7 days after it. The password lasts 7 days, so one sent weeks
+  ahead would have run out. The page shows "By Phoenix" for those. The Super Admin is told of each one, of a starter with no
+  personal email, and of an email the address refused: on 29 Dec a login email came back and nobody was told.
 - **The chosen mailbox passes the Recipient Assurance Guard by name** (3 Nov 2026). The guard knows only Sato addresses.
   The first private send, PD-0036's at 16:31 Cairo, was refused at every try because she has no Sato mailbox, while
   the audit row and the screen said sent. A person with a Sato mailbox would have had it added beside the one chosen.

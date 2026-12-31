@@ -1837,6 +1837,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 ### Send a new starter their Phoenix login ("send X's login", "send it to the personal email")
 
 The New Hire Accounts page's own send: a username and a temporary password that works for 7 days.
+Phoenix does this by itself from 3 days before the start date (`starter-logins`); by hand only when it is wanted sooner.
 
 - **First:** the person is active, has a start date and has never set a password, and the address is the one he chose. Read
   `audit_logs` for `temporary_password_sent` on that login: 🔴 a second send stops the first password.

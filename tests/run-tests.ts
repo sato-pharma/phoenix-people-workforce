@@ -2542,6 +2542,7 @@ import { runPhoenixCrmVisitRecordingTests } from "./phoenix-crm-visit-recording.
 import { runPhoenixCrmVenueCapsTests } from "./phoenix-crm-venue-caps.test.ts";
 import { runPhoenixCrmRepExceptionsTests } from "./phoenix-crm-rep-exceptions.test.ts";
 import { runNewHireAccountsTests } from "./new-hire-accounts.test.ts";
+import { runStarterLoginsTests } from "./starter-logins.test.ts";
 import { runPhoenixCrmDoubleVisitRequestsTests } from "./phoenix-crm-double-visit-requests.test.ts";
 import { runPhoenixCrmMyMapTests } from "./phoenix-crm-my-map.test.ts";
 import { runOpenMapEngineTests } from "./open-map-engine.test.ts";
@@ -9274,6 +9275,7 @@ await runTest(
 await runTest(
   "NEW HIRE ACCOUNTS: the SFE Manager sends a new hire their account and can change nobody's access (owner, 2026-11-03 — \"without changing in access or authorities or anything\")",
   runNewHireAccountsTests,
+  runStarterLoginsTests,
 );
 
 await runTest(
