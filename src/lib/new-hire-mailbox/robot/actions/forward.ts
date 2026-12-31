@@ -28,10 +28,39 @@ export function robotActionPath(action: RobotAction): string {
  */
 const ROBOT_FORWARD_TIMEOUT_MS = 14 * 60_000;
 
+/** Waking took 10 s when it was measured (31 Dec 2026); three tries cover a slow start and one refused call. */
+const ROBOT_WAKE_TRIES = 3;
+const ROBOT_WAKE_TIMEOUT_MS = 30_000;
+const ROBOT_WAKE_PAUSE_MS = 2_000;
+
 type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
 function failed(status: number, message: string, error: string): NextResponse {
   return NextResponse.json({ error, message, success: false }, { status });
+}
+
+/**
+ * Wake the robot service, which sleeps between its runs (owner, 31 Dec 2026, "Let it sleep"): Railway stops an idle
+ * container and starts it on the next request, and that first request may be answered 502. So the first request is
+ * this one, a read that does nothing, and the button's own POST is sent once, to a service that is up. The POST is
+ * never the thing retried: it drives real mailboxes.
+ */
+async function wakeRobotService(base: string, fetchImpl: FetchLike, pauseMs: number): Promise<boolean> {
+  for (let attempt = 1; attempt <= ROBOT_WAKE_TRIES; attempt += 1) {
+    try {
+      const response = await fetchImpl(new URL("/api/healthz", `${base}/`).toString(), {
+        cache: "no-store",
+        method: "GET",
+        signal: AbortSignal.timeout(ROBOT_WAKE_TIMEOUT_MS),
+      });
+      await response.body?.cancel().catch(() => undefined);
+      if (response.ok) return true;
+    } catch {
+      // Not up yet; the next try answers it, and the caller says so when none does.
+    }
+    if (attempt < ROBOT_WAKE_TRIES) await new Promise((resolve) => setTimeout(resolve, pauseMs));
+  }
+  return false;
 }
 
 /**
@@ -53,6 +82,7 @@ export async function forwardToRobotService(input: {
   secret?: string | undefined;
   timeoutMs?: number;
   url?: string | null;
+  wakePauseMs?: number;
 }): Promise<NextResponse> {
   const base = input.url === undefined ? robotServiceUrl() : input.url;
   const secret = String((input.secret === undefined ? process.env.CRON_SECRET : input.secret) ?? "").trim();
@@ -71,6 +101,16 @@ export async function forwardToRobotService(input: {
   }
 
   const fetchImpl: FetchLike = input.fetchImpl ?? ((url, init) => fetch(url, init));
+  if (!(await wakeRobotService(base, fetchImpl, input.wakePauseMs ?? ROBOT_WAKE_PAUSE_MS))) {
+    logError("The robot service did not wake for a button", {
+      labels: { action: input.action, event: "robot_service_wake_failed" },
+    });
+    return failed(
+      502,
+      `The robot service (${ROBOT_SERVICE_NAME}) did not start, so nothing was sent to it and nothing was run. Press it again in a minute.`,
+      "robot_service_unreachable",
+    );
+  }
   let response: Response;
   try {
     response = await fetchImpl(target.toString(), {

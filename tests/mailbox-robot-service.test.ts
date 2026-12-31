@@ -263,10 +263,18 @@ async function runWebRouteCases() {
 async function runForwarderCases() {
   type Call = { body: string; headers: Record<string, string>; method: string; url: string };
   const calls: Call[] = [];
-  const answering = (status: number, body: string) => async (url: string, init: RequestInit) => {
+  const wakes: string[] = [];
+  /** The robot service answering its wake call, then whatever the case says. */
+  const awake = (then: (url: string, init: RequestInit) => Promise<Response>) => async (url: string, init: RequestInit) => {
+    if (init.method !== "GET") return then(url, init);
+    wakes.push(url);
+    assert.equal(init.headers, undefined, "the wake call carries no credential");
+    return new Response("{}", { status: 200 });
+  };
+  const answering = (status: number, body: string) => awake(async (url: string, init: RequestInit) => {
     calls.push({ body: String(init.body), headers: init.headers as Record<string, string>, method: String(init.method), url });
     return new Response(body, { headers: { "content-type": "application/json" }, status });
-  };
+  });
   const actor = { hrId: "B-10", loginId: "login-1" };
 
   const passed = await forwardToRobotService({
@@ -283,13 +291,35 @@ async function runForwarderCases() {
   assert.equal(calls[0].method, "POST");
   assert.equal(calls[0].headers.Authorization, `Bearer ${SECRET}`, "with the CRON_SECRET bearer");
   assert.deepEqual(JSON.parse(calls[0].body), { actor, request: { dryRun: false, named: ["a@b.c"] } }, "carrying who asked, for the audit row");
+  assert.deepEqual(wakes, [`${URL_ON}/api/healthz`], "after one read that wakes the service, which sleeps between its runs");
+
+  // Asleep: the first call is refused while it starts, the next one answers, and the button is sent ONCE.
+  for (const [asleep, posts, status] of [[1, 1, 200], [3, 0, 502]] as const) {
+    let reads = 0;
+    let sent = 0;
+    const woken = await forwardToRobotService({
+      action: "adopt",
+      actor,
+      fetchImpl: async (_url, init) => {
+        if (init.method === "GET") return new Response("", { status: (reads += 1) <= asleep ? 502 : 200 });
+        sent += 1;
+        return new Response("{}", { status: 200 });
+      },
+      request: { dryRun: false },
+      secret: SECRET,
+      url: URL_ON,
+      wakePauseMs: 0,
+    });
+    assert.deepEqual([woken.status, sent], [status, posts], `🔴 refused ${asleep} time(s): the button is sent ${posts} time(s), never into a service that is not up`);
+    if (posts === 0) assert.match(await woken.text(), /nothing was run/, "and the person is told nothing ran");
+  }
 
   const failing = await forwardToRobotService({
     action: "invite-inbox",
     actor,
-    fetchImpl: async () => {
+    fetchImpl: awake(async () => {
       throw new TypeError(`fetch failed: ${SECRET}`);
-    },
+    }),
     request: { dryRun: false },
     secret: SECRET,
     url: URL_ON,
@@ -302,9 +332,9 @@ async function runForwarderCases() {
   const timedOut = await forwardToRobotService({
     action: "app-password-rehearsal",
     actor,
-    fetchImpl: async () => {
+    fetchImpl: awake(async () => {
       throw new DOMException("timed out", "TimeoutError");
-    },
+    }),
     request: { dryRun: false },
     secret: SECRET,
     url: URL_ON,
@@ -381,6 +411,15 @@ function runCronJobCases() {
   assert.ok(job, "scripts/cronjob-sync.mjs declares the robot service's cron job");
   assert.equal(job.base, ROBOT, "it calls the robot service — the website and the worker answer it 503 wrong_process");
   assert.equal(job.path, "/api/cron/mailbox-robots");
+  // The service sleeps between its runs (31 Dec 2026), so it is woken in the minutes just before this one: Railway
+  // puts it back to sleep after five quiet minutes, so an earlier wake would be wasted.
+  const wake = (DECLARED_JOBS as unknown as Record<string, DeclaredJob>)["mailbox-robots-wake"];
+  assert.ok(wake && wake.enabled !== false && wake.base === ROBOT && wake.path === "/api/healthz", "🔴 nothing wakes the robot service before its run");
+  assert.deepEqual(wake.schedule.hours, job.schedule.hours, "in the same hour");
+  for (const minute of wake.schedule.minutes) {
+    const before = job.schedule.minutes[0] - minute;
+    assert.ok(before >= 1 && before <= 4, `🔴 the wake call at minute ${minute} is ${before} minutes before the run; it must be 1 to 4`);
+  }
   const declaredOn = job.enabled !== false;
   for (const splitOn of [false, true]) {
     const heartbeat = jobSchedulesFor(splitOn).find((declaration) => declaration.slug === "phoenix-mailbox-robots");

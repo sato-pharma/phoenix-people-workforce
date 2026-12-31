@@ -145,11 +145,14 @@ export default defineRailway(() => {
   const phoenixWorkforceRobot = service("phoenix-workforce-robot", {
     source: github("sato-pharma/phoenix-people-workforce", { checkSuites: false }),
     replicas: { "europe-west4-drams3a": 1 },
+    // sleepApplication (owner, 2026-12-31, "Let it sleep"): it works a few minutes a day and was billed for all of it.
+    // The scheduler wakes it before its run and the website wakes it before a button (docs/deployment.md, "The robot service").
     deploy: {
       healthcheckPath: "/api/readyz",
       healthcheckTimeout: 900,
       restartPolicyType: "ON_FAILURE",
       restartPolicyMaxRetries: 10,
+      sleepApplication: true,
     },
     env: { APP_ENV: preserve(), CRON_SECRET: preserve(), HEALTHCHECKS_PING_KEY: preserve(), MAILBOX_MONITOR_SECRET: preserve(), NEXT_PUBLIC_APP_URL: preserve(), NEXT_PUBLIC_SUPABASE_ANON_KEY: preserve(), NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: preserve(), NEXT_PUBLIC_SUPABASE_URL: preserve(), PHOENIX_AUTH_SECRET: preserve(), PHOENIX_NEW_MAILBOX_INITIAL_PASSWORD: preserve(), PHOENIX_PROCESS_ROLE: preserve(), PHOENIX_TURBIFY_ADMIN_PASSWORD: preserve(), PHOENIX_TURBIFY_ADMIN_USER: preserve(), PHOENIX_TURBIFY_JOINER_DRY_RUN: preserve(), PHOENIX_TURBIFY_JOINER_ENABLED: preserve(), PHOENIX_TURBIFY_REPORT_CONTROLS: preserve(), PHOENIX_TURBIFY_ROBOT_DRY_RUN: preserve(), PHOENIX_TURBIFY_ROBOT_ENABLED: preserve(), SUPABASE_SERVICE_ROLE_KEY: preserve() },
   });

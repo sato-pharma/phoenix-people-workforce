@@ -40,8 +40,8 @@ HOLDS every minute, busy or idle, at about $10 a month per GB. All five projects
 | The tablet server's database | $2.16 | — |
 | The nightly backup | $1.37 | The data it sends to Google Drive |
 
-**Changed that morning, on his word "All three now".** No code and no `config apply`: variables, one service setting, one
-`railway redeploy` each.
+**Changed that day, on his words "All three now" and "Let it sleep".** No `config apply`: variables, a service setting, one
+`railway redeploy` each. Only the robot needed code.
 
 - `phoenix-headwind`: `JAVA_TOOL_OPTIONS` became `-Xms64m -Xmx768m -XX:+UseSerialGC -XX:MinHeapFreeRatio=20
   -XX:MaxHeapFreeRatio=40 -XX:ActiveProcessorCount=4`, and `MALLOC_ARENA_MAX=2` was added. The ceiling did not move, so it has
@@ -49,6 +49,7 @@ HOLDS every minute, busy or idle, at about $10 a month per GB. All five projects
   which there is above any cap worth setting, so it takes the whole cap at the first second. Always give `-Xms` too.
 - `satopharma` `web`: `MALLOC_ARENA_MAX=2`. A Debian (`-slim`) Node image on a 48-core host keeps up to 64 MB per thread
   that it never gives back; the process map showed more than a dozen such blocks. Phoenix's own image is Alpine and does not do this.
+- The robot: `sleepApplication` on, with the release that wakes it first ("Let it sleep", the same day; "The robot service").
 - Staging: `sleepApplication` on and `PHOENIX_PROCESS_ROLE=web`. The first visit after a quiet spell wakes it and can be slow or
   answer 502 once. The role is needed because the film studio's timer reads the database every 20 seconds, and anything a
   service sends keeps it awake. So on staging the four worker-only cron routes now answer 503 `wrong_process`.
@@ -1626,6 +1627,19 @@ Its private network name is `phoenix-workforce-robot.railway.internal`, matching
 named the service `thorough-motivation` at creation, and the private name kept that after the service
 was renamed. Nothing called it. It was renamed on 14 Nov 2026 with no deployment, through
 `privateNetworkEndpointRename` in `railway api`. The dashboard's service rename does not change it.
+
+**It sleeps between its runs** (owner, 31 Dec 2026, *"Let it sleep"*). It works a few minutes a day and was billed for all
+of it, about $4.90 a month. With `sleepApplication` on, Railway stops the container after 5 to 10 minutes in which it
+sent nothing, and starts it on the next request. Waking took 10 s when measured, and that first request may be
+answered 502, so nothing that matters is ever the first request:
+
+- cron-job.org job `9196144` (`mailbox-robots-wake`) reads its `/api/healthz` at 08:18 and 08:19 Cairo, before the 08:20 run;
+- `forwardToRobotService` reads the same address, up to three times, before it sends a button. The button's own request is
+  sent once and never repeated, because it drives real mailboxes. If the service never starts, the person is told that
+  nothing was run.
+
+🔴 **A timer added to this service that sends anything keeps it awake and billed all day.** To read its state: its newest
+deployment says `SLEEPING` in `railway api` (`deployments { status }`). The daily drift check says so if sleeping is switched off.
 
 **The order — each step only after the one before is proven** (kept as the account of how it was
 done, and as the way to rebuild it):
