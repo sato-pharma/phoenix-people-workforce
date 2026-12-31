@@ -5,10 +5,9 @@ import path from "node:path";
 import { stripComments } from "./support/comment-strip.ts";
 
 // New Hire Mailboxes (src/lib/new-hire-mailbox/). Owner instruction 2026-09-18: when an employee is
-// added, their Turbify mailbox is taken care of and its app password lands in Phoenix, so the new
-// hire's My email works on day one with nothing for them to do. Turbify has no API for mailboxes or
-// app passwords, so one person does the Turbify half on the New Hire Mailboxes page; everything
-// around it is Phoenix's.
+// added, their Turbify mailbox is taken care of. Since 31 Dec 2026 the robot makes it and the invitation
+// goes to the person's own personal email (tests/new-hire-mailbox-invitation.test.ts); this file holds
+// the address, the notice, the page's route and the table.
 //
 // PURE: the suite runs with production credentials, so this file calls only the two modules that do
 // no I/O (address.ts, messages.ts) and reads everything else as source. Each section names the
@@ -153,15 +152,20 @@ export async function runNewHireMailboxTests() {
     hrId: "S-2044",
     jobTitle: "Medical Representative",
     lineName: "Pedia",
+    personalEmail: "mona@example.com",
   };
-  assert.equal(messages.newHireMailboxTitle(subject), "New employee — company email needed: Mona Ali");
+  assert.equal(
+    messages.newHireMailboxTitle({ ...subject, emailAddress: null }), "New employee — company email needed: Mona Ali",
+    "the title asks for something only when something is missing",
+  );
   const body = messages.newHireMailboxMessage(subject);
   assert.ok(body.includes("mona.ali@satopharma.com"), "the body names the address to create");
-  assert.ok(body.includes('"Phoenix email"'), "the body names the app password the way Turbify will list it");
+  assert.ok(body.includes("mona@example.com"), "and where the invitation goes");
+  assert.ok(messages.NEW_HIRE_MAILBOX_STEPS.at(-1)?.includes('"Phoenix email"'), "the page names the app password the way Turbify will list it");
   const details = messages.newHireMailboxDetails(subject);
   assert.deepEqual(
     details.map((detail) => detail.label),
-    ["Employee", "Job title", "Line", "Hiring date", "Email to create"],
+    ["Employee", "Job title", "Line", "Hiring date", "Email to create", "Invitation goes to"],
   );
   assert.equal(details.find((detail) => detail.label === "Hiring date")?.value, "20 September 2026");
   for (const detail of details) {
@@ -169,7 +173,7 @@ export async function runNewHireMailboxTests() {
   }
   assert.ok(!details.some((detail) => /mobile|phone/i.test(detail.label)), "the notice carries no mobile number");
   assert.equal(
-    messages.newHireMailboxDetails({ ...subject, emailAddress: null }).at(-1)?.value,
+    messages.newHireMailboxDetails({ ...subject, emailAddress: null }).find((detail) => detail.label === "Email to create")?.value,
     messages.NO_ADDRESS_YET,
   );
   assert.equal(messages.newHireMailboxHref("S-2044"), "/new-hire-mailboxes?hrId=S-2044");

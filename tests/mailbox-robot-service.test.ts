@@ -412,7 +412,7 @@ function runHeartbeatVerdictCases() {
   const off = { dryRun: true, enabled: false, error: null, ran: false, result: null };
   const leaverResult = (failed: number) => ({ deferred: 0, deleted: 0, dryRun: false, failed, refused: 0, reset: 0 });
   const joinerResult = (over: Record<string, unknown> = {}) => ({
-    blocked: null, considered: 3, deferred: 0, dryRun: false, enabled: true, existing: 0, failed: 0, outcomes: [], partial: 0, provisioned: 0, refused: 0,
+    blocked: null, considered: 3, deferred: 0, dryRun: false, enabled: true, existing: 0, failed: 0, invited: 0, outcomes: [], partial: 0, refused: 0,
     ...over,
   });
   const leaver = (over: Record<string, unknown>) => ({ ...off, enabled: true, ran: true, ...over }) as never;
@@ -425,7 +425,7 @@ function runHeartbeatVerdictCases() {
   assert.match(measured, /^The new-hire mailbox robot could not run: Turbify refused the administrator's sign-in/);
 
   assert.equal(mailboxRobotsRunFailure(off as never, off as never), null, "both robots off: nothing failed");
-  assert.equal(mailboxRobotsRunFailure(off as never, joiner({ result: joinerResult({ provisioned: 2 }) })), null, "a run that created mailboxes succeeded");
+  assert.equal(mailboxRobotsRunFailure(off as never, joiner({ result: joinerResult({ invited: 2 }) })), null, "a run that created mailboxes succeeded");
   assert.equal(
     mailboxRobotsRunFailure(leaver({ result: leaverResult(0) }), joiner({ result: joinerResult({ deferred: 4, partial: 1, refused: 2 }) })),
     null,

@@ -15,9 +15,8 @@
  *   2. Dry run is the DEFAULT once enabled. Turning the flag on runs the gates against the real
  *      register and reports the PLAN — who it would provision, who it refused and why — touching
  *      nothing. A live run needs `PHOENIX_TURBIFY_JOINER_DRY_RUN=false`, typed on purpose.
- *   3. No company password, no run: the pass refuses before launching a browser, because a run that
- *      created a mailbox and then found no password to set would leave a live account on a one-time
- *      password nobody holds.
+ *   3. The gates, per hire: a leaver, an address somebody else holds, a hire already invited and one
+ *      with no personal email to invite are all refused before a browser is launched.
  *   4. Even a live run cannot create anything until the console driver signs in and finds the
  *      controls it expects; an unproven wording fails closed and names itself.
  *
@@ -103,15 +102,15 @@ export async function runJoinerSweepPass(deps: JoinerSweepDeps): Promise<JoinerS
 
     // A pass that created anything, left a mailbox half-finished, or refused for a real reason is
     // worth a line outside the sweep response too: this is automation making live accounts.
-    if (result.provisioned > 0 || result.partial > 0 || result.refused > 0 || result.existing > 0 || result.failed > 0) {
+    if (result.invited > 0 || result.partial > 0 || result.refused > 0 || result.existing > 0 || result.failed > 0) {
       logInfo("New hire mailbox robot ran during the sweep", {
         labels: {
           dryRun: result.dryRun,
           event: "new_hire_robot_sweep",
           existing: result.existing,
           failed: result.failed,
+          invited: result.invited,
           partial: result.partial,
-          provisioned: result.provisioned,
           refused: result.refused,
         },
       });

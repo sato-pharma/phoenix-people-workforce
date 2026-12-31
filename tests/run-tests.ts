@@ -1268,7 +1268,6 @@ import { runMailboxOffboardingRobotTests } from "./mailbox-offboarding-robot.tes
 import { runNewHireMailboxRobotTests } from "./new-hire-mailbox-robot.test.ts";
 import { runNewHireMailboxInvitationTests } from "./new-hire-mailbox-invitation.test.ts";
 import { runNewHireMailboxInviteInboxTests } from "./new-hire-mailbox-invite-inbox.test.ts";
-import { runNewHireMailboxInviteInboxReaderTests } from "./new-hire-mailbox-invite-inbox-reader.test.ts";
 import { runNewHireMailboxAppPasswordCaptureTests } from "./new-hire-mailbox-app-password-capture.test.ts";
 import { runMailboxEditFormCaptureTests } from "./mailbox-edit-form-capture.test.ts";
 import { runNewHireMailboxAppPasswordRehearsalTests } from "./new-hire-mailbox-app-password-rehearsal.test.ts";
@@ -6372,11 +6371,11 @@ await runTest(
   runNewHireMailboxRobotTests,
 );
 await runTest(
-  "new hire mailbox invitation (Turbify's CREATE hands back no password at all — it emails a "
-  + "Temp Password line, so this is the whole provisioning credential; the invitation is matched "
-  + "to its mailbox by IDENTITY, because one invite inbox receives every hire's and "
-  + "adel.sayed@ contains el.sayed@; a changed label REFUSES rather than guessing; an unreadable "
-  + "inbox is never read as an empty one; and no refusal may ever quote the credential)",
+  "every new starter's invitation goes to their own personal email (owner, 31 Dec 2026: it carries the "
+  + "mailbox's only password, so a company address or none at all stops the mailbox being made; the box is "
+  + "read back before anything is sent; 'invited' is written only once Turbify's own window for that exact "
+  + "mailbox names the person's email; one already invited gets no second email; the neighbour a substring "
+  + "search returns, and Delete beside the envelope, are never pressed; and the notice says what is missing)",
   runNewHireMailboxInvitationTests,
 );
 await runTest(
@@ -6386,18 +6385,6 @@ await runTest(
   + "the app password is minted only inside the window the reset opens; the monitor's own IMAP test "
   + "is what counts as adopted; nothing scheduled may call it; and no outcome carries a credential)",
   runNewHireMailboxInviteInboxTests,
-);
-await runTest(
-  "the invitation reader is wired into the CREATE path (Turbify's create raises no one-time-password "
-  + "dialog — it makes the mailbox PENDING and emails the credential — so the driver reads the "
-  + "invitation out of the invite inbox and hands its temp password back as the one-time password, "
-  + "with the dialog still winning wherever it exists; the inbox is re-sorted newest-first rather "
-  + "than trusted, an undated message sorts LAST so a spent password cannot be chosen, only a "
-  + "plausible invitation is ever OPENED because every body fetch is an audited mailbox read "
-  + "attributed to the robot, a near-miss address refuses instead of handing over somebody else's "
-  + "credential, an unreadable inbox is never read as an empty one, and the poll stops dead on a "
-  + "refusal that waiting cannot change)",
-  runNewHireMailboxInviteInboxReaderTests,
 );
 await runTest(
   "the app-passwords page is captured by a READ and nothing else (it signs in with the password "

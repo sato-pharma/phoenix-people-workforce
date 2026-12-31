@@ -142,7 +142,7 @@ function runLeaveWithoutKeepingCases(): void {
 
   const driver = readable(JOINER);
   const method = slice(driver, "async captureMailboxEditForm(", "}, async ");
-  const leave = slice(driver, "async function closeEditFormKeepingNothing(", "export type JoinerDriverPorts");
+  const leave = slice(driver, "async function closeEditFormKeepingNothing(", "export async function createTurbifyJoinerDriver(");
 
   for (const [name, region] of [["captureMailboxEditForm", method], ["closeEditFormKeepingNothing", leave]] as const) {
     const hit = FORBIDDEN_PRESS.exec(region);

@@ -13,6 +13,11 @@
  *   - the new-mailbox form's fields are `name="emailLocal"`, `name="displayName"`,
  *     `name="inviteSendTo"`
  *
+ * PROVEN on 31 Dec 2026: saving that form is what sends the invitation, to whatever `inviteSendTo`
+ * held. A mailbox the robot made at 08:21 Cairo showed, in its row's "Resend invitation" window, "Last
+ * invitation sent to" the address the form had been given. The same window sent it again to the new
+ * starter at 08:38 and the page answered "Resend invitation sent to <email>" (`RESEND_INVITATION`).
+ *
  * PROVEN by an execution (2026-09-24): "Reset password" has NO confirmation step — one click resets
  * and a dialog headed "One-time password" opens, carrying the account, the password behind a Show
  * toggle, and Send invite / Print / Close modal.
@@ -26,8 +31,6 @@
  *   - so BOTH are ONE-STEP forms — there is no "Next" page, and there never was
  *
  * 🔴 NOT PROVEN, and therefore every one fails CLOSED with the wording it looked for:
- *   - the new-mailbox form's own submit button (`CREATE_SUBMIT_WORDINGS`)
- *   - whether creating a mailbox produces the same "One-time password" dialog a reset does
  *   - the mailbox's own account pages: Manage your account → Manage App Passwords → Generate
  *   - the label on the "Set up your mailbox password" page's checkbox, which is why nothing here
  *     ticks it: a consent box is the owner's click, never the robot's
@@ -58,18 +61,19 @@ import type {
   AppPasswordPageReading,
   AppPasswordRehearsal,
   CreatedMailbox,
+  InvitedMailbox,
   JoinerConsoleDriver,
   MailboxEditFormField,
   MailboxEditFormReading,
 } from "./driver";
 import { TURBIFY_INVITE_RECIPIENT } from "./initial-password";
-import type { InvitationReading } from "./invitation";
 import {
   APP_PASSWORD_PAGE,
   APP_PASSWORD_WORDINGS,
   ECP_LOCATORS,
   MAILBOX_EDIT_FORM,
   ONE_TIME_PASSWORD_DIALOG,
+  RESEND_INVITATION,
   type Locator,
 } from "@/lib/turbify/locators";
 import {
@@ -79,9 +83,11 @@ import {
   pickAppPassword,
   pickOneTimePassword,
   readExistenceFromRows,
+  readInvitationWindow,
   readMailboxRowCells,
   resolveOne,
   rowIdentityRefusal,
+  saysInvitationSentTo,
   type CandidateReader,
   type ConsoleMailboxRow,
   type ElementCandidate,
@@ -92,6 +98,8 @@ import {
   clickNode,
   CONSOLE_VIEWPORT,
   decideClickDelivery,
+  holdsEmailInPage,
+  pressIfOwnRowInPage,
   readHitTest,
   type HitTest,
 } from "@/lib/turbify/click-delivery";
@@ -219,9 +227,9 @@ type Handle = {
    * as an expression and ignores the handle, so an arrow-function string never runs at all —
    * measured 2026-10-02, and it made every click in this driver a no-op. Pass a real function.
    */
-  evaluate: <T>(fn: (element: Element) => T) => Promise<T>;
+  evaluate: <T>(fn: (element: Element, value: string) => T, value?: string) => Promise<T>;
 };
-type ConsolePage = {
+export type ConsolePage = {
   $$: (selector: string) => Promise<Handle[]>;
   $$eval: <T>(selector: string, fn: (elements: Element[]) => T) => Promise<T>;
   click: (selector: string) => Promise<void>;
@@ -247,9 +255,8 @@ export class TurbifyJoinerStepError extends Error {
   /**
    * True ONLY for the one condition that is EXPECTED and self-explanatory: the mailbox already exists
    * in Turbify, so the create path cannot — and must not — run. It is not a console failure (the
-   * robot read the console correctly and declined) and it does not self-resolve on a sweep: a Super
-   * Admin finishes it on the New Hire Mailboxes card, because adoption and the invitation never run
-   * on a schedule. The runner logs this at INFO rather than ERROR, the same treatment the outstation
+   * robot read the console correctly and declined) and it does not self-resolve on a sweep: the
+   * mailbox is in use, and adoption, which would reset it, never runs on a schedule. The runner logs this at INFO rather than ERROR, the same treatment the outstation
    * auto-release gives its expected "awaiting a decision" skip (#5453) — the task stays OPEN and
    * surfaced on the card, so the daily ERROR it used to persist to app_error_events was pure
    * duplication that buried genuinely-new failures. Every OTHER throw here is a real problem.
@@ -465,97 +472,104 @@ async function hasHeading(page: ConsolePage, heading: string): Promise<boolean> 
  * the wrong employee — and a count-based reader refused a real new hire for ever. See
  * `readExistenceFromRows`.
  */
-async function readExistingRow(page: ConsolePage, address: string): Promise<ExistenceReading> {
-  await searchFor(page, address);
+async function readExistingRow(page: ConsolePage, address: string, pause: Pause = settle): Promise<ExistenceReading> {
+  await searchFor(page, address, pause);
   const rows = await page
     .$$eval<ConsoleMailboxRow[]>(MAILBOX_ROW_QUERY, readMailboxRowCells)
     .catch(() => null);
   return readExistenceFromRows(rows, address);
 }
 
-/**
- * What to say when the form was submitted and no one-time password appeared.
- *
- * 🔴 The point of this function is that "no password" is NOT the same as "nothing happened", and the
- * old message implied the second. Turbify's create makes the mailbox PENDING and hands the password
- * over through the invitation; the dialog only ever belonged to the RESET path. So this re-reads the
- * row and states plainly whether a mailbox now exists on the live domain, and reports the controls
- * the post-save view offered — which is the only way to learn that flow without a redeploy to turn
- * the control report on.
- *
- * The controls go through `buildControlReport`, which is redaction-first, and the address is passed
- * as a known value so it cannot survive into the message either.
- *
- * `created` is true only when the re-read row showed the mailbox there. "Was not created" and "could
- * not be re-read" both leave it false: the runner calls a throw `partial` only on proof that a live
- * mailbox now exists, and an unknown stays a `failed` that turns the heartbeat red for a person.
- */
-async function describeCreateWithoutPassword(
-  page: ConsolePage,
-  address: string,
-  consoleUrl: string,
-  /**
-   * Why the invitation could not be read, when a reader was attached and tried.
-   *
-   * 🔴 THE TWO CASES MUST NOT SHARE A SENTENCE. "this half of the flow is not calibrated yet" was
-   * true while nothing read the invitation and is a lie once something does — and the owner acts on
-   * this sentence. With a refusal in hand the message says the invitation WAS looked for and what
-   * stopped it, which is a different job for a different person: a mailbox to connect, or a wording
-   * of Turbify's to re-read.
-   */
-  invitationRefusal?: string | null,
-): Promise<{ message: string; created: boolean }> {
-  // Read the post-save view BEFORE navigating away from it.
-  const observed = await page
-    .evaluate<ObservedControl[]>(CONTROL_READ_EXPRESSION)
-    .catch(() => [] as ObservedControl[]);
-  const report = buildControlReport(`after saving the new-mailbox form for ${address}`, observed, [address]);
-  const controls = report.controls.slice(0, 10).join(" · ");
+/** The page's own text. The invitation window is read from it: see `readInvitationWindow`. */
+const readPageText = (page: ConsolePage) => page.evaluate<string>(() => document.body?.innerText || "").catch(() => "");
 
-  let landed = "could not be re-read, so whether it exists is unknown";
-  let created = false;
-  try {
-    await page.goto(consoleUrl, { timeout: 60_000, waitUntil: "networkidle2" });
-    const reading = await readExistingRow(page, address);
-    if ("refusal" in reading) landed = "could not be re-read, so whether it exists is unknown";
-    else if (!reading.exists) landed = "was NOT created";
-    else if (reading.status === "unknown") landed = "WAS CREATED, in a state the row did not name";
-    else landed = `WAS CREATED and is ${reading.status.toUpperCase()}`;
-    created = !("refusal" in reading) && reading.exists;
-  } catch {
-    landed = "could not be re-read, so whether it exists is unknown";
-    created = false;
+/** How long the row gets to appear after a search, and the invitation window and its answer to show. */
+const INVITATION_WAIT = { answerMs: 15_000, everyMs: 500, rowEveryMs: 1_500, rowReads: 8, windowMs: 10_000 } as const;
+
+/**
+ * Type the new starter's email, and prove the box holds exactly it before anything is sent.
+ *
+ * 🔴 WHOEVER IS IN THIS BOX GETS THE MAILBOX'S ONLY PASSWORD. `type()` appends and `clearField` fails
+ * silently by design, so a box that kept an older value would send it to an address nobody chose.
+ */
+async function fillInvitationEmail(page: ConsolePage, locator: Locator, email: string): Promise<void> {
+  await fillOne(page, locator, email);
+  let holds = false;
+  await act(page, locator, async (handle) => {
+    holds = await handle.evaluate<boolean>(holdsEmailInPage, email).catch(() => false);
+  });
+  if (!holds) {
+    throw new TurbifyJoinerStepError(
+      `${locator.purpose} did not end up holding exactly the new starter's personal email, so nothing was sent.`,
+    );
   }
+}
 
-  // The mailbox's state comes FIRST in both wordings. It is the one fact that decides what anybody
-  // does next, and burying it behind an explanation is how "was created" got read as "failed".
-  const head =
-    `Turbify did not show the "${ONE_TIME_PASSWORD_DIALOG.heading}" dialog after saving the form for `
-    + `${address}, so the robot holds no password for it. The mailbox ${landed}. `;
-  const why = invitationRefusal
-    ? "Turbify's create path hands the password over through its invitation, and that invitation "
-      + `could not be read: ${invitationRefusal}`
-    : "Turbify's create path hands the password over through its invitation rather than through that "
-      + "dialog, and this driver was built with no way to read the invite inbox";
-  return { created, message: head + why + (controls.length > 0 ? `. The view it left behind offered: ${controls}` : ".") };
+/** Open this mailbox's own invitation window, from a fresh page, and read where its last one went. */
+async function openInvitationWindow(page: ConsolePage, address: string, pause: Pause): Promise<{ sentTo: string | null }> {
+  // Only the first search after a page load filters, and a fresh load also closes whatever was open.
+  await page.goto(consoleUrl, { timeout: 60_000, waitUntil: "networkidle2" });
+  await searchFor(page, address, pause);
+  let pressed = false;
+  for (let read = 0; read < INVITATION_WAIT.rowReads && !pressed; read += 1) {
+    if (read > 0) await pause(INVITATION_WAIT.rowEveryMs);
+    for (const button of await page.$$(cssQueryFor(RESEND_INVITATION.open))) {
+      if ((await button.evaluate(pressIfOwnRowInPage, address)) !== "pressed") continue;
+      pressed = true;
+      break;
+    }
+  }
+  if (!pressed) {
+    throw new TurbifyJoinerStepError(
+      `No "${RESEND_INVITATION.open.value}" button sits in the row that carries ${address}, so nothing was pressed.`,
+    );
+  }
+  let why = "the Resend invitation window is not open";
+  for (let waited = 0; waited < INVITATION_WAIT.windowMs; waited += INVITATION_WAIT.everyMs) {
+    await pause(INVITATION_WAIT.everyMs);
+    const seen = readInvitationWindow(await readPageText(page), address);
+    if (seen.open) return { sentTo: seen.sentTo };
+    why = seen.why;
+  }
+  throw new TurbifyJoinerStepError(`The invitation of ${address} could not be read: ${why}.`);
 }
 
 /**
- * The created-without-password report as the error to throw, flagged so the runner can count a live
- * mailbox. Returned rather than thrown here, so each call site reads `throw await …` and the compiler
- * sees that nothing after it runs.
+ * Leave this never-opened mailbox with its invitation sent to `inviteTo`, and return that address once
+ * TURBIFY has said so.
+ *
+ * Read first, send only when needed. A mailbox made a moment ago was invited by the create form itself,
+ * so its window already names the right address and nothing more goes out: a new starter gets one email.
+ * It sends when the last invitation went somewhere else, which is a mailbox an older run or a person
+ * made. Outside the driver so a test can run it against a page.
  */
-async function createWithoutPasswordError(
+export async function ensureInvitationSent(
   page: ConsolePage,
   address: string,
-  consoleUrl: string,
-  invitationRefusal?: string | null,
-): Promise<TurbifyJoinerStepError> {
-  const { created, message } = await describeCreateWithoutPassword(page, address, consoleUrl, invitationRefusal);
-  return new TurbifyJoinerStepError(message, { mailboxCreated: created });
+  inviteTo: string,
+  pause: Pause = settle,
+): Promise<string> {
+  const before = await openInvitationWindow(page, address, pause);
+  if (before.sentTo === inviteTo) {
+    await clickOne(page, RESEND_INVITATION.close).catch(() => {});
+    return inviteTo;
+  }
+  await fillInvitationEmail(page, RESEND_INVITATION.sendTo, inviteTo);
+  await clickOne(page, RESEND_INVITATION.send);
+  for (let waited = 0; waited < INVITATION_WAIT.answerMs; waited += INVITATION_WAIT.everyMs) {
+    await pause(INVITATION_WAIT.everyMs);
+    if (saysInvitationSentTo(await readPageText(page), inviteTo)) return inviteTo;
+  }
+  // The page's message comes and goes. The window keeps the answer, so it is asked once more.
+  const after = await openInvitationWindow(page, address, pause);
+  if (after.sentTo === inviteTo) return inviteTo;
+  throw new TurbifyJoinerStepError(
+    `Turbify did not confirm that ${address}'s invitation went to the new starter's personal email.`,
+  );
 }
 
-const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+type Pause = (ms: number) => Promise<unknown>;
+const settle: Pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * How long a sign-in is given to land, in two parts.
@@ -968,10 +982,10 @@ async function readOneTimePassword(page: ConsolePage, address: string): Promise<
 }
 
 /** Narrow the account list to one address. Every row action depends on this having worked. */
-async function searchFor(page: ConsolePage, address: string): Promise<void> {
+async function searchFor(page: ConsolePage, address: string, pause: Pause = settle): Promise<void> {
   await page.waitForSelector(cssQueryFor(ECP_LOCATORS.searchBox), { timeout: 30_000 });
   await fillOne(page, ECP_LOCATORS.searchBox, address);
-  await settle(1_500);
+  await pause(1_500);
 }
 
 /**
@@ -1547,27 +1561,10 @@ async function closeEditFormKeepingNothing(page: ConsolePage): Promise<{ closed:
   return { closed, leftWith: closed ? "Escape" : null };
 }
 
-/**
- * What the driver needs from outside the browser.
- *
- * 🔴 `readInvitation` IS WHAT MAKES A CREATE FINISHABLE AT ALL, and it is optional only so the
- * driver stays constructible without a mailbox. Turbify's create does not raise the "One-time
- * password" dialog a reset does — it emails the credential — so without this the create path can
- * only report the PENDING mailbox it left behind. `sweep-deps.ts` attaches the real one;
- * `invite-inbox-reader.ts` is what it polls.
- */
-export type JoinerDriverPorts = {
-  /** The invitation for one address, or a refusal that says why it could not be read. */
-  readInvitation?: (address: string) => Promise<InvitationReading>;
-};
-
-export async function createTurbifyJoinerDriver(
-  credentials: {
-    username: string;
-    password: string;
-  },
-  ports: JoinerDriverPorts = {},
-): Promise<JoinerConsoleDriver> {
+export async function createTurbifyJoinerDriver(credentials: {
+  username: string;
+  password: string;
+}): Promise<JoinerConsoleDriver> {
   const puppeteer = await loadPuppeteer();
   const executablePath = resolveChromiumPath();
   const browser = await puppeteer.launch({
@@ -1713,7 +1710,7 @@ export async function createTurbifyJoinerDriver(
       await signInAsAdministrator();
     },
 
-    async createMailbox({ displayName, local }): Promise<CreatedMailbox> {
+    async createMailbox({ displayName, inviteTo, local }): Promise<InvitedMailbox> {
       const address = `${local}@${COMPANY_MAIL_DOMAIN}`;
 
       // Ask the console itself whether the address exists. Phoenix's own `address_taken` gate reads
@@ -1730,20 +1727,19 @@ export async function createTurbifyJoinerDriver(
       await page.goto(consoleUrl, { timeout: 60_000, waitUntil: "networkidle2" });
       const reading = await readExistingRow(page, address);
       if ("refusal" in reading) throw new TurbifyJoinerStepError(reading.refusal);
+      // PENDING means made but never opened: an earlier run stopped half-way, or a person made it by
+      // hand. Creating it again is wrong and leaving it is worse, because nobody but its invitation can
+      // open it. So the invitation is checked, and sent when it had gone somewhere else.
+      if (reading.exists && reading.status === "pending") {
+        return { address, invitedTo: await ensureInvitationSent(page, address, inviteTo) };
+      }
       if (reading.exists) {
-        // 🔴 `alreadyExists` MARKS THIS AS THE EXPECTED SKIP, NOT A CONSOLE FAILURE. The robot read
-        // the console and found the mailbox already there, so creating it again is wrong — the task
-        // stays open on the New Hire Mailboxes card for a Super Admin to finish by adoption or by
-        // completing the invitation, neither of which runs on a sweep. The runner logs it at INFO on
-        // the strength of this flag, so the daily sweep stops writing the same row to
+        // 🔴 `alreadyExists` MARKS THIS AS THE EXPECTED SKIP, NOT A CONSOLE FAILURE. The mailbox is in
+        // use, so making it again is wrong and inviting anybody to it would be worse. The runner logs
+        // it at INFO on the strength of this flag, so the daily sweep stops writing the same row to
         // app_error_events (see the flag's own note, and #5453 for the identical outstation pattern).
         throw new TurbifyJoinerStepError(
-          reading.status === "pending"
-            ? `${address} already exists in Turbify as PENDING, so the robot did not create it again. `
-              + "A Pending mailbox was created but never completed its invitation, so it carries no "
-              + "password at all — it needs that invitation finished, not a second create."
-            : `${address} already exists in Turbify, so the robot did not create it. Phoenix's record `
-              + "disagreed with the console — reconcile before re-running.",
+          `${address} already exists in Turbify, so the robot did not create it.`,
           { alreadyExists: true },
         );
       }
@@ -1752,46 +1748,41 @@ export async function createTurbifyJoinerDriver(
       await page.waitForSelector(cssQueryFor(ECP_LOCATORS.emailLocal), { timeout: 20_000 });
       await fillOne(page, ECP_LOCATORS.emailLocal, local);
       await fillOne(page, ECP_LOCATORS.displayName, displayName);
-      // Deliberately empty: Turbify emails nobody. Filled in only if a value is ever configured.
-      if (TURBIFY_INVITE_RECIPIENT) await fillOne(page, ECP_LOCATORS.inviteSendTo, TURBIFY_INVITE_RECIPIENT);
+      // Saving the form sends the invitation to whoever is in this box.
+      await fillInvitationEmail(page, ECP_LOCATORS.inviteSendTo, inviteTo);
 
       await submitOpenForm(page, CREATE_SUBMIT_WORDINGS, "submit button for the new-mailbox form");
       await settle(5_000);
 
-      // 🔴 THE SUBMIT USUALLY WORKED EVEN WHEN THERE IS NO DIALOG. Turbify's create does NOT raise
-      // the "One-time password" dialog a RESET does: it creates the mailbox as PENDING and emails
-      // the credential to the invite recipient filled in above. So the absence of the dialog is the
-      // NORMAL create, not a failure — and the robot must say what it actually left behind on the
-      // live domain rather than imply nothing happened. Two real mailboxes were created and then
-      // reported as never created at all, because `Active mailboxes` excludes Pending and a Pending
-      // row carries no `Reset password` button for a count to find.
-      //
-      // 🔴 THE DIALOG STILL WINS WHERE IT EXISTS. It is immediate and needs no mailbox read, so the
-      // invitation is the fallback and not the first choice — if Turbify ever shows the dialog on a
-      // create, that password is used and nothing is read from any inbox.
-      if (!(await hasHeading(page, ONE_TIME_PASSWORD_DIALOG.heading))) {
-        if (!ports.readInvitation) {
-          throw await createWithoutPasswordError(page, address, consoleUrl);
-        }
-        // Reading the inbox does not navigate this page, so the post-save view — and the control
-        // report `describeCreateWithoutPassword` takes off it — survives the wait intact.
-        const invitation = await ports.readInvitation(address);
-        if ("credentials" in invitation) {
-          // 🔴 THE INVITATION IS ITSELF THE PROOF THE MAILBOX EXISTS. Turbify sends one only for a
-          // mailbox it created, and `readInvitation` matched this address by identity, so there is
-          // nothing left to confirm by re-reading the row — and re-reading it would cost a
-          // navigation that throws away the only view that could explain a later failure.
-          //
-          // The temp password takes the one-time password's place exactly: both are one-use, both
-          // are spent by signing in as the mailbox and setting the company password in step 2.
-          return { address, oneTimePassword: invitation.credentials.tempPassword };
-        }
-        throw await createWithoutPasswordError(page, address, consoleUrl, invitation.refusal);
+      // 🔴 THE LIST SAYS WHETHER IT WAS MADE, NEVER THE VIEW AFTER SAVING. Turbify's create shows no
+      // success message: it makes the mailbox PENDING and emails the invitation. The view is described
+      // before leaving it, because it is the only thing that could explain a mailbox that is not there.
+      const afterSaving = await describePage(page, [credentials.password]);
+      let made: ExistenceReading;
+      try {
+        await page.goto(consoleUrl, { timeout: 60_000, waitUntil: "networkidle2" });
+        made = await readExistingRow(page, address);
+      } catch (error) {
+        made = { refusal: error instanceof Error ? error.message : String(error) };
+      }
+      if ("refusal" in made || !made.exists) {
+        throw new TurbifyJoinerStepError(
+          `The new-mailbox form for ${address} was saved, but the mailbox `
+          + `${"refusal" in made ? "could not be re-read, so whether it exists is unknown" : "was NOT created"}. `
+          + `The next run looks again. The page after saving — ${afterSaving}`,
+        );
       }
 
-      const oneTimePassword = await readOneTimePassword(page, address);
-      await clickOne(page, ONE_TIME_PASSWORD_DIALOG.close).catch(() => {});
-      return { address, oneTimePassword };
+      try {
+        return { address, invitedTo: await ensureInvitationSent(page, address, inviteTo) };
+      } catch (error) {
+        // The mailbox is on the live domain now, so this is never a plain failure (`mailboxCreated`).
+        throw new TurbifyJoinerStepError(
+          `The mailbox ${address} WAS CREATED, but its invitation is not proved. `
+          + (error instanceof Error ? error.message : String(error)),
+          { mailboxCreated: true },
+        );
+      }
     },
 
     async resetAndCapture({ address }): Promise<CreatedMailbox> {

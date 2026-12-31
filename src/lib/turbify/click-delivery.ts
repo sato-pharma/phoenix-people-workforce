@@ -111,6 +111,33 @@ export function clickNode(element: Element): void {
 }
 
 /**
+ * Press this row button if, and only if, its OWN row carries the address.
+ *
+ * 🔴 THE CHECK AND THE PRESS ARE ONE STEP, RUN IN THE PAGE (24 Dec 2026, before the leaver robot's first
+ * live run). Until then that driver proved the leaver's row was SOMEWHERE on the page and then clicked
+ * the first "Reset password" in the document. Every one of the ~290 rows carries that button, one press
+ * resets with no confirm step, and the row check passes on the unfiltered list too. So a filter that
+ * was late, or a second address the substring search also matched, would have locked a working
+ * employee out of their mail, and the dialog check would have found out afterwards. Nothing can come
+ * between a check and a press that happen in the same call, and no cookie banner can take the press.
+ *
+ * Shared since 31 Dec 2026: the new-hire robot presses "Resend invitation" through it, and that button
+ * sits right beside Delete. A real function handed to `handle.evaluate`, so it closes over nothing.
+ */
+export function pressIfOwnRowInPage(element: Element, address: string): "pressed" | "another_row" {
+  const row = element.closest("tr, [role=row]");
+  const cells = row ? Array.from(row.querySelectorAll("td, th, [role=cell], [role=gridcell]")) : [];
+  if (!cells.some((cell) => (cell.textContent ?? "").trim().toLowerCase() === address)) return "another_row";
+  (element as HTMLElement).click();
+  return "pressed";
+}
+
+/** Whether a box holds exactly this email. Read back before anything is sent to it. */
+export function holdsEmailInPage(element: Element, email: string): boolean {
+  return String((element as HTMLInputElement).value ?? "").trim().toLowerCase() === email;
+}
+
+/**
  * Empty a field before typing into it.
  *
  * 🔴 Puppeteer's `type()` APPENDS, and this driver reuses one page for every candidate in a run — so
