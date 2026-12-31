@@ -17,6 +17,7 @@ import {
   newHireAddress,
   newHireMissingText,
   NEW_HIRE_ROLES,
+  NEW_HIRE_SEND_ACTIONS,
   parseNewHireChannel,
   type NewHireAccountRow,
   type NewHireAccountsView,
@@ -132,7 +133,7 @@ async function loadLastSends(loginIds: string[]): Promise<Map<string, NewHireLas
     .select("entity_id, actor_login_id, created_at, new_values")
     .eq("entity_type", "user")
     .in("entity_id", loginIds)
-    .eq("new_values->>action", "password_setup_link_generated")
+    .in("new_values->>action", [...NEW_HIRE_SEND_ACTIONS])
     .gte("created_at", since)
     .order("created_at", { ascending: false })
     .limit(500);
