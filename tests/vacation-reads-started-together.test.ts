@@ -8,7 +8,7 @@ import {
 import { getEgyptianNationalHolidays } from "../src/lib/vacation/national-holidays.ts";
 import {
   approvedPaidDaysInPeriod,
-  getDeferredDebtFromPreviousPeriods,
+  getCarriedDaysFromPreviousPeriods,
 } from "../src/lib/vacation/service.ts";
 
 /**
@@ -383,7 +383,7 @@ function usedPaidDaysByDefinition(input: PeriodReadInput, tables: Tables): numbe
 }
 
 /**
- * getDeferredDebtFromPreviousPeriods exactly as it read before 2026-10-01 — one period at a time —
+ * the carried-debt walk exactly as it read before 2026-10-01 — one period at a time —
  * with the period's read answered by the definition above.
  */
 function deferredDebtByDefinition(
@@ -474,7 +474,7 @@ async function runDeferredDebtParity() {
     assert.equal(definition.debt, testCase.debt, `${testCase.employeeHrId}: the hand-computed carried debt`);
 
     const engine = engineFor(TABLES);
-    const debt = await getDeferredDebtFromPreviousPeriods(
+    const { debtDays: debt } = await getCarriedDaysFromPreviousPeriods(
       { currentPeriodStart, employeeHrId: testCase.employeeHrId, hireDate: testCase.hireDate },
       engine as never,
     );
@@ -497,7 +497,7 @@ async function runDeferredDebtParity() {
   // The 51st period's leave is outside the cap and must never be read at all.
   {
     const engine = engineFor(TABLES);
-    await getDeferredDebtFromPreviousPeriods(
+    await getCarriedDaysFromPreviousPeriods(
       { currentPeriodStart: currentPeriodStartFor("C-1", "1950-01-01", "2026-10-02"), employeeHrId: "C-1", hireDate: "1950-01-01" },
       engine as never,
     );
@@ -510,7 +510,7 @@ async function runDeferredDebtParity() {
   // Hired on or after the current period's start: nothing to carry, and nothing is read.
   {
     const engine = engineFor(TABLES);
-    const debt = await getDeferredDebtFromPreviousPeriods(
+    const { debtDays: debt } = await getCarriedDaysFromPreviousPeriods(
       { currentPeriodStart: "2026-03-15", employeeHrId: "B-7", hireDate: "2026-03-15" },
       engine as never,
     );
@@ -525,8 +525,8 @@ async function runDeferredDebtParity() {
       read.table === "payroll_copilot_vacation_settlements" && readPeriodStart(read) === "2025-03-15"
         ? { kind: "error", message: "ledger down P7" }
         : null);
-    const debt = await withQuietErrorLog(() =>
-      getDeferredDebtFromPreviousPeriods({ currentPeriodStart, employeeHrId: "B-7", hireDate: "2019-03-15" }, engine as never));
+    const { debtDays: debt } = await withQuietErrorLog(() =>
+      getCarriedDaysFromPreviousPeriods({ currentPeriodStart, employeeHrId: "B-7", hireDate: "2019-03-15" }, engine as never));
     assert.equal(debt, 1.25, "period 7 loses its one settled day, and nothing else moves");
   }
 }
@@ -535,7 +535,7 @@ async function runDeferredDebtErrorOrder() {
   const currentPeriodStart = currentPeriodStartFor("B-7", "2019-03-15", "2026-10-02");
   const walk = (engine: StubEngine, failClosedLedgerRead?: boolean) =>
     withQuietErrorLog(() =>
-      getDeferredDebtFromPreviousPeriods(
+      getCarriedDaysFromPreviousPeriods(
         { currentPeriodStart, employeeHrId: "B-7", failClosedLedgerRead, hireDate: "2019-03-15" },
         engine as never,
       ));

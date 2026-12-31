@@ -45,6 +45,7 @@ function splitVacationPayment(input: {
   balanceBeforeDays: number;
   durationDays: number;
   entitlementDays: number;
+  movedInDays: number;
   periodEnd: string | null;
   periodStart: string | null;
   usedPaidDays: number;
@@ -55,6 +56,7 @@ function splitVacationPayment(input: {
     balanceAfterDays: roundDays(Math.max(0, input.balanceBeforeDays - paidDurationDays)),
     balanceBeforeDays: roundDays(input.balanceBeforeDays),
     entitlementDays: roundDays(input.entitlementDays),
+    ...(input.movedInDays > 0 ? { movedInDays: input.movedInDays } : {}),
     paidDurationDays,
     paymentStatus: unpaidDurationDays > 0 && paidDurationDays > 0 ? "partial" : unpaidDurationDays > 0 ? "unpaid" : "paid",
     periodEnd: input.periodEnd,
@@ -288,7 +290,7 @@ export function getVacationBalancePeriod(input: {
 
 /**
  * The entitlement a period earned in full, once that period has already elapsed —
- * for carrying unpaid debt forward into the next period (getDeferredDebtFromPreviousPeriods).
+ * for carrying unpaid debt forward into the next period (getCarriedDaysFromPreviousPeriods).
  * Not interchangeable with getVacationBalancePeriod's own entitlementDays: that value is
  * accrued AS OF a referenceDate, so calling it with referenceDate === periodStart (which the
  * debt walk does, to identify each historical period) always reads back 0 months accrued for
@@ -311,8 +313,8 @@ export function getCompletedVacationPeriodEntitlementDays(input: {
 export type VacationBalancePeriod = NonNullable<ReturnType<typeof getVacationBalancePeriod>>;
 
 /**
- * The balance periods BEFORE the current one, oldest first — the periods an annual-leave debt is
- * carried across. Decided by dates alone: from the hire date, one period after another, up to the
+ * The balance periods BEFORE the current one, oldest first — the periods an annual-leave debt, or up
+ * to three unused days, is carried across. Decided by dates alone: from the hire date, one period after another, up to the
  * current period's start and never more than 50. Nobody hired on or after that start has one.
  */
 export function pastVacationBalancePeriods(input: {
@@ -340,11 +342,32 @@ export function pastVacationBalancePeriods(input: {
 }
 
 /**
- * THE CARRIED DEBT — the one copy of the arithmetic. A period that spent more paid annual days than
- * it earned leaves the difference owed, and each later period's unspent entitlement pays it down:
- * max(0, debt + used − entitlement), folded oldest period first.
+ * HOW MANY UNUSED ANNUAL DAYS MOVE INTO THE NEXT LEAVE YEAR: three at most (owner, 2026-12-31: "by
+ * maximum 3 days are transferred from the previous leave balance": 2 left, 2 move; 5 left, 3 move).
+ */
+export const LEAVE_DAYS_THAT_MOVE = 3;
+
+/**
+ * The first leave year that receives any (owner, 2026-12-31: "from today on"). A leave year that
+ * opened before it receives none: Phoenix holds leave from January 2026 only, so what was really left
+ * at the end of an earlier year cannot be known.
+ */
+export const LEAVE_DAYS_MOVE_FROM = "2026-12-31";
+
+/** What moves out of a leave year that ends with this many unused days. */
+export function leaveDaysThatMove(unusedDays: number) {
+  return roundDays(Math.min(LEAVE_DAYS_THAT_MOVE, Math.max(0, unusedDays)));
+}
+
+/**
+ * WHAT ONE LEAVE YEAR HANDS TO THE NEXT: the one copy of the arithmetic, folded oldest year first.
+ * A year that spent more paid annual days than it earned leaves the difference owed (`debtDays`), and
+ * each later year's unspent entitlement pays it down. A year that spent less hands on at most
+ * LEAVE_DAYS_THAT_MOVE of what is left (`movedInDays`), once the next year opens on or after
+ * LEAVE_DAYS_MOVE_FROM. Days moved in are part of the next year's own balance, so an unused one
+ * counts again towards that year's three. Never both: one of the two is always 0.
  *
- * Two callers, one fold. Request pricing (getDeferredDebtFromPreviousPeriods in service.ts) hands it
+ * Two callers, one fold. Request pricing (getCarriedDaysFromPreviousPeriods in service.ts) hands it
  * each period's used days as READ from the database; the Vacation Report's Balance column hands it
  * the same days counted from the rows it already holds, because a report of every employee cannot
  * afford three reads per past period per person. A second copy of this step is how the column and
@@ -352,23 +375,28 @@ export function pastVacationBalancePeriods(input: {
  *
  * `usedPaidDaysOf` is asked in period order and may throw; the fold stops at the first throw.
  */
-export function carriedVacationDebtDays(input: {
+export function carriedVacationDays(input: {
   employeeHrId: string;
   hireDate: string;
   periods: ReadonlyArray<VacationBalancePeriod>;
   usedPaidDaysOf: (period: VacationBalancePeriod, index: number) => number;
-}): number {
-  let currentDebt = 0;
+}): { debtDays: number; movedInDays: number } {
+  let debtDays = 0;
+  let movedInDays = 0;
   input.periods.forEach((period, index) => {
     const usedPaidDays = input.usedPaidDaysOf(period, index);
-    const entitlementDays = getCompletedVacationPeriodEntitlementDays({
-      employeeHrId: input.employeeHrId,
-      hireDate: input.hireDate,
-      period,
-    });
-    currentDebt = Math.max(0, currentDebt + usedPaidDays - entitlementDays);
+    const entitlementDays =
+      movedInDays +
+      getCompletedVacationPeriodEntitlementDays({
+        employeeHrId: input.employeeHrId,
+        hireDate: input.hireDate,
+        period,
+      });
+    const overspentDays = debtDays + usedPaidDays - entitlementDays;
+    debtDays = Math.max(0, overspentDays);
+    movedInDays = compareDateOnly(period.periodEnd, LEAVE_DAYS_MOVE_FROM) >= 0 ? leaveDaysThatMove(-overspentDays) : 0;
   });
-  return currentDebt;
+  return { debtDays, movedInDays };
 }
 
 export function getEmergencyVacationBalancePeriod(referenceDate: string) {
@@ -473,12 +501,15 @@ export function calculateVacationPayment(input: {
   durationDays: number;
   employeeHrId?: string | null;
   hireDate: string | null | undefined;
+  /** Unused days that moved in from the leave year before (carriedVacationDays): part of this year's balance. */
+  movedInDays?: number;
   startDate: string;
   vacationType?: VacationType;
 }): VacationBalanceSnapshot {
   // The person's unbroken service, when an earlier record of theirs is linked (continuous-service.ts).
   const hireDate = toDateOnlyString(continuousServiceStartDate(input.employeeHrId, input.hireDate));
   const durationDays = roundDays(input.durationDays);
+  const movedInDays = roundDays(Math.max(0, input.movedInDays ?? 0));
   const vacationType = input.vacationType ?? "annual";
   if (vacationType === "compensatory") {
     return {
@@ -526,11 +557,13 @@ export function calculateVacationPayment(input: {
     }
 
     const usedPaidDays = roundDays(input.approvedPaidDaysInPeriod);
-    const balanceBeforeDays = roundDays(Math.max(0, period.entitlementDays - usedPaidDays));
+    const entitlementDays = roundDays(period.entitlementDays + movedInDays);
+    const balanceBeforeDays = roundDays(Math.max(0, entitlementDays - usedPaidDays));
     return splitVacationPayment({
       balanceBeforeDays,
       durationDays,
-      entitlementDays: period.entitlementDays,
+      entitlementDays,
+      movedInDays,
       periodEnd: period.periodEnd,
       periodStart: period.periodStart,
       usedPaidDays,
@@ -543,11 +576,13 @@ export function calculateVacationPayment(input: {
   }
 
   const usedPaidDays = roundDays(input.approvedPaidDaysInPeriod);
-  const balanceBeforeDays = roundDays(Math.max(0, period.entitlementDays - usedPaidDays));
+  const entitlementDays = roundDays(period.entitlementDays + movedInDays);
+  const balanceBeforeDays = roundDays(Math.max(0, entitlementDays - usedPaidDays));
   return splitVacationPayment({
     balanceBeforeDays,
     durationDays,
-    entitlementDays: period.entitlementDays,
+    entitlementDays,
+    movedInDays,
     periodEnd: period.periodEnd,
     periodStart: period.periodStart,
     usedPaidDays,

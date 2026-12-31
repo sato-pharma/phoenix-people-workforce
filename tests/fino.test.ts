@@ -8,6 +8,7 @@ import { countAwaitingMyActionItems } from "@/lib/action-center/service.ts";
 import type { AccessContext } from "@/lib/auth/permissions.ts";
 import { finoIsOnFor } from "@/lib/fino/access.ts";
 import {
+  askHrAboutLeaveAnswer,
   contractsAnswer,
   leaveLeftAnswer,
   myDeductionsAnswer,
@@ -21,7 +22,7 @@ import {
 } from "@/lib/fino/answers.ts";
 import { finoGround } from "@/lib/fino/ground.ts";
 import { FINO_FIGURE_KEYS, mergeFigures, newsAnswer, newsCard, newsLines, type FinoFigures } from "@/lib/fino/news.ts";
-import { FINO_QUESTIONS } from "@/lib/fino/questions.ts";
+import { FINO_LINES, FINO_QUESTIONS } from "@/lib/fino/questions.ts";
 import { answerFinoQuestion, isBirthday, startFinoFor } from "@/lib/fino/service.ts";
 import { keepFinoDay, keepMissedQuestion, markFinoSeen, rateFinoAnswer, readFinoState, saveFinoQuestions } from "@/lib/fino/store.ts";
 import type { FinoAnswer } from "@/lib/fino/types.ts";
@@ -104,6 +105,21 @@ function testUnreadIsNeverZero() {
   assert.ok(JSON.stringify(file.en.rows).includes("Could not be read"));
   assert.ok(!JSON.stringify(file.en.rows).includes("0 days"));
   assert.ok(!/\b0\b/.test(leaveLeftAnswer({ balance: null, firstSixMonths: false, how: null, reportHref: "/a", requestHref: "/b", waiting: 0 }).en.h), "no balance on file is not a balance of zero");
+}
+
+/** Owner, 31 Dec 2026: whoever asks him whether unused leave moves on is told to contact HR, "and he does not answer". */
+function testUnusedLeaveIsHrsToAnswer() {
+  for (const how of ["how:hr_support_request", null]) {
+    const answer = askHrAboutLeaveAnswer({ how });
+    assert.match(answer.en.h, /contact HR/);
+    assert.match(answer.ar.h, /الـ HR/);
+    assert.deepEqual([answer.en.rows, answer.ar.rows], [[], []]);
+    assert.ok(!/\d|three|carr|move|transfer|new year|ترح|سنة|3|يوم|أيام/i.test(said(answer)), "no rule, no figure and no date");
+    assert.deepEqual(answer.actions.map((action) => action.href), how ? [`ask:@${how}`] : []);
+  }
+  assert.equal(FINO_LINES.find((question) => question.id === "carry")?.section, "typed", "he knows the question when it is typed, and no list offers it");
+  const left = leaveLeftAnswer({ balance: { left: 5, taken: 16, yearly: 21 }, firstSixMonths: false, how: null, reportHref: "/a", requestHref: "/b", waiting: 0 });
+  assert.ok(!left.next.includes("carry"), "nor does the answer beside it");
 }
 
 function testMoneyStaysOnItsPage() {
@@ -390,6 +406,7 @@ export async function runFinoTests() {
   testWhoHeIsOnFor();
   testWords();
   testUnreadIsNeverZero();
+  testUnusedLeaveIsHrsToAnswer();
   testMoneyStaysOnItsPage();
   testNews();
   testBirthday();

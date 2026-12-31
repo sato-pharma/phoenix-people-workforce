@@ -2445,7 +2445,7 @@ const HAND_MODULES = [
   {
     id: "leave-balance",
     title: "Leave balance — how it is worked out, charged and shown on the Vacation Report",
-    scope: "A person's annual leave balance: the leave periods and the debt carried across a rollover, continuous service for a re-hire, the deduction days charged to the balance from Deductions, and what the Vacation Report's Balance column and the portal's Annual leave left tile show.",
+    scope: "A person's annual leave balance: the leave periods, the debt and the up to three unused days carried across a rollover, continuous service for a re-hire, the deduction days charged to the balance from Deductions, and what the Vacation Report's Balance column and the portal's Annual leave left tile show.",
     globs: [
       "src/lib/vacation/{calculations,report-display,service,types}.ts",
       "src/lib/deductions/leave-balance*.ts",

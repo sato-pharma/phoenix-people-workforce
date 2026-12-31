@@ -10,7 +10,7 @@
 //     option"). It replaces his 2026-10-09 ruling — take what is there, the rest stays on salary —
 //     so pressing the button never leaves a part on salary and is never refused for an empty
 //     balance. The days below zero are a debt the leave earned next pays back: inside a first year
-//     the accrual grows over them, and getDeferredDebtFromPreviousPeriods carries what is left into
+//     the accrual grows over them, and getCarriedDaysFromPreviousPeriods carries what is left into
 //     the next period for every request priced after it.
 //   - the comment is required and the employee reads it exactly as written (no notification)
 //   - it can be undone with "Return to salary": the days go back and the row returns to Pending
