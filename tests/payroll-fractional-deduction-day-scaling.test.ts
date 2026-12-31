@@ -116,7 +116,7 @@ export function runPayrollFractionalDeductionDayScalingTests() {
   );
 
   // ---- ONE EMPLOYEE'S REAL JULY SHEET --------------------------------------
-  // A-12's five fingerprint candidates: 2.13 real days / 6,183.86 EGP, which the
+  // One manager's five fingerprint candidates: 2.13 real days / 6,183.86 EGP, which the
   // bug reported as 5 days / 14,516.11 EGP.
   const ali = buildDeductionBuckets([
     candidate({ rawValue: 0.13, estimatedAmount: 377.42, dates: ["2026-07-06"] }),

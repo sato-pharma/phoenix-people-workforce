@@ -11,8 +11,8 @@
 --   trigger was `after update of …`, so an INSERT was never covered and **the salary a person is
 --   created with was never recorded at all**.
 --
---   Measured on production 2026-09-29: Farah Mossad Elshikh (AI-0022, net 18,000) and Mariam Younan
---   Gaber (AI-0023, net 17,500) were both created on 27 September — after the trigger existed — each
+--   Measured on production 2026-09-29: AI-0022 and AI-0023
+--   were both created on 27 September — after the trigger existed — each
 --   with a full salary set at insert, and the audit trail has nothing to say about either. That is
 --   precisely the blind spot the original migration was written to close: its own header says the
 --   database "could not say who changed it or when", and for a new hire it still could not.
@@ -27,8 +27,8 @@
 --   somebody cleared a salary, which is a different and alarming event.
 --
 --   A hire with no salary logs NOTHING, exactly as before — `changed_fields` carries only the
---   columns that actually arrived with a value. Jonia Wageh and Esraa Awad, created 20 September
---   with every salary box empty, would produce no row under this rule either.
+--   columns that actually arrived with a value. Two people created 20 September
+--   with every salary box empty would produce no row under this rule either.
 --
 -- ROLLBACK:
 --   Re-apply 20260924175023's own function and trigger definitions verbatim; they are unchanged by

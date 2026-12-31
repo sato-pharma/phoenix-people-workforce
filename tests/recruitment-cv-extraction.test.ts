@@ -976,7 +976,7 @@ export function runRecruitmentCvExtractionTests() {
 
   // --- a misspelt Gmail or Yahoo ending is put right at the ONE exit ------------
   //
-  // PD-0029's CV prints "ayamamdouh78@yahoo.om" and the reader copied it at high confidence
+  // PD-0029's CV prints "example78@yahoo.om" and the reader copied it at high confidence
   // (production, 2026-10-19; owner: "make the CV reader correct a misspelt Yahoo or Gmail ending").
   // The rules, the model, OCR and the merge each return from their own place inside the engine, so
   // the correction sits on the exported entry that every one of them leaves through.
@@ -994,7 +994,7 @@ export function runRecruitmentCvExtractionTests() {
   );
   const ayasRead = {
     fields: {
-      email: { confidence: "high" as const, value: "ayamamdouh78@yahoo.om" },
+      email: { confidence: "high" as const, value: "example78@yahoo.om" },
       fullName: { confidence: "high" as const, value: "Amir Abdelhady" },
     },
     isCv: true,
@@ -1004,11 +1004,11 @@ export function runRecruitmentCvExtractionTests() {
   const corrected = withCorrectedWebmailEnding(ayasRead);
   assert.deepEqual(
     corrected.fields.email,
-    { confidence: "high", value: "ayamamdouh78@yahoo.com" },
+    { confidence: "high", value: "example78@yahoo.com" },
     "the misspelt ending is put right and the read keeps its confidence",
   );
   assert.equal(corrected.fields.fullName, ayasRead.fields.fullName, "no other field is touched");
-  assert.equal(ayasRead.fields.email.value, "ayamamdouh78@yahoo.om", "the read handed in is not mutated");
+  assert.equal(ayasRead.fields.email.value, "example78@yahoo.om", "the read handed in is not mutated");
   const clean = { ...ayasRead, fields: { email: { confidence: "high" as const, value: "noha@yahoo.fr" } } };
   assert.equal(withCorrectedWebmailEnding(clean), clean, "a correct address returns the very same read");
 }

@@ -589,8 +589,8 @@ export function collectLeaverCrmCandidate(input: {
  * Measured on July 2026 production data, the miss charged two Head Office
  * managers for essentially their entire working month:
  *
- *   A-9  Marketing Manager       20 days  30,967.74 EGP   0 CRM rows all month
- *   A-8  Group Product Manager   16 days  22,193.55 EGP   0 CRM rows all month
+ *   the Marketing Manager       20 days   0 CRM rows all month
+ *   the Group Product Manager   16 days   0 CRM rows all month
  *
  * Both punched in regularly (36 and 13 times) — they were at work, they simply
  * do not log visits in the CRM. Compare B-155, who has 44 CRM rows in the same
@@ -611,7 +611,7 @@ export type ZeroCrmSignalEmployeeRow = {
  * The zero-signal rule itself, with the Supabase read lifted out so it can be
  * unit-tested. This decides whether an eligible employee is EXCLUDED from CRM
  * no-activity deductions entirely, which is worth several tens of thousands of
- * EGP a month (see the header above: A-9 and A-8, 53,161.29 EGP in July 2026) —
+ * EGP a month (see the header above: two managers in July 2026) —
  * a rule that expensive should not live only inside a database round-trip.
  *
  * An employee has "signal" if the month's visits name them either by resolved
@@ -686,8 +686,8 @@ async function loadZeroCrmSignalHrIdKeys(input: {
  * and is present from the moment the row is written. With neither route alive,
  * every unattributed day of the settlement span reads as "no activity".
  *
- * What that cost in July 2026: B-147 charged 9 days / 4,645.16 EGP and B-171
- * 4 days / 2,064.52 EGP for days on which they have 9-22 visits EACH. Their July
+ * What that cost in July 2026: B-147 charged 9 days and B-171
+ * 4 days for days on which they have 9-22 visits EACH. Their July
  * rows only gained an `agent_hr_id` on 2026-08-09 and 2026-08-16, and crm id 1470
  * was not mapped to B-147 in ireports360_crm_identity_resolutions until
  * 2026-08-28 05:37 — three weeks AFTER the 2026-08-06 collection charged her.

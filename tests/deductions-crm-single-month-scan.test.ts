@@ -194,8 +194,7 @@ export function runDeductionsCrmSingleMonthScanTests() {
   // ---- THE ZERO-CRM-SIGNAL EXCLUSION ---------------------------------------
   // An employee whose crm_id logged NOTHING all month is a data-mapping gap, not
   // an absence — flagging them charges essentially their whole working month.
-  // Measured July 2026: A-9 (20 days, 30,967.74 EGP) and A-8 (16 days,
-  // 22,193.55 EGP), both at work and punching in, neither logging CRM visits.
+  // Measured July 2026: two managers (20 days and 16 days), both at work and punching in, neither logging CRM visits.
   // 2026-08-05 it did it again to B-112, a leaver with crm_id NULL, on his last day.
   const zero = computeZeroCrmSignalKeys({
     employeeRows: [

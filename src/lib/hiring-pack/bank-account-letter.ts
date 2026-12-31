@@ -94,7 +94,7 @@ export function bankLetterName(employee: Pick<BankLetterEmployee, "nameAr" | "di
 
 /**
  * The mobile number the letter prints, in the 11-digit form an Egyptian mobile is written in. A record
- * typed without its leading 0 (1066149890) or with the country code (+201066149890) gets the 0 back;
+ * typed without its leading 0 (1000000090) or with the country code (+201000000090) gets the 0 back;
  * anything else prints as stored, never guessed at.
  */
 export function bankLetterMobile(value: string | null | undefined): string {

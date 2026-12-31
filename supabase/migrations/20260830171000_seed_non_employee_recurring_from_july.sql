@@ -1,9 +1,8 @@
 -- Seed the standing Non-Employees Payroll roster from the last hand-built month.
 -- Owner request 2026-08-30, following the audit of the July 2026 run.
 --
--- The July 2026 run (published) carried seven hand-typed entries totalling
--- EGP 381,535.00 — six on Part 1 for EGP 291,535.00 and one on Part 2 for
--- EGP 90,000.00 — and the August run, open since 2026-08-01, had none of them.
+-- The July 2026 run (published) carried seven hand-typed entries,
+-- six on Part 1 and one on Part 2, and the August run, open since 2026-08-01, had none of them.
 -- This copies that month's list onto the register so the first automatically
 -- seeded month reproduces the last hand-built one exactly.
 --

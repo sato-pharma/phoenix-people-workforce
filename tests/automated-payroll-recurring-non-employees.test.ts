@@ -17,7 +17,7 @@ import type { MonthlySalaryRun, NonEmployeePayrollRow } from "../src/lib/automat
  * existed:
  *
  *  1. A new run seeds itself from the roster. `startOrResumeRun` must actually
- *     call the seeder — the July 2026 run's seven entries, EGP 381,535.00, were
+ *     call the seeder — the July 2026 run's seven entries were
  *     all hand-typed, and the August run opened on 2026-08-01 with none of them.
  *     A register nothing reads is worse than no register: it looks handled.
  *
@@ -70,7 +70,7 @@ function nonEmployee(overrides: Partial<NonEmployeePayrollRow> = {}): NonEmploye
     part: "first",
     fullNameAr: "شخص خارج الكشوف",
     fullNameEn: "Standing Roster Person",
-    totalSalary: 158487,
+    totalSalary: 100000,
     bankName: "CIB",
     bankAccount: "100000000009",
     recurringId: null,

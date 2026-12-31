@@ -170,7 +170,7 @@ export function planEmployeeMasterSync(input: { members: readonly MasterSyncMemb
   return { differences: differences.sort(byName), updates: updates.sort(byName) };
 }
 
-/** One line of the audit trail and the run's own report: "Medical Insurance Card Number: (blank) → 54296751". */
+/** One line of the audit trail and the run's own report: "Medical Insurance Card Number: (blank) → 50000003". */
 export function describeMasterSyncChange(change: MasterSyncChange): string {
   const from = blank(change.from) ? "(blank)" : change.from!.trim();
   return `${MASTER_SYNC_FIELD_LABELS[change.field]}: ${from} → ${change.to}`;

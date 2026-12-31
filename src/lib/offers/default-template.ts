@@ -64,8 +64,7 @@ export const OFFER_SEED_JOB_TITLES: OfferJobTitleInput[] = [
     title: "National Sales Manager",
   },
   {
-    // Corroborated: AI-0014, SP-HR-DSM-2026-019 (30,000 total → 18,550 / 7,950 / 3,500).
-    // Her signed letter is where this paragraph was transcribed from in the first place.
+    // Corroborated by a signed letter, which is where this paragraph was transcribed from in the first place.
     contractTerm: "One year, renewable",
     costOfLiving: 3500,
     reportsTo: "National Sales Manager",
@@ -73,7 +72,7 @@ export const OFFER_SEED_JOB_TITLES: OfferJobTitleInput[] = [
     title: "District Sales Manager",
   },
   {
-    // Corroborated: AI-0010 (17,000 → 10,150 / 4,350) and CN-0006 (19,000 → 11,550 / 4,950).
+    // Corroborated by two signed letters.
     contractTerm: "One year, renewable",
     costOfLiving: 2500,
     reportsTo: "District Sales Manager",

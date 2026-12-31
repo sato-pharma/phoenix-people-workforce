@@ -9948,8 +9948,8 @@ part 2."
 
 What production showed. B-76 was put on hold on the Part 1 Holds step on 24 Nov
 2026 09:43 Cairo; Part 1 was confirmed at 11:27 with his row stamped `part1_withheld = true` and
-`first_part_frozen = 19600.00`, so the Part 1 bank files left him out. The hold came off on the Part 2 Holds
-step on 9 Dec 05:17. The full sheet still showed 19,600.00 under First Part and paid only the rest in Part 2:
+`first_part_frozen` filled in, so the Part 1 bank files left him out. The hold came off on the Part 2 Holds
+step on 9 Dec 05:17. The full sheet still showed that figure under First Part and paid only the rest in Part 2:
 the design of 26 Oct 2026 parked the unpaid Part 1 in the published record (`part1Unpaid`) for the NEXT
 month's Held Salary Release, whose box starts at 0. November was the first month anybody was released this
 way — October's five people stamped at Part 1 were all still on hold at publish.

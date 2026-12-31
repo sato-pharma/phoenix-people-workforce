@@ -87,11 +87,12 @@ const readOrders = async (ask: Ask) => (await import("@/lib/direct-orders/servic
 
 const signedSheets = (id: "sheet" | "signed", order: "name" | "newest"): Source => ({
   answer: async (ask) => {
-    const [{ listPvTrainingPeople }, { parseLetterDate }] = await Promise.all([import("@/lib/pv-training/training-sheets"), import("@/lib/offers/dates")]);
+    const [{ listPvTrainingPeople }, { loadPvTrainingSheets }, { parseLetterDate }] = await Promise.all([import("@/lib/pv-training/training-sheets"), import("@/lib/pv-training/server"), import("@/lib/offers/dates")]);
+    const signed = await loadPvTrainingSheets();
     return signedSheetsAnswer({
       href: ask.page(id),
       order,
-      people: listPvTrainingPeople().map(({ appearances, key, name }) => {
+      people: listPvTrainingPeople(signed).map(({ appearances, key, name }) => {
         // A sheet prints its date in words: "Wednesday, 11 November 2026".
         const [newest] = appearances.map(({ sheet }) => ({ date: parseLetterDate(sheet.date.replace(/^\w+,\s*/, "")) ?? "", training: sheet.title })).sort((a, b) => b.date.localeCompare(a.date));
         return { ...newest, key, name, sheets: appearances.length };

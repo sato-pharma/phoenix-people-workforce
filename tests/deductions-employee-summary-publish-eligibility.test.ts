@@ -1,6 +1,6 @@
 // Regression: the By Employee tab summed every candidate that was not explicitly
 // cleared, while publishMonth only takes what isEligibleForPublish accepts. On
-// production 2026-07 that showed "A-12" 6,183.86 EGP against a
+// production 2026-07 that showed one manager 6,183.86 EGP against a
 // real deduction of 0.00 — 54 Pending fingerprint rows worth 23,671.22 EGP were
 // counted company-wide and none of them would have been deducted.
 

@@ -12,8 +12,8 @@ import type { SalaryFlag } from "../src/lib/payroll/types.ts";
 /**
  * A salary batch is a historical record of money already paid; its membership is
  * fixed when the batch is built. The payroll read views used to re-derive membership
- * from present-day employment, so the June 2026 locked batch (123 rows, 2,667,500.00
- * EGP net) displayed 103 rows / 2,267,000.00 EGP: 20 people who resigned AFTER being
+ * from present-day employment, so the June 2026 locked batch (123 rows)
+ * displayed 103 rows: 20 people who resigned AFTER being
  * paid vanished from the dashboard, the export and the bank transfer file, and their
  * payslip document 404'd from the Payslips Center. Ten of the twenty were still
  * working through June (last working dates 2026-07-07..2026-08-31).
@@ -25,14 +25,14 @@ export function runPayrollBatchMembershipTests() {
   // One paid batch. Two of its people have since resigned and been flagged
   // payroll_eligible=false in the directory; both limbs used to hide them.
   const paidBatchRows = [
-    { employee_code: "B-4", hr_id: "B-4", net_salary: 30000 },
-    { employee_code: "B-28", hr_id: "B-28", net_salary: 30000 },
-    { employee_code: "B-97", hr_id: "B-97", net_salary: 16500 },
-    { employee_code: "B-171", hr_id: "B-171", net_salary: 18500 },
-    { employee_code: "PD-0003", hr_id: "PD-0003", net_salary: 17000 },
+    { employee_code: "B-4", hr_id: "B-4", net_salary: 10000 },
+    { employee_code: "B-28", hr_id: "B-28", net_salary: 11000 },
+    { employee_code: "B-97", hr_id: "B-97", net_salary: 12000 },
+    { employee_code: "B-171", hr_id: "B-171", net_salary: 13000 },
+    { employee_code: "PD-0003", hr_id: "PD-0003", net_salary: 14000 },
   ];
   const resignedSinceBatch = new Set(["B-171", "PD-0003"]);
-  const batchNet = 112000;
+  const batchNet = 60000;
   const sumNet = (rows: Array<{ net_salary: number }>) =>
     rows.reduce((total, row) => total + row.net_salary, 0);
 

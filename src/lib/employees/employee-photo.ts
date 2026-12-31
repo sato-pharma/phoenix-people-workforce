@@ -4,7 +4,7 @@
 // referenced by `employees.photo_path`. The bucket is private, so images are
 // served back through the same-origin route /api/employees/[hrId]/photo (which
 // streams via the service-role client). Resolution order anywhere a photo is
-// shown is: uploaded photo -> bundled static photo -> initials (caller-handled).
+// shown is: uploaded photo -> company photo (profile-images.ts) -> initials (caller-handled).
 //
 // THE STORED OBJECT IS THE PORTRAIT. Every upload — self-service, HR's, the joining
 // form's — passes through `normalizeEmployeePhoto` (photo-normalize.ts) before it is
@@ -26,7 +26,7 @@ import crypto from "node:crypto";
 import { normalizeHrId } from "@/lib/auth/permissions";
 import { canonicalHrIdForDisplay } from "@/lib/hr-id";
 import { normalizeEmployeePhoto } from "@/lib/employees/photo-normalize";
-import { employeeProfileImageForHrId } from "@/lib/employees/profile-images";
+import { companyPhotoKeyForHrId, employeeProfileImageForHrId } from "@/lib/employees/profile-images";
 import { SEASON_PHOTO_FOLDER, seasonPhotoName, wornPhoto } from "@/lib/employees/season-photos";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { seasonNow } from "@/lib/theme/season";
@@ -356,6 +356,18 @@ export async function streamEmployeePhoto(
   if (error || !data) return null;
   const bytes = Buffer.from(await data.arrayBuffer());
   return { bytes, contentType: data.type || "image/jpeg" };
+}
+
+/** One picture HR held before uploads began, from the private bucket: a person's by key, or a dashboard portrait. */
+export async function downloadCompanyPhoto(key: string): Promise<{ bytes: Buffer; contentType: string } | null> {
+  const { data, error } = await getSupabaseAdmin().storage.from(EMPLOYEE_PHOTOS_BUCKET).download(`company/${key}`);
+  return error || !data ? null : { bytes: Buffer.from(await data.arrayBuffer()), contentType: data.type || "image/jpeg" };
+}
+
+/** A person's company photo for a card drawn on the server, or null when HR holds none. */
+export async function companyPhotoBytes(hrId: string): Promise<Buffer | null> {
+  const key = companyPhotoKeyForHrId(hrId);
+  return key ? ((await downloadCompanyPhoto(key))?.bytes ?? null) : null;
 }
 
 /** The dressed picture the route may give for this person now, with its validator, or null. */

@@ -72,7 +72,7 @@ export function runSalaryAllowancePolicyTests() {
 
   // Owner, 2026-10-14: PD-0021 and PD-0026 get no extra cost of living
   // and no fuel allowance, in any spelling of the HR id and in any month.
-  for (const [hrId, base] of [["PD-0021", 18500], ["PD-0026", 15500]] as const) {
+  for (const [hrId, base] of [["PD-0021", 10000], ["PD-0026", 11000]] as const) {
     for (const spelling of [hrId, hrId.toLowerCase(), hrId.replace("-", ""), hrId.replace("-", " ")]) {
       const none = resolveStandardSalaryAllowances({
         employeeHrId: spelling,
@@ -102,7 +102,7 @@ export function runSalaryAllowancePolicyTests() {
   });
   assert.equal(carAllowanceAllowances.fuelAllowance, 2000, "PD-0013's fuel is the standard 500 plus the 1,500 car allowance");
   assert.equal(carAllowanceAllowances.extraCostOfLiving, 2000, "the exception is fuel only; cost of living stays the title's standard");
-  assert.equal(calculateNetSalary({ baseSalary: 16000, ...carAllowanceAllowances }), 20000);
+  assert.equal(calculateNetSalary({ baseSalary: 10000, ...carAllowanceAllowances }), 14000);
   for (const spelling of ["pd-0013", " PD0013 ", "PD 0013"]) {
     assert.equal(
       resolveStandardSalaryAllowances({ employeeHrId: spelling, jobTitle: "Medical Representative" }).fuelAllowance,

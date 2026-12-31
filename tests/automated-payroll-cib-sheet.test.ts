@@ -124,7 +124,7 @@ export async function runAutomatedPayrollCibSheetTests() {
 
   // ---- formatCibAmount: amount*100, zero-padded to 13 digits -----------------
   assert.equal(formatCibAmount(11500), "0000001150000");
-  assert.equal(formatCibAmount(158487), "0000015848700");
+  assert.equal(formatCibAmount(100000), "0000010000000");
   assert.equal(formatCibAmount(0), "0000000000000");
 
   // ---- cibRowsForScope: same filtering rules as fabRowsForScope --------------
@@ -164,7 +164,7 @@ export async function runAutomatedPayrollCibSheetTests() {
 
   // ---- buildCibSheetWorkbook: exact schema + exact values --------------------
   const buffer = await buildCibSheetWorkbook({
-    rows: [{ fullName: "Mosheer Ismaiel Abdelnaser Merna", bankAccount: "100059597048", salary: 11500 }],
+    rows: [{ fullName: "Mosheer Ismaiel Abdelnaser Merna", bankAccount: "100000000043", salary: 11500 }],
   });
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);
@@ -190,7 +190,7 @@ export async function runAutomatedPayrollCibSheetTests() {
   const dataRow = sheet.getRow(2);
   assert.equal(dataRow.getCell(1).value, CIB_DETAILS_ID);
   assert.equal(dataRow.getCell(2).value, CIB_BRANCH_CODE);
-  assert.equal(dataRow.getCell(3).value, "100059597048", "the account number's leading digits must survive as text");
+  assert.equal(dataRow.getCell(3).value, "100000000043", "the account number's leading digits must survive as text");
   assert.equal(dataRow.getCell(4).value, CIB_CURRENCY);
   assert.equal(dataRow.getCell(5).value, "0000001150000");
   assert.equal(dataRow.getCell(6).value, CIB_DEBIT_CREDIT);

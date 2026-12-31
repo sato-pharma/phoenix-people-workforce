@@ -85,12 +85,12 @@ function standing(overrides: Partial<RecurringNonEmployeeRow> = {}): RecurringNo
 export function runAutomatedPayrollNonEmployeeCopyPreviousTests() {
   // ---- HEADLINE: November 2026 — October's seven, an empty standing list, an empty run ---------
   const october = [
-    paid({ fullNameEn: "Abdelazim Merna Abdelhady Elsayed", totalSalary: 60361, bankAccount: "A1" }),
-    paid({ fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", totalSalary: 158487, bankAccount: "A2" }),
-    paid({ fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", totalSalary: 90000, bankAccount: "A2", part: "second" }),
+    paid({ fullNameEn: "Abdelazim Merna Abdelhady Elsayed", totalSalary: 60000, bankAccount: "A1" }),
+    paid({ fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", totalSalary: 100000, bankAccount: "A2" }),
+    paid({ fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", totalSalary: 80000, bankAccount: "A2", part: "second" }),
     paid({ fullNameEn: "Magdy Makram", bankName: "QNB", bankAccount: "A3" }),
     paid({ fullNameEn: "Nabih Adly", bankName: "QNB", bankAccount: "A4" }),
-    paid({ fullNameEn: "Shawky Khalifa Kamel Merna Kamel", totalSalary: 53687, bankAccount: "A5" }),
+    paid({ fullNameEn: "Shawky Khalifa Kamel Merna Kamel", totalSalary: 50000, bankAccount: "A5" }),
     paid({ fullNameEn: "Wafaa Abdelwahab", totalSalary: 5000, bankName: "Instapay", bankAccount: "A6" }),
   ];
   const november = planPreviousRunCopy({ previous: october, roster: [], current: [], phase: "part1" });
@@ -101,8 +101,8 @@ export function runAutomatedPayrollNonEmployeeCopyPreviousTests() {
   );
   assert.equal(
     november.reduce((sum, row) => sum + row.totalSalary, 0),
-    381535,
-    "the same 381,535 October and every month before it paid",
+    october.reduce((sum, row) => sum + row.totalSalary, 0),
+    "the same total October paid",
   );
 
   // ---- Never twice: someone already on this month's list, under any shared key, per part ------
@@ -164,11 +164,11 @@ export function runAutomatedPayrollNonEmployeeCopyPreviousTests() {
   // December 2026: November paid the CEO his own salary AND the 1,500 transfer line from the owner's First Part, both to one account. The transfer seeds December's line by itself, so copying
   // it would pay 1,500 twice and make it a permanent standing entry; and the transfer line already on
   // December's run must not make his own salary read as "already on this run".
-  const attaOwn = paid({ fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", totalSalary: 158487, bankAccount: "100023050538" });
+  const attaOwn = paid({ fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", totalSalary: 100000, bankAccount: "100000000042" });
   const attaTransfer = paid({
     fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh",
     totalSalary: 1500,
-    bankAccount: "100023050538",
+    bankAccount: "100000000042",
     standingTransferId: "transfer-part1",
   });
   const decemberTransfer: NonEmployeePayrollRow = { ...attaTransfer, id: "dec-transfer", runId: "run-december" };

@@ -177,8 +177,7 @@ function sumNonEmployeeTotal(nonEmployees: NonEmployeePayrollRow[]): number {
  *   - a Part 2 non-employee was indistinguishable from a Part 1 one, so the
  *     same person appearing in both installments read as a duplicate row; and
  *   - the TOTALS row stopped footing — measured on the live July run, Month
- *     Salary exceeded First + Second by exactly 381,535.00, the whole
- *     non-employee payroll, with no column showing which installment pays it.
+ *     Salary exceeded First + Second by the whole non-employee payroll, with no column showing which installment pays it.
  *
  * The Part 1 sheet is unaffected: it only ever receives `part: "first"` entries
  * and has no "Second Part" column, so this resolves to "First Part" either way.

@@ -16,7 +16,7 @@ export default function IdentityBannerPreviewPage() {
       ...employeePortalDevPreviewData.employee,
       fullName: "Specimen Employee With A Long Name",
       roleLabel: "Product Manager",
-      photoUrl: "/people/nahed-hattab-reference.png",
+      photoUrl: "/brand/phoenix-bird/rising.webp",
     },
   };
   return (

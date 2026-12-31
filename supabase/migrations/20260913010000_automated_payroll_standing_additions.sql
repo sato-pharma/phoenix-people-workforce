@@ -1,8 +1,8 @@
 -- Automated Payroll — standing additions (incentive / bonus that repeat on a cadence).
--- Owner request 2026-09-13: "every 3 months he should receive 60000 egp along side his salary".
+-- Owner request 2026-09-13: an amount that one employee is owed every three months beside the salary.
 --
 -- Background. Part 2's Additions step is the one money step with no feeder: incentive, bonus and
--- overtime start at zero every month and are typed. An employee owed 60,000 EGP every three months
+-- overtime start at zero every month and are typed. An employee owed an amount every three months
 -- was paid it in February and May 2026 because somebody typed it, and was NOT paid it in August 2026
 -- because nobody did — the August run published on 2026-09-08 with his incentive at 0. Nothing in
 -- the module could have noticed.
@@ -83,28 +83,5 @@ revoke all on table public.automated_payroll_standing_additions from public;
 grant select, insert, update, delete on table public.automated_payroll_standing_additions to authenticated;
 grant all on table public.automated_payroll_standing_additions to service_role;
 
--- The owner's two entries (2026-09-13), for Ali Mohamed Ali Elsayed, National Sales Manager.
---
---   1. The quarterly incentive, 60,000 EGP. Paid February and May 2026; the cadence continues
---      November, February, May, August. Anchored on 2026-11 — the next month it is due — so no
---      already-published month can ever be read as owing it.
---   2. August 2026's instalment, which was forgotten, paid ONCE with September 2026 as an exception.
---      After that the cadence returns to normal: nothing in October, the regular one in November.
---
--- Guarded on the employee existing so an environment without him applies cleanly, and idempotent on
--- the unique index so a re-run inserts nothing.
-insert into public.automated_payroll_standing_additions
-  (employee_hr_id, employee_hr_id_compact, field, amount, every_months, first_month_key, reason, created_by)
-select e.hr_id, 'A12', 'incentive', 60000, 3, '2026-11',
-       'Quarterly incentive, 60,000 EGP every 3 months (Nov, Feb, May, Aug)', 'B-10'
-from public.employees e
-where e.hr_id = 'A-12'
-on conflict (employee_hr_id_compact, field, first_month_key) do nothing;
-
-insert into public.automated_payroll_standing_additions
-  (employee_hr_id, employee_hr_id_compact, field, amount, every_months, first_month_key, last_month_key, reason, created_by)
-select e.hr_id, 'A12', 'incentive', 60000, null, '2026-09', '2026-09',
-       'August 2026 quarterly incentive, missed in August and paid with September as a one-time exception', 'B-10'
-from public.employees e
-where e.hr_id = 'A-12'
-on conflict (employee_hr_id_compact, field, first_month_key) do nothing;
+-- The owner's two entries of 2026-09-13 were DATA. They were written to production that day and live in the table alone:
+-- this repository is public, so no name or amount of a real person is kept in a file (31 December 2026).

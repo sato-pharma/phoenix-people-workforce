@@ -127,11 +127,11 @@ export async function runAutomatedPayrollStandingAdditionsTests() {
     "without this the register exists and nothing ever reads it",
   );
 
-  // ---- The owner's two entries ship with the table ----------------------------------------------------
+  // ---- The table ships empty: whose money it is never sits in a public file -----------------------------
   const migration = readFileSync(
     "supabase/migrations/20260913010000_automated_payroll_standing_additions.sql",
     "utf8",
   );
-  assert.match(migration, /'A12', 'incentive', 60000, 3, '2026-11'/, "the quarterly entry, anchored on November");
-  assert.match(migration, /'A12', 'incentive', 60000, null, '2026-09', '2026-09'/, "the one-off September exception");
+  assert.match(migration, /create table if not exists public\.automated_payroll_standing_additions/);
+  assert.doesNotMatch(migration, /insert into public\.automated_payroll_standing_additions/, "an entry is data, written to the database and never to this file");
 }

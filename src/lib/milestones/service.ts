@@ -12,12 +12,9 @@
 // date is the one to trust ("trust hiring date"). This module therefore never corrects it, and it
 // prints BOTH dates on the card — Joined and the milestone — so a reader can see the arithmetic.
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
 import { getEmployeeDirectory, isActiveDirectoryEmployee, type EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
-import { streamEmployeePhoto } from "@/lib/employees/employee-photo";
-import { employeeProfileImageForHrId } from "@/lib/employees/profile-images";
+import { companyPhotoBytes, streamEmployeePhoto } from "@/lib/employees/employee-photo";
 
 import { type MilestoneCardInput } from "./card";
 import { milestoneGroupGrid, type MilestoneGroupCardInput } from "./group-card";
@@ -782,13 +779,13 @@ export async function milestonePhotoFocus(
  * lives, so the card, the framing focus and every caller agree on which picture is used.
  *
  * 🔴 THE PORTAL SHOWS A PHOTO THE CARD USED TO MISS. A person's portal picture resolves
- * `uploaded → bundled static → initials` (`resolveEmployeePhotoSrc`), but `streamEmployeePhoto` only
- * ever returned the UPLOADED one. So an employee whose portal photo is a bundled static file
- * (`public/images/hr/…`, `employees.photo_path` NULL, `hasPhoto` false) exported a card with NO
- * picture while their portal clearly showed a face. This falls the card back to that same static
- * file, so "has a picture in the portal" and "has a picture on the card" are finally the same thing.
+ * `uploaded → company photo → initials` (`resolveEmployeePhotoSrc`), but `streamEmployeePhoto` only
+ * ever returned the UPLOADED one. So an employee whose portal photo is the company's own
+ * (profile-images.ts, `employees.photo_path` NULL, `hasPhoto` false) exported a card with NO
+ * picture while their portal clearly showed a face. This falls the card back to that same picture,
+ * so "has a picture in the portal" and "has a picture on the card" are finally the same thing.
  *
- * Order: a handed-in upload wins; then the uploaded bucket photo; then the bundled static photo;
+ * Order: a handed-in upload wins; then the uploaded bucket photo; then the company photo;
  * then null (the monogram plate). Best-effort at every step — an unreadable source is skipped, never
  * thrown, so a card always renders.
  */
@@ -799,20 +796,7 @@ export async function loadMilestonePhotoBytes(
   if (upload) return upload;
   const uploaded = await streamEmployeePhoto(hrId);
   if (uploaded?.bytes) return uploaded.bytes;
-  return readStaticProfilePhoto(hrId);
-}
-
-/** The bundled static profile photo's bytes from `public/`, or null. Never throws. */
-function readStaticProfilePhoto(hrId: string): Buffer | null {
-  const url = employeeProfileImageForHrId(hrId);
-  if (!url) return null;
-  try {
-    // "/images/hr/OF-0002%20El%20Sayed.jpg" → public/images/hr/OF-0002.jpg
-    const relative = decodeURIComponent(url.replace(/^\/+/, ""));
-    return readFileSync(join(process.cwd(), "public", relative));
-  } catch {
-    return null;
-  }
+  return companyPhotoBytes(hrId).catch(() => null);
 }
 
 /**

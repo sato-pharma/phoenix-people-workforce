@@ -7,7 +7,7 @@
 // against the master, 9 Nov 2026) earns one; an unmatched name earns nothing. One badge per person per
 // training session (serial): two sheets of the same session never give a person two badges.
 
-import { PV_TRAINING_SHEETS, type PvTrainingSheet } from "@/lib/pv-training/training-sheets";
+import type { PvTrainingSheet } from "@/lib/pv-training/training-sheets";
 
 export type PvTrainingBadgeCandidate = {
   hrId: string;
@@ -45,7 +45,7 @@ export function pvTrainingBadgeTitle(sheet: Pick<PvTrainingSheet, "title" | "dat
   return `${sheet.title.trim()}, ${pvSheetDayLabel(sheet.date)}`;
 }
 
-export function pvTrainingBadgeCandidates(sheets: readonly PvTrainingSheet[] = PV_TRAINING_SHEETS): PvTrainingBadgeCandidate[] {
+export function pvTrainingBadgeCandidates(sheets: readonly PvTrainingSheet[]): PvTrainingBadgeCandidate[] {
   const seen = new Set<string>();
   const out: PvTrainingBadgeCandidate[] = [];
   for (const sheet of sheets) {

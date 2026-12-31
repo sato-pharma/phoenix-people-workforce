@@ -169,7 +169,7 @@ export async function runAutomatedPayrollNonEmployeesTests() {
   // was indistinguishable from a Part 1 one — the same person paid in both
   // installments rendered as two identical-looking rows — and the TOTALS row
   // stopped balancing. Measured on the live July 2026 run before the fix:
-  // Month Salary exceeded First Part + Second Part by exactly 381,535.00, the
+  // Month Salary exceeded First Part + Second Part by the
   // whole non-employee payroll, with nothing on the sheet saying which
   // installment pays it.
   const bothParts: NonEmployeePayrollRow[] = [

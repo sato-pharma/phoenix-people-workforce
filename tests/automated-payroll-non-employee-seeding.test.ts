@@ -19,13 +19,13 @@ import { fakeSupabaseClient } from "./fixtures/fake-supabase-table.ts";
  * edit lock in non-employees.ts then made that row impossible to change or delete: a first-part
  * entry is only editable while the run is in Part 1, and the run had left it.
  *
- * NEITHER HAS FIRED. Production's two published months each carry six first-part entries worth
- * 291,535 and one second-part entry worth 90,000, every one of them added while its own part was
+ * NEITHER HAS FIRED. Production's two published months each carry six first-part entries
+ * and one second-part entry, every one of them added while its own part was
  * still open, with no duplicates. July's were all typed by hand and August's were all seeded, so
  * the two provenances have never yet met on one run — which is exactly the arrangement that would
  * have paid somebody twice.
  *
- * ONE PERSON LEGITIMATELY APPEARS IN BOTH PARTS. The owner Ibrahim Gaweesh is on both
+ * ONE PERSON LEGITIMATELY APPEARS IN BOTH PARTS. One payee is on both
  * months as a first entry and a second entry, because his salary is split across the instalments.
  * Duplicate detection is therefore scoped to the part; a rule that ignored the part would refuse
  * to seed half his pay.

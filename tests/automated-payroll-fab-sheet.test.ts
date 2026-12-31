@@ -195,7 +195,7 @@ export async function runAutomatedPayrollFabSheetTests() {
 
   // ---- buildFabSheetWorkbook: exact schema, exact constants, exact values ----
   const buffer = await buildFabSheetWorkbook({
-    rows: [{ fullName: "Abdelhamid Wagdy Gamel Soliman", bankAccount: "009302940001", salary: 9800 }],
+    rows: [{ fullName: "Abdelhamid Wagdy Gamel Soliman", bankAccount: "001234567891", salary: 9800 }],
     valueDate: new Date(Date.UTC(2026, 6, 25)),
   });
   const cells = await readCells(buffer);
@@ -216,7 +216,7 @@ export async function runAutomatedPayrollFabSheetTests() {
   assert.equal(fullName, "ABDELHAMID WAGDY GAMEL SOLIMAN", "Full_Name must be uppercased");
   assert.equal(Number(salary), 9800);
   assert.equal(currency, FAB_CURRENCY);
-  assert.equal(employeeAccount, "009302940001", "the account number's leading zeros must survive");
+  assert.equal(employeeAccount, "001234567891", "the account number's leading zeros must survive");
   assert.equal(bankLabel, FAB_BANK_LABEL);
   assert.equal(trnsDesc, FAB_TRNS_DESC);
 
