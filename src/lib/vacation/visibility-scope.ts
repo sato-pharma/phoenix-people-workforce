@@ -19,6 +19,16 @@ export function isAllVacationVisibilityAccess(access: Pick<AccessContext, "role"
   return access.scope === "system" || access.role === "Super Admin";
 }
 
+/**
+ * Who sees the "Leave years ending soon" list on the Vacation Report (owner, 2026-12-31: "Show HR the
+ * list"): the HR Manager's Super Admin login and the HR seat that keeps everybody's leave balances.
+ * Never a manager, whose report covers a team, and never the CEO or SFE, who read the report and do
+ * not run leave.
+ */
+export function seesLeaveYearsEnding(access: Pick<AccessContext, "role" | "scope">) {
+  return isAllVacationVisibilityAccess(access) || access.role === "HR Operations";
+}
+
 export function getVacationVisibilityScope(access: Pick<AccessContext, "role" | "scope">): VacationVisibilityScope {
   if (isAllVacationVisibilityAccess(access)) return "COMPANY";
 
