@@ -180,6 +180,26 @@ export function runVacationEntitlementsBalanceIgnoresFiltersTests() {
     assert.equal(both.length, 2, "and with no filter both employees are listed");
   }
 
+  // 5b. EACH ROW IS ASKED WHOSE IT IS ONCE, whatever the number of employees. Asked again for every employee and each of
+  // his leave years, 1,029 requests and 269 people held the page server for 0.8 s (31 Dec 2026); by person it is 0.03 s.
+  // The id is matched as before: another spelling of it is the same person, an empty one is nobody.
+  {
+    let asked = 0;
+    const counted = (row: VacationRequestRecord) =>
+      Object.defineProperty({ ...row }, "employeeHrId", { enumerable: true, get: () => ((asked += 1), row.employeeHrId) }) as VacationRequestRecord;
+    const people = Array.from({ length: 40 }, (_, at) => employee({ hrId: `T-${at + 1}` }));
+    const rows = people.flatMap((person, at) => [
+      request({ employeeHrId: person.hrId, id: `one-${at}`, startDate: "2026-03-01", status: "approved" }),
+      request({ employeeHrId: ` ${person.hrId.toLowerCase()} `, id: `two-${at}`, paidDurationDays: 1 + (at % 3), startDate: "2026-04-01", status: "approved" }),
+    ]);
+    const nobody = request({ employeeHrId: "", id: "nobody", paidDurationDays: 9, startDate: "2026-03-01", status: "approved" });
+    let charged = 0;
+    const charges = people.map((person) => Object.defineProperty({ days: 0.5, employeeHrId: "", workDate: "2026-05-01" }, "employeeHrId", { get: () => ((charged += 1), person.hrId) }));
+    const built = buildEmployeeEligibilityRows({ allScopedRows: [...rows, nobody].map(counted), balanceCharges: charges, employees: people, filters: {}, today: TODAY });
+    assert.deepEqual(Object.fromEntries(built.map((row) => [row.hrId, row.annualUsedDays])), Object.fromEntries(people.map((person, at) => [person.hrId, 2.5 + (at % 3)])), "everybody's own days, and nobody else's");
+    assert.ok(asked <= rows.length + 1 && charged <= charges.length, `${rows.length + 1} requests were asked ${asked} times and ${charges.length} charges ${charged} times`);
+  }
+
   // 6. THE CALL SITE. The behaviour above is only reached if loadVacationReportData hands the builder
   // the unfiltered, access-scoped rows. It cannot be exercised here (it needs the database), so pin
   // the wiring: an explicit no-filter re-read must exist, and the filtered sets the Requests tab

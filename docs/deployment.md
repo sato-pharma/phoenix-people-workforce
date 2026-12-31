@@ -824,6 +824,12 @@ no restart), and declared in `.railway/railway.ts`. Two `web` containers side by
 `web` starts no scheduler; the worker does, so never give it an overlap without checking that first.
 `scripts/check-railway-deploy-settings.mjs` reports it daily if it is cleared. To undo: the same call with `null`.
 
+**The pages are loaded first — 31 December 2026** (owner: *"Fix the server freezes"*). The probe has a second door since that day: a
+new page server answers 503 with `checks.pages: false` until it has loaded every page's code (3.5 s on a quiet machine, 21 to 32 s
+on a busy one). It runs beside the release gate, not after it, so a merge that waits for CI loses nothing. It lets go by itself
+after two minutes (`src/lib/platform/start-up-hold.ts`), so a `false` that lasts longer than that is not this. Account:
+docs/observability.md, "What the recorder named on its first morning".
+
 **The waiting requests a freeze cut — 31 December 2026** (owner: *"Fix the cut requests"*). Node keeps a quiet connection
 open for 5 seconds. When the page server froze for longer, it cut every connection it was holding as it woke, and the
 requests that had arrived meanwhile got a 502, "connection reset by peer". Railway's web log of 14 to 31 December holds

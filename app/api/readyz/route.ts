@@ -6,6 +6,7 @@ import { readUrgentDeployRevision } from "@/lib/observability/urgent-deploy-mark
 import { logWarning } from "@/lib/observability/log";
 import { evaluateReleaseGate, type ReleaseGateDecision } from "@/lib/platform/release-gate";
 import { releaseGateHasRecord } from "@/lib/platform/release-gate-store";
+import { visitorsAreHeld } from "@/lib/platform/start-up-hold";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { cachedWorkflowRegistryAudit } from "@/lib/workflow-registry/audit-cache";
 import { auditWorkflowRegistryModules } from "@/lib/workflow-registry/service";
@@ -141,7 +142,10 @@ export async function GET() {
     registryCheckError = clientSafeErrorMessage(error, "registry unreadable");
   }
 
-  const ready = missingEnv.length === 0 && databaseOk && releaseGate.passed;
+  // A new page server still loading its pages would hold everybody it was given. It lets go by itself within two
+  // minutes (start-up-hold.ts), so a page that never loads cannot hold a release.
+  const pagesLoaded = !visitorsAreHeld();
+  const ready = missingEnv.length === 0 && databaseOk && releaseGate.passed && pagesLoaded;
   const workflowRegistryOk = skippedModules.length === 0 && !registryCheckError;
 
   // 🔴 THE PUBLIC ANSWER IS BOOLEANS ONLY (23 Oct 2026 audit, Pass 5). This route is unauthenticated and
@@ -168,6 +172,8 @@ export async function GET() {
         releaseGate: { required: releaseGate.required, passed: releaseGate.passed, reason: releaseGate.reason },
         env: missingEnv.length === 0,
         database: databaseOk,
+        // False only in a new page server's first seconds.
+        pages: pagesLoaded,
         // A skipped module reads to users as a MISSING one; the names are in the server log.
         workflowRegistry: workflowRegistryOk,
         // Non-fatal notification-config drift (email flag / Resend key unset in prod); the detail is logged.

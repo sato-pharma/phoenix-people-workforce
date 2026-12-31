@@ -23,12 +23,16 @@
 // A freeze that is ONE native step (a huge JSON.parse) cannot be interrupted, so the reading starts as it ends and says
 // so (`missedMs`): what ran next is usually its caller.
 //
+// `waitedMs` is how much of the freeze the page thread was ready to run but Railway's machine gave it no processor
+// (processor-share.ts): that part is the machine's, not the code's the reading names.
+//
 // Page server only, production only. `PHOENIX_FREEZE_RECORDER=off` switches it off without a release.
 // Read them back: `railway logs … | grep server_freeze_reading`.
 
 import { Worker } from "node:worker_threads";
 
 import { logInfo, logWarning } from "@/lib/observability/log";
+import { PROCESSOR_SHARE_FILE } from "@/lib/observability/processor-share";
 import { resolveProcessRole } from "@/lib/platform/process-role";
 
 /** Under the 1 s the freeze alarm counts from, so a freeze it reports has been read while it lasted. */
@@ -63,6 +67,8 @@ export type FreezeReading = {
   /** How long it was held after that before the reading could begin: a native step that cannot be interrupted. */
   missedMs: number;
   readMs: number;
+  /** Of the whole freeze, how long the thread was ready to run but had no processor. Null where the kernel does not say. */
+  waitedMs: number | null;
   /** Phoenix's own functions the time went under, outermost first; the ones awaiting the held call come first of all. */
   path: FreezeFrame[];
   /** Where the time went itself, heaviest first. */
@@ -102,8 +108,17 @@ const { parentPort, workerData } = require("node:worker_threads");
 const { readFileSync } = require("node:fs");
 const { fileURLToPath } = require("node:url");
 const inspector = require("node:inspector");
-const { afterMs, alwaysAfterMs, beatMs, beats, everyMs, expression, forMs, gapMs, perHour, stackSource } = workerData;
+const { afterMs, alwaysAfterMs, beatMs, beats, everyMs, expression, forMs, gapMs, perHour, shareFile, stackSource } = workerData;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// The kernel's own account of the page thread, in ms: how long it has been ready to run and not running.
+const waited = () => {
+  try {
+    const ms = Number(readFileSync(shareFile, "utf8").trim().split(" ")[1]) / 1e6;
+    return Number.isFinite(ms) ? ms : null;
+  } catch {
+    return null;
+  }
+};
 // One file at a time and none kept: production's files are megabytes on a line.
 const codeAt = (file, lineNumber, columnNumber) => {
   if (!file || file.startsWith("node:")) return undefined;
@@ -155,7 +170,7 @@ function summarize(lists) {
   for (let [at] = heaviest(outermost); at && at.ms >= 20; [at] = heaviest(at.under)) if (isOurs(at)) path.push(describe(at));
   return { path: path.slice(-8), self: heaviest(own).filter((call) => call.ms >= 20).slice(0, 6).map(describe) };
 }
-async function read(heldMs, seen) {
+async function read(heldMs, seen, waitedBefore) {
   const session = new inspector.Session();
   session.connectToMainThread();
   const openCalls = () => new Promise((resolve, reject) => {
@@ -179,7 +194,10 @@ async function read(heldMs, seen) {
       last = now;
       await sleep(everyMs);
     } while (Atomics.load(beats, 0) === seen && performance.now() - began < forMs);
-    return { heldMs: Math.round(heldMs), missedMs: Math.round(began - asked), readMs: Math.round(performance.now() - began), ...summarize(lists) };
+    const readMs = Math.round(performance.now() - began);
+    const waitedNow = waited();
+    const waitedMs = waitedBefore === null || waitedNow === null ? null : Math.round(waitedNow - waitedBefore);
+    return { heldMs: Math.round(heldMs), missedMs: Math.round(began - asked), readMs, waitedMs, ...summarize(lists) };
   } finally {
     session.disconnect();
   }
@@ -189,6 +207,7 @@ setInterval(() => {}, 60000);
 (async () => {
   let seen = Atomics.load(beats, 0);
   let since = performance.now();
+  let waitedAtLastBeat = waited();
   let last = -Infinity;
   let times = [];
   for (;;) {
@@ -197,16 +216,17 @@ setInterval(() => {}, 60000);
     const now = performance.now();
     const beat = Atomics.load(beats, 0);
     // The watcher itself was held: the whole machine was, so it cannot tell a freeze from a pause.
-    if (beat !== seen || beat === 0 || now - slept > beatMs * 4) { seen = beat; since = now; continue; }
+    if (beat !== seen || beat === 0 || now - slept > beatMs * 4) { seen = beat; since = now; waitedAtLastBeat = waited(); continue; }
     if (now - since < afterMs || (now - last < gapMs && now - since < alwaysAfterMs)) continue;
     times = times.filter((time) => now - time < 3600000);
     if (times.length >= perHour) continue;
     last = now;
     times.push(now);
-    try { parentPort.postMessage({ reading: await read(now - since, seen) }); }
+    try { parentPort.postMessage({ reading: await read(now - since, seen, waitedAtLastBeat) }); }
     catch (error) { parentPort.postMessage({ failed: String((error && error.message) || error).slice(0, 200) }); }
     seen = Atomics.load(beats, 0);
     since = performance.now();
+    waitedAtLastBeat = waited();
   }
 })();
 `;
@@ -218,6 +238,8 @@ type Options = {
   gapMs?: number;
   onFailure?: (reason: string) => void;
   onReading?: (reading: FreezeReading) => void;
+  /** Where the page thread's processor account is read; a test gives its own. */
+  shareFile?: string;
 };
 
 /** Starts watching this thread. Answers how to stop. The server never stops it; a test does. */
@@ -244,6 +266,7 @@ export function watchForFreezes(options: Options = {}): { stop: () => Promise<vo
       forMs: options.forMs ?? FREEZE_RECORD_FOR_MS,
       gapMs: options.gapMs ?? FREEZE_RECORD_GAP_MS,
       perHour: FREEZE_RECORDS_PER_HOUR,
+      shareFile: options.shareFile ?? PROCESSOR_SHARE_FILE,
       stackSource: STACK_SOURCE,
     },
   });
