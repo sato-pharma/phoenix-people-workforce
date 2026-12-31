@@ -2877,6 +2877,16 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // file's own bodies, executable by service_role alone; the index phoenix_crm_places_approved_building_idx exists.
   // Re-applying is a no-op (create or replace, if not exists, and the same grants stated again).
   "20261223214024_phoenix_crm_approved_building_validates_its_hospital.sql",
+  // A rejected far visit no longer uses up the customer's day (28 Dec 2026). It went to staging, then to production,
+  // through scripts/apply-sql-file.mjs, which writes no ledger row. Read back on both the same day, the same on each and
+  // all the file's own bodies: md5(prosrc) of phoenix_crm_save_visit 7f9046bddaf4d02d32d89576814d234e,
+  // phoenix_crm_admin_enter_visit 41b6f88f55d0dbd731ae387c12ea1e61, phoenix_crm_edit_visit_detail
+  // bffceb875e7abe55531610709fd15f7c, phoenix_crm_shared_place_day_cap 2942b0a309bb56418e983a5a9fd19040,
+  // phoenix_crm_report_plan_vs_actual 24440414d4b80c89d496b4ff822e6bf1 and phoenix_crm_far_hold_marks_visit
+  // a561bf40563969d5e7ba7fc31ffbdc4e; the history import, patched in place, df55dcf676913facb3de7bfca5ca99d0.
+  // phoenix_crm_visits_one_a_day is unique WHERE (NOT far_refused); 158 visits are marked, none against its hold.
+  // 🔴 Never re-apply: it drops a constraint that is already an index, so a second run fails (and changes nothing).
+  "20261228192711_phoenix_crm_second_try_after_a_rejected_visit.sql",
 ]);
 
 export type LocalMigration = { fileName: string; version: string; name: string; commitTimeMs: number | null };
@@ -3377,6 +3387,20 @@ export const ACKNOWLEDGED_LEDGER_ORPHANS = new Map<string, string>([
       + "minutes on 19 Nov 2026 while the word-by-word search was tuned (its body md5 55ad22f9cbe7c3f3dee14477328a5d07). Superseded by "
       + "20261119234441_direct_order_search_word_by_word.sql: on 6 Dec 2026 md5(prosrc) was "
       + "b7139bddc9ca8e51fab7b72a8f23a08b on both projects, equal to that file's body, and no draft body matches it.",
+  ],
+  [
+    "20261228143309 search_direct_order_requests",
+    "production. public.phx_search_direct_order_requests(text,uuid,text[]), applied on 28 Dec 2026 for PR 1785, which was "
+      + "closed unmerged: PR 1784 fixed the same Orders search without a function (its body md5 "
+      + "9005e329b9eed20adec73c04a681536a). Dropped from both projects the same day on the owner's word; pg_proc "
+      + "held no function of that name afterwards.",
+  ],
+  [
+    "20261228143255 search_direct_order_requests",
+    "staging. public.phx_search_direct_order_requests(text,uuid,text[]), applied on 28 Dec 2026 for PR 1785, which was "
+      + "closed unmerged: PR 1784 fixed the same Orders search without a function (its body md5 "
+      + "9005e329b9eed20adec73c04a681536a). Dropped from both projects the same day on the owner's word; pg_proc "
+      + "held no function of that name afterwards.",
   ],
 ]);
 

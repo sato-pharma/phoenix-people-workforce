@@ -6,6 +6,7 @@ import { addDaysToDateOnly } from "../src/lib/date-only.ts";
 import { trainingBlocksTelegramFallback } from "../src/lib/notifications/training-channel-guard.ts";
 import { handleAegisTrainingFeedRequest } from "../src/lib/training-courses/aegis-feed.ts";
 import { courseMinutes, courseMonth, lastDayOfFirstMonth, PV_COURSE, takesCourse } from "../src/lib/training-courses/course.ts";
+import { forgetNamedForTests, isNamedForCourse, showsMyTraining } from "../src/lib/training-courses/named.ts";
 import { monthOverNotice, quizResultNotice, reminderNotice, sendTrainingNotice, videoCompletedNotice } from "../src/lib/training-courses/notices.ts";
 import { managersAbove, reminderFor, runOfHour, type ChainPerson, type ReminderRun } from "../src/lib/training-courses/reminders.ts";
 import { runTrainingReminders } from "../src/lib/training-courses/run.ts";
@@ -356,7 +357,14 @@ function noticeTests() {
   assert.equal(over.mine, null, "Human Resources alone is told to start the warning");
   assert.match(over.about.message, /start a written warning/);
   assert.match(over.about.message, /salary is paid on time/, "the salary is never held");
-  for (const notice of [video, passed, failed, last, late, over]) {
+
+  // Put on it by name, long after they joined: "your first month" would be untrue.
+  const earlier = { ...RECORD, joinedOn: "2026-11-18" };
+  const named = [reminderNotice(earlier, { daysLeft: 20, kind: "week" }, "2027-01-11", 0), reminderNotice(earlier, { daysLeft: -3, kind: "late" }, "2027-02-03", 0), monthOverNotice(earlier, [])];
+  for (const notice of named) assert.doesNotMatch(`${notice.mine?.message ?? ""} ${notice.about.message}`, /new joiner|first month/i);
+  assert.match(named[0].mine!.message, /^Please finish the pharmacovigilance training by 31 January 2027\./);
+
+  for (const notice of [video, passed, failed, last, late, over, ...named]) {
     const words = `${notice.mine?.title ?? ""} ${notice.mine?.message ?? ""} ${notice.about.title} ${notice.about.message} ${notice.table.text}`;
     assert.doesNotMatch(words, /ZZ-0001|undefined|null|NaN/, "names, never codes, and nothing unfilled");
   }
@@ -407,6 +415,27 @@ async function whoIsToldTests() {
   assert.equal(JSON.stringify(noMailbox.emails).includes("You have successfully"), false, "with no mailbox yet, nobody else reads an email written to the new joiner");
 }
 
+/** Somebody who joined earlier and was put on it by name: the course opens, the menu shows it, and it says when they joined. */
+async function namedPersonTests() {
+  const now = new Date("2026-12-28T10:00:00Z");
+  const world = standIn();
+  world.tables.training_enrolments = [{ course_key: PV_COURSE.key, created_at: "2026-12-28T09:00:00Z", due_on: "2027-01-27", hr_id: "ZZ-0004", id: "e-4", late_told_at: null, passed_at: null, passed_percent: null, starts_on: "2026-12-28", video_completed_at: null }];
+  forgetNamedForTests();
+  await withPostgrestStandIn(world, async () => {
+    const mine = await loadMyCourse(access("ZZ-0004"), now);
+    assert.deepEqual([mine?.preview, mine?.dueOn], [false, "2027-01-27"], "the course opens for somebody named, before 1 January 2027 too");
+    assert.equal(showsMyTraining("2026-12-31", await isNamedForCourse("zz-0004")), true, "and is in their menu");
+    assert.equal(showsMyTraining("2026-12-31", await isNamedForCourse("ZZ-0002")), false, "and in nobody else's");
+    assert.equal(await isNamedForCourse(null), false);
+    assert.equal((await loadCourseRecords(now))[0].joinedOn, "2026-12-31", "the record says when they joined, never when the course was opened");
+    world.tables.training_enrolments.push({ ...world.tables.training_enrolments[0], hr_id: "ZZ-0002", id: "e-2" });
+    assert.equal(await isNamedForCourse("ZZ-0002"), false, "kept for five minutes");
+    assert.equal(await isNamedForCourse("ZZ-0002", Date.now() + 6 * 60 * 1000), true, "then asked again");
+  });
+  forgetNamedForTests();
+  assert.equal(showsMyTraining("2027-01-01", false), true, "whoever joined from 1 January 2027 needs no name");
+}
+
 export async function runTrainingCoursesTests() {
   whoAndWhenTests();
   watchingTests();
@@ -417,5 +446,6 @@ export async function runTrainingCoursesTests() {
   noticeTests();
   await wholeCourseTests();
   await closedQuizTests();
+  await namedPersonTests();
   await whoIsToldTests();
 }

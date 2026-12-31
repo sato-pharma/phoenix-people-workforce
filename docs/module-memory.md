@@ -96,7 +96,7 @@ fold splits off is in its parent's group by itself.
 
 | Module | Loads when a session touches |
 | --- | --- |
-| `employees` — Employees and the HR lifecycle | `src/lib/{employees,employee-lifecycle,employee-360,hr,hr-reminders,hr-ops-reports,resignations,retention,retention-risk,lifecycle-risk,new-hire-mailbox}/**` and 4 more |
+| `employees` — Employees and the HR lifecycle | `src/lib/{employees,employee-lifecycle,employee-360,hr,hr-reminders,hr-ops-reports,resignations,retention,retention-risk,lifecycle-risk,new-hire-mailbox}/**` and 6 more |
 | `employees-hiring` — Employees — hiring a person: the two doors and the hand-off | `src/lib/employees/{hire-handoff,hire-handoff-reconciler,access-provisioning}.ts` and 6 more |
 | `employees-history` — Employees — the change history: the two logs and the panel that reads them | `src/lib/employees/change-history*.ts` and 4 more |
 | `employee-360` — Employee 360 — one person's report, its figures and who may open it | `src/lib/employee-360/**` and 7 more |
@@ -112,7 +112,7 @@ fold splits off is in its parent's group by itself.
 | Module | Loads when a session touches |
 | --- | --- |
 | `time-off` — Vacations, attendance and calendars | `src/lib/{vacation,attendance,excuses,early-birds,hr-calendar,private-calendar,calendar}/**` and 7 more |
-| `leave-balance` — Leave balance — how it is worked out, charged and shown on the Vacation Report | `src/lib/vacation/{calculations,report-display,service,types}.ts` and 4 more |
+| `leave-balance` — Leave balance — how it is worked out, charged and shown on the Vacation Report | `src/lib/vacation/{calculations,leave-years-ending,report-display,service,types}.ts` and 4 more |
 | `national-holidays` — National holidays — the Google source, the confirmed dates and the readers that share them | `src/lib/vacation/{national-holidays,holiday-override-store,holiday-confirmation,company-holidays,employee-holiday-list}.ts` and 6 more |
 | `private-calendar` — Private calendar — its sources, tiles, timeline and disputes | `src/lib/private-calendar/**` and 3 more |
 | `company-activity-report` — The Company Activity Report and its export | `src/lib/company-activity-report/**` and 3 more |
@@ -138,7 +138,7 @@ fold splits off is in its parent's group by itself.
 | `recruitment` — Recruitment, CVs and offers | `src/lib/{recruitment,cv,offers,whatsapp-inbox,mailbox-monitor,zoom}/**` and 4 more |
 | `recruitment-workspace` — Recruitment — the /recruitment workspace, its tabs and Needs placing | `src/lib/recruitment/workspace/**` and 4 more |
 | `recruitment-inbound` — Recruitment — the WhatsApp bot, the screening questions and the careers form | `src/lib/recruitment/inbound/**` and 6 more |
-| `recruitment-cv-reading` — Recruitment — reading a CV file: its text, OCR, the rule pass and the model read | `src/lib/recruitment/cv-*` and 2 more |
+| `recruitment-cv-reading` — Recruitment — reading a CV file: its text, OCR, the rule pass and the model read | `src/lib/recruitment/cv-*` and 3 more |
 | `recruitment-interviews` — Recruitment — the interview calendar and interview outcomes | `src/lib/recruitment/interview*` and 3 more |
 | `recruitment-job-posts` — Job Posts and the careers page — the picture, the Publish press and the guard | `src/lib/recruitment/job-posts/**` and 4 more |
 | `recruitment-mr-hiring` — Recruitment — Medical Rep hiring, the 8 November 2026 workflow | `src/lib/recruitment/mr-hiring/**` and 4 more |
@@ -230,7 +230,7 @@ fold splits off is in its parent's group by itself.
 | Module | Loads when a session touches |
 | --- | --- |
 | `coaching` — Coaching, training and visual aids | `src/lib/{coaching,visual-aids}/**` and 4 more |
-| `open-badges` — Open Badges — the signed badges a field coaching and a training earn | `src/lib/badges/**` and 13 more |
+| `open-badges` — Open Badges — the signed badges a field coaching and a training earn | `src/lib/badges/**` and 17 more |
 | `devices` — Devices and tablet management (Headwind MDM) | `src/lib/devices/**` and 4 more |
 | `devices-positions` — Devices — the tablets' own position agent and the location trail | `src/lib/devices/positions/**` and 4 more |
 
@@ -371,7 +371,7 @@ fold splits off is in its parent's group by itself.
 | Module | Loads when a session touches |
 | --- | --- |
 | `training-courses` — Training courses — the video, the assessment and the certificate of the first month | `src/lib/training-courses/**` and 8 more |
-| `fino` — Fino — the phoenix who answers from the person's own data | `src/lib/fino/**` and 8 more |
+| `fino` — Fino — the phoenix who answers from the person's own data | `src/lib/fino/**` and 10 more |
 <!-- module-memory:directory-table:end -->
 
 ## The notes file

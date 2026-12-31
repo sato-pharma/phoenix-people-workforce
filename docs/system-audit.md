@@ -352,7 +352,7 @@ came back.
 
 **Fixed** — each pinned by a test that fires when the fix is removed:
 
-- **A third visit before validation, refused only after it was written** — 21 refusals from 7 reps in one
+- **A third visit before validation (the second since 28 Dec 2026), refused only after it was written** — 21 refusals from 7 reps in one
   day. Add visit now counts the same visits the save counts, lists the customer with "Validate first" and
   the save's own sentence, and does not offer the visit; a link to him lands on the same sentence. The
   save still refuses. How: `loadVisitForm` reads `loadUnvalidatedVisitCounts` (the rep's form only, one read

@@ -23,8 +23,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * The CONSOLIDATED Monthly Closing workbook — several months of one line added together, as the
- * closing's own workbook. Owner, 2026-09-14: Super Admin and the CEO only; the SFE Manager too since
- * 2026-12-08 (canExportConsolidatedClosing).
+ * closing's own workbook. Owner, 2026-09-14: Super Admin and the CEO only
+ * (canExportConsolidatedClosing; the SFE Manager had it from 2026-12-08 to 2026-12-31).
  *
  * BESIDE /api/sales/monthly-closing/export, which is frozen and untouched. See
  * monthly-closing-consolidated-export.ts for how each month is worked out and added.
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     // and every loader behind this reads the whole line company-wide.
     if (!canExportConsolidatedClosing(access.role)) {
       return NextResponse.json(
-        { success: false, error: "The consolidated closing is available to the Super Admin, the CEO and the SFE Manager only." },
+        { success: false, error: "The consolidated closing is available to the Super Admin and the CEO only." },
         { status: 403 },
       );
     }

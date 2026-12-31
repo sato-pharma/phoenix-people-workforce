@@ -30,6 +30,8 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   "saved_key_in_use",
   // Built for him on 26 Dec 2026: a new web address that looks like satopharma.com.
   "lookalike_domain_found",
+  // 31 Dec 2026, to the Report It desk's owner: visit comments that may describe a side effect.
+  "report_it_comment_finds",
   "tablet_fleet_watch",
   "whatsapp_handset_echoes_off",
   "whatsapp_handset_open_reminder",

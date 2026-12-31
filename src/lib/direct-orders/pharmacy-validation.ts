@@ -29,6 +29,7 @@ import {
   directOrderRejectionWasOnlyRedundant,
   type DirectOrderFieldEvidenceGap,
 } from "@/lib/direct-orders/field-evidence-gap";
+import { fillMissingEvidenceAddress } from "@/lib/evidence/location-service";
 import { readAccuracyInput, readCoordinateInput } from "@/lib/geo/coordinate-input";
 import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
 import { canonicalHrIdKey, hrIdForStorage, hrIdLookupKeys } from "@/lib/hr-id";
@@ -625,19 +626,29 @@ export async function requestDirectOrderPharmacyValidation(
   }
 
   const areaCode = (pharmacy as { area_code?: string | null }).area_code ?? null;
-  // Resolved SERVER-SIDE from the stored geography — never taken from the browser, which is the
-  // one place a rep could otherwise assert their own compliance.
-  const proximity = await resolveAreaProximity({
-    areaCode,
-    latitude: capturedLatitude,
-    longitude: capturedLongitude,
-  });
-
-  // What Phoenix offered before this claim was accepted (spec B4). Resolved server-side at
-  // submission rather than trusted from the browser: the record has to say what the system WOULD
-  // have shown, not what a client claims it showed. `suggestions_refused` is therefore simply
-  // "candidates existed and the rep submitted anyway" — the honest reading of the act.
-  const suggestions = await suggestDirectOrderPharmacies(access, { name: claimedName, limit: 5 }).catch(() => []);
+  // Asked together, so looking up an address the phone could not fetch runs beside the two reads the
+  // save already made instead of after them.
+  const [proximity, suggestions, capturedAddress] = await Promise.all([
+    // Resolved SERVER-SIDE from the stored geography — never taken from the browser, which is the
+    // one place a rep could otherwise assert their own compliance.
+    resolveAreaProximity({
+      areaCode,
+      latitude: capturedLatitude,
+      longitude: capturedLongitude,
+    }),
+    // What Phoenix offered before this claim was accepted (spec B4). Resolved server-side at
+    // submission rather than trusted from the browser: the record has to say what the system WOULD
+    // have shown, not what a client claims it showed. `suggestions_refused` is therefore simply
+    // "candidates existed and the rep submitted anyway" — the honest reading of the act.
+    suggestDirectOrderPharmacies(access, { name: claimedName, limit: 5 }).catch(() => []),
+    // The phone's own address, or the one looked up here when the phone got no answer.
+    fillMissingEvidenceAddress({
+      accuracyMeters: capturedAccuracyMeters,
+      address: input.capturedAddress,
+      latitude: capturedLatitude,
+      longitude: capturedLongitude,
+    }),
+  ]);
 
   const { data: inserted, error } = await supabase
     .from("direct_order_pharmacy_validations")
@@ -655,7 +666,7 @@ export async function requestDirectOrderPharmacyValidation(
       captured_longitude: capturedLongitude,
       captured_accuracy_meters: capturedAccuracyMeters,
       captured_at: input.capturedAt ?? null,
-      captured_address: input.capturedAddress?.trim() || null,
+      captured_address: capturedAddress,
       photo_latitude: photoLatitude,
       photo_longitude: photoLongitude,
       photo_accuracy_meters: photoAccuracyMeters,

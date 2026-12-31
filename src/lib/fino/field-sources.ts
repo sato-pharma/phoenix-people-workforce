@@ -21,6 +21,7 @@ import {
   listChangesAnswer,
   lockedAnswer,
   lowestLineAnswer,
+  myCustomersAnswer,
   myKpisAnswer,
   notValidatedAnswer,
   placeChecksAnswer,
@@ -33,13 +34,16 @@ import {
   withoutPotentialAnswer,
   zeroPotentialAnswer,
   type FinoCustomer,
+  type FinoNextPlan,
   type FinoWindow,
 } from "./field-answers.ts";
+import { customerKey, readCustomerKey } from "./customers.ts";
 import { cairoDay, loadPeople, unreadable, type Ask, type People, type Source } from "./people.ts";
 import type { FinoFieldQuestionId } from "./questions.ts";
 import { noFigureAnswer } from "./sales-answers.ts";
 import type { FinoAnswer, FinoPerson, FinoText } from "./types.ts";
-import { shiftDay } from "./words.ts";
+import { findCustomers, foundCustomersAnswer } from "./whose-list.ts";
+import { monthText, shiftDay } from "./words.ts";
 
 const isRole = (access: AccessContext, roles: readonly PhoenixRole[]) => (roles as readonly string[]).includes(access.role);
 
@@ -48,12 +52,20 @@ const crmAccess = () => import("@/lib/phoenix-crm/server/access");
 /** Phoenix CRM's own gate, then the page's. Somebody the module does not know is refused, never shown an empty page. */
 async function mayReadCrm(access: AccessContext, page: (viewer: PhoenixCrmViewer) => boolean | Promise<boolean>): Promise<boolean> {
   if (!(await canAccess(access, "phoenix_crm"))) return false;
-  const { resolvePhoenixCrmViewer } = await crmAccess();
-  const viewer = await resolvePhoenixCrmViewer(access).catch(() => null);
+  const viewer = await readViewer(access).catch(() => null);
   return viewer ? page(viewer) : false;
 }
 
-export const readViewer = async (access: AccessContext): Promise<PhoenixCrmViewer> => (await crmAccess()).resolvePhoenixCrmViewer(access);
+/**
+ * Who this is to Phoenix CRM, read once for one request: React's own copy is not kept in a route, and every CRM question
+ * on the list asks. `access` is made anew for each request, so nobody is ever judged by an earlier one.
+ */
+const viewers = new WeakMap<AccessContext, Promise<PhoenixCrmViewer>>();
+export function readViewer(access: AccessContext): Promise<PhoenixCrmViewer> {
+  const known = viewers.get(access) ?? crmAccess().then(({ resolvePhoenixCrmViewer }) => resolvePhoenixCrmViewer(access));
+  viewers.set(access, known);
+  return known;
+}
 
 const holdsTerritory = (viewer: PhoenixCrmViewer) => viewer.ownTerritories.length > 0;
 
@@ -66,19 +78,30 @@ export async function crmClosedOnThisPhone(access: AccessContext): Promise<boole
   return (await crmLockForPage(access))?.openUntil === null;
 }
 
+/** The Directory, for whoever reads more than one list of their own: never a medical rep. */
+export const mayFindCustomers = async (access: AccessContext): Promise<boolean> => access.role !== "Medical Rep" && mayReadCrm(access, async (viewer) => (await import("@/lib/phoenix-crm/server/doctors")).isDirectoryCompanyRole(viewer.role) || viewer.scopeTerritories.length > 0);
+
+/** The customers of the viewer's own territories whom the words fit, each with the rep whose list holds them. */
+export async function answerFind(ask: Ask, typed: string, href: string): Promise<FinoAnswer> {
+  const [viewer, { loadDoctorDirectory }, people] = await Promise.all([readViewer(ask.access), import("@/lib/phoenix-crm/server/doctors"), loadPeople(ask.access)]);
+  const { rows } = await loadDoctorDirectory(viewer, viewer.isTestPersona);
+  const directory = rows.map((row) => ({ area: row.areaName, grade: row.grade, list: row.listType, name: row.name, region: row.regionName, rep: people.named(row.repName), speciality: row.speciality, territory: row.territoryName }));
+  return foundCustomersAnswer({ found: findCustomers(typed, directory), href });
+}
+
 // ── the rep's own customers ─────────────────────────────────────────────────────────────────────
 
 const word = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
 
 type Place = { brickName: string | null; label: string | null; timings: PhoenixCrmTiming[] };
-type OwnCustomer = { grade: string | null; id: string; list: string; name: string; places: Place[] };
+type OwnCustomer = { grade: string | null; id: string; list: string; name: string; places: Place[]; seatId: string; waiting: boolean };
 
 /** Every customer on the rep's list, validated or waiting to be. One read a territory, and nothing is written. */
 async function readOwnCustomers(viewer: PhoenixCrmViewer): Promise<OwnCustomer[]> {
   const { loadTerritoryCustomers } = await import("@/lib/phoenix-crm/server/list");
   const seats = await Promise.all(viewer.ownTerritories.map((seat) => loadTerritoryCustomers(seat.seatId, viewer.isTestPersona, { onListOnly: true })));
-  return seats.flatMap(({ customers, placesByCustomer }) =>
-    customers.map((row) => ({ grade: word(row.grade), id: String(row.id), list: word(row.list_type) ?? "", name: word(row.name) ?? "—", places: placesByCustomer.get(String(row.id)) ?? [] })),
+  return seats.flatMap(({ customers, placesByCustomer }, index) =>
+    customers.map((row) => ({ grade: word(row.grade), id: String(row.id), list: word(row.list_type) ?? "", name: word(row.name) ?? "—", places: placesByCustomer.get(String(row.id)) ?? [], seatId: viewer.ownTerritories[index].seatId, waiting: row.status === "pending" })),
   );
 }
 
@@ -99,9 +122,6 @@ async function clinicHours(viewer: PhoenixCrmViewer, day: string) {
   return { on, weekday: weekdayOfIsoDay(day) };
 }
 
-const CUSTOMER_KEY = "customer:";
-export const isCustomerKey = (key: string) => key.startsWith(CUSTOMER_KEY);
-
 /** The rep's customers by name, for the box: typing a name offers the customer, and only their own. */
 export async function customersToAsk(access: AccessContext, href: string): Promise<FinoPerson[]> {
   const viewer = await readViewer(access);
@@ -109,7 +129,7 @@ export async function customersToAsk(access: AccessContext, href: string): Promi
   return (await readOwnCustomers(viewer)).map((row) => ({
     group: "customers",
     href,
-    id: `${CUSTOMER_KEY}${row.id}`,
+    id: customerKey(row.id),
     name: row.name,
     nameAr: "",
     note: [row.list, row.grade && `class ${row.grade}`, brickOf(row.places)].filter(Boolean).join(" · "),
@@ -117,30 +137,66 @@ export async function customersToAsk(access: AccessContext, href: string): Promi
   }));
 }
 
+/** The next day this customer is planned, in the week we are in and the one after it. Null when the plan did not answer. */
+async function nextPlanned(viewer: PhoenixCrmViewer, { id, seatId }: OwnCustomer, today: string): Promise<FinoNextPlan | null> {
+  const [{ loadWeekPlanRow }, { loadPlanItemRows }, { loadPlanDayFacts }, { planDayStatus }, { fieldWeekStart }] = await Promise.all([
+    import("@/lib/phoenix-crm/server/visits"),
+    import("@/lib/phoenix-crm/server/plans"),
+    import("@/lib/phoenix-crm/server/plan-day-status"),
+    import("@/lib/phoenix-crm/plan-rules"),
+    import("@/lib/phoenix-crm/calendar"),
+  ]);
+  try {
+    const weeks = [today, shiftDay(today, 7)];
+    const plans = (await Promise.all(weeks.map((day) => loadWeekPlanRow(seatId, viewer.isTestPersona, day)))).flatMap((row, index) => (row ? [{ row, start: fieldWeekStart(weeks[index]) }] : []));
+    if (!plans.length) return { day: null, status: null, through: null };
+    const [items, facts] = await Promise.all([loadPlanItemRows(plans.map(({ row }) => String(row.id)), "id, plan_id, plan_date, customer_id"), loadPlanDayFacts(plans.map(({ row }) => row), viewer.isTestPersona)]);
+    const [first] = items.filter((item) => String(item.customer_id) === id && String(item.plan_date) >= today).sort((a, b) => String(a.plan_date).localeCompare(String(b.plan_date)));
+    const day = first ? String(first.plan_date) : null;
+    const fact = first && facts.get(String(first.plan_id));
+    // The field's week ends on Thursday.
+    return { day, status: day && fact ? planDayStatus({ ...fact, date: day }) : null, through: shiftDay(plans[plans.length - 1].start, 5) };
+  } catch (error) {
+    unreadable("the next planned day of a customer", error);
+    return null;
+  }
+}
+
 /** One of the rep's own customers. A customer of another territory is not found, whatever the browser asks for. */
 export async function answerCustomer(ask: Ask, key: string): Promise<FinoAnswer | null> {
   const href = ask.page("doc");
+  const asked = readCustomerKey(key);
+  if (!asked) return null;
   if (await crmClosedOnThisPhone(ask.access)) return lockedAnswer(href);
   const viewer = await readViewer(ask.access);
-  const id = key.slice(CUSTOMER_KEY.length);
-  const tomorrow = shiftDay(ask.today, 1);
-  const [customers, tallies, hours] = await Promise.all([readOwnCustomers(viewer), readTallies(viewer, viewer.ownTerritories), clinicHours(viewer, tomorrow)]);
-  const row = customers.find((entry) => entry.id === id);
+  const row = (await readOwnCustomers(viewer)).find((entry) => entry.id === asked.id);
   if (!row) return null;
-  const tally = tallies.get(row.id);
+  const [{ loadCustomerTimeline }, { gradeTarget }] = await Promise.all([import("@/lib/phoenix-crm/server/customer-timeline"), import("@/lib/phoenix-crm/coverage")]);
+  const [timeline, tallies, hours, next] = await Promise.all([
+    loadCustomerTimeline(viewer, { customerId: row.id, seatId: row.seatId, test: viewer.isTestPersona ? "1" : null }),
+    readTallies(viewer, viewer.ownTerritories),
+    clinicHours(viewer, shiftDay(ask.today, 1)),
+    nextPlanned(viewer, row, ask.today),
+  ]);
+  const grade = (["A", "B", "C"] as const).find((entry) => entry === row.grade) ?? null;
   // The field's week begins on Saturday.
   const week = [6, 0, 1, 2, 3, 4, 5];
   return customerAnswer({
-    customer: customerOf(row, tally?.lastVisitOn ?? null),
+    aspect: asked.aspect,
+    asks: row.list === "AM" || row.list === "PM" ? gradeTarget(viewer.config.settings, row.list, grade) : null,
+    customer: customerOf(row, timeline.entries[0]?.visitDate ?? null),
     href,
+    next,
     places: row.places.map((place) => ({ brick: place.brickName, label: place.label, week: week.map((weekday) => ({ weekday, windows: hours.on(place.timings, weekday) })) })),
-    thisMonth: tally?.thisMonth ?? 0,
+    thisMonth: tallies.get(row.id)?.thisMonth ?? 0,
     today: ask.today,
     tomorrow: hours.weekday,
+    visits: timeline.entries.map((entry) => ({ day: entry.visitDate, products: entry.products })),
+    waiting: row.waiting && row.list !== "Pharmacy",
   });
 }
 
-const customerOf = (row: OwnCustomer, lastVisit: string | null): FinoCustomer => ({ brick: brickOf(row.places), grade: row.grade, lastVisit, list: row.list, name: row.name });
+const customerOf = (row: Omit<OwnCustomer, "seatId" | "waiting">, lastVisit: string | null): FinoCustomer => ({ brick: brickOf(row.places), grade: row.grade, id: row.id, lastVisit, list: row.list, name: row.name });
 
 /** A question of the rep's own Phoenix CRM. */
 const ownCrm = (answer: (ask: Ask, viewer: PhoenixCrmViewer) => Promise<FinoAnswer>): Source => ({
@@ -185,11 +241,12 @@ export async function unvisitedOn(ask: Ask, viewer: PhoenixCrmViewer, seats: rea
   const byManager = new Set(managersOwn.filter((row) => String(row.visit_date ?? "").startsWith(month)).map((row) => String(row.customer_id)));
   return lists.map(({ customers, placesByCustomer }) => {
     const mine = customers.filter((row) => row.status === "active" && (row.list_type === "AM" || row.list_type === "PM"));
+    const classA = (list: string) => mine.filter((row) => row.list_type === list && word(row.grade) === "A").length;
     return {
-      classA: mine.filter((row) => word(row.grade) === "A").length,
+      classA: { am: classA("AM"), pm: classA("PM") },
       missed: mine
         .filter((row) => !tallies.get(String(row.id))?.thisMonth && !byManager.has(String(row.id)))
-        .map((row) => customerOf({ grade: word(row.grade), id: String(row.id), list: word(row.list_type) ?? "", name: word(row.name) ?? "—", places: placesByCustomer.get(String(row.id)) ?? [] }, tallies.get(String(row.id))?.lastVisitOn ?? null)),
+        .map((row) => ({ ...customerOf({ grade: word(row.grade), id: String(row.id), list: word(row.list_type) ?? "", name: word(row.name) ?? "—", places: placesByCustomer.get(String(row.id)) ?? [] }, tallies.get(String(row.id))?.lastVisitOn ?? null), id: undefined })),
       total: mine.length,
     };
   });
@@ -309,10 +366,16 @@ export async function mayReadKpis(access: AccessContext): Promise<boolean> {
   return canSeeDoctorCoverage(access.role) && (await canAccess(access, "crm_visits"));
 }
 
+/** No figure at all in the month that was asked about. */
+const noneIn = (ask: Ask, month: string, en: string, ar: string): FinoText => {
+  const name = monthText(month, ask.today);
+  return month === ask.today.slice(0, 7) ? t(`You have no ${en} this month yet.`, `لسه مفيش ${ar} ليك الشهر ده.`) : t(`You have no ${en} in ${name.en}.`, `مفيش ${ar} ليك في ${name.ar}.`);
+};
+
 /** `rep`: with the customers behind one rep, as the Frequency page reads them. "" is the only rep on the asker's own board. */
 export const readBoard = async (ask: Ask, rep?: string) => {
   const { getKpisBoard } = await import("@/lib/crm/kpis-board");
-  const board = await getKpisBoard({ access: ask.access, coverageDoctors: rep === undefined ? null : { rep: rep || null }, includeReports: false, month: ask.today.slice(0, 7), todayIso: ask.today });
+  const board = await getKpisBoard({ access: ask.access, coverageDoctors: rep === undefined ? null : { rep: rep || null }, includeReports: false, month: ask.when ?? ask.today.slice(0, 7), todayIso: ask.today });
   if (board.scopeReason) throw new Error(board.scopeReason);
   return board;
 };
@@ -324,8 +387,8 @@ export async function frequencyFrom(input: { ask: Ask; board: KpisBoard; href: s
   const summary = list && detail.kpiRepFrequencySummary(list);
   if (!list || !summary || summary.pct === null) {
     return rep
-      ? noFigureAnswer({ body: t("It comes once customers with a class are on the list and in the plan.", "بتظهر لما يبقى فيه عملاء ليهم كلاس على اللستة وفي الخطة."), head: t(`${rep.en}: no frequency this month yet.`, `${rep.ar}: لسه مفيش فريكونسي الشهر ده.`), href, next: ["tfreq", "tcov"], page: "Frequency" })
-      : noFigureAnswer({ body: t("It comes once customers with a class are on your list and in your plan.", "بتظهر لما يبقى فيه عملاء ليهم كلاس على لستتك وفي خطتك."), head: t("There is no frequency for you this month yet.", "لسه مفيش فريكونسي ليك الشهر ده."), href, next: ["plan", "vis"], page: "Frequency" });
+      ? noFigureAnswer({ body: t("It comes once customers with a class are on the list and in the plan.", "بتظهر لما يبقى فيه عملاء ليهم كلاس على اللستة وفي الخطة."), head: t(`${rep.en}: no frequency in ${monthText(board.month, ask.today).en}.`, `${rep.ar}: مفيش فريكونسي في ${monthText(board.month, ask.today).ar}.`), href, next: ["tfreq", "tcov"], page: "Frequency" })
+      : noFigureAnswer({ body: t("It comes once customers with a class are on your list and in your plan.", "بتظهر لما يبقى فيه عملاء ليهم كلاس على لستتك وفي خطتك."), head: noneIn(ask, board.month, "frequency", "فريكونسي"), href, next: ["plan", "vis"], page: "Frequency" });
   }
   return frequencyAnswer({
     customers: detail.kpiFrequencyFirstSteps(list, ask.today, Number.POSITIVE_INFINITY).map(({ doctor, frequency, owed }) => ({
@@ -450,7 +513,7 @@ export const FIELD_SOURCES: Record<FinoFieldQuestionId, Source> = {
       const [board, { AM_CALL_RATE_TARGET, PM_CALL_RATE_TARGET }] = await Promise.all([readBoard(ask), import("@/lib/crm/call-rate")]);
       const me = board.reps.find((row) => canonicalHrIdKey(row.agentHrId) === canonicalHrIdKey(ask.hrId));
       if (!me) {
-        return noFigureAnswer({ body: t("They come with your first visits in the field.", "بتظهر مع أول زيارات ليك في الفيلد."), head: t("You have no KPIs this month yet.", "لسه مفيش KPIs ليك الشهر ده."), href: ask.page("kpi"), next: ["plan", "vis"], page: "KPIs" });
+        return noFigureAnswer({ body: t("They come with your first visits in the field.", "بتظهر مع أول زيارات ليك في الفيلد."), head: noneIn(ask, board.month, "KPIs", "KPIs"), href: ask.page("kpi"), next: ["plan", "vis"], page: "KPIs" });
       }
       return myKpisAnswer({
         amNotAsked: Boolean(me.amNotAsked),
@@ -487,6 +550,14 @@ export const FIELD_SOURCES: Record<FinoFieldQuestionId, Source> = {
     },
     may: async (access) => isRole(access, ["SFE Manager", "Super Admin"]) && (await mayReadKpis(access)),
   },
+  mycu: ownCrm(async (ask, viewer) => {
+    const [customers, tallies] = await Promise.all([readOwnCustomers(viewer), readTallies(viewer, viewer.ownTerritories)]);
+    return myCustomersAnswer({
+      customers: customers.map((row) => ({ ...customerOf(row, tallies.get(row.id)?.lastVisitOn ?? null), thisMonth: tallies.get(row.id)?.thisMonth ?? 0 })),
+      href: ask.page("mycu"),
+      today: ask.today,
+    });
+  }),
   nval: {
     answer: async (ask) => {
       const [viewer, { loadValidationProgress }, people] = await Promise.all([readViewer(ask.access), import("@/lib/phoenix-crm/server/validation-progress"), loadPeople(ask.access)]);
@@ -514,7 +585,7 @@ export const FIELD_SOURCES: Record<FinoFieldQuestionId, Source> = {
     may: (access) => mayReadCrm(access, async (viewer) => (await crmAccess()).readsTeamPlaceChecks(viewer)),
   },
   plan: ownCrm(async (ask, viewer) => {
-    const day = shiftDay(ask.today, 1);
+    const day = ask.when ?? shiftDay(ask.today, 1);
     const [{ loadPlannedDay }, { loadPlannedActivitiesOn }, hours] = await Promise.all([import("@/lib/phoenix-crm/server/visits"), import("@/lib/phoenix-crm/server/plan-activities"), clinicHours(viewer, day)]);
     const [days, activities] = await Promise.all([
       Promise.all(viewer.ownTerritories.map((seat) => loadPlannedDay(seat.seatId, viewer.isTestPersona, day))),
@@ -530,7 +601,7 @@ export const FIELD_SOURCES: Record<FinoFieldQuestionId, Source> = {
       stops: days.flatMap(({ stops }) =>
         stops.customers.map((row) => {
           const places = stops.placesByCustomer.get(String(row.id)) ?? [];
-          return { brick: brickOf(places), list: word(row.list_type) ?? "", name: word(row.name) ?? "—", windows: places.flatMap((place) => hours.on(place.timings, hours.weekday)) };
+          return { brick: brickOf(places), id: String(row.id), list: word(row.list_type) ?? "", name: word(row.name) ?? "—", windows: places.flatMap((place) => hours.on(place.timings, hours.weekday)) };
         }),
       ),
       today: ask.today,
@@ -540,11 +611,12 @@ export const FIELD_SOURCES: Record<FinoFieldQuestionId, Source> = {
     answer: async (ask) => {
       const [{ loadRankBoard }, { RANK_PILLARS }] = await Promise.all([import("@/lib/rep-ranks/server/read"), import("@/lib/rep-ranks/scoring")]);
       // The portal's own copy of the board: the office's carries figures a rep must never see.
-      const board = await loadRankBoard({ audience: "portal", kind: "month", windowKey: null });
+      const board = await loadRankBoard({ audience: "portal", kind: "month", windowKey: ask.when ?? null });
       // The ranks keep an HR ID without its dash.
       const me = board.rows.find((row) => hrIdsMatch(row.hrIdKey, ask.hrId));
       if (!board.window || !me) {
-        return noFigureAnswer({ body: t("It comes after your first days in the field.", "بييجي بعد أول أيام ليك في الفيلد."), head: t("You are not in the ranks yet.", "{إنت|إنتي} لسه مش في الترتيب."), href: ask.page("rank"), next: ["kpi", "plan"], page: "Phoenix Ranks" });
+        const month = ask.when && monthText(ask.when, ask.today);
+        return noFigureAnswer({ body: t("It comes after your first days in the field.", "بييجي بعد أول أيام ليك في الفيلد."), head: month ? t(`You are not in the ranks of ${month.en}.`, `{إنت|إنتي} مش في ترتيب ${month.ar}.`) : t("You are not in the ranks yet.", "{إنت|إنتي} لسه مش في الترتيب."), href: ask.page("rank"), next: ["kpi", "plan"], page: "Phoenix Ranks" });
       }
       return rankAnswer({
         all: me.companyCount,
@@ -565,7 +637,7 @@ export const FIELD_SOURCES: Record<FinoFieldQuestionId, Source> = {
   rec: {
     answer: async (ask) => {
       const [{ getPrivateCalendarDayEvidence }, { summarizePrivateCalendarVisits }] = await Promise.all([import("@/lib/private-calendar/service"), import("@/lib/private-calendar/activity-kinds")]);
-      const dates = [ask.today, shiftDay(ask.today, -1)];
+      const dates = ask.when ? [ask.when] : [ask.today, shiftDay(ask.today, -1)];
       const read = [...(await getPrivateCalendarDayEvidence(dates.map((date) => ({ date, employeeHrId: ask.hrId })))).values()];
       return recordedAnswer({
         days: dates.map((date) => {

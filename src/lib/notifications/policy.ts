@@ -319,6 +319,8 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   "phoenix_crm.validation_not_confirmed": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   "phoenix_crm.plan_reminder": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   "phoenix_crm.approval_nudge": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
+  // The manager above an approver whose unanswered adds stop a rep's visits (owner, 2026-12-28): the same three.
+  "phoenix_crm.approval_nudge_copy": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   "phoenix_crm.plan_resent": { actionUrlRequired: true, channels: ["in_app", "telegram"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   // The hourly routine-visit rollup (owner, 2026-10-05): the batched half of the mirror — routine
   // planned visits gathered into one message an hour to the NSM and the SFE Managers. In-app and
@@ -515,7 +517,7 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
   "satoslim": { eventTypes: ["satoslim_daily_report", "satoslim_returns_reminder"], why: "direct emails to the people the owner named (6, 10 and 22 Dec 2026), addressed by the sender; no policy is read" },
   "sales": { eventTypes: ["weekly_sales_uploaded", "targets_uploaded", "sos_monthly_closing_report"], why: "direct emails built and addressed by the sales module; no policy is read" },
   // ── Engine notices that name their own recipients and channels and take the default row for the rest ──
-  "report_it": { eventTypes: ["report_it_new_report"], why: "in-app to the report's owners, who are named by the sender; its email is a durable direct email" },
+  "report_it": { eventTypes: ["report_it_new_report", "report_it_comment_finds"], why: "to the report's owners, who are named by the sender: a new report in-app, its email a durable direct email; visit comments by the bell, Telegram and push, never email" },
   "holiday_confirmation": { eventTypes: ["holiday_confirmation_reminder"], why: "today's behaviour: the default row" },
   "coaching": { eventTypes: ["report_submitted"], why: "today's behaviour: the default row" },
   "business_card_requests": { eventTypes: ["business_card_request_created"], why: "today's behaviour: the default row; the sender names the seat it addresses" },

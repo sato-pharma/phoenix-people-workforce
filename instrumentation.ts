@@ -33,6 +33,15 @@ export async function register() {
       console.error("[connect-window] failed to widen:", error);
     }
 
+    // One date or number formatter per format, kept: built on every call, they froze the page server for up to 7 s
+    // at a time (31 Dec 2026). Before any page or job formats anything. See src/lib/platform/shared-intl.ts.
+    try {
+      const { shareIntlFormatters } = await import("@/lib/platform/shared-intl");
+      console.log(`[shared-intl] formatters ${shareIntlFormatters() ? "shared" : "already shared"}`);
+    } catch (error) {
+      console.error("[shared-intl] failed to install:", error);
+    }
+
     // THE TEST-ACCOUNT FENCE, before any call can leave: a test account's save outside Phoenix CRM runs
     // every check and saves nothing (owner, 2026-11-06) because this wrapper answers each write it makes
     // (src/lib/auth/test-dry-run.ts). If it fails to install, resolveAccessContext refuses those saves
@@ -122,6 +131,16 @@ export async function register() {
         startProcessHealthReporter();
       } catch (error) {
         console.error("[process-health] failed to start:", error);
+      }
+
+      // A freeze of the page server names the code that held it, read while it lasts
+      // (src/lib/observability/freeze-recorder.ts). Page server only, by its own guard.
+      try {
+        const { startFreezeRecorder } = await import("@/lib/observability/freeze-recorder");
+        const result = startFreezeRecorder();
+        console.log(result.started ? "[freeze-recorder] watching" : `[freeze-recorder] not started: ${result.reason}`);
+      } catch (error) {
+        console.error("[freeze-recorder] failed to start:", error);
       }
 
       // One `db_host` line a minute about the DATABASE SERVER (memory, swap, CPU, disks, start times),

@@ -86,6 +86,12 @@ export const metadata: Metadata = {
   // the user has added to their Home Screen as an installed web app — these are what
   // make that "Add to Home Screen" install a real PWA instead of a plain bookmark.
   manifest: "/manifest.json",
+  // Safari on iPhone turns anything that reads like a phone number, a date or an address into a link of its own,
+  // in the page the server sent, before React takes it over. React then finds text it did not write, reports
+  // #418 and draws the page a second time. The #418s iPhones still sent in December 2026 were on Offers and the
+  // order page, both full of numbers and dates; if they keep coming from there, this was not the cause.
+  // Our own tel: links are untouched and still dial.
+  formatDetection: { address: false, date: false, email: false, telephone: false, url: false },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

@@ -121,13 +121,13 @@ export async function runInterviewCalendarTests() {
 function runOutcomeTests() {
   assert.deepEqual(
     [...interviewOutcomes].sort(),
-    ["attended", "backup", "did_not_come", "no_answer", "prioritized", "rejected", "shortlisted", "will_reschedule", "withdrew"],
+    ["attended", "backup", "did_not_come", "no_answer", "prioritized", "rejected", "selected", "shortlisted", "will_reschedule", "withdrew"],
     "Attended and its four decisions, Didn't come and its three reasons — nine words, no more",
   );
   assert.deepEqual(Object.keys(interviewOutcomeLabels).sort(), [...interviewOutcomes].sort(), "every word has a label");
 
   // THE PICKER IS TWO STEPS (owner, 2026-09-20): every word sits under exactly one of Attended / Didn't come.
-  assert.deepEqual([...interviewOutcomeGroups.attended.followUps], ["shortlisted", "backup", "rejected", "prioritized"]);
+  assert.deepEqual([...interviewOutcomeGroups.attended.followUps], ["shortlisted", "backup", "rejected", "prioritized", "selected"]);
   assert.deepEqual([...interviewOutcomeGroups.did_not_come.followUps], ["will_reschedule", "no_answer", "withdrew"]);
   for (const word of interviewOutcomes) assert.ok(interviewOutcomeGroup(word), `${word} sits under Attended or Didn't come`);
   assert.equal(interviewOutcomeGroup("rejected"), "attended", "a decision is under Attended");
@@ -163,6 +163,7 @@ function runOutcomeTests() {
   assert.deepEqual(interviewOutcomeCandidateEffect("backup"), { rating: null, status: "backup" });
   assert.deepEqual(interviewOutcomeCandidateEffect("rejected"), { rating: null, status: "rejected" });
   assert.deepEqual(interviewOutcomeCandidateEffect("prioritized"), { rating: 3, status: "shortlisted" }, "prioritized is shortlist + the 3-star Top pick");
+  assert.deepEqual(interviewOutcomeCandidateEffect("selected"), { rating: 3, status: "shortlisted" }, "selected goes on to the offer: never marked hired before one is accepted");
   assert.deepEqual(interviewOutcomeCandidateEffect("attended"), { rating: null, status: null }, "attended and didn't come only mark the interview");
   assert.deepEqual(interviewOutcomeCandidateEffect("did_not_come"), { rating: null, status: null });
 
@@ -777,6 +778,7 @@ function booking(overrides: Partial<InterviewBooking> & Pick<InterviewBooking, "
     externalEmail: null,
     externalHasCv: false,
     externalPhone: null,
+    feedback: null,
     hasMeeting: false,
     interviewerHrId: null,
     interviewerName: null,
@@ -1140,6 +1142,10 @@ function runWiringTests() {
     "listInterviewsAwaitingOutcome(caller",
     // Tier 3: the lead confirms/declines the assignment; an outside candidate's CV is replaced after
     // booking. Each resolves the caller and checks a right before it touches the row.
+    // Feedback to a rejected candidate: every call goes through prepare(), which holds the "book" gate
+    // (interview-feedback-send.ts, pinned in tests/interview-feedback.test.ts).
+    "getInterviewFeedbackPlan(caller",
+    "emailInterviewFeedback(caller",
     "setInterviewerConfirmation(caller",
     "replaceInterviewExternalCv(caller",
     // The two-step request flow (interview-requests.ts). Each entry point resolves the caller and

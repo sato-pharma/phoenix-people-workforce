@@ -1,133 +1,27 @@
-const employeeProfileImagesByKey: Record<string, string> = {
-  A1: "/images/hr/A-1.jpg",
-  A10: "/images/hr/A-10.jpeg",
-  A12: "/images/hr/A-12.jpg",
-  A13: "/images/hr/A-13.jpeg",
-  A16: "/images/hr/youmna-kotb.jpg",
-  A2: "/images/hr/A-2.jpeg",
-  A3: "/images/hr/A-3.jpeg",
-  A4: "/images/hr/A-4.jpeg",
-  A7: "/images/hr/A-7.jpeg",
-  A8: "/images/hr/A-8.jpeg",
-  A9: "/images/hr/A-9.jpg",
-  AA: "/images/hr/AA.jpg",
-  AB: "/images/hr/AB.jpeg",
-  ADELELSAYED: "/images/hr/Adel%20El%20Sayed.jpg",
-  ADMINHR: "/images/hr/admin-HR.jpg",
-  AI0002: "/images/hr/AI-0002.jpeg",
-  B1: "/images/hr/B-1.jpg",
-  B100: "/images/hr/B-100.jpg",
-  B104: "/images/hr/B-104.jpeg",
-  B105: "/images/hr/B-105.jpeg",
-  B106: "/images/hr/B-106.jpeg",
-  B107: "/images/hr/B-107.jpeg",
-  B108: "/images/hr/B-108.jpeg",
-  B110: "/images/hr/B-110.jpeg",
-  B111: "/images/hr/B-111.jpeg",
-  B112: "/images/hr/B-112.jpeg",
-  B113: "/images/hr/B-113.jpeg",
-  B115: "/images/hr/B-115.jpeg",
-  B116: "/images/hr/B-116.jpeg",
-  B117: "/images/hr/B-117.jpeg",
-  B118: "/images/hr/B-118.jpeg",
-  B119: "/images/hr/B-119.jpeg",
-  B12: "/images/hr/B-12.jpg",
-  B120: "/images/hr/B-120.jpeg",
-  B122: "/images/hr/B-122.jpeg",
-  B124: "/images/hr/B-124.jpeg",
-  B125: "/images/hr/B-125.jpeg",
-  B126: "/images/hr/B-126.jpeg",
-  B127: "/images/hr/B-127.jpeg",
-  B128: "/images/hr/B-128.jpeg",
-  B129: "/images/hr/B-129.jpeg",
-  B13: "/images/hr/B-13.jpg",
-  B130: "/images/hr/B-130.jpeg",
-  B131: "/images/hr/B-131.jpeg",
-  B132: "/images/hr/B-132.jpeg",
-  B133: "/images/hr/B-133.jpeg",
-  B135: "/images/hr/B-135.jpeg",
-  B136: "/images/hr/B-136.JPG",
-  B137: "/images/hr/B-137.jpeg",
-  B138: "/images/hr/B-138.jpeg",
-  B139: "/images/hr/B-139.jpeg",
-  B14: "/images/hr/B-14.jpg",
-  B140: "/images/hr/B-140.jpeg",
-  B141: "/images/hr/B-141.jpeg",
-  B142: "/images/hr/B-142.jpeg",
-  B143: "/images/hr/B-143.jpeg",
-  B144: "/images/hr/B-144.jpeg",
-  B145: "/images/hr/B-145.jpeg",
-  B146: "/images/hr/B-146.jpeg",
-  B147: "/images/hr/B-147.jpeg",
-  B148: "/images/hr/B-148.jpeg",
-  B15: "/images/hr/B-15.jpg",
-  B151: "/images/hr/B-151.jpeg",
-  B152: "/images/hr/B-152.jpeg",
-  B153: "/images/hr/B-153.jpeg",
-  B154: "/images/hr/B-154.jpeg",
-  B155: "/images/hr/B-155.jpeg",
-  B156: "/images/hr/B-156.jpeg",
-  B157: "/images/hr/B-157.jpeg",
-  B158: "/images/hr/B-158.jpeg",
-  B161: "/images/hr/B-161.jpeg",
-  B162: "/images/hr/B-162.jpeg",
-  B164: "/images/hr/B-164.jpeg",
-  B166: "/images/hr/B-166.jpeg",
-  B167: "/images/hr/B-167.jpeg",
-  B168: "/images/hr/B-168.jpeg",
-  B169: "/images/hr/B-169.jpeg",
-  B170: "/images/hr/B-170.jpeg",
-  B171: "/images/hr/B-171.jpeg",
-  B172: "/images/hr/B-172.jpeg",
-  B174: "/images/hr/B-174.jpeg",
-  B175: "/images/hr/B-175.jpeg",
-  B176: "/images/hr/B-176.jpeg",
-  B177: "/images/hr/B-177.jpeg",
-  B178: "/images/hr/B-178.jpeg",
-  B179: "/images/hr/B-179.jpeg",
-  B182: "/images/hr/B-182.jpeg",
-  B183: "/images/hr/B-183.jpeg",
-  B184: "/images/hr/B-184.jpeg",
-  B185: "/images/hr/B-185.jpg",
-  B186: "/images/hr/B-186.png",
-  B188: "/images/hr/B-188.jpeg",
-  B189: "/images/hr/B-189.jpeg",
-  B23: "/images/hr/B-23.jpg",
-  B25: "/images/hr/B-25.jpg",
-  B28: "/images/hr/B-28.jpg",
-  B3: "/images/hr/B-3.jpg",
-  B34: "/images/hr/B-34.jpg",
-  B40: "/images/hr/B-40.jpg",
-  B43: "/images/hr/B-43.jpg",
-  B5: "/images/hr/B-5.jpg",
-  B52: "/images/hr/B-52.jpg",
-  B55: "/images/hr/B-55.jpg",
-  B58: "/images/hr/B-58.jpg",
-  B59: "/images/hr/B-59.jpg",
-  B65: "/images/hr/B-65.jpg",
-  B7: "/images/hr/B-7.jpg",
-  B74: "/images/hr/B-74.jpg",
-  B76: "/images/hr/B-76.jpg",
-  B79: "/images/hr/B-79.jpg",
-  B82: "/images/hr/B-82.jpg",
-  B85: "/images/hr/B-85.jpg",
-  B91: "/images/hr/B-91.jpg",
-  B94: "/images/hr/B-94.jpg",
-  B95: "/images/hr/B-95.jpg",
-  B96: "/images/hr/B-96.jpg",
-  B97: "/images/hr/B-97.jpeg",
-  CN0001: "/images/hr/CN-0001.jpeg",
-  FIBYWAGDYLUKA: "/images/hr/fiby-wagdy-luka.jpg",
-  NADAALI: "/images/hr/nada-ali.jpg",
-  OF0001: "/images/hr/OF-0001.jpeg",
-  OMARANWARGAWISH: "/images/hr/omar-anwar-gawish.jpg",
-  PD0001: "/images/hr/PD-0001.jpeg",
-  PD0003: "/images/hr/PD-0003.jpeg",
-  PD0004: "/images/hr/PD-0004.jpeg",
-  PD0005: "/images/hr/PD-0005.jpeg",
-  TAHAMOHAMED: "/images/hr/taha-mohamed.jpg",
-  YOUMNAKOTB: "/images/hr/youmna-kotb.jpg",
-};
+// The photos HR held before people could upload their own (company photos). THIS REPOSITORY IS PUBLIC, so no picture of a
+// person is ever a file in it: they live in the private "employee-photos" bucket under `company/<key>`, and this list
+// says only which HR IDs have one. The address is answered by app/api/staff-photos/[key]/route.ts, to a signed-in person
+// alone (owner, 31 December 2026). A new photo is an upload (employee-photo.ts), never a line here.
+//
+// CLIENT-SAFE: no Supabase import, so a screen can ask during its first render.
+
+const COMPANY_PHOTO_KEYS: ReadonlySet<string> = new Set(
+  `
+  A1 A10 A12 A13 A16 A2 A3 A4 A7 A8 A9 AA AB ADMINHR AI0002 B1 B100 B104 B105 B106 B107 B108 B110 B111 B112
+  B113 B115 B116 B117 B118 B119 B12 B120 B122 B124 B125 B126 B127 B128 B129 B13 B130 B131 B132 B133 B135 B136
+  B137 B138 B139 B14 B140 B141 B142 B143 B144 B145 B146 B147 B148 B15 B151 B152 B153 B154 B155 B156 B157 B158
+  B161 B162 B164 B166 B167 B168 B169 B170 B171 B172 B174 B175 B176 B177 B178 B179 B182 B183 B184 B185 B186
+  B188 B189 B23 B25 B28 B3 B34 B40 B43 B5 B52 B55 B58 B59 B65 B7 B74 B76 B79 B82 B85 B91 B94 B95 B96 B97
+  CN0001 OF0001 PD0001 PD0003 PD0004 PD0005
+`
+    .trim()
+    .split(/\s+/),
+);
+
+/** The two dashboard portraits, kept beside the company photos and served by the same route. */
+export const CEO_PORTRAIT_SRC = "/api/staff-photos/portrait-ceo";
+export const SFE_PORTRAIT_SRC = "/api/staff-photos/portrait-sfe";
+const PORTRAIT_KEYS: ReadonlySet<string> = new Set(["portrait-ceo", "portrait-sfe"]);
 
 function normalizeProfileImageKey(value: string | null | undefined) {
   return String(value ?? "")
@@ -136,8 +30,18 @@ function normalizeProfileImageKey(value: string | null | undefined) {
     .replace(/[^A-Z0-9]/g, "");
 }
 
-export function employeeProfileImageForHrId(hrId: string | null | undefined) {
+/** The key of this person's company photo, or null when HR holds none. */
+export function companyPhotoKeyForHrId(hrId: string | null | undefined): string | null {
   const key = normalizeProfileImageKey(hrId);
-  if (!key) return null;
-  return employeeProfileImagesByKey[key] ?? null;
+  return COMPANY_PHOTO_KEYS.has(key) ? key : null;
+}
+
+/** Is this a picture the staff-photos route may give? Anything else in the bucket belongs to its own route. */
+export function isCompanyPhotoKey(key: string): boolean {
+  return COMPANY_PHOTO_KEYS.has(key) || PORTRAIT_KEYS.has(key);
+}
+
+export function employeeProfileImageForHrId(hrId: string | null | undefined) {
+  const key = companyPhotoKeyForHrId(hrId);
+  return key ? `/api/staff-photos/${key}` : null;
 }

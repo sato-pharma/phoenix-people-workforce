@@ -116,7 +116,10 @@ const PRODUCTION_TODAY: AdvisorCount[] = [
   // 309, RAISED from 297 on 2026-11-18 (Supabase audit) — by oid the newest twelve, all above 752000: the
   // dispute reason list (dispute_explanations), the six medical insurance tables, the four ChatGPT connector
   // tables and the 17 Nov CNS Kafr El Sheikh 2 line-area pre-image. 0 of all 309 grant anon, authenticated or PUBLIC anything, read live.
-  { category: "rls_enabled_no_policy", current_count: 309 },
+  // 338, RAISED from 309 on 2026-12-29 — production read 338: 227 of those older tables remain, 111 above oid 758193 joined
+  // (68 new server-only public tables and 43 snapshot tables in six dated backup schemas), while 82 old tables left.
+  // 0 of all 338 grant anon, authenticated or PUBLIC anything, read live.
+  { category: "rls_enabled_no_policy", current_count: 338 },
   { category: "function_search_path_mutable", current_count: 0 },
   // 0 since 2026-10-23: pg_trgm moved to `extensions` in 20261023043536 (was 1).
   { category: "extension_in_public", current_count: 0 },
@@ -156,13 +159,13 @@ export function runAdvisorBaselineGuardTests() {
 
   // ── growth is an error ───────────────────────────────────────────────────
   const grew = PRODUCTION_TODAY.map((r) =>
-    r.category === "rls_enabled_no_policy" ? { ...r, current_count: 310 } : r,
+    r.category === "rls_enabled_no_policy" ? { ...r, current_count: 339 } : r,
   );
   const growth = evaluateAdvisorCounts(REAL_BASELINE, grew);
   const exceeded = growth.find((f) => f.code === "advisor_baseline_exceeded");
   assert.ok(exceeded, "a single new untriaged table must fail the check");
   assert.equal(exceeded!.severity, "error");
-  assert.match(exceeded!.message, /310/);
+  assert.match(exceeded!.message, /339/);
   assert.match(exceeded!.message, /\+1/, "the message must say HOW MUCH it grew, not just that it did");
   // 🔴 pg_trgm left `public` on 2026-10-23, so the floor is zero: an extension installed back into
   // `public` is growth, and fails.
@@ -316,7 +319,7 @@ export function runAdvisorBaselineGuardTests() {
   }
   // Young counters soften ONLY unused_index — a catalog count does not reset with the counters.
   const youngAndGrew = afterCrash(18).map((r) =>
-    r.category === "rls_enabled_no_policy" ? { ...r, current_count: 310 } : r,
+    r.category === "rls_enabled_no_policy" ? { ...r, current_count: 339 } : r,
   );
   assert.ok(
     evaluateAdvisorCounts(REAL_BASELINE, youngAndGrew)

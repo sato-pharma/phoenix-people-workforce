@@ -69,6 +69,14 @@ export type InterviewInvitationFollowUp = {
   sentByHrId: string | null;
 };
 
+/** Interview feedback to a rejected candidate: sent late only while they are still rejected. */
+export type InterviewFeedbackFollowUp = {
+  kind: "interview_feedback";
+  bookingId: string;
+  destination: string;
+  sentByHrId: string | null;
+};
+
 /** The Production Planner's morning email: which of its two alarms, and the Cairo day it was worked out for. */
 export type ProductionAlarmFollowUp = { kind: "production_alarm"; alarm: "expiry" | "reorder"; evaluatedOn: string };
 
@@ -77,6 +85,7 @@ export type DurableEmailFollowUp =
   | OfferLetterResendFollowUp
   | OfferExpiryFollowUp
   | InterviewInvitationFollowUp
+  | InterviewFeedbackFollowUp
   | ProductionAlarmFollowUp;
 
 /** The answer before a retry: send it, close it unsent, or leave it queued for the next run. */
@@ -88,7 +97,7 @@ export type FollowUpGate =
 function isDurableEmailFollowUp(value: unknown): value is DurableEmailFollowUp {
   if (!value || typeof value !== "object") return false;
   const kind = (value as { kind?: unknown }).kind;
-  return kind === "offer_letter" || kind === "offer_expiry" || kind === "interview_invitation" || kind === "production_alarm";
+  return kind === "offer_letter" || kind === "offer_expiry" || kind === "interview_invitation" || kind === "interview_feedback" || kind === "production_alarm";
 }
 
 /** Before the drain retries a durable email: is it still the email to send? No follow-up → yes. */
@@ -98,6 +107,10 @@ export async function checkDurableEmailFollowUp(followUp: unknown): Promise<Foll
     if (followUp.kind === "interview_invitation") {
       const { checkInterviewInvitationRetry } = await import("@/lib/recruitment/interview-invitation-retry");
       return await checkInterviewInvitationRetry(followUp);
+    }
+    if (followUp.kind === "interview_feedback") {
+      const { checkInterviewFeedbackRetry } = await import("@/lib/recruitment/interview-feedback-retry");
+      return await checkInterviewFeedbackRetry(followUp);
     }
     if (followUp.kind === "production_alarm") {
       const { checkProductionAlarmRetry } = await import("@/lib/production-planning/alarm-email-retry");
@@ -122,6 +135,11 @@ export async function completeDurableEmailFollowUp(followUp: unknown, providerMe
     if (followUp.kind === "interview_invitation") {
       const { completeInterviewInvitationRetry } = await import("@/lib/recruitment/interview-invitation-retry");
       await completeInterviewInvitationRetry(followUp, providerMessageId);
+      return;
+    }
+    if (followUp.kind === "interview_feedback") {
+      const { completeInterviewFeedbackRetry } = await import("@/lib/recruitment/interview-feedback-retry");
+      await completeInterviewFeedbackRetry(followUp);
       return;
     }
     if (followUp.kind === "production_alarm") {

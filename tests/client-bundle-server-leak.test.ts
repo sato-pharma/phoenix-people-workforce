@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { stripComments } from "./support/comment-strip.ts";
+
 // ─────────────────────────────────────────────────────────────────────────────
 // A "use client" module may never reach server-only code through its imports.
 //
@@ -217,6 +219,70 @@ function resolveSpecifier(fromPath: string, specifier: string): string | null {
   return null;
 }
 
+/**
+ * Functions a phone in use here does not have, with the Chrome that first had them. Next.js fills in none of these.
+ *
+ * Prospection called Map.groupBy in its first render, so from 26 to 28 Dec 2026 the page did not open at all for a
+ * manager whose browser is Chrome 106. Nothing else could see it: the type checker, the suite and every newer browser
+ * know the function. Code that only the server runs may use them freely.
+ */
+const TOO_NEW_FOR_THE_PHONES: ReadonlyArray<{ call: RegExp; name: string; since: number }> = [
+  { call: /\b(?:Map|Object)\.groupBy\s*\(/, name: "Map.groupBy / Object.groupBy", since: 117 },
+  { call: /\.(?:toSorted|toReversed|toSpliced)\s*\(/, name: "toSorted / toReversed / toSpliced", since: 110 },
+  { call: /\bPromise\.withResolvers\b/, name: "Promise.withResolvers", since: 119 },
+  { call: /\bPromise\.try\s*\(/, name: "Promise.try", since: 128 },
+  { call: /\bArray\.fromAsync\s*\(/, name: "Array.fromAsync", since: 121 },
+  { call: /\bURL\.canParse\s*\(/, name: "URL.canParse", since: 120 },
+  { call: /\bAbortSignal\.any\s*\(/, name: "AbortSignal.any", since: 116 },
+  { call: /\bRegExp\.escape\s*\(/, name: "RegExp.escape", since: 136 },
+  { call: /\.(?:symmetricDifference|isSubsetOf|isSupersetOf|isDisjointFrom)\s*\(/, name: "the new Set methods", since: 122 },
+  {
+    call: /\.(?:values|keys|entries)\(\)\s*\.(?:map|filter|some|every|find|reduce|flatMap|forEach|take|drop|toArray)\s*\(/,
+    name: "a list method straight on .values() / .keys() / .entries()",
+    since: 122,
+  },
+];
+
+function tooNewCalls(text: string): string[] {
+  const code = stripComments(text);
+  return TOO_NEW_FOR_THE_PHONES.filter(({ call }) => call.test(code)).map(({ name, since }) => `${name} (Chrome ${since})`);
+}
+
+/** One walk out of every client entry together: which file is reached, and from where, is all this needs. */
+function assertNoTooNewBrowserCalls(
+  clientEntries: readonly string[],
+  byPath: ReadonlyMap<string, SourceFile>,
+  specifiersFor: (path: string) => string[],
+): void {
+  const cameFrom = new Map<string, string | null>(clientEntries.map((entry) => [entry, null]));
+  const queue = [...clientEntries];
+  for (let path = queue.shift(); path !== undefined; path = queue.shift()) {
+    for (const specifier of specifiersFor(path)) {
+      const resolved = resolveSpecifier(path, specifier);
+      if (!resolved || cameFrom.has(resolved) || !byPath.has(resolved)) continue;
+      cameFrom.set(resolved, path);
+      queue.push(resolved);
+    }
+  }
+  const chainTo = (path: string): string => {
+    const from = cameFrom.get(path);
+    return from ? `${path}\n     <- ${chainTo(from)}` : path;
+  };
+  const found = [...cameFrom.keys()].sort().flatMap((path) => {
+    const calls = tooNewCalls(byPath.get(path)?.text ?? "");
+    return calls.length > 0 ? [`${calls.join(", ")}\n     in ${chainTo(path)}`] : [];
+  });
+  assert.deepEqual(
+    found,
+    [],
+    `code that runs in the browser calls a function an older phone does not have, so the page does not open there:\n\n${found.join("\n\n")}`,
+  );
+
+  assert.equal(tooNewCalls("[...Map.groupBy(rows, key)]").length, 1, "the call that broke Prospection is refused");
+  assert.equal(tooNewCalls("[...groups.values()].map(one)").length, 0, "a list made from the values first is fine everywhere");
+  assert.equal(tooNewCalls("// Map.groupBy(rows, key)").length, 0, "a comment calls nothing");
+}
+
 export async function runClientBundleServerLeakTests(): Promise<void> {
   const files = collectSourceFiles();
   const byPath = new Map(files.map((file) => [file.path, file] as const));
@@ -298,6 +364,8 @@ export async function runClientBundleServerLeakTests(): Promise<void> {
     "product-family.ts must NOT import @/lib/sales/access-scope — it is reached from a client component; " +
       "take RESTRICTED_PRODUCT_CODES / isHeadOfficeLine from @/lib/sales/confidential-products instead",
   );
+
+  assertNoTooNewBrowserCalls(clientEntries, byPath, specifiersFor);
 
   for (const builtin of ["node:events", "node:stream", "node:crypto", "node:util"]) {
     assert.ok(nodeBuiltinReason(builtin), `${builtin} is refused, whether or not the list names it`);

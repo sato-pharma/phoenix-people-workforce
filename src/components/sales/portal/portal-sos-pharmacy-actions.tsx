@@ -63,7 +63,7 @@ const TABS: { key: TabKey; label: string; hint: (earlier: number) => string }[] 
     key: "stopped",
     label: "Stopped buying",
     hint: (earlier) =>
-      `Bought in ${earlier === 1 ? "" : "at least one of "}${earlierClosings(earlier)}, and nothing in the latest. Biggest monthly average first.`,
+      `Bought in ${earlier === 1 ? "" : "at least one of "}${earlierClosings(earlier)}, and nothing in the latest from any distributor it is linked to. Biggest monthly average first.`,
   },
   {
     key: "dropping",

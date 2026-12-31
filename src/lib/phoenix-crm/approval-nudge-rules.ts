@@ -43,12 +43,20 @@
  * manager's yes for the SFE step (or the raise, for an item that started at SFE because the chain was
  * vacant). So an item the manager approved an hour ago is not yet SFE's to be nudged about.
  *
+ * 🔴 AN ADD THAT STOPS A REP'S VISITS IS SAID IN THOSE WORDS, AND THE MANAGER ABOVE IS COPIED (owner,
+ * 2026-12-28: "send a notification for managers, CC the managers of managers" — you have approvals to look at,
+ * because reps cannot log visits while they are unanswered). A rep's second visit to a customer met outside his
+ * list is refused until the add is approved (`unvalidatedVisitRefused`), so an add request over a day old on a
+ * customer already visited once leads its approver's ONE message, and the next manager up the territory's chain
+ * gets one message of his own naming who has not answered and how many. The chain never holds the CEO, so a step
+ * held by the top manager or by SFE is copied to nobody.
+ *
  * Nobody hears about something already decided: the run reads what is waiting at the moment it runs,
  * real entries only (`is_test = false`). One message per approver per Cairo day — the key carries both.
  */
 
 import { isManagerWeekEndedUndecided, managerPlanStage, type ManagerPlanStatus } from "@/lib/phoenix-crm/manager-plan-rules";
-import { personKey, TERRITORY_TIER, territoryReviewer, type OrgIndex } from "@/lib/phoenix-crm/scope";
+import { managerChain, personKey, TERRITORY_TIER, territoryReviewer, type OrgIndex } from "@/lib/phoenix-crm/scope";
 
 export const APPROVAL_NUDGE_JOB_SLUG = "phoenix-crm-approval-nudge";
 
@@ -80,6 +88,8 @@ export type WaitingApproval = {
   stage: ApprovalStage;
   /** When it reached the step it is waiting at (`waitingSinceOf`). */
   waitingSince: string;
+  /** An add request whose customer takes no further visit from the rep until it is approved. */
+  stopsVisits?: boolean;
 };
 
 /** A manager's sent week at one approver's step. `approverHrId` is null when nobody can be told. */
@@ -171,6 +181,16 @@ export type ApprovalNudgeNotice = {
 
 export const APPROVAL_NUDGE_TITLE = "Waiting on you for more than a day";
 
+/** The title when an add of his stops a rep's visits. */
+export const APPROVAL_STOPS_VISITS_TITLE = "Reps cannot log visits until you answer";
+
+const customersText = (count: number) => `${count} ${count === 1 ? "customer" : "customers"}`;
+
+/** The sentence that leads his message: what his unanswered adds cost the reps. */
+export function stopsVisitsText(count: number): string {
+  return `Reps cannot log another visit to ${customersText(count)} because you have not answered the ${count === 1 ? "request" : "requests"} to add ${count === 1 ? "it" : "them"}.`;
+}
+
 /** Where to go: a manager's week is decided in the Approvals Hub, everything else in Team. */
 function whereToDecide(managerWeeks: number, total: number): string {
   if (managerWeeks === 0) return `Open Team in Phoenix CRM to decide ${total === 1 ? "it" : "them"}.`;
@@ -179,21 +199,42 @@ function whereToDecide(managerWeeks: number, total: number): string {
 }
 
 /** The one message to one approver for one Cairo day, or null when nothing of his is overdue. */
-export function approvalNudgeNotice(input: { hrId: string; counts: ApprovalCounts; cairoToday: string }): ApprovalNudgeNotice | null {
+export function approvalNudgeNotice(input: { hrId: string; counts: ApprovalCounts; cairoToday: string; stopsVisits?: number }): ApprovalNudgeNotice | null {
   const total = APPROVAL_KINDS.reduce((sum, kind) => sum + input.counts[kind], 0);
   if (total === 0) return null;
+  const stopsVisits = input.stopsVisits ?? 0;
   return {
     hrId: input.hrId,
     counts: input.counts,
-    title: APPROVAL_NUDGE_TITLE,
-    message: `${approvalCountsText(input.counts)} ${total === 1 ? "has" : "have"} waited more than a day. ${whereToDecide(input.counts.manager_week, total)}`,
+    title: stopsVisits > 0 ? APPROVAL_STOPS_VISITS_TITLE : APPROVAL_NUDGE_TITLE,
+    message: `${stopsVisits > 0 ? `${stopsVisitsText(stopsVisits)} ` : ""}${approvalCountsText(input.counts)} ${total === 1 ? "has" : "have"} waited more than a day. ${whereToDecide(input.counts.manager_week, total)}`,
     opens: input.counts.manager_week > 0 ? "hub" : "team",
     idempotencyKey: `phoenix_crm:approval_nudge:${input.hrId}:${input.cairoToday}`,
   };
 }
 
+/** What the manager above is copied on: who under him has not answered, and how many customers it stops. */
+export type StoppedVisitsCopy = { hrId: string; behind: Array<{ hrId: string; customers: number }> };
+
+export type StoppedVisitsCopyNotice = { hrId: string; title: string; message: string; idempotencyKey: string };
+
+export const STOPPED_VISITS_COPY_TITLE = "Reps cannot log visits: approvals not answered";
+
+export function stoppedVisitsCopyNotice(copy: StoppedVisitsCopy, nameOf: (hrId: string) => string, cairoToday: string): StoppedVisitsCopyNotice {
+  const total = copy.behind.reduce((sum, entry) => sum + entry.customers, 0);
+  const people = joinWords(copy.behind.map((entry) => `${nameOf(entry.hrId)} (${entry.customers})`));
+  return {
+    hrId: copy.hrId,
+    title: STOPPED_VISITS_COPY_TITLE,
+    message: `Reps cannot log another visit to ${customersText(total)} because the ${total === 1 ? "request" : "requests"} to add ${total === 1 ? "it has" : "them have"} waited more than a day for ${people}.`,
+    idempotencyKey: `phoenix_crm:approval_nudge_copy:${copy.hrId}:${cairoToday}`,
+  };
+}
+
 export type ApprovalNudgePlan = {
   notices: ApprovalNudgeNotice[];
+  /** One for each manager above an approver whose unanswered adds stop visits. */
+  copies: StoppedVisitsCopy[];
   /** Items waiting more than a day at their step. */
   overdue: number;
   /** Overdue with nobody at the step to tell: a vacant chain, no SFE Manager, a territory not open or gone. */
@@ -216,10 +257,12 @@ export function composeApprovalNudges(input: {
   now: Date;
   cairoToday: string;
 }): ApprovalNudgePlan {
-  const byPerson = new Map<string, { hrId: string; counts: ApprovalCounts }>();
-  const count = (key: string, kind: ApprovalKind) => {
-    const entry = byPerson.get(key) ?? { hrId: key, counts: emptyCounts() };
+  const byPerson = new Map<string, { hrId: string; counts: ApprovalCounts; stopsVisits: number }>();
+  const copied = new Map<string, Map<string, number>>();
+  const count = (key: string, kind: ApprovalKind, stopsVisits = false) => {
+    const entry = byPerson.get(key) ?? { hrId: key, counts: emptyCounts(), stopsVisits: 0 };
     entry.counts[kind] += 1;
+    if (stopsVisits) entry.stopsVisits += 1;
     byPerson.set(key, entry);
   };
   let overdue = 0;
@@ -244,11 +287,26 @@ export function composeApprovalNudges(input: {
       unaddressed += 1;
       continue;
     }
-    for (const key of people) count(key, item.kind);
+    for (const key of people) count(key, item.kind, item.stopsVisits === true);
+    if (!item.stopsVisits || item.stage !== "manager") continue;
+    // The next manager up from the one who holds the step: the chain skips empty seats and never reaches the CEO.
+    const [holder, above] = managerChain(input.org, item.seatId).map((member) => personKey(member.hrId));
+    if (!holder || !above) continue;
+    const behind = copied.get(above) ?? new Map<string, number>();
+    behind.set(holder, (behind.get(holder) ?? 0) + 1);
+    copied.set(above, behind);
   }
   const notices = [...byPerson.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
-    .map(([, entry]) => approvalNudgeNotice({ hrId: entry.hrId, counts: entry.counts, cairoToday: input.cairoToday }))
+    .map(([, entry]) => approvalNudgeNotice({ hrId: entry.hrId, counts: entry.counts, stopsVisits: entry.stopsVisits, cairoToday: input.cairoToday }))
     .filter((notice): notice is ApprovalNudgeNotice => notice !== null);
-  return { notices, overdue, unaddressed };
+  const copies = [...copied.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([hrId, behind]) => ({
+      hrId,
+      behind: [...behind.entries()]
+        .map(([holder, customers]) => ({ hrId: holder, customers }))
+        .sort((left, right) => right.customers - left.customers || left.hrId.localeCompare(right.hrId)),
+    }));
+  return { notices, copies, overdue, unaddressed };
 }

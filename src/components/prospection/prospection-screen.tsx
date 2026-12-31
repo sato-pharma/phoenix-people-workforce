@@ -19,16 +19,17 @@ import { countText, plural } from "@/components/phoenix-crm/format";
 import { MyMapCanvas, type DrawnPin, type MapView } from "@/components/phoenix-crm/my-map/my-map-canvas";
 import { CrmBlock, CrmButton, CrmEmpty, CrmField, CrmNote, CrmPanel, CrmSearchField, CrmSelect } from "@/components/phoenix-crm/ui";
 import { ProspectCard, ProspectList } from "@/components/prospection/prospect-parts";
+import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
 import { PHOENIX_CRM_PORTAL_BASE } from "@/lib/phoenix-crm/modules";
 import { insideBounds } from "@/lib/phoenix-crm/my-map-geometry";
 import { compareMyMapNames } from "@/lib/phoenix-crm/my-map-rules";
+import { prospectSheet } from "@/lib/prospection/export-sheet";
 import { foldPlaceName, type ProspectKind } from "@/lib/prospection/open-places";
-import { isUnstated, PROSPECT_KIND_COLOUR, PROSPECT_KIND_LABEL, PROSPECT_KINDS, releaseMonth, type Prospect, type ProspectChoice, type ProspectionView } from "@/lib/prospection/rules";
+import { PROSPECT_KIND_COLOUR, PROSPECT_KIND_LABEL, PROSPECT_KINDS, releaseMonth, type Prospect, type ProspectChoice, type ProspectionView } from "@/lib/prospection/rules";
 import { cn } from "@/lib/utils";
 
 const SEARCH_SETTLES_AFTER_MS = 250;
 const LINE = "line";
-const UNSTATED = "unstated";
 
 const WHY_EMPTY: Record<NonNullable<ProspectionView["unavailable"]>, { message: string; title: string }> = {
   map: { message: "The places did not load, so nothing is drawn rather than an empty map. Refresh in a minute.", title: "Prospection could not be read just now" },
@@ -36,16 +37,16 @@ const WHY_EMPTY: Record<NonNullable<ProspectionView["unavailable"]>, { message: 
   no_territory: { message: "The map opens for a territory. Yours appears here as soon as one is given to you.", title: "No territory yet" },
 };
 
-/** A general hospital holds every speciality; a door that states none is shown only when it is asked for. */
+/** A general hospital or clinic holds every speciality. */
 function speaksTo(place: Prospect, speciality: string): boolean {
-  if (speciality === UNSTATED) return isUnstated(place);
-  if (isUnstated(place)) return false;
   return speciality === LINE || place.speciality === null || place.speciality === speciality;
 }
 
 /** The select's groups, each region with its territories under it, in the order they came. */
 function groupChoices(choices: readonly ProspectChoice[]): Array<[string, ProspectChoice[]]> {
-  return [...Map.groupBy(choices, (choice) => choice.group)];
+  const groups = new Map<string, ProspectChoice[]>();
+  for (const choice of choices) groups.set(choice.group, [...(groups.get(choice.group) ?? []), choice]);
+  return [...groups];
 }
 
 function choiceText(choice: ProspectChoice): string {
@@ -85,7 +86,6 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
     for (const place of view.places) if (place.speciality) counts.set(place.speciality, (counts.get(place.speciality) ?? 0) + 1);
     return [...counts].sort((left, right) => left[0].localeCompare(right[0], "en"));
   }, [view.places]);
-  const unstated = useMemo(() => view.places.filter(isUnstated).length, [view.places]);
 
   const searchable = useMemo(() => new Map(view.places.map((place) => [place.id, foldPlaceName([place.name, place.address, place.brick, place.area].filter(Boolean).join(" "))])), [view.places]);
   const beforeKinds = useMemo(
@@ -104,6 +104,20 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
   const fitKey = JSON.stringify([view.shownId, [...kinds].sort(), speciality, needle]);
   const picked = pickedId ? shown.find((place) => place.id === pickedId) ?? null : null;
   const filtered = kinds.size !== PROSPECT_KINDS.length || speciality !== LINE || query.trim() !== "";
+
+  const here = view.choices.find((choice) => choice.id === view.shownId);
+  const lineWords = view.lineName ? `What ${view.lineName} visits` : "What the line visits";
+  // 🔒 The file is `shown`: every filter on the screen, over the whole area and not only the part of the map in view.
+  const sheet = useMemo(
+    () =>
+      prospectSheet({
+        filter: { kinds, search: settled, speciality: speciality === LINE ? lineWords : speciality },
+        places: shown,
+        release: view.release,
+        where: here?.name ?? "",
+      }),
+    [here?.name, kinds, lineWords, settled, shown, speciality, view.release],
+  );
 
   const showEverything = () => {
     setKinds(new Set(PROSPECT_KINDS));
@@ -128,7 +142,6 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
 
   const addTo = canAdd ? view.shownId : null;
   const isManager = view.scope === "manager";
-  const here = view.choices.find((choice) => choice.id === view.shownId);
   const isRegion = here?.kind === "region";
   const territoryPicker =
     view.choices.length > 1 ? (
@@ -187,12 +200,15 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
       >
         <CrmBlock
           actions={
-            filtered ? (
-              <CrmButton onClick={showEverything} size="sm" variant="ghost">
-                <RotateCcw aria-hidden className="h-4 w-4" />
-                Show everything
-              </CrmButton>
-            ) : null
+            <>
+              {filtered ? (
+                <CrmButton onClick={showEverything} size="sm" variant="ghost">
+                  <RotateCcw aria-hidden className="h-4 w-4" />
+                  Show everything
+                </CrmButton>
+              ) : null}
+              <ExportXlsxButton className="h-10 md:h-9" {...sheet} />
+            </>
           }
           title="What the map shows"
         >
@@ -227,11 +243,10 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
               <CrmSearchField id="prospection-search" label="Find a place" onChange={setQuery} placeholder="Name, street or brick" value={query} />
               <CrmField htmlFor="prospection-speciality" label="Speciality">
                 <CrmSelect id="prospection-speciality" onChange={(event) => setSpeciality(event.target.value)} value={speciality}>
-                  <option value={LINE}>{view.lineName ? `What ${view.lineName} visits` : "What the line visits"}</option>
+                  <option value={LINE}>{lineWords}</option>
                   {specialities.map(([name, count]) => (
                     <option key={name} value={name}>{`${name} (${countText(count)})`}</option>
                   ))}
-                  {unstated > 0 ? <option value={UNSTATED}>{`Speciality not stated (${countText(unstated)})`}</option> : null}
                 </CrmSelect>
               </CrmField>
               {territoryPicker}
@@ -271,9 +286,6 @@ export function ProspectionScreen({ canAdd, view }: { canAdd: boolean; view: Pro
                   : `The dark line is ${view.scope === "rep" ? "your area" : "this rep's area"}.`}{" "}
                 {`Phoenix draws it from the bricks, so it is close, not a survey.`}
               </p>
-              {unstated > 0 && speciality !== UNSTATED ? (
-                <p>{`${plural(unstated, "more doctor or clinic here does", "more doctors and clinics here do")} not say a speciality on the map. Choose "Speciality not stated" to see ${unstated === 1 ? "it" : "them"}.`}</p>
-              ) : null}
               <p>These come from a free public map, not from Phoenix, so call before you go. A pin can be a street away, and a clinic may have moved or closed.</p>
               {view.onOurLists > 0 ? <p>{`${plural(view.onOurLists, "place", "places")} already on our reps' lists ${view.onOurLists === 1 ? "is" : "are"} left out. One written another way can still show.`}</p> : null}
               <p>

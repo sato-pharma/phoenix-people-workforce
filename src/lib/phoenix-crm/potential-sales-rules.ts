@@ -34,6 +34,7 @@
  * Pure — no read and no server, React or Next import — so the rules are tested without a database.
  */
 
+import { runSteps, runStepsPaced } from "@/lib/platform/yield-to-event-loop";
 import { OTHER_SHOP_BOOKS, namedShopSalesOf, type OtherShopBook } from "@/lib/venues/shop-books";
 
 /**
@@ -178,43 +179,89 @@ export type SalesLink = {
 
 export type SalesShop = { shopId: string; name: string; pairs: SalesPair[]; customers: Set<string> };
 
-/** Links that share a pharmacy or any code are ONE shop. Union-find, so a chain of shared codes is one shop too. */
-export function groupShops(links: ReadonlyArray<SalesLink>): { shopOf: (link: SalesLink) => string; shops: Map<string, SalesShop> } {
-  const parent = new Map<string, string>();
-  const find = (node: string): string => {
+/** Which shop each link is, and every shop with its codes and customers. Shared by every reader of one read: never change it. */
+export type ShopGrouping = { shopOf: (link: SalesLink) => string; shops: Map<string, SalesShop> };
+
+/**
+ * Links that share a pharmacy or any code are ONE shop. Union-find, so a chain of shared codes is one shop too. A shop's
+ * id is the first of its codes and pharmacies in text order.
+ *
+ * 🔴 COMPANY-WIDE IT IS ~20,000 LINKS AND ~100,000 CODES, ON THE PAGE SERVER'S ONE THREAD. Every code is spelled once
+ * and carried as a number after that: joined as text it took half a second, and one open of Potential vs sales asked
+ * for it four times (31 Dec 2026). The company's own grouping is held with the company's links
+ * (`server/potential-sales.ts`), never worked out again per reader.
+ */
+export function groupShops(links: ReadonlyArray<SalesLink>): ShopGrouping {
+  const names: string[] = [];
+  const parent: number[] = [];
+  const add = (name: string): number => {
+    names.push(name);
+    parent.push(parent.length);
+    return parent.length - 1;
+  };
+  const find = (node: number): number => {
     let root = node;
-    while (parent.get(root) !== root) root = parent.get(root) as string;
+    while (parent[root] !== root) root = parent[root];
     for (let at = node; at !== root; ) {
-      const next = parent.get(at) as string;
-      parent.set(at, root);
+      const next = parent[at];
+      parent[at] = root;
       at = next;
     }
     return root;
   };
-  const add = (node: string) => {
-    if (!parent.has(node)) parent.set(node, node);
-  };
-  const join = (left: string, right: string) => {
-    add(left);
-    add(right);
+  const join = (left: number, right: number) => {
     const a = find(left);
     const b = find(right);
-    if (a !== b) parent.set(a < b ? b : a, a < b ? a : b);
+    if (a !== b) {
+      if (names[a] < names[b]) parent[b] = a;
+      else parent[a] = b;
+    }
   };
-  const nodeOf = (link: SalesLink) => `p:${link.pharmacyKey}`;
+  const pharmacies = new Map<string, number>();
+  const codes = new Map<string, number>();
+  const codesOf: number[][] = [];
   for (const link of links) {
-    add(nodeOf(link));
-    for (const pair of link.pairs) join(nodeOf(link), `c:${pairKey(pair)}`);
+    let pharmacy = pharmacies.get(link.pharmacyKey);
+    if (pharmacy === undefined) {
+      pharmacy = add(`p:${link.pharmacyKey}`);
+      pharmacies.set(link.pharmacyKey, pharmacy);
+    }
+    const own: number[] = [];
+    for (const pair of link.pairs) {
+      const key = pairKey(pair);
+      let code = codes.get(key);
+      if (code === undefined) {
+        code = add(`c:${key}`);
+        codes.set(key, code);
+      }
+      join(pharmacy, code);
+      own.push(code);
+    }
+    codesOf.push(own);
   }
+  const shopOf = (link: SalesLink): string => {
+    const pharmacy = pharmacies.get(link.pharmacyKey);
+    return pharmacy === undefined ? `p:${link.pharmacyKey}` : names[find(pharmacy)];
+  };
   const shops = new Map<string, SalesShop>();
-  for (const link of links) {
-    const shopId = find(nodeOf(link));
-    const shop = shops.get(shopId) ?? { shopId, name: link.pharmacyName, pairs: [], customers: new Set<string>() };
+  // A code belongs to one shop, so whether it is on its shop yet is one mark a code.
+  const listed = new Set<number>();
+  links.forEach((link, at) => {
+    const shopId = shopOf(link);
+    let shop = shops.get(shopId);
+    if (!shop) {
+      shop = { shopId, name: link.pharmacyName, pairs: [], customers: new Set<string>() };
+      shops.set(shopId, shop);
+    }
     shop.customers.add(link.customerId);
-    for (const pair of link.pairs) if (!shop.pairs.some((held) => pairKey(held) === pairKey(pair))) shop.pairs.push(pair);
-    shops.set(shopId, shop);
-  }
-  return { shopOf: (link) => find(nodeOf(link)), shops };
+    const own = codesOf[at];
+    link.pairs.forEach((pair, index) => {
+      if (listed.has(own[index])) return;
+      listed.add(own[index]);
+      shop.pairs.push(pair);
+    });
+  });
+  return { shopOf, shops };
 }
 
 // ── Sales ──────────────────────────────────────────────────────────────────────────────────────
@@ -391,13 +438,11 @@ export function percentOf(boxes: number, rx: number): number | null {
   return rx > 0 ? (boxes / rx) * 100 : null;
 }
 
-/**
- * Every customer's month by month against his potential. `customers` and `links` are COMPANY-WIDE — the split of a
- * shared pharmacy needs everyone linked to it — and `wanted` names the customers to answer for.
- */
-export function buildPotentialSales(input: {
+type PotentialSalesInput = {
   customers: ReadonlyArray<SalesCustomerInput>;
   links: ReadonlyArray<SalesLink>;
+  /** `groupShops(links)`, when the caller holds it already. */
+  grouping?: ShopGrouping;
   rows: ReadonlyArray<ClosingProductRow>;
   familyOf: (productCode: string) => string | null;
   months: ReadonlyArray<string>;
@@ -405,17 +450,35 @@ export function buildPotentialSales(input: {
   published: ReadonlySet<string>;
   seatSales: SeatMonthSales;
   wanted: ReadonlySet<string>;
-}): PotentialSalesCustomer[] {
-  const { shopOf, shops } = groupShops(input.links);
+};
+
+/**
+ * Every customer's month by month against his potential. `customers` and `links` are COMPANY-WIDE — the split of a
+ * shared pharmacy needs everyone linked to it — and `wanted` names the customers to answer for.
+ */
+export function buildPotentialSales(input: PotentialSalesInput): PotentialSalesCustomer[] {
+  return runSteps(potentialSalesSteps(input));
+}
+
+/** The same answer, a little at a time: for the whole company it held the page server for 1.4 s in one go. */
+export function buildPotentialSalesPaced(input: PotentialSalesInput): Promise<PotentialSalesCustomer[]> {
+  return runStepsPaced(potentialSalesSteps(input));
+}
+
+function* potentialSalesSteps(input: PotentialSalesInput): Generator<void, PotentialSalesCustomer[]> {
+  const { shopOf, shops } = input.grouping ?? groupShops(input.links);
   const shopOfPair = new Map<string, string>();
   for (const shop of shops.values()) for (const pair of shop.pairs) shopOfPair.set(pairKey(pair), shop.shopId);
+  yield;
   const sales = shopSales(input.rows, shopOfPair, input.familyOf);
+  yield;
   const byId = new Map(input.customers.map((customer) => [customer.customerId, customer]));
   const rxOf = (customerId: string, family: string) => Math.max(0, byId.get(customerId)?.potential[family] ?? 0);
 
   // Each shop's prescriptions per family, over every customer linked to it.
   const shopRx = new Map<string, Map<string, number>>();
   for (const shop of shops.values()) {
+    yield;
     const totals = new Map<string, number>();
     for (const customerId of shop.customers) {
       for (const [family, rx] of Object.entries(byId.get(customerId)?.potential ?? {})) if (rx > 0) totals.set(family, (totals.get(family) ?? 0) + rx);
@@ -433,6 +496,7 @@ export function buildPotentialSales(input: {
 
   const out: PotentialSalesCustomer[] = [];
   for (const customerId of input.wanted) {
+    yield;
     const customer = byId.get(customerId);
     if (!customer) continue;
     const families = Object.entries(customer.potential)

@@ -1,7 +1,7 @@
 // Issues the "Pharmacovigilance training completed" Open Badge to every employee a signed PV training
 // sheet names (owner, 15 Dec 2026: the "Training passed" badge from BOTH an HR-recorded pass and the
 // signed PV training sheets). Idempotent: a badge already issued for a session is never issued again,
-// so it is safe to run after every new sheet is added to src/lib/pv-training/training-sheets.ts.
+// so it is safe to run after every new sheet is added (src/lib/pv-training/training-sheets.ts says how).
 //
 // It needs PRODUCTION's environment (the signing key lives only there), so it is run through Railway:
 //
@@ -14,6 +14,7 @@
 import { issueBadge, type IssueBadgeOutcome } from "../src/lib/badges/issue.ts";
 import { badgeSigningKey } from "../src/lib/badges/open-badges.ts";
 import { pvTrainingBadgeCandidates } from "../src/lib/badges/pv-training-badges.ts";
+import { loadPvTrainingSheets } from "../src/lib/pv-training/server.ts";
 import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
 
 // A flag this script does not know is refused, never ignored (scripts/lib/refuse-arguments.mjs).
@@ -24,7 +25,7 @@ refuseUnknownFlags({
 });
 
 const apply = process.argv.includes("--apply");
-const candidates = pvTrainingBadgeCandidates();
+const candidates = pvTrainingBadgeCandidates(await loadPvTrainingSheets());
 const sessions = new Set(candidates.map((candidate) => candidate.sourceId));
 console.log(`${candidates.length} badge(s) across ${sessions.size} training session(s).`);
 

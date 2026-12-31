@@ -6,6 +6,9 @@ import type { DirectOrderCustomerOption } from "@/lib/direct-orders/service";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { distributorCompanyCode, distributorCompanyOptions, distributorFileLabel } from "@/lib/sales/distributor-company";
 
+/** A customer the distributor lists without a name — found by code, so never drawn as a blank row. */
+const NO_NAME_ON_FILE = "(no name on file)";
+
 export type DistributorOption = { distributorCode: string; distributorName: string };
 export type PickerAreaOption = { areaCode: string; areaName: string; regionCode: string; regionName: string };
 
@@ -17,7 +20,7 @@ export type DistributorCustomerRow = {
 };
 
 /**
- * Pick a pharmacy from the DISTRIBUTOR'S OWN customer list, by name.
+ * Pick a pharmacy from the DISTRIBUTOR'S OWN customer list, by name or by code.
  *
  * The problem this replaces: the submitter had to type the distributor's customer code from
  * memory. Nobody knows those codes, and a wrong one is not a harmless typo — retail sales are
@@ -25,7 +28,7 @@ export type DistributorCustomerRow = {
  * pharmacy's sales to this one on the screen where money is approved.
  *
  * Cascade: distributor → area (defaulted from the submitter's own territory, narrowing only)
- * → searchable customer by NAME. The list is bounded server-side to the caller's areas, so this
+ * → searchable customer by NAME or CODE. The list is bounded server-side to the caller's areas, so this
  * cannot be used to browse another region.
  *
  * "Not listed" is deliberately always available. A genuinely new pharmacy must never be blocked
@@ -201,7 +204,7 @@ export function DistributorCustomerPicker({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onFocus={() => setOpen(true)}
-                placeholder="Search the pharmacy by name"
+                placeholder="Search by name or code"
               />
               {searching ? <p className="mt-0.5 text-phx-xs text-slate-400">Searching…</p> : null}
               {searchError ? <p className="mt-0.5 text-phx-xs font-semibold text-rose-600">{searchError}</p> : null}
@@ -218,11 +221,17 @@ export function DistributorCustomerPicker({
                         type="button"
                         className="block w-full px-2 py-1.5 text-left text-phx-sm hover:bg-orange-50"
                         onClick={() => {
-                          onChange({ customerCode: option.customerCode, customerName: option.customerName });
+                          // The list he is in goes with his code: a sale is matched on that pair, and Ibn
+                          // Sina's lists are searched together whichever one was chosen.
+                          onChange({
+                            distributorCode: option.distributorCode,
+                            customerCode: option.customerCode,
+                            customerName: option.customerName || NO_NAME_ON_FILE,
+                          });
                           setOpen(false);
                         }}
                       >
-                        <span className="font-bold text-slate-900">{option.customerName}</span>
+                        <span className="font-bold text-slate-900">{option.customerName || NO_NAME_ON_FILE}</span>
                         {/* Names, never bare codes — but the code is shown so the submitter can
                             confirm against an invoice before committing. */}
                         <span className="ml-1 text-slate-500">({option.customerCode})</span>
@@ -289,7 +298,7 @@ export function DistributorCustomerPicker({
               onChange({ customerCode: "", customerName: "" });
             }}
           >
-            ← Back to searching by name
+            ← Back to searching
           </button>
         </>
       ) : null}

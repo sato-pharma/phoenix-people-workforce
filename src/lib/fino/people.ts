@@ -22,12 +22,17 @@ export type Ask = {
   /** The address of the question's page on this person's own side of Phoenix: the admin menu or the employee portal. */
   page: (id: FinoQuestionId) => string;
   today: string;
+  /** The month (`2026-11`) or the day (`2026-12-28`) the person chose, already checked. Absent: the question's own. */
+  when?: string;
 };
 
 /** `may` is the page's own gate. `answer` calls the page's own function, and throws when it could not be read. */
 export type Source = { answer: (ask: Ask) => Promise<FinoAnswer>; may: (access: AccessContext) => Promise<boolean> };
 
 export const inPortal = (access: AccessContext) => resolveNavigationMode(access) === "employee-portal";
+
+/** Read as every key here is, by `canonicalHrIdKey`. */
+export const CEO_HR_ID = canonicalHrIdKey("AA");
 
 export type People = {
   /** A person by HR ID. `fallback` is the name the page holds, for somebody who is not in the directory. */
@@ -71,6 +76,13 @@ async function opensEmployee360(access: AccessContext, rows: EmployeeDirectoryRo
 
 export const nameOf = (row: Pick<EmployeeDirectoryRow, "displayName" | "nameAr">): FinoText => ({ ar: row.nameAr?.trim() || row.displayName, en: row.displayName });
 export const profileHref = (access: AccessContext, hrId: string) => `${inPortal(access) ? "/employee-portals" : ""}/employee-360/${encodeURIComponent(hrId)}`;
+
+/** The job offers this person may hear about: the Talent Acquisition seat never sees somebody who applied to HR itself. */
+export async function offersFor(access: AccessContext) {
+  const [{ listOffers }, { fenceApplies, isHrTitledInterview }] = await Promise.all([import("@/lib/offers/service"), import("@/lib/recruitment/workspace/fence")]);
+  const offers = await listOffers();
+  return fenceApplies(access) ? offers.filter((offer) => !isHrTitledInterview(offer.title)) : offers;
+}
 
 /** The Cairo day of a stored moment; a plain day stays the day it is. */
 export const cairoDay = (moment: string) => (/^\d{4}-\d{2}-\d{2}$/.test(moment) ? moment : currentCairoDateOnlyIso(new Date(moment)));

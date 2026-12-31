@@ -20,7 +20,8 @@ db.execute("install httpfs; load httpfs; set s3_region='us-west-2'")
 rows = db.execute(
     f"""
     select id, names."primary", taxonomy."primary", confidence, bbox.ymin, bbox.xmin, phones,
-           addresses[1].freeform, addresses[1].locality
+           addresses[1].freeform, addresses[1].locality,
+           emails, websites
     from read_parquet('s3://overturemaps-us-west-2/release/{release}/theme=places/type=place/*', hive_partitioning=1)
     where bbox.xmin between 24.5 and 37 and bbox.ymin between 21.9 and 31.8 and addresses[1].country = 'EG'
       and coalesce(operating_status, 'open') = 'open'
@@ -28,7 +29,7 @@ rows = db.execute(
     order by id
     """
 ).fetchall()
-keys = ["id", "name", "category", "confidence", "lat", "lon", "phones", "address", "town"]
+keys = ["id", "name", "category", "confidence", "lat", "lon", "phones", "address", "town", "emails", "websites"]
 with open(out, "w", encoding="utf-8") as file:
     json.dump([dict(zip(keys, row)) for row in rows], file, ensure_ascii=False)
 print(f"{len(rows)} health places written to {out}")

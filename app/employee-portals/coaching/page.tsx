@@ -17,7 +17,7 @@ import { logPortalFailure } from "@/lib/observability/portal-logging";
 export const dynamic = "force-dynamic";
 
 // No `title` here on purpose: the portal layout names every tab after the viewer's own nav
-// row for the page (see src/lib/navigation/module-title.ts), which is "My Coaching Reports"
+// row for the page (see src/lib/navigation/module-title.ts), which is "Earlier Coaching Reports"
 // for a rep and "Team Coaching Reports" for their manager. A fixed title here would win the
 // first paint and then be renamed by DocumentTitleSync a moment later — a visible flicker,
 // and the wrong wording for one of the two audiences.
@@ -74,7 +74,7 @@ export default async function EmployeeCoachingReportsPage() {
     );
   }
 
-  const title = isMyReportsView ? "My Coaching Reports" : "Team Coaching Reports";
+  const title = isMyReportsView ? "Earlier Coaching Reports" : "Team Coaching Reports";
   const description = isMyReportsView
     ? "Review your submitted field coaching reports, scores, feedback, and acknowledgment status."
     : "Review submitted field coaching reports, scores, and acknowledgment status for the Medical Reps in your scope.";

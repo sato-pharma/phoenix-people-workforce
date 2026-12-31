@@ -17,7 +17,13 @@ hit it five times between August and 30 September 2026, each time answered by ha
 1. `~/.claude/scripts/deps-refresh-run.mjs` (a copy of `scripts/deps-refresh/run-refresh.mjs`) fetches
    `origin/main`, makes a throwaway detached worktree there, and runs that tree's
    `scripts/deps-refresh/refresh.mjs`. So the logic that runs is always what merged.
-2. `refresh.mjs` stops at once if a refresh PR (branch `codex/weekly-deps-refresh-*`) is still open.
+2. `refresh.mjs` looks for a refresh PR (branch `codex/weekly-deps-refresh-*`) that is still open:
+   - **Fresh and mergeable, or somebody added a commit to it:** the run stops there and opens nothing.
+   - **Stuck** (it conflicts with `main`, or has waited six days): the run goes on and replaces it (owner,
+     31 December 2026). It closes the old one only after the new one is open, so a failed run leaves the
+     old one as it was. The old branch is kept: nothing here deletes on a schedule. PR 1395 is why: it sat
+     in conflict for ten days, the next Sunday's run saw it open and did nothing, and the update that
+     finally merged (PR 1809) moved 180 packages instead of 42.
 3. It pushes a branch identical to `main`. That starts no CI, because `ci.yml` runs on a push to `main`
    only. It then dispatches `lockfile.yml` on that branch with `mode=refresh`.
 4. On GitHub, `lockfile.yml` runs `pnpm update --depth Infinity --no-save --config.minimum-release-age=10080 --config.minimum-release-age-strict=false --config.trust-lockfile=true`:
@@ -35,7 +41,7 @@ hit it five times between August and 30 September 2026, each time answered by ha
      resolver still applies the seven days to everything it picks.
    - The release-age quarantine still applies.
 5. It downloads the regenerated files and stops in one of three ways:
-   - **Nothing moved:** it logs `NOCHANGE` and deletes the branch.
+   - **Nothing moved:** it logs `NOCHANGE`, deletes the branch, and closes a stuck PR that `main` has overtaken.
    - **`pnpm-workspace.yaml` changed:** pnpm wanted a `minimumReleaseAgeExclude` entry, which the
      floors' notes refuse. It logs `REFUSED`, deletes the branch and opens nothing.
    - **Otherwise:** it commits the lockfile and opens the PR with a table of every package that moved.

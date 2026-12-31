@@ -5,7 +5,9 @@ import { useEffect, useRef } from "react";
 
 import type { FinoApi, startFino as StartFinoFunction } from "@/components/fino/fino-engine";
 import { finoGround } from "@/lib/fino/ground";
+import type { BellNotice } from "@/lib/fino/notices";
 import type { FinoAnswer, FinoStart } from "@/lib/fino/types";
+import { subscribePulseNotices } from "@/lib/session-pulse-store";
 
 /**
  * Where Fino lives on a page (owner, 27 Dec 2026). The shell draws this for the people he is on for
@@ -19,13 +21,20 @@ type StartFino = typeof StartFinoFunction;
 
 /** His drawings never change under one address: a new set goes in a new folder (`headers()` in next.config.ts). */
 const ART = "/fino/art";
+const OFF = "fino:off";
 
 async function ask<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api/fino/${path}`, body === undefined
     ? { cache: "no-store" }
     : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" }, keepalive: true, method: "POST" });
   if (!response.ok) throw new Error(`Fino: ${path.split("?")[0]} answered ${response.status}`);
-  return (await response.json()) as T;
+  const said = (await response.json()) as T;
+  // Switched off for this rep, on this page already open or before it: he leaves (src/lib/fino/switch.ts).
+  if (said && typeof said === "object" && "off" in said) {
+    window.dispatchEvent(new Event(OFF));
+    throw new Error("Fino is switched off for this person.");
+  }
+  return said;
 }
 
 const api: FinoApi = {
@@ -35,10 +44,13 @@ const api: FinoApi = {
   rate: async (rating) => void (await ask("rating", rating)),
   save: async (ids) => void (await ask("saved", { ids })),
   seen: async (what) => void (await ask("seen", { what })),
+  // The bell's own door: what is opened from his box is opened on the bell.
+  read: async (id) =>
+    void (await fetch("/api/notifications/in-app", { body: JSON.stringify({ id }), headers: { "Content-Type": "application/json" }, keepalive: true, method: "PATCH" })),
 };
 
 /** View as Seat is only a look: the stars and the kept questions work on the screen and are sent nowhere. */
-const looking: FinoApi = { ...api, ask: (id) => api.answer(id), missed: async () => {}, rate: async () => {}, save: async () => {}, seen: async () => {} };
+const looking: FinoApi = { ...api, ask: (id) => api.answer(id), missed: async () => {}, rate: async () => {}, read: async () => {}, save: async () => {}, seen: async () => {} };
 
 function whenIdle(run: () => void): () => void {
   let stop = () => {};
@@ -78,6 +90,16 @@ export function FinoHost({ pages }: { pages?: FinoStart["pages"] }) {
     let gone = false;
     let fino: ReturnType<StartFino> | null = null;
     let look: number | undefined;
+    let bell = () => {};
+    const leave = () => {
+      gone = true;
+      window.clearInterval(look);
+      bell();
+      fino?.destroy();
+      fino = null;
+      if (host.shadowRoot) host.shadowRoot.innerHTML = "";
+    };
+    window.addEventListener(OFF, leave);
 
     const cancel = whenIdle(() => {
       void (async () => {
@@ -100,7 +122,14 @@ export function FinoHost({ pages }: { pages?: FinoStart["pages"] }) {
           };
           ground();
           look = window.setInterval(ground, 700);
+          // The list the bell itself is drawn from, about once a minute: no request of his own.
+          if (start.questions.some((question) => question.id === "bell")) {
+            bell = subscribePulseNotices((notices) => {
+              if (Array.isArray(notices.data)) bird.notices(notices.data as BellNotice[]);
+            });
+          }
         } catch (error) {
+          if (gone) return;
           // Not an error of the page: he is a guest on it. The server's own faults are filed by its routes.
           console.warn("Fino did not start.", error);
         }
@@ -110,7 +139,9 @@ export function FinoHost({ pages }: { pages?: FinoStart["pages"] }) {
     return () => {
       gone = true;
       cancel();
+      window.removeEventListener(OFF, leave);
       window.clearInterval(look);
+      bell();
       fino?.destroy();
     };
   }, []);

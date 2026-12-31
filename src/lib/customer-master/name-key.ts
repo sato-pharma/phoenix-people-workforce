@@ -25,14 +25,7 @@
 export function foldCustomerName(value: string | null | undefined): string {
   if (!value) return "";
   let text = value.normalize("NFKD");
-  text = Array.from(text)
-    .filter((ch) => {
-      const code = ch.codePointAt(0) ?? 0;
-      const isLatinCombining = code >= 0x0300 && code <= 0x036f;
-      const isArabicHarakat = (code >= 0x064b && code <= 0x065f) || code === 0x0670;
-      return !isLatinCombining && !isArabicHarakat;
-    })
-    .join("");
+  text = text.replace(/[\u0300-\u036f\u064b-\u065f\u0670]/g, ""); // Latin combining marks, Arabic harakat
   text = text.replace(/ـ/g, ""); // tatweel
   text = text.replace(/[إأآا]/g, "ا");
   text = text.replace(/ى/g, "ي");

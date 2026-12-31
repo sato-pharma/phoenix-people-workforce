@@ -48,6 +48,8 @@ function foldAddress(value: unknown): string {
     .replace(/(\p{L})(\d)/gu, "$1 $2")
     // glued admin / landmark words: "مركزالفيوم", "بملكسامي"
     .replace(/(^|[^\p{L}])(مركز|مدينه|محافظه|قريه|بندر|بجوار|امام|خلف|بملك|ناحيه)(?=\p{L})/gu, "$1$2 ")
+    // Ibn Sina joins two address fields with no space: "فوةالسالمية", "فوهش الزهيرى" ("فوهة" is a word of its own)
+    .replace(/(^|[^\p{L}])فوه(?=\p{L}{2}|ش\s)/gu, "$1فوه ")
     // the owner marker glued to the END of a village: "امشولبم فتح الله" is "امشول بم فتح الله"
     .replace(/(\p{L}{3,})بم(?=\s|$)/gu, "$1 بم")
     .replace(/(\p{L}{3,})بملك/gu, "$1 بملك");
@@ -137,7 +139,13 @@ const CAPITAL_KEYS = new Set(["منصوره", "طنطا", "كفر شيخ", "بن
 // the brick of that name in Kafr El-Sheikh 2. All 20 pharmacies there were the Beheira town's (owner, 25 Dec
 // 2026: "Move الرحمانية", then "File them in Behira 1"). Both bricks stay, his ruling of July 2026; the left one
 // only takes a pharmacy put on it by hand. The name still answers in no other region: Qena has villages of it.
-const TOWN_FILED_ON: ReadonlyMap<string, string> = new Map([["B200-4", "B182-2"]]);
+// فوه is one town too: it left Kafr El-Sheikh 2 for Kafr El-Sheikh 1 on 1 August 2026 (owner). Its old brick stays for
+// the months before, with no successor because مطوبس and others still sit on it. Ibn Sina sells both towns as one
+// district, "FOHA - MOTOBAS", so every file put فوه back in 2: the address named the old brick, and nothing moved
+// (owner, 28 Dec 2026: "fix the cause").
+const TOWN_FILED_ON: ReadonlyMap<string, string> = new Map([["B200-4", "B182-2"], ["B200-5", "B199-9"]]);
+// ...and Ibn Sina writes the street first ("ش الفتح فوه"), so this town also speaks when it closes a street address.
+const SPEAKS_AFTER_STREET = new Set(["B199-9"]);
 
 /** A new pharmacy of this brick's town is filed on another brick, so neither the address nor the AI answers this one. */
 export function isFiledOnAnotherBrick(brickId: string): boolean {
@@ -337,7 +345,10 @@ export function addressBrick(
   const tokensWithAl = s.folded.split(/[^\p{L}\p{N}]+/u);
   const evidence: Entry[][] = [];
   for (const h of s.hits) {
-    if (h.inStreet || h.compound || NEVER_EVIDENCE.has(h.key) || UNRELIABLE.has(h.key)) continue;
+    // never as the street's own name, nor after a road ("طريق فوه")
+    const closesStreet = h.inStreet && h.endsSegment && !h.namesStreet && !STREET.has(h.before ?? "")
+      && h.entries.some((e) => SPEAKS_AFTER_STREET.has(e.brick.brickId));
+    if ((h.inStreet && !closesStreet) || h.compound || NEVER_EVIDENCE.has(h.key) || UNRELIABLE.has(h.key)) continue;
     if (NEEDS_AL.has(h.key) && !tokensWithAl.some((t) => ["ال", "بال", "وال"].some((p) => t === p + h.key))) continue;
     // owner ruling: a منفلوط ADDRESS legitimately sits in Assuit 1 (the brick) OR Assuit 2
     if (h.key === "منفلوط" && (areaCode === "UE3" || areaCode === "UE4")) continue;

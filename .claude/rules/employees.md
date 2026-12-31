@@ -3,6 +3,8 @@ paths:
   - "src/lib/{employees,employee-lifecycle,employee-360,hr,hr-reminders,hr-ops-reports,resignations,retention,retention-risk,lifecycle-risk,new-hire-mailbox}/**"
   - "src/components/{employees,employee-360,hr,hr-reminders,hr-ops-reports,people,resignations,retention,new-hire-mailbox}/**"
   - "app/**/{employees,employee-360,resignations,retention,people-management,hr-command-center,hr-reminders,hr-reports,hr-ops-reports,new-hire-mailboxes,test-accounts,account-activation}/**"
+  - "app/api/staff-photos/**"
+  - "tests/staff-photos-private*"
   - "tests/*{employee,hr-,resignation,retention,lifecycle,hire,leaver,test-account}*"
   - "supabase/migrations/*{employee,resignation,retention,lifecycle,hire,hr_team_reminders,hr_ops_reports}*"
 ---
@@ -31,7 +33,7 @@ Loaded because this session opened a file of this module (or the module-memory h
 
 ### Profile photos
 
-- 🔴 **THE STORED PROFILE PHOTO IS THE PORTRAIT — EVERY UPLOAD IS CUT BY `normalizeEmployeePhoto` BEFORE IT IS STORED, AND NO FRAME CROPS A BAR AGAIN** (owner, 2026-11-01: "fix the photos look how they look" — a new joiner's card showed her face under a solid black block, the phone's letterbox bar baked into the file). `src/lib/employees/photo-normalize.ts`, called from `uploadEmployeePhoto`, so self-service, HR and joining-form uploads all pass through it: EXIF upright, transparency onto white, letterbox bars stripped (a FLAT band of one colour ending in a HARD edge across ≥60% of the width — a white studio backdrop ends where the head begins and is kept), the largest 0.785 : 1 window placed by sharp's `attention`, down to 1000px wide, JPEG. Best-effort: unreadable bytes are stored as sent. sharp is loaded on demand. Never move the cut into the frames (`EmployeePortrait`, the milestone and performance cards) — they draw the stored file as it is. The 59 photos stored before that day were re-cut by `scripts/normalize-employee-photos.ts` (originals kept at their old object paths). Pinned by `tests/employee-photo-normalize.test.ts`.
+- 🔴 **THE STORED PROFILE PHOTO IS THE PORTRAIT — EVERY UPLOAD IS CUT BY `normalizeEmployeePhoto` BEFORE IT IS STORED, AND NO FRAME CROPS A BAR AGAIN** (owner, 2026-11-01: "fix the photos look how they look" — a new joiner's card showed her face under a solid black block, the phone's letterbox bar baked into the file). `src/lib/employees/photo-normalize.ts`, called from `uploadEmployeePhoto`, so self-service, HR and joining-form uploads all pass through it: EXIF upright, transparency onto white, letterbox bars stripped (a FLAT band of one colour ending in a HARD edge across ≥60% of the width — a white studio backdrop ends where the head begins and is kept), the largest 0.785 : 1 window placed by sharp's `attention`, down to 1000px wide, JPEG. Best-effort: unreadable bytes are stored as sent. sharp is loaded on demand. Never move the cut into the frames (`EmployeePortrait`, the milestone and performance cards) — they draw the stored file as it is. The 59 photos stored before that day were re-cut by `scripts/normalize-employee-photos.ts` (originals kept at their old object paths). Pinned by `tests/employee-photo-normalize.test.ts`. The photos HR held before uploads (`profile-images.ts` lists whose) are in the private `employee-photos` bucket under `company/<key>` and answered by `/api/staff-photos/[key]`, to a signed-in person alone (owner, 31 Dec 2026). 🔴 A person's picture is never a file in `public/` or `assets/`: this repository is public, and `public/` answers anybody. `tests/staff-photos-private.test.ts`.
 
 ### Record Gaps
 
@@ -80,4 +82,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔒 **THE TOPBAR EMPLOYEE CARD FINDS EVERYONE WHO WORKS HERE FOR FIVE NAMED SEATS — IN `quickCardPeopleForAccess`, NEVER IN `canSeeEmployee`** (owner, 15 Dec 2026: "whatever she puts in the search only her name appears"): Talent Acquisition, the CEO, the Finance Manager, the SFE Manager and the Financial Advisor (who has no company chart, so the contacts are new to that seat, by the owner's word). `canSeeEmployee` also opens records and edits, which these seats were not given. No leavers, no pay, and no Employee 360 link where the report refuses the viewer. Account: `docs/topbar-desk-tools.md`. Pinned by `tests/employee-quick-card.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (45):** `.claude/module-notes/employees.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (47):** `.claude/module-notes/employees.md` — open it before acting on anything this module's notes may cover.

@@ -10,6 +10,7 @@ import { readCrmQueues } from "@/lib/fino/field-sources.ts";
 import { isAnswer, rankQuestions } from "@/lib/fino/match.ts";
 import * as office from "@/lib/fino/office-answers.ts";
 import { FINO_QUESTIONS, type FinoLine } from "@/lib/fino/questions.ts";
+import * as closing from "@/lib/fino/closing-answers.ts";
 import * as sales from "@/lib/fino/sales-answers.ts";
 import * as team from "@/lib/fino/team-answers.ts";
 import { answerFinoQuestion, startFinoFor } from "@/lib/fino/service.ts";
@@ -71,15 +72,18 @@ async function offered(role: PhoenixRole, hrId: string, over: Partial<AccessCont
   return { job: of("job"), more: of("more") };
 }
 
-/** The questions about a territory need one, so with an empty database they are not here. */
-const OFFERED: Array<[PhoenixRole, string, string]> = [
-  ["CEO", "ZZ-1", "inb close vacc unpaid mgrleave left1 zline"],
+/**
+ * The questions about a territory need one, so with an empty database they are not here.
+ * `true`: the list only begins so. The rest is in tests/fino-marketing.test.ts and tests/fino-hr.test.ts, against the whole menu of the seat.
+ */
+const OFFERED: Array<[PhoenixRole, string, string, true?]> = [
+  ["CEO", "ZZ-1", "inb dist best close smon sprod sarea buy stopped less count vacc unpaid mgrleave left1 zline"],
   ["Finance Manager", "ZZ-1", "inb fstop dow dosum leaving"],
   ["Finance Manager", "B-185", "inb fstop dow dosum owe leaving"],
-  ["HR Resourcing", "ZZ-1", "iv scr offers papers mcv vacc"],
-  ["Training Manager", "ZZ-1", "nocoach needs survey tprob"],
-  ["Product Manager", "ZZ-1", "pclose said mreq roi trial recall"],
-  ["Medical Rep", "ZZ-1", "freq kpi tar inc stock rank rec"],
+  ["HR Resourcing", "ZZ-1", "ycal newh yrem yeve ypri yplc yme ymyx ymyf iv scr offers papers mcv", true],
+  ["Training Manager", "ZZ-1", "nocoach needs survey tprob rach"],
+  ["Product Manager", "ZZ-1", "inc stock pclose smon sprod sarea buy stopped less dry count wait mreq roi trial recall", true],
+  ["Medical Rep", "ZZ-1", "bell freq kpi tar inc stock rank rec smon buy stopped less dry"],
   ["Employee", "ZZ-1", ""],
   ["Manager", "ZZ-1", ""],
   ["Manager", "A-3", "signed sheet"],
@@ -88,9 +92,9 @@ const OFFERED: Array<[PhoenixRole, string, string]> = [
 
 async function testEachSeatHasItsOwnQuestions() {
   const seen: string[] = [];
-  for (const [role, hrId] of OFFERED) {
+  for (const [role, hrId, expected, begins] of OFFERED) {
     const { job, more } = await offered(role, hrId);
-    seen.push(`${role} ${hrId}: ${job.join(" ")}`);
+    seen.push(`${role} ${hrId}: ${(begins ? job.slice(0, expected.split(" ").length) : job).join(" ")}`);
     assert.deepEqual(more, [], `${role} is offered the questions of another job`);
   }
   assert.deepEqual(seen, OFFERED.map(([role, hrId, expected]) => `${role} ${hrId}: ${expected}`));
@@ -113,14 +117,22 @@ async function testNobodyReachesAnotherSeat() {
       ["Manager", "order"],
       ["Employee", "lots"],
       ["HR Resourcing", "leaving"],
+      ["HR Resourcing", "zrun"],
+      ["HR Resourcing", "zday"],
+      ["HR Resourcing", "yfin"],
+      ["HR Resourcing", "gcv"],
+      ["HR Resourcing", "eexit"],
+      ["CEO", "zhold"],
+      ["Finance Manager", "zrel"],
+      ["District Manager", "yrev"],
       ["Financial Advisor", "dow"],
       ["Product Manager", "allreq"],
       ["Super Admin", "signed"],
     ] as Array<[PhoenixRole, string]>) {
       await assert.rejects(answerFinoQuestion(as(role), id), status(403), `${role} asked "${id}"`);
     }
-    // A rep's list is the manager's own team's: no other seat asks it, and a rep of another team is not there.
-    for (const role of ["Medical Rep", "Product Manager", "HR Resourcing", "CEO"] as PhoenixRole[]) for (const list of team.REP_LISTS) {
+    // A rep's list is for the field managers and the marketing seats, each inside their own scope: no other seat asks it, and a rep of another team is not there.
+    for (const role of ["Medical Rep", "Training Manager", "HR Resourcing", "CEO"] as PhoenixRole[]) for (const list of team.REP_LISTS.filter((entry) => entry !== "sale")) {
       await assert.rejects(answerFinoQuestion(as(role), `@${team.repKey(list, "ZZ-9")}`), status(403), `${role} asked for a rep's "${list}"`);
     }
     // A customer is the rep's own, and typing an id by hand gives nobody else's.
@@ -197,6 +209,12 @@ const ORDER = { by: text("Sherif Adel"), pharmacy: "El Nour", since: "2026-12-01
 
 const TEAM_REP: team.FinoTeamRep = { area: "Maadi", hrId: "ZZ-9", name: text("Sherif Adel"), pct: 40, short: 7, tooNew: false };
 
+const NOVEMBER = [{ line: "CNS", period: "2026-11" }];
+const PART = (name: string, sales: number, target: number, extra: Partial<closing.ClosingPart> = {}): closing.ClosingPart => ({ achievement: target > 0 ? sales / target : null, cells: [text(name), "CNS"], name: text(name), sales, target, ...extra });
+const PARTS = { href: "/x", lead: [text("Area"), text("Line")], next: ["smon"], page: "Sales vs Target", subject: text("Your areas"), today: TODAY, words: closing.PART.areas };
+const SHOP = { area: "Maadi", before: 900, lastBought: "2026-10", name: "El Nour", now: 100, share: 0.2 };
+const SHOPS = { behind: 3, count: 1, goods: text("CNS"), href: "/x", otherLines: ["Pedia"], page: "Source of Sales", period: "2026-11", pharmacies: [SHOP], today: TODAY, value: 900 };
+
 /** Every answer with something in it and with nothing in it. */
 const DRAWN: Record<string, FinoAnswer[]> = {
   allreq: [
@@ -204,7 +222,7 @@ const DRAWN: Record<string, FinoAnswer[]> = {
     office.everyRequestAnswer({ href: "/x", steps: [], today: TODAY }),
   ],
   clsa: [
-    field.classAAnswer({ href: "/x", reps: [{ am: 3, area: "Maadi", classA: 20, hrId: "ZZ-9", name: text("Sherif Adel"), pm: 4 }], today: TODAY, vacant: 1 }),
+    field.classAAnswer({ href: "/x", reps: [{ am: 3, area: "Maadi", classA: { am: 8, pm: 12 }, hrId: "ZZ-9", name: text("Sherif Adel"), pm: 4 }], today: TODAY, vacant: 1 }),
     field.classAAnswer({ href: "/x", reps: [], today: TODAY, vacant: 0 }),
   ],
   doc: [field.clinicsTodayAnswer({ customers: [{ ...CUSTOMER, windows: [{ end: 1320, start: 1080 }] }], href: "/x", today: TODAY }), field.clinicsTodayAnswer({ customers: [], href: "/x", today: TODAY })],
@@ -228,7 +246,7 @@ const DRAWN: Record<string, FinoAnswer[]> = {
     field.frequencyAnswer({ customers: [], href: "/x", lift: null, month: "2026-12", rep: null, summary: { judged: 1, notDue: 2, passing: 1, pct: 100, ungraded: 0 }, today: TODAY, tooNew: true }),
   ],
   tfreq: [
-    team.teamCustomersAnswer({ figure: 41, floor: null, href: "/x", list: "freq", month: "2026-12", noPlan: 1, reps: [TEAM_REP, { ...TEAM_REP, hrId: "ZZ-8", name: text("Rana Adel"), short: 20 }, { ...TEAM_REP, name: text("Hany Samir"), pct: 100, short: 0 }], today: TODAY }),
+    team.teamCustomersAnswer({ figure: 41, floor: null, href: "/x", list: "freq", month: "2026-12", noPlan: 1, reps: [TEAM_REP, { ...TEAM_REP, hrId: "ZZ-8", name: text("Rana Fawzy"), short: 20 }, { ...TEAM_REP, name: text("Hany Samir"), pct: 100, short: 0 }], today: TODAY }),
     team.teamCustomersAnswer({ figure: null, floor: null, href: "/x", list: "freq", month: "2026-12", noPlan: 3, reps: [], today: TODAY }),
     field.frequencyAnswer({
       customers: [{ asked: 3, grade: "A", lastVisit: null, made: 0, name: "Dr Samy Fouad", owed: 3 }],
@@ -250,7 +268,7 @@ const DRAWN: Record<string, FinoAnswer[]> = {
   ],
   fstop: [office.financeWaitingAnswer({ coming: 2, href: "/x", requests: [{ by: text("Sherif Adel"), cost: 4000, customer: "Dr Samy", days: 9 }], today: TODAY }), office.financeWaitingAnswer({ coming: null, href: "/x", requests: [], today: TODAY })],
   iv: [office.interviewsAnswer({ href: "/x", interviews: [{ candidate: "Mona Adel", date: TODAY, declined: false, done: false, job: text("Medical Representative"), place: null, platform: "zoom", start: 660 }], others: 1, today: TODAY }), office.interviewsAnswer({ href: "/x", interviews: [], others: 0, today: TODAY })],
-  leaving: [office.leaversAnswer({ href: "/x", people: [{ approved: true, lastDay: "2026-12-31", who: who("Hany Samir") }, { approved: false, lastDay: "2026-12-10", who: who("Rana Adel") }], today: TODAY }), office.leaversAnswer({ href: "/x", people: [], today: TODAY })],
+  leaving: [office.leaversAnswer({ href: "/x", people: [{ approved: true, lastDay: "2026-12-31", who: who("Hany Samir") }, { approved: false, lastDay: "2026-12-10", who: who("Rana Fawzy") }], today: TODAY }), office.leaversAnswer({ href: "/x", people: [], today: TODAY })],
   left1: [office.leftAnswer({ from: "2026-04-30", href: "/x", left: 10, lines: [{ here: 5, left: 10, line: "CNS", middle: 120 }], middle: 120, threeMonths: 4, today: TODAY, withoutLastDay: 1, withStart: 9 })],
   lots: [
     office.lotsAnswer({ expired: [], href: "/x", lots: [{ days: 9, expires: "2027-01-06", left: text("12 kg"), name: text("Sorbitol"), place: text("Factory") }], settingRead: true, today: TODAY, warnDays: 180 }),
@@ -259,6 +277,7 @@ const DRAWN: Record<string, FinoAnswer[]> = {
   mcv: [office.managerCvsAnswer({ href: "/x", managers: [{ answered: 1, area: "Giza", left: false, name: text("Hany Samir"), received: 4, unopened: 2 }] }), office.managerCvsAnswer({ href: "/x", managers: [] })],
   mgrleave: [office.managersAwayAnswer({ href: "/x", people: [{ lastDay: "2026-12-30", who: who("Hany Samir") }], today: TODAY }), office.managersAwayAnswer({ href: "/x", people: [], today: TODAY })],
   mreq: [office.myStoppedRequestsAnswer({ href: "/x", requests: [{ cost: 5, customer: "Dr Samy", returned: true, sent: "2026-12-01", step: text("CEO"), who: null }], today: TODAY }), office.myStoppedRequestsAnswer({ href: "/x", requests: [], today: TODAY })],
+  mycu: [field.myCustomersAnswer({ customers: [{ ...CUSTOMER, id: "c", thisMonth: 1 }], href: "/x", today: TODAY }), field.myCustomersAnswer({ customers: [], href: "/x", today: TODAY })],
   needs: [
     sales.trainingNeedsAnswer({ href: "/x", surveyed: 2, teams: [{ below: 3, manager: text("Hany Samir"), owner: "SFE", rated: 4, skill: "Closing" }], unrated: 5 }),
     sales.trainingNeedsAnswer({ href: "/x", surveyed: 1, teams: [], unrated: 20 }),
@@ -270,6 +289,29 @@ const DRAWN: Record<string, FinoAnswer[]> = {
   ],
   owe: [office.receiptsOwedAnswer({ awaitingExit: 1, href: "/x", lines: "Pedia", noBook: 1, orders: [{ by: text("Sherif Adel"), due: "2026-12-20", late: true, pharmacy: "El Nour", value: 900 }], today: TODAY }), office.receiptsOwedAnswer({ awaitingExit: 0, href: "/x", lines: "Pedia", noBook: 0, orders: [], today: TODAY })],
   papers: [office.papersAnswer({ href: "/x", people: [{ job: text("Medical Representative"), late: 1, name: "Mona Adel", papers: ["Criminal record"], start: "2026-12-20" }], since: "2026-12-01", today: TODAY }), office.papersAnswer({ href: "/x", people: [], since: "2026-12-01", today: TODAY })],
+  sarea: [
+    closing.partsAnswer({ ...PARTS, months: NOVEMBER, parts: [PART("Maadi", 120, 100), PART("Helwan", 40, 100), PART("No rep", 1, 100, { empty: true }), PART("Others", 9, 0)], total: { achievement: 170 / 300, sales: 170, target: 300 } }),
+    closing.partsAnswer({ ...PARTS, months: [...NOVEMBER, { line: "Pedia", period: "2026-10" }], parts: [], total: { achievement: null, sales: 5, target: 0 } }),
+  ],
+  smon: [
+    closing.monthsAnswer({ href: "/x", months: [{ achievement: 0.5, period: "2026-10", sales: 50, target: 100, without: [] }, { achievement: 0.75, period: "2026-11", sales: 75, target: 100, without: [] }], next: ["sprod"], page: "Sales vs Target", subject: text("Your line"), today: TODAY }),
+    closing.monthsAnswer({ href: "/x", months: [{ achievement: 0.5, period: "2026-10", sales: 50, target: 100, without: [] }, { achievement: null, period: "2026-11", sales: 20, target: 0, without: ["Pedia"] }], next: ["sprod"], page: "Sales vs Target", subject: text("The company"), today: TODAY }),
+  ],
+  buy: [closing.pharmaciesAnswer({ ...SHOPS, list: "buy" }), closing.pharmaciesAnswer({ ...SHOPS, count: 0, list: "buy", pharmacies: [] })],
+  less: [closing.pharmaciesAnswer({ ...SHOPS, list: "less" }), closing.pharmaciesAnswer({ ...SHOPS, behind: 1, count: 0, list: "less", pharmacies: [] })],
+  stopped: [closing.pharmaciesAnswer({ ...SHOPS, count: 573, list: "stopped" }), closing.pharmaciesAnswer({ ...SHOPS, count: 0, list: "stopped", pharmacies: [] })],
+  dry: [
+    closing.dryBricksAnswer({ bricks: [{ area: "Maadi", name: "Degla" }], closings: 4, count: 431, goods: text("CNS"), href: "/x", otherLines: [], page: "Source of Sales", period: "2026-11", today: TODAY }),
+    closing.dryBricksAnswer({ bricks: [], closings: 4, count: 0, goods: text("CNS"), href: "/x", otherLines: [], page: "Source of Sales", period: "2026-11", today: TODAY }),
+  ],
+  count: [
+    closing.pharmacyCountAnswer({ by: "rep", gained: 3, href: "/x", lost: 1, months: { before: "2026-10", last: "2026-11" }, page: "Customer Count", rows: [{ before: 2, name: "Sherif Adel", now: 4 }], today: TODAY, total: { before: 2, now: 4 } }),
+    closing.pharmacyCountAnswer({ by: "line", gained: null, href: "/x", lost: null, months: { before: null, last: "2026-11" }, page: "Customer Count", rows: [], today: TODAY, total: { before: null, now: 0 } }),
+  ],
+  rach: [
+    closing.belowTargetAnswer({ all: 2, href: "/x", month: "2026-11", page: "Rep Achievement", reps: [{ line: "CNS", name: text("Sherif Adel"), share: 0.4, weakest: { name: "Ivyronc", share: 0.1 } }], today: TODAY }),
+    closing.belowTargetAnswer({ all: 2, href: "/x", month: "2026-11", page: "Rep Achievement", reps: [], today: TODAY }),
+  ],
   rank: [
     field.rankAnswer({ all: 83, href: "/x", line: { all: 26, name: "Pedia", position: 1 }, measures: [{ key: "coverage", label: "Coverage", score: 100 }], month: "2026-12", position: 2, reason: null, today: TODAY }),
     field.rankAnswer({ all: 83, href: "/x", line: null, measures: [], month: "2026-12", position: null, reason: "too_few_days", today: TODAY }),
@@ -284,7 +326,7 @@ const DRAWN: Record<string, FinoAnswer[]> = {
   signed: [office.signedSheetsAnswer({ href: "/x", order: "newest", people: [{ date: "2026-12-01", key: "mona", name: "Mona Adel", sheets: 1, training: "PV" }], today: TODAY })],
   slim: [sales.satoslimAnswer({ day: "2026-12-27", href: "/x", late: false, orders: 3, today: TODAY, units: 4, value: 900 }), sales.satoslimAnswer({ day: "2026-12-27", href: "/x", late: false, orders: 0, today: TODAY, units: 0, value: 0 })],
   tprob: [
-    probationAnswer({ href: "/x", page: "Probation Tracker", people: [{ daysLeft: -150, end: "2026-07-31", who: who("Rana Adel") }, { daysLeft: 4, end: "2027-01-01", who: who("Hany Samir") }], today: TODAY, until: "2027-01-27" }),
+    probationAnswer({ href: "/x", page: "Probation Tracker", people: [{ daysLeft: -150, end: "2026-07-31", who: who("Rana Fawzy") }, { daysLeft: 4, end: "2027-01-01", who: who("Hany Samir") }], today: TODAY, until: "2027-01-27" }),
     probationAnswer({ href: "/x", people: [], today: TODAY, until: "2027-01-27" }),
   ],
   trial: [office.trialsAnswer({ checked: "2026-12-27", failed: 1, href: "/x", noProducts: false, today: TODAY, total: 0, trials: [] }), office.trialsAnswer({ checked: null, failed: 0, href: "/x", noProducts: true, today: TODAY, total: 0, trials: [] })],
@@ -343,7 +385,7 @@ function testAmAndPmStayApart() {
   for (const [answer, sums] of [
     [visits, ["18", "23", "12", "16"]],
     [DRAWN.said[0], ["30", "5 "]],
-    [DRAWN.clsa[0], ["7 "]],
+    [DRAWN.clsa[0], ["7 ", "20"]],
   ] as Array<[FinoAnswer, string[]]>) {
     for (const sum of sums) assert.ok(!new RegExp(`\\b${sum.trim()}\\b`).test(`${answer.en.h} ${answer.en.s}`), `AM, PM and pharmacies were added to ${sum}: ${answer.en.h} ${answer.en.s}`);
   }
@@ -364,19 +406,90 @@ function testFrequencySaysWhoAndHowMany() {
 /** A manager's answer is the reps; pressing one opens that rep's customers by name, and only for a rep with some left. */
 function testAManagerGetsNames() {
   const [reps, nobody, one] = DRAWN.tfreq;
-  assert.deepEqual(reps.en.rows.map((row) => row[0]), [["Rana Adel", "ask:@rep:freq:ZZ-8"], ["Sherif Adel", "ask:@rep:freq:ZZ-9"], "Hany Samir"]);
+  assert.deepEqual(reps.en.rows.map((row) => row[0]), [["Rana Fawzy", "ask:@rep:freq:ZZ-8"], ["Sherif Adel", "ask:@rep:freq:ZZ-9"], "Hany Samir"]);
   assert.match(reps.en.s, /^The team's frequency in December is 41%\. 1 rep has no plan to measure yet\./, "frequency has no target, so none is named");
   assert.match(nobody.en.s, /no team figure/, "a team with nothing planned is not at 0%");
   assert.equal(one.en.h, "Sherif Adel: 1 customer still needs a visit in December.");
-  assert.deepEqual(one.actions.map((action) => action.href), ["/x", "ask:@rep:cov:ZZ-9", "ask:@rep:vis:ZZ-9"]);
+  assert.deepEqual(one.actions.map((action) => action.href), ["/x", "ask:@rep:cov:ZZ-9", "ask:@rep:vis:ZZ-9", "ask:@rep:sale:ZZ-9"]);
   const [cover, uncovered, , unvisited] = DRAWN.tcov;
   assert.match(cover.en.s, /82%, and the target is 95%/);
   assert.match(String(cover.en.rows[0][2]), /just started/);
   assert.deepEqual(uncovered.en.rows.map((row) => [row[0], row[3]]), [["Dr Samy Fouad", "Monday 7 December, passed"], ["Dr Mona Adel", "Wednesday 30 December"]], "whoever's day has passed is first");
   assert.equal(unvisited.en.h, "Sherif Adel: 1 AM and 1 PM customers with no visit in December.");
   assert.equal(unvisited.en.rows[0][0], "El Salam Hospital", "class A is first");
+  assert.match(unvisited.en.s, /^Class A of them: \d+ AM and \d+ PM\. /, "class A too is AM and PM apart");
   assert.ok(!Object.values(DRAWN).flat().some((answer) => /ZZ-/.test([answer.en.h, answer.en.s, answer.ar.h, answer.ar.s, ...answer.en.rows.flat().map((cell) => (Array.isArray(cell) ? cell[0] : cell))].join(" "))), "a person is named, never a code");
   assert.deepEqual([team.readRepKey("rep:cov:ZZ-9"), team.readRepKey("rep:gps:ZZ-9"), team.readRepKey("rep:cov:")], [{ hrId: "ZZ-9", list: "cov" }, null, null]);
+}
+
+/** Sales are the published closing, and each name opens the level under it (owner, 28 Dec 2026). */
+function testTheClosingIsSaidWhole() {
+  const [areas, noTarget] = DRAWN.sarea;
+  assert.equal(areas.en.h, "Your areas: 56.7% of target in November.");
+  assert.match(areas.en.s, /EGP 130 short\. 1 of 2 areas reached target\. The furthest is Helwan, at 40%\./, "an empty seat is neither the furthest nor counted");
+  assert.equal(areas.en.rows.at(-1)?.[4], "No target", "no target is never 0%");
+  assert.match(noTarget.en.s, /did not close the same month: CNS November, Pedia October/);
+  const [months, partial] = DRAWN.smon;
+  assert.equal(months.en.h, "Your line: EGP 75 in November, 50% above October.");
+  assert.match(months.en.s, /Published closings only/);
+  assert.equal(partial.en.h, "The company: EGP 20 in November, without Pedia.", "a month with a line missing is never compared with a whole one");
+  assert.match(DRAWN.stopped[0].en.s, /The 1 biggest are here/, "a list that is cut says so beside its count");
+  assert.match(DRAWN.dry[0].en.h + DRAWN.dry[0].en.s, /^No pharmacy in 431 bricks.*1 of them are here; the page has them all\.$/, "the count is the page's, never the length of a cut list");
+  assert.deepEqual(DRAWN.stopped[0].actions.map((action) => action.href), ["/x", "ask:@ph:stopped:Pedia"]);
+  for (const id of ["sarea", "smon", "buy", "less", "stopped", "dry", "count", "rach"]) for (const answer of DRAWN[id]) assert.equal(answer.source.en, "From the published Monthly Closing.");
+  assert.ok(!/EGP|جنيه/.test(said(DRAWN.rach[0])), "the Training Manager's page holds shares only");
+  const key: closing.ClosingKey = { code: "AB1", level: "prod", line: "anti_infective", view: "months" };
+  assert.deepEqual(closing.readClosingKey(closing.closingKey(key)), key);
+  assert.deepEqual([closing.readClosingKey("cl:now:line::"), closing.readClosingKey("cl:live:line:cns:"), closing.readPharmacyKey("ph:all:CNS")], [null, null, null]);
+}
+
+/** One month is published and the next is not: the second is in no figure, for the CEO as for anybody. */
+async function testAnUnpublishedMonthIsNowhere() {
+  const { loadPublishedClosingRows } = await import("@/lib/sales/published-closing-rows");
+  const { salesVsTargetPeriods, shiftPeriod } = await import("@/lib/sales/vs-target");
+  const open = salesVsTargetPeriods().current;
+  const closed = shiftPeriod(open, -1)!;
+  const row = (period: string, line_code: string, actual_value: number, rep_hr_id = "ZZ-9") => ({ rep_hr_id, actual_units: 1, actual_value, area_code: "ZZ9", has_actual: true, has_target: true, line_code, period, product_code: "ZZP", region_code: "ZZ", target_units: 1, target_value: 100 });
+  await withPostgrestStandIn(
+    {
+      rpc: {
+        phx_sales_vs_target_range: ({ p_from, p_to }) =>
+          [row(closed, "cns", 50), row(open, "cns", 7777), row(closed, "pedia", 8888, "ZZ-8")].filter(({ period }) => String(p_from) <= period && period <= String(p_to)),
+      },
+      tables: { employees: [person("ZZ-1"), person("ZZ-8"), person("ZZ-9")], monthly_closing_publications: [{ line: "CNS", normalized_line: "cns", period: closed, unpublished_at: null }] },
+    },
+    async () => {
+      const as = (role: PhoenixRole) => createAccessContext({ hrId: "ZZ-1", loginId: "someone", role, source: "session" });
+      const read = await loadPublishedClosingRows(as("CEO"));
+      assert.deepEqual(read.rows.map((entry) => [entry.period, entry.lineCode, entry.actualValue]), [[closed, "cns", 50]]);
+      assert.deepEqual(read.unpublished(closed), ["Pedia", "Anti Infective"], "the lines still to publish are named");
+      // A rep's sales by name: the CEO's reach holds everybody published, and nobody else's reach holds this rep.
+      const sale = (hrId: string) => `@${team.repKey("sale", hrId)}`;
+      assert.match((await answerFinoQuestion(as("CEO"), sale("ZZ-9"))).en.h, /50%|50\.0%/);
+      await assert.rejects(answerFinoQuestion(as("CEO"), sale("ZZ-8")), status(403), "a rep whose line is not published has no sales to show");
+      for (const role of ["Medical Rep", "District Manager", "Product Manager", "HR Resourcing", "Training Manager"] as PhoenixRole[]) {
+        await assert.rejects(answerFinoQuestion(as(role), sale("ZZ-9")), status(403), `${role} read a rep who is not theirs`);
+      }
+    },
+  );
+}
+
+/** Nobody can still be visited in a month that has ended, and no place is left to climb in it. */
+function testAMonthThatIsOver() {
+  const customers = [{ asked: 2, grade: "A", lastVisit: "2026-11-17", made: 1, name: "Sami", owed: 1 }];
+  const of = (month: string) => field.frequencyAnswer({ customers, href: "/x", lift: { doctors: 1, pct: 80 }, month, rep: null, summary: { judged: 2, notDue: 0, passing: 1, pct: 50, ungraded: 0 }, today: TODAY, tooNew: false });
+  const [november, december] = [of("2026-11"), of("2026-12")];
+  assert.equal(november.en.h, "1 customer was short of visits in November.");
+  assert.equal(november.en.d, undefined, "no advice to visit somebody last month");
+  assert.equal(december.en.h, "1 customer still needs a visit in December.");
+  assert.deepEqual([november.en.cols[2], december.en.cols[2]], ["Visits that month", "Visits this month"]);
+  const rank = (month: string) => field.rankAnswer({ all: 84, href: "/x", line: null, measures: [], month, position: 30, reason: null, today: TODAY });
+  assert.match(rank("2026-11").en.h, /^You were number 30/);
+  assert.doesNotMatch(JSON.stringify(rank("2026-11")), /to the top ten/);
+  const plan = (day: string) => field.planAnswer({ activities: [], count: 0, day, href: "/x", status: null, stops: [], today: TODAY });
+  const next = (by: number) => new Date(Date.parse(TODAY) + by * 86_400_000).toISOString().slice(0, 10);
+  assert.deepEqual([plan(TODAY).en.h, plan(next(1)).en.h], ["There is no plan for today yet.", "There is no plan for tomorrow yet."]);
+  assert.doesNotMatch(plan(next(2)).en.h, /today|tomorrow/);
 }
 
 /** What a rep types and which answer opens. The first line is a rep's own, word for word, and it had no answer. */
@@ -394,13 +507,33 @@ function testWhatARepTypes() {
     ["التارجيت فاضل كام", "tar"],
     ["الانسينتيف بتاعي كام", "inc"],
     ["رصيد اجازاتي كام", "left"],
+    ["فاضل لى قد إجازات ؟", "left"],
+    ["فاضل لى كام يوم", "left"],
+    ["رصيدي كام", "left"],
+    ["فاضل كام على التارجت", "tar"],
+    ["ايه بلاني انهارده", "plan"],
+    ["بلان بكرة", "plan"],
+    ["المبيعات الاسبوعيه", "smon"],
+    ["weekly sales", "smon"],
+    ["مين الصيدليات اللي وقفت شراء", "stopped"],
+    ["bricks with no sales", "dry"],
+    ["قولي مين العملاء المهمين في الاريا", "mycu"],
+    ["عملائي", "mycu"],
+    ["my customers", "mycu"],
+    ["ليه اتخصم مني", "ded"],
+    ["انا عليا خصم", "ded"],
+    ["do i have deductions", "ded"],
+    ["ايه اللي بيخصم", "cause"],
+    ["لو اتاخرت بيتخصم كام", "cause"],
+    ["امتى بيتخصم يوم", "cause"],
+    ["deduction rules", "cause"],
   ]) {
     const [first] = rankQuestions(mine, typed);
     assert.ok(isAnswer(first), `"${typed}" has no answer (${first})`);
     assert.equal(first[0], id, `"${typed}" opens "${first[0]}"`);
   }
   const manager = QUESTIONS.filter((question) => !question.seats || question.seats.includes("District Manager")).map((question) => [question.id, question] as const);
-  for (const [typed, id] of [["مين الدكاتره اللى ماخدتش فركونسى", "tfreq"], ["frequency", "tfreq"], ["الكافريدج", "tcov"], ["مين مش متغطي", "tcov"], ["coverage", "tcov"]]) {
+  for (const [typed, id] of [["مين الدكاتره اللى ماخدتش فركونسى", "tfreq"], ["frequency", "tfreq"], ["الكافريدج", "tcov"], ["مين مش متغطي", "tcov"], ["coverage", "tcov"], ["المنتجات من التارجت", "sprod"], ["المناطق تحت التارجت", "sarea"], ["source of sales", "smon"], ["how many pharmacies bought", "count"]]) {
     assert.equal(rankQuestions(manager, typed)[0][0], id, `a manager typed "${typed}"`);
   }
   // And every question, typed in its own words in either language, opens itself for every seat that has it.
@@ -432,8 +565,11 @@ export async function runFinoJobsTests() {
   testWhatIsNotKnownIsSaid();
   testAmAndPmStayApart();
   testFrequencySaysWhoAndHowMany();
+  testAMonthThatIsOver();
   testWhatARepTypes();
   testAManagerGetsNames();
+  testTheClosingIsSaidWhole();
+  await testAnUnpublishedMonthIsNowhere();
   testWhoseStepAnOrderIs();
   testAClinicPastMidnight();
   await testEachSeatHasItsOwnQuestions();

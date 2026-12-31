@@ -54,6 +54,36 @@
 import { execFileSync } from "node:child_process";
 
 /**
+ * Where an archive goes so that it survives this laptop: a PRIVATE repository. Never `origin`, which is public: every
+ * ref pushed there can be downloaded by anybody (owner, 31 December 2026, when the saved copies on origin were removed).
+ */
+export const ARCHIVE_REMOTE = "https://github.com/sato-pharma/phoenix-engineering-hub.git";
+
+/**
+ * The first commit that only today's history holds: the history was rewritten on 27 November and again on 31 December
+ * 2026, and the four commits before this one are the same on both sides of the second rewrite. A ref without it is old.
+ */
+export const REWRITTEN_HISTORY = "bbe480a60890106789c1476f44ca31e9e3338a3d";
+
+/**
+ * Split archives into those on today's history and those from before it. An old one is never pushed anywhere: it would
+ * bring back what was purged that day. When git cannot answer, every archive counts as old: a push nobody made can still
+ * be made tomorrow, and one that was made cannot be taken back.
+ *
+ * @param {{ sha: string, ref: string }[]} archiveRefs from listArchiveRefs
+ * @param {string} [mark] a commit only today's history holds
+ * @param {string} [dir] working directory to run git in
+ */
+export function splitByHistory(archiveRefs, mark = REWRITTEN_HISTORY, dir = process.cwd()) {
+  let current = new Set();
+  try {
+    const out = execFileSync("git", ["for-each-ref", "--format=%(refname)", "--contains", mark], { cwd: dir, encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "pipe"] });
+    current = new Set(out.split("\n").filter(Boolean));
+  } catch { /* cannot tell: all old */ }
+  return { current: archiveRefs.filter((entry) => current.has(entry.ref)), old: archiveRefs.filter((entry) => !current.has(entry.ref)) };
+}
+
+/**
  * Ref prefixes that are NOT archives. Everything else under `refs/` is.
  *
  * This is a SKIP list rather than a LOOK list on purpose — see the header. A missing entry here
@@ -107,7 +137,7 @@ export function isArchiveRef(ref) {
  * for, offered at exactly the moment someone is trying to rescue work.
  *
  * @param {string} ref full local ref name
- * @returns {string} the ref to push to on origin
+ * @returns {string} the ref to push to on ARCHIVE_REMOTE
  */
 export function archivePushTarget(ref) {
   if (ref.startsWith("refs/backups/")) return ref;
@@ -143,7 +173,7 @@ export function archivePushTarget(ref) {
  * costs the commit.
  *
  * @param {{ sha: string, ref: string }[]} archiveRefs from listArchiveRefs
- * @param {Set<string>} advertised every SHA origin advertises right now (from `git ls-remote`)
+ * @param {Set<string>} advertised every SHA origin or ARCHIVE_REMOTE advertises right now (from `git ls-remote`)
  * @param {string} [dir] working directory to run git in
  * @returns {{ sha: string, ref: string }[]} the subset that exists nowhere but this disk
  */
@@ -188,7 +218,7 @@ function reachableFromVerifiedOrigin(sha, advertised, dir) {
  * excluded are exactly the SHAs origin advertises NOW, never a remote-tracking ref, for the reason
  * strandedArchives gives. Origin advertises every PR's head too, so a squash-merged branch is not listed.
  *
- * @param {Set<string>} advertised every SHA origin advertises right now (from `git ls-remote`)
+ * @param {Set<string>} advertised every SHA origin or ARCHIVE_REMOTE advertises right now (from `git ls-remote`)
  * @param {string} [dir] working directory to run git in
  * @returns {{ sha: string, ref: string }[] | null}
  */

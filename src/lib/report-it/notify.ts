@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { systemDeployment } from "@/config/system-settings";
 import {
   renderEmailParagraphs,
@@ -40,6 +42,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
  */
 
 const REPORT_IT_NEW_REPORT_EVENT = "report_it_new_report";
+const REPORT_IT_COMMENT_FINDS_EVENT = "report_it_comment_finds";
 const REPORT_IT_NOTIFICATION_MODULE = "report_it";
 /** The desk the owner follows open reports on. A portal-mode viewer is sent on to her own desk. */
 export const REPORT_IT_DESK_PATH = "/admin/report-it";
@@ -269,6 +272,48 @@ export async function deliverNewReportNotices(facts: NewReportNoticeFacts, deps:
       });
     }
   }
+}
+
+/** What the bell, Telegram and the phone say about new visit comments: how many, and where to read them. */
+export function commentFindNotice(count: number): { message: string; title: string } {
+  const comments = count === 1 ? "A visit comment" : `${count} visit comments`;
+  return {
+    message: `${comments} may describe a side effect. Read ${count === 1 ? "it" : "them"} on your Report It desk and decide.`,
+    title: count === 1 ? "A visit comment to read" : `${count} visit comments to read`,
+  };
+}
+
+/**
+ * Tells every owner that visit comments are waiting: one notice each, never an email. It carries a count and the
+ * link, so no patient, customer, medicine or rep can leak from it. Answers false when nobody could be told, and the
+ * caller then tries again the next hour.
+ */
+export async function deliverCommentFindNotice(
+  versions: readonly string[],
+  deps: Pick<ReportItNoticeDeps, "notifyInApp" | "readOwners"> = defaultDeps,
+): Promise<boolean> {
+  const owners = await deps.readOwners();
+  if (owners.length === 0) {
+    logWarning("Report It: nobody holds dashboard access, so nobody was told of the visit comments", {
+      labels: { event: "report_it_no_owner" },
+    });
+    return false;
+  }
+  await deps.notifyInApp(
+    {
+      ...commentFindNotice(versions.length),
+      actionUrl: REPORT_IT_DESK_PATH,
+      category: "general",
+      // Never email: operator-watch-channel-guard.ts holds the same rule when Telegram fails.
+      channels: ["in_app", "telegram", "push"],
+      eventType: REPORT_IT_COMMENT_FINDS_EVENT,
+      metadata: { idempotencyKey: `report_it:comment_finds:${createHash("sha256").update([...versions].sort().join(",")).digest("hex")}` },
+      module: REPORT_IT_NOTIFICATION_MODULE,
+      telegram: { ctaLabel: "Open Report It", ctaUrl: REPORT_IT_DESK_PATH },
+    },
+    owners.map((owner) => owner.hrId),
+  );
+  return true;
 }
 
 /** Called by the submit route: the notices run after the reply has gone, never before it. */

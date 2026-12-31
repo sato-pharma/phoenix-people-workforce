@@ -89,9 +89,9 @@ export default async function MonthlyClosingPage({
 
   return (
     <MonthlyClosingWorkspace
-      // Several months added together into one download: Super Admin and the CEO (owner,
-      // 2026-09-14) and the SFE Manager (owner, 2026-12-08). The two consolidated routes refuse
-      // everyone else on their own.
+      // Several months added together into one download: Super Admin and the CEO only
+      // (owner, 2026-09-14; the SFE Manager downloads one month, never several, since 2026-12-31).
+      // The two consolidated routes refuse everyone else on their own.
       canExportConsolidated={canExportConsolidatedClosing(access.role)}
       canPublish={isSystemAdministratorViewer}
       initialCoverage={initialCoverage}

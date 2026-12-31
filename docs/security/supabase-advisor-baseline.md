@@ -1,7 +1,7 @@
 # Supabase Advisor Baseline — Accepted / By-Design Items
 
 **Project:** Phoenix HR production (`ozucdzovmcqvepbozvqf`)
-**Last reviewed:** 2026-10-23 *(previously 2026-10-13, 2026-10-09, 2026-09-30, 2026-09-29, and 2026-07-19 before that)*
+**Last reviewed:** 2026-12-29 *(previously 2026-11-18, 2026-10-23, 2026-10-13, 2026-10-09, 2026-09-30, 2026-09-29, and 2026-07-19 before that)*
 
 This is the single triage reference for `get_advisors` output. Items listed here are
 **reviewed and accepted as by-design** (or explicitly deferred). Related context:
@@ -62,6 +62,13 @@ The `current_access_*` / `current_phoenix_role` helper functions are `SECURITY D
 and callable by the `authenticated` role **by design**: they are the primitives RLS
 policies call to resolve the caller's identity/scope, so `authenticated` *must* be able
 to execute them. Revoking execute or switching to `SECURITY INVOKER` would break RLS.
+
+**29 Dec 2026 — back to 11 after pgaudit moved out of `public`.** From 15 Dec, pgaudit's two
+`SECURITY DEFINER` event-trigger functions (`pgaudit_ddl_command_end()`, `pgaudit_sql_drop()`) sat in
+`public` and were executable by `authenticated`, reading 13 against this baseline of 11. They were
+not among the helpers and nothing calls them by RPC; `20261229124206_move_pgaudit_to_extensions.sql`
+moves pgaudit to `extensions`, and production and staging then read 11 again. No grant on any of the
+eleven helpers changed — the 11 below are the floor and stay accepted.
 
 **Audited per function on 2026-10-08** against live production (`ozucdzovmcqvepbozvqf`).
 All 11 are `STABLE`, `sql`, `search_path=public` pinned, owned by `postgres`, with no write
@@ -150,7 +157,37 @@ Not applicable. Phoenix uses **application-managed auth** (HR_ID + `bcryptjs` + 
 app-signed session cookie verified against `app_auth_users`), **not** Supabase Auth, so
 the HaveIBeenPwned check on Supabase Auth passwords governs no real login path.
 
-### ACCEPTED - `rls_enabled_no_policy` (309 as of 2026-11-18; 297 on 2026-11-14; 284 on 2026-11-13; 280 on 2026-11-03; 277 on 2026-11-01; 275 on 2026-10-30; 274 on 2026-10-27; 272 on 2026-10-26; 260 on 2026-10-23; 212 on 2026-10-13; 210 on 2026-10-09; 176 on 2026-09-29)
+### ACCEPTED - `rls_enabled_no_policy` (338 as of 2026-12-29; 309 on 2026-11-18; 297 on 2026-11-14; 284 on 2026-11-13; 280 on 2026-11-03; 277 on 2026-11-01; 275 on 2026-10-30; 274 on 2026-10-27; 272 on 2026-10-26; 260 on 2026-10-23; 212 on 2026-10-13; 210 on 2026-10-09; 176 on 2026-09-29)
+
+**Raised 309 to 338 on 2026-12-29 — 111 tables joined above the 18 Nov baseline's newest, 82 old ones left.**
+Production read **338** live on 29 Dec. Of the 338, **227** have oid <= 758193 (the `au.bak_20261117_*`
+pre-image that was the newest table counted on 18 Nov), so 82 of the 309 from that day are no longer
+in the count (earlier dated backup schemas retired and tables dropped); **111** have higher oids and joined since:
+**68** new server-only `public` tables and **43** snapshot tables in six dated backup schemas (in which
+neither `anon` nor `authenticated` has USAGE).
+
+The 68 new server-only public tables span the 15 Nov–29 Dec modules: Satoslim (16: online orders,
+returns, sync state, WhatsApp settings/questions/auto-replies/conversations, Meta health, ad spend
+days/accounts/alerts/splits, TikTok spend days/state, comment settings/replies), pharmacy register (7),
+training (5), fino (4: people, ratings, missed questions, asked), `ats_*` (3: two CV embeddings tables
+and job post adverts), geo (2: open hexagon facts and building counts), and 4 distributor/Google tables
+(address pins, shop locations, shop candidates, free lookups). The remaining 27 are
+`automated_payroll_standing_transfers`, `daily_deductions_found`, `offer_joining_documents`,
+`offer_joining_pending`, `employee_id_card_names`, `employee_document_reads`, `employee_open_badges`,
+`employee_training_passes`, `employee_project_awards`, `vacation_team_leave_ics_feed_tokens`,
+`outstation_dm_visit_confirmations`, `private_calendar_visit_claims`, `hiring_pack_forms_layout`,
+`document_trusted_timestamps`, `territory_pharmacy_place_matches`, `connector_film_jobs`,
+`pg_index_advice`, `module_launches`, `service_key_fingerprints`, `whatsapp_number_health`,
+`db_connection_refreshes`, `admin_telegram_mirror_copies`, `fake_location_request_holds`,
+`prospect_places`, `brick_borders`, `phoenix_crm_manager_plan_conflicts` and
+`phoenix_crm_visits_left_out`.
+
+The 43 snapshot tables are in `marketing_validation_backup_20261215` (2), `backup_sos_map_address_20261218`
+(5), `phoenix_crm_backup_20261223` (2), `phoenix_crm_backup_20261225_fifteen` (4),
+`phoenix_crm_merge_backup_20261225_e` (15) and `phoenix_crm_merge_backup_20261225_f` (15); they leave the
+count when `audit-backup-schemas.mjs` retires those schemas at the 90-day line. Re-proved live the same
+day: **0 of all 338** grant `anon`, `authenticated` or `PUBLIC` anything (and only `public` has USAGE for
+those roles), so every one is deny-all by design. `unused_index` read 458, under its 508, and is left alone.
 
 **Raised 297 to 309 on 2026-11-18 — eleven new server-only tables and one pre-image.** Read live on
 production during the Supabase audit of 18 Nov: `phx_ci_advisor_counts()` returned 309. The twelve that
@@ -405,7 +442,23 @@ closed and wasn't.)*
 *(`pg_trgm` contributes 31 more unpinned functions. Those are the extension's, are excluded from
 the count, and are not this project's to fix - see below.)*
 
-### FIXED - `extension_in_public` (0 since 2026-10-23, held at a floor of zero)
+### FIXED - `extension_in_public` (0 since 2026-10-23, held at a floor of zero; pgaudit moved back to 0 on 2026-12-29)
+
+**29 Dec 2026 — pgaudit moved from `public` to `extensions`.** The 15 Dec migration
+`20261215023127_pgaudit_and_index_advisor.sql` ran `create extension if not exists pgaudit` with no
+schema, so pgaudit landed in `public`. That took `extension_in_public` to **1** and, with its two
+`SECURITY DEFINER` event-trigger functions in `public`, took both
+`authenticated_security_definer_function_executable` and `anon_security_definer_function_executable`
+above their accepted counts; the daily Migration Drift Check's advisor leg had been red since 15 Dec.
+`20261229124206_move_pgaudit_to_extensions.sql` moves the extension (and its two functions) to
+`extensions`, refusing to commit if pgaudit is not there, if any pgaudit function remains in `public`,
+or if both event triggers do not point at their functions. Applied to staging and production through
+the Supabase MCP on 29 Dec; read back on both: `pg_extension.extnamespace = extensions`, both functions
+in `extensions`, both event triggers still enabled, `pgaudit.log = 'ddl, role'` and
+`pgaudit.log_relation = off` unchanged, and `phx_ci_advisor_counts()` reads `extension_in_public` **0**
+and `authenticated_security_definer_function_executable` **11**. Live `get_advisors` on production and
+staging reports no pgaudit findings and no anon-executable `SECURITY DEFINER` functions. The original
+15 Dec migration is left as applied history; it did not call pgaudit functions.
 
 **Moved on 2026-10-23**, by starting from the function as the paragraphs below asked:
 `20261023043536_move_pg_trgm_to_extensions_and_pin_scratch_search_path.sql` moves `pg_trgm` to
@@ -522,7 +575,14 @@ Should not reappear; if a new `anon_security_definer_function_executable` findin
 appears for a function NOT covered by the CI guard test (i.e. an existing function
 whose grant was manually changed, not a newly created one), it's a regression — the
 guard only covers migrations that CREATE a new function, not ALTERs to an existing
-one's grants outside a migration.
+one's grants outside a migration. One exception passed through on 15 Dec 2026 and was
+cleared on 29 Dec: pgaudit's two `SECURITY DEFINER` event-trigger functions installed in
+`public` were executable by `anon` and `authenticated` and listed under these advisors
+(PostgREST exposed them as RPC paths, while Postgres refuses any direct call to an
+event-trigger function); moving the extension to `extensions`
+(`20261229124206_move_pgaudit_to_extensions.sql`) removed both findings on production and
+staging without touching any grant. The daily check's `phx_ci_advisor_counts()` does not
+carry an anon category; the live `get_advisors` reading is the evidence for this one.
 
 ---
 

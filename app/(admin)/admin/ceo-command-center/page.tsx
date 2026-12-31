@@ -13,6 +13,7 @@ import {
 } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage, resolveViewerIdentityFromPage } from "@/lib/auth/server";
 import { getCeoCommandCenterData } from "@/lib/ceo/command-center";
+import { CEO_PORTRAIT_SRC } from "@/lib/employees/profile-images";
 import { readHomeNotices } from "@/lib/notifications/home-notices";
 import { BreakableCode } from "@/components/ui/breakable-code";
 
@@ -99,7 +100,7 @@ async function CeoCommandContent({ access }: { access: AccessContext }) {
         fullName: "Dr. Anwar Gaweesh",
         roleLabel: "Chief Executive Officer",
         hrId: access.hrId,
-        imageUrl: "/people/ceo-anwar-gaweesh-transparent.png",
+        imageUrl: CEO_PORTRAIT_SRC,
         // Only ever needed if the portrait file itself 404s (CeoHeroIdentity's onError) — the
         // medallion is the safety net, not the expected path.
         initials: viewer.initials,

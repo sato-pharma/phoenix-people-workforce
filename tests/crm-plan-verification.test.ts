@@ -25,10 +25,14 @@ import { resolveTeamScope, scopeAllowsAgent } from "../src/lib/crm/manager-scope
 import {
   PLAN_VERIFICATION_ROLES,
   canAccessPlanVerification,
+  canReadRepsWeeklyPlans,
+  getPlanVerificationScope,
+  getRepsWeeklyPlansScope,
   planVerificationBasisForRole,
+  readsWeeklyPlansOnly,
 } from "../src/lib/crm/plan-verification-access.ts";
 import { canAccessDoctorList, doctorListBasisForRole } from "../src/lib/crm/doctor-list-access.ts";
-import { permissionResources } from "../src/lib/auth/permissions.ts";
+import { permissionMatrix, permissionResources } from "../src/lib/auth/permissions.ts";
 
 /**
  * Plan Verification — tab two of the District Manager page, and the ONLY thing Phoenix writes back
@@ -87,7 +91,7 @@ function employee(hrId: string, managerHrId: string | null, employmentStatus = "
   return { employmentStatus, hrId, managerHrId, pendingManagerReplacementForHrId: null };
 }
 
-export function runCrmPlanVerificationTests() {
+export async function runCrmPlanVerificationTests() {
   // ── 1. The status vocabulary, and the refusal to lower one ────────────────────────────────────
   assert.equal(planStatusLabel(PLAN_STATUS_NEW), "Pending");
   assert.equal(planStatusLabel(PLAN_STATUS_SUPERVISOR_VERIFIED), "Verified");
@@ -334,6 +338,29 @@ export function runCrmPlanVerificationTests() {
   assert.ok(PLAN_VERIFICATION_ROLES.includes("District Manager"));
   assert.equal(canAccessPlanVerification({ role: "District Manager", scope: "company" }), true);
   assert.equal(canAccessPlanVerification({ role: "Medical Rep", scope: "self" }), false);
+
+  // ── 4b. The Training Manager READS every rep's weekly plan and signs none (owner, 2026-12-30) ────
+  const trainingManager = { hrId: "TM-0001", role: "Training Manager", scope: "company" } as never;
+  assert.equal(canReadRepsWeeklyPlans(trainingManager), true, "the Reps weekly plans tab opens");
+  assert.equal(readsWeeklyPlansOnly(trainingManager), true);
+  assert.deepEqual(
+    await getRepsWeeklyPlansScope(trainingManager),
+    { kind: "company", label: "Training Manager · all reps" },
+    "every line, region, area and rep — a narrower reach would leave some rep's plan out of the filters",
+  );
+  assert.equal(canAccessPlanVerification(trainingManager), false, "and the verification board itself stays shut");
+  assert.equal((await getPlanVerificationScope(trainingManager)).kind, "none");
+  assert.ok(!PLAN_VERIFICATION_ROLES.includes("Training Manager"));
+  assert.deepEqual(permissionMatrix["Training Manager"].crm_plans, ["read"], "read alone, never approve");
+  assert.deepEqual(permissionMatrix["Training Manager"].phoenix_crm, ["read"], "the decide route asks phoenix_crm:approve, which this seat never holds");
+  // Nobody else came in with that seat, and a verifier is not turned into a reader.
+  for (const role of ["Medical Rep", "SFE Manager", "National Sales Manager", "Product Manager", "Marketing Manager"]) {
+    assert.equal(canReadRepsWeeklyPlans({ role, scope: "company" } as never), false, `${role} still has no weekly plans tab`);
+  }
+  for (const role of ["District Manager", "Regional Manager", "Super Admin"]) {
+    assert.equal(canReadRepsWeeklyPlans({ role, scope: "company" } as never), true);
+    assert.equal(readsWeeklyPlansOnly({ role, scope: "company" } as never), false, `${role} still approves`);
+  }
 
   // The doctor list (tab one) is deliberately WIDER, and the two lists live in two files precisely
   // so that widening one cannot silently widen the other.

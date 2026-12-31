@@ -8,6 +8,7 @@ import { countAwaitingMyActionItems } from "@/lib/action-center/service.ts";
 import type { AccessContext } from "@/lib/auth/permissions.ts";
 import { finoIsOnFor } from "@/lib/fino/access.ts";
 import {
+  askHrAboutLeaveAnswer,
   contractsAnswer,
   leaveLeftAnswer,
   myDeductionsAnswer,
@@ -21,7 +22,7 @@ import {
 } from "@/lib/fino/answers.ts";
 import { finoGround } from "@/lib/fino/ground.ts";
 import { FINO_FIGURE_KEYS, mergeFigures, newsAnswer, newsCard, newsLines, type FinoFigures } from "@/lib/fino/news.ts";
-import { FINO_QUESTIONS } from "@/lib/fino/questions.ts";
+import { FINO_LINES, FINO_QUESTIONS } from "@/lib/fino/questions.ts";
 import { answerFinoQuestion, isBirthday, startFinoFor } from "@/lib/fino/service.ts";
 import { keepFinoDay, keepMissedQuestion, markFinoSeen, rateFinoAnswer, readFinoState, saveFinoQuestions } from "@/lib/fino/store.ts";
 import type { FinoAnswer } from "@/lib/fino/types.ts";
@@ -78,6 +79,8 @@ function testWords() {
 
 function testUnreadIsNeverZero() {
   const queue = (count: number | null) => ({ count, href: "/x", name: text("Plans"), page: "Plan Approvals" });
+  const asked = waitingAnswer({ href: "/a", leave: [{ days: 2, end: "2026-12-29", start: "2026-12-28", type: null, waitingDays: 1, who: { href: null, job: { ar: "", en: "" }, name: { ar: "كريم", en: "Karim" } } }], others: [], today: TODAY });
+  assert.equal(asked.en.rows[0][1], "2 days", "a manager is told the days, never the type");
   const clear = waitingAnswer({ href: "/a", leave: [], others: [queue(0)], today: TODAY });
   assert.equal(clear.en.h, "Nothing is waiting for your approval.");
   const half = waitingAnswer({ href: "/a", leave: [], others: [queue(null)], today: TODAY });
@@ -101,13 +104,28 @@ function testUnreadIsNeverZero() {
   const file = personAnswer({ annualLeaveLeft: null, joined: null, lastDay: null, line: null, lists: [], manager: null, onLeaveUntil: null, today: TODAY, who: who("Mona Galal") });
   assert.ok(JSON.stringify(file.en.rows).includes("Could not be read"));
   assert.ok(!JSON.stringify(file.en.rows).includes("0 days"));
-  assert.ok(!/\b0\b/.test(leaveLeftAnswer({ balance: null, firstSixMonths: false, reportHref: "/a", requestHref: "/b", waiting: 0 }).en.h), "no balance on file is not a balance of zero");
+  assert.ok(!/\b0\b/.test(leaveLeftAnswer({ balance: null, firstSixMonths: false, how: null, reportHref: "/a", requestHref: "/b", waiting: 0 }).en.h), "no balance on file is not a balance of zero");
+}
+
+/** Owner, 31 Dec 2026: whoever asks him whether unused leave moves on is told to contact HR, "and he does not answer". */
+function testUnusedLeaveIsHrsToAnswer() {
+  for (const how of ["how:hr_support_request", null]) {
+    const answer = askHrAboutLeaveAnswer({ how });
+    assert.match(answer.en.h, /contact HR/);
+    assert.match(answer.ar.h, /الـ HR/);
+    assert.deepEqual([answer.en.rows, answer.ar.rows], [[], []]);
+    assert.ok(!/\d|three|carr|move|transfer|new year|ترح|سنة|3|يوم|أيام/i.test(said(answer)), "no rule, no figure and no date");
+    assert.deepEqual(answer.actions.map((action) => action.href), how ? [`ask:@${how}`] : []);
+  }
+  assert.equal(FINO_LINES.find((question) => question.id === "carry")?.section, "typed", "he knows the question when it is typed, and no list offers it");
+  const left = leaveLeftAnswer({ balance: { left: 5, taken: 16, yearly: 21 }, firstSixMonths: false, how: null, reportHref: "/a", requestHref: "/b", waiting: 0 });
+  assert.ok(!left.next.includes("carry"), "nor does the answer beside it");
 }
 
 function testMoneyStaysOnItsPage() {
   const pay = payslipAnswer("/workspace/payslips");
   assert.deepEqual([pay.en.rows, pay.ar.rows], [[], []]);
-  const ded = myDeductionsAnswer({ href: "/a", month: "2026-12", rows: [{ category: "Unpaid vacation", dates: ["2026-12-08"], outcome: "on_payslip" }], today: TODAY });
+  const ded = myDeductionsAnswer({ href: "/a", parts: [{ deductions: [{ category: "unpaid_vacation", dates: ["2026-12-08"] }], monthKey: "2026-12", part: "whole", published: true }], released: [], approved: [], checkedThrough: "2026-12-27", undecided: [{ category: "crm", dates: ["2026-12-10"] }], today: TODAY });
   for (const answer of [pay, ded]) assert.ok(!/EGP|جنيه/.test(said(answer)), "a salary figure is never written in his box");
 }
 
@@ -246,7 +264,8 @@ async function testTheDoors() {
         method: "POST",
       });
       assert.equal((await ratingRoute(foreign)).status, 403, "another site cannot press his stars");
-      assert.deepEqual(seen.filter((entry) => entry.table?.startsWith("fino_")), [], "a refused person's row is never touched");
+      const touched = seen.filter((entry) => entry.table?.startsWith("fino_")).map((entry) => [entry.kind, entry.params.get("select"), entry.params.get("hr_id")]);
+      assert.deepEqual(touched, [["read", "off_since", `eq.${REP.hrId}`]], "a refused person's row is never touched; a rep's own switch is only read");
 
       const kept = await ratingRoute(devAuthRequest("POST", "/api/fino/rating", SUPER_ADMIN, { hr_id: "MR-9", hrId: "MR-9", question: "off", stars: 5 }));
       assert.equal(kept.status, 200);
@@ -387,6 +406,7 @@ export async function runFinoTests() {
   testWhoHeIsOnFor();
   testWords();
   testUnreadIsNeverZero();
+  testUnusedLeaveIsHrsToAnswer();
   testMoneyStaysOnItsPage();
   testNews();
   testBirthday();

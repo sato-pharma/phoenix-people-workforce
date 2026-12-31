@@ -2468,9 +2468,24 @@ try {
         const migrations = gate.prMigrationFiles(files);
         if (migrations.length === 0) judged = false;
         else {
-          // The ledger first; the PR head's exception list only for a file the ledger does not record
-          // (the apply-sql-file route). A ledger that cannot be read only matters for a file the head
-          // does not acknowledge either, so its failure is held, not thrown.
+          // The ledger AND the PR head's exception list, read at the same time (2026-12-18, the owner's
+          // "make the C22 merge check read the exception list alongside the ledger"). The list is only
+          // CONSULTED for a file the ledger does not record (the apply-sql-file route), but asked one
+          // after the other the two cost ~0.8 s + ~1.1 s on every merge of a hand-applied migration
+          // (PR 1236 traced at 3.6 s in this hook, the list read alone the last 1.1 s of it). So the list
+          // is asked the moment the PR is known to carry a migration, and awaited only when needed: a
+          // list read that fails while the ledger vouches for every file changes nothing, and one that
+          // fails when it IS needed refuses exactly as before. A PR with no migration asks neither.
+          // A ledger that cannot be read only matters for a file the head does not acknowledge either,
+          // so its failure is held, not thrown. Not `async`: see C21's `gh` above.
+          const exceptionsRead = gh(['pr', 'view', prNumber, '--json', 'headRefOid,baseRefName', '--repo', PHOENIX_REPO]).then(
+            (out) => {
+              const sha = String(JSON.parse(out || '{}').headRefOid ?? '');
+              if (!/^[0-9a-f]{40}$/i.test(sha)) throw new Error('no head commit came back for the PR');
+              return gh(['api', `repos/${PHOENIX_REPO}/contents/scripts/lib/migration-inventory.ts?ref=${sha}`, '--jq', '.content']);
+            },
+          );
+          exceptionsRead.catch(() => {}); // awaited below only when the ledger leaves a file unrecorded
           const { ledger, error } = await gate.readProductionLedger().then(
             (read) => ({ ledger: read, error: '' }),
             (e) => ({ ledger: null, error: String(e?.message ?? e).split('\n')[0] }),
@@ -2478,18 +2493,7 @@ try {
           const isRecorded = ledger ? await gate.loadIsRecorded() : () => false;
           let acknowledged = new Set();
           if (migrations.some((m) => !isRecorded(m, ledger))) {
-            const pr = JSON.parse(
-              (await gh(['pr', 'view', prNumber, '--json', 'headRefOid,baseRefName', '--repo', PHOENIX_REPO])) || '{}',
-            );
-            const sha = String(pr.headRefOid ?? '');
-            if (!/^[0-9a-f]{40}$/i.test(sha)) throw new Error('no head commit came back for the PR');
-            const content = await gh([
-              'api',
-              `repos/${PHOENIX_REPO}/contents/scripts/lib/migration-inventory.ts?ref=${sha}`,
-              '--jq',
-              '.content',
-            ]);
-            acknowledged = gate.acknowledgedExceptions(gate.decodeContents(content));
+            acknowledged = gate.acknowledgedExceptions(gate.decodeContents(await exceptionsRead));
             if (!acknowledged) throw new Error('the PR head’s ACKNOWLEDGED_EXCEPTIONS list could not be parsed');
           }
           verdict = gate.migrationMergeVerdict({ migrations, acknowledged, ledger, isRecorded });

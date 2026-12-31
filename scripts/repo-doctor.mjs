@@ -152,7 +152,7 @@ import {
   parseGitConfigList,
   parseLooseObjectCount,
 } from "./repo-doctor-git-maintenance.mjs";
-import { archivePushTarget, laptopOnlyBranches, listArchiveRefs, strandedArchives } from "./repo-doctor-archive-refs.mjs";
+import { ARCHIVE_REMOTE, archivePushTarget, laptopOnlyBranches, listArchiveRefs, splitByHistory, strandedArchives } from "./repo-doctor-archive-refs.mjs";
 import { untrackedDocuments } from "./lib/untracked-documents.mjs";
 // NOT from check-required-checks.mjs: that file is a CLI and runs its whole report at import time.
 import { compareToProtection, declaredRequiredChecks, readProtectionContexts } from "./required-check-names.mjs";
@@ -1048,8 +1048,8 @@ if (merged.length) {
     // Archive OFF this laptop before the delete, and in that order. `git update-ref
     // refs/deleted-branches/...` is what this repo reached for historically, but that ref lives in
     // this checkout only: a sweep on 2026-08-29 found 17 of 129 such archives existing nowhere
-    // else at all. AGENTS.md section 2.1 is explicit that refs/backups/* on ORIGIN is the only copy
-    // that survives losing this machine, so that is what gets printed here.
+    // else at all. The copy that survives losing this machine is the one in the PRIVATE repository
+    // (ARCHIVE_REMOTE), so that is what gets printed here. Never origin, which is public.
     //
     // The `else` is belt-and-braces since the gate above went PR-aware: a worktree whose tip could
     // not be read is now held back rather than listed, because an unreadable HEAD cannot be
@@ -1057,7 +1057,7 @@ if (merged.length) {
     // that is merely redundant costs nothing next to one that silently stopped existing.
     if (m.tip) {
       console.log(
-        `    git push origin ${m.tip}:refs/backups/${m.branch}    # archive OFF-laptop FIRST - by SHA, never by name`,
+        `    git push ${ARCHIVE_REMOTE} ${m.tip}:refs/backups/${m.branch}    # archive OFF-laptop FIRST - by SHA, never by name`,
       );
     } else {
       console.log("    # STOP - cannot read this worktree's tip SHA, so no archive line can be");
@@ -1753,7 +1753,8 @@ let autoloadedIndexBytes = null;
 // A deleted branch is archived with `git update-ref refs/deleted-branches/<name>` — the deliberate
 // step AGENTS.md section 2.1 exists to insist on, because a plain `git branch -D` archives NOTHING.
 // What that rule ALSO says, and what practice quietly drifted from, is that the local ref is not a
-// backup: refs/backups/* on ORIGIN is the only copy that survives losing this machine.
+// backup: the copy that survives losing this machine is in the private repository, ARCHIVE_REMOTE. Origin is
+// public, so an archive is never pushed there (owner, 31 December 2026).
 //
 // Measured 2026-08-29 — 17 of 129 archives existed nowhere but this disk. One of them was a branch
 // a parallel session deleted about ninety seconds before the only off-laptop copy was pushed, and
@@ -1768,7 +1769,7 @@ let autoloadedIndexBytes = null;
 // stop running.
 {
   console.log("");
-  console.log("BRANCH ARCHIVES (local archive refs with no copy on origin)");
+  console.log("BRANCH ARCHIVES (local archive refs with no copy off this laptop)");
 
   // Patterns and parsing live in `repo-doctor-archive-refs.mjs` so a test can drive the REAL
   // globs against a throwaway repo; this file runs its whole report at import time and cannot be
@@ -1779,8 +1780,10 @@ let autoloadedIndexBytes = null;
   // the two renders an unreachable remote as "every archive is safely backed up". That inversion
   // would make this check worse than not having it. Not knowing must read LOUDER than clean.
   const remote = git(["ls-remote", "origin"], { timeout: 60000 });
+  // An archive is kept in the private repository; one also reachable from a branch on origin needs no copy.
+  const kept = git(["ls-remote", ARCHIVE_REMOTE], { timeout: 60000 });
   const onOrigin = new Set(
-    (remote ?? "")
+    `${remote ?? ""}\n${kept ?? ""}`
       .split("\n")
       .map((line) => line.split("\t")[0])
       .filter(Boolean),
@@ -1800,19 +1803,25 @@ let autoloadedIndexBytes = null;
     } else {
       // Not `!onOrigin.has(sha)`: an archived tip is normally an ordinary ANCESTOR of main, not
       // a ref tip. See strandedArchives for why a remote-tracking ref alone cannot prove it.
-      const stranded = strandedArchives(archiveRefs, onOrigin);
+      const { current, old } = splitByHistory(archiveRefs);
+      const stranded = strandedArchives(current, onOrigin);
       console.log(
-        `  ${num(archiveRefs.length)} local archive ref(s), ${num(stranded.length)} with no copy on origin`,
+        `  ${num(current.length)} local archive ref(s) on today's history, ${num(stranded.length)} with no copy off this laptop`,
       );
+      if (kept === null) console.log("  -> the private repository could not be read, so some of these may be safe there already.");
+      if (old.length) {
+        console.log(`  ${num(old.length)} more from before the 31 Dec 2026 rewrite. NEVER push one, anywhere: it would bring back`);
+        console.log("     the history that was purged that day. They stay on this laptop.");
+      }
 
       if (stranded.length === 0) {
-        console.log("  -> none. Every archived tip also exists on origin.");
+        console.log("  -> none. Every one of them also exists off this laptop.");
       } else {
         // Own constant: the MEMORY INDEX section's LIST_LIMIT is block-scoped to that block.
         const ARCHIVE_LIST_LIMIT = 20;
         const shown = deep ? stranded : stranded.slice(0, ARCHIVE_LIST_LIMIT);
         for (const entry of shown) {
-          console.log(`    git push origin ${entry.sha}:${archivePushTarget(entry.ref)}`);
+          console.log(`    git push ${ARCHIVE_REMOTE} ${entry.sha}:${archivePushTarget(entry.ref)}`);
         }
         if (stranded.length > shown.length) {
           console.log(
@@ -1822,7 +1831,7 @@ let autoloadedIndexBytes = null;
           );
         }
         console.log("  -> these commits exist on this disk ONLY. The lines above are ADDITIVE and");
-        console.log("     safe: each creates a new ref on origin and changes no branch, no history.");
+        console.log("     go to the PRIVATE repository. 🔴 Never push an archive to origin: it is public.");
       }
     }
   }
@@ -1844,9 +1853,9 @@ let autoloadedIndexBytes = null;
     if (laptopOnly.length > shown.length) {
       console.log(`    ... and ${num(laptopOnly.length - shown.length)} more not listed — re-run with --deep for the full list.`);
     }
-    // No push line on purpose: a branch from before the 27 Nov 2026 history rewrite carries the purged commits.
+    // No push line on purpose: a branch from before the 31 Dec 2026 history rewrite carries the purged commits.
     console.log("  -> the work may be on main under another SHA. Read a branch before deleting it, and never push one");
-    console.log("     from before 27 Nov 2026: it would bring back the history that was purged that day.");
+    console.log("     from before 31 Dec 2026: it would bring back the history that was purged that day.");
   }
 }
 

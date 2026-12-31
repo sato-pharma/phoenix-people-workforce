@@ -32,6 +32,7 @@ import {
   type RecordConversationComment,
 } from "@/lib/conversations/comments";
 import { assertPharmacyRegistryAccess, canManagePharmacyRegistry } from "@/lib/direct-orders/registry-access";
+import { customerListsToSearch, mergeCodeAndNameMatches, oneRowPerCustomer, typedCustomerCode } from "@/lib/direct-orders/customer-code-search";
 import {
   assertVenueContactInScope,
   describeVenueContacts,
@@ -3865,7 +3866,10 @@ export async function replaceDirectOrderPharmacyCodes(
 const DIRECT_ORDER_EXCLUDED_DISTRIBUTOR_CODES = new Set(["direct", "directreq"]);
 
 export type DirectOrderCustomerOption = {
+  /** The list this customer is in — for Ibn Sina it may be another of its files than the one chosen. */
+  distributorCode: string;
   customerCode: string;
+  /** Empty when the distributor lists no name; offered only to a search by code. */
   customerName: string;
   address: string | null;
   /** Geography as NAMES — the owner's rule applies to the picker too, not just the read views. */
@@ -3878,7 +3882,7 @@ export type DirectOrderCustomerOption = {
 };
 
 /**
- * The distributor's OWN customers, searched by name, bounded to the submitter's territory.
+ * The distributor's OWN customers, searched by name or by code, bounded to the submitter's territory.
  *
  * This exists because a submitter had to type the distributor's customer code from memory.
  * Nobody knows those codes, and a wrong one is not a harmless typo: retail sales match on
@@ -3914,44 +3918,68 @@ export async function searchDistributorCustomers(
   const unrestricted = reportScope === "all" || reportScope === "line";
   if (!unrestricted && allowedAreaCodes.size === 0) return [];
 
-  const supabase = getSupabaseAdmin();
-  let query = supabase
-    .from("source_of_sales_customer_map")
-    .select("customer_code, customer_name, address, brick_id, area_code, region_code")
-    .eq("active", true)
-    .eq("distributor_code", distributorCode);
-
   const wantedArea = String(input.areaCode ?? "").trim();
   const wantedRegion = String(input.regionCode ?? "").trim();
+  // Narrowing only: an area the caller may not see yields nothing rather than being honoured.
   if (wantedArea) {
-    // Narrowing only: an area the caller may not see yields nothing rather than being honoured.
     if (!unrestricted && !allowedAreaCodes.has(wantedArea.toUpperCase())) return [];
-    query = query.eq("area_code", wantedArea);
-  } else if (wantedRegion) {
-    query = query.eq("region_code", wantedRegion);
   }
+
+  const supabase = getSupabaseAdmin();
+  const limit = Math.min(input.limit ?? 50, 200);
+  const lists = customerListsToSearch(distributorCode);
+  // A customer may be in every list, so each question asks for enough rows to fill the page once they are one.
+  const rowLimit = limit * lists.length;
+  const customersInScope = () => {
+    let query = supabase
+      .from("source_of_sales_customer_map")
+      .select("distributor_code, customer_code, customer_name, address, brick_id, area_code, region_code")
+      .eq("active", true)
+      .in("distributor_code", lists);
+    if (wantedArea) query = query.eq("area_code", wantedArea);
+    else if (wantedRegion) query = query.eq("region_code", wantedRegion);
+    // The caller's areas are asked for HERE, before the limit: 50 company-wide matches of a common name or
+    // a short code, cut to the caller's areas afterwards, left his own pharmacy off a list that looked whole.
+    if (!unrestricted) query = query.in("area_code", areas.map((area) => area.areaCode));
+    return query;
+  };
 
   const search = String(input.query ?? "").trim();
-  if (search) {
-    // A stray `%` must not widen the match — but `,` `(` `)` were never dangerous here. This is
-    // `.ilike()`, the client's own method: the pattern is one URL-encoded query parameter, not an
-    // expression PostgREST parses. Blanking a parenthesis made this customer picker unable to find
-    // the 787 mapped customers whose name holds one (`ابن القيم(حسام حسن)` returned 0 rows on
-    // production), which is the same unfindable-row half of B04-01 seen from the other side.
-    const pattern = ilikeContainsPattern(search);
-    if (pattern) query = query.ilike("customer_name", pattern);
-  }
+  // A stray `%` must not widen the match — but `,` `(` `)` were never dangerous here. This is
+  // `.ilike()`, the client's own method: the pattern is one URL-encoded query parameter, not an
+  // expression PostgREST parses. Blanking a parenthesis made this customer picker unable to find
+  // the 787 mapped customers whose name holds one (`ابن القيم(حسام حسن)` returned 0 rows on
+  // production), which is the same unfindable-row half of B04-01 seen from the other side.
+  const pattern = search ? ilikeContainsPattern(search) : null;
+  let byName = customersInScope();
+  if (pattern) byName = byName.ilike("customer_name", pattern);
 
-  const { data, error } = await query.order("customer_name", { ascending: true }).limit(Math.min(input.limit ?? 50, 200));
-  if (error) throw error;
+  // A code typed off an invoice is searched as a code too. The exact one is asked for by itself, so a
+  // short code is never lost among the hundreds that merely contain it.
+  const typedCode = typedCustomerCode(search);
+  const codePattern = typedCode ? ilikeContainsPattern(typedCode) : null;
+  const [nameMatches, exactCode, codeMatches] = await Promise.all([
+    byName.order("customer_name", { ascending: true }).limit(rowLimit),
+    typedCode ? customersInScope().eq("customer_code", typedCode).limit(lists.length) : null,
+    codePattern ? customersInScope().ilike("customer_code", codePattern).order("customer_code", { ascending: true }).limit(rowLimit) : null,
+  ]);
+  for (const answer of [nameMatches, exactCode, codeMatches]) if (answer?.error) throw answer.error;
+  const oneEach = (rows: unknown) => oneRowPerCustomer((rows ?? []) as Array<Record<string, unknown>>, lists);
+  const nameRows = oneEach(nameMatches.data);
+  const data = (
+    typedCode
+      ? mergeCodeAndNameMatches(typedCode, oneEach([...(exactCode?.data ?? []), ...(codeMatches?.data ?? [])]), nameRows)
+      : nameRows
+  ).slice(0, limit);
 
   const geoMaps = await loadDirectOrderGeoNames();
-  return ((data ?? []) as Array<Record<string, unknown>>)
+  return data
     .map((row) => {
       const areaCode = row.area_code ? String(row.area_code) : null;
       const regionCode = row.region_code ? String(row.region_code) : null;
       const brickId = row.brick_id ? String(row.brick_id) : null;
       return {
+        distributorCode: String(row.distributor_code ?? distributorCode),
         customerCode: String(row.customer_code ?? ""),
         customerName: String(row.customer_name ?? "").trim(),
         address: row.address ? String(row.address) : null,
@@ -3964,14 +3992,15 @@ export async function searchDistributorCustomers(
       };
     })
     // A customer with no name cannot be picked by name — ~12% of the catalogue is unnamed, and
-    // offering a blank row would just be a code the submitter still cannot identify.
-    .filter((option) => option.customerName.length > 0)
+    // offering a blank row would just be a code the submitter still cannot identify. A typed CODE
+    // is what identifies him, so there he is offered, labelled "(no name on file)".
+    .filter((option) => option.customerName.length > 0 || typedCode !== null)
     // Belt and braces: the query is already scoped, but never return a row outside the caller's
     // areas even if the catalogue holds an area the scope resolver does not know about.
     .filter((option) => unrestricted || !option.areaCode || allowedAreaCodes.has(option.areaCode.toUpperCase()))
     // Owner rule 2026-09-22 ("never never never"): a wholesaler / makhzan is a distributor's own
     // warehouse, not an end customer — it is never offered as a matchable venue in this picker.
-    .filter((option) => !isCertainWholesalerVenue(option.customerName, option.customerCode, distributorCode));
+    .filter((option) => !isCertainWholesalerVenue(option.customerName, option.customerCode, option.distributorCode));
 }
 
 /** One hit from the pharmacy combo box (spec B1/B2 — docs/specs/direct-orders-v2.md). */
@@ -7252,17 +7281,6 @@ const DIRECT_ORDER_REPORT_SEE_ALL_ROLES: PhoenixRole[] = [
  * Steps 3 and 5 must never swap. Paginating first and trimming after gives short pages and a total
  * that describes rows the viewer may not see.
  */
-/**
- * How many pharmacies / people a search term may resolve to before it stops being a search.
- *
- * NOT a silent truncation. Overflow is reported to the person as "narrow this down", because a
- * quietly capped list looks exactly like "your order is not here" — and the whole point of moving
- * this query server-side was to stop the list lying about what it contains.
- */
-const DIRECT_ORDER_SEARCH_MATCH_LIMIT = 400;
-
-type SearchMatches = { values: string[]; overflowed: boolean };
-
 /** PostgREST needs `in.()` members quoted once a value can hold a comma, a space or a paren.
  *
  * The escaping itself belongs to the shared helper, not here. PostgREST escapes a `"` inside a
@@ -7274,53 +7292,37 @@ type SearchMatches = { values: string[]; overflowed: boolean };
 const quoteInList = quotedInList;
 
 /**
- * Pharmacies whose NAME or CUSTOMER CODE matches, as ids this table can be filtered by.
+ * The order's own pharmacy, joined only so its name and code can be searched.
  *
- * `direct_order_requests` holds `pharmacy_id` and nothing else about the pharmacy, so searching by
- * name means resolving ids first. One indexed query, bounded — still far cheaper than the
- * full-table report read that used to back this search.
+ * 🔴 NEVER A LIST OF PHARMACY IDS. Until 28 Dec 2026 the matching pharmacies were read first and their ids put
+ * in the address of this query. "h" matches 208 of them, the address passed 16 KB, and Finance's Orders list
+ * answered with an error page. The database follows the order to its pharmacy itself, whatever the letters match.
  */
-async function findPharmacyIdsMatchingSearch(term: string): Promise<SearchMatches> {
-  // The term goes through the shared helper, which double-quotes it. Spliced in raw, a name
-  // holding a comma split the two conditions this asks for into four fragments — two of them
-  // carrying no operator at all — and PostgREST answered 400, so the search box simply stopped
-  // working for `El Salam, Nasr City`. The helper returns "" when the term has no searchable
-  // content left, and `.or("")` is itself a 400: that case is no pharmacy match, which is what
-  // the caller already handles (it only pushes `pharmacy_id.in.(…)` for a non-empty list).
-  const filter = ilikeAnyFilter(["pharmacy_name", "phoenix_pharmacy_code"], term);
-  if (!filter) return { values: [], overflowed: false };
-  const { data, error } = await getSupabaseAdmin()
-    .from("direct_order_pharmacies")
-    .select("id")
-    .or(filter)
-    // One over the limit, so overflow is DETECTED rather than assumed from a full page.
-    .limit(DIRECT_ORDER_SEARCH_MATCH_LIMIT + 1);
-  if (error) throw error;
-  const ids = ((data ?? []) as Array<{ id: string }>).map((row) => String(row.id));
-  return { values: ids.slice(0, DIRECT_ORDER_SEARCH_MATCH_LIMIT), overflowed: ids.length > DIRECT_ORDER_SEARCH_MATCH_LIMIT };
-}
+const SEARCHED_PHARMACY = "searched_pharmacy";
+const ORDER_WITH_SEARCHED_PHARMACY = `*, ${SEARCHED_PHARMACY}:direct_order_pharmacies!direct_order_requests_pharmacy_id_fkey(id)`;
 
 /**
- * People whose name matches, as the requester_hr_id values actually stored on the row.
+ * People whose name matches AND who have raised an order, as the requester_hr_id values stored on the rows.
  *
- * Costs no query: it is the cached list `nameLookup` reads, so whoever is named on a row can be searched for,
- * a person who has left included.
- * Each match is expanded through `hrIdLookupKeys` for the same reason the scope predicate is —
- * the column's casing is not guaranteed, and an exact match would silently lose rows.
+ * The names are the cached list `nameLookup` reads, so whoever is named on a row can be searched for, a person
+ * who has left included. Only those who raised an order are listed (19 of 266 on 28 Dec 2026): "h" is in 226
+ * names, and listing them all is the other half of what made the address too long. Compared through
+ * `hrIdLookupKeys` because the column's casing is not guaranteed, and an exact match would silently lose rows.
  */
-async function findRequesterHrIdsMatchingSearch(term: string): Promise<SearchMatches> {
+async function findRequesterHrIdsMatchingSearch(term: string): Promise<string[]> {
   const needle = term.trim().toLowerCase();
-  const employees = await getEmployeeDirectoryRows({ includeInactive: true });
-  const keys = new Set<string>();
-  let matched = 0;
+  const [employees, raised] = await Promise.all([
+    getEmployeeDirectoryRows({ includeInactive: true }),
+    getSupabaseAdmin().from("direct_order_requests").select("requester_hr_id"),
+  ]);
+  if (raised.error) throw raised.error;
+  const matched = new Set<string>();
   for (const employee of employees) {
     const haystack = `${employee.displayName ?? ""} ${employee.fullName ?? ""}`.toLowerCase();
-    if (!haystack.includes(needle)) continue;
-    matched += 1;
-    if (matched > DIRECT_ORDER_SEARCH_MATCH_LIMIT) break;
-    for (const key of hrIdLookupKeys(employee.hrId)) keys.add(key);
+    if (haystack.includes(needle)) for (const key of hrIdLookupKeys(employee.hrId)) matched.add(key);
   }
-  return { values: Array.from(keys), overflowed: matched > DIRECT_ORDER_SEARCH_MATCH_LIMIT };
+  const requesters = new Set(((raised.data ?? []) as Array<Record<string, unknown>>).map((row) => String(row.requester_hr_id ?? "")));
+  return [...requesters].filter((hrId) => matched.has(hrId) || hrIdLookupKeys(hrId).some((key) => matched.has(key)));
 }
 
 export async function listDirectOrderOperationalPage(
@@ -7393,10 +7395,12 @@ export async function listDirectOrderOperationalPage(
     );
   }
 
+  const q = (filters.q ?? "").trim();
+  const pharmacyFilter = q ? ilikeAnyFilter(["pharmacy_name", "phoenix_pharmacy_code"], q) : "";
   const supabase = getSupabaseAdmin();
   let query = supabase
     .from("direct_order_requests")
-    .select("*", { count: "exact" })
+    .select((pharmacyFilter ? ORDER_WITH_SEARCHED_PHARMACY : "*") as "*", { count: "exact" })
     .order("created_at", { ascending: false });
 
   // ── 3. AUTHORIZATION, as a predicate on the query ──────────────────────────
@@ -7427,11 +7431,10 @@ export async function listDirectOrderOperationalPage(
     query = query.eq("sales_month", filters.salesMonth);
   }
 
-  // Free text over the columns this table actually holds. Pharmacy name/code, area and region live
-  // on joined tables and are resolved for display AFTER the page is fetched, so they are not
-  // searchable here yet — see the note in the Orders view. Promising a field the query cannot match
-  // is worse than omitting it.
-  const q = (filters.q ?? "").trim();
+  // Free text over the product, the order's own id, its pharmacy's name and code, and the person who
+  // raised it. Area and region are resolved for display AFTER the page is fetched, so they are not
+  // searchable here — see the note in the Orders view. Promising a field the query cannot match is
+  // worse than omitting it.
   if (q) {
     // Quoted by the shared helper for the same reason as the pharmacy lookup above: `,` and `()`
     // are structural in this grammar, so a product name carrying one used to split the expression
@@ -7455,21 +7458,19 @@ export async function listDirectOrderOperationalPage(
     if (looksLikeDirectOrderId(q)) clauses.push(`id.eq.${q}`);
 
     // Pharmacy and person are what people actually search by, and neither is a column on this
-    // table — so they are resolved to ids first and matched here. Without this the server search
-    // would be NARROWER than the client-side one it replaces: a regression dressed as an
-    // optimisation, and one nobody would report as a bug. They would just stop trusting the box.
-    const [pharmacies, requesters] = await Promise.all([
-      findPharmacyIdsMatchingSearch(q),
-      findRequesterHrIdsMatchingSearch(q),
-    ]);
-    if (pharmacies.overflowed || requesters.overflowed) {
-      badRequest(
-        `"${q}" matches too many pharmacies or people to search by. Add a few more letters — a ` +
-          "partial list would look exactly like the order not being there.",
-      );
+    // table. Without them the server search would be NARROWER than the client-side one it replaces:
+    // a regression dressed as an optimisation, and one nobody would report as a bug. They would
+    // just stop trusting the box.
+    //
+    // The filter below empties the joined pharmacy unless it matches; the clause then keeps the
+    // orders that still have one. `ilikeAnyFilter` answers "" when the term has no searchable
+    // content left, and `.or("")` is a 400, so then there is neither a join nor a clause.
+    if (pharmacyFilter) {
+      query = query.or(pharmacyFilter, { referencedTable: SEARCHED_PHARMACY });
+      clauses.push(`${SEARCHED_PHARMACY}.not.is.null`);
     }
-    if (pharmacies.values.length) clauses.push(`pharmacy_id.in.(${quoteInList(pharmacies.values)})`);
-    if (requesters.values.length) clauses.push(`requester_hr_id.in.(${quoteInList(requesters.values)})`);
+    const requesters = await findRequesterHrIdsMatchingSearch(q);
+    if (requesters.length) clauses.push(`requester_hr_id.in.(${quoteInList(requesters)})`);
 
     // A term that resolved to nothing searchable and matched no pharmacy or person leaves no
     // clause at all, and `.or("")` is a 400 — so the page falls back to the SCOPED, unfiltered
@@ -7483,6 +7484,17 @@ export async function listDirectOrderOperationalPage(
   const { data, error, count } = await query.range(from, from + pageSize - 1);
   // No retry-on-error path. A query error is a real fault and is thrown — the previous fallback
   // silently answered from an unscoped query, which is strictly worse than an error page.
+  //
+  // A page past the end is not a fault: an old link keeps its page number while the list gets shorter. PostgREST
+  // refuses it (PGRST103), or answers no rows when it starts exactly at the end. The last real page is shown, and
+  // it is asked of THIS function again, so its scope and filters are the same ones. The page number only goes
+  // down, so it ends at page 1 at the latest.
+  const pastTheEnd = page > 1 && (error ? error.code === "PGRST103" : (data ?? []).length === 0);
+  if (pastTheEnd) {
+    const first = await listDirectOrderOperationalPage(access, { ...input, page: 1 });
+    const last = Math.min(Math.ceil(first.totalCount / pageSize), page - 1);
+    return last <= 1 ? first : listDirectOrderOperationalPage(access, { ...input, page: last });
+  }
   if (error) throw error;
 
   return {

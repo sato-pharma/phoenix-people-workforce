@@ -11,23 +11,34 @@ import { rowDetailToggleProps, TableRowDetail } from "@/components/ui/table-row-
 import { FINO_ASKED_PATH, finoAskedHref, type FinoAskedFilter, type FinoAskedRow, type KeptAnswer } from "@/lib/fino/asked-shape";
 import { countOf } from "@/lib/i18n/format";
 
-/** The Super Admin's page of what the medical reps ask Fino. The page checks who is reading; nothing here is a boundary. */
+/** The Super Admin's page of what people ask Fino, whatever their job. The page checks who is reading; nothing here is a boundary. */
 
 const HEAD = "px-3 py-2.5 text-left text-xs font-bold text-slate-600";
 const CELL = "min-w-0 break-words px-3 py-3 align-top";
 
-export function FinoQuestionsFilters({ filter, reps }: { filter: FinoAskedFilter; reps: Array<{ hrId: string; name: string }> }) {
-  const [rep, setRep] = useState(filter.rep ?? "");
+export function FinoQuestionsFilters({ filter, jobs, people }: { filter: FinoAskedFilter; jobs: string[]; people: Array<{ hrId: string; name: string }> }) {
+  const [person, setPerson] = useState(filter.person ?? "");
+  const [job, setJob] = useState(filter.job ?? "");
   const [show, setShow] = useState<string>(filter.show);
-  const filtered = Boolean(filter.rep || filter.from || filter.to || filter.show !== "all");
+  const filtered = Boolean(filter.person || filter.job || filter.from || filter.to || filter.show !== "all");
   return (
-    <form action={FINO_ASKED_PATH} className="grid grid-cols-1 items-end gap-3 border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]" method="get">
-      <FormField htmlFor="fino-rep" label="Rep">
-        <SearchableSelect id="fino-rep" name="rep" onValueChange={setRep} value={rep}>
-          <option value="">Every rep</option>
-          {reps.map((person) => (
-            <option key={person.hrId} value={person.hrId}>
-              {person.name}
+    <form action={FINO_ASKED_PATH} className="grid grid-cols-1 items-end gap-3 border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-3" method="get">
+      <FormField htmlFor="fino-person" label="Person">
+        <SearchableSelect id="fino-person" name="person" onValueChange={setPerson} value={person}>
+          <option value="">Everybody</option>
+          {people.map(({ hrId, name }) => (
+            <option key={hrId} value={hrId}>
+              {name}
+            </option>
+          ))}
+        </SearchableSelect>
+      </FormField>
+      <FormField htmlFor="fino-job" label="Job">
+        <SearchableSelect id="fino-job" name="job" onValueChange={setJob} value={job}>
+          <option value="">Every job</option>
+          {jobs.map((title) => (
+            <option key={title} value={title}>
+              {title}
             </option>
           ))}
         </SearchableSelect>
@@ -62,7 +73,8 @@ export function FinoQuestionsFilters({ filter, reps }: { filter: FinoAskedFilter
 function Who({ row }: { row: FinoAskedRow }) {
   return (
     <>
-      <p className="text-sm font-bold text-slate-900">{row.rep}</p>
+      <p className="text-sm font-bold text-slate-900">{row.person}</p>
+      {row.job ? <p className="text-xs text-slate-600">{row.job}</p> : null}
       {row.area ? <p className="text-xs text-slate-500">{row.area}</p> : null}
       <p className="mt-1 text-xs tabular-nums text-slate-500">{row.at}</p>
     </>
@@ -105,19 +117,19 @@ function Answer({ row }: { row: FinoAskedRow }) {
   );
 }
 
-const hasMore = (answer: KeptAnswer | null): answer is KeptAnswer => Boolean(answer && (answer.rows.length || answer.d));
+const hasMore = (answer: KeptAnswer | null): answer is KeptAnswer => Boolean(answer && (answer.rows.length || answer.d || answer.steps?.length));
 
 function More({ onPress, open, row }: { onPress: () => void; open: boolean; row: FinoAskedRow }) {
   if (!hasMore(row.answer)) return null;
   const lines = row.answer.rows.length;
   return (
     <button className="mt-1 min-h-10 text-left text-sm font-semibold text-sky-700 underline md:min-h-0" onClick={onPress} type="button" {...rowDetailToggleProps(`answer-${row.id}`, open)}>
-      {open ? "Hide the rest" : lines ? `Show the ${countOf(lines, "line")} the rep saw` : "Show the rest"}
+      {open ? "Hide the rest" : lines ? `Show the ${countOf(lines, "line")} they saw` : "Show the rest"}
     </button>
   );
 }
 
-/** The table and the advice under the headline, in the rep's own direction. */
+/** The table and the advice under the headline, in the direction it was read. */
 function Rest({ answer, ar }: { answer: KeptAnswer; ar: boolean }) {
   return (
     <div className="@container space-y-3" dir={ar ? "rtl" : "ltr"}>
@@ -159,6 +171,16 @@ function Rest({ answer, ar }: { answer: KeptAnswer; ar: boolean }) {
           </ul>
         </>
       ) : null}
+      {answer.steps?.length ? (
+        <ul className="space-y-1.5 border border-slate-200 bg-white px-3 py-2.5 text-sm leading-6 text-slate-800">
+          {answer.steps.map(([mark, line], index) => (
+            <li className="flex gap-2 text-start" key={index}>
+              {mark && mark !== "h" ? <span className="shrink-0 font-bold text-slate-500">{mark}</span> : null}
+              <bdi className={mark === "h" ? "font-bold" : undefined}>{line}</bdi>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {answer.d ? (
         <div className="border-s-2 border-orange-500 ps-3 text-sm">
           <p className="font-bold text-slate-900">{answer.d[0]}</p>
@@ -180,7 +202,7 @@ export function FinoQuestionsList({ board, filter }: { board: { pages: number; r
       return next;
     });
   return (
-    <AdminTableShell description="Press a line's link to see the whole answer as the rep saw it." title={countOf(board.total, "question")}>
+    <AdminTableShell description="Press a line's link to see the whole answer as the person saw it." title={countOf(board.total, "question")}>
       {board.rows.length === 0 ? (
         <p className="px-5 py-8 text-sm text-slate-600">No question matches these filters.</p>
       ) : (
@@ -194,7 +216,7 @@ export function FinoQuestionsList({ board, filter }: { board: { pages: number; r
             </colgroup>
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50">
-                <th className={HEAD}>Rep</th>
+                <th className={HEAD}>Person</th>
                 <th className={HEAD}>Question</th>
                 <th className={HEAD}>Answer</th>
                 <th className={HEAD}>Rating</th>

@@ -58,7 +58,10 @@ export function softenShoutedName(token: string): string {
     .replace(/(^|[-'’])([a-z])/gu, (_whole, sep: string, letter: string) => sep + letter.toUpperCase());
 }
 
-/** The title every candidate is greeted with (owner, 2026-10-20). */
+/**
+ * The title every candidate is greeted with (owner, 2026-10-20). Interview feedback alone lets the
+ * sender choose another (interview-feedback.ts).
+ */
 const CANDIDATE_TITLE = "Dr";
 
 /**

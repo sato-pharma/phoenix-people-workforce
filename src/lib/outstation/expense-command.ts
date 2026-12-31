@@ -208,6 +208,8 @@ function buildSourceTotals(rows: ExpenseCommandRow[]): ExpenseSourceTotals {
 export async function getOutstationExpenseCommandData(
   access: AccessContext,
   filters: ExpenseCommandFilters = {},
+  /** False for a caller that draws no map: a place nobody looked up before is then not looked up, nor saved. */
+  { mapPlaces = true }: { mapPlaces?: boolean } = {},
 ): Promise<OutstationExpenseCommandData> {
   const scope = resolveScope(access);
   const isAdmin = scope === "company";
@@ -359,7 +361,7 @@ export async function getOutstationExpenseCommandData(
   // can't be geocoded keep their region-centroid fallback. Net: the map plots actual
   // destinations and still covers the full spend.
   const destinationCoords = await resolveDestinationCoords(
-    rows.map((row) => row.to || row.location || "").filter(Boolean),
+    mapPlaces ? rows.map((row) => row.to || row.location || "").filter(Boolean) : [],
   );
   rows.forEach((row) => {
     const requestId = requestIdFromTripId(row.tripId);

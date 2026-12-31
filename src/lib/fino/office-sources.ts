@@ -11,6 +11,7 @@ import {
   everyRequestAnswer,
   financeWaitingAnswer,
   interviewsAnswer,
+  myInterviewsAnswer,
   leaversAnswer,
   leftAnswer,
   lotsAnswer,
@@ -32,7 +33,7 @@ import {
   unpaidAnswer,
   type FinoNotice,
 } from "./office-answers.ts";
-import { cairoDay, inPortal, loadPeople, unreadable, type Ask, type Source } from "./people.ts";
+import { cairoDay, inPortal, loadPeople, offersFor, unreadable, type Ask, type Source } from "./people.ts";
 import type { FinoOfficeQuestionId } from "./questions.ts";
 import type { FinoText } from "./types.ts";
 import { jobText, shiftDay } from "./words.ts";
@@ -86,11 +87,12 @@ const readOrders = async (ask: Ask) => (await import("@/lib/direct-orders/servic
 
 const signedSheets = (id: "sheet" | "signed", order: "name" | "newest"): Source => ({
   answer: async (ask) => {
-    const [{ listPvTrainingPeople }, { parseLetterDate }] = await Promise.all([import("@/lib/pv-training/training-sheets"), import("@/lib/offers/dates")]);
+    const [{ listPvTrainingPeople }, { loadPvTrainingSheets }, { parseLetterDate }] = await Promise.all([import("@/lib/pv-training/training-sheets"), import("@/lib/pv-training/server"), import("@/lib/offers/dates")]);
+    const signed = await loadPvTrainingSheets();
     return signedSheetsAnswer({
       href: ask.page(id),
       order,
-      people: listPvTrainingPeople().map(({ appearances, key, name }) => {
+      people: listPvTrainingPeople(signed).map(({ appearances, key, name }) => {
         // A sheet prints its date in words: "Wednesday, 11 November 2026".
         const [newest] = appearances.map(({ sheet }) => ({ date: parseLetterDate(sheet.date.replace(/^\w+,\s*/, "")) ?? "", training: sheet.title })).sort((a, b) => b.date.localeCompare(a.date));
         return { ...newest, key, name, sheets: appearances.length };
@@ -205,6 +207,29 @@ export const OFFICE_SOURCES: Record<FinoOfficeQuestionId, Source> = {
           start: row.startMinutes,
         })),
         others: bookings.filter((row) => !hers.includes(row) && !row.ended && row.outcome === null).length,
+        today: ask.today,
+      });
+    },
+    may: async (access) => Boolean(await (await import("@/lib/recruitment/interview-calendar")).resolveInterviewCalendarRole(access).catch(() => null)),
+  },
+  mint: {
+    answer: async (ask) => {
+      const [{ listMyUpcomingInterviewsFor }, people] = await Promise.all([import("@/lib/recruitment/interview-calendar"), loadPeople(ask.access)]);
+      const bookings = await listMyUpcomingInterviewsFor(ask.access);
+      return myInterviewsAnswer({
+        // The list's own reach (myUpcomingBookingRows).
+        days: 21,
+        href: ask.page("mint"),
+        interviews: bookings.map((row) => ({
+          candidate: people.named(row.candidateName)?.en ?? row.candidateName,
+          date: row.dateKey,
+          declined: row.interviewerConfirmation === "declined",
+          done: row.ended || row.outcome !== null,
+          job: jobText(row.jobTitle ?? row.candidateJobTitle),
+          place: row.location,
+          platform: row.platform,
+          start: row.startMinutes,
+        })),
         today: ask.today,
       });
     },
@@ -331,8 +356,7 @@ export const OFFICE_SOURCES: Record<FinoOfficeQuestionId, Source> = {
   },
   offers: {
     answer: async (ask) => {
-      const [{ listOffers }, { isIsoDate, offerLetterLapsed, parseLetterDate }] = await Promise.all([import("@/lib/offers/service"), import("@/lib/offers/dates")]);
-      const offers = await listOffers();
+      const [{ isIsoDate, offerLetterLapsed, parseLetterDate }, offers] = await Promise.all([import("@/lib/offers/dates"), offersFor(ask.access)]);
       return offersAnswer({
         href: ask.page("offers"),
         offers: offers

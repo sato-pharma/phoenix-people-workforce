@@ -49,7 +49,7 @@ export type VacationDayPart = (typeof VACATION_DAY_PARTS)[number]["value"];
 export type VacationRequestStatus = (typeof VACATION_STATUSES)[number]["value"];
 export type VacationPaymentStatus = (typeof VACATION_PAYMENT_STATUSES)[number]["value"];
 export type VacationDecision = "approve" | "reject" | "return";
-export type VacationUnpaidReason = "first_six_months" | "insufficient_balance" | "missing_hire_date";
+export type VacationUnpaidReason = "first_six_months" | "insufficient_balance" | "late_emergency" | "missing_hire_date";
 export type VacationWeeklyOffMode = (typeof VACATION_WEEKLY_OFF_MODES)[number]["value"];
 export type VacationEvidenceType = "compensatory" | "sick";
 export type VacationEvidenceReviewStatus = "accepted" | "needs_follow_up" | "pending" | "rejected";
@@ -114,7 +114,10 @@ export type VacationRequestInput = {
 export type VacationBalanceSnapshot = {
   balanceAfterDays: number;
   balanceBeforeDays: number;
+  /** The year's own days, plus `movedInDays`. */
   entitlementDays: number;
+  /** Unused days that moved in from the leave year before, already inside `entitlementDays`; absent when none did. */
+  movedInDays?: number;
   paymentStatus: VacationPaymentStatus;
   paidDurationDays: number;
   periodEnd: string | null;
@@ -386,7 +389,10 @@ export type VacationEmployeeEligibilityRow = {
   annualBalanceDays: number;
   /** Annual days still owed from EARLIER leave periods, already taken out of annualBalanceDays. */
   annualCarriedDebtDays: number;
+  /** This leave year's days, plus annualMovedInDays. */
   annualEntitlementDays: number;
+  /** Unused days that moved in from the leave year before (three at most), already inside annualEntitlementDays. */
+  annualMovedInDays: number;
   annualUsedDays: number;
   daysSinceHire: number | null;
   daysUntilEligibility: number | null;
@@ -403,6 +409,27 @@ export type VacationEmployeeEligibilityRow = {
   managerName: string | null;
   reviewFlags: string[];
   sixMonthAnniversary: string | null;
+};
+
+/** One person whose leave year ends soon with more annual days left than can move (leave-years-ending.ts). */
+export type VacationLeaveYearEndingRow = {
+  /** leftDays + stillBuildingDays − waitingDays, less the three that move. Always above zero. */
+  daysAboveMoving: number;
+  /** 0 on the last day itself. */
+  daysUntilLastDay: number;
+  departmentName: string | null;
+  displayName: string;
+  hrId: string;
+  /** The last day of the open leave year; the next one opens the day after. */
+  lastDay: string;
+  /** The Entitlements row's own balance today. */
+  leftDays: number;
+  lineName: string | null;
+  managerName: string | null;
+  /** A first leave year earns 1.25 days a month until it ends; 0 for everyone else. */
+  stillBuildingDays: number;
+  /** Annual and emergency days of this leave year in a request nobody has decided yet. */
+  waitingDays: number;
 };
 
 export type VacationReportData = {
@@ -445,6 +472,17 @@ export type VacationReportData = {
       lastWorkingDate: string | null;
       workDate: string;
     }>;
+  };
+  /**
+   * People whose leave year ends within `windowDays` with more than `daysThatMove` annual days left.
+   * Present only for a viewer seesLeaveYearsEnding admits. `failed` is true when the balance ledger
+   * could not be read, so the page says so instead of naming someone on a wrong figure.
+   */
+  leaveYearsEnding?: {
+    daysThatMove: number;
+    failed: boolean;
+    rows: VacationLeaveYearEndingRow[];
+    windowDays: number;
   };
   options: {
     departments: string[];

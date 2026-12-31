@@ -20,7 +20,7 @@ import { readAccuracyInput, readCoordinateInput } from "@/lib/geo/coordinate-inp
 import { googleReverseGeocode } from "@/lib/google-maps/server";
 
 import type { EvidenceLocationStamp } from "./location-stamp";
-import { formatEvidenceLocationLabel, formatEvidenceLocationLines } from "./location-stamp";
+import { formatEvidenceLocationLabel, formatEvidenceLocationLines, isUnresolvedLocationLabel } from "./location-stamp";
 
 /** What an evidence-location endpoint hands back: the facts, plus the exact text to burn in. */
 export type EvidenceLocationPayload = EvidenceLocationStamp & {
@@ -192,6 +192,41 @@ export async function resolveEvidenceLocation(
     label: formatEvidenceLocationLabel(stamp),
     lines: formatEvidenceLocationLines(stamp),
   };
+}
+
+/**
+ * The address to store for a pin whose phone could not look it up.
+ *
+ * The phone waits twelve seconds for the address and then lets the photo go with the coordinates
+ * alone, so a weak signal at the door left "Unresolved location at …" on the record for good, though
+ * the same pin resolved the moment anybody asked again (owner, 2026-12-28). By the time the claim is
+ * saved the server has the pin and its own connection, so it asks once more here.
+ *
+ * An address the phone DID send is returned untouched and nothing is looked up. When this lookup finds
+ * nothing either, what the phone sent is kept: a second failure never erases the first answer. Never
+ * throws and never waits past the lookup's own deadline: an address is a caption, not the evidence.
+ */
+export async function fillMissingEvidenceAddress(
+  input: {
+    accuracyMeters?: number | null;
+    address: string | null | undefined;
+    latitude: number | null;
+    longitude: number | null;
+  },
+  lookup: (pin: { accuracyMeters: number | null; latitude: number; longitude: number }) => Promise<{ label: string }> = resolveEvidenceLocation,
+): Promise<string | null> {
+  const sent = String(input.address ?? "").trim() || null;
+  if (!isUnresolvedLocationLabel(sent) || input.latitude === null || input.longitude === null) return sent;
+  try {
+    const { label } = await lookup({
+      accuracyMeters: input.accuracyMeters ?? null,
+      latitude: input.latitude,
+      longitude: input.longitude,
+    });
+    return isUnresolvedLocationLabel(label) ? sent : label.trim();
+  } catch {
+    return sent;
+  }
 }
 
 /**

@@ -418,7 +418,9 @@ changes or renames to. Each one must be either:
   check's own `isRecorded` (version, name, or the version inside a name), never a copy; or
 - **acknowledged in the PR head** — an `ACKNOWLEDGED_EXCEPTIONS` entry in that commit's
   `scripts/lib/migration-inventory.ts`, which is how the `scripts/apply-sql-file.mjs` route ends,
-  because it writes no ledger row. Read only for a file the ledger does not record.
+  because it writes no ledger row. It counts only for a file the ledger does not record, but it is asked at
+  the same time as the ledger (owner, 18 Dec 2026): one after the other cost about 0.8 s and then 1.1 s on
+  every merge of a hand-applied migration. A list that cannot be read refuses only when it is needed.
 
 A removed file, a file outside that folder, a PR with no migration and another repository are not
 judged. The reading is `scripts/migration-merge-gate.mjs`; `node scripts/migration-merge-gate.mjs <pr>`
@@ -445,8 +447,9 @@ answers `not on production: 20261119132423_outstation_accept_claim_for_payroll_a
   (1,627 rows) and found the file. `ghFresh` and the hand script now hold 64 MB.
 
 Pinned by `tests/migration-merge-gate.test.ts` — the pure pieces against the real exception list, the
-ledger read with a fake fetch, and the real hook through a `gh` shim with a staging URL in its
-environment, so the read is refused before any network.
+ledger read with a fake fetch, the real hook through a `gh` shim with a staging URL in its
+environment, so the read is refused before any network, and the same hook with production's ledger stood in
+for: that ledger answers only once the list has been asked, so reading them in turn fails the test.
 
 ## bash-guard C20 — a push never carries a memory note
 

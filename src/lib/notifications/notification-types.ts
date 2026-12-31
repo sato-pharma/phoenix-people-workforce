@@ -380,6 +380,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "phoenix_crm", eventType: "crm_visit_rollup", label: "The hourly roundup of routine planned visits", sentFrom: ["src/lib/phoenix-crm/server/visit-rollup.ts"] },
   { module: "phoenix_crm", eventType: "crm_daily_digest", label: "The morning Phoenix CRM digest", sentFrom: ["src/lib/phoenix-crm/server/daily-digest.ts"] },
   { module: "phoenix_crm", eventType: "approval_nudge", label: "Phoenix CRM items are waiting for your approval", sentFrom: ["src/lib/phoenix-crm/server/approval-nudge.ts"] },
+  { module: "phoenix_crm", eventType: "approval_nudge_copy", label: "Reps cannot log visits because a manager under you has not answered", sentFrom: ["src/lib/phoenix-crm/server/approval-nudge.ts"] },
   { module: "phoenix_crm", eventType: "fake_location_refused", label: "A visit was refused for a fake location", sentFrom: ["src/lib/phoenix-crm/server/fake-location.ts"] },
   { module: "phoenix_crm", eventType: "suspicious_visit", label: "A rep tried again to log a visit with a fake location", sentFrom: ["src/lib/phoenix-crm/server/fake-location.ts"] },
   { module: "phoenix_crm", eventType: "location_pattern", label: "Several visits of one person say their locations cannot all be true", sentFrom: ["src/lib/phoenix-crm/server/location-patterns.ts"] },
@@ -446,6 +447,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   // To the report's owner (whoever holds report_it_dashboard_access) only: an in-app notice and one
   // durable email, neither carrying patient data (REC-033).
   { module: "report_it", eventType: "report_it_new_report", label: "A new safety report is waiting on your Report It desk", sentFrom: ["src/lib/report-it/notify.ts"], delivery: "both" },
+  // To the same owner: the bell, Telegram and the phone, never email. A count and the desk's link, nothing else.
+  { module: "report_it", eventType: "report_it_comment_finds", label: "Visit comments that may describe a side effect are waiting on your Report It desk", sentFrom: ["src/lib/report-it/notify.ts"] },
 
   // ── Sales ───────────────────────────────────────────────────────────────────────────────────
   { module: "sales", eventType: "closing_published", label: "A monthly closing was published", sentFrom: ["src/lib/sales/closing-publish-notification.ts"], delivery: "both" },
@@ -537,6 +540,7 @@ export const UNTYPED_SENDS: ReadonlyArray<{ channel: "email" | "telegram"; file:
   { channel: "email", file: "src/lib/ceo-email/service.ts", label: "A letter written in the CEO Email Composer" },
   { channel: "email", file: "src/lib/sato-email/service.ts", label: "An email written in the Sato Email Composer" },
   { channel: "email", file: "src/lib/email-templates/service.ts", label: "A test send of an email template" },
+  { channel: "email", file: "src/lib/recruitment/interview-feedback-send.ts", label: "Interview feedback to a rejected candidate" },
   { channel: "email", file: "src/lib/recruitment/interview-invitations.ts", label: "An interview invitation to a candidate" },
   { channel: "email", file: "src/lib/recruitment/interview-notifications.ts", label: "An interview email to the candidate, built from its email template" },
   { channel: "telegram", file: "app/api/integrations/telegram/webhook/route.ts", label: "The Telegram bot's reply to a person who messages it" },

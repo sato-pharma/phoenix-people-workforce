@@ -83,6 +83,25 @@ export function supportCustomerFact(customer: SupportListCustomer, url: (path: s
   };
 }
 
+// ── Whose List is read ──
+
+/**
+ * Every customer of the territories the person holds THEMSELF, or null when they hold none in an open line (a
+ * manager's own List does not exist: "could not be read", never "not on your List").
+ *
+ * The territory is always named. The List screen sends its own and `loadTerritoryList` has no default, so a
+ * read without one is refused for everybody ("This territory is not in the organogram"). Never
+ * `scopeTerritories`: that is a manager's whole team, and the owner's pick is "his own list only".
+ */
+export async function supportOwnListCustomers<Customer>(
+  viewer: { ownTerritories: ReadonlyArray<{ seatId: string }> },
+  loadList: (seatId: string) => Promise<{ customers: readonly Customer[] }>,
+): Promise<Customer[] | null> {
+  if (viewer.ownTerritories.length === 0) return null;
+  const lists = await Promise.all(viewer.ownTerritories.map((seat) => loadList(seat.seatId)));
+  return lists.flatMap((list) => [...list.customers]);
+}
+
 // ── Matching what the rep wrote to a name on the List ──
 
 /** Words that are never part of a doctor's name here, in either script, after the folds. */

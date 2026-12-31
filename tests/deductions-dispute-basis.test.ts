@@ -161,6 +161,32 @@ export function runDeductionsDisputeBasisTests() {
     assert.equal(basis.pushedByName, null, "no push row = no pusher named");
   }
 
+  // 2b. A leave request approved with unpaid days: the panel gives that request's own reason, never "used more
+  //     days than the balance allowed" for a day that was unpaid because it was sent after 11:00.
+  {
+    const basis = buildDisputeBasis({
+      candidate: {
+        id: "cand-2b",
+        category: "unpaid_vacation",
+        source_system: "vacation_balance",
+        unit: "days",
+        raw_value: "1.00",
+        estimated_amount: "1000.00",
+        calculation_status: "calculated",
+        severity: "Medium",
+        reason: "Approved emergency vacation is unpaid because it was sent after 11:00 AM on the day itself",
+        evidence: { requestEndDate: "2026-12-31", requestStartDate: "2026-12-31", unpaidReason: "late_emergency", vacationType: "emergency" },
+        dates: ["2026-12-31"],
+      },
+      decision: { ...approved, candidate_id: "cand-2b" },
+      line: line({ appliedAmount: 1000 }),
+      lineExtra: null,
+      nameFor,
+    });
+    assert.doesNotMatch(`${basis.detectedBy} ${basis.explanation}`, /balance|entitlement/i);
+    assert.equal(basis.facts.find((fact) => fact.label === "Why the days are unpaid")?.value, "Leave for the same day, sent after 11:00 AM");
+  }
+
   // 3. A fingerprint day: the absences the reader needs to SEE are written out ("None on record"),
   //    not dropped as empty strings.
   {

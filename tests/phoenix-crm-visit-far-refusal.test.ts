@@ -256,8 +256,8 @@ export function runPhoenixCrmVisitFarRefusalTests() {
   // 🔴 The line is the module's setting for a clinic, and at least 500 m for an account (owner, 2026-11-10: "500 m").
   assert.match(
     saveVisit,
-    /farMeters: farRefusalLineFor\(visitedListType, settings\.visitFarMeters\)/,
-    "the line is the module's setting, widened to 500 m for an AM account — the refusal alone, never the flag",
+    /farMeters: farRefusalLineFor\(visitedListType, settings\.visitFarMeters, ownFarLine\)/,
+    "the line is the module's setting, widened to 500 m for an AM account, or one rep's own closer one — the refusal alone, never the flag",
   );
 
   // The manager's own single visits never reach this door at all: they are filed through their own path.

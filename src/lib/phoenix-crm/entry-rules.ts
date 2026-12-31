@@ -433,11 +433,11 @@ export function visitAwayFromValidatedPlace(input: {
 }
 
 /**
- * 🔴 TWO VISITS TO A CUSTOMER NOBODY HAS VALIDATED YET ARE SAVED; THE THIRD IS REFUSED (owner,
- * 2026-10-28: "he can log a visit without validation and a second one but the third time if the
- * customer/account is not validated do not accept or pass the visit").
+ * 🔴 ONE VISIT TO A CUSTOMER NOBODY HAS VALIDATED YET IS SAVED; THE SECOND IS REFUSED (owner,
+ * 2026-12-28: "the second visit must be validated to be able to log"). From 2026-10-28 until that day two
+ * were saved and the third was refused.
  *
- * Until that day an unvalidated customer could take any number of visits: they saved and scored
+ * Before 2026-10-28 an unvalidated customer could take any number of visits: they saved and scored
  * nothing, and the validation that would put the customer on the map never came. Measured on production
  * 2026-10-28: 203 doctors and accounts already held two or more visits while still unvalidated (PM 161,
  * AM 42), 25 of them three or more and one ten.
@@ -447,11 +447,25 @@ export function visitAwayFromValidatedPlace(input: {
  * good. The earlier visits are the seat's own visits to the customer in the same test world, the visit
  * being saved left out so a retried save is never refused by itself.
  */
-export const UNVALIDATED_VISIT_LIMIT = 2;
+export const UNVALIDATED_VISIT_LIMIT = 1;
 
 /** What the rep reads: his own work and the way out, never a count or a check. */
 export const UNVALIDATED_CUSTOMER_VISIT_REFUSED =
-  "You have already logged two visits to this customer before it was validated. Validate the customer first, then log this visit.";
+  "You have already logged a visit to this customer before it was validated. Validate the customer first, then log this visit.";
+
+/**
+ * The same refusal for a customer met OUTSIDE his list (owner, 2026-12-28: "refuse the second visit too").
+ * The rep validated the place at the door, so "validate first" would send him to a step he has done: what is
+ * missing is the add, his to ask for and his district manager's, then SFE's, to approve. Whoever holds that step
+ * is told every morning that it stops the visits (approval-nudge-rules.ts).
+ */
+export const UNLISTED_CUSTOMER_VISIT_REFUSED =
+  "You have already logged a visit to this customer, and it is not on your list yet. Open your List, then Outside the list, and press Ask to add if you have not. You can log the next visit once the add is approved.";
+
+/** The one sentence for a refused visit, on Add visit and at the save alike. */
+export function unvalidatedVisitRefusal(outside: boolean): string {
+  return outside ? UNLISTED_CUSTOMER_VISIT_REFUSED : UNVALIDATED_CUSTOMER_VISIT_REFUSED;
+}
 
 export function unvalidatedVisitRefused(input: { listType: unknown; validated: boolean; earlierVisits: number }): boolean {
   if (isPharmacyListType(input.listType)) return false;

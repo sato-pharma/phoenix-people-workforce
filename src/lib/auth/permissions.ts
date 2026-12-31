@@ -1865,6 +1865,9 @@ const defaultPermissionMatrix: PermissionMap = {
   "Training Manager": {
     attendance: ["read"],
     crm_visits: ["read"],
+    // Owner, 2026-12-30: any rep's weekly plan, filtered by line, region, area and rep. READ alone:
+    // approving a week stays the rep's own managers'.
+    crm_plans: ["read"],
     early_birds: ["read"],
     overview: [],
     employee_profile: ["read", "update"],

@@ -62,7 +62,7 @@ export default async function EmployeeCoachingReportDetailPage({ params }: PageP
       >
         <EmployeePortalActionLink
           href="/employee-portals/coaching"
-          label={isMyReportsView ? "Back to My Coaching Reports" : "Back to Team Coaching Reports"}
+          label={isMyReportsView ? "Back to Earlier Coaching Reports" : "Back to Team Coaching Reports"}
         />
       </EmployeePortalEmptyState>
     );

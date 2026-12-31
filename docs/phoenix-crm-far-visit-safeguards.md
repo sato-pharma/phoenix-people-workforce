@@ -246,3 +246,49 @@ second pass follows the deploy, for any hold the older code writes in between.
 **Pinned by** `tests/phoenix-crm-far-visit-safeguards.test.ts` (a hold is written refused; no decide function,
 route or button; the page keeps its map), `tests/owner-queue-shortcuts.test.ts` (six shortcuts) and
 `tests/phoenix-crm-far-visit-hold-filters.test.ts`.
+
+## 28 December 2026 — a rejected visit does not use up the day
+
+**What happened.** A rep was rejected at 17:31, about 370 m from a doctor's clinic. An hour later she stood at the
+clinic's own door and photographed its sign, and could not log him: the rejected visit was a row like any other, so
+the form said "already saved" and the save answered `already_visited`. His words: "Allow second try".
+
+**The rule now.** `phoenix_crm_visits.far_refused` marks a rejected visit. It is set as the visit is saved, and by a
+trigger on `phoenix_crm_far_visit_holds` for a visit held later.
+- One visit a customer a day holds among the visits that are **not** rejected (`phoenix_crm_visits_one_a_day` is
+  partial). An `on conflict` on those four columns must say `where not far_refused`, or it fails.
+- The rejected try stays on the rep's day with its map, on Far Visits Held and in the Far-Visit Week, and counts in
+  nothing. Nobody approves it.
+- The rep is told at the save that he can log the customer again today from the customer's place
+  (`FAR_VISIT_REJECTED_SAVE_NOTE`). Today keeps the stop to do, and Add visit offers the customer.
+- One rejected visit a customer a day is kept. A later try from the wrong place is refused at the door.
+- The Super Admin's missed visit, the calendar's unlogged visits and the Phoenix Camera treat the day as free too.
+- Plan against actual counts the planned customer once: the rejected row steps aside when the real one exists. With
+  no second try it reads as it always did.
+
+Pinned by `tests/phoenix-crm-far-visit-safeguards.test.ts`.
+
+## 31 December 2026 — a closer line for one rep at one customer
+
+The owner asked for a stricter distance for one rep at one customer only. The 500 m of an account fits a big hospital;
+at a small centre it can reach a home, and a visit saved there passes.
+
+- **The row.** `phoenix_crm_rep_customer_far_lines`: the rep, the customer, the metres (50 to 500), who set it. It is
+  ended (`ended_at`, `ended_by_hr_id`), never deleted. One line in force a rep and customer. No screen writes it. Who
+  has one is in the table, never here: this repository is public.
+- **Who sees it.** The rep reads the same sentence as anybody refused, with no distance in it. The people who read refused
+  tries (Refused readings and the far-visit week) see the line that refused this one, 150 m for example.
+- **What reads it.** `loadOwnFarLines` and `ownFarLineOf`, then `farRefusalLineFor(listType, settings, ownMeters)`: the
+  smaller of the two lines. The save asks it for the rep's own visit, and the re-stamp for a visit logged before the
+  place. A table that cannot be read leaves the line everybody has.
+- **What it switches off, for that rep there alone.** A try the closer line refused raises no stuck alert and keeps no
+  refused attempt at the door, and Places to re-check reads neither those tries nor that rep's visits there: it would offer
+  the spot the rep stood at as the place's new home. Another rep's tries at the same customer still do all three. A row
+  that narrows nothing switches nothing off. A visit logged before the customer had a place is still kept as refused when
+  it turns out to be past the line, as for anybody.
+- **A customer listed twice** on a territory needs a row for each record, or the second one stays at the usual line.
+- **To set one:** `insert into phoenix_crm_rep_customer_far_lines (rep_hr_id, customer_id, max_meters, set_by_hr_id) values (...)`,
+  on the owner's word. **To end it:** set `ended_at` and `ended_by_hr_id`. Both act on the next save, with no release.
+
+Migration: `20261231022510_phoenix_crm_visit_line_for_one_rep`. Pinned by section G of
+`tests/phoenix-crm-far-visit-safeguards.test.ts`.

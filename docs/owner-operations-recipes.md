@@ -547,6 +547,13 @@ employees the Add/Remove screen listed to remove; none had family on the policy.
   cover is still open in Phoenix, so ending it takes them off the list and out of the Send. On 27 Nov 2026 the
   three were ended at 11:10 before any real deletion went, and B-76 was then missing from To remove.
 
+### Take someone who still works here off the insurance ("she didn't resign, remove her")
+
+First asked 29 Dec 2026. Medical insurance, Members, **Exclude** on the person: their cover stays open and they appear on
+Add or remove under **To remove**, where the owner ticks them and presses Send. The Send ends the cover. From the code it is
+`addMedicalInsuranceException(owner, { decision: "keep_out", hrId, reason })`. Someone already ended by hand is put back
+first with `reinstate-insurance-cover` (it revokes a live Exclude, so exclude after it, never before).
+
 ### Put an ended cover back ("bring them back on To remove")
 
 First run 27 Nov 2026, on the owner's answer "Only bring back these three" (B-76, OF-0005, PD-0042), so their deletion could be sent from the Add/Remove screen.
@@ -2189,3 +2196,34 @@ Not a job of the runner above: a one-off `.ts` run with `node scripts/run-ts.mjs
   `overagePct: null` keeps the module's own 3% loss; both EGPI Royafloxacins take `"0"` until a batch is produced. Never send an `active` key.
 - The same medicine at two factories is two products (`ROYAFLOXACIN`, `ROYAFLOXACIN_EGPI`): take the factory he names.
 - **Proof:** `computePlan` on fresh `loadProductionPlanningData` for one batch: the material's `rawNeeded` and `needed`.
+
+## Training
+
+### Put a named person on the pharmacovigilance training ("make X go through the PV video")
+
+For somebody who joined before 1 January 2027; whoever joins later is put on it by Phoenix itself.
+
+- **Who:** find the HR ID on production and read the full Arabic name. A surname that does not match is asked, never guessed.
+- **The row:** insert `course_key 'pv-introduction'`, `hr_id`, `starts_on` today, `due_on` one month on less a day, into
+  `training_enrolments`, `on conflict (course_key, hr_id) do nothing`. It sends nothing by itself. The course opens at once
+  and the menu row follows within five minutes.
+- **The first notice is his word**, because it copies the managers: ask, then `sendTrainingNotice` with `hr`, `managers` and
+  `qppv: true` copies him, Talent Acquisition, the QPPV and the managers. The laptop's `~/.claude/scripts/pv-training-tell`
+  holds the script (`--dry` first). 🔴 `run-ts.mjs` alone sends an email without its design: load `guard.mjs` with `--import`,
+  under `railway run`; it uses the real email layout and stops a bare one.
+- **Proof:** `loadMyCourse` as the person (`preview` false, the three videos answer), then `email_delivery_events`.
+- The weekly reminders follow by themselves from 1 January 2027; a person named earlier gets the first a week after the row.
+
+### Add a signed pharmacovigilance training sheet ("add this sheet to the QPPV's evidence")
+
+A sheet carries names and signatures, so nothing of it is a file in this repository, which is public.
+
+- **The scan:** cut the page as a JPEG, up to 5 MB, named with the next page number (`sheet-33.jpg`), and upload it to the
+  private production bucket `pv-training-evidence` with `upsert: false`.
+- **The names:** download `attendees.json` from the same bucket and keep a copy. Add the page number with one
+  `{ name, title, hrId }` per signature: the name as the sheet prints it, the HR ID read from production, `null` when it
+  matches nobody. A crossed-out row did not attend. Upload it back with `upsert: true`.
+- **The session:** add it to `PV_TRAINING_SESSIONS` in `src/lib/pv-training/training-sheets.ts` (serial, day, time, title,
+  place, pages) and ship it. 🔴 The names go up BEFORE the merge: a page with no names on file stops the whole list by design.
+- **The badges:** `scripts/issue-pv-training-badges.ts` under `railway run`, a dry run first; one already issued is never repeated.
+- **Proof:** `loadPvTrainingSheets()` counts the new page, and its scan reads back.

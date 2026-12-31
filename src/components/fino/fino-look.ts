@@ -72,10 +72,12 @@ td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}td.lead{font-weight:6
 .btn{height:42px;padding:0 18px;font-weight:600;border:1px solid var(--line2);display:inline-flex;align-items:center;gap:10px;background:#fff;color:var(--ink);text-decoration:none}
 .btn:hover{border-color:var(--ink)}.btn.p{background:var(--press);border-color:var(--press);color:#fff}.btn.p:hover{background:#a5370a}
 .next{border-top:1px solid var(--line);padding:4px 0 10px}
-.src{color:var(--soft);font-size:12.5px;margin:16px 0 0}
-.none{padding:28px 24px 8px}.none h2{margin:0;font-size:22px;font-weight:650}.none p{margin:6px 0 0;color:var(--ink2);font-size:15px;max-width:60ch}
+.src{color:var(--soft);font-size:12.5px;margin:16px 0 0}.guide{color:var(--soft);font-size:12px;font-weight:400;line-height:1.5;margin:4px 0 0;max-width:70ch}
+.none{padding:28px 24px 8px}.none h2{margin:0;font-size:22px;font-weight:650}.none p{margin:6px 0 0;color:var(--ink2);font-size:15px;max-width:60ch}.none p.who{color:var(--ink);font-size:17px;font-weight:650}.none .keep{margin:14px 0 4px}.none .keep[hidden]{display:none}
 [dir=rtl]{font-family:"Segoe UI","Tahoma",Arial,sans-serif}[dir=rtl] .row{padding:11px 17px 11px 20px}[dir=rtl] .ans h2{letter-spacing:0;line-height:1.45}
 .cards{display:none}
+.steps{margin-top:16px;border-top:1px solid var(--ink);padding-top:6px;line-height:1.55}.steps p{display:flex;gap:12px;margin:0;padding:8px 0}.steps p.n+p.n,.steps p.b+p.n{border-top:1px solid var(--line)}.steps i{flex:none;min-width:22px;font-style:normal;font-weight:650;color:var(--press)}.steps p.b{padding:3px 0;padding-inline-start:34px}.steps p.b i{min-width:10px;color:var(--soft)}.steps .h{display:block;margin-top:12px}
+.facts{margin-top:16px;border-top:1px solid var(--ink)}.facts dl{margin:0;display:grid;grid-template-columns:minmax(104px,30%) 1fr}.facts dt,.facts dd{margin:0;padding:11px 0;border-bottom:1px solid var(--line);line-height:1.5}.facts dt{color:var(--soft);font-size:14px;padding-inline-end:16px}.facts dd{font-weight:600}
 /* the stars */
 .rate{border-top:1px solid var(--line);padding:14px 24px;display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap}
 .rate>b{font-size:15px;font-weight:600}.stars{display:flex;margin-inline-start:-6px}

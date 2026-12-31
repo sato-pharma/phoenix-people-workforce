@@ -7952,6 +7952,8 @@ begin
       and v.customer_id = v_customer.id
       and v.visit_date = v_date
       and v.is_test = v_is_test
+      -- A visit rejected as too far away is no visit, so it never uses up the day (owner, 28 Dec 2026).
+      and not v.far_refused
   ) then
     raise exception 'phoenix_crm:already_visited';
   end if;
@@ -12119,7 +12121,7 @@ begin
           v_visit.capture_source, null, null, now(),
           v_id
         )
-        on conflict (seat_id, customer_id, visit_date, is_test) do nothing
+        on conflict (seat_id, customer_id, visit_date, is_test) where not far_refused do nothing
         returning id into v_link_visit;
         v_filed := v_filed || jsonb_build_array(jsonb_build_object(
           'customer_id', v_link.id, 'name', v_link.name, 'visit_id', v_link_visit, 'created', v_link_created
@@ -12355,6 +12357,28 @@ $$;
 ALTER FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_far_hold_marks_visit(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_far_hold_marks_visit() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if tg_op = 'DELETE' then
+    update public.phoenix_crm_visits v set far_refused = false where v.id = old.visit_id and v.far_refused;
+    return old;
+  end if;
+  update public.phoenix_crm_visits v
+  set far_refused = (new.status <> 'approved')
+  where v.id = new.visit_id and v.far_refused is distinct from (new.status <> 'approved');
+  return new;
+end;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_far_hold_marks_visit() OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_file_and_decide_request(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -12486,6 +12510,9 @@ with v as materialized (
     coalesce(c.queued_seconds, 0) > 120 or coalesce(c.fix_age_seconds, 0) > 120 as read_earlier,
     greatest(length(split_part(x.lat::text, '.', 2)), length(split_part(x.lon::text, '.', 2))) > 8 as long_number,
     public.phoenix_crm_is_long_point(x.lat, x.lon) or public.phoenix_crm_is_fine_error((c.reading_marks->>'accuracy')::double precision) as finer, c.reading_marks as marks,
+    (c.reading_marks->>'altitude')::double precision as height,
+    coalesce((c.reading_marks->>'altitudeAccuracy')::double precision, 0) as height_error,
+    public.phoenix_crm_level_height((c.reading_marks->>'altitude')::double precision, c.user_agent) as level_height,
     exists (select 1 from public.phoenix_crm_visits_left_out l where l.visit_id = x.id) as left_out
   from public.phoenix_crm_visits x
   left join public.phoenix_crm_visit_capture_provenance c on c.visit_id = x.id
@@ -12584,6 +12611,53 @@ still_readings as (
   where v.a < 50 and not v.left_out and (v.marks->>'points')::numeric = 1 and (v.marks->>'readings')::numeric >= 10
   group by v.p having count(*) >= 2
 ),
+-- ── made_up_height ───────────────────────────────────────────────────────────────────────────────────────────────
+-- One is enough, beside three ordinary ones from the same phone: a phone writes its heights one way. A Huawei that calls itself
+-- plain Android writes every one of them finely, and is never named.
+ordinary_height as (
+  select v.phone, count(*) as n from v
+  where v.phone is not null and v.height is not null and public.phoenix_crm_is_android_chrome(v.ua) and not public.phoenix_crm_is_free_height(v.height)
+  group by v.phone having count(*) >= 3
+),
+free_height as (
+  select v.*, own.n as ordinary from v join ordinary_height own on own.phone = v.phone
+  where v.a < 1000 and not v.left_out and public.phoenix_crm_is_android_chrome(v.ua) and public.phoenix_crm_is_free_height(v.height)
+),
+-- ── height_off_ground ────────────────────────────────────────────────────────────────────────────────────────────
+-- What other people's phones read within about 1.5 km is the ground. Both must disagree: their middle, and the nearest of them.
+-- A height its own phone calls more than 30 m uncertain is neither judged nor ground; Android gives no such figure, an iPhone does.
+measured as materialized (
+  select * from v where v.a < 50 and not v.left_out and v.level_height is not null and v.height_error <= 30
+),
+box as materialized (
+  select min(lat) - 0.0135 as south, max(lat) + 0.0135 as north, min(lon) - 0.0155 as west, max(lon) + 0.0155 as east from measured
+),
+ground as materialized (
+  select upper(x.entered_by_hr_id) as p, x.lat, x.lon,
+    public.phoenix_crm_level_height((c.reading_marks->>'altitude')::double precision, c.user_agent) as level_height
+  from box
+  join public.phoenix_crm_visits x on x.lat between box.south and box.north and x.lon between box.west and box.east
+  join public.phoenix_crm_visit_capture_provenance c on c.visit_id = x.id
+  where x.visit_date >= (p_from at time zone 'Africa/Cairo')::date - 1 and x.visit_date <= (p_to at time zone 'Africa/Cairo')::date
+    and x.captured_at >= p_from and x.captured_at < p_to
+    and not x.is_test and x.imported_from_ireports360_at is null and x.linked_from_visit_id is null and x.accuracy_meters < 50
+    and c.reading_marks->>'altitude' is not null and coalesce((c.reading_marks->>'altitudeAccuracy')::double precision, 0) <= 30
+    -- A made-up height is nobody's ground, whether he has been told of it yet or not.
+    and not (public.phoenix_crm_is_android_chrome(c.user_agent) and public.phoenix_crm_is_free_height((c.reading_marks->>'altitude')::double precision))
+    and not exists (select 1 from public.phoenix_crm_visits_left_out l where l.visit_id = x.id)
+),
+off_ground as (
+  select v.p, v.d, v.t, v.lat, v.lon, v.customer_id, v.height, v.level_height - near.middle as off, near.people
+  from measured v
+  cross join lateral (
+    select count(*) as n, count(distinct e.p) as people, min(abs(e.level_height - v.level_height)) as nearest,
+      percentile_cont(0.5) within group (order by e.level_height) as middle
+    from ground e
+    where e.p <> v.p and e.level_height is not null
+      and e.lat between v.lat - 0.0135 and v.lat + 0.0135 and e.lon between v.lon - 0.0155 and v.lon + 0.0155
+  ) near
+  where near.n >= 3 and near.people >= 2 and abs(v.level_height - near.middle) > 60 and near.nearest > 45
+),
 -- ── one_phone_two_people ──────────────────────────────────────────────────────────────────────────────────────────
 -- A rep's own visits only: a manager may log his own visit on the phone of the rep he is out with.
 shared_phone as materialized (
@@ -12625,6 +12699,32 @@ from long_points l where (select f.other_people from public.phoenix_crm_long_poi
 union all
 select r.p, 'still_readings', '', r.n::integer, r.days::integer, r.first_at, r.last_at, jsonb_build_object('readings', r.readings)
 from still_readings r
+union all
+select h.p, 'made_up_height', '', count(*)::integer, count(distinct h.d)::integer, min(h.t), max(h.t),
+  jsonb_build_object('ordinary', max(h.ordinary), 'examples', (
+    select jsonb_agg(jsonb_build_object('at', e.t, 'lat', e.lat, 'lon', e.lon, 'height', e.height, 'customer_id', e.customer_id) order by e.t desc)
+    from (select * from free_height x where x.p = h.p order by x.t desc limit 3) e))
+from free_height h
+group by h.p
+-- When many other people's phones write so at once, Google changed something, and it is nobody's news.
+having (
+  select count(distinct upper(x.entered_by_hr_id))
+  from public.phoenix_crm_visits x
+  join public.phoenix_crm_visit_capture_provenance c on c.visit_id = x.id
+  where x.visit_date >= ((p_to - interval '3 days') at time zone 'Africa/Cairo')::date - 1
+    and x.captured_at >= p_to - interval '3 days' and x.captured_at < p_to
+    and upper(x.entered_by_hr_id) <> h.p
+    and not x.is_test and x.imported_from_ireports360_at is null and x.linked_from_visit_id is null
+    and public.phoenix_crm_is_android_chrome(c.user_agent) and public.phoenix_crm_is_free_height((c.reading_marks->>'altitude')::double precision)
+    and not exists (select 1 from public.phoenix_crm_visits_left_out l where l.visit_id = x.id)
+) < 8
+union all
+select g.p, 'height_off_ground', '', count(*)::integer, count(distinct g.d)::integer, min(g.t), max(g.t),
+  jsonb_build_object('farthest_metres', round(max(abs(g.off))), 'examples', (
+    select jsonb_agg(jsonb_build_object('at', e.t, 'lat', e.lat, 'lon', e.lon, 'height', round(e.height::numeric), 'off', round(e.off::numeric),
+      'people', e.people, 'customer_id', e.customer_id) order by e.t desc)
+    from (select * from off_ground x where x.p = g.p order by x.t desc limit 3) e))
+from off_ground g group by g.p having count(*) >= 2 and count(distinct g.customer_id) >= 2
 union all
 select r.p, 'one_phone_two_people', r.owner, sum(r.n)::integer, sum(r.days)::integer, min(r.first_at), max(r.last_at),
   jsonb_build_object('phones', count(*))
@@ -13277,7 +13377,7 @@ begin
       from phx_import_rows r
       where not r.conflict
       order by r.visit_date, r.captured_at, r.id
-      on conflict (seat_id, customer_id, visit_date, is_test) do nothing
+      on conflict (seat_id, customer_id, visit_date, is_test) where not far_refused do nothing
       returning id
     )
     insert into phx_import_written (id) select ins.id from ins;
@@ -13656,6 +13756,21 @@ $$;
 ALTER FUNCTION public.phoenix_crm_is_fine_error(p_error double precision) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_is_free_height(double precision); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_is_free_height(p_height double precision) RETURNS boolean
+    LANGUAGE sql IMMUTABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case when abs(p_height) between 1e-6 and 1e6
+    then abs(p_height - round(p_height::numeric, 3)::double precision) > 1e-9 * greatest(1, abs(p_height)) and p_height::real::double precision <> p_height
+    else false end
+$$;
+
+ALTER FUNCTION public.phoenix_crm_is_free_height(p_height double precision) OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_is_home_line(text, text, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -13720,6 +13835,22 @@ CREATE FUNCTION public.phoenix_crm_is_super_admin(p_hr_id text) RETURNS boolean
 $$;
 
 ALTER FUNCTION public.phoenix_crm_is_super_admin(p_hr_id text) OWNER TO postgres;
+
+--
+-- Name: phoenix_crm_level_height(double precision, text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_level_height(p_height double precision, p_user_agent text) RETURNS double precision
+    LANGUAGE sql IMMUTABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case
+    when p_user_agent is null or p_user_agent ~* '(HMSCore|Huawei|Harmony)' or abs(p_height) > 1e6 then null
+    when p_user_agent ~* '(iphone|ipad|macintosh)' then p_height + 10
+    else p_height end
+$$;
+
+ALTER FUNCTION public.phoenix_crm_level_height(p_height double precision, p_user_agent text) OWNER TO postgres;
 
 --
 -- Name: phoenix_crm_list_only_reps(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -17804,6 +17935,16 @@ CREATE FUNCTION public.phoenix_crm_report_plan_vs_actual(p_seat_ids text[], p_fr
       and (p_include_test or not v.is_test)
       -- A visit the owner ruled out keeps no plan (26 Dec 2026): the planned day reads as not visited.
       and not exists (select 1 from public.phoenix_crm_visits_left_out lo where lo.visit_id = v.id)
+      -- 🔴 ONE CUSTOMER, ONE ROW A DAY. A rejected visit followed by the real one that day is two rows, and the
+      -- join below would count the planned customer twice, so the rejected one steps aside for the real one.
+      and not (v.far_refused and exists (
+        select 1 from public.phoenix_crm_visits kept
+        where kept.seat_id = v.seat_id
+          and kept.customer_id = v.customer_id
+          and kept.visit_date = v.visit_date
+          and kept.is_test = v.is_test
+          and not kept.far_refused
+      ))
   ),
   joined as (
     select
@@ -20340,6 +20481,8 @@ begin
       and v.customer_id = v_customer.id
       and v.visit_date = v_date
       and v.is_test = v_is_test
+      -- A visit rejected as too far away is no visit, so it never uses up the day (owner, 28 Dec 2026).
+      and not v.far_refused
   ) then
     raise exception 'phoenix_crm:already_visited';
   end if;
@@ -20441,7 +20584,8 @@ begin
     samples_given,
     dwell_seconds, form_open_seconds,
     capture_source, time_anchor_id, offline_seconds, synced_at,
-    photo_lat, photo_lon, photo_accuracy_meters, photo_captured_at
+    photo_lat, photo_lon, photo_accuracy_meters, photo_captured_at,
+    far_refused
   )
   values (
     v_id, v_seat, v_line, v_customer.id, v_list_type, v_date, v_captured_at, v_kind, v_rep, v_manager,
@@ -20465,7 +20609,9 @@ begin
     (p ->> 'photo_lat')::double precision,
     (p ->> 'photo_lon')::double precision,
     (p ->> 'photo_accuracy_meters')::numeric,
-    nullif(p ->> 'photo_captured_at', '')::timestamptz
+    nullif(p ->> 'photo_captured_at', '')::timestamptz,
+    -- Its hold is written before the save (far-visit-safeguards.ts), so a rejected visit is born marked.
+    exists (select 1 from public.phoenix_crm_far_visit_holds h where h.visit_id = v_id and h.status <> 'approved')
   );
 
   -- Everyone who came, BEFORE the off-plan row below: its reviewer trigger reads this list.
@@ -20583,7 +20729,7 @@ begin
           v_source, case when v_source = 'offline_anchor' then v_anchor_id else null end, v_offline_seconds, now(),
           v_id
         )
-        on conflict (seat_id, customer_id, visit_date, is_test) do nothing
+        on conflict (seat_id, customer_id, visit_date, is_test) where not far_refused do nothing
         returning id into v_link_visit;
         v_filed := v_filed || jsonb_build_array(jsonb_build_object(
           'customer_id', v_link.id, 'name', v_link.name, 'visit_id', v_link_visit, 'created', v_link_created
@@ -22223,7 +22369,9 @@ begin
   where pl.shared_place_id = v_shared
     and v.visit_date = new.visit_date
     and v.is_test = new.is_test
-    and not v.offplan_exempt;
+    and not v.offplan_exempt
+    -- A rejected visit is no visit, so the second try is not refused for the room the first one took.
+    and not v.far_refused;
 
   if v_placed >= v_cap then
     raise exception 'phoenix_crm:shared_place_day_full';
@@ -25420,7 +25568,7 @@ CREATE TABLE public.v2_vacation_requests (
     CONSTRAINT v2_vacation_requests_paid_unpaid_duration_check CHECK (((paid_duration_days >= (0)::numeric) AND (unpaid_duration_days >= (0)::numeric) AND (round((paid_duration_days + unpaid_duration_days), 2) = round((duration_days)::numeric, 2)))),
     CONSTRAINT v2_vacation_requests_payment_status_check CHECK ((payment_status = ANY (ARRAY['paid'::text, 'partial'::text, 'unpaid'::text]))),
     CONSTRAINT v2_vacation_requests_status_check CHECK ((status = ANY (ARRAY['needs_assignment'::text, 'pending_manager'::text, 'pending_hr'::text, 'approved'::text, 'rejected'::text, 'returned'::text, 'cancelled'::text]))),
-    CONSTRAINT v2_vacation_requests_unpaid_reason_check CHECK (((unpaid_reason IS NULL) OR (unpaid_reason = ANY (ARRAY['first_six_months'::text, 'insufficient_balance'::text, 'missing_hire_date'::text])))),
+    CONSTRAINT v2_vacation_requests_unpaid_reason_check CHECK (((unpaid_reason IS NULL) OR (unpaid_reason = ANY (ARRAY['first_six_months'::text, 'insufficient_balance'::text, 'late_emergency'::text, 'missing_hire_date'::text])))),
     CONSTRAINT v2_vacation_requests_vacation_type_check CHECK ((vacation_type = ANY (ARRAY['annual'::text, 'emergency'::text, 'sick'::text, 'other'::text, 'compensatory'::text])))
 );
 
@@ -25433,16 +25581,20 @@ ALTER TABLE public.v2_vacation_requests OWNER TO postgres;
 COMMENT ON COLUMN public.v2_vacation_requests.evidence_waiver_note IS 'Owner-granted exception to the evidence requirement (who, when, why). When set, a compensatory day is complete without an attachment. Never write a placeholder attachment path instead.';
 
 --
--- Name: phx_apply_vacation_paid_approval(uuid, text, text, text, text, text, timestamp with time zone, numeric, date, date, numeric, text); Type: FUNCTION; Schema: public; Owner: postgres
+-- Name: phx_apply_vacation_paid_approval(uuid, text, text, text, text, text, timestamp with time zone, numeric, date, date, numeric, text, text[], numeric, numeric, date); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
-CREATE FUNCTION public.phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text) RETURNS public.v2_vacation_requests
+CREATE FUNCTION public.phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date) RETURNS public.v2_vacation_requests
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
 declare
-  v_employee_hr_id text;
+  v_annual_pool constant boolean := p_vacation_type in ('annual', 'emergency');
+  v_hr_ids text[];
+  v_compact_hr_ids text[];
+  v_lock_hr_id text;
   v_used numeric;
+  v_past_days numeric;
   v_balance_before numeric;
   v_paid numeric;
   v_unpaid numeric;
@@ -25461,38 +25613,61 @@ begin
     raise exception 'Vacation request was updated by another user. Refresh and try again.'
       using errcode = '40001';
   end if;
-  v_employee_hr_id := v_row.employee_hr_id;
 
-  -- Serialize ALL paid-balance decisions for this employee for the rest of the
-  -- transaction, so two concurrent approvals in the same period cannot both consume
-  -- the same remaining entitlement. Released automatically at commit/rollback.
-  perform pg_advisory_xact_lock(hashtext(lower(v_employee_hr_id)));
+  -- The person's own HR ID and any earlier record's (src/lib/employees/continuous-service.ts).
+  select array_agg(distinct lower(ids.hr_id) order by lower(ids.hr_id)) into v_hr_ids
+  from unnest(array_append(coalesce(p_earlier_hr_ids, '{}'::text[]), v_row.employee_hr_id)) as ids(hr_id)
+  where coalesce(ids.hr_id, '') <> '';
+  select array_agg(distinct regexp_replace(ids.hr_id, '[^a-z0-9]+', '', 'g')) into v_compact_hr_ids
+  from unnest(v_hr_ids) as ids(hr_id);
 
-  -- Authoritative used-paid-days in the balance period. Mirrors approvedPaidDaysInPeriod:
-  -- annual and emergency share one period bucket; other types match exactly. paid_duration_days
-  -- is NOT NULL, so summing it is equivalent to the JS branch.
-  select coalesce(sum(paid_duration_days), 0) into v_used
-  from public.v2_vacation_requests
-  where lower(employee_hr_id) = lower(v_employee_hr_id)
-    and status = 'approved'
-    and id <> p_request_id
-    and start_date >= p_period_start
-    and start_date <  p_period_end
-    and (
-      (p_vacation_type in ('annual', 'emergency') and vacation_type in ('annual', 'emergency'))
-      or (p_vacation_type not in ('annual', 'emergency') and vacation_type = p_vacation_type)
-    );
+  -- Serialize ALL paid-balance decisions for this person for the rest of the transaction, so two
+  -- concurrent approvals in the same period cannot both consume the same remaining entitlement.
+  -- One lock per HR ID, always in the same order. Released automatically at commit/rollback.
+  foreach v_lock_hr_id in array v_hr_ids loop
+    perform pg_advisory_xact_lock(hashtext(v_lock_hr_id));
+  end loop;
 
-  -- ADDED 2026-09-15: annual leave already spent on attendance deductions. Same pool as annual
-  -- and emergency requests, same lock (phx_attendance_settle_digest_line takes it too).
-  if p_vacation_type in ('annual', 'emergency') then
-    v_used := v_used + coalesce((
-      select sum(days)
-      from public.attendance_annual_balance_charges
-      where lower(employee_hr_id) = lower(v_employee_hr_id)
-        and work_date >= p_period_start
-        and work_date <  p_period_end
-    ), 0);
+  -- Every paid day the balance has already been spent on. Mirrors approvedPaidDaysInPeriod: annual
+  -- and emergency are one pool, which leave-balance charges and payroll settlements also draw on;
+  -- any other type counts its own requests alone.
+  with spent as (
+    select r.start_date as spent_on, r.paid_duration_days as days
+    from public.v2_vacation_requests r
+    where lower(r.employee_hr_id) = any (v_hr_ids)
+      and r.status = 'approved'
+      and r.id <> p_request_id
+      and case when v_annual_pool then r.vacation_type in ('annual', 'emergency')
+               else r.vacation_type = p_vacation_type end
+    union all
+    select c.work_date, c.days
+    from public.attendance_annual_balance_charges c
+    where v_annual_pool
+      and lower(c.employee_hr_id) = any (v_hr_ids)
+    union all
+    select s.start_date, s.balance_days_consumed
+    from public.payroll_copilot_vacation_settlements s
+    where v_annual_pool
+      and s.employee_hr_id_compact = any (v_compact_hr_ids)
+      and s.settlement_method in ('balance', 'partial_balance', 'defer_to_balance')
+      and s.superseded_at is null
+  )
+  select
+    coalesce(sum(days) filter (where spent_on >= p_period_start and spent_on < p_period_end), 0),
+    coalesce(sum(days) filter (where spent_on >= p_past_from and spent_on < p_period_start), 0)
+  into v_used, v_past_days
+  from spent;
+
+  if v_annual_pool then
+    -- The carried debt, and the unused days inside p_entitlement_days, were worked out from the days
+    -- of the leave years before this one. If those moved since, this price is no longer true.
+    -- Compared at 3 decimals, the ledger's own: the service adds in floating point, and at 2 a total
+    -- such as 0.785 rounds one way there and the other way here, refusing the person every time.
+    if p_seen_past_days is not null and round(v_past_days, 3) <> round(p_seen_past_days, 3) then
+      raise exception 'The leave balance changed while this request was being approved. Refresh and try again.'
+        using errcode = '40001';
+    end if;
+    v_used := v_used + greatest(0, coalesce(p_carried_debt_days, 0));
   end if;
 
   -- Paid/unpaid split (mirrors splitVacationPayment; roundDays = round to 2 decimals).
@@ -25538,13 +25713,13 @@ begin
 end;
 $$;
 
-ALTER FUNCTION public.phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text) OWNER TO postgres;
+ALTER FUNCTION public.phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date) OWNER TO postgres;
 
 --
--- Name: phx_apply_vacation_paid_approval_with_step(uuid, text, uuid, text, text, text, text, text, timestamp with time zone, numeric, date, date, numeric, text); Type: FUNCTION; Schema: public; Owner: postgres
+-- Name: phx_apply_vacation_paid_approval_with_step(uuid, text, uuid, text, text, text, text, text, timestamp with time zone, numeric, date, date, numeric, text, text[], numeric, numeric, date); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
-CREATE FUNCTION public.phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text) RETURNS public.v2_vacation_requests
+CREATE FUNCTION public.phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[] DEFAULT '{}'::text[], p_carried_debt_days numeric DEFAULT 0, p_seen_past_days numeric DEFAULT NULL::numeric, p_past_from date DEFAULT NULL::date) RETURNS public.v2_vacation_requests
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -25576,7 +25751,11 @@ begin
     p_period_start,
     p_period_end,
     p_duration_days,
-    p_vacation_type
+    p_vacation_type,
+    p_earlier_hr_ids,
+    p_carried_debt_days,
+    p_seen_past_days,
+    p_past_from
   );
   if v_row.id is null then
     raise exception 'Vacation request was updated by another user. Refresh and try again.'
@@ -25587,7 +25766,7 @@ begin
 end;
 $$;
 
-ALTER FUNCTION public.phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text) OWNER TO postgres;
+ALTER FUNCTION public.phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date) OWNER TO postgres;
 
 --
 -- Name: phx_apply_vacation_step_decision(uuid, text, uuid, text, text, text, text, timestamp with time zone, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
@@ -46536,6 +46715,42 @@ $$;
 ALTER FUNCTION public.phx_replace_salary_batch(p_batch_id uuid, p_expected_month integer, p_expected_year integer, p_file_name text, p_uploaded_by text, p_records jsonb, p_flags jsonb, p_updated_at timestamp with time zone) OWNER TO postgres;
 
 --
+-- Name: phx_report_it_save_comment_finds(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_report_it_save_comment_finds(p_rows jsonb) RETURNS integer
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_count integer;
+begin
+  insert into public.report_it_comment_finds as f
+    (visit_id, kind, quote, visit_date, products, customer_name, seat_id, line_code)
+  select r.visit_id, r.kind, r.quote, r.visit_date, coalesce(r.products, '{}'), r.customer_name, r.seat_id, r.line_code
+    from jsonb_to_recordset(coalesce(p_rows, '[]'::jsonb)) as r(
+      visit_id uuid, kind text, quote text, visit_date date, products text[], customer_name text, seat_id text, line_code text
+    )
+   where r.visit_id is not null
+  on conflict (visit_id) do update
+    set kind = excluded.kind,
+        quote = excluded.quote,
+        products = excluded.products,
+        customer_name = excluded.customer_name,
+        status = 'new',
+        decided_by_hr_id = null,
+        decided_at = null,
+        told_at = null,
+        updated_at = now()
+    where f.quote is distinct from excluded.quote or f.kind is distinct from excluded.kind;
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+
+ALTER FUNCTION public.phx_report_it_save_comment_finds(p_rows jsonb) OWNER TO postgres;
+
+--
 -- Name: phx_report_it_set_dashboard_access(text, boolean, text, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -46580,6 +46795,59 @@ end;
 $$;
 
 ALTER FUNCTION public.phx_report_it_set_dashboard_access(p_hr_id text, p_grant boolean, p_actor_hr_id text, p_metadata jsonb) OWNER TO postgres;
+
+--
+-- Name: phx_report_it_set_find_status(uuid, text, text, text, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_report_it_set_find_status(p_find_id uuid, p_from text, p_to text, p_actor_hr_id text, p_metadata jsonb DEFAULT '{}'::jsonb) RETURNS boolean
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_id uuid;
+begin
+  if p_find_id is null then
+    raise exception 'Validation: a comment is required.' using errcode = '22023';
+  end if;
+  if nullif(btrim(p_actor_hr_id), '') is null then
+    raise exception 'Validation: the person making the change is required.' using errcode = '22023';
+  end if;
+  if not coalesce(
+    (p_from = 'new' and p_to in ('following_up', 'not_side_effect'))
+    or (p_from = 'following_up' and p_to in ('done', 'not_side_effect')),
+    false
+  ) then
+    raise exception 'Validation: a comment cannot move from % to %.', p_from, p_to using errcode = '22023';
+  end if;
+
+  update public.report_it_comment_finds
+     set status = p_to,
+         decided_by_hr_id = p_actor_hr_id,
+         decided_at = now(),
+         updated_at = now()
+   where id = p_find_id
+     and kind = 'side_effect'
+     and status = p_from
+  returning id into v_id;
+
+  -- Not found, or somebody else already moved it: nothing changed, so nothing is logged.
+  if v_id is null then
+    return false;
+  end if;
+
+  insert into public.report_it_audit_logs (report_id, actor_hr_id, action, metadata)
+  values (
+    null,
+    p_actor_hr_id,
+    'comment_status_changed',
+    coalesce(p_metadata, '{}'::jsonb) || jsonb_build_object('findId', p_find_id, 'from', p_from, 'to', p_to)
+  );
+  return true;
+end;
+$$;
+
+ALTER FUNCTION public.phx_report_it_set_find_status(p_find_id uuid, p_from text, p_to text, p_actor_hr_id text, p_metadata jsonb) OWNER TO postgres;
 
 --
 -- Name: phx_report_it_set_status(uuid, text, text, text, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
@@ -59067,7 +59335,7 @@ CREATE TABLE public.ats_interview_bookings (
     CONSTRAINT ats_interview_bookings_location_length CHECK (((location IS NULL) OR (char_length(location) <= 300))),
     CONSTRAINT ats_interview_bookings_notes_length CHECK (((notes IS NULL) OR (length(notes) <= 1000))),
     CONSTRAINT ats_interview_bookings_office_has_no_meeting CHECK (((platform = 'zoom'::text) OR ((zoom_status = 'not_needed'::text) AND (zoom_meeting_id IS NULL) AND (zoom_join_url IS NULL)))),
-    CONSTRAINT ats_interview_bookings_outcome_valid CHECK (((outcome IS NULL) OR (outcome = ANY (ARRAY['attended'::text, 'shortlisted'::text, 'backup'::text, 'rejected'::text, 'prioritized'::text, 'did_not_come'::text, 'will_reschedule'::text, 'no_answer'::text, 'withdrew'::text])))),
+    CONSTRAINT ats_interview_bookings_outcome_valid CHECK (((outcome IS NULL) OR (outcome = ANY (ARRAY['attended'::text, 'shortlisted'::text, 'backup'::text, 'rejected'::text, 'prioritized'::text, 'selected'::text, 'did_not_come'::text, 'will_reschedule'::text, 'no_answer'::text, 'withdrew'::text])))),
     CONSTRAINT ats_interview_bookings_platform_valid CHECK ((platform = ANY (ARRAY['in_office'::text, 'zoom'::text, 'phone'::text]))),
     CONSTRAINT ats_interview_bookings_round_known CHECK (((interview_round IS NULL) OR (interview_round = ANY (ARRAY['hr_first'::text, 'dsm'::text, 'rsm'::text, 'hr_manager'::text, 'nsm_final'::text, 'joint_final'::text])))),
     CONSTRAINT ats_interview_bookings_zoom_status_valid CHECK ((zoom_status = ANY (ARRAY['not_needed'::text, 'created'::text, 'not_connected'::text, 'failed'::text])))
@@ -59243,7 +59511,7 @@ CREATE TABLE public.ats_interview_invitations (
     sent_by_hr_id text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT ats_interview_invitations_channel_valid CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'email'::text]))),
-    CONSTRAINT ats_interview_invitations_kind_valid CHECK ((kind = ANY (ARRAY['invitation'::text, 'company_details'::text]))),
+    CONSTRAINT ats_interview_invitations_kind_valid CHECK ((kind = ANY (ARRAY['invitation'::text, 'company_details'::text, 'rejection_feedback'::text]))),
     CONSTRAINT ats_interview_invitations_recipient_valid CHECK ((recipient = ANY (ARRAY['candidate'::text, 'interviewer'::text]))),
     CONSTRAINT ats_interview_invitations_status_valid CHECK ((status = ANY (ARRAY['sent'::text, 'opened'::text, 'failed'::text])))
 );
@@ -63701,6 +63969,7 @@ CREATE TABLE public.phoenix_crm_visits (
     ireports360_kpi_counted boolean DEFAULT false NOT NULL,
     archived_at timestamp with time zone,
     archive_reason text,
+    far_refused boolean DEFAULT false NOT NULL,
     CONSTRAINT phoenix_crm_visits_accuracy CHECK (((accuracy_meters IS NULL) OR (accuracy_meters >= (0)::numeric))),
     CONSTRAINT phoenix_crm_visits_archive_reason CHECK ((((archive_reason IS NULL) OR (archive_reason = ANY (ARRAY['campaign'::text, 'no_checkin_location'::text, 'far'::text]))) AND ((archived_at IS NULL) = (archive_reason IS NULL)))),
     CONSTRAINT phoenix_crm_visits_capture_source CHECK ((capture_source = ANY (ARRAY['slot'::text, 'offline_anchor'::text, 'server'::text, 'admin'::text]))),
@@ -63884,6 +64153,12 @@ COMMENT ON COLUMN public.phoenix_crm_visits.ireports360_kpi_counted IS 'A copied
 --
 
 COMMENT ON COLUMN public.phoenix_crm_visits.archived_at IS 'A copied visit that is not a visit (a campaign visit, or no check-in location), or a converted one whose check-in lay more than 500 m from the validated place (far, kept by the trigger phoenix_crm_visits_old_system_kpi). Owner, 2026-11-07. Never deleted, counted nowhere, shown on no visit screen. Its old visits are in phoenix_crm_visit_archive.';
+
+--
+-- Name: COLUMN phoenix_crm_visits.far_refused; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.phoenix_crm_visits.far_refused IS 'The visit was rejected as submitted away from the customer''s place (its phoenix_crm_far_visit_holds row is not approved). It counts in nothing and does not use up the day.';
 
 --
 -- Name: CONSTRAINT phoenix_crm_visits_list_type ON phoenix_crm_visits; Type: COMMENT; Schema: public; Owner: postgres
@@ -65544,6 +65819,22 @@ ALTER TABLE public.daily_deductions_disputes OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.daily_deductions_disputes IS 'A dispute an employee raised on a RELEASED daily deduction line (owner, 2026-11-13). Keeps its own copy of the line, because a withdrawn line is deleted. Accepted = the line is withdrawn and month-end collection never charges those days for that category again (src/lib/daily-deductions/accepted-dispute-days.ts). Service-role only; the audience rule is in src/lib/dispute-center/daily.ts.';
+
+--
+-- Name: daily_deductions_found; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.daily_deductions_found (
+    connector text NOT NULL,
+    range_from date NOT NULL,
+    range_to date NOT NULL,
+    days jsonb DEFAULT '[]'::jsonb NOT NULL,
+    computed_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT daily_deductions_found_days CHECK ((jsonb_typeof(days) = 'array'::text)),
+    CONSTRAINT daily_deductions_found_range CHECK ((range_from <= range_to))
+);
+
+ALTER TABLE public.daily_deductions_found OWNER TO postgres;
 
 --
 -- Name: database_restarts; Type: TABLE; Schema: public; Owner: postgres
@@ -68885,6 +69176,8 @@ CREATE TABLE public.fino_people (
     news_seen_on date,
     birthday_seen_on date,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    off_since timestamp with time zone,
+    off_by text,
     CONSTRAINT fino_people_saved CHECK ((cardinality(saved_questions) <= 40)),
     CONSTRAINT fino_people_since CHECK (((news_since IS NULL) OR (news_since < figures_on)))
 );
@@ -75937,7 +76230,7 @@ CREATE TABLE public.phoenix_crm_location_patterns (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT phoenix_crm_location_patterns_other_check CHECK (((pattern = 'one_phone_two_people'::text) = (other_hr_id <> ''::text))),
-    CONSTRAINT phoenix_crm_location_patterns_pattern_check CHECK ((pattern = ANY (ARRAY['home_line'::text, 'held_point'::text, 'two_number_styles'::text, 'one_phone_two_people'::text, 'long_points'::text, 'still_readings'::text])))
+    CONSTRAINT phoenix_crm_location_patterns_pattern_check CHECK ((pattern = ANY (ARRAY['home_line'::text, 'held_point'::text, 'two_number_styles'::text, 'one_phone_two_people'::text, 'long_points'::text, 'still_readings'::text, 'made_up_height'::text, 'height_off_ground'::text])))
 );
 
 ALTER TABLE public.phoenix_crm_location_patterns OWNER TO postgres;
@@ -77464,6 +77757,33 @@ ALTER TABLE public.phoenix_crm_removed_visits OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.phoenix_crm_removed_visits IS 'A visit the Super Admin entered for a rep and then removed as a mistake (owner, 2026-10-01), with the visit, its off-plan approval and that approval''s events as they stood. Production has no point-in-time recovery, so a removal keeps its own copy.';
+
+--
+-- Name: phoenix_crm_rep_customer_far_lines; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.phoenix_crm_rep_customer_far_lines (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    rep_hr_id text NOT NULL,
+    customer_id uuid NOT NULL,
+    max_meters integer NOT NULL,
+    set_by_hr_id text NOT NULL,
+    note text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    ended_at timestamp with time zone,
+    ended_by_hr_id text,
+    CONSTRAINT phoenix_crm_rep_customer_far_lines_ended_check CHECK (((ended_at IS NULL) = (ended_by_hr_id IS NULL))),
+    CONSTRAINT phoenix_crm_rep_customer_far_lines_meters_check CHECK (((max_meters >= 50) AND (max_meters <= 500))),
+    CONSTRAINT phoenix_crm_rep_customer_far_lines_rep_check CHECK (((rep_hr_id = upper(btrim(rep_hr_id))) AND (rep_hr_id <> ''::text)))
+);
+
+ALTER TABLE public.phoenix_crm_rep_customer_far_lines OWNER TO postgres;
+
+--
+-- Name: TABLE phoenix_crm_rep_customer_far_lines; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.phoenix_crm_rep_customer_far_lines IS 'The narrower distance the owner set for one rep at one customer (31 December 2026). The refusal of a rep''s own visit reads it (loadOwnFarLines). No screen writes it, the rep is told nothing new, and whoever reads refused tries sees the line that refused one.';
 
 --
 -- Name: phoenix_crm_settings; Type: TABLE; Schema: public; Owner: postgres
@@ -80237,6 +80557,39 @@ CREATE TABLE public.report_it_audit_logs (
 );
 
 ALTER TABLE public.report_it_audit_logs OWNER TO postgres;
+
+--
+-- Name: report_it_comment_finds; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.report_it_comment_finds (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    visit_id uuid,
+    kind text NOT NULL,
+    quote text NOT NULL,
+    visit_date date NOT NULL,
+    products text[] DEFAULT '{}'::text[] NOT NULL,
+    customer_name text,
+    seat_id text,
+    line_code text,
+    status text DEFAULT 'new'::text NOT NULL,
+    decided_by_hr_id text,
+    decided_at timestamp with time zone,
+    told_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT report_it_comment_finds_kind_check CHECK ((kind = ANY (ARRAY['side_effect'::text, 'taste'::text]))),
+    CONSTRAINT report_it_comment_finds_quote_check CHECK ((btrim(quote) <> ''::text)),
+    CONSTRAINT report_it_comment_finds_status_check CHECK ((status = ANY (ARRAY['new'::text, 'following_up'::text, 'done'::text, 'not_side_effect'::text])))
+);
+
+ALTER TABLE public.report_it_comment_finds OWNER TO postgres;
+
+--
+-- Name: TABLE report_it_comment_finds; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.report_it_comment_finds IS 'Sentences in visit comments that may describe a side effect or a bad taste. Read by the Report It desk, decided by a person; never a counted adverse reaction and never a mark on a rep.';
 
 --
 -- Name: report_it_dashboard_access; Type: TABLE; Schema: public; Owner: postgres
@@ -86818,6 +87171,13 @@ ALTER TABLE ONLY public.daily_deductions_disputes
     ADD CONSTRAINT daily_deductions_disputes_pkey PRIMARY KEY (id);
 
 --
+-- Name: daily_deductions_found daily_deductions_found_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.daily_deductions_found
+    ADD CONSTRAINT daily_deductions_found_pkey PRIMARY KEY (connector);
+
+--
 -- Name: daily_deductions_lines daily_deductions_lines_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -89960,6 +90320,13 @@ ALTER TABLE ONLY public.phoenix_crm_removed_visits
     ADD CONSTRAINT phoenix_crm_removed_visits_pkey PRIMARY KEY (id);
 
 --
+-- Name: phoenix_crm_rep_customer_far_lines phoenix_crm_rep_customer_far_lines_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_rep_customer_far_lines
+    ADD CONSTRAINT phoenix_crm_rep_customer_far_lines_pkey PRIMARY KEY (id);
+
+--
 -- Name: phoenix_crm_rep_entry_days_cache phoenix_crm_rep_entry_days_cache_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -90126,13 +90493,6 @@ ALTER TABLE ONLY public.phoenix_crm_visit_resend_log
 
 ALTER TABLE ONLY public.phoenix_crm_visits_left_out
     ADD CONSTRAINT phoenix_crm_visits_left_out_pkey PRIMARY KEY (visit_id);
-
---
--- Name: phoenix_crm_visits phoenix_crm_visits_one_a_day; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.phoenix_crm_visits
-    ADD CONSTRAINT phoenix_crm_visits_one_a_day UNIQUE (seat_id, customer_id, visit_date, is_test);
 
 --
 -- Name: phoenix_crm_visits phoenix_crm_visits_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -90714,6 +91074,20 @@ ALTER TABLE ONLY public.rep_rank_standings
 
 ALTER TABLE ONLY public.report_it_audit_logs
     ADD CONSTRAINT report_it_audit_logs_pkey PRIMARY KEY (id);
+
+--
+-- Name: report_it_comment_finds report_it_comment_finds_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.report_it_comment_finds
+    ADD CONSTRAINT report_it_comment_finds_pkey PRIMARY KEY (id);
+
+--
+-- Name: report_it_comment_finds report_it_comment_finds_visit_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.report_it_comment_finds
+    ADD CONSTRAINT report_it_comment_finds_visit_id_key UNIQUE (visit_id);
 
 --
 -- Name: report_it_dashboard_access report_it_dashboard_access_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -98783,6 +99157,18 @@ CREATE INDEX phoenix_crm_refused_readings_told_idx ON public.phoenix_crm_refused
 CREATE INDEX phoenix_crm_removed_visits_seat_idx ON public.phoenix_crm_removed_visits USING btree (seat_id, visit_date DESC);
 
 --
+-- Name: phoenix_crm_rep_customer_far_lines_customer; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_rep_customer_far_lines_customer ON public.phoenix_crm_rep_customer_far_lines USING btree (customer_id);
+
+--
+-- Name: phoenix_crm_rep_customer_far_lines_one_in_force; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX phoenix_crm_rep_customer_far_lines_one_in_force ON public.phoenix_crm_rep_customer_far_lines USING btree (customer_id, rep_hr_id) WHERE (ended_at IS NULL);
+
+--
 -- Name: phoenix_crm_rep_entry_days_cache_crm_day_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -99053,6 +99439,12 @@ CREATE INDEX phoenix_crm_visits_customer_idx ON public.phoenix_crm_visits USING 
 CREATE INDEX phoenix_crm_visits_day_idx ON public.phoenix_crm_visits USING btree (visit_date, is_test);
 
 --
+-- Name: phoenix_crm_visits_detail_edited_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_visits_detail_edited_idx ON public.phoenix_crm_visits USING btree (detail_edited_at) WHERE (detail_edited_at IS NOT NULL);
+
+--
 -- Name: phoenix_crm_visits_entered_by_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -99087,6 +99479,12 @@ CREATE INDEX phoenix_crm_visits_objection_idx ON public.phoenix_crm_visits USING
 --
 
 CREATE INDEX phoenix_crm_visits_offline_idx ON public.phoenix_crm_visits USING btree (capture_source, captured_at DESC) WHERE (capture_source <> 'slot'::text);
+
+--
+-- Name: phoenix_crm_visits_one_a_day; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX phoenix_crm_visits_one_a_day ON public.phoenix_crm_visits USING btree (seat_id, customer_id, visit_date, is_test) WHERE (NOT far_refused);
 
 --
 -- Name: phoenix_crm_visits_photo_uidx; Type: INDEX; Schema: public; Owner: postgres
@@ -99681,6 +100079,18 @@ CREATE INDEX rep_rank_standings_rep_idx ON public.rep_rank_standings USING btree
 --
 
 CREATE INDEX rep_rank_standings_window_idx ON public.rep_rank_standings USING btree (window_kind, window_from);
+
+--
+-- Name: report_it_comment_finds_kind_day_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX report_it_comment_finds_kind_day_idx ON public.report_it_comment_finds USING btree (kind, visit_date DESC);
+
+--
+-- Name: report_it_comment_finds_open_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX report_it_comment_finds_open_idx ON public.report_it_comment_finds USING btree (visit_date DESC) WHERE ((kind = 'side_effect'::text) AND (status = ANY (ARRAY['new'::text, 'following_up'::text])));
 
 --
 -- Name: salary_batches_period_hash_uniq; Type: INDEX; Schema: public; Owner: postgres
@@ -101799,6 +102209,12 @@ CREATE CONSTRAINT TRIGGER phoenix_crm_customers_validated_has_place AFTER UPDATE
 --
 
 CREATE TRIGGER phoenix_crm_customers_write_contact_name_row AFTER INSERT OR UPDATE OF status, name, speciality, customer_type, phone ON public.phoenix_crm_customers FOR EACH ROW WHEN (((new.reference_contact_crm_id IS NULL) AND (NOT new.is_test) AND (new.status = ANY (ARRAY['active'::text, 'pending'::text, 'dropped'::text])) AND (NOT new.campaign_visit_holder))) EXECUTE FUNCTION public.phoenix_crm_customers_write_contact_name_row();
+
+--
+-- Name: phoenix_crm_far_visit_holds phoenix_crm_far_hold_marks_visit; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER phoenix_crm_far_hold_marks_visit AFTER INSERT OR DELETE OR UPDATE OF status ON public.phoenix_crm_far_visit_holds FOR EACH ROW EXECUTE FUNCTION public.phoenix_crm_far_hold_marks_visit();
 
 --
 -- Name: phoenix_crm_list_requests phoenix_crm_list_requests_with_rep_guard; Type: TRIGGER; Schema: public; Owner: postgres
@@ -105793,6 +106209,13 @@ ALTER TABLE ONLY public.phoenix_crm_refused_readings
     ADD CONSTRAINT phoenix_crm_refused_readings_shared_place_id_fkey FOREIGN KEY (shared_place_id) REFERENCES public.phoenix_crm_shared_places(id) ON DELETE SET NULL;
 
 --
+-- Name: phoenix_crm_rep_customer_far_lines phoenix_crm_rep_customer_far_lines_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_rep_customer_far_lines
+    ADD CONSTRAINT phoenix_crm_rep_customer_far_lines_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.phoenix_crm_customers(id) ON DELETE CASCADE;
+
+--
 -- Name: phoenix_crm_shared_place_timetable_marks phoenix_crm_shared_place_timetable_marks_shared_place_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -106407,6 +106830,13 @@ ALTER TABLE ONLY public.rep_performance_appraisals
 
 ALTER TABLE ONLY public.report_it_audit_logs
     ADD CONSTRAINT report_it_audit_logs_report_id_fkey FOREIGN KEY (report_id) REFERENCES public.report_it_reports(id) ON DELETE CASCADE;
+
+--
+-- Name: report_it_comment_finds report_it_comment_finds_visit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.report_it_comment_finds
+    ADD CONSTRAINT report_it_comment_finds_visit_id_fkey FOREIGN KEY (visit_id) REFERENCES public.phoenix_crm_visits(id) ON DELETE SET NULL;
 
 --
 -- Name: salary_flags salary_flags_batch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
@@ -108405,6 +108835,12 @@ ALTER TABLE public.daily_deductions_disputes ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY daily_deductions_disputes_service_role_all ON public.daily_deductions_disputes TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: daily_deductions_found; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.daily_deductions_found ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: daily_deductions_lines; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -111839,6 +112275,18 @@ ALTER TABLE public.phoenix_crm_removed_visits ENABLE ROW LEVEL SECURITY;
 CREATE POLICY phoenix_crm_removed_visits_service_role ON public.phoenix_crm_removed_visits TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: phoenix_crm_rep_customer_far_lines; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_rep_customer_far_lines ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: phoenix_crm_rep_customer_far_lines phoenix_crm_rep_customer_far_lines_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phoenix_crm_rep_customer_far_lines_service_role ON public.phoenix_crm_rep_customer_far_lines TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: phoenix_crm_rep_entry_days_cache; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -113283,6 +113731,18 @@ ALTER TABLE public.rep_rank_standings ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.report_it_audit_logs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: report_it_comment_finds; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.report_it_comment_finds ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: report_it_comment_finds report_it_comment_finds_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY report_it_comment_finds_service_role ON public.report_it_comment_finds TO service_role USING (true) WITH CHECK (true);
 
 --
 -- Name: report_it_dashboard_access; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -116236,6 +116696,13 @@ REVOKE ALL ON FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) FRO
 GRANT ALL ON FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) TO service_role;
 
 --
+-- Name: FUNCTION phoenix_crm_far_hold_marks_visit(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_far_hold_marks_visit() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_far_hold_marks_visit() TO service_role;
+
+--
 -- Name: FUNCTION phoenix_crm_file_and_decide_request(p jsonb); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -116313,6 +116780,13 @@ REVOKE ALL ON FUNCTION public.phoenix_crm_is_fine_error(p_error double precision
 GRANT ALL ON FUNCTION public.phoenix_crm_is_fine_error(p_error double precision) TO service_role;
 
 --
+-- Name: FUNCTION phoenix_crm_is_free_height(p_height double precision); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_is_free_height(p_height double precision) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_is_free_height(p_height double precision) TO service_role;
+
+--
 -- Name: FUNCTION phoenix_crm_is_home_line(p_hr_id text, p_address text, p_at timestamp with time zone); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -116332,6 +116806,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_is_long_point(p_lat double precision, p
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_is_super_admin(p_hr_id text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_is_super_admin(p_hr_id text) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_level_height(p_height double precision, p_user_agent text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_level_height(p_height double precision, p_user_agent text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_level_height(p_height double precision, p_user_agent text) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_list_only_reps(); Type: ACL; Schema: public; Owner: postgres
@@ -117234,18 +117715,18 @@ GRANT ALL ON FUNCTION public.phx_apply_direct_order_decision(p_request_id uuid, 
 GRANT ALL ON TABLE public.v2_vacation_requests TO service_role;
 
 --
--- Name: FUNCTION phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text); Type: ACL; Schema: public; Owner: postgres
+-- Name: FUNCTION phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date); Type: ACL; Schema: public; Owner: postgres
 --
 
-REVOKE ALL ON FUNCTION public.phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text) TO service_role;
+REVOKE ALL ON FUNCTION public.phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_apply_vacation_paid_approval(p_request_id uuid, p_expected_status text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date) TO service_role;
 
 --
--- Name: FUNCTION phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text); Type: ACL; Schema: public; Owner: postgres
+-- Name: FUNCTION phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date); Type: ACL; Schema: public; Owner: postgres
 --
 
-REVOKE ALL ON FUNCTION public.phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text) TO service_role;
+REVOKE ALL ON FUNCTION public.phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_apply_vacation_paid_approval_with_step(p_request_id uuid, p_expected_status text, p_step_id uuid, p_overridden_by_hr_id text, p_next_status text, p_step text, p_decision_by_hr_id text, p_decision_comment text, p_now timestamp with time zone, p_entitlement_days numeric, p_period_start date, p_period_end date, p_duration_days numeric, p_vacation_type text, p_earlier_hr_ids text[], p_carried_debt_days numeric, p_seen_past_days numeric, p_past_from date) TO service_role;
 
 --
 -- Name: FUNCTION phx_apply_vacation_step_decision(p_request_id uuid, p_expected_status text, p_step_id uuid, p_step_status text, p_decision_comment text, p_overridden_by_hr_id text, p_actor_hr_id text, p_now timestamp with time zone, p_request_patch jsonb); Type: ACL; Schema: public; Owner: postgres
@@ -119233,11 +119714,25 @@ REVOKE ALL ON FUNCTION public.phx_replace_salary_batch(p_batch_id uuid, p_expect
 GRANT ALL ON FUNCTION public.phx_replace_salary_batch(p_batch_id uuid, p_expected_month integer, p_expected_year integer, p_file_name text, p_uploaded_by text, p_records jsonb, p_flags jsonb, p_updated_at timestamp with time zone) TO service_role;
 
 --
+-- Name: FUNCTION phx_report_it_save_comment_finds(p_rows jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_report_it_save_comment_finds(p_rows jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_report_it_save_comment_finds(p_rows jsonb) TO service_role;
+
+--
 -- Name: FUNCTION phx_report_it_set_dashboard_access(p_hr_id text, p_grant boolean, p_actor_hr_id text, p_metadata jsonb); Type: ACL; Schema: public; Owner: postgres
 --
 
 REVOKE ALL ON FUNCTION public.phx_report_it_set_dashboard_access(p_hr_id text, p_grant boolean, p_actor_hr_id text, p_metadata jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_report_it_set_dashboard_access(p_hr_id text, p_grant boolean, p_actor_hr_id text, p_metadata jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phx_report_it_set_find_status(p_find_id uuid, p_from text, p_to text, p_actor_hr_id text, p_metadata jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_report_it_set_find_status(p_find_id uuid, p_from text, p_to text, p_actor_hr_id text, p_metadata jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_report_it_set_find_status(p_find_id uuid, p_from text, p_to text, p_actor_hr_id text, p_metadata jsonb) TO service_role;
 
 --
 -- Name: FUNCTION phx_report_it_set_status(p_report_id uuid, p_from text, p_to text, p_actor_hr_id text, p_metadata jsonb); Type: ACL; Schema: public; Owner: postgres
@@ -121962,6 +122457,12 @@ GRANT ALL ON TABLE public.daily_deductions_dispute_messages TO service_role;
 GRANT ALL ON TABLE public.daily_deductions_disputes TO service_role;
 
 --
+-- Name: TABLE daily_deductions_found; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.daily_deductions_found TO service_role;
+
+--
 -- Name: TABLE database_restarts; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -124284,6 +124785,12 @@ GRANT ALL ON TABLE public.phoenix_crm_removed_plans TO service_role;
 GRANT ALL ON TABLE public.phoenix_crm_removed_visits TO service_role;
 
 --
+-- Name: TABLE phoenix_crm_rep_customer_far_lines; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.phoenix_crm_rep_customer_far_lines TO service_role;
+
+--
 -- Name: TABLE phoenix_crm_settings; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -124722,6 +125229,12 @@ GRANT ALL ON TABLE public.rep_rank_standings TO service_role;
 --
 
 GRANT ALL ON TABLE public.report_it_audit_logs TO service_role;
+
+--
+-- Name: TABLE report_it_comment_finds; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.report_it_comment_finds TO service_role;
 
 --
 -- Name: TABLE report_it_dashboard_access; Type: ACL; Schema: public; Owner: postgres

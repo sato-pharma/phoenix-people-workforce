@@ -510,7 +510,9 @@ async function loadSavedVisitTimes(waitingVisits: Row[]): Promise<Map<string, st
     .from("phoenix_crm_visits")
     .select("seat_id, customer_id, visit_date, is_test, captured_at")
     .in("customer_id", customerIds)
-    .in("visit_date", days);
+    .in("visit_date", days)
+    // A rejected visit never uses up the day (owner, 28 Dec 2026), so the insert would not refuse this one.
+    .eq("far_refused", false);
   throwIfError(read.error);
   for (const visit of (read.data ?? []) as Row[]) {
     const key = cameraVisitDayKey({ seatId: visit.seat_id, customerId: visit.customer_id, day: visit.visit_date, isTest: visit.is_test });

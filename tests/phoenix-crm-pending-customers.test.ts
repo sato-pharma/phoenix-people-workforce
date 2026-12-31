@@ -440,7 +440,7 @@ function runPendingReachableTests() {
   const visits = ["visit-customer-picker.tsx", "visit-log-form.tsx"].map((file) => source(`src/components/phoenix-crm/${file}`)).join("\n");
   assert.match(
     visits,
-    // The picker's line is wrapped since it also says a third visit before validation is refused (31 Oct 2026).
+    // The picker's line is wrapped since it also says a second visit before validation is refused (31 Oct 2026).
     /customer\.pending\s*\?\s*pendingVisitsText\(customer\.visitsThisMonth\)\s*:\s*monthVisitsText\(customer\.visitsThisMonth, customer\.target\)/,
     "the visit form never prints a month standing over visits that count for nothing",
   );

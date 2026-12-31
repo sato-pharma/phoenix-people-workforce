@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
-import { MAP_RTL_TEXT_PLUGIN_URL } from "@/lib/maps/rtl-text-plugin";
+import { MAP_RTL_TEXT_PLUGIN_URL, SHAPER_RETRY_DELAY_MS, warmArabicShaper } from "@/lib/maps/rtl-text-plugin";
 import { recommendResidence, type TerritoryBrick } from "@/lib/territory-management/service";
 
 /**
@@ -33,7 +33,7 @@ function brick(brickId: string, brickName: string, lat: number, lng: number): Te
   };
 }
 
-export function runMapArabicTextTests(): void {
+export async function runMapArabicTextTests(): Promise<void> {
   // ── 1. The plugin: same origin, vendored with its licence, loaded lazily by the one engine ──────────
   assert.equal(MAP_RTL_TEXT_PLUGIN_URL, "/maplibre/mapbox-gl-rtl-text-0.3.0.js", "a same-origin path: the page policy allows no CDN script");
   const pluginFile = `public${MAP_RTL_TEXT_PLUGIN_URL}`;
@@ -46,6 +46,38 @@ export function runMapArabicTextTests(): void {
   assert.match(loader, /loadArabicShaping\(maplibre\)/, "every map load goes through the Arabic shaper");
   assert.match(engine, /setRTLTextPlugin\(MAP_RTL_TEXT_PLUGIN_URL, true\)/, "lazy: fetched only when a tile holds right-to-left text");
   assert.match(engine, /getRTLTextPluginStatus\(\) !== "unavailable"\) return/, "set once: a second call throws in MapLibre");
+
+  // ── 1b. One retry on a slow line (19 Dec 2026: a rep's phone on 3G at 0.05 Mbps lost the worker's only try) ──
+  async function warmWith(results: Array<boolean | Error>): Promise<{ ok: boolean; calls: string[]; pauses: number[] }> {
+    const calls: string[] = [];
+    const pauses: number[] = [];
+    const ok = await warmArabicShaper(
+      async (url) => {
+        calls.push(url);
+        const next = results[calls.length - 1];
+        if (next instanceof Error) throw next;
+        return next ?? false;
+      },
+      async (ms) => {
+        pauses.push(ms);
+      },
+    );
+    return { ok, calls, pauses };
+  }
+  const firstTry = await warmWith([true]);
+  assert.deepEqual(firstTry, { ok: true, calls: [MAP_RTL_TEXT_PLUGIN_URL], pauses: [] }, "a good line downloads once, with no pause");
+  const dropped = await warmWith([new Error("Load failed"), true]);
+  assert.deepEqual(dropped, { ok: true, calls: [MAP_RTL_TEXT_PLUGIN_URL, MAP_RTL_TEXT_PLUGIN_URL], pauses: [SHAPER_RETRY_DELAY_MS] }, "a dropped download is tried once more, after the pause");
+  const refused = await warmWith([false, true]);
+  assert.equal(refused.ok, true, "a refused answer (not ok) is retried the same way");
+  const deadLine = await warmWith([false, new Error("Load failed"), true]);
+  assert.deepEqual(deadLine, { ok: false, calls: [MAP_RTL_TEXT_PLUGIN_URL, MAP_RTL_TEXT_PLUGIN_URL], pauses: [SHAPER_RETRY_DELAY_MS] }, "never a third try, and never a throw");
+  const shaping = engine.slice(engine.indexOf("function loadArabicShaping("), engine.indexOf("function loadMapLibre()"));
+  assert.match(shaping, /warmArabicShaper\(readWholeFile, pauseFor\)\s*\.then\(\(\) => maplibre\.setRTLTextPlugin\(MAP_RTL_TEXT_PLUGIN_URL, true\)\)/, "MapLibre is handed the address only after the page's own download, whatever its outcome");
+  assert.match(engine, /await response\.arrayBuffer\(\)/, "the page reads the file to the end, so the browser keeps it");
+  const config = readFileSync("next.config.ts", "utf8");
+  assert.match(config, /source: "\/maplibre\/:path\*", headers: \[\{ key: "Cache-Control", value: "public, max-age=31536000, immutable" \}\]/, "the versioned shaper is kept by the browser, so the worker's import needs no network");
+  assert.match(MAP_RTL_TEXT_PLUGIN_URL, /-\d+\.\d+\.\d+\.js$/, "the version is in the name, which is what makes a year's cache safe");
 
   // ── 2. Residence reasons isolate every brick name ───────────────────────────────────────────────────
   const rec = recommendResidence("A1", "Heliopolis", [

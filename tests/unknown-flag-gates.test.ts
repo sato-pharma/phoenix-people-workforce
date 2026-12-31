@@ -165,6 +165,7 @@ const PINNED = [
   "scripts/module-memory/proof.mjs",
   "scripts/needs-you.mjs",
   "scripts/new-session.mjs",
+  "scripts/nightly-library-warnings.mjs",
   "scripts/normalize-employee-photos.ts",
   "scripts/outstation/backfill-photo-frames.ts",
   "scripts/outstation/build-train-fares-by-train.mjs",

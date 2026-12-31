@@ -4,10 +4,14 @@ import {
   calculateFirstYearVacationEntitlement,
   calculateVacationDurationDays,
   calculateVacationPayment,
+  emergencySentLate,
   getCompletedVacationPeriodEntitlementDays,
   getEmergencyVacationBalancePeriod,
   getVacationBalancePeriod,
   getVacationPolicyToday,
+  lateTodayWithLaterDays,
+  pricedAsLateEmergency,
+  vacationUnpaidReasonLabel,
   validateVacationRequestPolicy,
 } from "../src/lib/vacation/calculations.ts";
 
@@ -198,9 +202,43 @@ export function runVacationCalculationTests() {
         startDate: "2026-05-19",
         vacationType: "emergency",
       }),
-    /before 10:00 AM/i,
-    "Emergency AM-only requests must be submitted before 10 AM Cairo time",
+    /sent from 11:00 AM Cairo time is unpaid/i,
+    "an AM-only emergency request sent at 11:00 Cairo time is late",
   );
+
+  // THE HOUR (owner, 31 Dec 2026: "IF AFTER 11 AM UNPAID"; 10:00 until then). May is summer time, UTC+3.
+  const late = (sentAt: string, dayPart: "am_only" | "full_day" | "pm_only" = "full_day", vacationType: "annual" | "emergency" = "emergency") =>
+    emergencySentLate({ dayPart, sentAt: new Date(sentAt), startDate: "2026-05-19", vacationType });
+  assert.equal(late("2026-05-19T07:59:59Z"), false, "10:59 is in time");
+  assert.equal(late("2026-05-19T08:00:00Z"), true, "11:00 is late");
+  assert.equal(late("2026-05-18T21:30:00Z"), false, "half past midnight, the same day, is the earliest hour and not the latest");
+  assert.equal(late("2026-05-18T12:00:00Z"), false, "the day before, at any hour, is in time");
+  assert.equal(late("2026-05-20T06:00:00Z"), true, "the day after is late, whatever its hour");
+  assert.equal(late("2026-05-19T16:00:00Z", "pm_only"), false, "an afternoon off is asked for at any hour");
+  assert.equal(late("2026-05-19T16:00:00Z", "full_day", "annual"), false, "annual leave has no hour");
+
+  // TODAY AND LATER DAYS (owner, the same day: "Send today separately"): Annual leave has no hour, so tomorrow added to
+  // a late day paid it. Refused from 11:00; a run that starts later, an afternoon and a day alone are not this.
+  const together = (sentAt: string, over: Partial<Parameters<typeof lateTodayWithLaterDays>[0]> = {}) =>
+    lateTodayWithLaterDays({ dayPart: "full_day", endDate: "2026-05-20", sentAt: new Date(sentAt), startDate: "2026-05-19", vacationType: "annual", ...over });
+  assert.equal(together("2026-05-19T07:59:59Z"), false, "10:59: today and tomorrow in one request");
+  assert.equal(together("2026-05-19T08:00:00Z"), true, "11:00: refused");
+  assert.equal(together("2026-05-18T16:00:00Z"), false, "asked for the evening before");
+  assert.equal(together("2026-05-19T08:00:00Z", { dayPart: "pm_only" }), false, "afternoons have no hour");
+  assert.equal(together("2026-05-19T08:00:00Z", { endDate: "2026-05-19" }), false, "today alone is filed as emergency, and unpaid");
+  assert.equal(together("2026-05-19T08:00:00Z", { vacationType: "sick" }), false, "nobody plans being ill");
+
+  // ITS PRICE. Unpaid from the first day, with the balance untouched and the reason stored.
+  const withBalance = calculateVacationPayment({ approvedPaidDaysInPeriod: 2, durationDays: 1, hireDate: "2025-01-01", startDate: "2026-05-19", vacationType: "emergency" });
+  assert.equal(withBalance.paymentStatus, "paid", "control: the same day, sent in time, is paid");
+  const latePrice = pricedAsLateEmergency(withBalance, 1);
+  assert.deepEqual(
+    [latePrice.paidDurationDays, latePrice.unpaidDurationDays, latePrice.paymentStatus, latePrice.unpaidReason, latePrice.balanceBeforeDays, latePrice.balanceAfterDays],
+    [0, 1, "unpaid", "late_emergency", 19, 19],
+  );
+  assert.equal(vacationUnpaidReasonLabel("late_emergency"), "Unpaid - sent after 11:00 AM");
+  const inFirstSixMonths = calculateVacationPayment({ approvedPaidDaysInPeriod: 0, durationDays: 1, hireDate: "2026-01-01", startDate: "2026-05-19", vacationType: "emergency" });
+  assert.equal(pricedAsLateEmergency(inFirstSixMonths, 1).unpaidReason, "first_six_months", "someone with no paid leave yet is unpaid for that, not for the hour");
 
   validateVacationRequestPolicy({
     dayPart: "pm_only",
@@ -257,7 +295,7 @@ export function runVacationCalculationTests() {
     "A single-day annual request starting today should still count as one vacation day",
   );
 
-  // Regression: getDeferredDebtFromPreviousPeriods (service.ts) walks an employee's history one
+  // Regression: getCarriedDaysFromPreviousPeriods (service.ts) walks an employee's history one
   // period at a time, calling getVacationBalancePeriod with referenceDate === periodStart to
   // identify each past period. For the very first iteration that referenceDate always equals
   // hireDate itself, so the first-year branch's monthly-accrual math reads back 0 months elapsed

@@ -341,10 +341,6 @@ const nextConfig: NextConfig = {
   // matches nothing is exactly how the first attempt shipped green, so tests/pdf-canvas-trace.test.ts
   // asserts these globs resolve to real files rather than merely being present.
   outputFileTracingIncludes: {
-    // The signed PV training sheets (src/lib/pv-training/server.ts), read by the QPPV's page alone.
-    // Deliberately NOT in `public/`: every scan carries real signatures. Server-read only, so it ships
-    // only if it is traced — and this page is not under /api, hence its own key.
-    "/employee-portals/pv-training-evidence": ["./assets/pv-training-sheets/*.jpg"],
     "/api/**/*": [
       "./node_modules/.pnpm/pdfjs-dist@*/node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
       "./assets/tessdata/*.traineddata.gz",
@@ -751,6 +747,11 @@ const nextConfig: NextConfig = {
             // replaced file shows from the second load after the hour is up. Not `immutable`: the
             // names are not content-hashed.
             { source: "/brand/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=3600, stale-while-revalidate=86400" }] },
+            // The map's Arabic shaper (src/lib/maps/rtl-text-plugin.ts) carries its version in its name, so a
+            // new version is a new file and the browser may keep this one for a year. With public/'s default
+            // (max-age=0) every map load asked again, and a rep on a weak line could lose that request and
+            // get a map with no place names (19 Dec 2026, 3G at 0.05 Mbps).
+            { source: "/maplibre/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
           ]
         : []),
     ];

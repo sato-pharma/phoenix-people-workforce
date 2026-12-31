@@ -154,6 +154,38 @@ export async function runSosAddressFirstBrickTests() {
   assert.equal(isFiledOnAnotherBrick("B200-4"), true);
   assert.equal(isFiledOnAnotherBrick("B182-2"), false);
 
+  // فوه moved from Kafr El-Sheikh 2 to Kafr El-Sheikh 1 on 1 August 2026; its old brick keeps the name and the months
+  // before. Ibn Sina's district "FOHA - MOTOBAS" holds both towns and means the Kafr El-Sheikh 2 side, so the address
+  // must be what takes فوه out of it, and must leave مطوبس in it (owner, 28 Dec 2026: "fix the cause").
+  const kafr = {
+    ...base,
+    brickById: new Map([
+      brick("B200-5", "فوه - كفر الشيخ 2", "D17", "D1"), brick("B199-9", "فوه", "D16", "D1"),
+      brick("B200-6", "مطوباس", "D17", "D1"), brick("B199-1", "كفر الشيخ", "D16", "D1"), brick("B200-3", "سيدى سالم", "D17", "D1"),
+    ].map((b) => [b.brickId, b])),
+    customerBrickByKey: new Map([["IS-S RULED", "B200-5"]]),
+    ownerVerifiedCustomerKeys: new Set(["IS-S RULED"]),
+  } as unknown as Crosswalks;
+  const fowa = (address: string, brickId: string) =>
+    addressBrick({ addressValues: [address], baseline: { areaCode: "D17", brickId, regionCode: "D1" }, distributorCode: "IS-S" }, kafr)?.brickId ?? null;
+  for (const label of ["B200-5", "B200-6"]) {
+    for (const address of ["فوه ش البرهامية كفرالشيخ", "فوةالسالمية كفرالشيخ", "ش المستشفى المركزى فوه", "فوةخلف مدرسة فوة الثانوية", "قبريطمركز فوه امام مسجد", "ش الفتح فوه", "فوهش الزهيرى بم احمد"]) {
+      assert.equal(fowa(address, label), "B199-9", `a فوه address leaves the district's side: ${address}`);
+    }
+    assert.notEqual(fowa("امام موقف اسكندرية مطوبس", label), "B199-9", "a مطوبس address never goes to فوه");
+    assert.equal(fowa("سيدى سالم ش الجيش طريق فوه", label) === "B199-9", false, "a road to فوه is not فوه");
+    assert.notEqual(fowa("طريق فوه مطوبس", label), "B199-9", "the road between the two towns is not فوه");
+    assert.notEqual(fowa("فوةمطوبس الزراعىامام مصنع فضل", label), "B199-9", "an address naming both towns is not moved out of the area");
+    assert.equal(fowa("ارض المحاربين", label), null, "an address naming no town keeps the label's answer");
+  }
+  assert.equal(
+    resolveBrick({ addressValues: ["فوه"], customerKey: "IS-S RULED", distributorCode: "IS-S" }, kafr)?.brickId,
+    "B200-5",
+    "an owner ruling still stands above the address",
+  );
+  assert.equal(isFiledOnAnotherBrick("B200-5"), true);
+  assert.equal(isFiledOnAnotherBrick("B199-9"), false);
+
   // ── 6. Feeds the matcher does not read, and Ibn Sina's English column ─────────────────────────
   assert.equal(
     resolveBrick({ addressValues: ["جرجا"], customerKey: "PS TAHTA", distributorCode: "PS-T" }, base)?.brickId,

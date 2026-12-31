@@ -109,8 +109,28 @@ function splitGluedAt(text: string): { readonly jobTitle: string; readonly emplo
   return { employer, jobTitle: title };
 }
 
+const BULLET = /^[•\-–—*]/;
+
+/**
+ * "Relationship Officer" over "Example Bank | Cairo, Egypt" as one heading, without the employer's city, and how
+ * many of the lines above the dates it took. Only the nearest line counts when it names both halves itself, or
+ * when the one over it is a sentence running on from the job before.
+ */
+function headingAboveDates(above: readonly string[]): { readonly heading: string; readonly taken: number } {
+  const second = above[above.length - 1] ?? "";
+  const first = above[above.length - 2] ?? "";
+  const namesBoth = looksLikeJobTitle(second) && TITLE_EMPLOYER_SEPARATORS.slice(0, 5).some((separator) => separator.test(second));
+  if (!first || namesBoth || /^\p{Ll}/u.test(first) || /[.;:]$/.test(first)) return { heading: second, taken: second ? 1 : 0 };
+  const withoutCity = (line: string) => line.split(/\s+\|\s+/)[0]!.trim();
+  const heading =
+    looksLikeJobTitle(second) && !looksLikeJobTitle(first)
+      ? `${second} — ${withoutCity(first)}`
+      : `${first} — ${withoutCity(second)}`;
+  return { heading, taken: 2 };
+}
+
 function looksLikeResponsibility(line: string): boolean {
-  if (/^[•\-–—*]/.test(line.trim())) return true;
+  if (BULLET.test(line.trim())) return true;
   if (line.trim().length > 90) return true;
   const lower = line.toLowerCase();
   return RESPONSIBILITY_VERBS.some((verb) => containsPhrase(lower, verb));
@@ -130,6 +150,9 @@ export function extractWorkHistory(sections: readonly CvSection[]): WorkEntry[] 
 
   const entries: WorkEntry[] = [];
   let open: { range: ParsedDateRange; heading: string; duties: string[] } | null = null;
+  // The one or two lines straight above, back to the last bullet: a title and its employer when the dates are
+  // printed UNDER them ("Relationship Officer" / "Example Bank | Cairo" / "August 2025 – Present" / bullets).
+  let above: string[] = [];
 
   const close = () => {
     if (!open) return;
@@ -145,18 +168,33 @@ export function extractWorkHistory(sections: readonly CvSection[]): WorkEntry[] 
     open = null;
   };
 
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     const range = parseDateRange(line);
     if (range) {
+      let heading = stripDateRange(line);
+      // Only when a bullet follows the dates: then nothing below them can be the title, and until 31 Dec 2026 the
+      // tail of the first wrapped bullet was filed as the employer ("individual financial needs.").
+      if (heading.length === 0 && above.length > 0 && BULLET.test(lines[index + 1]?.trim() ?? "")) {
+        const found = headingAboveDates(above);
+        heading = found.heading;
+        // They were read as duties of the job before until the dates under them were reached.
+        const before = open as { duties: string[] } | null;
+        before?.duties.splice(Math.max(0, before.duties.length - found.taken));
+      }
       close();
-      open = { duties: [], heading: stripDateRange(line), range };
+      open = { duties: [], heading, range };
+      above = [];
       continue;
     }
+    above = BULLET.test(line.trim()) ? [] : [...above, line.trim()];
     if (!open) continue;
 
-    // The date line held only dates, so the title/employer is the line that follows it.
-    if (open.heading.length === 0 && !looksLikeResponsibility(line)) {
+    // The date line held only dates, so the title/employer is the line that follows it. Once a duty has been read,
+    // only a line that names a job can still be the heading: anything else is a bullet running on.
+    const mayBeHeading = open.duties.length === 0 || (/^\p{Lu}/u.test(line.trim()) && looksLikeJobTitle(line));
+    if (open.heading.length === 0 && mayBeHeading && !looksLikeResponsibility(line)) {
       open.heading = line.trim();
+      above = [];
       continue;
     }
     open.duties.push(line.replace(/^[•\-–—*]\s*/, "").trim());

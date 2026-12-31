@@ -48,6 +48,37 @@ Since 17 Nov 2026 the app's own error log is the only place an error is recorded
 - **After a deploy**, `node scripts/post-deploy-errors.mjs <pr> --wait` (the ship skill's phase 7b) reads only `app_error_events` for the errors the merge brought. Pinned by `tests/post-deploy-errors.test.ts`.
 - **Pinned by** `tests/new-error-alert.test.ts`.
 
+## The shorter freezes (31 December 2026)
+
+The page server answers every page and every button on one thread. While one page's sums run, everybody else waits.
+From 28 to 30 December the process-health line reported 171 freezes of 1 to 7.3 s. Memory clean-up explained none.
+
+Each suspect was profiled on production's own rows, read-only, on the owner's laptop. "Longest stop" is the longest time
+the thread was held in one go. Every answer was compared byte for byte with the code it replaces, on the same data.
+
+| Page | Longest stop before | After | Why |
+| --- | ---: | ---: | --- |
+| Customer 360, rebuilt behind the page | 23.9 s | 1.2 s | A brick's shops folded again for every name typed in it; an area's shops read row by row for every name |
+| Expense Approvals | 10 to 11 s (6.6 s on a quiet laptop) | 0.2 to 0.5 s | A date formatter built for every trip against every other |
+| Field Workforce Compliance and the managers' team calendar, December | 7.2 s | 0.3 s | A date formatter built for every visit of the month |
+| Phoenix Ranks, nightly at 04:17 | 5.4 s (6.9 s) | 0.5 s | A date formatter built twice for every customer |
+| Potential vs sales | 1.2 to 3.1 s | 0.3 s | The company's shops grouped as text, four times an open, and every customer worked out in one go |
+| Weekly Sales, when a new week is read | 1.2 s | 0.7 s | Four passes over 89,000 rows with no rest between two of them |
+
+**One root behind three of them:** `new Intl.DateTimeFormat(…)` costs 322 microseconds and using a kept one costs 9.
+314 places on the server built one per call. `src/lib/platform/shared-intl.ts` keeps one per format for the whole process, and one
+collator per sorting rule (`localeCompare` with options costs 20 microseconds a pair without it, 1 with it).
+
+**What is still not named.** About 100 of the 171 could not be traced: the log said how long, never what. Opening the
+menu's pages is not the cause (10 to 100 ms each; they were caught in a freeze). The manager's home, the sidebar badges
+and the CRM page hold the thread for under 0.3 s. From this release a freeze names itself: `server_freeze_reading`
+(`src/lib/observability/freeze-recorder.ts`). Production's function names are one letter, so the line carries a few words
+of the code; search the repository for them. It reads the held thread's own list of open calls (half a millisecond each,
+40 a second, for a second at most). V8's profiler was tried first and dropped: starting it held the thread for up to 1.4 s
+more, and it missed a loop V8 had already compiled in place.
+
+Pinned by `tests/page-server-short-stops.test.ts`, `tests/shared-intl.test.ts` and `tests/freeze-recorder.test.ts`.
+
 ## A page file lost on the way ("Failed to load chunk")
 
 - **What it is:** a page is many small script files. When one does not arrive, the row reads "Failed to load chunk <url> from module <id>". From 12 Nov to 15 Dec 2026 there were 30 such failures. Each was read against Railway's request log: 23 were files the server had and never refused (most likely the connection, which our side cannot prove), 3 were files a release had just replaced (404), and 4 were older than the log.
@@ -919,6 +950,7 @@ policy):
    | `phoenix-fuel-price-watch` | `13 9 * * *` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-lookalike-domains` | `29 9 * * 0` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-rep-ranks` | `17 4 * * *` | 3h | cron-job.org job `(set on first --apply)` · **in-house only** |
+   | `phoenix-deductions-found-days` | `33 8 * * *` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-retention-risk-sweep` | `40 7 * * *` | 1h | cron-job.org job `8397172` · **in-house only** |
    | `phoenix-retention-risk-pre-payroll` | `45 7 25 * *` | 2h | cron-job.org job `8397174` · **in-house only** |
    | `phoenix-mailbox-offboarding-sweep` | `15 8 * * *` | 1h | cron-job.org job `8350624` |
@@ -1079,6 +1111,7 @@ policy):
    | `phoenix-fuel-price-watch` | `hr in-house-only silent-when-clean` | Reads Egypt's petrol prices every morning from two public pages, for the per-km rate on Outstation Policy, and tells the Super Admin once when they change, never by email. It never changes the rate. A red means no price both pages agree on for three days, or a new price nobody could be told of. |
    | `phoenix-lookalike-domains` | `platform in-house-only silent-when-clean` | Asks two public name services every Sunday which web addresses spelled almost like satopharma.com are registered, and tells the Super Admin once about a new one, or about a known one that became able to receive email, never by email. A red means the name services did not answer, so the week was not looked at, or a new address nobody could be told of. |
    | `phoenix-rep-ranks` | `crm in-house-only` | Phoenix Ranks' nightly 04:17 scoring run over Phoenix CRM's own territories, visits, lists and plans. A red means the ranks every manager reads are a day or more stale. |
+   | `phoenix-deductions-found-days` | `hr in-house-only` | At 08:33 runs the Daily Deductions module's checks and keeps the days they list, for Fino to name the ones HR has not decided on. It charges nothing. A red means a check failed, so Fino speaks from an older day and says which. |
    | `phoenix-retention-risk-sweep` | `hr in-house-only silent-when-clean` | The daily 07:40 sweep for five or more consecutive working days of recorded leave, and for a Medical Rep with five or more and no CRM entry at all. A red means HR was not warned before the money moves. |
    | `phoenix-retention-risk-pre-payroll` | `hr in-house-only` | The "take care, HR" notice on the 25th, listing every employee currently flagged, several working days before Part 1 pays. It fires once a month, so a red is a whole month with nobody warned. |
    | `phoenix-mailbox-offboarding-sweep` | `hr` | The daily 08:15 mailbox-offboarding sweep: it opens a revocation task for any leaver still holding a mailbox the exit workflow missed, and alerts on overdue, lapsed forwarding and the rest. A red means a leaver can still read company mail. |

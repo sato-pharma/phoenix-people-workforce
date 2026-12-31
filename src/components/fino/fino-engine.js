@@ -1,5 +1,12 @@
-import { isAnswer, normal as norm, rankQuestions } from "@/lib/fino/match";
+import { choicesOf, clarify, FINO_PERIODS, periodQuestion, splitAsked } from "@/lib/fino/clarify";
+import { customerFinder } from "@/lib/fino/customers";
+import { LITTLE, matchScore, normal as norm } from "@/lib/fino/match";
+import { noticesToKnow, tellNotices } from "@/lib/fino/notices";
+import { NOT_OFFICIAL } from "@/lib/fino/not-official";
 import { finoPlace, finoReach, finoSpotAt } from "@/lib/fino/place";
+import { finoPointer } from "@/lib/fino/pointer";
+import { talkOf } from "@/lib/fino/talk";
+import { understander } from "@/lib/fino/understand";
 
 /**
  * Fino, the phoenix who answers from a person's own pages (owner, 27 Dec 2026). His look, his moves and every
@@ -104,6 +111,8 @@ export function startFino(opts) {
   const NEWS = START.news.lines,
     DONE = {};
   const Q = Object.fromEntries(START.questions.map(q => [q.id, q]));
+  // Who a rep is sent to when there is no answer; nobody for the other seats.
+  const CONTACT = START.contact;
   for (const p of START.people) Q["@" + p.id] = {
     hide: 1,
     i: "user-round",
@@ -112,6 +121,69 @@ export function startFino(opts) {
     ar: p.nameAr || p.name,
     href: p.href
   };
+  // «قبل اخر مرة لوائل بكير امتى» names a customer inside the question: found by the name, answered by what is asked.
+  const MINE = START.people.filter(p => p.group);
+  // How a thing is done: the guides whose page is on this person's own menu.
+  const menuPage = h => {
+      const at = h.split("?")[0];
+      return START.pages.find(p => {
+        const page = p.href.split("?")[0];
+        return page === at || page !== "/employee-portals" && at.startsWith(page + "/");
+      });
+    },
+    HOW = START.guides.filter(g => !g.href || g.href === "/login" || g.href === "/employee-portals" || !START.pages.length || menuPage(g.href)).map(g => {
+      const page = g.href ? menuPage(g.href) : null;
+      return {
+        ...g,
+        p: page ? page.label : ""
+      };
+    });
+  for (const g of HOW) Q[g.id] = {
+    ...g,
+    hide: 1
+  };
+  // One decision for the whole box (src/lib/fino/understand.ts), made once for each thing typed.
+  let think = null,
+    meantFor = null,
+    meant = null;
+  const mean = q => {
+    think ||= understander({
+      ...START,
+      guides: HOW
+    }, MINE.length ? customerFinder(MINE, w => START.questions.some(o => o.id !== "doc" && matchScore(o, w) >= 1)) : null);
+    if (q !== meantFor) {
+      meantFor = q;
+      meant = think(q);
+      // A colleague's plan, a product's sales: a question made of the person's own words.
+      for (const m of meant.made) Q[m.id] = {
+        hide: 1,
+        i: m.i,
+        p: m.page,
+        t: m.en,
+        ar: m.ar
+      };
+    }
+    return meant;
+  };
+  // The customer's card, opened on what was asked: «@customer:<id>.before».
+  const about1 = (p, aspect) => {
+    const id = "@" + p.id + (aspect && aspect !== "last" ? "." + aspect : "");
+    Q[id] ||= Q["@" + p.id];
+    return id;
+  };
+  // «ded~2026-11»: the question about one month or one day. It is not in the list; it is made when it is asked.
+  const base = id => splitAsked(id).base,
+    about = id => {
+      const o = Q[base(id)],
+        w = o && !Q[id] && periodQuestion(id, START.today);
+      if (w) Q[id] = {
+        ...o,
+        of: base(id),
+        t: w.en,
+        ar: w.ar
+      };
+      return Q[id];
+    };
   const fetchAnswer = async id => DONE[id] && Date.now() - DONE[id].got < 240000 ? DONE[id] : DONE[id] = {
     ...(await api.answer(id)),
     got: Date.now()
@@ -119,22 +191,26 @@ export function startFino(opts) {
   // The words the person typed last, sent with the question they lead to.
   let wrote = "";
   const hl = (t, q) => {
-    // «ال» and other two-letter pieces would light up inside every other word.
-    const w = q.trim().split(/\s+/).filter(x => x.length > 2 || /^[a-z0-9]{2}$/i.test(x));
+    // «ال» and other two-letter pieces would light up inside every other word, and "to" or "in" says nothing.
+    const w = q.trim().split(/\s+/).filter(x => (x.length > 2 || /^[a-z0-9]{2}$/i.test(x)) && !LITTLE.has(norm(x)));
     let r = esc(t);
     for (const x of w) {
       const e = x.replace(/[^\p{L}\p{N}]/gu, "").replace(/[اأإآ]/g, "[اأإآ]").replace(/[ةه]/g, "[ةه]").replace(/[يى]/g, "[يى]");
-      if (e) r = r.replace(new RegExp(`(${e})(?![^<]*>)`, "ig"), "<mark>$1</mark>");
+      // An English word lights up from its first letter; an Arabic one may stand behind «ال» or «و».
+      if (e) r = r.replace(new RegExp(`${/^[a-z0-9]/i.test(e) ? "\\b" : ""}(${e})(?![^<]*>)`, "ig"), "<mark>$1</mark>");
     }
     return r;
   };
   function find(q) {
-    const qs = rankQuestions(Object.entries(Q).filter(([, o]) => !o.hide), q);
+    const m = mean(q);
     const n = norm(q);
     const word = t => !!t && (norm(t).split(" ").some(w => w.startsWith(n)) || norm(t).includes(n));
+    const theirs = m.who ? m.who.customers : [];
     return {
-      qs,
-      people: n.length > 1 ? START.people.filter(p => word(p.name) || word(p.nameAr)).slice(0, 8) : [],
+      ...m,
+      // What Enter opens or offers: a question made of the words, one of his own, or a guide.
+      hits: [...m.made.map(x => x.id), ...m.good],
+      people: n.length > 1 ? [...theirs, ...START.people.filter(p => !theirs.includes(p) && (word(p.name) || word(p.nameAr)))].slice(0, 8) : [],
       pages: n.length > 1 ? START.pages.filter(p => word(p.label)) : []
     };
   }
@@ -158,21 +234,25 @@ export function startFino(opts) {
     $("promise").textContent = ar ? "بيعرض بس اللي حسابك يقدر يفتحه." : "Shows only what your account can open.";
   }
   // the questions of the other seats, which only the owner is offered: behind one press, so his own list stays short
-  let others = false;
+  let others = false,
+    guides = false;
+  const howTo = () => !HOW.length ? "" : guides ? `<div class="sec">How do I…?</div>${HOW.map(g => qrow(g.id)).join("")}` : `<button class="more others" data-guides="1">How do I…? (${HOW.length})</button>`;
   const more = l => !l.length ? "" : others ? `<div class="sec">Questions of the other jobs</div>${l.map(k => qrow(k)).join("")}` : `<button class="more others" data-others="1">Questions of the other jobs (${l.length})</button>`;
   function home() {
     cur = null;
     setDir(false);
     const sv = [...saved].filter(k => Q[k]),
       of = s => START.questions.filter(q => q.section === s && !sv.includes(q.id) && (q.id !== "news" || !NEWS.length)).map(q => q.id),
-      part = (t, l) => l.length ? `<div class="sec">${t}</div>${l.map(k => qrow(k)).join("")}` : "";
+      part = (t, l) => l.length ? `<div class="sec">${t}</div>${l.map(k => qrow(k)).join("")}` : "",
+      // a long list stands under its headings, in the order the headings first come
+      jobs = l => [...new Set(l.map(k => Q[k].topic || "Questions for your job"))].map(t => part(t, l.filter(k => (Q[k].topic || "Questions for your job") === t))).join("");
     out.innerHTML = (NEWS.length && Q.news ? part("Today", ["news"]) : "") + (sv.length ? `<div class="sec">Saved by you</div>${sv.map(k => row({
       go: k,
       i: "bookmark",
       full: 1,
       html: esc(Q[k].t),
       w: Q[k].p
-    })).join("")}` : "") + part("Questions for your job", of("job")) + part("About you", of("mine")) + more(of("more")) + `<div class="low">${SPOTS[kind()] !== null ? `<button class="more" data-corner="1">Put Fino back in his corner</button>` : `<span class="tip">Hold Fino and move him anywhere.</span>`}<button class="more" data-rest="1">Let Fino rest on this computer</button></div>`;
+    })).join("")}` : "") + jobs(of("job")) + part("About you", of("mine")) + howTo() + more(of("more")) + `<div class="low">${SPOTS[kind()] !== null ? `<button class="more" data-corner="1">Put Fino back in his corner</button>` : `<span class="tip">Hold Fino and move him anywhere.</span>`}<button class="more" data-rest="1">Let Fino rest on this computer</button></div>`;
     pick(0);
   }
   function list(q) {
@@ -180,14 +260,41 @@ export function startFino(opts) {
     const ar = isAr(q);
     setDir(ar);
     const r = find(q),
-      good = r.qs.filter(isAnswer).slice(0, 3);
-    if (!good.length && !r.people.length && !r.pages.length) {
-      const near = r.qs.slice(0, 3);
-      out.innerHTML = you(`<div class="none"><h2>${ar ? "لسه مفيش إجابة جاهزة للسؤال ده." : "There is no ready answer for this yet."}</h2><p id="kept">${ar ? "فينو مش بيخمّن. {اضغط|اضغطي} Enter لو {عايز|عايزة} السؤال يتحفظ ويتضاف." : "Fino does not guess. Press Enter to keep your question, so it can be added."}</p><p>${ar ? "دي أقرب أسئلة:" : "These are the closest:"}</p></div>`) + near.map(x => qrow(x[0], ar ? q : "")).join("") + '<div style="height:12px"></div>';
+      good = r.hits;
+    if (r.who) {
+      customers(r, q, ar);
+      return;
+    }
+    // «مين» alone, or one letter: he asks what it is about, and sends nobody anywhere.
+    if (!good.length && !r.people.length && !r.pages.length && r.ask === "what") {
+      out.innerHTML = you(`<div class="none"><h2>${ar ? "عن إيه بالظبط يا {n}؟" : "About what, {n}?"}</h2><p>${ar ? "{كمّل|كمّلي} السؤال، أو {اختار|اختاري} من دول:" : "Write a little more, or choose one of these:"}</p></div>`) + START.questions.filter(o => o.section === "job").slice(0, 5).map(o => row({
+        go: o.id,
+        i: o.i,
+        html: esc(ar ? o.ar : o.t),
+        w: o.p
+      })).join("") + '<div style="height:12px"></div>';
       sel = -1;
       return;
     }
-    out.innerHTML = (good.length ? `<div class="sec">${ar ? "إجابات" : "Answers"}</div>${good.map(x => qrow(x[0], q)).join("")}` : "") + [["Customers", "عملاء", "stethoscope", r.people.filter(p => p.group)], ["People", "ناس", "user-round", r.people.filter(p => !p.group)]].map(([en, arabic, i, list]) => list.length ? `<div class="sec">${ar ? arabic : en}</div>${list.map(p => row({
+    // «ضيف …», "you can add …": an idea is kept for the owner, and never answered with a figure.
+    if (r.idea) {
+      out.innerHTML = you(`<div class="none"><h2>${ar ? "دي فكرة يا {n}!" : "That is an idea, {n}!"}</h2><p id="kept">${ar ? "أحفظها لمدير الموارد البشرية؟" : "Shall I keep it for the HR Manager?"}</p>${keepIt(ar, true)}</div>`) + '<div style="height:12px"></div>';
+      sel = -1;
+      return;
+    }
+    if (!good.length && !r.people.length && !r.pages.length) {
+      out.innerHTML = you(`<div class="none"><h2>${ar ? "لسه مفيش إجابة جاهزة للسؤال ده." : "There is no ready answer for this yet."}</h2>${CONTACT ? `<p class="who">${ar ? `{كلّم|كلّمي} ${esc(CONTACT.ar)}.` : `Please contact ${esc(CONTACT.en)}.`}</p>` : ""}<p id="kept">${ar ? "فينو مش بيخمّن. {احفظ|احفظي} السؤال عشان يتضاف له إجابة." : "Fino does not guess. Keep your question, so an answer can be added."}</p>${keepIt(ar)}${r.near.length ? `<p>${ar ? "دي أقرب أسئلة:" : "These are the closest:"}</p>` : ""}</div>`) + r.near.map(id => qrow(id, ar ? q : "")).join("") + '<div style="height:12px"></div>';
+      sel = -1;
+      return;
+    }
+    // Two questions fit almost equally: he asks which, and Enter does not choose for the person.
+    // A long question of which he knows a word or two: he says he is not sure, and Enter keeps it for an answer.
+    const half = r.ask === "half",
+      which = half || r.ask === "which",
+      // A list of guides says so, and guides that fit too stand under the questions.
+      steps = good.length > 0 && good.every(id => id.startsWith("@how:")),
+      guide = l => l.length ? `<div class="sec">${ar ? "إزاي" : "How do I…?"}</div>${l.map(id => qrow(id, q)).join("")}` : "";
+    out.innerHTML = (half ? you(`<div class="none"><h2>${ar ? "مش متأكد إني فهمت سؤالك يا {n}." : "I am not sure I understood, {n}."}</h2><p id="kept">${ar ? "{تقصد|تقصدي} حاجة من دول؟ لو لأ، {احفظ|احفظي} السؤال عشان يتضاف له إجابة." : "Is it one of these? If not, keep your question, so an answer can be added."}</p>${keepIt(ar)}${CONTACT ? `<p>${ar ? `ولو {مستعجل|مستعجلة}، {كلّم|كلّمي} ${esc(CONTACT.ar)}.` : `If it cannot wait, please contact ${esc(CONTACT.en)}.`}</p>` : ""}</div>`) : which ? you(`<div class="none"><h2 id="which">${ar ? "{تقصد|تقصدي} أنهي سؤال؟" : "Which one do you mean?"}</h2></div>`) : "") + (!good.length ? "" : which ? good.map(id => qrow(id, q)).join("") : steps ? guide(good) : `<div class="sec">${ar ? "إجابات" : "Answers"}</div>${good.map(id => qrow(id, q)).join("")}`) + guide(r.guides) + [["Customers", "عملاء", "stethoscope", r.people.filter(p => p.group)], ["People", "ناس", "user-round", r.people.filter(p => !p.group)]].map(([en, arabic, i, list]) => list.length ? `<div class="sec">${ar ? arabic : en}</div>${list.map(p => row({
       go: "@" + p.id,
       i,
       html: hl(ar && p.nameAr ? p.nameAr : p.name, q),
@@ -197,33 +304,99 @@ export function startFino(opts) {
       i: "arrow-right",
       html: hl(p.label, q)
     })).join("")}` : "") + '<div style="height:10px"></div>';
-    pick(0);
+    if (which) sel = -1;else pick(0);
   }
-  // Enter on a question he cannot answer keeps its words, and says so
+  // The customers a sentence names. One is opened by Enter; several are asked about; a name nobody has is said.
+  function customers(r, q, ar) {
+    const { aspect, customers: all, match, name } = r.who,
+      card = p => row({
+        go: p.group ? about1(p, aspect) : "@" + p.id,
+        i: p.group ? "stethoscope" : "user-round",
+        html: hl(ar && p.nameAr ? p.nameAr : p.name, name),
+        small: p.note
+      }),
+      // Two customers may fit: he asks which. The whole name typed is that one.
+      which = match === "sure" && all.length > 1 && norm(all[0].name) !== norm(name),
+      left = all.length - r.people.filter(p => p.group).length,
+      head = match === "none" ? [ar ? `ملقتش «${name}» على لستتك.` : `I did not find "${name}" on your list.`, ar ? "{اكتب|اكتبي} الاسم زي ما هو على اللستة، أو {احفظ|احفظي} السؤال." : "Type the name as your list has it, or keep your question."] : match === "near" ? [ar ? `ملقتش «${name}» بالظبط. {تقصد|تقصدي} مين؟` : `I did not find exactly "${name}". Who do you mean?`, ""] : which ? [ar ? "{تقصد|تقصدي} أنهي عميل؟" : "Which customer do you mean?", left > 0 ? ar ? `وفيه ${left} كمان. {كمّل|كمّلي} الاسم.` : `And ${left} more. Write more of the name.` : ""] : null;
+    out.innerHTML = (head ? you(`<div class="none"><h2${which ? ' id="which"' : ""}>${esc(head[0])}</h2>${head[1] ? `<p${match === "none" ? ' id="kept"' : ""}>${esc(head[1])}</p>` : ""}${match === "none" ? keepIt(ar) : ""}</div>`) : `<div class="sec">${ar ? "عملاء" : "Customers"}</div>`) + r.people.map(card).join("") + (match === "none" && Q.mycu ? qrow("mycu", ar ? q : "") : "") + '<div style="height:10px"></div>';
+    if (which || match === "none") sel = -1;else pick(0);
+  }
+  // Which month, which day: asked back when the words leave it open. What was typed waits for the answer.
+  let asking = null;
+  function askBack(id, q, ar, typed) {
+    cur = null;
+    asking = {
+      id,
+      typed
+    };
+    setDir(ar);
+    out.innerHTML = you(`<div class="none"><h2>${esc(ar ? q.head.ar : q.head.en)}</h2>${q.line ? `<p>${esc(ar ? q.line.ar : q.line.en)}</p>` : ""}</div>`) + q.choices.map(c => row({
+      go: c.id,
+      i: "calendar-days",
+      html: esc(ar ? c.ar : c.en),
+      small: c.note && (ar ? c.note.ar : c.note.en)
+    })).join("") + '<div style="height:12px"></div>';
+    out.scrollTop = 0;
+    pick(0);
+    feel("curious", 2.4);
+    talk(ar ? q.head.ar : q.head.en, "", 3600);
+  }
+  // The button, or Enter, on a question he cannot answer keeps its words, and says so
   let keptText = "";
+  const keepIt = (ar, idea) => `<button class="btn p keep" data-keep="1">${ar ? idea ? "{احفظ|احفظي} الفكرة" : "{احفظ|احفظي} السؤال" : idea ? "Keep my idea" : "Keep my question"}</button>`;
   function keepQuestion() {
     const q = inp.value.trim(),
       k = $("kept");
     if (!k || q === keptText) return;
     keptText = q;
-    const ar = isAr(q);
-    api.missed(q).then(() => {
-      if ($("kept")) $("kept").textContent = ar ? "السؤال اتحفظ. شكراً." : "Your question is kept. Thank you.";
-    }).catch(() => {
+    const ar = isAr(q),
+      idea = mean(q).idea,
+      say = (done, arabic, english) => {
+        // Something else is typed by now: that box is not this question's.
+        if (!$("kept") || inp.value.trim() !== q) return;
+        $("kept").textContent = you(ar ? arabic : english);
+        const b = out.querySelector(".keep");
+        if (b) b.hidden = done;
+      };
+    api.missed(q).then(() => say(true, idea ? "الفكرة اتحفظت. شكراً." : "السؤال اتحفظ. شكراً.", idea ? "Your idea is kept. Thank you." : "Your question is kept. Thank you.")).catch(() => {
       keptText = "";
-      if ($("kept")) $("kept").textContent = ar ? "السؤال ماتحفظش. جرّب تاني." : "Your question was not kept. Please try again.";
+      say(false, idea ? "الفكرة ماتحفظتش. {جرّب|جرّبي} تاني." : "السؤال ماتحفظش. {جرّب|جرّبي} تاني.", idea ? "Your idea was not kept. Please try again." : "Your question was not kept. Please try again.");
     });
   }
   const link = v => Array.isArray(v) ? v : [v, null];
   // An address is a page, or («ask:») another answer inside the box, about whoever is named
-  const place2 = (h, text, name, css = "") => h.startsWith("ask:") ? `<button class="${css || "in"}" data-ask="${esc(h.slice(4))}" data-name="${esc(name)}">${esc(text)}</button>` : `<a ${css ? `class="${css}" ` : ""}href="${esc(h)}">${esc(text)}</a>`;
+  // («read:») a notice of the bell: its page, or only a tick where it has none
+  const place2 = (h, text, name, css = "") => h.startsWith("read:") ? note(h, text) : h.startsWith("ask:") ? `<button class="${css || "in"}" data-ask="${esc(h.slice(4))}" data-name="${esc(name)}">${esc(text)}</button>` : `<a ${css ? `class="${css}" ` : ""}href="${esc(h)}">${esc(text)}</a>`;
+  const note = (h, text) => {
+    const cut = h.indexOf("|"),
+      ids = esc(h.slice(5, cut)),
+      to = h.slice(cut + 1);
+    return to ? `<a href="${esc(to)}" data-read="${ids}">${esc(text)}</a>` : `<button class="in" data-read="${ids}">${esc(text)}</button>`;
+  };
+  // A button's English name inside an Arabic step keeps its own direction when it runs over two lines.
+  const named = l => esc(l).replace(/«([^«»]*)»/g, "«<bdi>$1</bdi>»");
+  const areFacts = cols => cols.length === 2 && !cols[0] && !cols[1];
   function tbl(cols, rows, num = []) {
     const cell = v => {
       const [t, h] = link(v);
       return h ? place2(h, t, t) : esc(t);
     };
+    // Facts about one thing: every row is a name and its value, so no heading stands over them.
+    if (areFacts(cols)) return `<div class="facts"><dl>${rows.map(([name, value]) => `<dt>${cell(name)}</dt><dd>${cell(value)}</dd>`).join("")}</dl></div>`;
     return `<table class="big ${num.includes(0) ? "" : "wd"}"><thead><tr>${cols.map((c, i) => `<th class="${num.includes(i) ? "n" : ""}">${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td class="${num.includes(i) ? "n" : ""} ${i === 0 && !num.includes(0) ? "lead" : ""}">${cell(c)}</td>`).join("")}</tr>`).join("")}</tbody></table><div class="cards">${rows.map(r => `<div class="card"><dl>${r.map((c, i) => cols[i] ? `<dt>${esc(cols[i])}</dt><dd>${cell(c)}</dd>` : `<dt></dt><dd>${cell(c)}</dd>`).join("")}</dl></div>`).join("")}</div>`;
   }
+  // the same question about another month or another day, one press away
+  const otherPeriods = (id, ar) => {
+    const day = FINO_PERIODS[base(id)]?.kind === "day",
+      l = choicesOf(base(id), START.today).filter(c => c.id !== id);
+    return l.length ? `<div class="next"><div class="sec">${ar ? day ? "يوم تاني" : "شهر تاني" : day ? "Another day" : "Another month"}</div>${l.map(c => row({
+      go: c.id,
+      i: "calendar-days",
+      html: esc(ar ? c.ar : c.en),
+      small: c.note && (ar ? c.note.ar : c.note.en)
+    })).join("")}</div>` : "";
+  };
   const FEW = 8;
   let wide = false;
   function answer(id, ar = isAr(inp.value)) {
@@ -232,11 +405,12 @@ export function startFino(opts) {
       X = DONE[id];
     if (!X) return;
     const A = X[ar ? "ar" : "en"],
-      rows = wide ? A.rows : A.rows.slice(0, FEW);
+      short = A.rows.length > FEW && !areFacts(A.cols),
+      rows = wide || !short ? A.rows : A.rows.slice(0, FEW);
     cur = id;
     setDir(ar);
-    const sv = saved.has(id);
-    out.innerHTML = you(`<div class="ans"><div class="q"><h2>${esc(A.h)}</h2>${o.hide ? "" : `<button class="save" id="save" aria-pressed="${sv}" aria-label="${ar ? sv ? "محفوظ" : "احفظ السؤال" : sv ? "Saved" : "Save this question"}">${ic("bookmark")}<span>${ar ? sv ? "محفوظ" : "{احفظ|احفظي} السؤال" : sv ? "Saved" : "Save this question"}</span></button>`}</div>${A.s ? `<p class="sub">${esc(A.s)}</p>` : ""}${rows.length ? tbl(A.cols, rows, X.num) : ""}${A.rows.length > FEW ? `<button class="more" id="allrows">${wide ? ar ? "اعرض أول " + FEW + " بس" : "Show the first " + FEW : ar ? "اعرض الـ " + A.rows.length + " كلهم" : "Show all " + A.rows.length}</button>` : ""}${A.d ? `<div class="do"><b>${esc(A.d[0])}</b><p>${esc(A.d[1])}</p></div>` : ""}${X.actions.length ? `<div class="acts">${X.actions.map((b, i) => place2(b.href, ar ? b.ar : b.en, ar ? o.ar : o.t, `btn ${i ? "" : "p"}`)).join("")}</div>` : ""}<p class="src">${esc(ar ? X.source.ar : X.source.en)}</p></div>${o.hide ? "" : rateRow(ar)}${X.next.length ? `<div class="next"><div class="sec">${ar ? "{اسأل|اسألي} كمان" : "Ask next"}</div>${X.next.filter(k => Q[k]).map(k => row({
+    const sv = saved.has(base(id));
+    out.innerHTML = you(`<div class="ans"><div class="q"><h2>${esc(A.h)}</h2>${o.hide ? "" : `<button class="save" id="save" aria-pressed="${sv}" aria-label="${ar ? sv ? "محفوظ" : "احفظ السؤال" : sv ? "Saved" : "Save this question"}">${ic("bookmark")}<span>${ar ? sv ? "محفوظ" : "{احفظ|احفظي} السؤال" : sv ? "Saved" : "Save this question"}</span></button>`}</div>${A.s ? `<p class="sub">${esc(A.s)}</p>` : ""}${A.steps ? `<div class="steps">${A.steps.map(([m, l]) => m === "h" ? `<b class="h">${named(l)}</b>` : `<p class="${/\d/.test(m) ? "n" : m ? "b" : ""}">${m ? `<i>${m}</i>` : ""}<span>${named(l)}</span></p>`).join("")}</div>` : ""}${rows.length ? tbl(A.cols, rows, X.num) : ""}${short ? `<button class="more" id="allrows">${wide ? ar ? "اعرض أول " + FEW + " بس" : "Show the first " + FEW : ar ? "اعرض الـ " + A.rows.length + " كلهم" : "Show all " + A.rows.length}</button>` : ""}${A.d ? `<div class="do"><b>${esc(A.d[0])}</b><p>${esc(A.d[1])}</p></div>` : ""}${X.actions.length ? `<div class="acts">${X.actions.map((b, i) => place2(b.href, ar ? b.ar : b.en, /~\d{4}-\d\d-\d\d$|@weak:/.test(b.href) ? ar ? b.ar : b.en : ar ? o.ar : o.t, `btn ${i ? "" : "p"}`)).join("")}</div>` : ""}<p class="src">${esc(ar ? X.source.ar : X.source.en)}</p><p class="guide">${ar ? NOT_OFFICIAL.ar : NOT_OFFICIAL.en}</p></div>${o.hide ? "" : rateRow(ar)}${otherPeriods(id, ar)}${X.next.length ? `<div class="next"><div class="sec">${ar ? "{اسأل|اسألي} كمان" : "Ask next"}</div>${X.next.filter(k => Q[k]).map(k => row({
       go: k,
       i: Q[k].i,
       html: esc(ar ? Q[k].ar : Q[k].t)
@@ -282,6 +456,8 @@ export function startFino(opts) {
     askNo++;
     busy(false);
     wide = false;
+    // New words are a new question: what he had asked back is over.
+    asking = null;
     if (inp.value.trim()) {
       inp.dir = "auto";
       list(inp.value);
@@ -304,6 +480,7 @@ export function startFino(opts) {
   out.onclick = e => {
     const a = e.target.closest("a[href]");
     if (a) {
+      if (a.dataset.read) read(a.dataset.read);
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
       leaveTo(a.getAttribute("href"));
@@ -313,31 +490,51 @@ export function startFino(opts) {
     if (!t) return;
     const d = t.dataset,
       ar = box.dir === "rtl";
-    if (d.href) leaveTo(d.href);else if (d.ask) {
-      Q[d.ask] = {
+    if (d.href) leaveTo(d.href);else if (d.read) {
+      read(d.read);
+      t.disabled = true;
+    } else if (d.ask) {
+      const known = d.ask.startsWith("@how:") && Q[d.ask];
+      if (!known) Q[d.ask] = {
         hide: 1,
         i: "user-round",
         t: d.name,
         ar: d.name
       };
       wide = false;
-      inp.value = d.name;
+      inp.value = known ? ar ? known.ar : known.t : d.name;
       fit();
       ask(d.ask, ar);
     } else if (d.go) {
-      const o = Q[d.go];
-      if (!o) return;
-      const typed = inp.value.trim();
+      let id = d.go;
+      if (!about(id)) return;
+      const now = inp.value.trim(),
+        typed = asking && asking.id === base(id) && id !== asking.id ? asking.typed : now === wrote ? now : "",
+        // A ready question pressed with nothing typed says its own month or day.
+        q = id === base(id) ? clarify(id, typed, START.today) : null;
+      asking = null;
+      if (q && q.ask) {
+        askBack(id, q.ask, ar, typed);
+        return;
+      }
+      if (q) id = q.id;
+      const o = about(id);
       wide = false;
       inp.value = ar ? o.ar : o.t;
-      ask(d.go, ar, typed === wrote ? typed : "");
+      ask(id, ar, typed);
     } else if (d.star) rate(+d.star);else if (d.why) pickWhy(t);else if (d.send) told();else if (d.skip) skipWhy();else if (d.others) {
       others = true;
       home();
+    } else if (d.keep) {
+      keepQuestion();
+    } else if (d.guides) {
+      guides = true;
+      home();
     } else if (d.rest) rest(true);else if (d.corner) corner();else if (t.id === "save") {
-      if (saved.has(cur)) saved.delete(cur);else saved.add(cur);
-      t.setAttribute("aria-pressed", saved.has(cur));
-      t.querySelector("span").textContent = you(ar ? saved.has(cur) ? "محفوظ" : "{احفظ|احفظي} السؤال" : saved.has(cur) ? "Saved" : "Save this question");
+      const it = base(cur);
+      if (saved.has(it)) saved.delete(it);else saved.add(it);
+      t.setAttribute("aria-pressed", saved.has(it));
+      t.querySelector("span").textContent = you(ar ? saved.has(it) ? "محفوظ" : "{احفظ|احفظي} السؤال" : saved.has(it) ? "Saved" : "Save this question");
       api.save([...saved]).catch(() => {});
     } else if (t.id === "allrows") {
       wide = !wide;
@@ -369,7 +566,10 @@ export function startFino(opts) {
     } else if (e.key === "Enter" && root.activeElement === inp) {
       e.preventDefault();
       const r = rowsNow();
-      if ($("kept") && sel < 0) keepQuestion();else r[Math.max(sel, 0)]?.click();
+      if ($("which") && sel < 0) {
+        feel("curious", 1.6);
+        pick(0);
+      } else if ($("kept") && sel < 0) keepQuestion();else r[Math.max(sel, 0)]?.click();
     }
   });
   // a rating never stands in anybody's way: a lost one is only a lost one
@@ -1734,7 +1934,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
   }
   const LIM = () => {
     const r = B.offsetLeft + B.offsetWidth / 2,
-      w = B.offsetParent.clientWidth;
+      w = APP.clientWidth;
     return {
       l: -Math.max(0, Math.min(200, r - 80)),
       r: w - r,
@@ -1844,9 +2044,12 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
     G.px = null;
   });
   function point(cx, cy) {
-    const a = B.offsetParent.getBoundingClientRect(),
-      x = cx - a.left - B.offsetLeft - B.offsetWidth / 2,
-      y = cy - a.top - B.offsetTop - B.offsetHeight / 2;
+    const position = finoPointer(B, cx, cy);
+    if (!position) {
+      G.px = null;
+      return;
+    }
+    const { x, y } = position;
     if (G.px !== null) {
       const d = Math.hypot(x - G.px, y - G.py);
       if (d > 3) G.still = 0;
@@ -2421,9 +2624,6 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
   };
 
   // ── what he understands. Every line is a fixed rule on a figure already on the person's own screen: no AI, nothing is recorded ──
-  const WORDS = [[/عيد ?ميلاد|birthday/i, "cheer", "{وأنا مستنيه معاك|وأنا مستنياه معاكي} يا {n}! التورتة عليّا.", "I am waiting for it too, {n}! The cake is on me."], [/شكر|متشكر|تسلم|\bthank|\bthx/i, "proud", "العفو يا {n}! دي شغلتي.", "Any time, {n}. This is my job."], [/بحبك|برافو|شاطر|جامد|love you|good job|well done|\bbravo|amazing/i, "shy", "{كسفتني|كسفتيني} يا {n}!", "{n}, you are making my feathers red."], [/غبي|زفت|وحش|زهقت|تعبت|مش فاهم|stupid|useless|\bbad\b|tired|angry/i, "care", "حقك عليا يا {n}. {قول|قولي} لي إيه اللي حصل.", "I am sorry, {n}. Tell me what happened."], [/[اإأ]زيك|عامل[ةه]? [اإ]يه|[اأ]خبارك|how are you|how.s it going/i, "laugh", "أنا زي الفل! {وإنت|وإنتي} يا {n}؟", "I am great! And you, {n}?", 1], [/الحمد ?لله|^\s*(تمام|بخير|كويس|زي الفل)|i.?a?m (fine|good|great|ok)|^\s*(fine|good|great)\b/i, "cheer", "يا رب دايماً يا {n}! أساعدك في إيه؟", "Good to hear, {n}! What do you need?"], [/صباح|مساء|السلام|اهلا|أهلا|^\s*(hi|hello|hey|good (morning|evening))\b/i, "laugh", "أهلاً {بيك|بيكي} يا {n}! أساعدك في إيه؟", "Hello, {n}! What do you need?", 1],
-  // his name, and the bread joke. Then somebody only calls him
-  [/^(.{0,14} )?اسمك( [إا]يه)?[ ؟?!]*$|^(هو |طب )?[إاأ]نت[يى]? مين[ ؟?!]*$|^مين [إاأ]نت[يى]?[ ؟?!]*$|what.{0,4} your name|who are you/i, "grin", "أنا فينو يا {n}!", "I am Fino, {n}!", 0, "من فينيكس، مش من الفرن.", "From Phoenix, not from the bakery."], [/^\s*(يا )?فينو\s*[!؟?]*$|^\s*fino\s*[!?]*$/i, "smile", "أيوه يا {n}؟", "Yes, {n}?", 1, "أنا سامعك.", "I am listening."]];
   let dwell = 0,
     last = null;
   // the mouse rests on a menu row whose page he can answer from: he says what is there. Each row once a day
@@ -2491,12 +2691,13 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
       y: -.9,
       till: G.clock + 1.6
     };
-    const w = WORDS.find(w => w[0].test(v));
-    const plain = w && (w[5] || !find(v).qs.some(isAnswer));
+    const f = find(v),
+      w = f.talk || !f.hits.length && !f.who && !f.idea && talkOf(v) || null,
+      plain = !!w;
     if (plain) {
       home();
       if (phone()) {
-        const l = w === WORDS[0] && BDAY ? [WISH[ar ? "ar" : "en"][0]] : [ar ? w[2] : w[3], ar ? w[5] : w[6]];
+        const l = w.id === "birthday" && BDAY ? [WISH[ar ? "ar" : "en"][0]] : [ar ? w.ar : w.en, ar ? w.arMore : w.enMore];
         out.insertAdjacentHTML("afterbegin", `<div class="none said" dir="${ar ? "rtl" : "ltr"}"><h2>${esc(you(l[0]))}</h2>${l[1] ? `<p>${esc(you(l[1]))}</p>` : ""}</div>`);
       }
     }
@@ -2504,15 +2705,15 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
       if (knew !== w) {
         knew = w;
         G.show = null;
-        feel(w[1], 2.4);
-        if (w === WORDS[1]) show("gr4", .95);else if (w[4]) {
+        feel(w.feel, 2.4);
+        if (w.id === "thanks") show("gr4", .95);else if (w.waves) {
           G.act = null;
           G.wave = 1.5;
-        } else if (w[1] !== "care" && w[1] !== "shy") hop(0, 0, {
+        } else if (w.feel !== "care" && w.feel !== "shy") hop(0, 0, {
           arc: 28,
           d: .42
         });
-        talk(w === WORDS[0] && BDAY ? WISH[ar ? "ar" : "en"][0] : ar ? w[2] : w[3], (ar ? w[5] : w[6]) || "", 3600);
+        talk(w.id === "birthday" && BDAY ? WISH[ar ? "ar" : "en"][0] : ar ? w.ar : w.en, (ar ? w.arMore : w.enMore) || "", w.arMore ? 6500 : 3600);
       }
     } else if (was.length - v.length > 4 && !v) {
       knew = null;
@@ -2520,9 +2721,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
       G.show = null;
       talk(isAr(was) ? "{غيّرت|غيّرتي} رأيك؟" : "Changed your mind?", "", 2200);
     } else if (v.length > 2) {
-      const f = find(v),
-        t = f.qs[0],
-        hit = t && t[2] >= .9 && t[1] >= .9 ? t[0] : null;
+      const hit = f.hits[0] || (f.idea ? "idea" : null);
       if (hit && knew !== hit) {
         knew = hit;
         feel("got", 1.2);
@@ -2530,8 +2729,8 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
           arc: 26,
           d: .4
         });
-        talk(ar ? "عرفت! {اضغط|اضغطي} Enter." : "I know this one! Press Enter.", "", 3000);
-      } else if (!hit && f.people[0] && knew !== "p") {
+        if (f.ask) talk(ar ? "{تقصد|تقصدي} أنهي فيهم؟" : "Which of these do you mean?", "", 3000);else talk(ar ? "عرفت! {اضغط|اضغطي} Enter." : "I know this one! Press Enter.", "", 3000);
+      } else if (!hit && f.people[0] && !(f.who && f.who.match === "near") && knew !== "p") {
         knew = "p";
         feel("smile", 1.2);
         talk(ar ? "لقيت " + (f.people[0].nameAr || f.people[0].name) + "." : "Found: " + f.people[0].name + ".", "", 2600);
@@ -2550,8 +2749,8 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
   });
   inp.addEventListener("keydown", e => {
     const v = inp.value.trim();
-    const w = WORDS.find(w => w[0].test(v));
-    if (e.key === "Enter" && w && (w[5] || !find(v).qs.some(isAnswer))) {
+    const f = e.key === "Enter" && v ? find(v) : null;
+    if (f && (f.talk || !f.hits.length && !f.who && !f.idea && talkOf(v))) {
       e.preventDefault();
       e.stopPropagation();
       inp.value = "";
@@ -2728,7 +2927,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
   function rate(n) {
     if (flying && given === n) return;
     send({
-      question: cur,
+      question: base(cur),
       stars: n
     });
     stopFly();
@@ -2781,7 +2980,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
   }
   function told() {
     send({
-      question: cur,
+      question: base(cur),
       stars: given,
       reasons: [...root.querySelectorAll("[data-why][aria-pressed=true]")].map(b => +b.dataset.why),
       comment: $("wrong").value.trim()
@@ -3673,7 +3872,7 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     const far = () => {
       const r = B.offsetLeft + B.offsetWidth / 2,
         o = B.offsetWidth * .66;
-      return LEFT ? -(r + o) : B.offsetParent.clientWidth - r + o;
+      return LEFT ? -(r + o) : APP.clientWidth - r + o;
     };
     if (first) {
       G.x = far();
@@ -3868,7 +4067,7 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     const far = () => {
       const r = B.offsetLeft + B.offsetWidth / 2,
         o = B.offsetWidth * .66;
-      return LEFT ? -(r + o) : B.offsetParent.clientWidth - r + o;
+      return LEFT ? -(r + o) : APP.clientWidth - r + o;
     };
     if (first && !calm) {
       G.x = far();
@@ -4428,6 +4627,42 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     }
     fall(P);
   }
+  // ── the bell ──
+  // The bell's own list, each time the page reads it. He tells a notice once a day until it is opened, and only when he
+  // stands free: never over his morning card, his cake, or while he is carried.
+  let bell = [],
+    untold = [];
+  const opened = new Set();
+  function read(ids) {
+    for (const id of ids.split(",")) {
+      opened.add(id);
+      api.read(id).catch(() => {});
+    }
+    heard();
+  }
+  function heard() {
+    untold = noticesToKnow(bell.filter(n => !opened.has(n.id)), START.today).filter(n => !n.ids.every(id => seen("bell:" + id)));
+  }
+  function tell() {
+    if (dead || document.hidden || !untold.length || REST || !shut() || acting() || held || flying || MN || BD || G.drop || G.hop || G.act && G.act.till > G.clock || G.offer || G.tease || !NW.hidden || HI.classList.contains("on")) return;
+    const l = untold,
+      ar = LN() === "ar",
+      w = tellNotices(l)[ar ? "ar" : "en"];
+    untold = [];
+    for (const n of l) for (const id of n.ids) once("bell:" + id);
+    // Not answered is not rude here: a notice never makes him sulk.
+    G.ignored = 0;
+    G.quiet = 0;
+    feel("got", 1.4);
+    if (!calm) hop(0, 0, {
+      arc: 34,
+      d: .45
+    });
+    G.offer = "bell";
+    G.offerAr = ar;
+    talk(w[0], w[1], 9000);
+  }
+  const teller = setInterval(tell, 2500);
   // ── he comes in ──
   APP.classList.toggle("rest", REST);
   place();
@@ -4477,7 +4712,13 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     destroy() {
       dead = true;
       HOST.removeAttribute("data-open");
+      clearInterval(teller);
       leave.abort();
+    },
+    // the bell's list, as the page read it
+    notices(list) {
+      bell = list;
+      heard();
     },
     // a page's own bar at the foot of the screen came or went: he stands on top of it
     ground(high) {

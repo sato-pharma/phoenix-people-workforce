@@ -29,6 +29,7 @@ import { loadTeamCountedWindows } from "@/lib/phoenix-crm/server/live-teams";
 import { loadManagerOwnVisitRows, loadManagerVisitFixes } from "@/lib/phoenix-crm/server/manager-plan-readers";
 import { managerOwnVisitUuid } from "@/lib/phoenix-crm/server/manager-visit-details";
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
+import { yieldToEventLoop } from "@/lib/platform/yield-to-event-loop";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -233,6 +234,7 @@ export async function loadFieldEvidence(trips: ReadonlyArray<FieldEvidenceTrip>)
     unavailable.push("visit positions");
   }
 
+  await yieldToEventLoop();
   const visitsByPerson = new Map<string, Map<string, PersonVisit>>();
   const add = (person: string, visit: PersonVisit) => {
     const mine = visitsByPerson.get(person) ?? new Map<string, PersonVisit>();
@@ -278,6 +280,7 @@ export async function loadFieldEvidence(trips: ReadonlyArray<FieldEvidenceTrip>)
   };
   const teamCache = new Map<string, Set<string>>();
 
+  await yieldToEventLoop();
   for (const trip of dated) {
     const person = personKey(trip.hrId) as string;
     const teams = teamCache.get(person) ?? teamsOf(person);

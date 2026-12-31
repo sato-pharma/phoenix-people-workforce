@@ -85,6 +85,14 @@ function instant(value: string | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** Kept, not built per call: Expense Approvals asks it for every trip against every other (shared-intl.ts). */
+const CAIRO_DATE = new Intl.DateTimeFormat("en-CA", {
+  day: "2-digit",
+  month: "2-digit",
+  timeZone: PHOENIX_BUSINESS_TIME_ZONE,
+  year: "numeric",
+});
+
 /**
  * The Cairo calendar date an instant falls on, as YYYY-MM-DD.
  *
@@ -96,12 +104,7 @@ function instant(value: string | null | undefined): Date | null {
 export function cairoDateOnly(value: string | Date | null | undefined): string | null {
   const date = value instanceof Date ? value : instant(value ?? null);
   if (!date) return null;
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    day: "2-digit",
-    month: "2-digit",
-    timeZone: PHOENIX_BUSINESS_TIME_ZONE,
-    year: "numeric",
-  }).format(date);
+  const parts = CAIRO_DATE.format(date);
   return /^\d{4}-\d{2}-\d{2}$/.test(parts) ? parts : null;
 }
 

@@ -59,6 +59,7 @@ import { loadManagerOwnVisitDays } from "@/lib/phoenix-crm/server/manager-plan-r
 import { classifyEmployeeNode } from "@/lib/workforce-classification";
 import { loadActiveDeviceMappedHrIds } from "@/lib/attendance/device-user-mapping";
 import { plural } from "@/lib/format/plural";
+import { yieldToEventLoop } from "@/lib/platform/yield-to-event-loop";
 
 type DirectoryRow = Awaited<ReturnType<typeof getEmployeeDirectoryRows>>[number];
 
@@ -212,19 +213,13 @@ const LATE_START_THRESHOLD_MINUTES = 11 * 60 + 30; // 11:30 AM, owner-confirmed.
 /** Cairo wall-clock minute-of-day for a vendor CRM save timestamp. iReports360 returns saveDate
  * as a ZONE-LESS Cairo wall-clock ("2026-07-16T18:13:18"); the sync stores that string verbatim in
  * a timestamptz column, so Postgres tags it +00 and it returns as an ...Z instant whose clock
- * reading is ALREADY Cairo-local. Read it as-is (timeZone "UTC"); converting through Africa/Cairo
- * would add the Egypt offset a SECOND time and report every logged time 2–3h late (false "late log"). */
+ * reading is ALREADY Cairo-local. Read it as-is (its UTC digits); converting through Africa/Cairo
+ * would add the Egypt offset a SECOND time and report every logged time 2–3h late (false "late log").
+ * 🔴 The digits are read off the date itself, never through a date formatter: one was built for every visit of
+ * the month, and December's compliance held the page server for 7.2 s in one go (31 Dec 2026). */
 function cairoMinutesOfDay(date: Date): number | null {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    hour: "2-digit",
-    hourCycle: "h23",
-    minute: "2-digit",
-    timeZone: "UTC",
-  }).formatToParts(date);
-  const value = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? NaN);
-  const hour = value("hour");
-  const minute = value("minute");
-  return Number.isInteger(hour) && Number.isInteger(minute) ? hour * 60 + minute : null;
+  const minutes = date.getUTCHours() * 60 + date.getUTCMinutes();
+  return Number.isInteger(minutes) ? minutes : null;
 }
 
 function minutesToClockString(minutes: number): string {
@@ -1039,6 +1034,8 @@ export async function buildFieldWorkforceCompliancePreviewFromVisitsReport(input
     };
   }
 
+  // Each step below reads the whole company's month in one go, so the rest of the site is let in between them.
+  await yieldToEventLoop();
   const { avExcuseLabeledKeys, campaignOverlayKeys, customerAuthenticityByHrKey, identityByHrKey, loggingTimingByHrKeyAndDate, matrix, ownRegularCountByHrKeyAndDate, ownSplitByHrKeyAndDate, rideAlongSplitByHrKeyAndDate, visitPeriodByHrKeyAndDate } = buildIReports360FieldWorkforceMatrix({
     deviceMappedHrKeys,
     employees: directory,
@@ -1051,6 +1048,7 @@ export async function buildFieldWorkforceCompliancePreviewFromVisitsReport(input
     year,
   });
 
+  await yieldToEventLoop();
   const parsed = parseFieldWorkforceComplianceMatrix({
     fileName: `iReports360 Visits Mirror ${MONTH_LABELS[month - 1]} ${year}`,
     matrix,
@@ -1058,6 +1056,7 @@ export async function buildFieldWorkforceCompliancePreviewFromVisitsReport(input
   });
 
   const holidays = await readHolidays();
+  await yieldToEventLoop();
 
   const preview = buildFieldWorkforceCompliancePreview({
     // The whole reporting chain, so the Manager filter reaches a National Sales Manager (owner, 2026-10-20).

@@ -3,7 +3,7 @@
 // Training Passes screen"). Pure — no database — so the tests read the same mapping the server uses.
 
 import { hrIdsMatch } from "@/lib/hr-id";
-import { PV_TRAINING_SHEETS, type PvTrainingSheet } from "@/lib/pv-training/training-sheets";
+import { PV_TRAINING_SESSIONS, type PvTrainingSession } from "@/lib/pv-training/training-sheets";
 
 import { pvSheetIsoDay } from "./pv-training-badges";
 
@@ -28,9 +28,9 @@ type Person = { hr_id: string | null; full_name: string | null; job_title: strin
 export function pvSheetRows(
   badges: readonly PvBadgeRow[],
   employees: readonly Person[],
-  sheets: readonly PvTrainingSheet[] = PV_TRAINING_SHEETS,
+  sessions: readonly PvTrainingSession[] = PV_TRAINING_SESSIONS,
 ): TrainingPassRow[] {
-  const sheetBySerial = new Map(sheets.map((sheet) => [sheet.serial, sheet] as const));
+  const sheetBySerial = new Map(sessions.map((session) => [session.serial, session] as const));
   return badges.map((badge) => {
     const sheet = sheetBySerial.get(badge.source_id);
     const person = employees.find((row) => hrIdsMatch(row.hr_id, badge.hr_id)) ?? null;
