@@ -11,6 +11,7 @@ import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { NO_PHOENIX_CRM_ENTRIES, phoenixCrmSidebarEntries } from "@/lib/phoenix-crm/server/sidebar-entries";
 import { hasInterviewCalendarAccess } from "@/lib/recruitment/interview-calendar";
+import { holdsReportItDesk } from "@/lib/report-it/desk-holders";
 import { isNamedForCourse, showsMyTraining } from "@/lib/training-courses/named";
 
 export const runtime = "nodejs";
@@ -35,6 +36,7 @@ export async function GET(request: Request) {
 
     const locksPromise = resolveModuleLocksForAccess(access).catch(() => []);
     const namedForTraining = isNamedForCourse(access.hrId);
+    const holdsSafetyDesk = holdsReportItDesk(access.hrId);
 
     const [data, hasDeviceMapping, sharedInterviewCalendar, phoenixCrm] = await Promise.all([
       getEmployeePortalShellData(access),
@@ -70,6 +72,7 @@ export async function GET(request: Request) {
       phoenixCrm.prospection,
       phoenixCrm.potentialSummary,
       showsMyTraining(data.hrContract.hireDate, await namedForTraining),
+      await holdsSafetyDesk,
     );
 
     const activeLocks = await locksPromise;

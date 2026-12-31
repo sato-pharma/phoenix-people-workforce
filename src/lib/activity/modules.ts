@@ -300,6 +300,7 @@ const MODULE_RULES: ModuleRule[] = [
 
   // ── Pharmacovigilance & Report It ─────────────────────────────────────────
   { prefix: "/report-it", key: "report_it", label: "Report It" },
+  { prefix: "/visit-side-effects", key: "report_it", label: "Report It" },
   { prefix: "/pharmacovigilance", key: "pharmacovigilance", label: "Pharmacovigilance" },
 
   // ── Email, Telegram & mailboxes ───────────────────────────────────────────

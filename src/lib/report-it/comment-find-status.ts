@@ -52,6 +52,10 @@ export type CommentFindItem = {
   visitDate: string;
 };
 
+/** One that left the desk: what was decided, by whom, and the report it became. */
+export type DecidedCommentFind = CommentFindItem & { decidedAt: string | null; decidedBy: string | null; reportNumber: string | null };
+export type DecidedCommentFindsView = { items: DecidedCommentFind[]; total: number };
+
 /** What a report filed from a comment starts with, under "Additional comments": the comment itself, and no rep. */
 export function commentAsReportText(item: CommentFindItem): string {
   return [

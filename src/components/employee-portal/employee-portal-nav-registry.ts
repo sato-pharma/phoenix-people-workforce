@@ -33,6 +33,7 @@ import {
   MapPinned,
   MessageCircle,
   MessageSquareReply,
+  MessageSquareText,
   Package,
   PackageCheck,
   PackageSearch,
@@ -292,6 +293,7 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   { label: "Leave", fullLabel: "Vacation Report", href: "/employee-portals/vacation-report", icon: FileText },
   { label: "Excuses", fullLabel: "Excuses", href: "/employee-portals/excuses", icon: CalendarClock, flags: ["showExcusesTab"] },
   { label: "Report It", fullLabel: "Report It", href: "/employee-portals/report-it", icon: FileText, flags: ["showReportItTab", "showReportItDashboardTab"] },
+  { label: "Side effects", fullLabel: "Visit Side Effects", href: "/employee-portals/visit-side-effects", icon: MessageSquareText, flags: ["showVisitSideEffectsTab"] },
   // Team Performance
   { label: "Team", fullLabel: "Team Performance", href: "/employee-portals/team-performance", icon: Trophy, flags: ["showTeamPerformanceTab"], permission: { resource: "sales", action: "read" } },
   { label: "MRs", fullLabel: "MRs Performance", href: "/employee-portals/med-reps-performance", icon: ChartColumnBig, flags: ["showMedRepsPerformanceTab"], permission: { resource: "sales", action: "read" } },

@@ -147,6 +147,7 @@ export const EMPLOYEE_PORTAL_SIDEBAR_ROWS: readonly EmployeePortalSidebarRow[] =
   { href: "/employee-portals/fingerprint-analytics", label: "Attendance Analytics", section: "Leaves Management" },
 
   { href: "/employee-portals/report-it", label: "Report It", section: "Other" },
+  { href: "/employee-portals/visit-side-effects", label: "Visit Side Effects", section: "Other" },
   { href: "/employee-portals/contact-hr-support", label: "Request Support", section: "Other" },
   { href: "/employee-portals/phoenix-support", label: "Phoenix Support", section: "Other" },
 ];

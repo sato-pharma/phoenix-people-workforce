@@ -12,7 +12,7 @@
  */
 
 import type { AccessContext } from "@/lib/auth/permissions";
-import { namesByHrId } from "@/lib/employees/names-by-hr-id";
+import { namesByHrId, type EmployeeNameIndex } from "@/lib/employees/names-by-hr-id";
 import { hrIdForStorage } from "@/lib/hr-id";
 import { isUuid } from "@/lib/http/uuid";
 import { logError } from "@/lib/observability/log";
@@ -27,6 +27,7 @@ import {
   type CommentFindItem,
   type CommentFindStatus,
   type CommentFindsView,
+  type DecidedCommentFindsView,
 } from "./comment-find-status";
 import { readCommentForSafety } from "./comment-side-effects";
 import { deliverCommentFindNotice, type CommentFindNews } from "./notify";
@@ -181,6 +182,22 @@ async function seatPlaces(): Promise<Map<string, { areaName: string | null; line
   }
 }
 
+type Places = Awaited<ReturnType<typeof seatPlaces>>;
+
+function findItem(row: Omit<FindRow, "line_code">, places: Places, names: EmployeeNameIndex): CommentFindItem {
+  return {
+    areaName: (row.seat_id ? places.get(row.seat_id)?.areaName : null) ?? null,
+    customerName: row.customer_name,
+    followedUpBy: row.status === "following_up" && row.decided_by_hr_id ? names.get(row.decided_by_hr_id) ?? null : null,
+    id: row.id,
+    lineName: (row.seat_id ? places.get(row.seat_id)?.lineName : null) ?? null,
+    products: row.products ?? [],
+    quote: row.quote,
+    status: isCommentFindStatus(row.status) ? row.status : "new",
+    visitDate: row.visit_date,
+  };
+}
+
 /**
  * The sentences waiting on the desk, newest visit first, and the latest taste complaints. Only someone who reads
  * every report may ask, and the read is logged like every other: if the log cannot be written, nothing is shown.
@@ -211,23 +228,73 @@ export async function listCommentFinds(access: AccessContext, now: Date = new Da
   }
 
   const [places, names] = await Promise.all([seatPlaces(), namesByHrId(open.map((row) => row.decided_by_hr_id))]);
-  const item = (row: FindRow): CommentFindItem => ({
-    areaName: (row.seat_id ? places.get(row.seat_id)?.areaName : null) ?? null,
-    customerName: row.customer_name,
-    followedUpBy: row.status === "following_up" && row.decided_by_hr_id ? names.get(row.decided_by_hr_id) ?? null : null,
-    id: row.id,
-    lineName: (row.seat_id ? places.get(row.seat_id)?.lineName : null) ?? null,
-    products: row.products ?? [],
-    quote: row.quote,
-    status: isCommentFindStatus(row.status) ? row.status : "new",
-    visitDate: row.visit_date,
-  });
+  const item = (row: FindRow) => findItem(row, places, names);
   return {
     open: open.map(item),
     openTotal: openRes.count ?? open.length,
     taste: taste.map(item),
     tasteTotal: tasteRes.count ?? taste.length,
   };
+}
+
+/** What was decided, newest first, with the number of the report a comment became. Logged like every other read. */
+export async function listDecidedCommentFinds(access: AccessContext): Promise<DecidedCommentFindsView> {
+  if (!(await canViewAllReports(access))) {
+    throw new Error("Forbidden: only the Report It desk can read these comments.");
+  }
+  const { count, data, error } = await getSupabaseAdmin()
+    .from(TABLE)
+    .select("id,visit_date,customer_name,seat_id,products,quote,status,decided_by_hr_id,decided_at", { count: "exact" })
+    .eq("kind", "side_effect")
+    .in("status", ["done", "not_side_effect"])
+    .order("decided_at", { ascending: false })
+    .order("id", { ascending: true })
+    .limit(OPEN_SHOWN);
+  if (error) throw new Error(`Failed to read the decided comments: ${error.message}`);
+  const rows = (data ?? []) as Array<FindRow & { decided_at: string | null }>;
+  if (rows.length === 0) return { items: [], total: count ?? 0 };
+
+  await logReportRead(access, {
+    action: "comments_listed",
+    metadata: { count: rows.length, findIds: rows.map((row) => row.id), scope: "decided" },
+    reportId: null,
+  });
+
+  // The number is in the log beside the move that closed the comment.
+  const oldest = rows.reduce((first, row) => (row.decided_at && row.decided_at < first ? row.decided_at : first), rows[0].decided_at ?? new Date().toISOString());
+  const { data: moves, error: movesError } = await getSupabaseAdmin()
+    .from("report_it_audit_logs")
+    .select("metadata")
+    .eq("action", "comment_status_changed")
+    .gte("created_at", oldest)
+    .order("created_at", { ascending: true });
+  if (movesError) throw new Error(`Failed to read the reports filed from comments: ${movesError.message}`);
+  const reports = new Map(
+    ((moves ?? []) as Array<{ metadata: { findId?: string; reportNumber?: string } | null }>).flatMap(({ metadata }) =>
+      metadata?.findId && metadata.reportNumber ? [[metadata.findId, metadata.reportNumber] as const] : [],
+    ),
+  );
+
+  const [places, names] = await Promise.all([seatPlaces(), namesByHrId(rows.map((row) => row.decided_by_hr_id))]);
+  return {
+    items: rows.map((row) => ({
+      ...findItem(row, places, names),
+      decidedAt: row.decided_at,
+      decidedBy: row.decided_by_hr_id ? names.get(row.decided_by_hr_id) ?? null : null,
+      reportNumber: row.status === "done" ? reports.get(row.id) ?? null : null,
+    })),
+    total: count ?? rows.length,
+  };
+}
+
+/** The decided list for a page, or null when it could not be read. */
+export async function decidedCommentFindsForPage(access: AccessContext): Promise<DecidedCommentFindsView | null> {
+  try {
+    return await listDecidedCommentFinds(access);
+  } catch (error) {
+    logError("Report It: the decided visit comments could not be shown", { error, labels: { event: "report_it_comment_finds_read_failed" } });
+    return null;
+  }
 }
 
 /** The desk's list for a page, or null when it could not be read: the page then says so and never shows "none". */

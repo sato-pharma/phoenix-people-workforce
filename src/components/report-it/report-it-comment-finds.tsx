@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { MessageSquareText } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ReportItForm } from "@/components/report-it/report-it-form";
@@ -24,7 +25,7 @@ import {
 } from "@/lib/report-it/comment-find-status";
 
 /** The rep's own words. Arabic and English share a comment, so each part takes its own direction. */
-function Quote({ text }: { text: string }) {
+export function CommentQuote({ text }: { text: string }) {
   return (
     <>
       {text.split("\n").map((part, index) => (
@@ -36,7 +37,7 @@ function Quote({ text }: { text: string }) {
   );
 }
 
-function Where({ item }: { item: CommentFindItem }) {
+export function CommentWhere({ item }: { item: CommentFindItem }) {
   const place = [item.lineName, item.areaName].filter(Boolean).join(" · ");
   return (
     <>
@@ -64,7 +65,7 @@ function Following({ item }: { item: CommentFindItem }) {
  * second button is for. A comment being followed up can become a report here, with its words already in the form.
  * Desktop reads a table, a phone reads cards; nothing scrolls sideways.
  */
-export function ReportItCommentFinds({ initial }: { initial: CommentFindsView | null }) {
+export function ReportItCommentFinds({ initial, ownPage = false }: { initial: CommentFindsView | null; /** On Visit Side Effects, where the reports are a page away and the decided ones are listed below. */ ownPage?: boolean }) {
   const router = useRouter();
   const section = useRef<HTMLElement>(null);
   // The form takes the list's place, so a button pressed far down the list would leave the reader in the middle of it.
@@ -109,6 +110,8 @@ export function ReportItCommentFinds({ initial }: { initial: CommentFindsView | 
           ? current.map((entry) => (entry.id === item.id ? { ...entry, status: to } : entry))
           : current.filter((entry) => entry.id !== item.id),
       );
+      // The tiles above and the decided list below are drawn by the server.
+      if (ownPage) router.refresh();
     } catch {
       setError("The decision was not saved. Check the connection and try again.");
     } finally {
@@ -171,7 +174,8 @@ export function ReportItCommentFinds({ initial }: { initial: CommentFindsView | 
       ) : null}
       {filed ? (
         <p className="mx-4 mt-3 border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800" role="status">
-          Report {filed.reportNumber} is filed and is in the open reports above.
+          Report {filed.reportNumber} is filed{" "}
+          {ownPage ? <>and is on your <Link className="underline" href="/employee-portals/report-it">Report It desk</Link>.</> : "and is in the open reports above."}
           {filed.commentDone ? "" : " Its comment is still on this list: close it without a report, because it already has one."}
         </p>
       ) : null}
@@ -180,10 +184,10 @@ export function ReportItCommentFinds({ initial }: { initial: CommentFindsView | 
         {filing ? (
           <>
             <div className="mb-4 border border-slate-200 bg-slate-50 px-3 py-3">
-              <Where item={filing} />
+              <CommentWhere item={filing} />
               <span className="mt-1 block text-xs text-slate-700">{filing.products.join(" · ") || "Products not recorded"}</span>
               <span className="my-2 block break-words text-sm text-slate-900">
-                <Quote text={filing.quote} />
+                <CommentQuote text={filing.quote} />
               </span>
               <button className={phxButtonGhostClassName} onClick={() => setFiling(null)} type="button">
                 Cancel this report
@@ -218,9 +222,9 @@ export function ReportItCommentFinds({ initial }: { initial: CommentFindsView | 
               </thead>
               <tbody>
                 {open.map((item) => (
-                  <tr className="border-t border-orange-100 bg-white" key={item.id}>
+                  <tr className="border-t border-slate-200 bg-white even:bg-slate-50" key={item.id}>
                     <td className="break-words px-3 py-2 align-top">
-                      <Where item={item} />
+                      <CommentWhere item={item} />
                     </td>
                     <td className="break-words px-3 py-2 align-top text-xs text-slate-700">
                       {item.products.length === 0 ? "Not recorded" : null}
@@ -231,7 +235,7 @@ export function ReportItCommentFinds({ initial }: { initial: CommentFindsView | 
                       ))}
                     </td>
                     <td className="break-words px-3 py-2 align-top text-sm text-slate-900">
-                      <Quote text={item.quote} />
+                      <CommentQuote text={item.quote} />
                     </td>
                     <td className="px-3 py-2 align-top">
                       <Following item={item} />
@@ -241,13 +245,13 @@ export function ReportItCommentFinds({ initial }: { initial: CommentFindsView | 
                 ))}
               </tbody>
             </table>
-            <ul className="divide-y divide-orange-100 border border-slate-200 @3xl:hidden">
+            <ul className="divide-y divide-slate-200 border border-slate-200 @3xl:hidden">
               {open.map((item) => (
-                <li className="min-w-0 break-words bg-white px-3 py-3" key={item.id}>
-                  <Where item={item} />
+                <li className="min-w-0 break-words bg-white px-3 py-3 even:bg-slate-50" key={item.id}>
+                  <CommentWhere item={item} />
                   <span className="mt-1 block text-xs text-slate-700">{item.products.join(" · ") || "Products not recorded"}</span>
                   <span className="my-2 block text-sm text-slate-900">
-                    <Quote text={item.quote} />
+                    <CommentQuote text={item.quote} />
                   </span>
                   <Following item={item} />
                   {buttons(item)}
@@ -268,10 +272,10 @@ export function ReportItCommentFinds({ initial }: { initial: CommentFindsView | 
             <ul className="divide-y divide-orange-100 px-3">
               {initial.taste.map((item) => (
                 <li className="min-w-0 break-words py-2.5" key={item.id}>
-                  <Where item={item} />
+                  <CommentWhere item={item} />
                   <span className="mt-1 block text-xs text-slate-700">{item.products.join(" · ") || "Products not recorded"}</span>
                   <span className="mt-1 block text-sm text-slate-900">
-                    <Quote text={item.quote} />
+                    <CommentQuote text={item.quote} />
                   </span>
                 </li>
               ))}

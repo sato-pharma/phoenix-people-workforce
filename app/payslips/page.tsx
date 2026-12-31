@@ -19,6 +19,7 @@ import { getPayslipPortalData } from "@/lib/employee-portal/service";
 import { pushIdentityOf } from "@/lib/notifications/push-identity";
 import { personalMailboxConnected } from "@/lib/personal-mailbox/service";
 import { NO_PHOENIX_CRM_ENTRIES, phoenixCrmSidebarEntries } from "@/lib/phoenix-crm/server/sidebar-entries";
+import { holdsReportItDesk } from "@/lib/report-it/desk-holders";
 import { isNamedForCourse, showsMyTraining } from "@/lib/training-courses/named";
 
 export const dynamic = "force-dynamic";
@@ -62,6 +63,7 @@ export default async function PayslipsPage() {
 
   // Whether the owner put this person on My Training by name. It never rejects.
   const namedForTraining = isNamedForCourse(access.hrId);
+  const holdsSafetyDesk = holdsReportItDesk(access.hrId);
   const [hasDeviceMapping, phoenixCrm, mailboxConnected] = access.hrId
     ? await Promise.all([
         employeeHasActiveDeviceMapping(access.hrId).catch(() => false),
@@ -97,6 +99,7 @@ export default async function PayslipsPage() {
     phoenixCrm.prospection,
     phoenixCrm.potentialSummary,
     showsMyTraining(data.hrContract.hireDate, await namedForTraining),
+    await holdsSafetyDesk,
   );
 
   if (navigationMode === "admin") {

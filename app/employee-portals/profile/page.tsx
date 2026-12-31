@@ -38,6 +38,7 @@ import { formatHrIdForDisplay } from "@/lib/hr-id";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 import { NO_PHOENIX_CRM_ENTRIES, phoenixCrmSidebarEntries, type PhoenixCrmSidebarEntries } from "@/lib/phoenix-crm/server/sidebar-entries";
 import { hasInterviewCalendarAccess } from "@/lib/recruitment/interview-calendar";
+import { holdsReportItDesk } from "@/lib/report-it/desk-holders";
 import { isNamedForCourse, showsMyTraining } from "@/lib/training-courses/named";
 
 export const dynamic = "force-dynamic";
@@ -95,6 +96,7 @@ export default async function EmployeePortalProfilePage() {
 
   // Whether the owner put this person on My Training by name. It never rejects.
   const namedForTraining = isNamedForCourse(access.hrId);
+  const holdsSafetyDesk = holdsReportItDesk(access.hrId);
 
   // Beside the rest, and never in its way: a failed read is null, and the card says so.
   const badgesRead = loadMyBadges(access.hrId).catch((error: unknown) => {
@@ -161,6 +163,7 @@ export default async function EmployeePortalProfilePage() {
     phoenixCrm.prospection,
     phoenixCrm.potentialSummary,
     showsMyTraining(hrContract.hireDate, await namedForTraining),
+    await holdsSafetyDesk,
   );
 
   const employmentRows: Array<{

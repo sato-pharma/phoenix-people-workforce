@@ -50,6 +50,8 @@ const REPORT_IT_COMMENT_FINDS_EVENT = "report_it_comment_finds";
 const REPORT_IT_NOTIFICATION_MODULE = "report_it";
 /** The desk the owner follows open reports on. A portal-mode viewer is sent on to her own desk. */
 export const REPORT_IT_DESK_PATH = "/admin/report-it";
+/** The page of the side effects written in visit comments. An admin-mode reader is sent on to the admin copy. */
+export const VISIT_SIDE_EFFECTS_PATH = "/employee-portals/visit-side-effects";
 
 /** The only facts about a report a notice may carry. Nothing about the patient is in this type. */
 export type NewReportNoticeFacts = {
@@ -66,10 +68,10 @@ export type ReportItOwner = {
 
 export type NewReportEmail = { html: string; subject: string; text: string };
 
-function reportItDeskUrl(): string {
+function absoluteUrl(path: string): string {
   const base = (process.env.NOTIFICATION_DASHBOARD_URL || process.env.NEXT_PUBLIC_APP_URL || systemDeployment.productionUrl)
     .replace(/\/+$/, "");
-  return `${base}${REPORT_IT_DESK_PATH}`;
+  return `${base}${path}`;
 }
 
 export type NewReportEmailContent = {
@@ -246,7 +248,7 @@ export async function deliverNewReportNotices(facts: NewReportNoticeFacts, deps:
   }
 
   await emailOwners(owners, deps, {
-    ...buildNewReportEmail({ deskUrl: reportItDeskUrl(), reportNumber: facts.reportNumber, submittedAt: facts.submittedAt }),
+    ...buildNewReportEmail({ deskUrl: absoluteUrl(REPORT_IT_DESK_PATH), reportNumber: facts.reportNumber, submittedAt: facts.submittedAt }),
     origin: { eventType: REPORT_IT_NEW_REPORT_EVENT, module: REPORT_IT_NOTIFICATION_MODULE },
     failed: "Report It: the email of a new report failed",
     keyFor: (hrId) => newReportEmailKey(facts.reportId, hrId),
@@ -297,7 +299,7 @@ async function emailOwners(owners: ReportItOwner[], deps: Pick<ReportItNoticeDep
 export function commentFindNotice(count: number): { message: string; title: string } {
   const comments = count === 1 ? "A visit comment" : `${count} visit comments`;
   return {
-    message: `${comments} may describe a side effect. Read ${count === 1 ? "it" : "them"} on your Report It desk and decide.`,
+    message: `${comments} may describe a side effect. Read ${count === 1 ? "it" : "them"} on Visit Side Effects and decide.`,
     title: count === 1 ? "A visit comment to read" : `${count} visit comments to read`,
   };
 }
@@ -335,12 +337,12 @@ export function commentFindEmailTable(finds: readonly CommentFindNews[], now: Da
 }
 
 /** The same news by email, in a zebra table (owner, 31 Dec 2026: "PREMIUM POLISHED ZEBRA TABLED", "SHOW THE COMMENT UNDER EACH CASE"). */
-export function buildCommentFindEmail(input: { deskUrl: string; finds: readonly CommentFindNews[]; now?: Date }): NewReportEmail {
+export function buildCommentFindEmail(input: { finds: readonly CommentFindNews[]; now?: Date; pageUrl: string }): NewReportEmail {
   const { message, title } = commentFindNotice(input.finds.length);
   const { rows, under } = commentFindEmailTable(input.finds, input.now ?? new Date());
   const more = input.finds.length - rows.length;
-  const below = `${more > 0 ? `${more} more are on the desk. ` : ""}The customers' names are on your desk.`;
-  const action = { href: input.deskUrl, label: "Open my Report It desk" };
+  const below = `${more > 0 ? `${more} more are on the page. ` : ""}The customers' names are on the page.`;
+  const action = { href: input.pageUrl, label: "Open Visit Side Effects" };
   return {
     html: renderPhoenixEmailHtml({
       action,
@@ -373,7 +375,7 @@ export async function deliverCommentFindNotice(finds: readonly CommentFindNews[]
   await deps.notifyInApp(
     {
       ...commentFindNotice(finds.length),
-      actionUrl: REPORT_IT_DESK_PATH,
+      actionUrl: VISIT_SIDE_EFFECTS_PATH,
       category: "general",
       channels: ["in_app"],
       eventType: REPORT_IT_COMMENT_FINDS_EVENT,
@@ -383,7 +385,7 @@ export async function deliverCommentFindNotice(finds: readonly CommentFindNews[]
     owners.map((owner) => owner.hrId),
   );
   await emailOwners(owners, deps, {
-    ...buildCommentFindEmail({ deskUrl: reportItDeskUrl(), finds }),
+    ...buildCommentFindEmail({ finds, pageUrl: absoluteUrl(VISIT_SIDE_EFFECTS_PATH) }),
     origin: { eventType: REPORT_IT_COMMENT_FINDS_EVENT, module: REPORT_IT_NOTIFICATION_MODULE },
     failed: "Report It: the email about visit comments failed",
     keyFor: (hrId) => `${key}:${canonicalHrIdKey(hrId) ?? hrId}`,

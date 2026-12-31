@@ -2,14 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import type { AccessContext } from "@/lib/auth/permissions";
+import { resolveEmployeePortalNavVisibility } from "@/lib/employee-portal/navigation";
 import {
   COMMENT_FIND_MOVES,
   commentAsReportText,
   commentFindMoveRefusal,
   type CommentFindStatus,
 } from "@/lib/report-it/comment-find-status";
-import { changeCommentFindStatus, listCommentFinds, runCommentSafetyScan, visitWords } from "@/lib/report-it/comment-finds";
+import { changeCommentFindStatus, decidedCommentFindsForPage, listCommentFinds, listDecidedCommentFinds, runCommentSafetyScan, visitWords } from "@/lib/report-it/comment-finds";
 import { readCommentForSafety } from "@/lib/report-it/comment-side-effects";
+import { forgetDeskHoldersForTests, holdsReportItDesk } from "@/lib/report-it/desk-holders";
 import { buildCommentFindEmail, commentFindEmailTable, commentFindNotice, deliverCommentFindNotice, type CommentFindNews, type ReportItNoticeDeps } from "@/lib/report-it/notify";
 
 import { POST as submitRoute } from "../app/api/report-it/submit/route.ts";
@@ -258,16 +260,20 @@ async function testTheNotice() {
   await deliverCommentFindNotice([news(`${FIND}@2`), news(VISIT)], deps);
   assert.notDeepEqual(sent[0].input.metadata, sent[2].input.metadata, "a comment whose words changed is told again, never taken as already sent");
   assert.notEqual(options.dedupeKey, emails[2][1].dedupeKey);
-  assert.ok(!JSON.stringify(sent[0].input).includes(FIND), "the bell carries a count and the desk's link, and nothing that names a comment");
+  assert.ok(!JSON.stringify(sent[0].input).includes(FIND), "the bell carries a count and a link, and nothing that names a comment");
+  assert.equal(sent[0].input.actionUrl, "/employee-portals/visit-side-effects", "it opens the page of these comments");
+  // The email layout the tests load draws no button, so its address is read from the code that makes it.
+  const notify = readFileSync("src/lib/report-it/notify.ts", "utf8");
+  assert.ok(notify.includes("buildCommentFindEmail({ finds, pageUrl: absoluteUrl(VISIT_SIDE_EFFECTS_PATH) })") && notify.includes("const action = { href: input.pageUrl,"), "and so does the email's button");
   // The table: newest visit first, a long list cut at 30 with the rest counted, and the day in words.
   const visits = [news("a", "2026-10-04"), news("b", "2026-12-31"), news("c", "2026-12-30"), ...Array.from({ length: 30 }, (_, index) => news(`old-${index}`, "2026-09-01"))];
   const { rows, under } = commentFindEmailTable(visits, NOW);
   assert.deepEqual(rows.slice(0, 3).map(([visit, line, area]) => [visit.text, visit.sub, line.text, area.text]), [["31 Dec 2026", "today", "Line One", "Area One"], ["30 Dec 2026", "yesterday", "Line One", "Area One"], ["04 Oct 2026", "88 days ago", "Line One", "Area One"]]);
   assert.deepEqual([rows.length, under.length, ...under.slice(0, 3)], [30, 30, "words of b", "words of c", "words of a"], "each comment under its own visit");
-  const { html, text } = buildCommentFindEmail({ deskUrl: "https://example.test/admin/report-it", finds: visits, now: NOW });
+  const { html, text } = buildCommentFindEmail({ finds: visits, now: NOW, pageUrl: "https://example.test/visit-side-effects" });
   assert.match(html, /<th>Visit<\/th><th>Line<\/th><th>Area<\/th>[\s\S]*31 Dec 2026[\s\S]*Area One[\s\S]*words of b[\s\S]*30 Dec 2026[\s\S]*words of c/u);
-  assert.match(text, /33 visit comments may describe a side effect\. Read them on your Report It desk and decide\./u);
-  assert.match(text, /3 more are on the desk\. The customers' names are on your desk\./u);
+  assert.match(text, /33 visit comments may describe a side effect\. Read them on Visit Side Effects and decide\./u);
+  assert.match(text, /3 more are on the page\. The customers' names are on the page\./u);
   // No work email, or an email the provider refused (it waits in the outbox): the bell still went, so she was told.
   assert.equal(await deliverCommentFindNotice([news(FIND)], { ...deps, readOwners: async () => [{ email: null, hrId: "QA-9", name: "Owner" }] }), true);
   assert.equal(emails.length, 3);
@@ -275,6 +281,77 @@ async function testTheNotice() {
   assert.equal(await deliverCommentFindNotice([news(FIND)], { ...deps, readOwners: async () => [] }), false);
   assert.match(commentFindNotice(1).message, /^A visit comment may describe a side effect\. Read it on/u);
   assert.match(commentFindNotice(3).message, /^3 visit comments may describe a side effect\. Read them on/u);
+}
+
+/** Visit Side Effects, the page of whoever holds the desk (owner, 31 Dec 2026: "build a page for her for such cases"). */
+async function testThePage() {
+  const DONE = "77777777-7777-4777-8777-777777777777";
+  const CLOSED = "66666666-6666-4666-8666-666666666666";
+  const DISMISSED = "99999999-9999-4999-8999-999999999999";
+  const row = { customer_name: "Customer One", decided_by_hr_id: "QA-9", kind: "side_effect", line_code: "LX", products: ["Product A"], quote: "words", seat_id: null, visit_date: "2026-12-30" };
+  const scene = (): StandIn => ({
+    tables: {
+      employees: [{ full_name: "Owner", hr_id: "QA-9", name: "Owner" }],
+      report_it_audit_logs: [
+        // The first move of every comment names no report, and another comment's number is never borrowed.
+        { action: "comment_status_changed", created_at: "2026-12-30T07:00:00Z", metadata: { findId: DONE, role: "Manager" } },
+        { action: "comment_status_changed", created_at: "2026-12-31T06:00:00Z", metadata: { findId: DONE, reportNumber: "ADR-2026-0001" } },
+        { action: "status_changed", created_at: "2026-12-31T06:00:00Z", metadata: { findId: CLOSED, reportNumber: "ADR-2026-0009" } },
+      ],
+      report_it_comment_finds: [
+        { ...row, decided_at: "2026-12-30T07:00:00Z", id: CLOSED, status: "done" },
+        { ...row, decided_at: "2026-12-31T06:00:00Z", id: DONE, status: "done" },
+        { ...row, decided_at: "2026-12-29T07:00:00Z", id: DISMISSED, status: "not_side_effect" },
+        { ...row, decided_at: null, id: FIND, status: "new" },
+        { ...row, decided_at: "2026-12-31T07:00:00Z", id: VISIT, status: "following_up" },
+        { ...row, decided_at: "2026-12-31T07:00:00Z", id: LATE_VISIT, kind: "taste", status: "done" },
+      ],
+      report_it_dashboard_access: [{ hr_id: "qa-9" }],
+    },
+  });
+  const owner = access({ hrId: "QA-9" });
+  const seen = await withPostgrestStandIn(scene(), async () => {
+    const view = await listDecidedCommentFinds(owner);
+    assert.deepEqual(view.items.map((item) => [item.id, item.status, item.reportNumber]), [[DONE, "done", "ADR-2026-0001"], [CLOSED, "done", null], [DISMISSED, "not_side_effect", null]], "what was decided, newest first, each with its own report and no other");
+    assert.deepEqual([view.total, view.items[0].decidedAt, view.items[0].customerName], [3, "2026-12-31T06:00:00Z", "Customer One"]);
+  });
+  const log = writesTo(seen, "report_it_audit_logs");
+  assert.deepEqual([log.length, (log[0].body as Row).action], [1, "comments_listed"], "this read is logged like every other");
+  for (const read of seen.filter((entry) => entry.table === "report_it_comment_finds")) assert.doesNotMatch(read.params.get("select") ?? "", /rep_hr_id/u);
+
+  const refused = await withPostgrestStandIn(scene(), async () => {
+    await assert.rejects(() => listDecidedCommentFinds(access()), /^Error: Forbidden:/u);
+  });
+  assert.ok(!refused.some((entry) => entry.table === "report_it_comment_finds"), "nobody else reads one word of it");
+  await withPostgrestStandIn({ ...scene(), failWrites: { report_it_audit_logs: { body: { message: "down" }, status: 500 } } }, async () => {
+    assert.equal(await decidedCommentFindsForPage(owner), null, "no log, no list: the page says it could not be read");
+  });
+
+  // The menu row: the desk's own list, one read in five minutes, and a read that failed is asked again.
+  forgetDeskHoldersForTests();
+  const at = NOW.getTime();
+  const reads = await withPostgrestStandIn(scene(), async () => {
+    assert.deepEqual([await holdsReportItDesk("QA-9", at), await holdsReportItDesk("QA-77", at + 1), await holdsReportItDesk(null, at)], [true, false, false]);
+    await holdsReportItDesk("QA-9", at + 4 * 60_000);
+  });
+  assert.equal(reads.filter((entry) => entry.table === "report_it_dashboard_access").length, 1, "the menu is on every page, so the list is kept");
+  forgetDeskHoldersForTests();
+  await withPostgrestStandIn({ ...scene(), failReads: { report_it_dashboard_access: { body: { message: "down" }, status: 500 } } }, async () => {
+    assert.equal(await holdsReportItDesk("QA-9", at), false, "a failed read costs the row, never the page");
+  });
+  await withPostgrestStandIn(scene(), async () => { assert.equal(await holdsReportItDesk("QA-9", at + 1), true); });
+  forgetDeskHoldersForTests();
+
+  for (const role of ["Medical Rep", "District Manager", "Manager", "Super Admin"]) {
+    assert.equal(resolveEmployeePortalNavVisibility(role, role).showVisitSideEffectsTab, false, `${role}: the row follows the list, never the role`);
+  }
+  const flags = Array.from({ length: 14 }, () => undefined);
+  assert.equal(resolveEmployeePortalNavVisibility("Manager", "Manager", null, null, "QA-9", ...flags, true).showVisitSideEffectsTab, true);
+
+  // The gate comes before the first word is read, on the page itself.
+  const page = readFileSync("app/employee-portals/visit-side-effects/page.tsx", "utf8");
+  const gate = page.indexOf('if (!(await canViewAllReports(access))) redirect("/employee-portals");');
+  assert.ok(gate > 0 && gate < page.indexOf("commentFindsForPage(access)"), "whoever does not hold the desk is sent home first");
 }
 
 async function testAReportFiledFromAComment() {
@@ -343,6 +420,7 @@ export async function runReportItCommentFindsTests() {
   await testTheScan();
   await testTheDesk();
   await testTheNotice();
+  await testThePage();
   await testAReportFiledFromAComment();
   testTheMovesMatchTheDatabase();
 }

@@ -2870,7 +2870,7 @@ const HAND_MODULES = [
     globs: [
       "src/lib/report-it/**",
       "src/components/report-it/**",
-      "app/**/{report-it,pharmacovigilance}/**",
+      "app/**/{report-it,pharmacovigilance,visit-side-effects}/**",
       "tests/*report-it*",
     ],
     keywords: ["report it", "report-it", "pharmacovigilance", "adverse event", "adr", "side effect in a comment", "side effects in visit comments", "taste complaint"],

@@ -205,6 +205,7 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/fingerprint-analytics": { icon: "finger-print-outline", section: "Leaves Management" },
   // ── Other ─────────────────────────────────────────────────────────────────────────────────────
   "/employee-portals/report-it": { icon: "medkit-outline", section: "Other" },
+  "/employee-portals/visit-side-effects": { icon: "chatbox-ellipses-outline", section: "Other" },
   "/employee-portals/contact-hr-support": { icon: "headset-outline", section: "Other" },
   "/employee-portals/phoenix-support": { icon: "paper-plane-outline", section: "Other" },
 };
