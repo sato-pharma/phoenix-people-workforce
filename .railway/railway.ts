@@ -145,11 +145,14 @@ export default defineRailway(() => {
   const phoenixWorkforceRobot = service("phoenix-workforce-robot", {
     source: github("sato-pharma/phoenix-people-workforce", { checkSuites: false }),
     replicas: { "europe-west4-drams3a": 1 },
+    // sleepApplication (owner, 2026-12-31, "Let it sleep"): it works a few minutes a day and was billed for all of it.
+    // The scheduler wakes it before its run and the website wakes it before a button (docs/deployment.md, "The robot service").
     deploy: {
       healthcheckPath: "/api/readyz",
       healthcheckTimeout: 900,
       restartPolicyType: "ON_FAILURE",
       restartPolicyMaxRetries: 10,
+      sleepApplication: true,
     },
     env: { APP_ENV: preserve(), CRON_SECRET: preserve(), HEALTHCHECKS_PING_KEY: preserve(), MAILBOX_MONITOR_SECRET: preserve(), NEXT_PUBLIC_APP_URL: preserve(), NEXT_PUBLIC_SUPABASE_ANON_KEY: preserve(), NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: preserve(), NEXT_PUBLIC_SUPABASE_URL: preserve(), PHOENIX_AUTH_SECRET: preserve(), PHOENIX_NEW_MAILBOX_INITIAL_PASSWORD: preserve(), PHOENIX_PROCESS_ROLE: preserve(), PHOENIX_TURBIFY_ADMIN_PASSWORD: preserve(), PHOENIX_TURBIFY_ADMIN_USER: preserve(), PHOENIX_TURBIFY_JOINER_DRY_RUN: preserve(), PHOENIX_TURBIFY_JOINER_ENABLED: preserve(), PHOENIX_TURBIFY_REPORT_CONTROLS: preserve(), PHOENIX_TURBIFY_ROBOT_DRY_RUN: preserve(), PHOENIX_TURBIFY_ROBOT_ENABLED: preserve(), SUPABASE_SERVICE_ROLE_KEY: preserve() },
   });
@@ -175,7 +178,9 @@ export default defineRailway(() => {
     deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 10 },
     volumeMounts: { "/usr/local/tomcat/work/files": phoenixHeadwindVolume },
     // JAVA_TOOL_OPTIONS caps the Tomcat JVM heap (-Xmx768m, owner cost cuts 2026-10-14: the service held 60.6% of the project's memory-minutes at ~0 vCPU). preserve() keeps it, because dropping a name here deletes the variable on the next apply.
-    env: { ADMIN_EMAIL: preserve(), BASE_DOMAIN: preserve(), HEADWIND_IMAGE_TAG: preserve(), JAVA_TOOL_OPTIONS: preserve(), PHX_ACCESS_AUD: preserve(), PHX_ACCESS_TEAM_DOMAIN: preserve(), PROTOCOL: preserve(), SQL_BASE: preserve(), SQL_HOST: preserve(), SQL_PASS: preserve(), SQL_PORT: preserve(), SQL_USER: preserve() },
+    // Since 2026-12-31 it also says `-Xms64m -XX:+UseSerialGC` and MALLOC_ARENA_MAX is 2: a cap alone saved nothing, because
+    // Java reserved the whole 768 MB at start on a 48-core host (docs/deployment.md, "What Railway charges for").
+    env: { ADMIN_EMAIL: preserve(), BASE_DOMAIN: preserve(), HEADWIND_IMAGE_TAG: preserve(), JAVA_TOOL_OPTIONS: preserve(), MALLOC_ARENA_MAX: preserve(), PHX_ACCESS_AUD: preserve(), PHX_ACCESS_TEAM_DOMAIN: preserve(), PROTOCOL: preserve(), SQL_BASE: preserve(), SQL_HOST: preserve(), SQL_PASS: preserve(), SQL_PORT: preserve(), SQL_USER: preserve() },
   });
   // The nightly code backup (owner, 2026-11-03), and since 13 Nov 2026 the nightly database backup in the same run.
   // Created directly, never through a whole-project apply.

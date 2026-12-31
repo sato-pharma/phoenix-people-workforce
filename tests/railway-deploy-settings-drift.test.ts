@@ -26,6 +26,7 @@ type Declared = {
       healthcheckPath?: string;
       healthcheckTimeout?: number;
       overlapSeconds?: number;
+      sleepApplication?: boolean;
       restartPolicyType?: string;
       restartPolicyMaxRetries?: number;
       mounts: Array<{ path: string; volume: string }>;
@@ -43,6 +44,7 @@ type Live = {
       healthcheckPath: string | null;
       healthcheckTimeout: number | null;
       overlapSeconds?: number | null;
+      sleepApplication?: boolean | null;
       restartPolicyType: string | null;
       restartPolicyMaxRetries: number | null;
     }
@@ -110,6 +112,13 @@ export function runRailwayDeploySettingsDriftTests() {
   noOverlap.services.app.overlapSeconds = null;
   assert.match(compareDeploySettings(declared, noOverlap).join("\n"), /app: overlapSeconds is null on Railway, 60 in/);
 
+  // Sleeping switched off in the dashboard: nothing breaks, and the service is billed all day again.
+  const sleeps = structuredClone(declared);
+  sleeps.services.app.sleepApplication = true;
+  const awake = liveMatching();
+  awake.services.app.sleepApplication = false;
+  assert.match(compareDeploySettings(sleeps, awake).join("\n"), /app: sleepApplication is false on Railway, true in/);
+
   // A restart policy switched to ALWAYS.
   const always = liveMatching();
   always.services.tablets.restartPolicyType = "ALWAYS";
@@ -165,6 +174,9 @@ export function runRailwayDeploySettingsDriftTests() {
   assert.equal(real.services["phoenix-people-workforce"].healthcheckPath, "/api/readyz");
   assert.ok((real.services["phoenix-people-workforce"].healthcheckTimeout ?? 0) >= 600, "the app's window was not read as the release gate needs it");
   assert.equal(real.services["phoenix-people-workforce"].overlapSeconds, 60, "the app's swap overlap was not read, so the daily check would never notice it cleared");
+  assert.equal(real.services["phoenix-workforce-robot"].sleepApplication, true, "the robot's sleep setting was not read, so the daily check would never notice it switched off");
+  assert.equal(real.services["phoenix-workforce-worker"].sleepApplication, undefined, "🔴 the worker runs the schedulers inside itself, so it must never be allowed to sleep");
+  assert.equal(real.services["phoenix-people-workforce"].sleepApplication, undefined, "🔴 the website is never allowed to sleep");
   assert.ok(real.volumes.includes("headwind-db-eu-volume"), "the parser did not read the Headwind database volume");
 
   // A name on the real list must be a service the real file declares, or the entry excuses nothing and

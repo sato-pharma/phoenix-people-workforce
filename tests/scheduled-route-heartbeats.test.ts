@@ -53,6 +53,12 @@ const NOT_SCHEDULED: ReadonlyArray<{ route: string; coveredBy: string; why: stri
   },
 ];
 
+/**
+ * Paths cron-job.org calls only to WAKE a service that sleeps. They do no work, so there is nothing to report; the job
+ * that follows reports. A path belongs here only if its route touches nothing, which the test below reads.
+ */
+const WAKE_CALLS: ReadonlyArray<{ coveredBy: string; path: string }> = [{ coveredBy: "phoenix-mailbox-robots", path: "/api/healthz" }];
+
 /** Slugs computed at run time: the values each can take. */
 const DYNAMIC_SLUGS: ReadonlyArray<{ route: string; text: string; values: readonly string[] }> = [
   { route: "app/api/cron/daily/[job]/route.ts", text: "slug", values: DAILY_JOBS.map((job) => dailyJobHeartbeatSlug(job.key)) },
@@ -102,7 +108,12 @@ function scheduledRoutes(): Map<string, string[]> {
   const sync = readFileSync("scripts/cronjob-sync.mjs", "utf8");
   const paths = Array.from(sync.matchAll(/path:\s*"([^"]+)"/g), (m) => m[1]);
   assert.ok(paths.length > 50, `read only ${paths.length} cron-job.org paths from scripts/cronjob-sync.mjs`);
-  for (const path of paths) add(path, "cron-job.org");
+  for (const path of paths) if (!WAKE_CALLS.some((wake) => wake.path === path)) add(path, "cron-job.org");
+  for (const wake of WAKE_CALLS) {
+    assert.equal(paths.filter((path) => path === wake.path).length, 1, `${wake.path} is a wake call for one sleeping service, not a job`);
+    const route = stripComments(readFileSync(routeForPath(wake.path), "utf8"));
+    assert.doesNotMatch(route, /fetch\(|supabase|\.rpc\(|\.from\(/i, `${wake.path} does work, so it is a job and must record a heartbeat`);
+  }
   // The one entry made by hand and not in the map (scripts/cronjob-sync.mjs says so): the 06:36 fan-out.
   assert.match(sync, /job `8200909`, made by hand, not in this map\) calls \/api\/notifications\/daily/);
   add("/api/notifications/daily", "cron-job.org job 8200909");
@@ -117,6 +128,7 @@ export function runScheduledRouteHeartbeatsTests() {
   const declared = new Set([...jobSchedulesFor(false), ...jobSchedulesFor(true)].map((declaration) => declaration.slug));
   const constants = exportedSlugConstants();
   const scheduled = scheduledRoutes();
+  for (const wake of WAKE_CALLS) assert.ok(declared.has(wake.coveredBy), `${wake.path}: the job it wakes for, ${wake.coveredBy}, is not declared`);
 
   const covered = new Set([
     ...routeFiles("app/api/cron"),

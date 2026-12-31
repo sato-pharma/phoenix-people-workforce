@@ -980,6 +980,17 @@ const JOBS = {
     // The route answers 202 at once and finishes after the response; the scheduler hangs up at 30s.
     requestTimeout: 300,
   },
+  // THE ROBOT SERVICE SLEEPS BETWEEN ITS RUNS (owner, 31 Dec 2026, "Let it sleep"). Railway starts it on the next
+  // request, which took 10 s when measured and may be answered 502. Two reads that do nothing, at 08:18 and 08:19,
+  // mean the 08:20 run above always finds it up. It does no work, so it has no heartbeat of its own: the run's own
+  // heartbeat is what goes red if the service could not be woken.
+  "mailbox-robots-wake": {
+    base: ROBOT,
+    title: "Phoenix — wake the mailbox robots (robot service)",
+    path: "/api/healthz",
+    schedule: { hours: [8], minutes: [18, 19], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
   // ── ADOPTED: live jobs made by hand, declared so the repository shows them. Report-only. ──────────
   // Ids, paths and schedules from docs/deployment.md ("Which cron-job.org jobs call the worker") and
   // docs/observability.md (the job table). `minutes` are written out the way the web UI stores a step.

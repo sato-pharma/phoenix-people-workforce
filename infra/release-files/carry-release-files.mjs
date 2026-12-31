@@ -220,18 +220,30 @@ export function liveOrigin(env) {
   return env.RAILWAY_PUBLIC_DOMAIN ? `https://${env.RAILWAY_PUBLIC_DOMAIN}` : null;
 }
 
+/**
+ * Does this process answer pages? The worker and the robot run the same image and show nobody a page, yet each
+ * release they fetched the page files from their own old container, and Railway bills what that container sends.
+ * Anything else, a typo included, carries as before.
+ */
+export function answersPages(role) {
+  return !["worker", "robot"].includes(String(role ?? "").trim().toLowerCase());
+}
+
 async function main() {
   let result;
   try {
-    result = await carryReleaseFiles({
-      origin: liveOrigin(process.env),
-      secret: process.env.CRON_SECRET,
-      staticDir: path.join(process.cwd(), ".next", "static"),
-    });
+    result = answersPages(process.env.PHOENIX_PROCESS_ROLE)
+      ? await carryReleaseFiles({
+          origin: liveOrigin(process.env),
+          secret: process.env.CRON_SECRET,
+          staticDir: path.join(process.cwd(), ".next", "static"),
+        })
+      : { outcome: "not_needed", reason: "this process answers no pages" };
   } catch (error) {
     result = { outcome: "failed", reason: String(error?.message ?? error) };
   }
-  const quiet = result.outcome === "carried" ? result.notCarried === 0 : result.outcome === "already_done";
+  const quiet =
+    result.outcome === "carried" ? result.notCarried === 0 : ["already_done", "not_needed"].includes(result.outcome);
   console.log(
     JSON.stringify({
       severity: quiet ? "INFO" : "WARNING",
