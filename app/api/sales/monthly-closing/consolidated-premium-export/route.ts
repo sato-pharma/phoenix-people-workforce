@@ -21,8 +21,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * The CONSOLIDATED premium workbook — several months of one line added together, filled into the
- * owner's premium engine. Owner, 2026-09-14: Super Admin and the CEO only; the SFE Manager too since
- * 2026-12-08 (canExportConsolidatedClosing).
+ * owner's premium engine. Owner, 2026-09-14: Super Admin and the CEO only
+ * (canExportConsolidatedClosing; the SFE Manager had it from 2026-12-08 to 2026-12-31).
  *
  * BESIDE /api/sales/monthly-closing/premium-export, which keeps serving the single month. See
  * closing-consolidated-premium-export.ts.
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     await assertPermission(access, "sales", "export");
     if (!canExportConsolidatedClosing(access.role)) {
       return Response.json(
-        { error: "The consolidated closing is available to the Super Admin, the CEO and the SFE Manager only." },
+        { error: "The consolidated closing is available to the Super Admin and the CEO only." },
         { status: 403 },
       );
     }

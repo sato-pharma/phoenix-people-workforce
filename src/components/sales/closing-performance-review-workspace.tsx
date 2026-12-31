@@ -58,6 +58,8 @@ type Props = {
   chrome?: "admin" | "portal";
   initialError: string | null;
   initialReview: ClosingPerformanceReview | null;
+  /** True greys the Export out across several months (the SFE Manager, owner 2026-12-31). The route refuses too. */
+  oneMonthDownloads?: boolean;
   /** One sentence naming what the figures cover — "Scoped to your own areas." Portal only. */
   scopeNote?: string | null;
 };
@@ -455,6 +457,7 @@ export function ClosingPerformanceReviewWorkspace({
   chrome = "admin",
   initialError,
   initialReview,
+  oneMonthDownloads = false,
   scopeNote = null,
 }: Props) {
   const isPortal = chrome === "portal";
@@ -746,7 +749,12 @@ export function ClosingPerformanceReviewWorkspace({
               {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
               Refresh
             </Button>
-            <Button className="gap-2" disabled={isExporting || isLoading} onClick={() => void handleExport()}>
+            <Button
+              className="gap-2"
+              disabled={isExporting || isLoading || (oneMonthDownloads && isMultiPeriod)}
+              onClick={() => void handleExport()}
+              title={oneMonthDownloads && isMultiPeriod ? "You can download one month at a time. Pick a single month, then export it." : undefined}
+            >
               {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
               Export workbook
             </Button>

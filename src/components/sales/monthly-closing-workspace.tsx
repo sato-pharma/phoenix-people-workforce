@@ -41,9 +41,8 @@ import { cairoDate } from "@/lib/format/cairo-datetime";
 
 type Props = {
   /**
-   * Super Admin and the CEO (owner, 2026-09-14) and the SFE Manager (owner, 2026-12-08). With several
-   * months on screen, the three export
-   * buttons become the CONSOLIDATED downloads — the months added together — instead of greying out.
+   * Super Admin and the CEO only (owner, 2026-09-14, and again on 2026-12-31: the SFE Manager downloads
+   * one month, never several). With several months on screen, the three export buttons become the CONSOLIDATED downloads — the months added together — instead of greying out.
    * The routes ask the same question server-side; this only decides what is offered.
    */
   canExportConsolidated?: boolean;
@@ -537,8 +536,7 @@ export function MonthlyClosingWorkspace({ canExportConsolidated = false, canPubl
 
   /**
    * CONSOLIDATED downloads — the months on screen added together into one file. Owner, 2026-09-14:
-   * Super Admin and the CEO, and since 2026-12-08 the SFE Manager, in both the closing's own workbook
-   * and the premium one. Each goes
+   * Super Admin and the CEO only, in both the closing's own workbook and the premium one. Each goes
    * through `runExport`, so the on-screen filter travels with it exactly as it does for one month;
    * `periods` is the extra the consolidated routes read, and the months are worked out one by one on
    * the server before they are added.
