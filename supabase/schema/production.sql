@@ -46723,7 +46723,8 @@ CREATE FUNCTION public.phx_report_it_save_comment_finds(p_rows jsonb) RETURNS in
     SET search_path TO 'public'
     AS $$
 declare
-  v_count integer;
+  v_reps integer;
+  v_managers integer;
 begin
   insert into public.report_it_comment_finds as f
     (visit_id, kind, quote, visit_date, products, customer_name, seat_id, line_code)
@@ -46743,8 +46744,31 @@ begin
         told_at = null,
         updated_at = now()
     where f.quote is distinct from excluded.quote or f.kind is distinct from excluded.kind;
-  get diagnostics v_count = row_count;
-  return v_count;
+  get diagnostics v_reps = row_count;
+
+  insert into public.report_it_comment_finds as f
+    (manager_visit_id, kind, quote, visit_date, products, customer_name, seat_id, line_code, area_name)
+  select r.manager_visit_id, r.kind, r.quote, r.visit_date, coalesce(r.products, '{}'), r.customer_name, r.seat_id, r.line_code, r.area_name
+    from jsonb_to_recordset(coalesce(p_rows, '[]'::jsonb)) as r(
+      visit_id uuid, manager_visit_id uuid, kind text, quote text, visit_date date, products text[], customer_name text, seat_id text,
+      line_code text, area_name text
+    )
+   where r.manager_visit_id is not null and r.visit_id is null
+  on conflict (manager_visit_id) do update
+    set kind = excluded.kind,
+        quote = excluded.quote,
+        products = excluded.products,
+        customer_name = excluded.customer_name,
+        area_name = excluded.area_name,
+        status = 'new',
+        decided_by_hr_id = null,
+        decided_at = null,
+        told_at = null,
+        updated_at = now()
+    where f.quote is distinct from excluded.quote or f.kind is distinct from excluded.kind;
+  get diagnostics v_managers = row_count;
+
+  return v_reps + v_managers;
 end;
 $$;
 
@@ -80578,7 +80602,10 @@ CREATE TABLE public.report_it_comment_finds (
     told_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    manager_visit_id uuid,
+    area_name text,
     CONSTRAINT report_it_comment_finds_kind_check CHECK ((kind = ANY (ARRAY['side_effect'::text, 'taste'::text]))),
+    CONSTRAINT report_it_comment_finds_one_visit CHECK ((num_nonnulls(visit_id, manager_visit_id) <= 1)),
     CONSTRAINT report_it_comment_finds_quote_check CHECK ((btrim(quote) <> ''::text)),
     CONSTRAINT report_it_comment_finds_status_check CHECK ((status = ANY (ARRAY['new'::text, 'following_up'::text, 'done'::text, 'not_side_effect'::text])))
 );
@@ -91074,6 +91101,13 @@ ALTER TABLE ONLY public.rep_rank_standings
 
 ALTER TABLE ONLY public.report_it_audit_logs
     ADD CONSTRAINT report_it_audit_logs_pkey PRIMARY KEY (id);
+
+--
+-- Name: report_it_comment_finds report_it_comment_finds_manager_visit_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.report_it_comment_finds
+    ADD CONSTRAINT report_it_comment_finds_manager_visit_id_key UNIQUE (manager_visit_id);
 
 --
 -- Name: report_it_comment_finds report_it_comment_finds_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -106830,6 +106864,13 @@ ALTER TABLE ONLY public.rep_performance_appraisals
 
 ALTER TABLE ONLY public.report_it_audit_logs
     ADD CONSTRAINT report_it_audit_logs_report_id_fkey FOREIGN KEY (report_id) REFERENCES public.report_it_reports(id) ON DELETE CASCADE;
+
+--
+-- Name: report_it_comment_finds report_it_comment_finds_manager_visit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.report_it_comment_finds
+    ADD CONSTRAINT report_it_comment_finds_manager_visit_id_fkey FOREIGN KEY (manager_visit_id) REFERENCES public.phoenix_crm_manager_visits(id) ON DELETE SET NULL;
 
 --
 -- Name: report_it_comment_finds report_it_comment_finds_visit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
