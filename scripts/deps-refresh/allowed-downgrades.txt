@@ -11,7 +11,7 @@
 # Blank lines and `#` comments are ignored. An entry only matters in the pull request that makes the rollback;
 # delete it in the next one.
 
-# PR 6690 (2026-10-31): not a rollback. The base held two copies — 3.3.1, pinned by @next/eslint-plugin-next,
-# and 3.3.3, reached only through shadcn and @shadcn/registry. Removing shadcn removed the 3.3.3 copy; the 3.3.1
-# one was already there and nothing that used 3.3.3 is left.
-fast-glob 3.3.3 -> 3.3.1
+# 2026-12-31, replacing PR 1812: knip asks for this version by exact number. 6.56.0 asked for 5.1.0, which needs Node 22;
+# its author went back to 5.0.3 on 13 Dec 2026 to keep Node 20 working, and 6.57.0 to 6.59.0 all ask for 5.0.3.
+# knip is a report run by hand, and nothing else here uses the 5.x copy.
+strip-json-comments 5.1.0 -> 5.0.3
