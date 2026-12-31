@@ -48,6 +48,35 @@ Since 17 Nov 2026 the app's own error log is the only place an error is recorded
 - **After a deploy**, `node scripts/post-deploy-errors.mjs <pr> --wait` (the ship skill's phase 7b) reads only `app_error_events` for the errors the merge brought. Pinned by `tests/post-deploy-errors.test.ts`.
 - **Pinned by** `tests/new-error-alert.test.ts`.
 
+## The shorter freezes (31 December 2026)
+
+The page server answers every page and every button on one thread. While one page's sums run, everybody else waits.
+From 28 to 30 December the process-health line reported 171 freezes of 1 to 7.3 s. Memory clean-up explained none.
+
+Each suspect was profiled on production's own rows, read-only, on the owner's laptop. "Longest stop" is the longest time
+the thread was held in one go. Every answer was compared byte for byte with the code it replaces, on the same data.
+
+| Page | Longest stop before | After | Why |
+| --- | ---: | ---: | --- |
+| Customer 360, rebuilt behind the page | 23.9 s | 1.2 s | A brick's shops folded again for every name typed in it; an area's shops read row by row for every name |
+| Expense Approvals | 10 to 11 s (6.6 s on a quiet laptop) | 0.2 to 0.5 s | A date formatter built for every trip against every other |
+| Field Workforce Compliance and the managers' team calendar, December | 7.2 s | 0.3 s | A date formatter built for every visit of the month |
+| Phoenix Ranks, nightly at 04:17 | 5.4 s (6.9 s) | 0.5 s | A date formatter built twice for every customer |
+| Potential vs sales | 1.2 to 3.1 s | 0.3 s | The company's shops grouped as text, four times an open, and every customer worked out in one go |
+| Weekly Sales, when a new week is read | 1.2 s | 0.7 s | Four passes over 89,000 rows with no rest between two of them |
+
+**One root behind three of them:** `new Intl.DateTimeFormat(…)` costs 322 microseconds and using a kept one costs 9.
+314 places on the server built one per call. `src/lib/platform/shared-intl.ts` keeps one per format for the whole process, and one
+collator per sorting rule (`localeCompare` with options costs 20 microseconds a pair without it, 1 with it).
+
+**What is still not named.** About 100 of the 171 could not be traced: the log said how long, never what. Opening the
+menu's pages is not the cause (10 to 100 ms each; they were caught in a freeze). The manager's home, the sidebar badges
+and the CRM page hold the thread for under 0.3 s. From this release a freeze names itself: `server_freeze_reading`
+(`src/lib/observability/freeze-recorder.ts`). Production's function names are one letter, so the line carries a few words
+of the code; search the repository for them.
+
+Pinned by `tests/page-server-short-stops.test.ts`, `tests/shared-intl.test.ts` and `tests/freeze-recorder.test.ts`.
+
 ## A page file lost on the way ("Failed to load chunk")
 
 - **What it is:** a page is many small script files. When one does not arrive, the row reads "Failed to load chunk <url> from module <id>". From 12 Nov to 15 Dec 2026 there were 30 such failures. Each was read against Railway's request log: 23 were files the server had and never refused (most likely the connection, which our side cannot prove), 3 were files a release had just replaced (404), and 4 were older than the log.

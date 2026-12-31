@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { buildPotentialSales, groupShops, pairKey, salesPair, type ClosingProductRow, type SalesCustomerInput, type SalesLink } from "../src/lib/phoenix-crm/potential-sales-rules.ts";
-import { withSameShopCodes, type SameShopCode, type SameShopGroup, type SameShopKind } from "../src/lib/phoenix-crm/same-shop-rules.ts";
+import { withSameShopCodes, withSameShopCodesPaced, type SameShopCode, type SameShopGroup, type SameShopKind } from "../src/lib/phoenix-crm/same-shop-rules.ts";
 import { sameShopGroupsOf } from "../src/lib/sales/same-shop-codes.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -107,8 +107,58 @@ function theRead() {
   assert.throws(() => sameShopGroupsOf(null), /could not be read/, "a failed read says so, never fewer boxes");
   // Every reader of Potential vs sales comes through `activeLinks`, so the page and the approval windows cannot differ.
   const loader = stripComments(readFileSync("src/lib/phoenix-crm/server/potential-sales.ts", "utf8"));
-  assert.match(loader, /withSameShopCodes\(links, await loadSameShopGroups\(/);
+  assert.match(loader, /const groups = await loadSameShopGroups\(links\.flatMap\(\(link\) => link\.pairs\)\);\s*return withSameShopCodesPaced\(links, groups\);/, "widened by the one rule, a little at a time: in one go it held the page server for 0.7 s");
   assert.equal((loader.match(/\blinksWithCodes\(/g) ?? []).length, 2, "its definition and the one call that widens it");
+}
+
+/** The grouping as it was written until 31 Dec 2026: every pharmacy and code joined as text. */
+function groupedAsText(links: ReadonlyArray<SalesLink>) {
+  const parent = new Map<string, string>();
+  const find = (node: string): string => (parent.get(node) === node ? node : find(parent.get(node) as string));
+  const add = (node: string) => void (parent.has(node) || parent.set(node, node));
+  for (const one of links) {
+    add(`p:${one.pharmacyKey}`);
+    for (const pair of one.pairs) {
+      add(`c:${pairKey(pair)}`);
+      const [a, b] = [find(`p:${one.pharmacyKey}`), find(`c:${pairKey(pair)}`)];
+      if (a !== b) parent.set(a < b ? b : a, a < b ? a : b);
+    }
+  }
+  const shops = new Map<string, { shopId: string; name: string; pairs: string[]; customers: string[] }>();
+  for (const one of links) {
+    const shopId = find(`p:${one.pharmacyKey}`);
+    const shop = shops.get(shopId) ?? { shopId, name: one.pharmacyName, pairs: [], customers: [] };
+    if (!shop.customers.includes(one.customerId)) shop.customers.push(one.customerId);
+    for (const pair of one.pairs) if (!shop.pairs.includes(pairKey(pair))) shop.pairs.push(pairKey(pair));
+    shops.set(shopId, shop);
+  }
+  return { shopOf: links.map((one) => find(`p:${one.pharmacyKey}`)), shops: [...shops.values()] };
+}
+
+// 🔴 THE COMPANY'S LINKS ARE GROUPED BY NUMBER, NOT BY TEXT (31 Dec 2026). Joined as text it was half a second in one go,
+// four times an open. The shops, their ids, their codes and their order are exactly what they were.
+async function theSameShopsFaster() {
+  let seed = 7;
+  // Same numbers every run (Park and Miller): the products stay well inside what a number holds exactly.
+  const random = (below: number) => {
+    seed = (seed * 48_271) % 2_147_483_647;
+    return seed % below;
+  };
+  const books = ["PS", "IS", "RM", "SF", "DIRECTREQ"];
+  for (let round = 0; round < 25; round += 1) {
+    const links = Array.from({ length: 60 }, (_, at) =>
+      link(`ph${random(40)}`, Array.from({ length: random(4) }, () => [books[random(books.length)], String(random(90))] as [string, string]), `customer${at % 17}`),
+    );
+    const { shopOf, shops } = groupShops(links);
+    const now = { shopOf: links.map(shopOf), shops: [...shops.values()].map((shop) => ({ ...shop, customers: [...shop.customers], pairs: shop.pairs.map(pairKey) })) };
+    assert.deepEqual(now, groupedAsText(links), `round ${round}: the same shops, codes, customers and order`);
+    const groups = Array.from({ length: 30 }, (_, at) =>
+      group((["venue", "marketing", "register", "crm"] as const)[random(4)], Array.from({ length: 1 + random(3) }, () => code(books[random(books.length)], String(random(90)))), `g${at}`),
+    );
+    assert.deepEqual(await withSameShopCodesPaced(links, groups), withSameShopCodes(links, groups), `round ${round}: paced or in one go, the same codes`);
+  }
+  const stranger = link("nobody's", []);
+  assert.equal(groupShops([]).shopOf(stranger), "p:nobody's", "a link that was not grouped is its own shop");
 }
 
 export async function runPhoenixCrmSameShopTests() {
@@ -117,4 +167,5 @@ export async function runPhoenixCrmSameShopTests() {
   twoLinkedPharmaciesStayTwo();
   theRegisterKnowsAShopWrittenTwice();
   theRead();
+  await theSameShopsFaster();
 }

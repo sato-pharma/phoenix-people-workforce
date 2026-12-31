@@ -43,3 +43,24 @@ export function createPacer(holdMs: number = PACE_MS): Pacer {
     },
   };
 }
+
+/**
+ * One rule, two ways to run it. A rule written as a generator yields where it could be paused; it decides nothing
+ * about pausing, so the test, a small caller and the page server all run the same lines.
+ */
+export function runSteps<T>(work: Generator<void, T>): T {
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
+}
+
+/** The same work, letting everyone else be answered whenever it has held the thread for its share. */
+export async function runStepsPaced<T>(work: Generator<void, T>, holdMs: number = PACE_MS): Promise<T> {
+  const pace = createPacer(holdMs);
+  let step = work.next();
+  while (!step.done) {
+    if (pace.due()) await pace.rest();
+    step = work.next();
+  }
+  return step.value;
+}

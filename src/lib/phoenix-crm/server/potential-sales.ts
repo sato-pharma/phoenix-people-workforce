@@ -20,7 +20,7 @@ import { pharmacyCodeKey } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { chosenTerritories } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import {
   brickMonths,
-  buildPotentialSales,
+  buildPotentialSalesPaced,
   filedCodePairs,
   groupByBrick,
   groupShops,
@@ -50,6 +50,7 @@ import {
   type SalesLink,
   type SalesPair,
   type SalesPlace,
+  type ShopGrouping,
 } from "@/lib/phoenix-crm/potential-sales-rules";
 import type { OrgSeat } from "@/lib/phoenix-crm/scope";
 import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
@@ -59,8 +60,9 @@ import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
 import { heldPotentialSalesBasis } from "@/lib/phoenix-crm/server/potential-sales-basis-cache";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { peopleToName, placesOf } from "@/lib/phoenix-crm/server/potential-territories";
-import { withSameShopCodes } from "@/lib/phoenix-crm/same-shop-rules";
+import { withSameShopCodesPaced } from "@/lib/phoenix-crm/same-shop-rules";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
+import { yieldToEventLoop } from "@/lib/platform/yield-to-event-loop";
 import { foldAreaCodeForLine } from "@/lib/sales/closing-area-merges";
 import { loadClosingCustomerProducts } from "@/lib/sales/closing-customer-products";
 import { loadSameShopGroups } from "@/lib/sales/same-shop-codes";
@@ -134,6 +136,7 @@ export function companyRowsOf(answer: unknown): CompanyRows {
 async function readCompany(): Promise<CompanyRows> {
   const { data, error } = await getSupabaseAdmin().rpc("phoenix_crm_potential_sales_rows");
   if (error) throw new Error(`Could not read the company's potentials and pharmacies: ${error.message}`);
+  await yieldToEventLoop();
   return companyRowsOf(data);
 }
 
@@ -347,7 +350,8 @@ function companyCustomers(company: CompanyRows): SalesCustomerInput[] {
  */
 async function activeLinks(company: CompanyRows): Promise<SalesLink[]> {
   const links = linksWithCodes(company);
-  return withSameShopCodes(links, await loadSameShopGroups(links.flatMap((link) => link.pairs)));
+  const groups = await loadSameShopGroups(links.flatMap((link) => link.pairs));
+  return withSameShopCodesPaced(links, groups);
 }
 
 /** The company-wide read both readers start from. */
@@ -357,11 +361,19 @@ type CompanyBasis = {
   customerRows: Row[];
   customers: SalesCustomerInput[];
   links: SalesLink[];
+  /** The links as shops, worked out once for every reader of this copy. */
+  grouping: ShopGrouping;
 };
 
+/** The heavy steps are apart, so the server answers everyone else between them (`yield-to-event-loop.ts`). */
 async function readCompanyBasis(): Promise<CompanyBasis> {
   const company = await readCompany();
-  return { customerRows: company.customers, customers: companyCustomers(company), linkRows: company.links, links: await activeLinks(company) };
+  await yieldToEventLoop();
+  const customers = companyCustomers(company);
+  await yieldToEventLoop();
+  const links = await activeLinks(company);
+  await yieldToEventLoop();
+  return { customerRows: company.customers, customers, grouping: groupShops(links), linkRows: company.links, links };
 }
 
 /**
@@ -385,6 +397,7 @@ async function companyBasis(): Promise<CompanyBasis> {
 async function figuresOf(input: {
   /** Every active customer's links with their codes (`activeLinks`). */
   links: SalesLink[];
+  grouping: ShopGrouping;
   customers: SalesCustomerInput[];
   wanted: ReadonlySet<string>;
   months: ReadonlyArray<string>;
@@ -392,10 +405,10 @@ async function figuresOf(input: {
   office: boolean;
   families: ReadonlyMap<string, string>;
 }): Promise<{ all: PotentialSalesCustomer[]; periodsByLine: Map<string, string[]>; seatSales: Map<string, { value: number; areas: Set<string> }> }> {
-  const { customers, links, wanted, months, published } = input;
+  const { customers, grouping, links, wanted, months, published } = input;
   const byId = new Map(customers.map((customer) => [customer.customerId, customer]));
   // Only the shops of the wanted customers are read from the closing; the split still sees every customer on them.
-  const { shopOf, shops } = groupShops(links);
+  const { shopOf, shops } = grouping;
   const wantedShops = new Set(links.filter((link) => wanted.has(link.customerId)).map(shopOf));
   const pairs = [...wantedShops].flatMap((shopId) => shops.get(shopId)?.pairs ?? []);
   const periodsByLine = new Map<string, string[]>();
@@ -421,7 +434,7 @@ async function figuresOf(input: {
     if (row.areaCode) entry.areas.add(row.areaCode);
     seatSales.set(key, entry);
   }
-  const all = buildPotentialSales({ customers, links, rows, familyOf: (code) => input.families.get(code) ?? null, months, published, seatSales, wanted });
+  const all = await buildPotentialSalesPaced({ customers, grouping, links, rows, familyOf: (code) => input.families.get(code) ?? null, months, published, seatSales, wanted });
   return { all, periodsByLine, seatSales };
 }
 
@@ -443,7 +456,7 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
   const seatById = new Map(seats.map((seat) => [seat.seatId, seat]));
 
   // The customers with a potential: company-wide for the split, their names only for the choice.
-  const { customers, customerRows, links } = basis;
+  const { customers, customerRows, grouping, links } = basis;
   const byId = new Map(customers.map((customer) => [customer.customerId, customer]));
   const wanted = new Set<string>();
   for (const row of customerRows) {
@@ -467,10 +480,12 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
     for (const customerId of wanted) Object.assign(byId.get(customerId) as SalesCustomerInput, bricks.get(customerId) ?? { brickId: null, brickName: null });
   }
 
-  const { all, periodsByLine, seatSales } = await figuresOf({ links, customers, wanted, months, published, office: asked.office, families });
+  const { all, periodsByLine, seatSales } = await figuresOf({ links, grouping, customers, wanted, months, published, office: asked.office, families });
   const match = found(query.find);
+  await yieldToEventLoop();
   const listed = all.filter((customer) => match(customer.customerName, customer.repName, customer.areaName, ...customer.pharmacies.map((pharmacy) => pharmacy.name)));
   const { rows: page, ...rest } = orderAndPage(listed, query.page);
+  await yieldToEventLoop();
   return {
     audience,
     scopeText: audience === "own" ? "Your customers" : audience === "team" ? "Your team's customers" : audience === "line" ? "The customers of your line" : "Every line's customers",
@@ -508,9 +523,9 @@ export async function loadPotentialSalesOfCustomers(input: { customerIds: Readon
   const half = chosenHalf(halves, published, null);
   const months = monthsOfHalf(half);
 
-  const { customers, customerRows, linkRows, links } = basis;
+  const { customers, customerRows, grouping, linkRows, links } = basis;
   const byId = new Map(customers.map((customer) => [customer.customerId, customer]));
-  const { shopOf, shops } = groupShops(links);
+  const { shopOf, shops } = grouping;
   const rawByKey = new Map(linkRows.map((row) => [`${row.customer_id}|${row.pharmacy_key}`, row]));
   const rowsOfShop = new Map<string, ProbeLinkRow[]>();
   for (const link of links) {
@@ -545,7 +560,7 @@ export async function loadPotentialSalesOfCustomers(input: { customerIds: Readon
   }
   if (wanted.size === 0) return { half, customers: [] };
 
-  const { all } = await figuresOf({ links, customers, wanted, months, published, office: false, families });
+  const { all } = await figuresOf({ links, grouping, customers, wanted, months, published, office: false, families });
   return {
     half,
     customers: all.map((customer) => ({

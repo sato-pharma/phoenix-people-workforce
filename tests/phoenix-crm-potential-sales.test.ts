@@ -8,6 +8,7 @@ import {
   BRICK_NOT_KNOWN,
   brickMonths,
   buildPotentialSales,
+  buildPotentialSalesPaced,
   CODE_NEEDS_BRICK,
   filedCodePairs,
   groupByBrick,
@@ -240,9 +241,9 @@ function theOfficeShare() {
   assert.ok(!/office-allocation/.test(loader), "the locked Office golden rule is never imported here");
   // His switch (07:46): off is the customer's own invoiced closing rows, so the Office is not even read.
   assert.match(loader, /input\.office \? readOffice\(periodsByLine\) : Promise\.resolve\(new Map/, "the Office is read only when the switch is on");
-  assert.match(loader, /figuresOf\(\{ links, customers, wanted, months, published, office: asked\.office, families \}\)/, "the page passes its own switch");
+  assert.match(loader, /figuresOf\(\{ links, grouping, customers, wanted, months, published, office: asked\.office, families \}\)/, "the page passes its own switch");
   // The approval windows (owner, 18 Dec 2026) read the page's default: the invoiced rows, the Office off.
-  assert.match(loader, /figuresOf\(\{ links, customers, wanted, months, published, office: false, families \}\)/, "the approval read keeps the switch off");
+  assert.match(loader, /figuresOf\(\{ links, grouping, customers, wanted, months, published, office: false, families \}\)/, "the approval read keeps the switch off");
 }
 
 function theBricks() {
@@ -459,7 +460,25 @@ function theFindButton() {
   assert.ok(rows.includes("potential-sales-view.tsx") && rows.includes("potential-detailed.tsx"), `the two Find rows were read, found ${rows.join(", ")}`);
 }
 
+/** The page works it out a little at a time (31 Dec 2026): in one go the company's held the page server for 1.4 s. */
+async function pacedIsTheSameAnswer() {
+  const input = {
+    customers: [customer("a", { Saginkgo: 5, Royafloxacin: 10 }), customer("b", { Saginkgo: 15 }), customer("c", {})],
+    familyOf,
+    links: [link("a", "p1", [["IS", "805681"]]), link("b", "p1", [["IS", "805681"]]), link("b", "p2", [["PS", "77"]]), link("a", "p3", [], { waiting: true })],
+    months: MONTHS,
+    published: PUBLISHED,
+    rows: [row("IS", "805681", "SG001", 4, 400), row("PS", "77", "SG001", 2, 200)],
+    seatSales: new Map(),
+    wanted: new Set(["a", "b", "c", "nobody"]),
+  };
+  const [paced, atOnce] = [await buildPotentialSalesPaced(input), buildPotentialSales(input)];
+  assert.equal(atOnce.length, 2, "the two with a potential");
+  assert.deepEqual(paced, atOnce);
+}
+
 export async function runPhoenixCrmPotentialSalesTests() {
+  await pacedIsTheSameAnswer();
   theFindButton();
   theTargetAndTheSplit();
   theCodes();

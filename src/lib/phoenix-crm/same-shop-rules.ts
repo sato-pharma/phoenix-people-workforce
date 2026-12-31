@@ -32,6 +32,7 @@
 
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import { DIRECT_ORDER_DISTRIBUTOR, groupShops, NEVER_COUNTED, pairKey, salesPair, type SalesLink, type SalesPair } from "@/lib/phoenix-crm/potential-sales-rules";
+import { runSteps, runStepsPaced } from "@/lib/platform/yield-to-event-loop";
 import { SHOP_BOOK_CODES, shopBookOf } from "@/lib/venues/shop-books";
 
 // ── The name ───────────────────────────────────────────────────────────────────────────────────
@@ -159,14 +160,25 @@ function offeredBy(group: SameShopGroup, held: ReadonlySet<string>): Map<string,
  * is returned as it is, because nothing says which shop it is.
  */
 export function withSameShopCodes(links: ReadonlyArray<SalesLink>, groups: ReadonlyArray<SameShopGroup>): SalesLink[] {
+  return runSteps(sameShopSteps(links, groups));
+}
+
+/** The same answer for the whole company's links, a little at a time: in one go it held the page server for 0.7 s. */
+export function withSameShopCodesPaced(links: ReadonlyArray<SalesLink>, groups: ReadonlyArray<SameShopGroup>): Promise<SalesLink[]> {
+  return runStepsPaced(sameShopSteps(links, groups));
+}
+
+function* sameShopSteps(links: ReadonlyArray<SalesLink>, groups: ReadonlyArray<SameShopGroup>): Generator<void, SalesLink[]> {
   const { shopOf, shops } = groupShops(links);
   const groupsOfPair = new Map<string, SameShopGroup[]>();
   for (const group of groups) {
+    yield;
     for (const key of new Set(group.codes.flatMap((code) => pairsOf(code).map(pairKey)))) groupsOfPair.set(key, [...(groupsOfPair.get(key) ?? []), group]);
   }
 
   const added = new Map<string, SalesPair[]>();
   for (const shop of shops.values()) {
+    yield;
     const held = new Set(shop.pairs.map(pairKey));
     const companies = new Set(codesByCompany(shop.pairs).keys());
     const own = [...new Set(shop.pairs.flatMap((pair) => groupsOfPair.get(pairKey(pair)) ?? []))];
@@ -189,17 +201,24 @@ export function withSameShopCodes(links: ReadonlyArray<SalesLink>, groups: Reado
   // 🔴 A code that two linked pharmacies would both be read by joins them into one shop (`groupShops`), so it is taken by
   // neither when they hold different codes at one distributor.
   const claims = new Map<string, Set<string>>();
-  for (const shop of shops.values()) for (const pair of [...shop.pairs, ...(added.get(shop.shopId) ?? [])]) claims.set(pairKey(pair), (claims.get(pairKey(pair)) ?? new Set<string>()).add(shop.shopId));
+  for (const shop of shops.values()) {
+    yield;
+    for (const pair of [...shop.pairs, ...(added.get(shop.shopId) ?? [])]) claims.set(pairKey(pair), (claims.get(pairKey(pair)) ?? new Set<string>()).add(shop.shopId));
+  }
   const registered = new Map(groups.filter((group) => group.kind === "register").flatMap((group) => group.codes.flatMap((code) => pairsOf(code).map((pair) => [pairKey(pair), `register|${group.id}`] as const))));
+  yield;
   const onePharmacy = (pair: SalesPair) => registered.get(pairKey(pair)) ?? pair.codeKey;
   const companiesOf = new Map([...shops.values()].map((shop) => [shop.shopId, codesByCompany(shop.pairs, onePharmacy)]));
   const joinsTwo = (key: string): boolean => {
     const ids = [...(claims.get(key) ?? [])];
     return ids.some((left, at) => ids.slice(at + 1).some((right) => areTwoShops(companiesOf.get(left) ?? new Map(), companiesOf.get(right) ?? new Map())));
   };
+  yield;
+  // Decided once a shop, not once a link: one pharmacy is linked by many customers.
+  const given = new Map([...added].map(([shopId, extra]) => [shopId, extra.filter((pair) => !joinsTwo(pairKey(pair)))]));
 
   return links.map((link) => {
-    const extra = link.pairs.length > 0 ? (added.get(shopOf(link)) ?? []).filter((pair) => !joinsTwo(pairKey(pair))) : [];
+    const extra = link.pairs.length > 0 ? (given.get(shopOf(link)) ?? []) : [];
     return extra.length > 0 ? { ...link, pairs: [...link.pairs, ...extra] } : link;
   });
 }

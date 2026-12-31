@@ -15,6 +15,7 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { canAccess } from "@/lib/auth/permissions";
 import { CUSTOMER_360_CACHE_TTL_MS, customer360CacheGeneration } from "@/lib/cache/namespaces";
 import { loadLatestValidatedPeriod, resolveRoiResultStatus, roiValueBucket, roiWindowLabel } from "@/lib/marketing-requests/roi-report-service";
+import { yieldToEventLoop } from "@/lib/platform/yield-to-event-loop";
 import { resolveSalesAccessScope } from "@/lib/sales/access-scope";
 import { canRevealClosingSource, MASKED_SOURCE_DISTRIBUTORS, withoutMaskedSourceRows } from "@/lib/sales/closing-source-mask";
 import { loadDistributorNameIndex, UNNAMED_DISTRIBUTOR_LABEL } from "@/lib/sales/closing-details-distributor-names";
@@ -62,8 +63,12 @@ async function buildBase(): Promise<Base> {
     loadLatestValidatedPeriod(getSupabaseAdmin()),
     loadDistributorNameIndex(),
   ]);
+  // Each heavy step below runs in one go, so the rest of the site is let in between them.
+  await yieldToEventLoop();
   const assembly = assembleHubs(sources);
+  await yieldToEventLoop();
   const salesRows = await loadClosingRowsForPairs(pairsNeedingSales(assembly), months);
+  await yieldToEventLoop();
   // The verdict is a conclusion, like an achievement: decided here on every row, El Qema's included,
   // BEFORE any viewer's mask — so a Super Admin and a CEO never read two answers for one doctor.
   const judged = buildHubViews({ assembly, moneyVisible: true, months, roi: { ...ROI, salesDataAsOf }, salesRows });
@@ -135,6 +140,7 @@ export async function loadCustomer360Report(access: AccessContext): Promise<Cust
     canAccess(access, "market_awareness", "read"),
     canAccess(access, "customer_identity", "update"),
   ]);
+  await yieldToEventLoop();
   const visibility: CustomerVisibilityScope = {
     allowedAreaCodes: scope.allowedAreaCodes,
     allowedLineNames: scope.allowedLineNames,
@@ -151,6 +157,7 @@ export async function loadCustomer360Report(access: AccessContext): Promise<Cust
   const hideVerdictAmounts = reveal ? undefined : hubsWithMaskedCodes(base.assembly, visibleCode);
   const distributorNames: Record<string, string> = {};
   for (const [code, name] of base.distributorNames) if (visibleCode(code)) distributorNames[code] = distributorNumberingName(code, name || UNNAMED_DISTRIBUTOR_LABEL);
+  await yieldToEventLoop();
   const views = buildHubViews({
     assembly,
     hideVerdictAmounts,
@@ -170,6 +177,7 @@ export async function loadCustomer360Report(access: AccessContext): Promise<Cust
       visibility,
     ),
   );
+  await yieldToEventLoop();
   // The confirm tab crosses territories by its nature, so it is the decider's alone.
   const matchItems = canDecideMatches ? buildMatchItemViews({ items: base.assembly.matchItems, months: base.months, salesRows }) : [];
   return {
