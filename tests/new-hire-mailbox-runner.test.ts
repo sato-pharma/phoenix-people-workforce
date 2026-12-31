@@ -22,6 +22,7 @@ import {
   type JoinerCandidate,
   type JoinerRunnerDeps,
 } from "../src/lib/new-hire-mailbox/robot/runner.ts";
+import { orderForToday } from "../src/lib/new-hire-mailbox/robot/run-order.ts";
 import { rotateForToday } from "../src/lib/turbify/daily-window.ts";
 import { mailboxRobotsRunFailure } from "../src/lib/new-hire-mailbox/robot/robots-run-verdict.ts";
 import { TurbifyJoinerStepError } from "../src/lib/new-hire-mailbox/robot/turbify-joiner.ts";
@@ -251,6 +252,7 @@ export async function runNewHireMailboxRunnerTests(): Promise<void> {
 
   await runCreatedNotInvitedCases();
   await runLookupWindowCases();
+  await runNewestFirstCases();
 
   // ── the sweep wiring ─────────────────────────────────────────────────────────────────────────
   // Off unless the flag is exactly "true"; dry run unless exactly "false".
@@ -412,4 +414,65 @@ async function runLookupWindowCases(): Promise<void> {
   assert.equal(second.length, 15);
   assert.notDeepEqual(second, first, "the next day must not look up the same fifteen again");
   assert.equal(new Set([...first, ...second]).size, 20, "two days reach every one of the twenty hires");
+}
+
+/**
+ * 🔴 THE NEWEST STARTERS ARE IN EVERY RUN (owner, 31 Dec 2026, "Newest starters first"). With 30 allowed
+ * hires and 15 look-ups the window read the queue in two halves on alternate mornings, so the starter added
+ * that day was in one morning's run and not in the next. Break-the-fix: hand `rotateForToday(allowed, …)` to
+ * the runner again and the starter is missing on 1 January.
+ */
+async function runNewestFirstCases(): Promise<void> {
+  const day = (offset: number) => new Date(Date.UTC(2027, 0, 1 + offset)).toISOString().slice(0, 10);
+  // The latest start date is LAST here, so passing proves the order comes from the date and not the queue.
+  const hires = Array.from({ length: 30 }, (_, index) => candidate({
+    employee: { ...candidate().employee, hireDate: day(index - 90), hrId: `B-8${String(index).padStart(2, "0")}` },
+    task: { emailAddress: `starter.${index}@satopharma.com`, invitedAt: null, status: "pending" },
+  }));
+  const newestFive = ["starter.29", "starter.28", "starter.27", "starter.26", "starter.25"];
+
+  /** Who the console was asked about on `today`; `answers` says how it answers for one of them. */
+  const lookedUpOn = async (today: string, answers: (local: string) => "exists" | "fails"): Promise<string[]> => {
+    const lookedUp: string[] = [];
+    const driver = spyDriver();
+    driver.createMailbox = async ({ local }) => {
+      lookedUp.push(local);
+      if (answers(local) === "fails") throw new Error("Turbify returned an unexpected page");
+      throw new TurbifyJoinerStepError(`${local}@satopharma.com already exists in Turbify`, { alreadyExists: true });
+    };
+    const realLog = console.log;
+    const realError = console.error;
+    console.log = () => {};
+    console.error = () => {};
+    try {
+      await runTurbifyJoinerRobot({
+        deps: deps({ loadCandidates: async () => hires, today: () => today }), driver, dryRun: false, enabled: true,
+      });
+    } finally {
+      console.log = realLog;
+      console.error = realError;
+    }
+    return lookedUp;
+  };
+
+  const reached = new Set<string>();
+  for (const offset of [-1, 0, 1]) {
+    const lookedUp = await lookedUpOn(day(offset), () => "exists");
+    assert.deepEqual(lookedUp.slice(0, 2), newestFive.slice(0, 2), `🔴 the newest starter comes first on ${day(offset)}`);
+    for (const newest of newestFive) assert.ok(lookedUp.includes(newest), `🔴 ${newest} is in the run on ${day(offset)}, whatever the day`);
+    assert.equal(lookedUp.length, 15, "the look-up ceiling still holds");
+    for (const local of lookedUp) reached.add(local);
+  }
+  assert.equal(reached.size, 30, "🔴 and nobody else is left behind: three days reach all thirty");
+
+  // The newest starters fail every morning: they take two of the three create places and somebody else gets the third.
+  const stuck = await lookedUpOn(day(0), (local) => (newestFive.includes(local) ? "fails" : "exists"));
+  assert.equal(stuck.filter((local) => !newestFive.includes(local)).length, 10, "🔴 starters that fail every morning never keep the rest from being looked up");
+
+  // The order alone.
+  const order = (items: string[], lookups: number, creates = 3) => orderForToday(items, { creates, hireDateOf: (item) => item || null, lookups, today: "2027-01-01" });
+  assert.deepEqual(order(["2026-05-01", "", "2027-01-02", "2026-12-20"], 15), ["2027-01-02", "2026-12-20", "2026-05-01", ""], "a queue that fits is newest first, and a missing date goes last");
+  const many = Array.from({ length: 40 }, (_, index) => day(-index));
+  assert.deepEqual([...order(many, 15)].sort(), [...many].sort(), "nobody is dropped or repeated");
+  assert.equal(order(many, 15, 1)[0], many[0], "a run that may create one mailbox still starts with the newest");
 }

@@ -30,9 +30,9 @@
  */
 
 import { logError, logInfo } from "@/lib/observability/log";
-import { rotateForToday } from "@/lib/turbify/daily-window";
 
 import { createDryRunJoinerDriver, type InvitedMailbox, type JoinerConsoleDriver } from "./driver";
+import { orderForToday } from "./run-order";
 import { TurbifyJoinerStepError } from "./turbify-joiner";
 import {
   ROBOT_DEFAULT_MAX_CREATES_PER_RUN,
@@ -178,14 +178,17 @@ export async function runTurbifyJoinerRobot(options: {
     return result;
   }
 
-  // 🔴 THE LOOK-UP WINDOW MOVES THROUGH THE QUEUE, ONE WINDOW A DAY (5 Dec 2026). A hire whose mailbox
-  // already exists hands its CREATE slot on, but still spends a look-up, and nothing remembers the
-  // answer — so with more allowed hires than look-ups, the same first fifteen were looked up every
-  // morning and everyone behind them waited for ever. That morning they were the two new mailboxes
-  // and thirteen that already existed, which would have filled every look-up from then on. Each Cairo
-  // day the window starts where the last one ended, so the whole queue is reached within
-  // ceil(queue / look-ups) days; with a queue no longer than the window nothing moves.
-  const lookupWindow = rotateForToday(allowed, lookupLimit, deps.today());
+  // 🔴 THE NEWEST STARTERS ARE IN EVERY RUN, AND THE LOOK-UP WINDOW MOVES THROUGH THE REST, ONE WINDOW A
+  // DAY (run-order.ts). A hire whose mailbox already exists hands its CREATE slot on, but still spends a
+  // look-up, and nothing remembers the answer — so with more allowed hires than look-ups, the same first
+  // fifteen were looked up every morning and everyone behind them waited for ever (5 Dec 2026). Each Cairo
+  // day the rest's window starts where the last one ended, so the whole queue is still reached.
+  const lookupWindow = orderForToday(allowed, {
+    creates: createLimit,
+    hireDateOf: ({ candidate }) => candidate.employee.hireDate,
+    lookups: lookupLimit,
+    today: deps.today(),
+  });
 
   try {
     await driver.signIn();
