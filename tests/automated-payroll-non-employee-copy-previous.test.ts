@@ -85,12 +85,12 @@ function standing(overrides: Partial<RecurringNonEmployeeRow> = {}): RecurringNo
 export function runAutomatedPayrollNonEmployeeCopyPreviousTests() {
   // ---- HEADLINE: November 2026 — October's seven, an empty standing list, an empty run ---------
   const october = [
-    paid({ fullNameEn: "Abdelazim Merna Abdelhady Elsayed", totalSalary: 60361, bankAccount: "A1" }),
+    paid({ fullNameEn: "Abdelazim Merna Abdelhady Elsayed", totalSalary: 60000, bankAccount: "A1" }),
     paid({ fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", totalSalary: 100000, bankAccount: "A2" }),
-    paid({ fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", totalSalary: 90000, bankAccount: "A2", part: "second" }),
+    paid({ fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", totalSalary: 80000, bankAccount: "A2", part: "second" }),
     paid({ fullNameEn: "Magdy Makram", bankName: "QNB", bankAccount: "A3" }),
     paid({ fullNameEn: "Nabih Adly", bankName: "QNB", bankAccount: "A4" }),
-    paid({ fullNameEn: "Shawky Khalifa Kamel Merna Kamel", totalSalary: 53687, bankAccount: "A5" }),
+    paid({ fullNameEn: "Shawky Khalifa Kamel Merna Kamel", totalSalary: 50000, bankAccount: "A5" }),
     paid({ fullNameEn: "Wafaa Abdelwahab", totalSalary: 5000, bankName: "Instapay", bankAccount: "A6" }),
   ];
   const november = planPreviousRunCopy({ previous: october, roster: [], current: [], phase: "part1" });
@@ -101,8 +101,8 @@ export function runAutomatedPayrollNonEmployeeCopyPreviousTests() {
   );
   assert.equal(
     november.reduce((sum, row) => sum + row.totalSalary, 0),
-    381535,
-    "the same 381,535 October and every month before it paid",
+    october.reduce((sum, row) => sum + row.totalSalary, 0),
+    "the same total October paid",
   );
 
   // ---- Never twice: someone already on this month's list, under any shared key, per part ------

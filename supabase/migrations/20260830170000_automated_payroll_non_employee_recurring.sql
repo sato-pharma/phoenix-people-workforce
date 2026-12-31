@@ -4,8 +4,8 @@
 --
 -- Background. Non-Employees Payroll (20260725150000) is a free-form list keyed to
 -- ONE run: HR re-typed the same people, the same amounts and the same bank
--- details every month, by hand. The July 2026 run carried seven entries totalling
--- EGP 381,535.00 that were all added in two clicks-worth of typing on 2026-07-26
+-- details every month, by hand. The July 2026 run carried seven entries
+-- that were all added in two clicks-worth of typing on 2026-07-26
 -- and 2026-08-04 — and the August run, open since 2026-08-01, had none of them.
 -- Re-keying real money by hand every month is exactly how an amount goes in wrong
 -- or a person is missed entirely, and nothing in the module would notice either.
@@ -57,7 +57,7 @@ comment on column public.automated_payroll_non_employee_recurring.part is
 
 -- One register row per person per installment. Someone paid in BOTH installments
 -- (as the July run's largest entry was — 100,000.00 with Part 1 and a further
--- 90,000.00 with Part 2) is two rows, which is correct: they are two different
+-- 80,000.00 with Part 2) is two rows, which is correct: they are two different
 -- payments on two different dates, and the amounts differ.
 create unique index if not exists automated_payroll_non_employee_recurring_person_idx
   on public.automated_payroll_non_employee_recurring (lower(btrim(full_name_en)), part);
