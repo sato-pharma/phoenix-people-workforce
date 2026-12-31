@@ -254,7 +254,7 @@ export async function getReport(
  */
 export async function logReportRead(
   access: AccessContext,
-  input: { action: "report_viewed" | "reports_listed"; reportId: string | null; metadata: Record<string, unknown> },
+  input: { action: "report_viewed" | "reports_listed" | "comments_listed"; reportId: string | null; metadata: Record<string, unknown> },
 ): Promise<void> {
   const { error } = await getSupabaseAdmin()
     .from("report_it_audit_logs")

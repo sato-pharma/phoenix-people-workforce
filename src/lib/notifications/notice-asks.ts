@@ -207,7 +207,7 @@ const ASKING: Record<string, Record<string, Rule>> = {
     survey_self_handed_in: UNTIL_OPENED,
     weekly_waiting_list: UNTIL_OPENED,
   },
-  report_it: { report_it_new_report: UNTIL_OPENED },
+  report_it: { report_it_comment_finds: UNTIL_OPENED, report_it_new_report: UNTIL_OPENED },
   resignations: { resignation_sla_reminder: UNTIL_OPENED, workflow_updated: { when: hrAt("submitted", "under_review") } },
   retention_risk: { retention_risk_flagged: UNTIL_OPENED },
   sales: { distributor_upload_overdue: UNTIL_OPENED },

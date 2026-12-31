@@ -2873,7 +2873,7 @@ const HAND_MODULES = [
       "app/**/{report-it,pharmacovigilance}/**",
       "tests/*report-it*",
     ],
-    keywords: ["report it", "report-it", "pharmacovigilance", "adverse event", "adr"],
+    keywords: ["report it", "report-it", "pharmacovigilance", "adverse event", "adr", "side effect in a comment", "side effects in visit comments", "taste complaint"],
     tables: ["report_it"],
   },
   {

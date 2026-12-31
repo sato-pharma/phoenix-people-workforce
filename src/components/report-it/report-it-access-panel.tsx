@@ -21,6 +21,8 @@ type Overview = { grants: ReportItAccessGrant[]; log: ReportItAuditEntry[] };
 const ACTION_LABELS: Record<string, string> = {
   report_viewed: "Opened a report",
   reports_listed: "Listed reports",
+  comments_listed: "Listed visit comments",
+  comment_status_changed: "Decided on a visit comment",
   dashboard_access_granted: "Gave read-all access",
   dashboard_access_revoked: "Removed read-all access",
 };
@@ -28,7 +30,7 @@ const ACTION_LABELS: Record<string, string> = {
 function describeEntry(entry: ReportItAuditEntry): string {
   const label = ACTION_LABELS[entry.action] ?? entry.action;
   if (entry.action === "report_viewed" && entry.reportNumber) return `${label} ${entry.reportNumber}`;
-  if (entry.action === "reports_listed" && entry.count !== null) return `${label} (${entry.count})`;
+  if ((entry.action === "reports_listed" || entry.action === "comments_listed") && entry.count !== null) return `${label} (${entry.count})`;
   if (entry.subjectName) return `${label}: ${entry.subjectName}`;
   return label;
 }

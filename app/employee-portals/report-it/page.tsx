@@ -1,11 +1,13 @@
 import { redirect } from "next/navigation";
 
+import { ReportItCommentFinds } from "@/components/report-it/report-it-comment-finds";
 import { ReportItDueDesk } from "@/components/report-it/report-it-due-desk";
 import { ReportItEmployeeDashboard } from "@/components/report-it/report-it-employee-dashboard";
 import { ReportItForm } from "@/components/report-it/report-it-form";
 import { EmployeePortalPageShell } from "@/components/employee-portal/enterprise-shell";
 import { canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
+import { commentFindsForPage } from "@/lib/report-it/comment-finds";
 import { canViewAllReports, listOpenReports, listReports } from "@/lib/report-it/service";
 
 export const dynamic = "force-dynamic";
@@ -50,9 +52,10 @@ export default async function ReportItPage() {
 
   // The desk of someone who reads every report — the QPPV's, when her role keeps her in the portal:
   // the due-date view of the open reports (REC-033) above the full list.
-  const [initial, openReports] = await Promise.all([
+  const [initial, openReports, commentFinds] = await Promise.all([
     listReports(access, { limit: 50, offset: 0 }),
     listOpenReports(access),
+    commentFindsForPage(access),
   ]);
 
   return (
@@ -64,6 +67,7 @@ export default async function ReportItPage() {
       disableErrorBoundary={false}
     >
       <ReportItDueDesk initial={openReports} />
+      <ReportItCommentFinds initial={commentFinds} />
       <ReportItEmployeeDashboard initialRows={initial.rows} initialTotal={initial.total} />
     </EmployeePortalPageShell>
   );

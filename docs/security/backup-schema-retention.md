@@ -460,7 +460,7 @@ move.
 
 | Snapshot | Tables · rows | What it holds |
 | --- | --- | --- |
-| `sos_backup_20261027_archives` | 7 · 14,878 | the undo record of the 27 Oct customer-map archive work ([`pharmacy-database-sync-runs-only-by-hand.md`](../../.claude/cloud-context/memory-mirror/pharmacy-database-sync-runs-only-by-hand.md)): the ids of the 14,417 archive pharmacies added to the map that night (all still in the map), the 95 old-shop EPDA rows switched off on the owner's word (all still off), the before-picture of 74 EPDA rows aligned to their twin's brick (68 still moved; 6 were restored that night), the old values of 287 pharmacy-database copies refreshed in place, and 5 smaller before-pictures. Holds pharmacy names and addresses |
+| `sos_backup_20261027_archives` | 7 · 14,878 | the undo record of the 27 Oct customer-map archive work (memory note `pharmacy-database-sync-runs-only-by-hand`): the ids of the 14,417 archive pharmacies added to the map that night (all still in the map), the 95 old-shop EPDA rows switched off on the owner's word (all still off), the before-picture of 74 EPDA rows aligned to their twin's brick (68 still moved; 6 were restored that night), the old values of 287 pharmacy-database copies refreshed in place, and 5 smaller before-pictures. Holds pharmacy names and addresses |
 
 **The 28 October Phoenix CRM doctor-merge snapshot, decided on 20 Nov 2026.** "Export, then drop", and
 it was exported that day (14 files, 584 rows, every checksum matching its manifest). It reaches 90 days

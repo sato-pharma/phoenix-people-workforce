@@ -3153,6 +3153,7 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/report-it/submit", permission: { resource: "report_it", action: "create" }, guard: "domain-helper", csrfExemptReason: "JSON-only employee ADR submission; all authenticated roles can submit their own reports." }),
   // A safety report's status (REC-033): every role holds report_it:read; changeReportStatus refuses anyone who cannot read every report, before any read or write.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/report-it/:id/status", permission: { resource: "report_it", action: "read" }, guard: "domain-helper", csrfRequired: true }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/report-it/comment-finds/:id/status", permission: { resource: "report_it", action: "read" }, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ methods: ["GET"], pattern: "/api/report-it/:id", permission: { resource: "report_it", action: "read" }, guard: "domain-helper" }),
   // Sending a support request is support_requests:create, which every role holds (createSupportRequest asks it);
   // the blanket's read label below made a Medical Rep look refused (19 Nov 2026, REC-080).
