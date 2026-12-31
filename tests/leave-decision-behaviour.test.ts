@@ -469,8 +469,8 @@ async function runLateEmergencyLeaveCases(): Promise<void> {
     [["MR-41", "unpaid_vacation", 1, [DAY], 1000]],
     "HEADLINE: an unpaid day reaches Deductions; without its reason it came off neither the balance nor the salary",
   );
-  assert.match(drafts[0].reason, /sent after 11:00 AM on the day itself/);
-  assert.doesNotMatch(drafts[0].reason, /6 months/, "never explained as someone else's reason");
+  assert.match(drafts[0].reason ?? "", /sent after 11:00 AM on the day itself/);
+  assert.doesNotMatch(drafts[0].reason ?? "", /6 months/, "never explained as someone else's reason");
 }
 
 export async function runLeaveDecisionBehaviourTests(): Promise<void> {
