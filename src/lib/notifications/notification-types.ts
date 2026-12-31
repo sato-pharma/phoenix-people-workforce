@@ -209,6 +209,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "medical_insurance", eventType: "medical_insurance_libano_movement_email", label: "Medical insurance additions or deletions sent to Libano-Suisse, or a test of it to HR", sentFrom: ["src/lib/medical-insurance/libano-movement-email.ts", "src/lib/medical-insurance/service.ts"], delivery: "direct_email" },
   { module: "mailbox_offboarding", eventType: "mailbox_offboarding_overdue", label: "A leaver's mailbox has not been closed in time", sentFrom: ["src/lib/mailbox-offboarding/sweep.ts"] },
   { module: "new_hire_mailbox", eventType: "employee_added", label: "A new hire needs a company mailbox", sentFrom: ["src/lib/new-hire-mailbox/notify.ts"] },
+  { module: "new_hire_mailbox", eventType: "starter_login_sent", label: "Phoenix sent a new starter their login", sentFrom: ["src/lib/new-hire-accounts/starter-logins.ts"] },
+  { module: "new_hire_mailbox", eventType: "starter_login_not_sent", label: "A new starter's login could not be sent", sentFrom: ["src/lib/new-hire-accounts/starter-logins.ts"] },
   { module: "needs_you", eventType: "needs_you_daily_digest", label: "Your daily list of decisions waiting on you", sentFrom: ["src/lib/needs-you/deliver/daily.ts"] },
   { module: "needs_you", eventType: "needs_you_weekly_digest", label: "Your weekly list of decisions waiting on you", sentFrom: ["src/lib/needs-you/deliver/weekly.ts"] },
   { module: "retention_risk", eventType: "retention_risk_flagged", label: "A colleague may be at risk of leaving", sentFrom: ["src/lib/retention-risk/notify.ts"] },

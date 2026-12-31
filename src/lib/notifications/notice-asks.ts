@@ -120,7 +120,7 @@ const ASKING: Record<string, Record<string, Rule>> = {
     request_returned: MARKETING,
   },
   needs_you: { needs_you_daily_digest: UNTIL_OPENED, needs_you_weekly_digest: UNTIL_OPENED },
-  new_hire_mailbox: { employee_added: UNTIL_OPENED },
+  new_hire_mailbox: { employee_added: UNTIL_OPENED, starter_login_not_sent: UNTIL_OPENED },
   offers: { offer_approval_requested: UNTIL_OPENED, offer_approval_returned: UNTIL_OPENED, offer_joining_documents_pending: UNTIL_OPENED, offer_joining_form_blocked: UNTIL_OPENED },
   outstation: {
     outstation_departure_photo_due: UNTIL_OPENED,

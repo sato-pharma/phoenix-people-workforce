@@ -24,6 +24,7 @@ import {
   type NewHireLastSend,
   type NewHireSendResult,
 } from "@/lib/new-hire-accounts/rules";
+import { STARTER_LOGIN_ACTOR } from "@/lib/new-hire-accounts/starter-login-rules";
 import { canUseSfeFieldControls, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { personKey } from "@/lib/phoenix-crm/scope";
@@ -146,7 +147,7 @@ async function loadLastSends(loginIds: string[]): Promise<Map<string, NewHireLas
     if (sends.has(row.entity_id)) continue;
     sends.set(row.entity_id, {
       at: row.created_at,
-      byName: row.actor_login_id ? nameOf(names, row.actor_login_id) : null,
+      byName: row.actor_login_id === STARTER_LOGIN_ACTOR ? "Phoenix" : row.actor_login_id ? nameOf(names, row.actor_login_id) : null,
       ...lastSendOf(row.new_values ?? {}),
     });
   }

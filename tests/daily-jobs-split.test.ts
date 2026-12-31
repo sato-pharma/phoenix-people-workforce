@@ -75,6 +75,7 @@ const FUNCTIONS_THE_OLD_FAN_OUT_RAN = [
   "runRecruitmentDailyNotifications",
   "runResignationSlaDaily",
   "runSosMonthlyClosingReportCheck",
+  "runStarterLogins",
   "runTelegramDailyHrDigest",
   "runVacationSlaDaily",
   "runWeeklyPlansDriftCheck",

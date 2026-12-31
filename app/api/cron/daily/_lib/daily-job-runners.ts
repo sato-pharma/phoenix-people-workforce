@@ -34,6 +34,7 @@ import { pruneExpiredRateLimitBuckets } from "@/lib/security/api-rate-limit";
 import { pruneOldAppErrorEvents } from "@/lib/error-monitor/service";
 import { runSosMonthlyClosingReportCheck } from "@/lib/sales/sos-report-delivery";
 import { runMilestoneDueNotices } from "@/lib/milestones/notices";
+import { runStarterLogins } from "@/lib/new-hire-accounts/starter-logins";
 import { notifyInactiveUsers } from "@/lib/notifications/inactive-user-digest";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { logError } from "@/lib/observability/log";
@@ -454,6 +455,16 @@ export const DAILY_JOB_RUNNERS: Readonly<Record<DailyJobKey, DailyJobRunner>> = 
           skipped: true,
           error: message,
         })),
+      ),
+  },
+  // Sends each new starter the username and a temporary password at their personal email, from three days before
+  // the start date (owner, 31 Dec 2026: "Send logins itself"). Once per person: the send's own audit row is what
+  // it reads, so a re-fire sends nothing twice. Tells the Super Admin in-app and on Telegram. Production only.
+  "starter-logins": {
+    resultName: "starterLogins",
+    run: (_request, onJobFailure) =>
+      runStarterLogins().catch(
+        onJobFailure("daily-starter-logins", (message) => ({ bounced: 0, left: 0, notSent: 0, sent: 0, skipped: message })),
       ),
   },
 };

@@ -80,6 +80,7 @@ export const DAILY_JOBS = [
   { key: "outstation-workload-restamp", name: "Outstation workload refresh", hour: 7, minute: 29 },
   { key: "tablet-recording-retention", name: "Tablet recording retention", hour: 7, minute: 32 },
   { key: "marketing-functions-summary", name: "Monthly Marketing Functions summary (the 1st) and mid-month reminders (the 15th)", hour: 7, minute: 34 },
+  { key: "starter-logins", name: "New starters' logins, sent by Phoenix", hour: 7, minute: 36 },
 ] as const satisfies readonly DailyJobDeclaration[];
 
 export type DailyJobKey = (typeof DAILY_JOBS)[number]["key"];

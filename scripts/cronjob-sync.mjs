@@ -945,6 +945,13 @@ const JOBS = {
     schedule: { hours: [7], minutes: [34], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
+  "daily-starter-logins": {
+    title: "Phoenix — morning job: New starters' logins, sent by Phoenix",
+    path: "/api/cron/daily/starter-logins",
+    // 07:36 Cairo, daily. Matches DAILY_JOBS and JOB_SCHEDULES exactly.
+    schedule: { hours: [7], minutes: [36], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
   "attendance-weekly-digest": {
     // The weekly attendance review's clock: brings every started review week up to date (sends nothing),
     // settles days left unanswered past their deadline to salary, applies settled answers to payroll,
