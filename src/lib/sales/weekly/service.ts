@@ -1630,10 +1630,12 @@ export async function loadWeeklyDashboard(filters: {
     // De-cumulate the cumulative sheets into real per-week rows BEFORE anything else, so every number
     // downstream (KPIs, trend, rankings, week-over-week) reflects true weekly sales — not running totals.
     const realRows = decumulateRows(allRows);
+    await yieldToEventLoop();
     // Read over every loaded row, before any scope or filter, because that is the set decumulateRows
     // subtracted from: a depot's week spans a gap only when the depot sent no sheet at all for the week
     // before it, whatever lines or regions this viewer may see.
     const depotGaps = depotWeekGaps(allRows);
+    await yieldToEventLoop();
     return { realRows, depotGaps, vanishedCells: vanishedCells(realRows) };
   });
   const realRows = derived.realRows;
@@ -1788,6 +1790,7 @@ export async function loadWeeklyDashboard(filters: {
   // ranked by stock value at the price covering each row's month (weeklyZeroSalesBranches, live-price.ts).
   const zeroSalesBranches = weeklyZeroSalesBranches(weekRowsAdj, (productCode, period) => liveUnitPrice(productCode, period, priceMap, datedPrices) ?? undefined);
 
+  await yieldToEventLoop();
   const trendWeeks = [...rawAvailableWeeks].sort();
   // flatMap: return [] for weeks with no loaded rows (empty historical batches), [point] otherwise.
   // Checking rows.length avoids falsely dropping weeks where returns exceed sales (net-negative
@@ -1829,6 +1832,7 @@ export async function loadWeeklyDashboard(filters: {
   });
   const trend = mergeThinWeeks(rawTrend);
 
+  await yieldToEventLoop();
   // Week-by-week comparison (de-cumulated real weeks), grouped by cycle month + week number. The
   // delta is vs the previous week number within the SAME month-cycle (W2−W1, W3−W2, …).
   const wcMap = new Map<
@@ -1932,6 +1936,7 @@ export async function loadWeeklyDashboard(filters: {
       (row) => distributorCompanyCode(row.distributorCode),
       (row) => distributorCompanyName(row.distributorCode, row.distributorName),
     );
+  await yieldToEventLoop();
   const productRanking = rank(weekRowsAdj, (row) => row.productCode, (row) => row.productName);
   const unitProduct = appliedFilters.productCode ? null : weeklyUnitViewProduct(productRanking, filters?.unitProductCode);
   let unitView: WeeklyDashboardUnitView | null = null;
@@ -1981,6 +1986,7 @@ export async function loadWeeklyDashboard(filters: {
     };
   }
 
+  await yieldToEventLoop();
   const visibleDistributorFiles = scopeVisibleDistributorCodes
     ? distributorFiles.filter((file) => scopeVisibleDistributorCodes.has(normalizeCode(file.code)))
     : distributorFiles;

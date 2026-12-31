@@ -99,13 +99,36 @@ export function matchItemKey(nameKey: string, brickId: string): string {
 const foldedKeys = new WeakMap<object, string>();
 const warehouses = new WeakMap<object, boolean>();
 
-function shopKey(row: MapShopRow): string {
+/** A shop's folded name, folded once however many ask. Never `pharmacyNameKey(row.customerName)` inside a loop over items. */
+export function shopKey(row: MapShopRow): string {
   let key = foldedKeys.get(row);
   if (key === undefined) {
     key = pharmacyNameKey(row.customerName ?? "");
     foldedKeys.set(row, key);
   }
   return key;
+}
+
+// A list's rows by folded name, kept with the list. Every name typed in an area asks for its own among the area's
+// thousands of shops: read row by row that was 1.8 s of one 3.8 s block at a rebuild (31 Dec 2026).
+const namedIn = new WeakMap<readonly MapShopRow[], { rows: number; byKey: Map<string, MapShopRow[]> }>();
+
+/** The rows of `list` whose folded name is `nameKey`, in the list's own order. */
+function shopsNamed(list: readonly MapShopRow[], nameKey: string): readonly MapShopRow[] {
+  let held = namedIn.get(list);
+  // The count is read too, so a list added to after its first look is read again.
+  if (!held || held.rows !== list.length) {
+    const byKey = new Map<string, MapShopRow[]>();
+    for (const row of list) {
+      const key = shopKey(row);
+      const same = byKey.get(key);
+      if (same) same.push(row);
+      else byKey.set(key, [row]);
+    }
+    held = { byKey, rows: list.length };
+    namedIn.set(list, held);
+  }
+  return held.byKey.get(nameKey) ?? [];
 }
 
 function isWarehouse(row: MapShopRow): boolean {
@@ -161,8 +184,8 @@ export function matchNamedPharmacy(input: {
 
   // Name first, warehouse second: the channel test is the expensive one, and only a shop whose name
   // already fits needs it.
-  const shops = input.brickShops.filter((row) => row.customerCode.trim() && row.distributorCode.trim());
-  const exact = shops.filter((row) => shopKey(row) === input.nameKey && !isWarehouse(row));
+  const hasCodes = (row: MapShopRow) => Boolean(row.customerCode.trim() && row.distributorCode.trim());
+  const exact = shopsNamed(input.brickShops, input.nameKey).filter((row) => hasCodes(row) && !isWarehouse(row));
 
   if (exact.length > 0) {
     const codesByDistributor = new Map<string, Set<string>>();
@@ -192,11 +215,11 @@ export function matchNamedPharmacy(input: {
     };
   }
 
-  const near = shops
-    .filter((row) => nearName(shopKey(row), input.nameKey) && !isWarehouse(row))
+  const near = input.brickShops
+    .filter((row) => nearName(shopKey(row), input.nameKey) && hasCodes(row) && !isWarehouse(row))
     .map((row) => ({ ...toPair(row), address: row.address, areaCode: row.areaCode, why: "near_name_same_brick" as const }));
-  const elsewhere = input.areaShops
-    .filter((row) => row.brickId !== input.brickId && shopKey(row) === input.nameKey && !isWarehouse(row))
+  const elsewhere = shopsNamed(input.areaShops, input.nameKey)
+    .filter((row) => row.brickId !== input.brickId && !isWarehouse(row))
     .map((row) => ({ ...toPair(row), address: row.address, areaCode: row.areaCode, why: "same_name_other_brick" as const }));
 
   const candidates = [...near, ...elsewhere].slice(0, 12);

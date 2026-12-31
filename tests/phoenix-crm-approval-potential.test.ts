@@ -114,7 +114,7 @@ function theWiring() {
 
   // One engine: the page and the approval read both build through figuresOf.
   const engine = readFileSync("src/lib/phoenix-crm/server/potential-sales.ts", "utf8");
-  assert.equal((engine.match(/buildPotentialSales\(\{/g) ?? []).length, 1, "buildPotentialSales is called in ONE place");
+  assert.equal((engine.match(/buildPotentialSales(?:Paced)?\(\{/g) ?? []).length, 1, "the engine, at once or paced, is called in ONE place");
   assert.equal((engine.match(/await figuresOf\(\{/g) ?? []).length, 2, "the page and the approval windows share it");
 
   for (const file of [

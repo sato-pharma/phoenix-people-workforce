@@ -52,6 +52,7 @@ import { fetchAllRows } from "@/lib/outstation/page-all-rows";
 import { payableExpenseAmount } from "@/lib/outstation/payable";
 import { outstationPayrollTripId } from "@/lib/outstation/payroll-expense-mapping";
 import { OUTSTATION_UNDECIDED_STATUSES } from "@/lib/outstation/undecided-claim";
+import { createPacer, yieldToEventLoop } from "@/lib/platform/yield-to-event-loop";
 import { rowSecurityClientFor } from "@/lib/supabase/rls-server";
 
 const REQUESTS = "outstation_expense_requests";
@@ -236,7 +237,16 @@ export function findDuplicates(subjects: ReadonlyArray<ClaimRow>, others: Readon
  */
 export function findOdometerChains(subjects: ReadonlyArray<ClaimRow>, others: ReadonlyArray<ClaimRow>): Map<number, OdometerChain> {
   const isCar = (row: ClaimRow) => text(row.transportation_type).toLowerCase() === "car";
-  const first = (row: ClaimRow) => tripDatesOfRow(row)[0] ?? "";
+  // Every waiting trip is put in order against every other, so each row's first day is worked out once.
+  const firstDays = new Map<ClaimRow, string>();
+  const first = (row: ClaimRow): string => {
+    let day = firstDays.get(row);
+    if (day === undefined) {
+      day = tripDatesOfRow(row)[0] ?? "";
+      firstDays.set(row, day);
+    }
+    return day;
+  };
   const pool = [...subjects, ...others].filter((row) => isCar(row) && first(row) && !NOT_CLAIMING.test(text(row.status)));
   const lastReading = (row: ClaimRow): number | null => {
     const { arrival, departure } = odometerReadingsOfRow(row);
@@ -300,12 +310,19 @@ async function buildWaitingClaims(input: {
   const today = currentCairoDateOnlyIso(input.now);
   const trips = input.rows.filter((row) => isTripClaim(text(row.expense_type))).map(evidenceTripOf);
   const evidence = await loadFieldEvidence(trips);
+  // Each check below reads every claim in one go, so the rest of the site is let in between them.
+  await yieldToEventLoop();
   const duplicates = findDuplicates(input.rows, input.decided);
+  await yieldToEventLoop();
   const chains = findOdometerChains(input.rows, input.decided);
-  const claims = input.rows.map((row) => {
+  await yieldToEventLoop();
+  const pace = createPacer();
+  const claims: DeskClaim[] = [];
+  for (const row of input.rows) {
+    if (pace.due()) await pace.rest();
     const id = requestIdOfRow(row);
     const found = duplicates.get(id);
-    return buildDeskClaim({
+    claims.push(buildDeskClaim({
       context: {
         duplicateTickets: found?.tickets ?? [],
         duplicateTrips: found?.trips ?? [],
@@ -319,8 +336,8 @@ async function buildWaitingClaims(input: {
       now: input.now,
       relatedRequestIds: found?.related ?? [],
       row,
-    });
-  });
+    }));
+  }
   return { claims: await withLiveNames(claims), evidence };
 }
 

@@ -316,7 +316,7 @@ export function runWeeklyDecumulationTests() {
   // The Overview marks a week one depot skipped the week before, and keeps its figure (owner, 2026-09-17).
   assert.match(
     serviceSource,
-    /const realRows = decumulateRows\(allRows\);\s*(?:\/\/[^\n]*\n\s*)*const depotGaps = depotWeekGaps\(allRows\);/,
+    /const realRows = decumulateRows\(allRows\);\s*(?:await yieldToEventLoop\(\);\s*)?(?:\/\/[^\n]*\n\s*)*const depotGaps = depotWeekGaps\(allRows\);/,
     "depot calendars are read over the rows de-cumulation subtracted from, before any scope or filter",
   );
   assert.match(

@@ -81,11 +81,14 @@ const keyOf = (hrId: string | null | undefined): string | null => normalizeHrIdF
 
 const isList = (value: unknown): value is RankListType => value === "AM" || value === "PM";
 
+/** Kept, not built per call: the nightly rebuild asks it twice for every customer in the company (shared-intl.ts). */
+const CAIRO_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" });
+
 function cairoDayOf(instant: string | null | undefined): string | null {
   if (!instant) return null;
   const at = new Date(instant);
   if (Number.isNaN(at.getTime())) return null;
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+  return CAIRO_DAY.format(at);
 }
 
 async function upsertChunks(table: string, rows: Record<string, unknown>[], onConflict: string): Promise<void> {
