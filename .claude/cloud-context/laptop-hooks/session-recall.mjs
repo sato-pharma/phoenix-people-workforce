@@ -31,7 +31,7 @@
 // Only ever adds context, under CAP characters (Claude Code swaps anything over ~10,000 for a 2 KB
 // preview). Fails open and silent. PHX_RECALL_OFF=1 stands it down.
 //
-//   node session-recall.mjs --explain "<message>"     what a message would bring up
+//   node session-recall.mjs --explain "<message>" [folder]   what a message would bring up there
 //   node session-recall.mjs --story <transcript>      the story of a transcript
 //   node session-recall.mjs --selftest
 import { execFileSync } from 'node:child_process';
@@ -40,7 +40,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { toEnglish, lookup, plainArabic } from './lib/recall-glossary.mjs';
+import { toEnglish, lookup, plainArabic, slips } from './lib/recall-glossary.mjs';
 
 const HOME = process.env.USERPROFILE || os.homedir();
 // A cloud session is a clone of the repo with no laptop behind it: it reads the memory mirror the repo
@@ -52,9 +52,12 @@ const PRIMARY = CLOUD ? (process.env.CLAUDE_PROJECT_DIR || process.cwd()) : 'F:\
 const MEMORY = CLOUD
   ? path.join(PRIMARY, '.claude', 'cloud-context', 'memory-mirror')
   : path.join(HOME, '.claude', 'projects', 'F--Phoenix-Workforce-phoenix-workforce', 'memory');
+const PROJECTS = path.join(HOME, '.claude', 'projects');
+const KIN_MAX = 45;
 const STATE_DIR = path.join(HOME, '.claude', 'state', 'recall');
 const SEEN_DIR = path.join(HOME, '.claude', 'relay', 'state');
 const RULES_INDEX = path.join(STATE_DIR, 'rules-index.json');
+const VOCAB_INDEX = path.join(STATE_DIR, 'vocab-index.json');
 const CAP = 9000;
 // Story shortened 2026-12-19 (owner: "shorten the story-so-far block"): rows ~400 -> ~300 chars and a shorter
 // header, so 3,900 chars carry as many messages as 5,200 did. Old code: session-recall.mjs.bak-20261219-pre-story.
@@ -274,12 +277,95 @@ const STOP = new Set(('the a an and or of to in on at for with from by is are wa
 const stem = (w) => (w.length > 4 && w.endsWith('ies') ? `${w.slice(0, -3)}y` : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
 export const words = (s) => [...new Set((String(s).toLowerCase().match(/[a-z][a-z0-9]{2,}/g) || []).filter((w) => !STOP.has(w)).map(stem).filter((w) => !STOP.has(w)))];
 
-/** The memory a folder's sessions use: its own when it has one, else Phoenix's (same owner, same work). */
-export function memoryFor(cwd) {
+/**
+ * The memory a folder's sessions call their own: the folder's, or the nearest folder above it that has one (a
+ * worktree, a sub-folder), else Phoenix's. Since 31 Dec 2026 it only says which notes are AT HOME: every
+ * folder's notes are searched (allNotes).
+ */
+export function memoryFor(cwd, projects = PROJECTS) {
   const c = String(cwd || '');
   if (CLOUD || !c || /phoenix workforce/i.test(c)) return { dir: MEMORY, phoenix: true };
-  const own = path.join(HOME, '.claude', 'projects', c.replace(/[^A-Za-z0-9]/g, '-'), 'memory');
-  return fs.existsSync(path.join(own, 'MEMORY.md')) ? { dir: own, phoenix: false } : { dir: MEMORY, phoenix: true };
+  for (let at = path.resolve(c); path.dirname(at) !== at; at = path.dirname(at)) {
+    const own = path.join(projects, at.replace(/[^A-Za-z0-9]/g, '-'), 'memory');
+    if (fs.existsSync(path.join(own, 'MEMORY.md'))) return { dir: own, phoenix: false };
+  }
+  return { dir: MEMORY, phoenix: true };
+}
+
+/** A folder's notes as one family: the module family its first word names, else a family of its own. */
+export function folderFamily(key, families) {
+  const first = String(key).replace(/^[A-Za-z]--/, '').split('-')[0].toLowerCase();
+  return families.has(first) ? first : `~${key.replace(/-/g, '_')}`;
+}
+
+/** What a folder is about, in one word: the first of its name, as `words` writes it. */
+const firstWord = (dir) => path.basename(path.dirname(dir)).replace(/^[A-Za-z]--(Users-[^-]+-)?((Downloads|Desktop|Documents)-)?/, '').split('-')[0];
+export const subjectOf = (dir) => words(firstWord(dir))[0] || '';
+
+/**
+ * The notes on this session's subject that were written in OTHER folders, by name: the folder's own subject
+ * once, and any folder's subject he names. No matching to miss: most of his messages are short or in Arabic, and
+ * over 45 real ones the word search alone found a note for four.
+ */
+export function kin(pool, own, ask, shown) {
+  const about = new Set(own === MEMORY ? [] : [subjectOf(own)]);
+  const folders = new Set(pool.map((n) => n.dir).filter((d) => d !== MEMORY).map(subjectOf));
+  for (const w of ask.flat()) if (folders.has(w)) about.add(w);
+  about.delete('');
+  const lines = [];
+  for (const s of about) {
+    if (shown.has(`k:${s}`)) continue;
+    const called = firstWord([own, ...pool.map((n) => n.dir)].find((d) => d !== MEMORY && subjectOf(d) === s));
+    const by = new Map();
+    for (const n of pool) {
+      if (n.dir === own || !(words(n.f.replace(/[-.]/g, ' ')).includes(s) || (n.dir !== MEMORY && subjectOf(n.dir) === s))) continue;
+      by.set(n.dir, [...(by.get(n.dir) || []), n]);
+    }
+    if (by.size) shown.add(`k:${s}`);
+    for (const [dir, notes] of by) {
+      const names = notes.sort((a, b) => b.t - a.t).map((n) => n.f.slice(0, -3));
+      lines.push(`- Also written on ${called}, in another folder (${names.length}, newest first) ${dir}${path.sep}: ${names.slice(0, KIN_MAX).join(', ')}${names.length > KIN_MAX ? `, and ${names.length - KIN_MAX} older` : ''}`);
+    }
+  }
+  return lines;
+}
+
+/** Every folder that keeps notes, the session's own first. A throwaway run in a temp folder is not his work. */
+function noteFolders(own, projects = PROJECTS) {
+  if (CLOUD) return [MEMORY];
+  const out = new Set([own, MEMORY]);
+  try {
+    for (const d of fs.readdirSync(projects)) {
+      if (/AppData-Local-Temp/i.test(d)) continue;
+      const dir = path.join(projects, d, 'memory');
+      if (fs.existsSync(path.join(dir, 'MEMORY.md'))) out.add(dir);
+    }
+  } catch {}
+  return [...out];
+}
+
+/**
+ * One pool of notes, whatever folder they were written in (owner, 31 Dec 2026: "why do I feel that your memory
+ * is zero"). Until then a session searched ONE folder. Two things went wrong. A subject worked on from two
+ * folders was split, and neither half saw the other. And a word's weight is ln(number of notes): the limits in
+ * rankNotes were set on 2,000 notes, and in a folder of 10 or 60 no message could reach them, so those sessions
+ * were handed nothing at all. In one pool a word weighs the same everywhere.
+ */
+export function allNotes(own, projects = PROJECTS) {
+  const filed = readJson(path.join(PRIMARY, 'scripts', 'module-memory', 'assignments.json'), {});
+  const families = new Set(Object.values(filed).map(family));
+  const seen = new Set();
+  const pool = [];
+  for (const dir of noteFolders(own, projects)) {
+    const m = dir === MEMORY ? null : folderFamily(path.basename(path.dirname(dir)), families);
+    for (const n of notesIndex(dir)) {
+      const twin = `${n.f}|${n.d}`; // a folder copied to another drive carries its notes with it
+      if (seen.has(twin)) continue;
+      seen.add(twin);
+      pool.push({ ...n, dir, away: dir === MEMORY && own !== MEMORY, m: m ?? filed[n.f.slice(0, -3)] });
+    }
+  }
+  return { pool, home: own === MEMORY ? null : folderFamily(path.basename(path.dirname(own)), families) };
 }
 
 /** name + description of every memory note, cached until the folder changes. */
@@ -288,22 +374,22 @@ function notesIndex(dir = MEMORY) {
   let stamp = 0;
   try { stamp = fs.statSync(dir).mtimeMs; } catch { return []; }
   const hit = readJson(INDEX, null);
-  if (hit?.stamp === stamp && hit.v === 2) return hit.notes;
+  if (hit?.stamp === stamp && hit.v === 3) return hit.notes;
   const notes = [];
-  const home = dir === MEMORY ? readJson(path.join(PRIMARY, 'scripts', 'module-memory', 'assignments.json'), {}) : {};
   for (const f of fs.readdirSync(dir)) {
     if (!f.endsWith('.md') || /^MEMORY/.test(f)) continue;
-    let head = '';
+    let head = '', t = 0;
     try {
       const fd = fs.openSync(path.join(dir, f), 'r');
       const b = Buffer.alloc(1600);
       head = b.toString('utf8', 0, fs.readSync(fd, b, 0, 1600, 0));
+      t = Math.round(fs.fstatSync(fd).mtimeMs / 1000);
       fs.closeSync(fd);
     } catch { continue; }
     const d = /^description:\s*(.+)$/m.exec(head);
-    notes.push({ f, m: home[f.slice(0, -3)], d: oneLine((d?.[1] || '').replace(/^["']|["']\s*$/g, ''), 230) });
+    notes.push({ f, t, d: oneLine((d?.[1] || '').replace(/^["']|["']\s*$/g, ''), 230) });
   }
-  try { writeJson(INDEX, { v: 2, stamp, notes }); } catch {}
+  try { writeJson(INDEX, { v: 3, stamp, notes }); } catch {}
   return notes;
 }
 
@@ -348,6 +434,76 @@ function rulesIndex() {
   return rules;
 }
 
+/** Every word the notes, the rules and the module keywords use, and in how many entries; kept until they change. */
+async function vocabulary(pool) {
+  let rules = [];
+  try { rules = rulesIndex(); } catch {}
+  const stamp = `${pool.length}|${pool.reduce((t, n) => Math.max(t, n.t || 0), 0)}|${rules.length}`;
+  const hit = readJson(VOCAB_INDEX, null);
+  if (hit?.stamp === stamp) return { count: new Map(hit.words), keys: new Set(hit.keys) };
+  const count = new Map();
+  const add = (t) => { for (const w of new Set(String(t).toLowerCase().match(/[a-z]{3,}/g) || [])) count.set(w, (count.get(w) || 0) + 1); };
+  for (const n of pool) add(`${n.f.replace(/[-.]/g, ' ')} ${n.d}`);
+  for (const r of rules) add(`${r.f} ${r.d}`);
+  const keys = new Set(pool.filter((n) => n.dir !== MEMORY).map((n) => firstWord(n.dir).toLowerCase()));
+  try {
+    const lib = await import(pathToFileURL(path.join(PRIMARY, 'scripts', 'module-memory', 'modules.mjs')).href);
+    for (const m of lib.MODULES) for (const k of m.keywords) if (/^[a-z]{5,}$/i.test(k)) keys.add(k.toLowerCase());
+  } catch {}
+  for (const k of keys) if (!count.has(k)) count.set(k, 1);
+  try { writeJson(VOCAB_INDEX, { stamp, words: [...count], keys: [...keys] }); } catch {}
+  return { count, keys };
+}
+
+// One letter typed for another is a slip when the keys touch or both are vowels ("aegus", "womething"). Any other
+// swap makes a different word ("attack" is not "attach"), so it costs two.
+const KEYS = new Map(['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].flatMap((r, y) => [...r].map((k, x) => [k, [x + y * 0.5, y]])));
+const swapCost = (a, b, vowels = true) => {
+  if (vowels && /[aeiou]/.test(a) && /[aeiou]/.test(b)) return 1;
+  const [p, q] = [KEYS.get(a), KEYS.get(b)];
+  return p && q && Math.abs(p[0] - q[0]) <= 1 && Math.abs(p[1] - q[1]) <= 1 ? 1 : 2;
+};
+// Real words the notes happen not to use, one slip from a word they do.
+const REAL = new Set('doable specially'.split(' '));
+
+/**
+ * His spelling, forgiven (owner, 31 Dec 2026: "Forgive my spelling"): "aegus" found nothing, and "pharamcy",
+ * "datbase" and "missisng" are all his. Only a word nothing here has ever used is touched, and it becomes the
+ * nearest word that is used: one slip from it, two in a word of nine letters or more. A name, or Arabic typed in
+ * English letters, sits near an ordinary word by accident, so a short word may only become a subject (a folder or
+ * a module keyword), and a longer one only a word at least three entries use. Paths, branches and codes stay.
+ */
+export function respell(text, { count, keys }) {
+  const stems = new Set([...count.keys()].map(stem));
+  const known = (w) => REAL.has(w) || STOP.has(w) || STOP.has(stem(w)) || stems.has(stem(w));
+  const fixed = [];
+  const out = String(text).replace(/(?<![\w/\\.@-])[A-Za-z]{4,24}(?![\w/\\@]|[.-]\w)/g, (raw) => {
+    const w = raw.toLowerCase();
+    if (known(w)) return raw;
+    let best = '';
+    for (const t of [w.replace(/(.)\1{2,}/g, '$1$1'), w.replace(/(.)\1{2,}/g, '$1')]) if (t !== w && known(t)) { best = t; break; }
+    if (!best && w.length >= 5) {
+      const max = w.length >= 9 ? 2 : 1;
+      let near = max + 1, uses = 0;
+      const consider = (k, n) => {
+        if (Math.abs(k.length - w.length) > max || (k[0] !== w[0] && w.length < 7)) return;
+        const d = slips(w, k, max, (x, y) => swapCost(x, y, w.length !== 6)); // six letters, one vowel apart: two people's names
+        if (d > max || (d > 1 && k[0] !== w[0])) return;
+        if (d < near || (d === near && n > uses)) { near = d; uses = n; best = k; }
+      };
+      if (w.length === 5) for (const k of keys) consider(k, count.get(k) || 1);
+      else {
+        for (const [k, n] of count) if (n >= 3 && k.length >= 5) consider(k, n);
+        for (const k of STOP) if (k.length >= 5) consider(k, 1e6);
+      }
+    }
+    if (!best) return raw;
+    if (!STOP.has(best) && !STOP.has(stem(best))) fixed.push(`${w} → ${best}`);
+    return best;
+  });
+  return { text: out, fixed: [...new Set(fixed)] };
+}
+
 /** The message as IDEAS: one word each, and an Arabic word with all its English is still one idea. */
 export function ideas(text) {
   const out = words(text).map((w) => [w]);
@@ -384,6 +540,8 @@ function homesOf(docs, asked) {
  *   home  — the entry is in a module he named, or in the one family a word of his belongs to: "receipt"
  *           and "hexagon" live in one module, "trace" and "card" are everywhere. Away from home an
  *           entry must share more; one shared idea is enough only at home, when it is most of the message.
+ *           From ANOTHER folder a Phoenix note is home only when the folder or the message names its subject:
+ *           measured 31 Dec 2026, one word of its own brought a database note to "update the test tool".
  * Thresholds were set on 226 hand-marked lines from his real messages and checked on fresh ones.
  */
 export function rankNotes(notes, ask, max = 5, mods = [], size = 8) {
@@ -408,7 +566,7 @@ export function rankNotes(notes, ask, max = 5, mods = [], size = 8) {
         const v = idf.get(w) * (d.name.has(w) ? 1.6 : 1);
         if (v > best) { best = v; bare = idf.get(w); inName = d.name.has(w); }
         const h = homes.get(w);
-        if (idf.get(w) >= 4 && h?.fam === fam && h.share >= 0.5) own = true;
+        if (!d.n.away && idf.get(w) >= 4 && h?.fam === fam && h.share >= 0.5) own = true;
       }
       if (bare < 2.2) continue; // a word one entry in nine uses says nothing
       hits++; score += best; plain += bare; if (inName) named++;
@@ -449,16 +607,21 @@ function newerOnMain(id) {
 /** Landing or tidying finished work ("merge 1199 when green", "retire _wt-x") asks memory nothing. */
 export const housekeeping = (t) => /^\s*merge\b/i.test(t) || (/^\s*(retire|strip|delete|remove)\b/i.test(t) && /worktree|branch|_wt-/i.test(t));
 
-async function recall(said, shown, { phoenix = true, dir = MEMORY } = {}) {
-  const text = said.slice(0, 1500).replace(/\bphx\b/gi, 'phoenix');
+export async function recall(said, shown, { phoenix = true, dir = MEMORY } = {}) {
+  const { pool, home } = allNotes(dir);
+  let text = said.slice(0, 1500).replace(/\bphx\b/gi, 'phoenix');
+  let fixed = [];
+  try { ({ text, fixed } = respell(text, await vocabulary(pool))); } catch {}
   const english = toEnglish(text);
   // A worktree or branch name is a label he is tidying away, not what the message is about.
   const ask = ideas(text.replace(/(_wt-|codex\/|claude\/)\S+|\S*-worktrees\S*/gi, ' '));
   const size = (text.match(/[\p{L}\p{N}]+/gu) || []).length;
   const lines = [];
   let about = [];
-  if (phoenix) { try { about = await modulesFor(text, english); } catch {} }
-  const ids = about.map((m) => m.id);
+  try { about = await modulesFor(text, english); } catch {}
+  // Another folder's session hears of a Phoenix module only when it is that folder's own subject.
+  if (!phoenix) about = about.filter((m) => family(m.id) === home);
+  const ids = [...about.map((m) => m.id), ...(home ? [home] : [])];
   const mods = about.filter((m) => !shown.has(`m:${m.id}`));
   for (const m of mods) {
     shown.add(`m:${m.id}`);
@@ -466,11 +629,12 @@ async function recall(said, shown, { phoenix = true, dir = MEMORY } = {}) {
   }
   const tidy = housekeeping(text) && size <= 25;
   let rules = [];
-  if (phoenix && !tidy) { try { rules = rankNotes(rulesIndex(), ask, 4, ids, size).filter((r) => !shown.has(`r:${r.f.slice(0, 60)}`)); } catch {} }
+  if ((phoenix || about.length) && !tidy) { try { rules = rankNotes(rulesIndex(), ask, 4, ids, size).filter((r) => !shown.has(`r:${r.f.slice(0, 60)}`)); } catch {} }
   for (const r of rules) { shown.add(`r:${r.f.slice(0, 60)}`); lines.push(`- Rule (${r.m}): ${oneLine(r.f, 260)}`); }
-  const notes = (tidy ? [] : rankNotes(notesIndex(dir), ask, 4, ids, size)).filter((n) => !shown.has(`n:${n.f}`));
-  for (const n of notes) { shown.add(`n:${n.f}`); lines.push(`- Note ${n.f}: ${n.d}`); }
-  return { lines, english, ask, mods, notes };
+  const notes = (tidy ? [] : rankNotes(pool, ask, 4, ids, size)).filter((n) => !shown.has(`n:${n.f}`));
+  for (const n of notes) { shown.add(`n:${n.f}`); lines.push(`- Note ${n.dir === dir ? n.f : path.join(n.dir, n.f)}: ${n.d}`); }
+  if (!tidy && !CLOUD) lines.push(...kin(pool, dir, ask, shown));
+  return { lines, english, ask, mods, notes, fixed };
 }
 
 // ---------------------------------------------------------------- the two hook modes
@@ -584,7 +748,7 @@ async function onPrompt(input) {
   const r = await recall(said, shown, mem);
   if (r.lines.length) {
     parts.push([
-      `WHAT YOUR MEMORY ALREADY HOLDS ABOUT THIS MESSAGE (matched by words, so ignore a line that is off the subject). Read the ones that bear on it BEFORE you answer.${fs.existsSync(mem.dir) ? ` Notes are in ${mem.dir}${path.sep}` : ''}`,
+      `WHAT YOUR MEMORY ALREADY HOLDS ABOUT THIS MESSAGE (matched by words, so ignore a line that is off the subject). Read the ones that bear on it BEFORE you answer.${r.fixed.length ? ` His spelling was read as: ${r.fixed.join(', ')}.` : ''}${fs.existsSync(mem.dir) ? ` Notes are in ${mem.dir}${path.sep} unless a line gives the full path.` : ''}`,
       ...r.lines,
     ].join('\n'));
   }
@@ -618,6 +782,38 @@ async function selftest() {
   check('ordinary words that happen to meet find nothing', !named('find why the laptop crashed').includes('open-badges'), named('find why the laptop crashed').join());
   check('one Arabic word is one idea', ideas('السبير').length === 1, JSON.stringify(ideas('السبير')));
   check('a merge or a worktree clean-up asks memory nothing; a page does', housekeeping('merge 1199 when green') && housekeeping('retire _wt-receipt and delete its branch') && !housekeeping('remove the receipt column'));
+  const voc = { count: new Map(Object.entries({ aegis: 50, pharmacy: 40, database: 30, missing: 20, attach: 9, hamid: 9, karim: 9, nadeem: 9, product: 9 })), keys: new Set(['aegis']) };
+  const spelt = (x) => respell(x, voc);
+  check('his spelling is forgiven: a letter wrong, swapped, added, dropped or held down', spelt('the aegus pharamcy datbase, missisng and pharmaccy').text === 'the aegis pharmacy database, missing and pharmacy' && spelt('pharmacyyyy').text === 'pharmacy', spelt('the aegus pharamcy datbase, missisng and pharmaccy').text);
+  check('a real word, a short name and a path are never respelt', ['attack', 'hamed', 'nadeam', 'src/pharamcy/x', '_wt-pharamcy', 'pharamcy.ts'].every((x) => spelt(x).text === x), ['attack', 'hamed', 'nadeam', 'src/pharamcy/x', '_wt-pharamcy', 'pharamcy.ts'].map((x) => spelt(x).text).join(' '));
+  check('the session is told how a word was read', spelt('aegus').fixed.join() === 'aegus → aegis', spelt('aegus').fixed.join());
+  check('Satoslim and AEGIS are found however the dictation writes them', ['ستسلم', 'ساتسليم', 'ساتو سليم', 'الساتوسليم'].every((x) => toEnglish(x) === 'satoslim') && toEnglish('ايجس') === 'aegis' && toEnglish('البروجكت') === 'project', ['ستسلم', 'ساتسليم', 'ساتو سليم', 'الساتوسليم', 'ايجس', 'البروجكت'].map(toEnglish).join(' '));
+  if (!CLOUD) {
+    // Two folders on one subject, and one on another. The first folder has a worktree.
+    const projects = path.join(tmp, 'projects');
+    const write = (key, notes) => {
+      const dir = path.join(projects, key, 'memory');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'MEMORY.md'), '# Memory Index');
+      for (const [f, d] of notes) fs.writeFileSync(path.join(dir, `${f}.md`), `---\nname: ${f}\ndescription: ${d}\n---\n`);
+      return dir;
+    };
+    const zebra = write('Q--Zebra-Farm', [['zebra-fence-height', 'how high the fence stands']]);
+    const giraffe = write('Q--Giraffe', [['zebra-vaccine-dates', 'which month each one is due'], ['giraffe-ladder', 'the ladder is in the barn']]);
+    const { pool: every, home } = allNotes(zebra, projects);
+    const farm = every.filter((n) => n.dir.startsWith(tmp));
+    check('one pool holds every folder\'s notes', farm.length === 3 && home === '~Q__Zebra_Farm', `${farm.length} ${home}`);
+    const first = kin(farm, zebra, [], new Set());
+    check('a folder\'s first message is told what other folders wrote on its subject, and nothing else', first.length === 1 && first[0].includes('zebra-vaccine-dates') && !first[0].includes('giraffe-ladder') && !first[0].includes('zebra-fence'), first.join(' / '));
+    const told = new Set();
+    const asked = kin(farm, giraffe, ideas('check the zebra'), told);
+    check('naming another folder\'s subject brings its notes, once', asked.some((l) => l.includes('zebra-fence-height')) && kin(farm, giraffe, ideas('the zebra again'), told).length === 0, asked.join(' / '));
+    const tree = memoryFor('Q:\\Zebra-Farm\\.claude\\worktrees\\kind-one', projects);
+    check('a worktree keeps its folder\'s own memory', process.platform !== 'win32' || (tree.dir === zebra && !tree.phoenix), JSON.stringify(tree));
+    const lone = [...pool, { f: 'a-production-update-is-refused.md', d: 'the update is refused by the tool', m: 'git', dir: 'x', away: true }];
+    check('one ordinary word never brings a Phoenix note to another folder', rankNotes(lone, ideas('update it'), 4, [], 2).length === 0);
+    for (const key of ['Q--Zebra-Farm', 'Q--Giraffe']) fs.rmSync(path.join(STATE_DIR, `notes-index-${key}.json`), { force: true });
+  }
   const t = path.join(tmp, 't.jsonl');
   const at = '2026-12-16T00:00:00Z';
   fs.writeFileSync(t, [
@@ -692,7 +888,7 @@ async function main() {
   const mode = process.argv[2];
   if (mode === '--selftest') return selftest();
   if (mode === '--story') { const t = await scanStory(process.argv[3], Infinity); console.log(`${t.length} messages\n${handover(t, process.argv[3])}`); return; }
-  if (mode === '--explain') { const r = await recall(process.argv[3] || '', new Set()); console.log(`english: ${r.english}\n${r.lines.join('\n') || '(nothing)'}`); return; }
+  if (mode === '--explain') { const r = await recall(process.argv[3] || '', new Set(), memoryFor(process.argv[4])); console.log(`english: ${r.english}${r.fixed.length ? `\nspelling: ${r.fixed.join(', ')}` : ''}\n${r.lines.join('\n') || '(nothing)'}`); return; }
   if (process.env.PHX_RECALL_OFF === '1') return;
   const input = JSON.parse(fs.readFileSync(0, 'utf8').replace(/^﻿/, '') || '{}');
   const compact = mode === 'compact';

@@ -30,4 +30,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 
 <!-- module-memory:rules:end -->
 
-**Memory notes (2):** `.claude/module-notes/report-it.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (3):** `.claude/module-notes/report-it.md` — open it before acting on anything this module's notes may cover.

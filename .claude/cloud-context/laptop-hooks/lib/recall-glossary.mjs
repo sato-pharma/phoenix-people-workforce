@@ -9,7 +9,7 @@ const G = {
   'مبيعات سيلز بيع': 'sales', 'تقفيل تقفيله كلوزنج كلوزينج': 'monthly closing', 'ويكلي': 'weekly', 'اتشيفمنت اتشيفمينت': 'achievement',
   'موزع موزعين ديستريبيوتر ديستريبيوترز': 'distributor source of sales', 'مابينج ماب': 'master map', 'نورمالايزر': 'normalizer',
   'بريك بريكات بركه بركات': 'brick', 'تريتوري': 'territory', 'منطقه مناطق': 'area territory',
-  'اوردر اوردرز طلبيه': 'order', 'دايركت مباشر': 'direct', 'ايصال ايصالات دفاتر وصل': 'receipt book receipt', 'ساتوسليم': 'satoslim',
+  'اوردر اوردرز طلبيه': 'order', 'دايركت مباشر': 'direct', 'ايصال ايصالات دفاتر وصل': 'receipt book receipt', 'ساتوسليم ساتسليم ستوسليم ستسليم ساتوسلم ساتسلم ستسلم': 'satoslim',
   'تامين': 'insurance medical insurance', 'تشغيله تشغيلات خامات': 'production planning raw material', 'جواموسين': 'guamusin', 'كيس اكياس': 'sachet',
   'زياره زيارات فيزيت فيزت': 'visit phoenix crm', 'مندوب مندوبين مندوبه ريب ريبس': 'rep', 'ميديكال': 'medical',
   'صيدليه صيدليات فارمسي': 'pharmacy', 'عميل عملا عملاء كاستمر كستمر كاستمرز': 'customer', 'بوتنشال بوتينشال': 'potential customer potential',
@@ -26,9 +26,9 @@ const G = {
   'ايميل ايميلات ميل': 'email', 'تليجرام تلجرام': 'telegram', 'نوتيفيكيشن اشعار اشعارات تنبيهات': 'notification', 'واتساب واتس': 'whatsapp',
   'موافقه موافقات ابروفال ابروف': 'approval approver', 'صلاحيه صلاحيات': 'permission access control', 'باسورد': 'password', 'لوجن': 'login',
   'تابلت تابلتات': 'tablet', 'بورتال': 'portal', 'داشبورد': 'dashboard', 'ريبورت ريبورتس تقرير تقارير': 'report',
-  'يقظه': 'pharmacovigilance', 'جوده كواليتي': 'quality aegis', 'ايجيس': 'aegis', 'فاروس': 'pharos', 'تفتيش مفتش': 'inspection pharos',
+  'يقظه': 'pharmacovigilance', 'جوده كواليتي': 'quality aegis', 'ايجيس ايجس اجيس ايجيز ايجز': 'aegis', 'فاروس': 'pharos', 'تفتيش مفتش': 'inspection pharos',
   'داتابيز داتابيس': 'database', 'سيرفر': 'server', 'ديبلوي بروداكشن': 'deploy production', 'ابلود رفع': 'upload', 'داتا بيانات': 'data',
-  'ميموري ذاكره': 'memory', 'سيشن سيشنز سيشنات': 'session', 'كلود': 'claude', 'لابتوب': 'laptop', 'بطيء بطي': 'slow',
+  'بروجكت بروجيكت بروجكتس مشروع مشاريع': 'project', 'ميموري ذاكره': 'memory', 'سيشن سيشنز سيشنات': 'session', 'كلود': 'claude', 'لابتوب': 'laptop', 'بطيء بطي': 'slow',
   'سبير': 'spare laptop', 'ديسكتوب': 'desktop app', 'سكرين': 'screenshot', 'برانش': 'branch', 'كرون': 'cron',
   'يوسج ليميت': 'usage limit', 'كومبريشن': 'compaction', 'فيديو فيديوهات فيلم': 'video film', 'صوت اصوات': 'voice', 'صوره صور': 'photo',
   'لوجو': 'logo', 'ايدنتيتي هويه': 'identity', 'ديزاين تصميم': 'design', 'بوست بوستات': 'post', 'بيزنس': 'business', 'ريفيو': 'review',
@@ -46,6 +46,26 @@ for (const [k, v] of Object.entries(G)) for (const w of norm(k).split(' ')) MAP.
 const PREFIX = ['وبال', 'وال', 'بال', 'فال', 'كال', 'ال', 'ولل', 'لل', 'هال', 'و', 'ف', 'ب', 'ل', 'ك'];
 const SUFFIX = ['اتهم', 'اته', 'هم', 'نا', 'ها', 'ك', 'ي', 'ه'];
 
+/**
+ * Slips of the finger between two words: a letter changed, added, dropped, or swapped with its neighbour.
+ * Past `max` it stops counting and answers max + 1. `swapCost` says what one letter typed for another costs.
+ */
+export function slips(a, b, max = 1, swapCost = () => 1) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let before = [], row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const same = a[i - 1] === b[j - 1];
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (same ? 0 : swapCost(a[i - 1], b[j - 1])));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) next[j] = Math.min(next[j], before[j - 2] + 1);
+    }
+    if (Math.min(...next) > max) return max + 1;
+    before = row; row = next;
+  }
+  return row[b.length];
+}
+
 /** English words for one Arabic word: as written, then without its article, joined letter or ending. */
 export function lookup(word) {
   const w = norm(word);
@@ -60,11 +80,16 @@ export function lookup(word) {
       if (MAP.has(`${t}ه`)) return MAP.get(`${t}ه`);
     }
   }
+  // One slip in a long word ("الاجازاات", "كوتشنغ"). Short Arabic words are one letter apart by nature.
+  for (const s of stems) {
+    if (s.length < 6) continue;
+    for (const [k, v] of MAP) if (k.length >= 6 && slips(s, k) === 1) return v;
+  }
   return '';
 }
 
 /** Arabic ready to look up. "انف واذن" is the doctor's specialty (ENT), not a leave permit. */
-export const plainArabic = (text) => norm(text).replace(/انف\s*و?\s*اذن/g, ' ');
+export const plainArabic = (text) => norm(text).replace(/سات?و?[ -]سليم/g, 'ساتوسليم').replace(/انف\s*و?\s*اذن/g, ' ');
 
 /** The English words a message's Arabic stands for, in order ("" when it has none). */
 export function toEnglish(text) {

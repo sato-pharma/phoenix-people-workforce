@@ -42,4 +42,4 @@ _No module rules yet. Add one here, in the PR that teaches it._
 - 🔒 **WHOEVER WRITES A FIELD COACHING REPORT HAS MY COACHING REPORTS IN HIS LEFT MENU: NOT SUBMITTED YET, PENDING, ACKNOWLEDGED BY ALL** (owner, 28 Dec 2026, for anyone who can submit one). The District Manager and the Training Manager only (`writesFieldCoachingReports`), his own reports only, in any year; each row names whom it waits for and for how many days. The groups come from `fieldCoachingChainStatus` (`my-reports.ts`), never a second rule; a day not held is in none. A read that fails is an error, never an empty list. Pinned by `tests/rep-development-my-reports.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (5):** `.claude/module-notes/coaching.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (6):** `.claude/module-notes/coaching.md` — open it before acting on anything this module's notes may cover.
