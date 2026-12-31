@@ -1356,6 +1356,9 @@ const LATER_MIGRATIONS = [
   // Who nobody visited in 30 days, of the customers above 15 (owner, 27 Dec 2026: "build 1 and 2"): one NEW read-only
   // function, phoenix_crm_potential_not_visited. It writes no row and replaces nothing.
   "supabase/migrations/20261227211845_phoenix_crm_potential_not_visited.sql",
+  // One rep's own, closer line at one customer (owner, 31 Dec 2026): one NEW table, phoenix_crm_rep_customer_far_lines,
+  // locked to the service role. It writes no row and replaces nothing.
+  "supabase/migrations/20261231022510_phoenix_crm_visit_line_for_one_rep.sql",
 ];
 
 /**

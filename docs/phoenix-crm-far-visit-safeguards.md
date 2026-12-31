@@ -267,3 +267,24 @@ trigger on `phoenix_crm_far_visit_holds` for a visit held later.
   no second try it reads as it always did.
 
 Pinned by `tests/phoenix-crm-far-visit-safeguards.test.ts`.
+
+## 31 December 2026 — a closer line for one rep at one customer
+
+The owner asked for a stricter distance for one rep at one customer only. The 500 m of an account fits a big hospital;
+at a small centre it can reach a home, and a visit saved there passes.
+
+- **The row.** `phoenix_crm_rep_customer_far_lines`: the rep, the customer, the metres (50 to 500), who set it. It is
+  ended (`ended_at`, `ended_by_hr_id`), never deleted. One line in force a rep and customer. No screen shows or writes
+  it, and the rep and the managers are told nothing. Who has one is in the table, never here: this repository is public.
+- **What reads it.** `loadOwnFarLines` and `ownFarLineOf`, then `farRefusalLineFor(listType, settings, ownMeters)`: the
+  smaller of the two lines. The save asks it for the rep's own visit, and the re-stamp for a visit logged before the
+  place. A table that cannot be read leaves the line everybody has.
+- **What it switches off.** The place is one the owner has already looked at, so its refusals raise no stuck alert, keep
+  no refused attempt and never put the customer under Places to re-check, which would offer the spot the rep stood at as
+  the place's new home.
+- **A customer listed twice** on a territory needs a row for each record, or the second one stays at the usual line.
+- **To set one:** `insert into phoenix_crm_rep_customer_far_lines (rep_hr_id, customer_id, max_meters, set_by_hr_id) values (...)`,
+  on the owner's word. **To end it:** set `ended_at` and `ended_by_hr_id`. Both act on the next save, with no release.
+
+Migration: `20261231022510_phoenix_crm_visit_line_for_one_rep`. Pinned by section G of
+`tests/phoenix-crm-far-visit-safeguards.test.ts`.

@@ -150,6 +150,8 @@ import { recordRefusedReading } from "@/lib/phoenix-crm/server/refused-readings"
 import {
   closeOffPlanApprovalOfRefusedFarVisit,
   farVisitOutcome,
+  loadOwnFarLines,
+  ownFarLineOf,
   loadFarVisitRejections,
   loadHeldVisitIdsAmong,
   loadUncountedFarVisitHolds,
@@ -1944,7 +1946,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
       offlineAnchorId = offlineClaim.anchorId;
     }
   }
-  const [placesResult, issuedAt, pharmaciesRead, unvalidatedCustomer, earlierVisits, nameReview, fakeSigns] = await Promise.all([
+  const [placesResult, issuedAt, pharmaciesRead, unvalidatedCustomer, earlierVisits, nameReview, fakeSigns, ownFarLines] = await Promise.all([
     supabase
       .from("phoenix_crm_places")
       // Both readings travel: the photograph's and the pin, the two a rep's visit is measured against below,
@@ -1999,6 +2001,8 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
       : Promise.resolve(null),
     // Is this a position a phone can measure at all? Whoever's phone it is, the rep's or a manager's. Never throws.
     checksWaived ? Promise.resolve([]) : readFakeLocationSigns({ raw: body, fix: visit, senderHrId: viewer.hrId, visitId, isTest }),
+    // The narrower line the owner set for one rep at one customer (31 Dec 2026). Never throws: no answer, the usual line.
+    enteredAs === "rep" ? loadOwnFarLines(visit.customerId) : Promise.resolve([]),
   ]);
   // 🔴 A FAKE LOCATION IS REFUSED, AND THE SUPER ADMIN IS TOLD EVERYTHING (owner, 25 Dec 2026: "REFUSE IT AND SENT
   // ME A NOTIFICATION AND EMAIL AND IN APP ALL DETAILS" — fake-location-rules.ts). Before every other question
@@ -2110,6 +2114,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   // 🔴 AN ACCOUNT (AM — a hospital, a big building) IS REFUSED ONLY PAST 500 m; a clinic keeps the
   // settings' line (owner, 2026-11-10: "500 m"). The refusal alone: the flag below keeps the settings' line.
   const visitedListType = unvalidatedCustomer ? (unvalidatedCustomer.data as Row | null)?.list_type : null;
+  const ownFarLine = ownFarLineOf(ownFarLines, viewer.hrId);
   if (enteredAs === "rep" && !checksWaived && farVisitRefusalApplies(captureDay)) {
     const away = visitAwayFromValidatedPlace({
       fix: { lat: visit.lat, lon: visit.lon },
@@ -2125,7 +2130,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
         pinAccuracyMeters: numberOrNull(row.pin_accuracy_meters),
         pointSource: typeof row.point_source === "string" ? row.point_source : null,
       })),
-      farMeters: farRefusalLineFor(visitedListType, settings.visitFarMeters),
+      farMeters: farRefusalLineFor(visitedListType, settings.visitFarMeters, ownFarLine),
     });
     if (away.refused) {
       // The refusal files its reading (and the fifth one from one spot alerts the SFE), or — after five —
@@ -2139,6 +2144,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
         placeId: away.placeId,
         metres: away.metres,
         farMeters: away.farMeters,
+        ownLine: ownFarLine !== null,
         isTest,
         captureDay,
       });

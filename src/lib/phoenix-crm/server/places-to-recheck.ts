@@ -22,7 +22,7 @@ import {
 import { territoryName } from "@/lib/phoenix-crm/scope";
 import { type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { chunk, numberOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
-import { canDecideFarVisitHolds } from "@/lib/phoenix-crm/server/far-visit-safeguards";
+import { canDecideFarVisitHolds, loadOwnFarLines } from "@/lib/phoenix-crm/server/far-visit-safeguards";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { APPROVED_BUILDING_BASIS } from "@/lib/phoenix-crm/shared-place-rules";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
@@ -64,7 +64,7 @@ export function placeOf(row: Row): RecheckPlace {
 export async function readPlacesToRecheck(now: Date = new Date()): Promise<{ list: PlaceToRecheck[]; places: Map<string, Row> }> {
   const supabase = getSupabaseAdmin();
   const since = new Date(now.getTime() - RECHECK_LOOKBACK_DAYS * 24 * 3600 * 1000).toISOString();
-  const [placeRows, refusalRows, visitRows] = await Promise.all([
+  const [placeRows, refusalRows, visitRows, ownFarLines] = await Promise.all([
     fetchAllRowsKeyset<Row>(() => supabase.from("phoenix_crm_places").select(PLACE_COLUMNS).eq("status", "active").eq("is_test", false).neq("point_source", "line_twin"), {
       cursorColumn: "id",
       cursorOf: (row) => String(row.id),
@@ -93,7 +93,11 @@ export async function readPlacesToRecheck(now: Date = new Date()): Promise<{ lis
           .gte("captured_at", since),
       { cursorColumn: "id", cursorOf: (row) => String(row.id) },
     ),
+    loadOwnFarLines(),
   ]);
+  // 🔴 A customer at whom the owner narrowed one rep's line is a place he has already looked at: its refusals are the
+  // line at work, and "where the rep stood" must never be offered as the place's new home (31 Dec 2026).
+  const lookedAt = new Set(ownFarLines.map((line) => line.customerId));
   const refusals: RecheckRefusal[] = [];
   for (const row of refusalRows) {
     const lat = numberOrNull(row.lat);
@@ -107,7 +111,7 @@ export async function readPlacesToRecheck(now: Date = new Date()): Promise<{ lis
     capturedAt: typeof row.captured_at === "string" ? row.captured_at : null,
   }));
   return {
-    list: placesToRecheck({ places: placeRows.map(placeOf), refusals, visits }),
+    list: placesToRecheck({ places: placeRows.filter((row) => !lookedAt.has(String(row.customer_id))).map(placeOf), refusals, visits }),
     places: new Map(placeRows.map((row) => [String(row.id), row])),
   };
 }
