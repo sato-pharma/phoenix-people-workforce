@@ -116,6 +116,7 @@ import type {
   CreateCandidateInput,
   Interview,
   RecruitmentFile,
+  SentForPosition,
   UpdateCandidateInput,
 } from "@/lib/recruitment/types";
 
