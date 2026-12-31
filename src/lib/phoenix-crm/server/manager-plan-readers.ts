@@ -737,6 +737,65 @@ export async function loadManagerPhoneArrivals(input: {
   return arrivals;
 }
 
+/** One visit a manager recorded alone, as the words written about it: 🔴 no manager is named, and nothing is counted. */
+export type ManagerVisitWords = {
+  areaName: string | null;
+  comment: string | null;
+  customerId: string | null;
+  detailComment: string | null;
+  id: string;
+  lineCode: string | null;
+  managerCustomerId: string | null;
+  products: string[];
+  seatId: string | null;
+  visitDate: string;
+};
+
+/**
+ * What was written about managers' own visits made, or written up, since a moment (owner, 31 Dec 2026: any upcoming
+ * comment that says a medicine did harm goes to the safety desk). For the Report It scan alone, never a report on
+ * the manager, so no HR id is even selected. A failed read throws.
+ */
+export async function loadManagerVisitWords(input: { since: Date }): Promise<ManagerVisitWords[]> {
+  const read = (column: "visit_date" | "detail_edited_at", from: string) =>
+    fetchAllRowsKeyset<Row>(
+      () =>
+        getSupabaseAdmin()
+          .from("phoenix_crm_manager_visits")
+          .select("id, visit_date, customer_id, manager_customer_id, manager_seat_id, area_name, line_code, products, comment, detail_comment")
+          .eq("is_test", false)
+          .gte(column, from),
+      { cursorColumn: "id", cursorOf: (row) => String(row.id) },
+    );
+  const [made, writtenUp] = await Promise.all([
+    read("visit_date", input.since.toISOString().slice(0, 10)),
+    read("detail_edited_at", input.since.toISOString()),
+  ]);
+  return [...new Map([...made, ...writtenUp].map((row) => [String(row.id), row])).values()].map((row) => ({
+    areaName: textOrNull(row.area_name),
+    comment: textOrNull(row.comment),
+    customerId: textOrNull(row.customer_id),
+    detailComment: textOrNull(row.detail_comment),
+    id: String(row.id),
+    lineCode: textOrNull(row.line_code),
+    managerCustomerId: textOrNull(row.manager_customer_id),
+    products: Array.isArray(row.products) ? row.products.map(String) : [],
+    seatId: textOrNull(row.manager_seat_id),
+    visitDate: String(row.visit_date),
+  }));
+}
+
+/** The names of customers on managers' own lists, by id. A failed read throws. */
+export async function loadManagerCustomerNames(ids: ReadonlyArray<string | null>): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  for (const part of chunk(dedupeIds(ids), 100)) {
+    const { data, error } = await getSupabaseAdmin().from("phoenix_crm_manager_customers").select("id, name").in("id", part);
+    if (error) throw new Error(`Could not read the names on the managers' own lists: ${error.message}`);
+    for (const row of (data ?? []) as Array<{ id: string; name: string | null }>) if (row.name) names.set(String(row.id), row.name);
+  }
+  return names;
+}
+
 /**
  * Every manager's own visit on an empty territory since a day, as the seat it fell on and its date, and nothing
  * else: no manager, no customer, no verdict. For the Empty Seats board, which asks only whether anybody is going

@@ -26,7 +26,7 @@ export default async function VisitSideEffectsPage() {
   return (
     <EmployeePortalPageShell
       badge="Pharmacovigilance"
-      description="Phoenix reads every new visit comment once an hour. One that may describe a side effect is added here by itself, and you are told on the bell and by email."
+      description="Phoenix reads every new visit comment, the reps' and the managers', once an hour. One that may describe a side effect is added here by itself, and you are told on the bell and by email."
       errorBoundaryTitle="Visit Side Effects unavailable"
       title="Visit Side Effects"
     >

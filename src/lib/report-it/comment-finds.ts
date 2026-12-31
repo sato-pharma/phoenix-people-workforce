@@ -7,6 +7,7 @@
  *
  * 🔴 THE REP IS NEVER TOLD, NEVER ASKED AND NEVER NAMED (Phoenix CRM golden rule 1): nothing here notifies a rep or reads
  * a rep's name or HR ID. The desk sees the customer, the line and the area, because it may have to ask the customer.
+ * The same holds for a manager, whose own visits are read beside the reps'.
  *
  * A visit copied from the old system is skipped: a reader that raises an alarm leaves that history alone.
  */
@@ -16,6 +17,7 @@ import { namesByHrId, type EmployeeNameIndex } from "@/lib/employees/names-by-hr
 import { hrIdForStorage } from "@/lib/hr-id";
 import { isUuid } from "@/lib/http/uuid";
 import { logError } from "@/lib/observability/log";
+import { loadManagerCustomerNames, loadManagerVisitWords } from "@/lib/phoenix-crm/server/manager-plan-readers";
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -29,7 +31,7 @@ import {
   type CommentFindsView,
   type DecidedCommentFindsView,
 } from "./comment-find-status";
-import { readCommentForSafety } from "./comment-side-effects";
+import { readVisitForSafety } from "./comment-side-effects";
 import { deliverCommentFindNotice, type CommentFindNews } from "./notify";
 import { canViewAllReports, logReportRead } from "./service";
 
@@ -50,10 +52,23 @@ type VisitRow = {
   detail_comment: string | null;
   id: string;
   line_code: string | null;
+  objection: string | null;
   objection_note: string | null;
   products: string[] | null;
   seat_id: string | null;
   visit_date: string;
+};
+
+/** One visit, whoever made it: the words to read, and what the desk is shown beside them. */
+type Visit = {
+  customerId: string | null;
+  managerCustomerId: string | null;
+  objection: string | null;
+  /** What was said about the objection, in its own box. */
+  objectionNote: string | null;
+  /** The columns stored as they are. A rep's visit and a manager's are two tables, so each has its own id column. */
+  row: { area_name?: string | null; line_code: string | null; manager_visit_id?: string; products: string[]; seat_id: string | null; visit_date: string; visit_id?: string };
+  words: string;
 };
 
 function chunks<T>(items: readonly T[]): T[][] {
@@ -65,13 +80,13 @@ export function visitWords(row: Pick<VisitRow, "comment" | "detail_comment" | "o
   return [row.comment, row.detail_comment, row.objection_note].filter((part) => part?.trim()).join("\n");
 }
 
-async function recentVisits(since: Date): Promise<VisitRow[]> {
+async function repVisits(since: Date): Promise<Visit[]> {
   const read = (column: "visit_date" | "detail_edited_at", from: string) =>
     fetchAllRowsKeyset<VisitRow>(
       () =>
         getSupabaseAdmin()
           .from("phoenix_crm_visits")
-          .select("id,visit_date,customer_id,seat_id,line_code,products,comment,detail_comment,objection_note")
+          .select("id,visit_date,customer_id,seat_id,line_code,products,comment,detail_comment,objection,objection_note")
           .eq("is_test", false)
           .is("imported_from_ireports360_at", null)
           .gte(column, from),
@@ -81,7 +96,40 @@ async function recentVisits(since: Date): Promise<VisitRow[]> {
     read("visit_date", since.toISOString().slice(0, 10)),
     read("detail_edited_at", since.toISOString()),
   ]);
-  return [...new Map([...visited, ...writtenUp].map((row) => [row.id, row])).values()];
+  return [...new Map([...visited, ...writtenUp].map((row) => [row.id, row])).values()].map((row) => ({
+    customerId: row.customer_id,
+    managerCustomerId: null,
+    objection: row.objection,
+    objectionNote: row.objection_note,
+    row: { line_code: row.line_code, products: row.products ?? [], seat_id: row.seat_id, visit_date: row.visit_date, visit_id: row.id },
+    words: visitWords(row),
+  }));
+}
+
+/** The visits managers recorded alone, through the one door out of that table. */
+async function managerVisits(since: Date): Promise<Visit[]> {
+  return (await loadManagerVisitWords({ since })).map((visit) => ({
+    customerId: visit.customerId,
+    managerCustomerId: visit.managerCustomerId,
+    objection: null,
+    objectionNote: null,
+    row: { area_name: visit.areaName, line_code: visit.lineCode, manager_visit_id: visit.id, products: visit.products, seat_id: visit.seatId, visit_date: visit.visitDate },
+    words: visitWords({ comment: visit.comment, detail_comment: visit.detailComment, objection_note: null }),
+  }));
+}
+
+async function recentVisits(since: Date): Promise<Visit[]> {
+  return (await Promise.all([repVisits(since), managerVisits(since)])).flat();
+}
+
+async function customerNames(wanted: Array<string | null>): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  for (const ids of chunks([...new Set(wanted.filter((id): id is string => id !== null))])) {
+    const { data, error } = await getSupabaseAdmin().from("phoenix_crm_customers").select("id,name").in("id", ids);
+    if (error) throw new Error(`Failed to read the customers' names: ${error.message}`);
+    for (const row of (data ?? []) as Array<{ id: string; name: string | null }>) if (row.name) names.set(row.id, row.name);
+  }
+  return names;
 }
 
 /** Tells the desk's owners about these comments; false when nobody could be told. */
@@ -99,29 +147,23 @@ export async function runCommentSafetyScan(
   const now = input.now ?? new Date();
   const visits = await recentVisits(new Date(now.getTime() - (input.days ?? COMMENT_SCAN_DAYS) * DAY_MS));
   const found = visits.flatMap((visit) => {
-    const find = readCommentForSafety(visitWords(visit));
+    const find = readVisitForSafety(visit.words, visit.objection, visit.objectionNote);
     return find ? [{ find, visit }] : [];
   });
 
-  const names = new Map<string, string>();
-  for (const ids of chunks([...new Set(found.flatMap(({ visit }) => (visit.customer_id ? [visit.customer_id] : [])))])) {
-    const { data, error } = await getSupabaseAdmin().from("phoenix_crm_customers").select("id,name").in("id", ids);
-    if (error) throw new Error(`Failed to read the customers' names: ${error.message}`);
-    for (const row of (data ?? []) as Array<{ id: string; name: string | null }>) if (row.name) names.set(row.id, row.name);
-  }
+  const [customers, managersOwn] = await Promise.all([
+    customerNames(found.map(({ visit }) => visit.customerId)),
+    loadManagerCustomerNames(found.map(({ visit }) => visit.managerCustomerId)),
+  ]);
 
   let stored = 0;
   for (const part of chunks(found)) {
     const { data, error } = await getSupabaseAdmin().rpc("phx_report_it_save_comment_finds", {
       p_rows: part.map(({ find, visit }) => ({
-        customer_name: visit.customer_id ? names.get(visit.customer_id) ?? null : null,
+        ...visit.row,
+        customer_name: customers.get(visit.customerId ?? "") ?? managersOwn.get(visit.managerCustomerId ?? "") ?? null,
         kind: find.kind,
-        line_code: visit.line_code,
-        products: visit.products ?? [],
         quote: find.quote,
-        seat_id: visit.seat_id,
-        visit_date: visit.visit_date,
-        visit_id: visit.id,
       })),
     });
     if (error) throw new Error(`Failed to store the comments: ${error.message}`);
@@ -137,21 +179,21 @@ export async function runCommentSafetyScan(
 async function tellOwners(now: Date, tell: Tell): Promise<number> {
   const { data, error } = await getSupabaseAdmin()
     .from(TABLE)
-    .select("id,updated_at,visit_date,seat_id,quote")
+    .select("id,updated_at,visit_date,seat_id,area_name,quote")
     .eq("kind", "side_effect")
     .eq("status", "new")
     .is("told_at", null)
     .order("id", { ascending: true })
     .limit(IDS_AT_ONCE);
   if (error) throw new Error(`Failed to read the new comments: ${error.message}`);
-  const rows = (data ?? []) as Array<{ id: string; quote: string; seat_id: string | null; updated_at: string; visit_date: string }>;
+  const rows = (data ?? []) as Array<{ area_name: string | null; id: string; quote: string; seat_id: string | null; updated_at: string; visit_date: string }>;
   if (rows.length === 0) return 0;
   const ids = rows.map((row) => row.id);
   const places = await seatPlaces();
   // The version travels with the id: a comment whose words changed is a new notice, never "already sent".
   const finds = rows.map((row): CommentFindNews => {
     const place = row.seat_id ? places.get(row.seat_id) : undefined;
-    return { areaName: place?.areaName ?? null, lineName: place?.lineName ?? null, quote: row.quote, version: `${row.id}@${row.updated_at}`, visitDate: row.visit_date };
+    return { areaName: row.area_name ?? place?.areaName ?? null, lineName: place?.lineName ?? null, quote: row.quote, version: `${row.id}@${row.updated_at}`, visitDate: row.visit_date };
   });
   if (!(await tell(finds))) return 0;
   const { error: writeError } = await getSupabaseAdmin().from(TABLE).update({ told_at: now.toISOString() }).in("id", ids);
@@ -160,6 +202,8 @@ async function tellOwners(now: Date, tell: Tell): Promise<number> {
 }
 
 type FindRow = {
+  /** Written only for a manager's visit, whose seat has no area. */
+  area_name: string | null;
   customer_name: string | null;
   decided_by_hr_id: string | null;
   id: string;
@@ -186,7 +230,7 @@ type Places = Awaited<ReturnType<typeof seatPlaces>>;
 
 function findItem(row: Omit<FindRow, "line_code">, places: Places, names: EmployeeNameIndex): CommentFindItem {
   return {
-    areaName: (row.seat_id ? places.get(row.seat_id)?.areaName : null) ?? null,
+    areaName: row.area_name ?? (row.seat_id ? places.get(row.seat_id)?.areaName : null) ?? null,
     customerName: row.customer_name,
     followedUpBy: row.status === "following_up" && row.decided_by_hr_id ? names.get(row.decided_by_hr_id) ?? null : null,
     id: row.id,
@@ -206,7 +250,7 @@ export async function listCommentFinds(access: AccessContext, now: Date = new Da
   if (!(await canViewAllReports(access))) {
     throw new Error("Forbidden: only the Report It desk can read these comments.");
   }
-  const columns = "id,visit_date,customer_name,seat_id,line_code,products,quote,status,decided_by_hr_id";
+  const columns = "id,visit_date,customer_name,seat_id,area_name,line_code,products,quote,status,decided_by_hr_id";
   const [openRes, tasteRes] = await Promise.all([
     getSupabaseAdmin().from(TABLE).select(columns, { count: "exact" }).eq("kind", "side_effect").in("status", [...COMMENT_FIND_OPEN])
       .order("visit_date", { ascending: false }).order("id", { ascending: true }).limit(OPEN_SHOWN),
@@ -244,7 +288,7 @@ export async function listDecidedCommentFinds(access: AccessContext): Promise<De
   }
   const { count, data, error } = await getSupabaseAdmin()
     .from(TABLE)
-    .select("id,visit_date,customer_name,seat_id,products,quote,status,decided_by_hr_id,decided_at", { count: "exact" })
+    .select("id,visit_date,customer_name,seat_id,area_name,products,quote,status,decided_by_hr_id,decided_at", { count: "exact" })
     .eq("kind", "side_effect")
     .in("status", ["done", "not_side_effect"])
     .order("decided_at", { ascending: false })

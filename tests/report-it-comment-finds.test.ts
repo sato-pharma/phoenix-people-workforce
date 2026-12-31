@@ -10,7 +10,7 @@ import {
   type CommentFindStatus,
 } from "@/lib/report-it/comment-find-status";
 import { changeCommentFindStatus, decidedCommentFindsForPage, listCommentFinds, listDecidedCommentFinds, runCommentSafetyScan, visitWords } from "@/lib/report-it/comment-finds";
-import { readCommentForSafety } from "@/lib/report-it/comment-side-effects";
+import { readCommentForSafety, readVisitForSafety } from "@/lib/report-it/comment-side-effects";
 import { forgetDeskHoldersForTests, holdsReportItDesk } from "@/lib/report-it/desk-holders";
 import { buildCommentFindEmail, commentFindEmailTable, commentFindNotice, deliverCommentFindNotice, type CommentFindNews, type ReportItNoticeDeps } from "@/lib/report-it/notify";
 
@@ -49,6 +49,13 @@ const SIDE_EFFECTS = [
   "patients reported side effects",
   // A pain counts in the place a medicine is blamed for.
   "بيعمل ألم في المعدة",
+  // The verb is the effect itself: it raises the pressure, makes sleepy, keeps awake, harms an organ.
+  "الدكتور قال ان الشراب بيعلى الضغط",
+  "التركيز العالي بيرفع ضغط العيان",
+  "المادة دي بتنيم المريض",
+  "بيسهره طول الليل",
+  "قالت انه بيتعب المعدة",
+  "بيعمل تقلصات شديدة",
 ];
 
 const NOTHING = [
@@ -76,6 +83,15 @@ const NOTHING = [
   "الدعم اللي بيعمله فارق معانا",
   "اشتكى من التوفير وهيرجع يكتبه تاني",
   "تعبان النهاردة",
+  // The same verbs asked about, denied, only possible, or about something else: "by name", a pressure on pharmacies.
+  "هو الدواء ده بيعلى الضغط؟",
+  "سأل اذا كان بينيم او لا",
+  "قالي مش بيتعب المعدة خالص",
+  "مفيش علاقة بين الدواء وما هو بيزود الضغط",
+  "ممكن يسهر العيان فناخده بدري",
+  "بيكتبه باي نيم",
+  "النقص بيزود الضغط على الصيدليات",
+  "بيكتب دواء ضغط",
   // Blame does not cross a full stop.
   "اشتكى من السعر. وبيكتبه للصداع",
   "",
@@ -107,12 +123,23 @@ const QUIET_VISIT = "22222222-2222-4222-8222-222222222222";
 const LATE_VISIT = "33333333-3333-4333-8333-333333333333";
 const CUSTOMER = "44444444-4444-4444-8444-444444444444";
 const FIND = "55555555-5555-4555-8555-555555555555";
+const MARKED_VISIT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const MANAGER_VISIT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const MANAGER_CUSTOMER = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const NOW = new Date("2026-12-31T08:00:00Z");
 
 function visit(id: string, words: Row): Row {
   return {
     comment: null, customer_id: CUSTOMER, detail_comment: null, detail_edited_at: null, id, imported_from_ireports360_at: null, is_test: false, line_code: "LX",
-    objection_note: null, products: ["Product A"], rep_hr_id: "QA-1", seat_id: "SEAT-1", visit_date: "2026-12-30", ...words,
+    objection: null, objection_note: null, products: ["Product A"], rep_hr_id: "QA-1", seat_id: "SEAT-1", visit_date: "2026-12-30", ...words,
+  };
+}
+
+/** A visit a manager recorded alone: another table, a customer of his own, and the area written on the visit. */
+function managerVisit(id: string, words: Row): Row {
+  return {
+    area_name: "Area Nine", comment: null, customer_id: null, detail_comment: null, detail_edited_at: null, id, is_test: false, line_code: "LX",
+    manager_customer_id: MANAGER_CUSTOMER, manager_hr_id: "QA-2", manager_seat_id: "SEAT-9", products: [], visit_date: "2026-12-30", ...words,
   };
 }
 
@@ -121,9 +148,17 @@ function scanScene(): StandIn {
     rpc: { phx_report_it_save_comment_finds: (args) => (args.p_rows as unknown[]).length },
     tables: {
       phoenix_crm_customers: [{ id: CUSTOMER, name: "Customer One" }],
+      phoenix_crm_manager_customers: [{ id: MANAGER_CUSTOMER, name: "Customer Nine" }],
+      phoenix_crm_manager_visits: [
+        managerVisit(MANAGER_VISIT, { comment: "الدواء بيعمل صداع" }),
+        managerVisit("dddddddd-dddd-4ddd-8ddd-dddddddddddd", { comment: "زيارة كويسة" }),
+        managerVisit("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", { comment: "الدواء بيعمل صداع", is_test: true }),
+      ],
       phoenix_crm_visits: [
         visit(VISIT, { comment: "الدواء بيعمل صداع" }),
-        visit(QUIET_VISIT, { comment: "بيكتبه في حالات الصداع" }),
+        visit(QUIET_VISIT, { comment: "بيكتبه في حالات الصداع", objection: "price" }),
+        // No rule finds a thing in its words: the rep picked "Side effects or safety" from the list.
+        visit(MARKED_VISIT, { comment: "زيارة كويسة", objection: "safety" }),
         // Made long ago, and written up yesterday: only its second box says it.
         visit(LATE_VISIT, { comment: "زيارة كويسة", detail_comment: "المريض بيدوخ عليه", detail_edited_at: "2026-12-30T10:00:00Z", visit_date: "2026-11-01" }),
         visit("66666666-6666-4666-8666-666666666666", { comment: "الدواء بيعمل صداع", is_test: true }),
@@ -171,6 +206,13 @@ function testTheWords() {
   assert.equal(both?.quote.split("\n").length, 2, "both sentences are kept");
   assert.ok(both?.quote.startsWith("الأول بيعمل صداعٌ،"), "the words are shown exactly as they were typed");
   assert.ok(both?.quote.endsWith("والتاني بيعمل راش"));
+  // The rep's own pick from the list. His sentence is shown when a rule found one; a taste complaint never hides the pick.
+  assert.equal(readVisitForSafety("زيارة كويسة", "price"), null);
+  assert.equal(readVisitForSafety("الدواء بيعمل صداع", "safety")?.quote, "الدواء بيعمل صداع");
+  assert.equal(readVisitForSafety("طعمه وحش", "safety")?.kind, "side_effect");
+  assert.equal(readVisitForSafety("زيارة كويسة\nسألت عن المخاطر", "safety", "سألت عن المخاطر")?.quote, "Objection picked on the visit: Side effects or safety\nسألت عن المخاطر", "what was said about it is shown without the rest");
+  assert.equal(readVisitForSafety("", "safety")?.quote, "Objection picked on the visit: Side effects or safety");
+  assert.equal(readVisitForSafety(`${filler}\nتاني`, "safety")?.quote.split("\n").at(1)?.split(" ").length, 45, "a long comment is cut at a word");
   // Two boxes are two thoughts: a complaint in one never blames a symptom named in the other.
   assert.equal(readCommentForSafety(visitWords({ comment: "اشتكى من السعر", detail_comment: "صداع", objection_note: null })), null);
 }
@@ -179,17 +221,21 @@ async function testTheScan() {
   const seen = await withPostgrestStandIn(scanScene(), async (requests) => {
     const told: CommentFindNews[][] = [];
     const scan = await runCommentSafetyScan({ now: NOW, tell: async (finds) => { told.push(finds); return true; } });
-    assert.deepEqual(scan, { found: 2, read: 3, stored: 2, told: 1 }, "a visit made long ago and written up yesterday is read too; a test visit and one copied from the old system are not");
+    assert.deepEqual(scan, { found: 4, read: 6, stored: 4, told: 1 }, "a visit made long ago and written up yesterday is read too; a test visit and one copied from the old system are not");
     assert.deepEqual(told, [[{ areaName: null, lineName: null, quote: "words", version: `${FIND}@2026-12-31T07:00:00Z`, visitDate: "2026-12-30" }]], "told once, about the side effects nobody was told of — never a taste, never one already told");
 
     const rows = (rpcCalls(requests, "phx_report_it_save_comment_finds")[0].body as { p_rows: Row[] }).p_rows;
-    assert.deepEqual(rows.map((row) => row.visit_id).sort(), [VISIT, LATE_VISIT]);
-    assert.equal(rows[0].customer_name, "Customer One");
-    assert.ok(!JSON.stringify(rows).includes("QA-1"), "the rep who wrote it is never stored with it");
+    assert.deepEqual(rows.flatMap((row) => row.visit_id ?? []).sort(), [VISIT, LATE_VISIT, MARKED_VISIT]);
+    assert.equal(rows.find((row) => row.visit_id === VISIT)?.customer_name, "Customer One");
+    assert.deepEqual(rows.find((row) => row.visit_id === MARKED_VISIT)?.quote, "Objection picked on the visit: Side effects or safety\nزيارة كويسة");
+    const { quote, ...managers } = (rows.find((row) => row.manager_visit_id) ?? {}) as Row;
+    assert.deepEqual(managers, { area_name: "Area Nine", customer_name: "Customer Nine", kind: "side_effect", line_code: "LX", manager_visit_id: MANAGER_VISIT, products: [], seat_id: "SEAT-9", visit_date: "2026-12-30" }, "a manager's own visit is read too, and names its own table");
+    assert.equal(quote, "الدواء بيعمل صداع");
+    assert.doesNotMatch(JSON.stringify(rows), /QA-[12]/u, "whoever wrote it is never stored with it");
   });
-  for (const read of seen.filter((entry) => entry.table === "phoenix_crm_visits")) {
-    assert.doesNotMatch(read.params.get("select") ?? "", /hr_id/u, "the scan never even reads who made the visit");
-  }
+  const visitReads = seen.filter((entry) => entry.table === "phoenix_crm_visits" || entry.table === "phoenix_crm_manager_visits");
+  assert.equal(visitReads.length, 4);
+  for (const read of visitReads) assert.doesNotMatch(read.params.get("select") ?? "", /hr_id/u, "the scan never even reads who made the visit");
   const marked = writesTo(seen, "report_it_comment_finds");
   assert.equal(marked.length, 1);
   assert.deepEqual(marked[0].body, { told_at: NOW.toISOString() });
@@ -302,7 +348,7 @@ async function testThePage() {
         { ...row, decided_at: "2026-12-30T07:00:00Z", id: CLOSED, status: "done" },
         { ...row, decided_at: "2026-12-31T06:00:00Z", id: DONE, status: "done" },
         { ...row, decided_at: "2026-12-29T07:00:00Z", id: DISMISSED, status: "not_side_effect" },
-        { ...row, decided_at: null, id: FIND, status: "new" },
+        { ...row, area_name: "Area Nine", decided_at: null, id: FIND, status: "new" },
         { ...row, decided_at: "2026-12-31T07:00:00Z", id: VISIT, status: "following_up" },
         { ...row, decided_at: "2026-12-31T07:00:00Z", id: LATE_VISIT, kind: "taste", status: "done" },
       ],
@@ -311,13 +357,18 @@ async function testThePage() {
   });
   const owner = access({ hrId: "QA-9" });
   const seen = await withPostgrestStandIn(scene(), async () => {
+    const open = (await listCommentFinds(owner, NOW)).open.map((item) => [item.id, item.areaName]);
+    assert.deepEqual(open.find(([id]) => id === FIND), [FIND, "Area Nine"], "the area written on a manager's visit is the one shown");
+  });
+  assert.equal(writesTo(seen, "report_it_audit_logs").length, 1);
+  const decidedRead = await withPostgrestStandIn(scene(), async () => {
     const view = await listDecidedCommentFinds(owner);
     assert.deepEqual(view.items.map((item) => [item.id, item.status, item.reportNumber]), [[DONE, "done", "ADR-2026-0001"], [CLOSED, "done", null], [DISMISSED, "not_side_effect", null]], "what was decided, newest first, each with its own report and no other");
     assert.deepEqual([view.total, view.items[0].decidedAt, view.items[0].customerName], [3, "2026-12-31T06:00:00Z", "Customer One"]);
   });
-  const log = writesTo(seen, "report_it_audit_logs");
+  const log = writesTo(decidedRead, "report_it_audit_logs");
   assert.deepEqual([log.length, (log[0].body as Row).action], [1, "comments_listed"], "this read is logged like every other");
-  for (const read of seen.filter((entry) => entry.table === "report_it_comment_finds")) assert.doesNotMatch(read.params.get("select") ?? "", /rep_hr_id/u);
+  for (const read of decidedRead.filter((entry) => entry.table === "report_it_comment_finds")) assert.doesNotMatch(read.params.get("select") ?? "", /rep_hr_id/u);
 
   const refused = await withPostgrestStandIn(scene(), async () => {
     await assert.rejects(() => listDecidedCommentFinds(access()), /^Error: Forbidden:/u);

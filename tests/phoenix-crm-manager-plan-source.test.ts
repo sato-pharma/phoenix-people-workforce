@@ -77,6 +77,14 @@ export function runPhoenixCrmManagerPlanSourceTests(): void {
       /manager_visit_id\s+uuid\s+references\s+public\.phoenix_crm_manager_visits\s*\(id\)\s+on\s+delete\s+cascade/gi,
     ],
   ]);
+  // The safety desk's finds (owner, 31 Dec 2026) point at the visit whose words they quote. The table is named in that
+  // foreign key alone, and the one function stores the finds it is handed: it reads no visit and counts nothing.
+  const quotesOwnVisitsOnly = new Map<string, RegExp>([
+    [
+      "20261231063311_report_it_comment_finds_manager_visits.sql",
+      /manager_visit_id\s+uuid\s+unique\s+references\s+public\.phoenix_crm_manager_visits\s*\(id\)\s+on\s+delete\s+set\s+null/gi,
+    ],
+  ]);
   // The same-seat duplicate merge (re-issued 2026-11-23 so a pair the owner split is never joined again) carries
   // the body 20261017000000 gave it: it refuses a merge when he logged both rows on one day, and moves his visits
   // from the archived row to the kept one. It counts and reports nothing, and creates only the merge and its counts.
@@ -121,6 +129,14 @@ export function runPhoenixCrmManagerPlanSourceTests(): void {
       assert.equal(body.match(/create\s+or\s+replace\s+function/gi)?.length, 1);
       continue;
     }
+    const quoted = quotesOwnVisitsOnly.get(file);
+    if (quoted) {
+      const body = stripSqlComments(text);
+      assert.equal(body.replace(quoted, "").includes("phoenix_crm_manager_visits"), false, `${file} names his own visits only in the find's foreign key`);
+      assert.equal(/create\s+(or\s+replace\s+)?(view|materialized)/i.test(body), false, `${file} may not wrap his own visits in a view`);
+      assert.deepEqual([...body.matchAll(/create\s+or\s+replace\s+function\s+public\.(\w+)/gi)].map((match) => match[1]), ["phx_report_it_save_comment_finds"]);
+      continue;
+    }
     const link = linksOwnVisitsOnly.get(file);
     if (link) {
       const body = stripSqlComments(text);
@@ -143,6 +159,8 @@ export function runPhoenixCrmManagerPlanSourceTests(): void {
     assert.equal(text.includes("phoenix_crm_manager_visits"), false, `${file} names his own visits — they count in his own report only, never a view or a KPI`);
   }
   for (const outside of [
+    // The words of his own visits, for the safety desk (owner, 31 Dec 2026): no manager named, nothing counted.
+    "src/lib/report-it/comment-finds.ts",
     "src/lib/weekly-planning/calendar-service.ts",
     "src/lib/weekly-planning/plan-adherence-data.ts",
     "src/lib/private-calendar/plan-items.ts",
