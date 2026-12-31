@@ -2864,6 +2864,7 @@ import { runDirectOrderReversalFamilyCodeTests } from "./direct-orders-reversal-
 import { runSidebarLayoutEditorModeTests } from "./sidebar-layout-editor-mode.test.ts";
 import { runNavRowWayBackTests } from "./nav-row-way-back.test.ts";
 import { runCiDependencyAuditTests } from "./ci-dependency-audit.test.ts";
+import { runNightlyLibraryWarningsTests } from "./nightly-library-warnings.test.ts";
 import { runVulnScanTests } from "./vuln-scan.test.ts";
 import { runCiDuplicatesReportTests } from "./ci-duplicates-report.test.ts";
 import { runAppsScriptPushTests } from "./apps-script-push.test.ts";
@@ -11307,6 +11308,10 @@ await runTest(
 await runTest(
   "an npm outage is told apart from a real advisory (CI dependency audit fails closed on findings, open on timeouts)",
   runCiDependencyAuditTests,
+);
+await runTest(
+  "a library warning that would block a deploy reaches the owner overnight, and an unanswered night is never called clear",
+  runNightlyLibraryWarningsTests,
 );
 await runTest(
   "the vulnerability scan cannot pass while reading almost nothing: pnpm QUOTES every scoped key, so a pattern "
