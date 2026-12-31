@@ -279,7 +279,8 @@ function partAboutLanguage(line: string, aliases: readonly string[]): string {
 }
 
 /**
- * Languages, with proficiency where the CV states one.
+ * Languages, with the level where the CV states one, under the key the form shows: `level`. Until 31 Dec 2026 it
+ * was written as `proficiency`, which no screen reads, so 789 levels were stored and none was ever seen.
  *
  * Driven by the language dictionary rather than by splitting the block into items: the section is
  * written as "Arabic: Native", "English (Very Good)", or a two-column table that collapses
@@ -294,10 +295,10 @@ export function findLanguages(sections: readonly CvSection[]): ExtractedField<Ar
   for (const entry of LANGUAGE_KEYWORDS) {
     const line = lines.find((candidate) => entry.aliases.some((alias) => containsPhrase(candidate, alias)));
     if (!line) continue;
-    // Proficiency is read from the same line only — the word "Native" three lines down belongs to
+    // The level is read from the same line only — the word "Native" three lines down belongs to
     // whichever language is printed beside it, not to this one.
-    const proficiency = matchDictionary(partAboutLanguage(line, entry.aliases), LANGUAGE_PROFICIENCY);
-    found.push(proficiency ? { language: entry.canonical, proficiency } : { language: entry.canonical });
+    const level = matchDictionary(partAboutLanguage(line, entry.aliases), LANGUAGE_PROFICIENCY);
+    found.push(level ? { language: entry.canonical, level } : { language: entry.canonical });
   }
   return found.length > 0 ? high(found) : null;
 }

@@ -141,7 +141,33 @@ async function theSendRecordsIt() {
   });
 }
 
+/** What PostgREST answers for a write naming a column the database does not have. */
+const refusesColumns = (...columns: string[]) => (seen: Seen) =>
+  columns.some((column) => column in (seen.body as Row)) ? { body: { code: "PGRST204", message: "no such column" }, status: 400 } : null;
+
+async function aNarrowerDatabaseStillRecordsTheSend() {
+  // The columns arrive in separate migrations, so a database can have the manager's seat and not the position.
+  await withPostgrestStandIn(scene({ failWrites: { ats_candidates: refusesColumns("sent_for_area") } }), async (seen) => {
+    assert.equal((await sendCandidatesToManager(ACCESS, [CNS_ONE], MANAGER, null, "Nasr City")).count, 1);
+    const last = stampsWritten(seen).at(-1)!;
+    assert.ok("manager_notified_area" in last && !("sent_for_area" in last), "🔴 only the position is left out, never the manager's own seat");
+  });
+  await withPostgrestStandIn(scene({ failWrites: { ats_candidates: refusesColumns("sent_for_area", "manager_notified_area") } }), async (seen) => {
+    assert.equal((await sendCandidatesToManager(ACCESS, [CNS_ONE], MANAGER, null, "Nasr City")).count, 1);
+    assert.deepEqual(Object.keys(stampsWritten(seen).at(-1)!).sort(), ["manager_notified_at", "manager_notified_hr_id", "manager_notified_name"]);
+  });
+  const broken = scene({
+    failWrites: { ats_candidates: (seen) => ("manager_notified_at" in (seen.body as Row) ? { body: { code: "23514", message: "refused by the test" }, status: 400 } : null) },
+  });
+  await withPostgrestStandIn(broken, async (seen) => {
+    await assert.rejects(sendCandidatesToManager(ACCESS, [CNS_ONE], MANAGER, null, "Nasr City"), (error: { message?: string }) => /refused by the test/.test(String(error.message)), "🔴 any other failure surfaces");
+    assert.equal(stampsWritten(seen).length, 1, "and is not tried again with fewer columns");
+    assert.equal(sendsWritten(seen).length, 0);
+  });
+}
+
 export async function runRecruitmentSendNamesItsSeatTests(): Promise<void> {
   theSeatOfAFolder();
   await theSendRecordsIt();
+  await aNarrowerDatabaseStillRecordsTheSend();
 }

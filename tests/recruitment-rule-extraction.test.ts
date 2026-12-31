@@ -24,6 +24,7 @@ import {
   normalizeEgyptianMobile,
   parseDateRange,
 } from "../src/lib/recruitment/rule-extraction/patterns.ts";
+import { getCvFieldDefinition } from "../src/lib/recruitment/cv-field-schemas.ts";
 import {
   extractEducationHistory,
   findDegree,
@@ -514,7 +515,7 @@ function runLanguageLevelTests() {
   // 46 of 230 real CVs had the wrong level (31 Dec 2026), nearly all "English: Native": the level was read off
   // the whole line, and "Arabic: Native | English: Good" is one line about two languages.
   const levels = (line: string) =>
-    Object.fromEntries((findLanguages(sliceCvSections(["LANGUAGES", line]))?.value ?? []).map((entry): [string, unknown] => [String(entry.language), entry.proficiency ?? null]));
+    Object.fromEntries((findLanguages(sliceCvSections(["LANGUAGES", line]))?.value ?? []).map((entry): [string, unknown] => [String(entry.language), entry.level ?? null]));
 
   assert.deepEqual(levels("Arabic: Native | English: Upper-Intermediate"), { Arabic: "Native", English: "Very Good" });
   assert.deepEqual(levels("Arabic (Native), English (Fluent)"), { Arabic: "Native", English: "Fluent" });
@@ -640,13 +641,25 @@ function runEndToEndTests() {
   assert.equal(computed.fields.yearsExperience?.confidence, "low");
   assert.equal(computed.fields.yearsExperience?.value, 3);
 
-  // Languages carry their proficiency from the same line.
+  // Languages carry their level from the same line.
   const languages = result.fields.languages?.value as Array<Record<string, unknown>> | undefined;
   assert.ok(Array.isArray(languages));
   assert.deepEqual(languages, [
-    { language: "Arabic", proficiency: "Native" },
-    { language: "English", proficiency: "Very Good" },
+    { language: "Arabic", level: "Native" },
+    { language: "English", level: "Very Good" },
   ]);
+
+  // Every key the reader writes in a list is one the form shows. `isCurrent` is the one the form has no line for:
+  // it shows an empty end date instead. The language level was written under a name no screen reads.
+  for (const [key, field] of Object.entries(result.fields)) {
+    if (!Array.isArray(field?.value)) continue;
+    const shown = new Set((getCvFieldDefinition(key)?.itemFields ?? []).map((item) => item.key));
+    for (const entry of field.value as Array<Record<string, unknown>>) {
+      for (const written of Object.keys(entry)) {
+        assert.ok(shown.has(written) || written === "isCurrent", `🔴 ${key}.${written} is stored and never shown`);
+      }
+    }
+  }
 
   // The applied-for role comes from the email subject, with the filler stripped.
   assert.equal(result.fields.appliedForJobTitle?.value, "Personnel & Recruitment Specialist");
