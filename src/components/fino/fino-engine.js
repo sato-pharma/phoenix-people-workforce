@@ -909,7 +909,8 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
       need: l => l.forEach(n => {
         if (!T[n]) get(n);
       }),
-      needBody: l => l.forEach(body)
+      needBody: l => l.forEach(body),
+      hat: () => get("hat")
     };
     ready.then(a => {
       O.ok = a.every(Boolean);
@@ -1895,7 +1896,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
         en: 0
       };
       const g = GREET[G.ln].map(x => [x[0].replace("مساء الخير", PART().ar).replace("Good evening", PART().en), x[1]]);
-      BD && BD.st === "lit" ? say(...WISH[G.ln]) : say(...g[G.gr[G.ln]++ % g.length]);
+      BD && BD.ny ? say(...(BD.st === "gopen" ? NY_HAT : NY_WISH)[G.ln]) : BD && BD.st === "lit" ? say(...WISH[G.ln]) : say(...g[G.gr[G.ln]++ % g.length]);
     }
     HI.classList.toggle("on", yes && shut());
   }
@@ -4036,12 +4037,24 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     if (!shut()) open(false);
     party(first);
   }
+  // the new year: the same gift, with no cake before it. He walks in holding it, puts it down, wishes the person a happy new year, and the hat inside lands on his own head
+  function yearOn() {
+    G.hat = 0;
+    party(true, START.newYear);
+  }
+  // one thing at a time: the morning's news waits for his gift
+  function newsNow() {
+    if (dead || BD || MN || !shut() || held || flying || G.drop || G.hop || !START.news.show || !once("news")) return;
+    api.seen("news").catch(() => {});
+    morn(false);
+  }
   function arm(n) {
     KB.hidden = !n;
     if (n) KB.setAttribute("aria-label", n === "gift" ? byLang("افتح الهدية", "Open the gift") : byLang("اطفي الشمع", "Blow out the candles"));
   }
-  async function party(first) {
+  async function party(first, ny = 0) {
     const b = BD = {
+      ny,
       st: "wait",
       t: 0,
       busy: true,
@@ -4076,6 +4089,17 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     await Promise.all([load(), GLR.ready]);
     if (BD !== b) return;
     CK.hidden = false;
+    if (calm && ny) {
+      b.st = "gift";
+      b.mv = 1;
+      b.busy = false;
+      arm("gift");
+      cake();
+      greet();
+      // left alone it opens by itself here too: his news and the bell wait for it
+      setTimeout(() => !dead && BD === b && unwrap(), 20000);
+      return;
+    }
     if (calm) {
       b.st = "lit";
       b.on = [1, 1, 1];
@@ -4091,6 +4115,17 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
       const x = G.x = far();
       G.y = 0;
       b.st = "carry";
+      if (ny) {
+        b.walk = [x, 0, 1.6];
+        b.w = 0;
+        pose("q16", 99);
+        later(2.5, () => {
+          b.st = "gdrop";
+          b.mv = 0;
+          G.show = null;
+        });
+        return;
+      }
       b.walk = [x, x * .14, 1.45];
       b.w = 0;
       pose("q1", 99);
@@ -4160,6 +4195,14 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     ar: ["كل سنة {وإنت طيب|وإنتي طيبة} يا {n}!", "{اضغط|اضغطي} على الشمع نطفيه\u00a0سوا."],
     en: ["Happy birthday, {n}!", "Press the candles to blow them out."]
   };
+  const NY_WISH = {
+      ar: ["كل سنة {وإنت طيب|وإنتي طيبة} يا {n}!", "الهدية دي {ليك|ليكي}، {اضغط|اضغطي} عليها\u00a0{وافتحها|وافتحيها}."],
+      en: ["Happy New Year, {n}!", "This gift is for you. Press it to open it."]
+    },
+    NY_HAT = {
+      ar: [`${START.newYear} الحلوة {ليك|ليكي} يا {n}!`, "والطاقية ليا\u00a0أنا."],
+      en: [`A good ${START.newYear} for you, {n}!`, "And the hat is for me."]
+    };
   const hooray = () => talk(byLang("عقبال 100 سنة يا {n}!", "Many happy returns, {n}!"), byLang("{اتمنيت|اتمنيتي} أمنية؟", "Did you make a wish?"), 4200);
   KB.onclick = () => {
     const b = BD;
@@ -4322,6 +4365,22 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     if (!b || b.st !== "gift") return;
     arm();
     b.st = "gopen";
+    if (calm) {
+      // standing still he is drawn once: again, when the hat is there to be drawn
+      GLR && GLR.hat().then(() => {
+        G.hat = 1;
+        G.drawn = null;
+      });
+      cake();
+      talk(...NY_HAT[LN()], 6000);
+      setTimeout(() => {
+        if (BD !== b || dead) return;
+        BD = null;
+        CK.hidden = true;
+        newsNow();
+      }, 6200);
+      return;
+    }
     b.sh = .34;
     b.busy = true;
     clearTimeout(talkT);
@@ -4342,7 +4401,7 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
       };
     });
     later(1.75, () => {
-      talk(byLang("على مقاسي بالظبط!", "It fits me perfectly!"), byLang("شكراً على الهدية يا {n}.", "Thank you for the gift, {n}."), 4600);
+      if (b.ny) talk(...NY_HAT[LN()], 5200);else talk(byLang("على مقاسي بالظبط!", "It fits me perfectly!"), byLang("شكراً على الهدية يا {n}.", "Thank you for the gift, {n}."), 4600);
     });
     later(6.4, () => {
       b.gone = 1;
@@ -4412,7 +4471,17 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
           b.st = "gift";
           b.busy = false;
           arm("gift");
-          later(16, () => unwrap());
+          if (b.ny) {
+            const wish = () => {
+              if (b.st !== "gift") return;
+              greet();
+              arm("gift");
+            };
+            later(.4, wish);
+            // whoever has not opened it yet hears it in the other language too
+            later(8.4, wish);
+          }
+          later(b.ny ? 20 : 16, () => unwrap());
         }
       }
     }
@@ -4478,6 +4547,7 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
         if (b.last) {
           BD = null;
           CK.hidden = true;
+          if (b.ny) setTimeout(newsNow, 1500);
           return;
         }
       }
@@ -4670,6 +4740,9 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
   if (REST) GLR && GLR.need(["sl1", "sl2", "sl3", "sl4"]);else if (START.birthday && once("birthday")) {
     api.seen("birthday").catch(() => {});
     dayOn(true, true);
+  } else if (START.newYear && once("newYear")) {
+    api.seen("newYear").catch(() => {});
+    yearOn();
   } else if (START.news.show && once("news")) {
     api.seen("news").catch(() => {});
     morn(true);

@@ -85,6 +85,10 @@ const TYPED: Heard[] = [
   ["Medical Rep", "How can I hide you from my screen?", "talk hide"],
   ["District Manager", "Hey how are you", "talk how"],
   ["National Sales Manager", "كله كويس", "talk fine"],
+  // what people answer his New Year wish with
+  ["Medical Rep", "كل سنة وانت طيب يا فينو", "talk wish"],
+  ["District Manager", "وكل سنه وإنت طيب", "talk wish"],
+  ["HR Resourcing", "happy new year fino", "talk wish"],
   ["National Sales Manager", "تعرف ايه عني", "talk know"],
   ["National Sales Manager", "you can add national target on weekly sales report", "idea"],
 
