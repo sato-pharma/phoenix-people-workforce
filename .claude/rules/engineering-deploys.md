@@ -30,6 +30,7 @@ paths:
 Loaded because this session opened a file of this module (or the module-memory hook matched the work). **It binds exactly like AGENTS.md.** A rule or fact learned here goes into **Rules** below, in the same PR as the work; if a rule changed, EDIT its line — never add a second one that contradicts it. How it all works — the 1,200-byte bullet limit, the first-bold-span rule, the notes and the fold: `docs/module-memory.md`.
 
 <!-- module-memory:rules:begin — hand-written; add this module's rules here -->
+- 🔴 **THE IMAGE SETS `KEEP_ALIVE_TIMEOUT=75000` — ALWAYS OVER RAILWAY'S 60 S, AND NEVER AS A RAILWAY VARIABLE** (31 Dec 2026, owner: "Fix the cut requests"). At Node's own 5 s a page server that froze for longer cut every connection it held as it woke, with the requests waiting on them: 11 of the 43 answers of 502 between 14 and 31 Dec 2026. A 502 names its kind in Railway's `upstreamErrors`: `connection reset by peer` is this one, `connection closed unexpectedly` or `refused` the release swap, `i/o timeout` at 300 s a send that never finished. Account: `docs/deployment.md`, "The waiting requests a freeze cut". Pinned by `tests/railway-deploy-config.test.ts`, 14.
 ## Rules
 
 ### The deploy, the build, and what is actually serving
