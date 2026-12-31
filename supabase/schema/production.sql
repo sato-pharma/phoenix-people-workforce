@@ -30140,6 +30140,38 @@ $$;
 ALTER FUNCTION public.phx_closing_drift_status(p_line text, p_period text) OWNER TO postgres;
 
 --
+-- Name: phx_closing_pharmacy_rows(uuid[], text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_closing_pharmacy_rows(p_batch_ids uuid[], p_line_pattern text) RETURNS json
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(
+    json_agg(
+      json_build_array(
+        r.id, r.row_number, r.distributor_code, r.invoice_period, r.official_line, r.region_code, r.area_code, r.brick_id,
+        r.client_code, r.product_code, r.qty, r.discount, r.value, r.is_direct,
+        r.client_name, r.area_name, r.region_name, r.product_name, r.client_address
+      )
+      order by r.id
+    ),
+    '[]'::json
+  )
+  from public.source_of_sales_import_rows r
+  where r.batch_id = any (p_batch_ids)
+    and (p_line_pattern is null or r.official_line ilike p_line_pattern);
+$$;
+
+ALTER FUNCTION public.phx_closing_pharmacy_rows(p_batch_ids uuid[], p_line_pattern text) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_closing_pharmacy_rows(p_batch_ids uuid[], p_line_pattern text); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_closing_pharmacy_rows(p_batch_ids uuid[], p_line_pattern text) IS 'One closing month''s sales rows of one line, with what the pharmacy lists read. See supabase/migrations/20261231113903_phx_pharmacy_lists_in_few_requests.sql.';
+
+--
 -- Name: phx_closing_publication_drift(text, text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -42105,9 +42137,6 @@ CREATE FUNCTION public.phx_pharmacy_record_codes(p_pairs text[]) RETURNS jsonb
     where c.active and c.mapped_distributor_code is not null and c.mapped_customer_code is not null
       and p.venue_type = 'pharmacy'
     union all
-    select 'register', c.pharmacy_id::text, c.distributor_code, c.customer_code, c.brick_id, c.sheet_name, c.sheet_address
-    from public.pharmacy_register_codes c
-    union all
     -- As the distributor's own sheet writes the shop, so the place each one names can be compared.
     select 'crm', l.crm_customer_id::text, l.distributor_code, l.customer_code, m.brick_id, l.distributor_customer_name, m.address
     from public.phoenix_crm_pharmacy_distributor_links l
@@ -42116,7 +42145,7 @@ CREATE FUNCTION public.phx_pharmacy_record_codes(p_pairs text[]) RETURNS jsonb
     where l.active
   ),
   -- The company whose list a distributor code is on: Ibn Sina's channels, and a tender or branch copy, number once.
-  record_keys as materialized (
+  people_keys as materialized (
     select r.kind, r.group_id, upper(btrim(r.distributor_code)) as dist, r.customer_code, r.brick_id, r.shop_name, r.address,
            case upper(btrim(r.distributor_code))
              when 'IS-S' then 'IS' when 'IS-L' then 'IS' when 'IS-T' then 'IS' when 'PS-T' then 'PS' when 'RM-T' then 'RM'
@@ -42133,6 +42162,29 @@ CREATE FUNCTION public.phx_pharmacy_record_codes(p_pairs text[]) RETURNS jsonb
              else a.distributor_code end as company,
            a.code_key
     from asked a
+  ),
+  -- The register keeps each code already cleaned the same way, and indexed: only the pharmacies asked about are read,
+  -- never all of its 43,000 codes, which took most of this function's time.
+  register_wanted as materialized (
+    select distinct c.pharmacy_id
+    from asked_companies a
+    join public.pharmacy_register_codes c on c.code_key = a.code_key
+    where a.company = case upper(btrim(c.distributor_code))
+             when 'IS-S' then 'IS' when 'IS-L' then 'IS' when 'IS-T' then 'IS' when 'PS-T' then 'PS' when 'RM-T' then 'RM'
+             when 'SF-T' then 'SF' when 'EG-HOS' then 'EG' when 'EG-BR' then 'EG' when 'EP-BK' then 'EP'
+             else upper(btrim(c.distributor_code)) end
+  ),
+  record_keys as materialized (
+    select kind, group_id, dist, customer_code, brick_id, shop_name, address, company, code_key from people_keys
+    union all
+    select 'register', c.pharmacy_id::text, upper(btrim(c.distributor_code)), c.customer_code, c.brick_id, c.sheet_name, c.sheet_address,
+           case upper(btrim(c.distributor_code))
+             when 'IS-S' then 'IS' when 'IS-L' then 'IS' when 'IS-T' then 'IS' when 'PS-T' then 'PS' when 'RM-T' then 'RM'
+             when 'SF-T' then 'SF' when 'EG-HOS' then 'EG' when 'EG-BR' then 'EG' when 'EP-BK' then 'EP'
+             else upper(btrim(c.distributor_code)) end,
+           c.code_key
+    from register_wanted w
+    join public.pharmacy_register_codes c on c.pharmacy_id = w.pharmacy_id
   ),
   wanted as materialized (
     select distinct k.kind, k.group_id from record_keys k join asked_companies a on a.company = k.company and a.code_key = k.code_key
@@ -118299,6 +118351,13 @@ GRANT ALL ON FUNCTION public.phx_closing_drift_rows(p_line text, p_period text) 
 
 REVOKE ALL ON FUNCTION public.phx_closing_drift_status(p_line text, p_period text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_closing_drift_status(p_line text, p_period text) TO service_role;
+
+--
+-- Name: FUNCTION phx_closing_pharmacy_rows(p_batch_ids uuid[], p_line_pattern text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_closing_pharmacy_rows(p_batch_ids uuid[], p_line_pattern text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_closing_pharmacy_rows(p_batch_ids uuid[], p_line_pattern text) TO service_role;
 
 --
 -- Name: FUNCTION phx_closing_publication_drift(p_line text, p_period text); Type: ACL; Schema: public; Owner: postgres
