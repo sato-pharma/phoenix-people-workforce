@@ -37,8 +37,19 @@ const STYLES: Row = { rep_hr_id: REP, pattern: "two_number_styles", other_hr_id:
 const SHARED: Row = { rep_hr_id: REP, pattern: "one_phone_two_people", other_hr_id: OTHER, saves: 10, days: 3, first_at: "2026-12-18T09:00:00.000Z", last_at: "2026-12-24T11:00:00.000Z", detail: { phones: 1 } };
 const LONG: Row = { rep_hr_id: REP, pattern: "long_points", other_hr_id: "", saves: 3, days: 2, first_at: "2026-12-20T09:00:00.000Z", last_at: "2026-12-23T11:00:00.000Z", detail: { phones: 1 } };
 const STILL: Row = { rep_hr_id: REP, pattern: "still_readings", other_hr_id: "", saves: 2, days: 2, first_at: "2026-12-21T09:00:00.000Z", last_at: "2026-12-22T11:00:00.000Z", detail: { readings: 46 } };
+const HEIGHT: Row = {
+  rep_hr_id: REP, pattern: "made_up_height", other_hr_id: "", saves: 1, days: 1, first_at: "2026-12-26T09:00:00.000Z", last_at: "2026-12-26T09:00:00.000Z",
+  detail: { ordinary: 39, examples: [{ at: "2026-12-26T09:00:00.000Z", lat: 30.1, lon: 31.2, height: 101.73882365884, customer_id: "c-1" }] },
+};
+const GROUND: Row = {
+  rep_hr_id: REP, pattern: "height_off_ground", other_hr_id: "", saves: 2, days: 1, first_at: "2026-12-26T07:00:00.000Z", last_at: "2026-12-26T08:30:00.000Z",
+  detail: { farthest_metres: 75, examples: [
+    { at: "2026-12-26T08:30:00.000Z", lat: 30.1, lon: 31.2, height: 102, off: 75, people: 2, customer_id: "c-1" },
+    { at: "2026-12-26T07:00:00.000Z", lat: 30.2, lon: 31.2, height: -46, off: -73, people: 3, customer_id: "c-2" },
+  ] },
+};
 /** The last file that writes the finder: every rule about it is read here. */
-const FINDER = "supabase/migrations/20261226184317_phoenix_crm_long_points.sql";
+const FINDER = "supabase/migrations/20261231033059_phoenix_crm_height_check.sql";
 
 const ENV = { APP_ENV: "production", EMAIL_NOTIFICATIONS_ENABLED: "true", NOTIFICATION_EMAIL_FROM: "Phoenix <phoenix@satopharma.com>", RESEND_API_KEY: "re_stand_in", TELEGRAM_BOT_TOKEN: "1:stand-in", NEXT_PUBLIC_APP_URL: "https://phoenix-hr.satopharma.com" };
 
@@ -106,6 +117,15 @@ async function runWatch(): Promise<void> {
   scene.found = [{ ...HELD, last_at: "2027-01-13T10:00:00.000Z" }, STYLES];
   assert.deepEqual((await look(scene, new Date("2027-01-13T10:01:00.000Z"))).events.map((event) => /two ways of writing/.test(JSON.stringify(event))), [true]);
 
+  // A height is the same kind of news, by the same road: to HR alone, once each, and never by email.
+  const heights = world([HEIGHT, GROUND]);
+  const told = await look(heights);
+  assert.deepEqual(told.events.map((event) => [event.employee_hr_id, event.event_type]), [["SA-0001", "location_pattern"], ["SA-0001", "location_pattern"]]);
+  assert.match(told.telegram.join("\n"), /One phone, two ways of writing a height: Test Rep/);
+  assert.match(told.telegram.join("\n"), /A height that does not match the ground: Test Rep/);
+  assert.deepEqual(told.mail, []);
+  assert.deepEqual((await look(heights, new Date(NOW.getTime() + 60_000))).events, [], "told once");
+
   // Filed by hand and marked as told: the first fill sends nothing.
   const filled = world([HELD]);
   filled.tables.phoenix_crm_location_patterns = [{ ...HELD, id: "p-1", told_at: "2026-12-26T10:00:00.000Z" }];
@@ -140,6 +160,14 @@ async function runPage(): Promise<void> {
     assert.match(rows[3]!.said, /the phone Test Colleague uses/);
     assert.match(rows[0]!.seen, /on 2 of them\. First seen 24 Dec 2026/);
   });
+  const heights = world([]);
+  heights.tables.phoenix_crm_location_patterns = [HEIGHT, GROUND].map((row, index) => ({ ...row, id: `h-${index}`, told_at: null }));
+  await withPostgrestStandIn(heights, async () => {
+    const [written, ground] = await loadLocationPatterns(as("SA-0001", true));
+    assert.match(written!.examples[0]!, /^26 Dec 2026, 11:00 AM: \u2068Doctor One\u2069\. The phone gave a height of 101\.73882365884 m\. https/, "the figure as the phone wrote it: its length is the evidence");
+    assert.match(ground!.examples[0]!, /\u2068Doctor One\u2069\. The phone gave a height of 102 m, 75 m above what the phones of 2 other people read nearby\. https/);
+    assert.match(ground!.examples[1]!, /\u2068Doctor Two\u2069\. The phone gave a height of -46 m, 73 m below what the phones of 3 other people read nearby\. https/);
+  });
   // The address a save came from is where somebody lives: it is never printed, on the page or in a message.
   const source = stripComments(readFileSync("src/lib/phoenix-crm/server/location-patterns.ts", "utf8"));
   assert.doesNotMatch(source, /network_address/, "🔴 no address leaves the database");
@@ -157,7 +185,9 @@ function runWords(): void {
   assert.match(said(LONG), /^3 visits carry .* more decimals than Android writes.*ask to see the phone first\.$/);
   assert.match(said({ ...LONG, saves: 1 }), /^1 visit carries /);
   assert.match(said(STILL), /^2 visits were saved from a phone that gave one single point in up to 46 readings/);
-  for (const row of [HOME, HELD, STYLES, SHARED, LONG, STILL]) assert.doesNotMatch(said(row, "Test Colleague"), /\b(lied|cheat|fraud|guilty|faked)\b/i, "it speaks about the phone, never about the person");
+  assert.match(said(HEIGHT), /^1 visit carries a height written more finely than Android writes one, and 39 from the same phone carry an ordinary one\..*ask to see this one first\.$/);
+  assert.match(said(GROUND), /^2 visits give a height far from the ground there, 75 m off at the most\..*a question to ask first\.$/);
+  for (const row of [HOME, HELD, STYLES, SHARED, LONG, STILL, HEIGHT, GROUND]) assert.doesNotMatch(said(row, "Test Colleague"), /\b(lied|cheat|fraud|guilty|faked)\b/i, "it speaks about the phone, never about the person");
   for (const pattern of LOCATION_PATTERNS) {
     const check = /pattern_check\s+check \(([^;]*)\);/.exec(readFileSync(FINDER, "utf8"))![1]!;
     assert.match(check, new RegExp(`'${pattern}'`), `the table takes ${pattern}`);
@@ -212,8 +242,26 @@ async function runSaves(): Promise<void> {
   assert.match(finder, /coalesce\(c\.queued_seconds, 0\) > 120 or coalesce\(c\.fix_age_seconds, 0\) > 120 as read_earlier/);
   assert.match(finder, /'visit'::text as kind from v where v\.a < 100 and not v\.read_earlier/);
   // A visit HR already left out of the figures is settled: it is never news a second time.
-  assert.equal((finder.match(/and not v\.left_out/g) ?? []).length, 2);
-  assert.equal((finder.match(/public\.phoenix_crm_is_fine_error\(\(c\.reading_marks->>'accuracy'\)::double precision\)/g) ?? []).length, 3, "a made-up error counts beside a made-up place in both counts at the door and in the pattern");
+  assert.equal((finder.match(/and not v\.left_out/g) ?? []).length, 4, "long points, still readings and both heights");
+  assert.equal((finder.match(/not exists \(select 1 from public\.phoenix_crm_visits_left_out l where l\.visit_id = x\.id\)/g) ?? []).length, 2, "nor is a made-up height ever the ground others are measured against");
+  // 🔴 A Huawei writes every height finely and honestly, and a new one may call itself plain Android: only a phone that also writes
+  // ordinary ones is named. An iPhone is on another level and never asked how it writes.
+  assert.match(finder, /'\(HMSCore\|Huawei\|Harmony\)' or abs\(p_height\) > 1e6 then null/);
+  assert.match(finder, /not public\.phoenix_crm_is_free_height\(v\.height\)\s+group by v\.phone having count\(\*\) >= 3/);
+  assert.match(finder, /from v join ordinary_height own on own\.phone = v\.phone/);
+  assert.match(finder, /where v\.a < 1000 and not v\.left_out and public\.phoenix_crm_is_android_chrome\(v\.ua\) and public\.phoenix_crm_is_free_height\(v\.height\)/);
+  // A height the phone itself is unsure of is neither judged nor ground, and nor is a made-up one of somebody else's.
+  assert.match(finder, /from v where v\.a < 50 and not v\.left_out and v\.level_height is not null and v\.height_error <= 30/);
+  assert.match(finder, /'altitudeAccuracy'\)::double precision, 0\) <= 30/);
+  assert.match(finder, /and not \(public\.phoenix_crm_is_android_chrome\(c\.user_agent\) and public\.phoenix_crm_is_free_height\(/);
+  // 🔴 The ground is other people's phones, never his own, and one odd reading or one tall building is not news.
+  assert.match(finder, /where e\.p <> v\.p and e\.level_height is not null/);
+  assert.match(finder, /near\.n >= 3 and near\.people >= 2 and abs\(v\.level_height - near\.middle\) > 60 and near\.nearest > 45/);
+  assert.match(finder, /from off_ground g group by g\.p having count\(\*\) >= 2 and count\(distinct g\.customer_id\) >= 2/);
+  assert.match(finder, /interval '3 days'[^]*?\) < 8\s+union all\s+select g\.p, 'height_off_ground'/, "🔴 when many people's phones write so at once it is Google's change, and nobody's news");
+  assert.equal((finder.match(/public\.phoenix_crm_is_fine_error\(\(c\.reading_marks->>'accuracy'\)::double precision\)/g) ?? []).length, 1, "a made-up error counts beside a made-up place in the pattern");
+  const door = readFileSync("supabase/migrations/20261226184317_phoenix_crm_long_points.sql", "utf8").split("function public.phoenix_crm_find_location_patterns(")[0]!;
+  assert.equal((door.match(/public\.phoenix_crm_is_fine_error\(\(c\.reading_marks->>'accuracy'\)::double precision\)/g) ?? []).length, 2, "and in both counts at the door");
   assert.match(stripComments(readFileSync("src/lib/phoenix-crm/server/fake-location.ts", "utf8")), /networkAddress && \(capture\.queuedSeconds \?\? 0\) <= 120 \? isOwnHomeLine\(/);
 }
 

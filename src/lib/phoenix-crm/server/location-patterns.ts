@@ -3,11 +3,12 @@
  *
  * Owner, 26 Dec 2026: *"enhance detecting"*. One position gives an app away only when the app writes something no phone
  * writes (fake-location-rules.ts). An app that moves its point a little, or a computer driving the phone, writes nothing of
- * the kind, and seven things over several saves still see it. They are found by one database function,
+ * the kind, and eight things still see it, most of them over several saves. They are found by one database function,
  * `phoenix_crm_find_location_patterns`, asked for one person after each of their saves.
  *
- * 🔴 EVIDENCE, NEVER A REFUSAL. Each was measured on every visit since 1 October 2026 and names nobody honest there, yet a
- * phone of a rare kind, or a borrowed one, can explain it. So it refuses nothing, it decides nothing, and HR (the Super
+ * 🔴 EVIDENCE, NEVER A REFUSAL. Each was measured on every visit since 1 October 2026, the two heights on every one since a
+ * phone's height was first kept on 26 December, and names nobody honest there. Yet a phone of a rare kind, or a borrowed one, can
+ * explain it. So it refuses nothing, it decides nothing, and HR (the Super
  * Admin) alone is told and reads it, on Suspicious. No manager's copy has it, and the person never learns it exists.
  *
  * 🔴 IT NEVER COSTS ANYBODY A VISIT. It runs after the reply, it swallows every failure, and it answers nothing.
@@ -34,7 +35,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 type Row = Record<string, unknown>;
 
 /** The table's own CHECK, in its order. */
-export const LOCATION_PATTERNS = ["home_line", "held_point", "two_number_styles", "one_phone_two_people", "long_points", "still_readings"] as const;
+export const LOCATION_PATTERNS = ["home_line", "held_point", "two_number_styles", "one_phone_two_people", "long_points", "still_readings", "made_up_height", "height_off_ground"] as const;
 export type LocationPattern = (typeof LOCATION_PATTERNS)[number];
 
 /** The function's own window. A pattern that stays away this long is news again when it returns. */
@@ -71,6 +72,8 @@ export const PATTERN_TITLE: Record<LocationPattern, string> = {
   one_phone_two_people: "Visits saved from another person's phone",
   long_points: "Positions longer than an Android phone writes",
   still_readings: "A phone that gave one point, reading after reading",
+  made_up_height: "One phone, two ways of writing a height",
+  height_off_ground: "A height that does not match the ground",
 };
 
 /** What was seen and why it matters, in one or two sentences HR can read out. It speaks about the phone, never about the person. */
@@ -94,6 +97,14 @@ export function patternInWords(found: Pick<Found, "pattern" | "saves" | "detail"
     case "still_readings": {
       const readings = numberOrNull(found.detail.readings);
       return `${times("visit was", "visits were")} saved from a phone that gave one single point${readings === null ? " in every reading" : ` in up to ${readings} readings`}, one after another. A real phone moves a little with every reading, even on a desk. Nothing else about these saves names an app, so it is a question to ask first.`;
+    }
+    case "made_up_height": {
+      const ordinary = numberOrNull(found.detail.ordinary);
+      return `${times("visit carries", "visits carry")} a height written more finely than Android writes one${ordinary === null ? "" : `, and ${ordinary} from the same phone carry an ordinary one`}. Android keeps a height to about seven figures, and an app that makes up a position often writes fifteen. Of 2,858 visits from real Android phones, read when this was added, none carried one. A phone writes its heights one way, so ask to see this one first.`;
+    }
+    case "height_off_ground": {
+      const off = numberOrNull(found.detail.farthest_metres);
+      return `${times("visit gives", "visits give")} a height far from the ground there${off === null ? "" : `, ${metresInWords(off)} off at the most`}. The ground is what other people's phones read within about 1.5 km over the same days, and 99 real visits in 100 come within 30 m of it. A very high floor or a poor signal can explain one, so it is a question to ask first.`;
     }
   }
 }
@@ -203,6 +214,12 @@ function examplesOf(found: Found, customerOf: (id: unknown, kind: unknown) => st
     const here = mapLink({ lat: at.lat, lon: at.lon });
     if (found.pattern === "held_point") {
       return [`${cairoDateTime12h(row.at)}: ${customerOf(row.customer_id, "visit")}, ${numberOrNull(row.minutes) ?? 0} minutes after ${customerOf(row.customer_before, "visit")}. The same point, with an error of ${row.error_before} m and then ${row.error} m. ${here}`];
+    }
+    const height = numberOrNull(row.height);
+    if (found.pattern === "made_up_height" && height !== null) return [`${cairoDateTime12h(row.at)}: ${customerOf(row.customer_id, "visit")}. The phone gave a height of ${height} m. ${here}`];
+    const off = numberOrNull(row.off);
+    if (found.pattern === "height_off_ground" && height !== null && off !== null) {
+      return [`${cairoDateTime12h(row.at)}: ${customerOf(row.customer_id, "visit")}. The phone gave a height of ${height} m, ${metresInWords(Math.abs(off))} ${off > 0 ? "above" : "below"} what the phones of ${numberOrNull(row.people) ?? "several"} other people read nearby. ${here}`];
     }
     const before = { lat: numberOrNull(row.lat_before), lon: numberOrNull(row.lon_before) };
     if (found.pattern !== "home_line" || before.lat === null || before.lon === null || typeof row.before_at !== "string") return [];
