@@ -54,15 +54,19 @@ import {
   calculateVacationDurationDays,
   calculateVacationPayment,
   carriedVacationDays,
+  emergencySentLate,
   getAnnualVacationMinimumStartDate,
   getVacationPolicyToday,
   getVacationPolicyWarnings,
   getVacationBalancePeriod,
+  LATE_TODAY_WITH_LATER_DAYS,
+  lateTodayWithLaterDays,
   normalizeVacationDayPart,
   normalizeVacationPaymentStatus,
   normalizeVacationRequestStatus,
   normalizeVacationType,
   pastVacationBalancePeriods,
+  pricedAsLateEmergency,
   roundDays,
   vacationTypeLabel,
 } from "@/lib/vacation/calculations";
@@ -1316,18 +1320,6 @@ export async function validateOfficialHolidayAdjacency(input: {
   }
 }
 
-function shouldForceUnpaidForPolicy(input: {
-  dayPart: VacationDayPart;
-  policyWarnings: string[];
-  vacationType: VacationType;
-}) {
-  return (
-    input.vacationType === "emergency" &&
-    input.dayPart !== "pm_only" &&
-    input.policyWarnings.some((warning) => warning.includes("before 10:00 AM"))
-  );
-}
-
 function defaultVacationSlaSettings() {
   return {
     hrPendingBusinessDays: 2,
@@ -1527,6 +1519,7 @@ function mapVacationRow(row: VacationRequestDbRow, canDecide = false): VacationR
     unpaidReason:
       row.unpaid_reason === "first_six_months" ||
       row.unpaid_reason === "insufficient_balance" ||
+      row.unpaid_reason === "late_emergency" ||
       row.unpaid_reason === "missing_hire_date"
         ? row.unpaid_reason
         : null,
@@ -3922,6 +3915,8 @@ export async function getVacationRequestPageData(access: AccessContext) {
 }
 
 export async function createVacationRequest(access: AccessContext, input: CreateVacationRequestInput) {
+  // Read before anything is waited for: the reads below must not carry a request past the hour it was sent at.
+  const sentAt = new Date();
   await assertPermission(access, "leave", "create");
   await assertLeaveWorkflowTransition({
     access,
@@ -3944,8 +3939,11 @@ export async function createVacationRequest(access: AccessContext, input: Create
     startDate,
   });
   validateVacationSubmissionDates({ endDate, resolvedVacationType, startDate });
+  if (lateTodayWithLaterDays({ dayPart, endDate, sentAt, startDate, vacationType: resolvedVacationType })) {
+    throw new Error(LATE_TODAY_WITH_LATER_DAYS);
+  }
   await validateOfficialHolidayAdjacency({ endDate, startDate });
-  const policyWarnings = [...getVacationPolicyWarnings({ dayPart, endDate, startDate, vacationType: resolvedVacationType })];
+  const policyWarnings = [...getVacationPolicyWarnings({ dayPart, endDate, now: sentAt, startDate, vacationType: resolvedVacationType })];
   if (vacationType === "sick") {
     validateSickAttachment(input.sickAttachment);
   }
@@ -3999,15 +3997,8 @@ export async function createVacationRequest(access: AccessContext, input: Create
     startDate,
     vacationType: resolvedVacationType,
   });
-  if (shouldForceUnpaidForPolicy({ dayPart, policyWarnings, vacationType: resolvedVacationType })) {
-    balance = {
-      ...balance,
-      balanceAfterDays: balance.balanceBeforeDays,
-      paidDurationDays: 0,
-      paymentStatus: "unpaid",
-      unpaidDurationDays: durationDays,
-      unpaidReason: null,
-    };
+  if (emergencySentLate({ dayPart, sentAt, startDate, vacationType: resolvedVacationType })) {
+    balance = pricedAsLateEmergency(balance, durationDays);
   }
   if (balance.unpaidReason === "first_six_months") {
     policyWarnings.push("Payment policy: this request is calculated as unpaid because the employee has not completed the first 6 months.");
@@ -4229,6 +4220,18 @@ async function buildAdminVacationMutationPayload(input: {
     throw new Error("Manual compensatory day entries require an existing event photo. Ask the employee to submit the compensatory day request with the photo first.");
   }
 
+  // An edit of the note, or of anything but the leave itself, does not turn a late emergency leave into a
+  // paid one. Another day, another type or an afternoon is a different leave, and is priced as one.
+  const stillLate =
+    input.existing?.unpaidReason === "late_emergency" &&
+    vacationType === "emergency" &&
+    dayPart !== "pm_only" &&
+    startDate === input.existing.startDate;
+  if (stillLate && endDate !== startDate) {
+    // Priced together, the days added would be unpaid too, or the late one would be paid.
+    throw new Error("This leave was sent too late to be paid, so it stays one day. Record the other days as their own request.");
+  }
+
   const weeklyOffPolicy = await fetchWeeklyOffPolicyForTitle(employeeVacationPolicyTitle(employee));
   const weeklyOffPolicySnapshot = buildWeeklyOffPolicySnapshot(weeklyOffPolicy);
   const durationDays = calculateVacationDurationDays({
@@ -4237,7 +4240,7 @@ async function buildAdminVacationMutationPayload(input: {
     startDate,
     weeklyOffPolicy: weeklyOffPolicyForDateCalculation(weeklyOffPolicy),
   });
-  const balance = await calculatePaymentForRequest({
+  const recalculated = await calculatePaymentForRequest({
     durationDays,
     employeeHrId: employee.hrId,
     excludeRequestId: input.existing?.id,
@@ -4245,6 +4248,7 @@ async function buildAdminVacationMutationPayload(input: {
     startDate,
     vacationType,
   });
+  const balance = stillLate ? pricedAsLateEmergency(recalculated, durationDays) : recalculated;
   const { manager, managerOfManager } = managerChain(input.directory, employee);
   const actorHrId = resolveStoredDeciderHrId(input.access);
   const decisionPayload = adminDecisionPayload({ actorHrId, actorLoginId: input.access.loginId, status });
@@ -4937,7 +4941,7 @@ async function applyVacationDecisionSequential(input: ApplyVacationDecisionInput
   const isFinal = evaluation.isFinal;
   const allApproved = nextStatus === "approved";
 
-  const priced = allApproved
+  const recalculated = allApproved
     ? await calculatePaymentForRequest({
         durationDays: input.request.durationDays,
         employeeHrId: input.request.employeeHrId,
@@ -4947,19 +4951,26 @@ async function applyVacationDecisionSequential(input: ApplyVacationDecisionInput
         vacationType: input.request.vacationType,
       })
     : null;
+  // Sent too late to be paid, so approved as it was sent: unpaid. Until 31 Dec 2026 the sum above, which does
+  // not know the hour, approved it as paid. It spends no balance, so it takes the branch without the lock.
+  const priced =
+    recalculated && input.request.unpaidReason === "late_emergency"
+      ? pricedAsLateEmergency(recalculated, input.request.durationDays)
+      : recalculated;
   const balance: VacationBalanceSnapshot = priced ?? input.request;
 
   const now = new Date().toISOString();
 
   // A final approval is "paid-balance contended" only for annual/emergency requests that
   // reach the paid split (have a period and are not forced-unpaid for first_six_months /
-  // missing_hire_date). For those, the used-paid-days read and the write MUST be atomic to
+  // missing_hire_date / late_emergency). For those, the used-paid-days read and the write MUST be atomic to
   // stop two concurrent approvals in the same period from both consuming the same balance.
   const isPaidBalanceContended =
     priced !== null &&
     (input.request.vacationType === "annual" || input.request.vacationType === "emergency") &&
     balance.unpaidReason !== "first_six_months" &&
     balance.unpaidReason !== "missing_hire_date" &&
+    balance.unpaidReason !== "late_emergency" &&
     balance.periodStart != null &&
     balance.periodEnd != null;
 
@@ -5549,8 +5560,16 @@ export async function resubmitVacationRequest(
       startDate,
     });
     validateVacationSubmissionDates({ endDate, resolvedVacationType, startDate });
+    // That morning may already have been asked for, before the request was returned: then it was sent when the
+    // request was, and a manager who returned it at noon does not make it late. One already late was not: the
+    // hour the request was first sent may be that of an afternoon, or of another day.
+    const askedBefore =
+      request.unpaidReason !== "late_emergency" && request.dayPart !== "pm_only" && startDate >= request.startDate && startDate <= request.endDate;
+    const sentAt = new Date(askedBefore && request.createdAt ? request.createdAt : now);
+    if (lateTodayWithLaterDays({ dayPart, endDate, sentAt, startDate, vacationType: resolvedVacationType })) {
+      throw new Error(LATE_TODAY_WITH_LATER_DAYS);
+    }
     await validateOfficialHolidayAdjacency({ endDate, startDate });
-    const policyWarnings = [...getVacationPolicyWarnings({ dayPart, endDate, startDate, vacationType: resolvedVacationType })];
     const { employee } = await getCurrentEmployee(access);
     if (employee.hireDate && startDate < employee.hireDate) {
       throw new Error("Vacation date cannot be before the employee hire date.");
@@ -5570,15 +5589,8 @@ export async function resubmitVacationRequest(
       startDate,
       vacationType: resolvedVacationType,
     });
-    if (shouldForceUnpaidForPolicy({ dayPart, policyWarnings, vacationType: resolvedVacationType })) {
-      balance = {
-        ...balance,
-        balanceAfterDays: balance.balanceBeforeDays,
-        paidDurationDays: 0,
-        paymentStatus: "unpaid",
-        unpaidDurationDays: durationDays,
-        unpaidReason: null,
-      };
+    if (emergencySentLate({ dayPart, sentAt, startDate, vacationType: resolvedVacationType })) {
+      balance = pricedAsLateEmergency(balance, durationDays);
     }
     Object.assign(update, {
       balance_after_days: balance.balanceAfterDays,

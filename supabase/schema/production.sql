@@ -25568,7 +25568,7 @@ CREATE TABLE public.v2_vacation_requests (
     CONSTRAINT v2_vacation_requests_paid_unpaid_duration_check CHECK (((paid_duration_days >= (0)::numeric) AND (unpaid_duration_days >= (0)::numeric) AND (round((paid_duration_days + unpaid_duration_days), 2) = round((duration_days)::numeric, 2)))),
     CONSTRAINT v2_vacation_requests_payment_status_check CHECK ((payment_status = ANY (ARRAY['paid'::text, 'partial'::text, 'unpaid'::text]))),
     CONSTRAINT v2_vacation_requests_status_check CHECK ((status = ANY (ARRAY['needs_assignment'::text, 'pending_manager'::text, 'pending_hr'::text, 'approved'::text, 'rejected'::text, 'returned'::text, 'cancelled'::text]))),
-    CONSTRAINT v2_vacation_requests_unpaid_reason_check CHECK (((unpaid_reason IS NULL) OR (unpaid_reason = ANY (ARRAY['first_six_months'::text, 'insufficient_balance'::text, 'missing_hire_date'::text])))),
+    CONSTRAINT v2_vacation_requests_unpaid_reason_check CHECK (((unpaid_reason IS NULL) OR (unpaid_reason = ANY (ARRAY['first_six_months'::text, 'insufficient_balance'::text, 'late_emergency'::text, 'missing_hire_date'::text])))),
     CONSTRAINT v2_vacation_requests_vacation_type_check CHECK ((vacation_type = ANY (ARRAY['annual'::text, 'emergency'::text, 'sick'::text, 'other'::text, 'compensatory'::text])))
 );
 
@@ -46715,6 +46715,42 @@ $$;
 ALTER FUNCTION public.phx_replace_salary_batch(p_batch_id uuid, p_expected_month integer, p_expected_year integer, p_file_name text, p_uploaded_by text, p_records jsonb, p_flags jsonb, p_updated_at timestamp with time zone) OWNER TO postgres;
 
 --
+-- Name: phx_report_it_save_comment_finds(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_report_it_save_comment_finds(p_rows jsonb) RETURNS integer
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_count integer;
+begin
+  insert into public.report_it_comment_finds as f
+    (visit_id, kind, quote, visit_date, products, customer_name, seat_id, line_code)
+  select r.visit_id, r.kind, r.quote, r.visit_date, coalesce(r.products, '{}'), r.customer_name, r.seat_id, r.line_code
+    from jsonb_to_recordset(coalesce(p_rows, '[]'::jsonb)) as r(
+      visit_id uuid, kind text, quote text, visit_date date, products text[], customer_name text, seat_id text, line_code text
+    )
+   where r.visit_id is not null
+  on conflict (visit_id) do update
+    set kind = excluded.kind,
+        quote = excluded.quote,
+        products = excluded.products,
+        customer_name = excluded.customer_name,
+        status = 'new',
+        decided_by_hr_id = null,
+        decided_at = null,
+        told_at = null,
+        updated_at = now()
+    where f.quote is distinct from excluded.quote or f.kind is distinct from excluded.kind;
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+
+ALTER FUNCTION public.phx_report_it_save_comment_finds(p_rows jsonb) OWNER TO postgres;
+
+--
 -- Name: phx_report_it_set_dashboard_access(text, boolean, text, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -46759,6 +46795,59 @@ end;
 $$;
 
 ALTER FUNCTION public.phx_report_it_set_dashboard_access(p_hr_id text, p_grant boolean, p_actor_hr_id text, p_metadata jsonb) OWNER TO postgres;
+
+--
+-- Name: phx_report_it_set_find_status(uuid, text, text, text, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_report_it_set_find_status(p_find_id uuid, p_from text, p_to text, p_actor_hr_id text, p_metadata jsonb DEFAULT '{}'::jsonb) RETURNS boolean
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_id uuid;
+begin
+  if p_find_id is null then
+    raise exception 'Validation: a comment is required.' using errcode = '22023';
+  end if;
+  if nullif(btrim(p_actor_hr_id), '') is null then
+    raise exception 'Validation: the person making the change is required.' using errcode = '22023';
+  end if;
+  if not coalesce(
+    (p_from = 'new' and p_to in ('following_up', 'not_side_effect'))
+    or (p_from = 'following_up' and p_to in ('done', 'not_side_effect')),
+    false
+  ) then
+    raise exception 'Validation: a comment cannot move from % to %.', p_from, p_to using errcode = '22023';
+  end if;
+
+  update public.report_it_comment_finds
+     set status = p_to,
+         decided_by_hr_id = p_actor_hr_id,
+         decided_at = now(),
+         updated_at = now()
+   where id = p_find_id
+     and kind = 'side_effect'
+     and status = p_from
+  returning id into v_id;
+
+  -- Not found, or somebody else already moved it: nothing changed, so nothing is logged.
+  if v_id is null then
+    return false;
+  end if;
+
+  insert into public.report_it_audit_logs (report_id, actor_hr_id, action, metadata)
+  values (
+    null,
+    p_actor_hr_id,
+    'comment_status_changed',
+    coalesce(p_metadata, '{}'::jsonb) || jsonb_build_object('findId', p_find_id, 'from', p_from, 'to', p_to)
+  );
+  return true;
+end;
+$$;
+
+ALTER FUNCTION public.phx_report_it_set_find_status(p_find_id uuid, p_from text, p_to text, p_actor_hr_id text, p_metadata jsonb) OWNER TO postgres;
 
 --
 -- Name: phx_report_it_set_status(uuid, text, text, text, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
@@ -80470,6 +80559,39 @@ CREATE TABLE public.report_it_audit_logs (
 ALTER TABLE public.report_it_audit_logs OWNER TO postgres;
 
 --
+-- Name: report_it_comment_finds; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.report_it_comment_finds (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    visit_id uuid,
+    kind text NOT NULL,
+    quote text NOT NULL,
+    visit_date date NOT NULL,
+    products text[] DEFAULT '{}'::text[] NOT NULL,
+    customer_name text,
+    seat_id text,
+    line_code text,
+    status text DEFAULT 'new'::text NOT NULL,
+    decided_by_hr_id text,
+    decided_at timestamp with time zone,
+    told_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT report_it_comment_finds_kind_check CHECK ((kind = ANY (ARRAY['side_effect'::text, 'taste'::text]))),
+    CONSTRAINT report_it_comment_finds_quote_check CHECK ((btrim(quote) <> ''::text)),
+    CONSTRAINT report_it_comment_finds_status_check CHECK ((status = ANY (ARRAY['new'::text, 'following_up'::text, 'done'::text, 'not_side_effect'::text])))
+);
+
+ALTER TABLE public.report_it_comment_finds OWNER TO postgres;
+
+--
+-- Name: TABLE report_it_comment_finds; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.report_it_comment_finds IS 'Sentences in visit comments that may describe a side effect or a bad taste. Read by the Report It desk, decided by a person; never a counted adverse reaction and never a mark on a rep.';
+
+--
 -- Name: report_it_dashboard_access; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -90954,6 +91076,20 @@ ALTER TABLE ONLY public.report_it_audit_logs
     ADD CONSTRAINT report_it_audit_logs_pkey PRIMARY KEY (id);
 
 --
+-- Name: report_it_comment_finds report_it_comment_finds_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.report_it_comment_finds
+    ADD CONSTRAINT report_it_comment_finds_pkey PRIMARY KEY (id);
+
+--
+-- Name: report_it_comment_finds report_it_comment_finds_visit_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.report_it_comment_finds
+    ADD CONSTRAINT report_it_comment_finds_visit_id_key UNIQUE (visit_id);
+
+--
 -- Name: report_it_dashboard_access report_it_dashboard_access_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -99303,6 +99439,12 @@ CREATE INDEX phoenix_crm_visits_customer_idx ON public.phoenix_crm_visits USING 
 CREATE INDEX phoenix_crm_visits_day_idx ON public.phoenix_crm_visits USING btree (visit_date, is_test);
 
 --
+-- Name: phoenix_crm_visits_detail_edited_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_visits_detail_edited_idx ON public.phoenix_crm_visits USING btree (detail_edited_at) WHERE (detail_edited_at IS NOT NULL);
+
+--
 -- Name: phoenix_crm_visits_entered_by_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -99937,6 +100079,18 @@ CREATE INDEX rep_rank_standings_rep_idx ON public.rep_rank_standings USING btree
 --
 
 CREATE INDEX rep_rank_standings_window_idx ON public.rep_rank_standings USING btree (window_kind, window_from);
+
+--
+-- Name: report_it_comment_finds_kind_day_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX report_it_comment_finds_kind_day_idx ON public.report_it_comment_finds USING btree (kind, visit_date DESC);
+
+--
+-- Name: report_it_comment_finds_open_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX report_it_comment_finds_open_idx ON public.report_it_comment_finds USING btree (visit_date DESC) WHERE ((kind = 'side_effect'::text) AND (status = ANY (ARRAY['new'::text, 'following_up'::text])));
 
 --
 -- Name: salary_batches_period_hash_uniq; Type: INDEX; Schema: public; Owner: postgres
@@ -106676,6 +106830,13 @@ ALTER TABLE ONLY public.rep_performance_appraisals
 
 ALTER TABLE ONLY public.report_it_audit_logs
     ADD CONSTRAINT report_it_audit_logs_report_id_fkey FOREIGN KEY (report_id) REFERENCES public.report_it_reports(id) ON DELETE CASCADE;
+
+--
+-- Name: report_it_comment_finds report_it_comment_finds_visit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.report_it_comment_finds
+    ADD CONSTRAINT report_it_comment_finds_visit_id_fkey FOREIGN KEY (visit_id) REFERENCES public.phoenix_crm_visits(id) ON DELETE SET NULL;
 
 --
 -- Name: salary_flags salary_flags_batch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
@@ -113572,6 +113733,18 @@ ALTER TABLE public.rep_rank_standings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.report_it_audit_logs ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: report_it_comment_finds; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.report_it_comment_finds ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: report_it_comment_finds report_it_comment_finds_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY report_it_comment_finds_service_role ON public.report_it_comment_finds TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: report_it_dashboard_access; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -119541,11 +119714,25 @@ REVOKE ALL ON FUNCTION public.phx_replace_salary_batch(p_batch_id uuid, p_expect
 GRANT ALL ON FUNCTION public.phx_replace_salary_batch(p_batch_id uuid, p_expected_month integer, p_expected_year integer, p_file_name text, p_uploaded_by text, p_records jsonb, p_flags jsonb, p_updated_at timestamp with time zone) TO service_role;
 
 --
+-- Name: FUNCTION phx_report_it_save_comment_finds(p_rows jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_report_it_save_comment_finds(p_rows jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_report_it_save_comment_finds(p_rows jsonb) TO service_role;
+
+--
 -- Name: FUNCTION phx_report_it_set_dashboard_access(p_hr_id text, p_grant boolean, p_actor_hr_id text, p_metadata jsonb); Type: ACL; Schema: public; Owner: postgres
 --
 
 REVOKE ALL ON FUNCTION public.phx_report_it_set_dashboard_access(p_hr_id text, p_grant boolean, p_actor_hr_id text, p_metadata jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_report_it_set_dashboard_access(p_hr_id text, p_grant boolean, p_actor_hr_id text, p_metadata jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phx_report_it_set_find_status(p_find_id uuid, p_from text, p_to text, p_actor_hr_id text, p_metadata jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_report_it_set_find_status(p_find_id uuid, p_from text, p_to text, p_actor_hr_id text, p_metadata jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_report_it_set_find_status(p_find_id uuid, p_from text, p_to text, p_actor_hr_id text, p_metadata jsonb) TO service_role;
 
 --
 -- Name: FUNCTION phx_report_it_set_status(p_report_id uuid, p_from text, p_to text, p_actor_hr_id text, p_metadata jsonb); Type: ACL; Schema: public; Owner: postgres
@@ -125042,6 +125229,12 @@ GRANT ALL ON TABLE public.rep_rank_standings TO service_role;
 --
 
 GRANT ALL ON TABLE public.report_it_audit_logs TO service_role;
+
+--
+-- Name: TABLE report_it_comment_finds; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.report_it_comment_finds TO service_role;
 
 --
 -- Name: TABLE report_it_dashboard_access; Type: ACL; Schema: public; Owner: postgres

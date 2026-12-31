@@ -33,7 +33,12 @@ const calendarYearVacationResetHrIds = new Set(["a-7"]);
 function usesCalendarYearVacationReset(employeeHrId: string | null | undefined) {
   return calendarYearVacationResetHrIds.has(String(employeeHrId ?? "").trim().toLowerCase());
 }
-const emergencyCutoffHour = 10;
+/**
+ * A full day or a morning off today is asked for before this hour, Cairo time; from it on, the day is unpaid
+ * (owner, 31 Dec 2026: "IF AFTER 11 AM UNPAID"; it was 10:00). Every text that names the hour is built from it.
+ */
+export const EMERGENCY_CUTOFF_HOUR = 11;
+export const EMERGENCY_CUTOFF_LABEL = `${EMERGENCY_CUTOFF_HOUR}:00 AM`;
 const vacationPolicyTimeZone = "Africa/Cairo";
 
 /** Exported for buildEmployeeEligibilityRows, which reads a balance off a snapshot it already has. */
@@ -434,7 +439,8 @@ function vacationPolicyClock(now = new Date()) {
   const parts = Object.fromEntries(formatter.formatToParts(now).map((part) => [part.type, part.value]));
   return {
     dateOnly: dateOnlyFromParts(parts),
-    hour: Number(parts.hour ?? 0),
+    // Some engines write midnight as 24, which would read as the latest hour of the day.
+    hour: Number(parts.hour ?? 0) % 24,
     minute: Number(parts.minute ?? 0),
   };
 }
@@ -460,6 +466,55 @@ export function validateVacationRequestPolicy(input: {
   }
 }
 
+/** Whether a day's morning was already past the hour when it was asked for. An afternoon can be asked for at any hour. */
+function morningAskedLate(input: { dayPart: VacationDayPart; sentAt?: Date; startDate: string }) {
+  if (input.dayPart === "pm_only") return false;
+  const sent = vacationPolicyClock(input.sentAt);
+  return sent.dateOnly > input.startDate || (sent.dateOnly === input.startDate && sent.hour >= EMERGENCY_CUTOFF_HOUR);
+}
+
+/** Same-day leave sent too late to be paid. */
+export function emergencySentLate(input: {
+  dayPart: VacationDayPart;
+  sentAt?: Date;
+  startDate: string;
+  vacationType: VacationType;
+}) {
+  return input.vacationType === "emergency" && morningAskedLate(input);
+}
+
+/**
+ * Today asked for together with later days, after the hour: refused (owner, 31 Dec 2026: "Send today separately").
+ * It is Annual leave, which has no hour, so adding tomorrow, even a Friday, paid a day that alone is unpaid.
+ */
+export function lateTodayWithLaterDays(input: {
+  dayPart: VacationDayPart;
+  endDate: string;
+  sentAt?: Date;
+  startDate: string;
+  vacationType: VacationType;
+}) {
+  return input.vacationType === "annual" && input.endDate > input.startDate && morningAskedLate(input);
+}
+export const LATE_TODAY_WITH_LATER_DAYS = `It is past ${EMERGENCY_CUTOFF_LABEL}, so today is asked for as its own request, and is unpaid. Send the later days as another request.`;
+
+/**
+ * The price of a late emergency leave: wholly unpaid, and nothing comes off the balance. Someone with no paid
+ * leave yet stays unpaid for that reason. The reason is stored, because the final approval and Deductions
+ * both read it: with none, the day would be approved as paid, or never reach the salary.
+ */
+export function pricedAsLateEmergency<Snapshot extends VacationBalanceSnapshot>(balance: Snapshot, durationDays: number): Snapshot {
+  if (balance.unpaidReason === "first_six_months" || balance.unpaidReason === "missing_hire_date") return balance;
+  return {
+    ...balance,
+    balanceAfterDays: balance.balanceBeforeDays,
+    paidDurationDays: 0,
+    paymentStatus: "unpaid",
+    unpaidDurationDays: roundDays(durationDays),
+    unpaidReason: "late_emergency",
+  };
+}
+
 export function getVacationPolicyWarnings(input: {
   dayPart: VacationDayPart;
   endDate: string;
@@ -475,8 +530,8 @@ export function getVacationPolicyWarnings(input: {
       warnings.push("Emergency vacation policy: emergency requests should be submitted for the current day only.");
     }
 
-    if (input.dayPart !== "pm_only" && clock.hour >= emergencyCutoffHour) {
-      warnings.push("Emergency vacation policy: full-day and AM-only emergency requests should be submitted before 10:00 AM Cairo time.");
+    if (emergencySentLate({ ...input, sentAt: input.now })) {
+      warnings.push(`Emergency vacation policy: a full-day or AM-only emergency request sent from ${EMERGENCY_CUTOFF_LABEL} Cairo time is unpaid.`);
     }
   }
 
@@ -610,6 +665,7 @@ export function availableBalanceAfterPending(balanceBeforeDays: number, pendingP
 export function vacationUnpaidReasonLabel(reason: VacationUnpaidReason | null | undefined) {
   if (reason === "first_six_months") return "First 6 months";
   if (reason === "insufficient_balance") return "Unpaid - insufficient balance";
+  if (reason === "late_emergency") return `Unpaid - sent after ${EMERGENCY_CUTOFF_LABEL}`;
   if (reason === "missing_hire_date") return "Missing hire date";
   return "";
 }

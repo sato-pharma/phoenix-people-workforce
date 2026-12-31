@@ -115,6 +115,12 @@ export function runVacationPaidApprovalAtomicTests() {
     assert.ok(inForce.includes(`grant execute on function public.${name}(${signature}) to service_role;`), `${name}: the server may`);
   }
 
+  // ---- Every reason the code can store is one the table takes: a value it refuses fails the person's request.
+  const reasons = [...readFileSync("src/lib/vacation/types.ts", "utf8").match(/export type VacationUnpaidReason = ([^;]+);/)![1].matchAll(/"([a-z_]+)"/g)].map((match) => match[1]).sort();
+  assert.ok(reasons.includes("late_emergency"));
+  const production = readFileSync("supabase/schema/production.sql", "utf8").match(/v2_vacation_requests_unpaid_reason_check CHECK \((.+)\)/)![1];
+  assert.deepEqual([...production.matchAll(/'([a-z_]+)'::text/g)].map((match) => match[1]).sort(), reasons, "production's own CHECK holds the same reasons as the code");
+
   // ---- Service rewire: contended final approval routes through the atomic RPC. ----
   const service = source("src/lib/vacation/service.ts");
   assert.match(service, /const isPaidBalanceContended =/);

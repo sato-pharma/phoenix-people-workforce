@@ -4,7 +4,8 @@ import { createAccessContext } from "../src/lib/auth/permissions.ts";
 import { ApiError } from "../src/lib/http/api-errors.ts";
 import { POST as decisionRoutePost } from "../app/api/vacations/requests/[id]/decision/route.ts";
 import { PATCH as adminEditRoutePatch } from "../app/api/vacations/requests/[id]/route.ts";
-import { decideVacationRequest, resubmitVacationRequest } from "../src/lib/vacation/service.ts";
+import { collectUnpaidVacationCandidates } from "../src/lib/deductions/connectors/vacation.ts";
+import { createVacationRequest, decideVacationRequest, resubmitVacationRequest } from "../src/lib/vacation/service.ts";
 import {
   DEV_AUTH_ENV,
   RATE_LIMIT_ALLOWS,
@@ -39,6 +40,7 @@ import {
 //   6. The decision ROUTE answers a lost race 409 with the conflict's own code, and a decision 200.
 //   7. An admin edit form opened before a decision never undoes it (VAC-0930, 25 Dec 2026).
 //   8. A returned request that comes back tells whoever must act, the second time too (26 Dec 2026).
+//   9. Same-day leave sent from 11:00 is unpaid when it is sent, after the final approval, and on Deductions (31 Dec 2026).
 
 const REQUEST_ID = "11111111-1111-4111-8111-111111111111";
 const MANAGER_STEP = "22222222-2222-4222-8222-222222222222";
@@ -283,9 +285,198 @@ async function runReturnedRequestNoticeCases(): Promise<void> {
   assert.equal(times(early, "resubmit", "NSM-9"), 0, "the third is not told while the one below him still has it");
 }
 
+/** The whole program believes it is this moment, and the clock runs on from it: code that waits on time still ends. */
+async function at<T>(moment: string, body: () => Promise<T>): Promise<T> {
+  const RealDate = globalThis.Date;
+  const ahead = new RealDate(moment).getTime() - RealDate.now();
+  globalThis.Date = new Proxy(RealDate, {
+    construct: (target, args, self) => Reflect.construct(target, args.length === 0 ? [target.now() + ahead] : args, self),
+    get: (target, key) => (key === "now" ? () => target.now() + ahead : Reflect.get(target, key)),
+  });
+  try {
+    return await body();
+  } finally {
+    globalThis.Date = RealDate;
+  }
+}
+
+/**
+ * Same-day leave sent from 11:00 (owner, 31 Dec 2026: "IF AFTER 11 AM UNPAID"). It was marked unpaid when it was
+ * sent, the final approval priced it again without the hour, and 67 of 92 ended paid. 3 Dec 2030 is a Tuesday.
+ */
+async function runLateEmergencyLeaveCases(): Promise<void> {
+  const DAY = "2030-12-03";
+  const IN_TIME = "2030-12-03T08:59:00Z"; // 10:59 in Cairo
+  const LATE = "2030-12-03T09:00:00Z"; // 11:00
+  const rep = createAccessContext({ hrId: "MR-41", loginId: "mr-41", role: "Medical Rep", source: "session" });
+  const owner = createAccessContext({ hrId: "B-10", loginId: "b-10", role: "Super Admin", source: "session" });
+  const employees: Row[] = [
+    { employment_status: "active", full_name: "Stand-in Rep", hire_date: "2024-01-15", hr_id: "MR-41", id: "66666666-6666-4666-8666-666666666666", job_title: "Medical Representative", manager_hr_id: "DM-7" },
+    { employment_status: "active", full_name: "Stand-in Manager", hire_date: "2020-01-15", hr_id: "DM-7", id: "77777777-7777-4777-8777-777777777777", job_title: "District Manager", manager_hr_id: null },
+  ];
+  const paidApprovals: string[] = [];
+  const office = (requests: Row[]): StandIn => ({
+    outbound: () => ({ body: { items: [] }, status: 200 }),
+    rpc: {
+      phx_apply_vacation_step_decision: (args, self) => applyStepDecision(self, args),
+      phx_apply_vacation_paid_approval_with_step: (args, self) => {
+        paidApprovals.push(String(args.p_request_id));
+        const paid = { paid_duration_days: args.p_duration_days, payment_status: "paid", status: args.p_next_status, unpaid_duration_days: 0, unpaid_reason: null };
+        return applyStepDecision(self, { ...args, p_request_patch: paid, p_step_status: "approved" });
+      },
+    },
+    tables: {
+      ...tables(),
+      app_auth_users: [{ hr_id: "B-10", is_active: true, login_id: "b-10", role: "Super Admin" }],
+      employees: structuredClone(employees),
+      notification_deliveries: [],
+      notification_events: [],
+      v2_vacation_requests: requests,
+      workflow_registry_modules: [
+        registryModuleRow("leave_requests", [
+          { from: ["draft"], key: "submit", roles: ["Medical Rep"], to: "pending_manager" },
+          { from: ["pending_hr"], key: "hr_approve", roles: ["Super Admin"], to: "approved" },
+          { from: ["pending_manager", "pending_hr", "approved", "returned"], key: "admin_update", roles: ["Super Admin"], to: "unchanged" },
+        ]),
+      ],
+    },
+  });
+  const run = (standIn: StandIn, moment: string, body: () => Promise<unknown>) =>
+    withPostgrestStandIn(standIn, () => at(moment, async () => void (await body())), { env: { ...DEV_AUTH_ENV, GOOGLE_CALENDAR_API_KEY: "stand-in-calendar-key-never-sent" } });
+  const price = (row: Row) => [row.vacation_type, row.paid_duration_days, row.unpaid_duration_days, row.payment_status, row.unpaid_reason ?? null];
+  const PAID = ["emergency", 1, 0, "paid", null];
+  const UNPAID = ["emergency", 0, 1, "unpaid", "late_emergency"];
+
+  // 1. SENT. A one-day Annual request for today is filed as Emergency, and the minute decides.
+  const sent = async (moment: string, dayPart: string) => {
+    const standIn = office([]);
+    await run(standIn, moment, () => createVacationRequest(rep, { dayPart, endDate: DAY, startDate: DAY, vacationType: "annual" }));
+    return standIn.tables.v2_vacation_requests[0];
+  };
+  assert.deepEqual(price(await sent(IN_TIME, "full_day")), PAID, "sent at 10:59: paid from the balance");
+  const lateRow = await sent(LATE, "full_day");
+  assert.deepEqual(price(lateRow), UNPAID, "HEADLINE: sent at 11:00: unpaid, and the reason is stored");
+  assert.equal(lateRow.balance_after_days, lateRow.balance_before_days, "nothing comes off the balance");
+  assert.deepEqual(price(await sent(LATE, "pm_only")), ["emergency", 0.5, 0, "paid", null], "an afternoon off is paid at any hour");
+
+  const withTomorrow = async (moment: string) => {
+    const standIn = office([]);
+    let refused = "";
+    await run(standIn, moment, () =>
+      createVacationRequest(rep, { dayPart: "full_day", endDate: "2030-12-04", startDate: DAY, vacationType: "annual" }).catch((error: Error) => {
+        refused = error.message;
+      }),
+    );
+    return { filed: standIn.tables.v2_vacation_requests.map((row) => [row.vacation_type, row.paid_duration_days, row.payment_status]), refused };
+  };
+  assert.deepEqual(await withTomorrow(IN_TIME), { filed: [["annual", 2, "paid"]], refused: "" }, "today and tomorrow, sent at 10:59: one paid request");
+  const refusedTogether = await withTomorrow(LATE);
+  assert.deepEqual(refusedTogether.filed, [], "HEADLINE: from 11:00 today is not paid by adding tomorrow to it");
+  assert.match(refusedTogether.refused, /today is asked for as its own request, and is unpaid\. Send the later days as another request/);
+
+  // 2. APPROVED. HR's final approval keeps it as it was sent; the same leave sent in time is still paid.
+  const waiting = (overrides: Row = {}) =>
+    requestRow({
+      created_at: LATE, duration_days: 1, employee_work_email: null, end_date: DAY, id: REQUEST_ID, manager_decision: "approved", paid_duration_days: 0,
+      payment_status: "unpaid", start_date: DAY, status: "pending_hr", unpaid_duration_days: 1, unpaid_reason: "late_emergency", vacation_type: "emergency", ...overrides,
+    });
+  const approvedAsSent = async (request: Row) => {
+    const standIn = office([request]);
+    standIn.tables.v2_vacation_approval_steps[0].status = "approved";
+    paidApprovals.length = 0;
+    await run(standIn, "2030-12-04T07:00:00Z", () => decideVacationRequest(owner, { decision: "approve", requestId: REQUEST_ID }));
+    const row = standIn.tables.v2_vacation_requests[0];
+    assert.equal(row.status, "approved");
+    assert.equal(standIn.tables.v2_vacation_approval_steps.find((step) => step.id === HR_STEP)?.status, "approved");
+    return { paidApprovals: paidApprovals.length, row };
+  };
+  const late = await approvedAsSent(waiting());
+  assert.deepEqual(price(late.row), UNPAID, "HEADLINE: a late emergency leave stays unpaid after the final approval, with days left in the balance");
+  assert.equal(late.paidApprovals, 0, "and never goes through the paid approval");
+  const inTime = await approvedAsSent(waiting({ created_at: IN_TIME, paid_duration_days: 1, payment_status: "paid", unpaid_duration_days: 0, unpaid_reason: null }));
+  assert.deepEqual([inTime.row.payment_status, inTime.paidApprovals], ["paid", 1], "control: one sent in time is approved as paid");
+
+  // 3. EDITED. By the admin: a note changes nothing, an afternoon is another leave. By the employee, after a
+  // return: a morning asked for in time is not made late by the hour it was returned.
+  const adminSaves = async (form: Row, expected: number | RegExp = 200) => {
+    const request = waiting();
+    const standIn = { ...office([request]), rpc: { ...RATE_LIMIT_ALLOWS } };
+    await run(standIn, "2030-12-04T07:00:00Z", async () => {
+      const response = await adminEditRoutePatch(
+        devAuthRequest("PATCH", `/api/vacations/requests/${REQUEST_ID}`, { hrId: "B-10", role: "Super Admin" }, {
+          dayPart: "full_day", employeeHrId: "MR-41", endDate: DAY, notes: "A family matter", openedStatus: "pending_hr", startDate: DAY, status: "pending_hr", vacationType: "emergency", ...form,
+        }),
+        { params: Promise.resolve({ id: REQUEST_ID }) },
+      );
+      const answer = JSON.stringify(await response.json());
+      if (typeof expected === "number") assert.equal(response.status, expected, answer);
+      else {
+        assert.notEqual(response.status, 200, "refused");
+        assert.match(answer, expected);
+      }
+    });
+    return standIn.tables.v2_vacation_requests[0];
+  };
+  const noted = await adminSaves({});
+  assert.deepEqual([noted.notes, ...price(noted)], ["A family matter", ...UNPAID], "HEADLINE: an admin's note does not turn it into paid leave");
+  assert.deepEqual(price(await adminSaves({ dayPart: "pm_only" })), ["emergency", 0.5, 0, "paid", null], "an afternoon is priced as an afternoon");
+  const widened = await adminSaves({ endDate: "2030-12-05" }, /stays one day\. Record the other days as their own request/);
+  assert.deepEqual([widened.end_date, ...price(widened)], [DAY, ...UNPAID], "HEADLINE: days added to a late leave are refused, never made unpaid with it");
+
+  const resubmitted = async (createdAt: string, dayPart: string, priced: Row) => {
+    const standIn = office([waiting({ created_at: createdAt, manager_decision: null, status: "returned", ...priced })]);
+    await run(standIn, "2030-12-03T12:00:00Z", () => resubmitVacationRequest(rep, { edits: { dayPart, endDate: DAY, startDate: DAY }, requestId: REQUEST_ID }));
+    return standIn.tables.v2_vacation_requests[0];
+  };
+  const asPaid = { paid_duration_days: 1, payment_status: "paid", unpaid_duration_days: 0, unpaid_reason: null };
+  assert.deepEqual(price(await resubmitted(IN_TIME, "am_only", asPaid)), ["emergency", 0.5, 0, "paid", null], "sent at 10:59, returned, sent back at 14:00: still in time");
+  assert.deepEqual(price(await resubmitted(LATE, "am_only", {})), ["emergency", 0, 0.5, "unpaid", "late_emergency"], "sent late the first time: still late");
+  assert.deepEqual(
+    price(await resubmitted(IN_TIME, "full_day", { ...asPaid, day_part: "pm_only", duration_days: 0.5 })),
+    UNPAID,
+    "an afternoon widened to the whole day at 14:00 asks for a morning that has passed",
+  );
+  assert.deepEqual(
+    price(await resubmitted(IN_TIME, "am_only", {})),
+    ["emergency", 0, 0.5, "unpaid", "late_emergency"],
+    "that request returned again: first sent at 10:59 for the afternoon, and still late",
+  );
+  const stretched = async (createdAt: string, priced: Row) => {
+    const standIn = office([waiting({ created_at: createdAt, manager_decision: null, status: "returned", ...priced })]);
+    let refused = false;
+    await run(standIn, "2030-12-03T12:00:00Z", () =>
+      resubmitVacationRequest(rep, { edits: { endDate: "2030-12-04", startDate: DAY }, requestId: REQUEST_ID }).catch((error: Error) => {
+        refused = /as its own request/.test(error.message);
+      }),
+    );
+    const row = standIn.tables.v2_vacation_requests[0];
+    return [refused, row.status, row.payment_status];
+  };
+  assert.deepEqual(await stretched(LATE, {}), [true, "returned", "unpaid"], "a late day is not paid by stretching it to tomorrow after a return");
+  assert.deepEqual(await stretched(IN_TIME, asPaid), [false, "pending_manager", "paid"], "one sent in time may still grow");
+
+  // 4. DEDUCTIONS. The day is offered there once, under Unpaid Vacation, in words that name the hour.
+  const deducted = office([{ ...late.row }]);
+  deducted.tables.employees[0].base_salary = 31000;
+  // A colleague's visit: a month with no visit at all is read as a CRM outage, and refused.
+  deducted.tables.crm_visits_unified = [{ agent_crm_id: 9001, agent_hr_id: "MR-42", ampm: "PM", id: 1, visit_date: "2030-12-10", visit_type: 1 }];
+  let drafts: Awaited<ReturnType<typeof collectUnpaidVacationCandidates>> = [];
+  await run(deducted, "2030-12-20T07:00:00Z", async () => {
+    drafts = await collectUnpaidVacationCandidates({ month: 12, year: 2030 });
+  });
+  assert.deepEqual(
+    drafts.map((draft) => [draft.employeeHrId, draft.category, draft.rawValue, draft.dates, draft.estimatedAmount]),
+    [["MR-41", "unpaid_vacation", 1, [DAY], 1000]],
+    "HEADLINE: an unpaid day reaches Deductions; without its reason it came off neither the balance nor the salary",
+  );
+  assert.match(drafts[0].reason, /sent after 11:00 AM on the day itself/);
+  assert.doesNotMatch(drafts[0].reason, /6 months/, "never explained as someone else's reason");
+}
+
 export async function runLeaveDecisionBehaviourTests(): Promise<void> {
   await runAdminEditKeepsDecisionCases();
   await runReturnedRequestNoticeCases();
+  await runLateEmergencyLeaveCases();
 
   // ── 1. The manager's approval: the step and the request move in ONE call ───────────────────────
   {

@@ -543,6 +543,35 @@ earlier record while an approval was running, which the approval waited for and 
 the earlier record, the debt, the past days and their first day not sent; the report reading or keeping only
 the requests he may open.
 
+## Same-day leave sent from 11:00 is unpaid — 2026-12-31
+
+A one-day Annual request for today is filed as Emergency. The owner's rule: a full day or a morning asked for
+from 11:00 Cairo time is unpaid; an afternoon can be asked for at any hour. It was 10:00 until that day, and it
+did not hold: the request was marked unpaid when it was sent, with no reason stored, and the final approval
+priced it again without looking at the hour. Of 92 such requests, 67 had been approved as paid, 22 were unpaid
+because the person was inside the first six months, and 3 were rejected. Nothing already approved was changed.
+
+| Moment | What decides |
+| --- | --- |
+| it is sent | `emergencySentLate`, by the server's clock: `EMERGENCY_CUTOFF_HOUR` and the day |
+| the final approval | the stored reason, `late_emergency`: `pricedAsLateEmergency` again, and no paid approval |
+| an admin edits it | stays late, unless the day, the type or the half changes; adding days to it is refused, because priced together they would all be unpaid |
+| it is returned and sent back | the hour that morning was first asked for, so a request returned at noon is not made late by it; one already late stays late |
+| Deductions | `late_emergency` is read under Unpaid Vacation, with its own words, and waits for a decision like any other |
+
+- **Why the reason is stored.** Deductions finds unpaid leave by its reason. A day marked unpaid with none came
+  off neither the balance nor the salary.
+- **Someone inside the first six months** keeps that reason: they had no paid leave to lose.
+- **Both forms say it before the request is sent.** The web form judged the request as Annual, the type the person
+  picked, and so had never warned anyone.
+- A request written offline is judged when it reaches the server, and the form says so.
+- **Today together with later days** is Annual leave, which has no hour, so adding tomorrow, even a Friday, paid a
+  day that alone is unpaid. From 11:00 it is refused, on both forms and in the service, with what to do instead:
+  today as its own request, the later days as another (`lateTodayWithLaterDays`; the owner, the same day: "Send
+  today separately"). Two such requests had been sent in 2026.
+- Not covered: leave an administrator records for someone is not judged by the hour.
+- `20261231044609_late_emergency_leave_is_unpaid.sql` lets the column hold the new reason, before the deploy.
+
 ## The guard that keeps salary and leave from both holding the same day
 
 `recordDecision` refuses a CRM or half-day candidate that already has a live leave-balance charge
