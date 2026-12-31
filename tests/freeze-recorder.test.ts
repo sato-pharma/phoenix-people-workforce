@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { FREEZE_RECORD_AFTER_MS, FREEZE_STACK_EXPRESSION, FREEZE_WATCHER_SOURCE, freezeRecorderRefusal, watchForFreezes, type FreezeReading } from "../src/lib/observability/freeze-recorder.ts";
+import { FREEZE_ALWAYS_READ_AFTER_MS, FREEZE_RECORD_AFTER_MS, FREEZE_STACK_EXPRESSION, FREEZE_WATCHER_SOURCE, freezeRecorderRefusal, watchForFreezes, type FreezeReading } from "../src/lib/observability/freeze-recorder.ts";
 import { EVENT_LOOP_STALL_ALERT_MS } from "../src/lib/observability/process-health.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -78,6 +78,28 @@ async function aShortOneIsLeftAlone() {
   }
 }
 
+async function aLongOneIsAlwaysRead() {
+  // 31 Dec 2026: a 0.8 s freeze took the minute's one reading, and the 4.6 s one ten seconds later left nothing.
+  const readings: FreezeReading[] = [];
+  const watch = watchForFreezes({ afterMs: 300, alwaysAfterMs: 1_200, forMs: 200, gapMs: 600_000, onReading: (reading) => readings.push(reading) });
+  try {
+    for (let attempt = 0; attempt < 5 && readings.length === 0; attempt += 1) {
+      await wait(400);
+      holdTheThreadOnPurpose(700);
+      await until(() => readings.length > 0, 1_000);
+    }
+    assert.equal(readings.length, 1, "the first is read");
+    holdTheThreadOnPurpose(2_200);
+    await until(() => readings.length > 1, 2_000);
+    const later = readings.slice(1);
+    assert.ok(later.length > 0, "a long one is read although the gap is not over");
+    assert.ok(later.every((reading) => reading.heldMs >= 1_200), `and a short one inside the gap is not: ${later.map((reading) => reading.heldMs)}`);
+    assert.ok(FREEZE_ALWAYS_READ_AFTER_MS > FREEZE_RECORD_AFTER_MS && FREEZE_ALWAYS_READ_AFTER_MS <= 2_000, "two seconds is long");
+  } finally {
+    await watch.stop();
+  }
+}
+
 function whoKeepsOne() {
   const web = { NODE_ENV: "production", PHOENIX_PROCESS_ROLE: "web" };
   assert.equal(freezeRecorderRefusal(web), null, "the page server does");
@@ -110,4 +132,5 @@ export async function runFreezeRecorderTests() {
   wiring();
   await aFreezeNamesItself();
   await aShortOneIsLeftAlone();
+  await aLongOneIsAlwaysRead();
 }

@@ -79,6 +79,38 @@ more, and it missed a loop V8 had already compiled in place.
 
 Pinned by `tests/page-server-short-stops.test.ts`, `tests/shared-intl.test.ts` and `tests/freeze-recorder.test.ts`.
 
+### What the recorder named on its first morning (31 December 2026)
+
+From 05:29 to 11:03 Cairo it read 17 freezes over 22 releases. The process-health line counted nine longer than a second.
+
+**Nine of the 17 were a page opened for the first time after a release.** Next loads an entry for every page at start, but its
+routes load lazily, so the entry is an empty shell and the page's own code, with all it imports, runs in one go for its first visitor. On a
+production build (the staging copy, a second server with no keys): 0.8 s for the portal's home, 0.67 s for the first
+sign-in check. `src/lib/platform/page-code-warm-up.ts` now loads the code of all 2,109 pages and answers when the server
+starts: 3.5 s after Next's own start-up loading, none failed, 0.3 s the longest step, and the first sign-in check then held the
+server for 13 ms. A new server waited at least 73 s for its first visitor on each of 14 releases, so it is done in time.
+It keeps about 95 MB more (195 MB in the first minutes, before memory is cleaned). The browser's half of a page is left alone: 0.02 to 0.12 s.
+The log line is `page_code_warmed`; `PHOENIX_PAGE_CODE_WARM_UP=off` switches it off.
+
+Two were too short to say. The other six were sums, measured the same way as above, the answer the same byte for byte:
+
+| What | Longest stop before | After | Why |
+| --- | ---: | ---: | --- |
+| Territory Management, new buildings by brick (the 4.6 s one at 10:36) | 3.4 s | 0.1 s | Every building of Egypt shared out in one go, by the first person to open it after a release |
+| Market Watch, the notices twice a day | 2.1 s | 0.2 s | Every medicine's name listened for in every headline, twice |
+| Market Watch, the page | 0.9 s | 0.2 s | The same |
+| Fino's answer on Prospection | 1.2 s | 0.3 s | Five regions at once, each with the map's borders, which he never shows: he asks without them now |
+| The customer master sheet's hourly check, on a new server | 0.6 s | 0.1 to 0.25 s | One sort of 98,500 shops, then two tabs of 100,000 rows drawn whole |
+| The places of all outstation trips | 0.3 s | 0.2 s | Each of 470 trips walked round 339 brick borders; a border's own box now answers first |
+
+**The longest one was not read.** The recorder takes one reading a minute, and a 0.8 s freeze had just taken it, so the
+4.6 s one was traced from Railway's request log: one line is written as each answer ends, so the freeze is the gap in which none
+ended, and the answer that began before it and ended with it was the cause. A freeze of two seconds or more is now
+always read (`FREEZE_ALWAYS_READ_AFTER_MS`).
+
+Pinned by the three tests above, `tests/master-map-plan-cache.test.ts` and `tests/page-code-warm-up.test.ts`, which also asks the
+installed Next for everything the loader leans on.
+
 ## A page file lost on the way ("Failed to load chunk")
 
 - **What it is:** a page is many small script files. When one does not arrive, the row reads "Failed to load chunk <url> from module <id>". From 12 Nov to 15 Dec 2026 there were 30 such failures. Each was read against Railway's request log: 23 were files the server had and never refused (most likely the connection, which our side cannot prove), 3 were files a release had just replaced (404), and 4 were older than the log.

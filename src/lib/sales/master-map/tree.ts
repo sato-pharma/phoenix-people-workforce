@@ -39,6 +39,7 @@
 // and Upper Egypt 1 on Pedia, and the sheet has to say all three.
 
 import type { MasterMapCustomer, MasterMapCustomerInput } from "@/lib/sales/master-map/customer-merge";
+import { runSteps } from "@/lib/platform/yield-to-event-loop";
 import { mergeMasterMapCustomers, mergeMasterMapCustomersYielding } from "@/lib/sales/master-map/customer-merge";
 
 export type RegionInput = { regionCode: string; regionName: string };
@@ -669,7 +670,20 @@ export function renderMasterRows(
   tree: MasterMapTree,
   distributorName: (code: string) => string,
 ): MasterMapRow[] {
-  return shopOwningRegions(tree).flatMap((region) => renderRegionRows(region, distributorName));
+  return runSteps(renderMasterRowsSteps(tree, distributorName));
+}
+
+/** The same rows, with a place to pause after each region. */
+export function* renderMasterRowsSteps(
+  tree: MasterMapTree,
+  distributorName: (code: string) => string,
+): Generator<void, MasterMapRow[]> {
+  const rows: MasterMapRow[] = [];
+  for (const region of shopOwningRegions(tree)) {
+    for (const row of renderRegionRows(region, distributorName)) rows.push(row);
+    yield;
+  }
+  return rows;
 }
 
 /**
@@ -795,6 +809,14 @@ export function renderFlatRows(
   tree: MasterMapTree,
   distributorName: (code: string) => string,
 ): string[][] {
+  return runSteps(renderFlatRowsSteps(tree, distributorName));
+}
+
+/** The same rows, with a place to pause after each area. */
+export function* renderFlatRowsSteps(
+  tree: MasterMapTree,
+  distributorName: (code: string) => string,
+): Generator<void, string[][]> {
   const rows: string[][] = [];
   for (const region of shopOwningRegions(tree)) {
     for (const area of region.areas) {
@@ -814,6 +836,7 @@ export function renderFlatRows(
           ]);
         }
       }
+      yield;
     }
   }
   return rows;

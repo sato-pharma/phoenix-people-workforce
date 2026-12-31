@@ -11,20 +11,21 @@ import { todayInCairo } from "@/lib/date-only";
 import { describeThrown } from "@/lib/error-monitor/describe-thrown";
 import { hrIdForStorage } from "@/lib/hr-id";
 import { logStructured } from "@/lib/observability/log";
+import { createPacer, runStepsPaced } from "@/lib/platform/yield-to-event-loop";
 import { loadProductPeriodPrices } from "@/lib/sales/product-period-price";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { readArticle } from "./article";
 import { fetchLetter, fetchNotices, fetchWarningLetters, letterDate } from "./authority-page";
-import { buildFeeds, listFeed, type FeedList, type FeedSources, type ProductFeed } from "./feed";
+import { buildFeedsSteps, listFeed, type FeedList, type FeedSources, type ProductFeed } from "./feed";
 import { readLetter } from "./letter";
 import { brandsFromPacks, newsMentions } from "./names";
 import { readNews } from "./news-feed";
 import { newsTopic } from "./news-topics";
 import { BOXES_OF_OURS, type PricedBox } from "./our-boxes";
 import { buildPriceTables, type PriceTable } from "./price-tables";
-import { addDays, buildNoticeBoard, isOwnDay, readFilters, weekStories, weeksWithNews, withMentions, type MarketFilters, type NewsRow, type NoticeBoard } from "./rules";
+import { addDays, buildNoticeBoard, isOwnDay, readFilters, weekStoriesSteps, weeksWithNews, withMentionsSteps, type MarketFilters, type NewsRow, type NoticeBoard } from "./rules";
 import { writtenNamesOf } from "./written-names";
 import { MarketWatchError, type KeptNews, type ListedNotice, type PriceChange, type StoredNews, type StoredNotice, type StoredPrice, type StoredReport, type WatchedProduct } from "./types";
 
@@ -225,16 +226,23 @@ export async function loadMarketWatchPage(access: AccessContext, params: Record<
   const seen = own ? every.filter((product) => product.watchId !== null && own.has(product.watchId)) : every;
   const years = [...new Set(sources.notices.map((notice) => notice.year))].sort((left, right) => right - left);
   // The whole market: medicine news that names no product. Only a week that has some is offered, so it never opens on an empty one.
-  const market = own ? [] : sources.news.filter((news) => newsTopic(news, false) !== null && newsMentions(news, every).length === 0);
+  const market: StoredNews[] = [];
+  const pace = createPacer();
+  for (const news of own ? [] : sources.news) {
+    if (pace.due()) await pace.rest();
+    if (newsTopic(news, false) !== null && newsMentions(news, every).length === 0) market.push(news);
+  }
   const weeks = weeksWithNews(market);
   const filters = readFilters(params, { ownOnly: own !== null, products: seen, weeks, years }, today);
   // Read against every product, then narrowed: a pack of our own Tebofortin is never shown as a competitor of Saginko.
   const theirs = (watchId: string | null) => !own || (watchId !== null && own.has(watchId));
   const chosen = (watchId: string | null) => (filters.product === "all" ? theirs(watchId) : watchId === filters.product);
-  const feeds = buildFeeds(sources, every, addDays(today, -filters.days), today).filter((feed) => theirs(feed.watchId));
+  const feeds = (await runStepsPaced(buildFeedsSteps(sources, every, addDays(today, -filters.days), today))).filter((feed) => theirs(feed.watchId));
   const prices = buildPriceTables(sources.packs, sources.changes, every, boxes).filter((table) => theirs(table.watchId));
+  const notices = await runStepsPaced(withMentionsSteps(sources.notices, every, today));
+  const stories = await runStepsPaced(weekStoriesSteps(market, filters.week, every));
   return {
-    board: buildNoticeBoard(withMentions(sources.notices, every, today).map((notice) => ({ ...notice, mentions: notice.mentions.filter((mention) => chosen(mention.watchId)) })), filters),
+    board: buildNoticeBoard(notices.map((notice) => ({ ...notice, mentions: notice.mentions.filter((mention) => chosen(mention.watchId)) })), filters),
     feeds,
     filters,
     list: listFeed(filters.product === "all" ? feeds : feeds.filter((feed) => feed.watchId === filters.product), filters.topic, filters.page),
@@ -244,7 +252,7 @@ export async function loadMarketWatchPage(access: AccessContext, params: Record<
     prices: filters.product === "all" ? prices : prices.filter((table) => table.watchId === filters.product),
     products: seen.flatMap(({ productName, watchId }) => (watchId ? [{ productName, watchId }] : [])).sort((left, right) => left.productName.localeCompare(right.productName)),
     states,
-    stories: weekStories(market, filters.week, every),
+    stories,
     weeks,
     years,
   };

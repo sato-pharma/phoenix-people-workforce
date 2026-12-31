@@ -193,8 +193,35 @@ function insideRing(lng: number, lat: number, ring: BorderRing): boolean {
   return inside;
 }
 
+type Box = { east: number; north: number; south: number; west: number };
+
+/** Each border's own box, worked out once. A border is read and never changed in place: an edit makes a new one. */
+const boxes = new WeakMap<BrickBorder, Box>();
+
+function boxOf(border: BrickBorder): Box {
+  const known = boxes.get(border);
+  if (known) return known;
+  const box: Box = { east: -Infinity, north: -Infinity, south: Infinity, west: Infinity };
+  for (const [outer] of border) {
+    for (const [lng, lat] of outer ?? []) {
+      box.east = Math.max(box.east, lng);
+      box.north = Math.max(box.north, lat);
+      box.south = Math.min(box.south, lat);
+      box.west = Math.min(box.west, lng);
+    }
+  }
+  boxes.set(border, box);
+  return box;
+}
+
+/** A hair more than a rounding: a position on the very edge is still asked of the border itself. */
+const EDGE = 1e-9;
+
 /** Whether a position is inside a border: in an outer ring and in none of its holes. */
 export function insideBorder(lat: number, lng: number, border: BrickBorder): boolean {
+  // A position is asked of every border in Egypt, and all but one or two are far away.
+  const box = boxOf(border);
+  if (lat < box.south - EDGE || lat > box.north + EDGE || lng < box.west - EDGE || lng > box.east + EDGE) return false;
   return border.some(([outer, ...holes]) => Boolean(outer) && insideRing(lng, lat, outer) && !holes.some((hole) => insideRing(lng, lat, hole)));
 }
 

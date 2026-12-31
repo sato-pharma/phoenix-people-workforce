@@ -9,6 +9,7 @@
 import { nameFinder, samePersonNameWord, withoutSpecialityWords } from "@/lib/phoenix-crm/signboard-name-spelling";
 import { personNameWords } from "@/lib/phoenix-crm/signboard-rules";
 import { normalizeSpeciality } from "@/lib/phoenix-crm/speciality-list";
+import { runSteps } from "@/lib/platform/yield-to-event-loop";
 import { placeWords } from "@/lib/prospection/open-places";
 import { isUnproven, lineVisits, type Prospect, type ProspectRow } from "@/lib/prospection/rules";
 
@@ -179,13 +180,20 @@ export function ourListsMatcher(customers: readonly ListedCustomer[]): (place: P
   };
 }
 
-export function buildProspects(input: {
+type ProspectsInput = {
   areas: AreaCodes;
   bricks: readonly ProspectBrick[];
   customers: readonly ListedCustomer[];
   lineCode: string | null;
   places: readonly ProspectRow[];
-}): { onOurLists: number; places: Prospect[] } {
+};
+
+export function buildProspects(input: ProspectsInput): { onOurLists: number; places: Prospect[] } {
+  return runSteps(buildProspectsSteps(input));
+}
+
+/** The same, with a place to pause before each place of the map. */
+export function* buildProspectsSteps(input: ProspectsInput): Generator<void, { onOurLists: number; places: Prospect[] }> {
   const isListed = ourListsMatcher(input.customers);
   // A brick a reach beyond the farthest place can be nobody's nearest.
   const box = areaBox(input.bricks, input.areas);
@@ -195,6 +203,7 @@ export function buildProspects(input: {
   const places: Prospect[] = [];
   let onOurLists = 0;
   for (const { release: _release, ...place } of input.places) {
+    yield;
     if (isUnproven(place) || !lineVisits(input.lineCode, place.speciality)) continue;
     const brick = ownBrick(place, bricks, input.areas);
     if (!brick) continue;

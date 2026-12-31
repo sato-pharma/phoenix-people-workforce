@@ -15,6 +15,7 @@
 // Both guards exist because a wrong merge is invisible: two shops silently become one row and
 // nobody can tell by looking. An unmerged duplicate, by contrast, is obvious and harmless.
 
+import { sortSteps } from "@/lib/platform/yield-to-event-loop";
 import {
   classifyCustomerChannel,
   normalizeCustomerName,
@@ -257,12 +258,14 @@ function* mergeSteps(rows: readonly MasterMapCustomerInput[]): Generator<void, M
   yield;
 
   // Named shops first, alphabetically; the nameless ones gather at the end of their brick where
-  // they read as the punch list they are.
-  merged.sort(
+  // they read as the punch list they are. In steps: one sort of the 98,500 held the page server for up to a second
+  // (three freezes on the morning of 31 Dec 2026 were in it).
+  return yield* sortSteps(
+    merged,
     (left, right) =>
       Number(right.hasName) - Number(left.hasName) ||
       collate(left.name, right.name) ||
       collate(left.codes[0]?.customerCode ?? "", right.codes[0]?.customerCode ?? ""),
+    MERGE_SLICE,
   );
-  return merged;
 }

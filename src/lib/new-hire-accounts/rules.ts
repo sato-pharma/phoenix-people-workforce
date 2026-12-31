@@ -77,7 +77,15 @@ export type NewHireLastSend = {
   outcome: "sent" | "not_delivered" | "not_confirmed" | "prepared";
 };
 
-/** What one audit row says about how a link travelled. An older row carries no `emailTo`, so it says only "Email". */
+/**
+ * The audit actions `sendPasswordSetupLink` writes, one for each thing it can send. 🔴 The page reads "last sent" from
+ * these and nothing else. From 12 Nov 2026 the email and WhatsApp buttons sent a temporary password under a second name
+ * and this page still read only the first, so every such send stood as "Not sent yet" and a second press replaced the
+ * person's password without asking (found 31 Dec 2026). tests/new-hire-accounts.test.ts reads the sender for its names.
+ */
+export const NEW_HIRE_SEND_ACTIONS = ["temporary_password_sent", "password_setup_link_generated"] as const;
+
+/** What one audit row says about how a send travelled. An older row carries no `emailTo`, so it says only "Email". */
 export function lastSendOf(values: Record<string, unknown>): Pick<NewHireLastSend, "how" | "outcome"> {
   if (values.deliveryMode === "whatsapp") return { how: "WhatsApp", outcome: "prepared" };
   if (values.deliveryMode === "copy") return { how: "Link copied", outcome: "prepared" };
@@ -140,4 +148,4 @@ export function newHireMissingText(channel: NewHireChannel): string {
 
 /** What the page's one note says: what a press does, and what it never does. */
 export const NEW_HIRE_ACCOUNTS_EXPLAINER =
-  "These are new medical reps and district managers who have not set a password yet. Each button sends one person a link to set their password. The link works once, for 48 hours, and sending again cancels the last one. Nothing here changes anybody's role, line, manager or access. A person leaves this list when they set their password.";
+  "These are new medical reps and district managers who have not set a password yet. Each button sends one person their username and a temporary password. The temporary password works for 7 days, and sending again cancels the last one. Nothing here changes anybody's role, line, manager or access. A person leaves this list when they set their password.";

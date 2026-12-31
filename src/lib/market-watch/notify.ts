@@ -10,11 +10,12 @@ import { listWatches } from "@/lib/clinical-trials/service";
 import { todayInCairo } from "@/lib/date-only";
 import { createSystemNotificationForRecipients } from "@/lib/notifications/system";
 import { logError } from "@/lib/observability/log";
+import { runStepsPaced } from "@/lib/platform/yield-to-event-loop";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
-import { buildFeeds, type FeedItem, type FeedSources, type ProductFeed } from "./feed";
-import { addDays, classMeaning, weekLabel, weekStart, weekStories, withMentions, type NoticeRow } from "./rules";
+import { buildFeedsSteps, type FeedItem, type FeedSources, type ProductFeed } from "./feed";
+import { addDays, classMeaning, weekLabel, weekStart, weekStoriesSteps, withMentionsSteps, type NoticeRow } from "./rules";
 import { listFeedSources, listWatchedProducts, readStates } from "./service";
 import type { WatchedProduct } from "./types";
 
@@ -150,10 +151,10 @@ export function marketNoticesFor(input: {
 }
 
 /** The seven days from `start`, product by product. A shortage that goes on is told in the week it began, not in every one. */
-function lastWeekOf(sources: FeedSources, products: readonly WatchedProduct[], start: string, today: string) {
+async function lastWeekOf(sources: FeedSources, products: readonly WatchedProduct[], start: string, today: string) {
   const end = addDays(start, 7);
-  const feeds = buildFeeds(sources, products, start, today).map((feed) => ({ ...feed, items: feed.items.filter((item) => item.day >= start && item.day < end) }));
-  return { feeds, marketStories: weekStories(sources.news, start, products).filter((story) => story.mentions.length === 0).length, start };
+  const feeds = (await runStepsPaced(buildFeedsSteps(sources, products, start, today))).map((feed) => ({ ...feed, items: feed.items.filter((item) => item.day >= start && item.day < end) }));
+  return { feeds, marketStories: (await runStepsPaced(weekStoriesSteps(sources.news, start, products))).filter((story) => story.mentions.length === 0).length, start };
 }
 
 /** Each price change and new pack the bell already told, person by person: one notice holds several, so its key is not enough. */
@@ -181,10 +182,11 @@ export async function tellMarketWatch(options: { dryRun?: boolean; now?: Date } 
   // Only a week read to its end is told: a digest that rings early would leave the last days out.
   const whole = states.news.read_until !== null && todayInCairo(new Date(states.news.read_until)) >= thisWeek;
   const due = marketNoticesFor({
-    found: { feeds: buildFeeds(sources, products, addDays(today, -DAYS_TOLD), today), told },
-    lastWeek: whole ? lastWeekOf(sources, products, start, today) : null,
+    // Every product's name is listened for in every headline: seconds of work, so the page server rests in between.
+    found: { feeds: await runStepsPaced(buildFeedsSteps(sources, products, addDays(today, -DAYS_TOLD), today)), told },
+    lastWeek: whole ? await lastWeekOf(sources, products, start, today) : null,
     listeners: listeners.map(({ hrId, role, watchIds }) => ({ hrId, ownOnly: role === "Super Admin", watchIds })),
-    notices: withMentions(sources.notices, products, today),
+    notices: await runStepsPaced(withMentionsSteps(sources.notices, products, today)),
   });
   const stored = await alreadyTold(due.map((notice) => notice.key));
   const fresh = due.filter((notice) => !stored.has(notice.key));
