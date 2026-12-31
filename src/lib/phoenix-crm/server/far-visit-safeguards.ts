@@ -16,6 +16,8 @@
  *       (owner, 2026-11-11), for a place and for a building alike.
  *   F · `holdVisitsBeforePlace` — a rep's visits logged before the customer had a place, found past the
  *       line of the place he was then validated at, are kept as refused attempts exactly as C keeps one.
+ *   G · `loadOwnFarLines` — the narrower line the owner set for ONE rep at ONE customer (31 Dec 2026). A try that
+ *       line refused never says "the place may be wrong": no alert, no hold. Anybody else's there still does.
  *
  * 🔴 EVERY READ HERE FAILS OPEN TOWARDS THE RULE THAT WAS ALREADY THERE. A read that fails gives no anchor
  * (no impossible refusal), no tries (no hold, no alert) — the rep meets exactly the door he met before
@@ -242,6 +244,40 @@ async function dropImpossibleReadings(input: {
 
 export type FarVisitOutcome = { hold: false } | { hold: true; tries: number };
 
+// ── G · one rep's own line at one customer ──────────────────────────────────────────────────────
+
+export type OwnFarLine = { repHrId: string; customerId: string; meters: number };
+
+/**
+ * The lines in force, for one customer or for all. The rows are the owner's word, never written by a screen. A read
+ * that fails gives none, so the rep meets the line everybody has and a visit is never lost to this table.
+ */
+export async function loadOwnFarLines(customerId: string | null = null): Promise<OwnFarLine[]> {
+  try {
+    let query = getSupabaseAdmin().from("phoenix_crm_rep_customer_far_lines").select("rep_hr_id, customer_id, max_meters").is("ended_at", null);
+    if (customerId) query = query.eq("customer_id", customerId);
+    const { data, error } = await query;
+    if (error) {
+      console.error("[phoenix-crm] own far lines not read", { message: error.message });
+      return [];
+    }
+    return ((data ?? []) as Row[]).flatMap((row) => {
+      const repHrId = personKey(typeof row.rep_hr_id === "string" ? row.rep_hr_id : null);
+      const meters = numberOrNull(row.max_meters);
+      return repHrId && meters !== null ? [{ repHrId, customerId: String(row.customer_id), meters }] : [];
+    });
+  } catch (error) {
+    console.error("[phoenix-crm] own far lines not read", { error });
+    return [];
+  }
+}
+
+/** This rep's own line among one customer's, or null: everybody else keeps the ordinary one. */
+export function ownFarLineOf(lines: readonly OwnFarLine[], repHrId: string | null): number | null {
+  const rep = personKey(repHrId);
+  return lines.find((line) => line.repHrId === rep)?.meters ?? null;
+}
+
 /**
  * A rep's visit is past the far line. Either it is KEPT AS A REFUSED ATTEMPT (C: the tries before it already
  * put him at one tight spot and this reading is at that spot) — the hold row is written now, already refused,
@@ -263,6 +299,8 @@ export async function farVisitOutcome(input: {
   placeId: string | null;
   metres: number | null;
   farMeters: number;
+  /** Refused by this rep's own closer line, set by the owner: the place is right, so it is refused and nothing more. */
+  ownLine?: boolean;
   isTest: boolean;
   /** The day the visit was captured, as the save will date it — the hold's own day. Today when absent. */
   captureDay?: string;
@@ -270,14 +308,17 @@ export async function farVisitOutcome(input: {
 }): Promise<FarVisitOutcome> {
   const now = input.now ?? new Date();
   const visitDate = cairoBusinessDay(now);
-  const earlier = await loadRecentFarTries({
-    seatId: input.seat.seatId,
-    repHrId: input.repHrId,
-    customerId: input.customerId,
-    isTest: input.isTest,
-    visitDate,
-    days: STUCK_LOOKBACK_DAYS,
-  });
+  // With no earlier tries nothing can say "he is stuck, so the place may be wrong": no hold and no alert.
+  const earlier = input.ownLine
+    ? []
+    : await loadRecentFarTries({
+        seatId: input.seat.seatId,
+        repHrId: input.repHrId,
+        customerId: input.customerId,
+        isTest: input.isTest,
+        visitDate,
+        days: STUCK_LOOKBACK_DAYS,
+      });
   // Its time rides along: the alert below counts this try in the two-minute spread (STUCK_MIN_SPAN_SECONDS).
   const reading = { lat: input.visit.lat, lon: input.visit.lon, accuracyMeters: input.visit.accuracyMeters, at: now.toISOString() };
   const verdict = holdInsteadOfRefuse(earlier, reading);
