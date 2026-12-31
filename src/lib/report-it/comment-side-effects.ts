@@ -18,6 +18,8 @@
  * Measured on every real comment from 1 Sep to 30 Dec 2026; the account is in `.claude/rules/report-it.md`.
  */
 
+import { visitObjectionLabel } from "@/lib/phoenix-crm/visit-outcome";
+
 export type CommentFindKind = "side_effect" | "taste";
 
 export type CommentFind = {
@@ -70,10 +72,10 @@ const SYMPTOM = anyOf(
     "صداع|دوخه|دوار|نعاس|خمول|كسل|زغلله|هلوسه|عصبيه|تهيج",
     "غثيان|ترجيع|استفراغ|قيء|اسهال|امساك|مغص|انتفاخ|انتفاخات|غازات|حموضه|حرقان",
     "طفح|راش|حكه|هرش|حساسيه|ارتكاريا|تورم|ورم|هبوط|خفقان|نزيف|تشنج|تشنجات|رعشه|تنميل|نهجان",
-    "تمزق|التهاب|تسمم|جفاف|اغماء|اغماءه",
+    "تمزق|التهاب|تسمم|جفاف|اغماء|اغماءه|تقلصات|قرحه|احمرار|تحسس|ارتجاع",
     "headache|headaches|migraine|dizziness|drowsiness|somnolence|insomnia|nausea|vomiting|diarrhea|diarrhoea",
     "constipation|colic|bloating|heartburn|rash|itching|urticaria|allergy|edema|oedema|swelling|palpitation",
-    "palpitations|bleeding|tremor|convulsions|numbness|rupture|tendinitis|tendonitis|hallucinations|hypotension",
+    "palpitations|bleeding|tremor|convulsions|numbness|rupture|tendinitis|tendonitis|hallucinations|hypotension|hypertension",
   ].join("|"),
 );
 
@@ -89,6 +91,15 @@ const FEELS = /^(?:و|ف)?(?:بي|بت|ي|ت)?(?:دوخ|دوخت|دوخوا|دو
 const PATIENT = /^(?:و|ف)?(?:ال|لل)?(?:مريض|مرضي|عيان|عيانين|بيشنت|بيشينت|طفل|اطفال|patient|patients|child|baby)$/u;
 const ON_IT = /^(?:عليه|عليها|منه|منها)$/u;
 const RETURNS = /رجع|تعب/u;
+
+/** One verb that is the effect itself: "بينيم" makes him sleepy, "بيسهره" keeps him awake. Never "باي نيم", "by name". */
+const EFFECT_VERB = /^(?:و|ف)?(?:بي|بت)(?:نيم|سهر|هبط|زغلل)(?:ه|ها|هم|ني)?$/u;
+/** Verbs that harm the place after them: "بيعلي الضغط", "بيتعب المعدة", "بيبوظ الكبد". "Pressure on" somebody is not blood pressure. */
+const MOVES_PRESSURE = /^(?:و|ف)?(?:بي|بت)(?:علي|رفع|زود|وطي|نزل|هبط)(?:له|لها|لهم)?$/u;
+const PRESSURE = /^(?:ال)?ضغط(?:ه|ها|هم)?$/u;
+const HARMS = /^(?:و|ف)?(?:بي|بت)(?:تعب|وجع|هيج|حرق|بوظ|ضر|اذي|دمر|لخبط)(?:له|لها|لهم)?$/u;
+const ORGAN = /^(?:ال|ل|لل)?(?:معده|معدته|معدتها|بطن|بطنه|بطنها|قولون|كبد|كلي|كليه|قلب|اعصاب|جلد|stomach|liver|kidney|heart)$/u;
+const ON = /^(?:علي|ع|عل|on)$/u;
 
 /** "Side effect" in the ways the field types it. */
 const SIDE = /^(?:و|ف)?(?:ال|بال|لل|ب|ل)?(?:سايد|side|sideeffect|sideeffects|سايدايفكت|سايدايفيكت)$/u;
@@ -119,6 +130,8 @@ const ASKED = /^(?:و|ف)?(?:سال(?:ت|نا|و|وا|تني|ني)?(?:ه|ها|ه
 /** Fear of a side effect, or one that is only possible, is not one that happened. */
 const FEARED = /^(?:و|ف)?(?:خايف|خايفه|بيخاف|بتخاف|يخاف|تخاف|تخوف|تخوفه|تخوفها|متخوف|متخوفه|قلقان|قلقانه|afraid|worried)$/u;
 const POSSIBLE = /^(?:ال)?(?:محتمله|محتمل|متوقعه|possible|potential|expected)$/u;
+/** "There is no relation between it and what raises the pressure": the denial stands far from the verb. */
+const NO_LINK = /^(?:و|ف|ال)?(?:علاقه|relation)$/u;
 /** What the medicine is FOR: "مناسب للصداع", "لحالات الدوخة", "علاج الإمساك". */
 const TREATS = /^(?:و|ف)?(?:ال|لل|ل|ب)?(?:حالات|حاله|حالته|حالاته|لحالات|علاج|لعلاج|وقايه|مناسب|مناسبه|خيار|اختيار|يعالج|بيعالج|بتعالج|لدعم|for|treat|treats|treatment|indicated|cases|case)$/u;
 
@@ -192,6 +205,18 @@ function sideEffectAt(words: Word[], index: number): boolean {
     return !RETURNS.test(word) || near(words, Math.max(from, index - 4), index - 1, PATIENT) >= 0;
   }
 
+  // The verb carries the blame by itself. A question about it, a fear of it and a "may" are not somebody it happened to.
+  const verb = EFFECT_VERB.test(word)
+    || (MOVES_PRESSURE.test(word) && PRESSURE.test(next) && !ON.test(words[index + 2]?.fold ?? ""))
+    || (HARMS.test(word) && ORGAN.test(next));
+  if (verb) {
+    return !denied(words, index, from)
+      && !/[?؟]/u.test(words[to].raw)
+      && near(words, Math.max(from, index - 5), index - 1, ASKED) < 0
+      && near(words, Math.max(from, index - 4), index - 1, FEARED) < 0
+      && near(words, Math.max(from, index - 9), index - 1, NO_LINK) < 0;
+  }
+
   const symptom = SYMPTOM.test(word) || SLEEPLESS.test(word)
     || (PAIN.test(word) && near(words, index + 1, Math.min(to, index + 3), PAIN_PLACE) >= 0)
     || (PAIN_PLACE.test(word) && /^(?:pain|upset)$/u.test(next));
@@ -242,4 +267,18 @@ export function readCommentForSafety(comment: string | null | undefined): Commen
   const taste = all(tasteAt);
   if (taste.length > 0) return { kind: "taste", quote: quoteAround(words, taste) };
   return null;
+}
+
+/** Words shown from each box of a visit the rep marked himself, whose sentence no rule found. */
+const MARKED_WORDS = 45;
+
+/**
+ * What a visit says, its comment and the objection picked from the list together. "Side effects or safety" picked by
+ * the person who was there needs no rule: the desk reads what he wrote about it (`said`), or else the whole comment.
+ */
+export function readVisitForSafety(written: string, objection: string | null | undefined, said?: string | null): CommentFind | null {
+  const find = readCommentForSafety(written);
+  if (find?.kind === "side_effect" || objection !== "safety") return find;
+  const boxes = (said?.trim() || written).split("\n").map((box) => box.split(/\s+/u).filter(Boolean).slice(0, MARKED_WORDS).join(" ")).filter(Boolean);
+  return { kind: "side_effect", quote: [`Objection picked on the visit: ${visitObjectionLabel("safety")}`, ...boxes].join("\n") };
 }
