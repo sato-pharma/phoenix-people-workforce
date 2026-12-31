@@ -824,6 +824,17 @@ no restart), and declared in `.railway/railway.ts`. Two `web` containers side by
 `web` starts no scheduler; the worker does, so never give it an overlap without checking that first.
 `scripts/check-railway-deploy-settings.mjs` reports it daily if it is cleared. To undo: the same call with `null`.
 
+**The waiting requests a freeze cut — 31 December 2026** (owner: *"Fix the cut requests"*). Node keeps a quiet connection
+open for 5 seconds. When the page server froze for longer, it cut every connection it was holding as it woke, and the
+requests that had arrived meanwhile got a 502, "connection reset by peer". Railway's web log of 14 to 31 December holds
+43 failures with a 502; 11 of them were this, in 8 moments, each beside a `Server froze for X s` line of 3.7 to 27.2 s. Only sends
+show, because Railway repeats a plain read itself. The image now sets `KEEP_ALIVE_TIMEOUT=75000`, which Next's `server.js`
+hands to Node: longer than the 60 seconds after which Railway closes a quiet connection, so Railway always closes first.
+Measured on a real Next server started as the image starts it, 10 waiting requests a run: without it 0 of 20 answered
+(freezes of 4 and 7 s), with it 40 of 40 (freezes of 4, 7 and 20 s, and 57 quiet seconds), and it still stops half a second
+after the stop signal. A freeze still makes people wait; it no longer loses what they sent.
+How to read the other 32: a send that never finished ends at exactly 300 s (`i/o timeout`), Railway's own upload limit.
+
 **Nothing is skipped.** Every check still runs on every merge. What changes is that the build is no longer
 idle while they run.
 

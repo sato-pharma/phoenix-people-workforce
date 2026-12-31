@@ -222,6 +222,12 @@ EXPOSE 8080
 ENV PORT=8080
 # set hostname to 0.0.0.0
 ENV HOSTNAME="0.0.0.0"
+# How long the server keeps a quiet connection open, in milliseconds; Next's server.js hands it to Node, whose own
+# answer is 5 seconds. Longer than the 60 s after which Railway closes one, so Railway closes first and never sends a
+# request down a connection this server is about to cut. At 5 s a server that froze for longer cut every connection it
+# held as it woke, with the requests that had arrived meanwhile: 11 lost with a 502, 22 to 29 Dec 2026.
+# docs/deployment.md, "The waiting requests a freeze cut". Pinned by tests/railway-deploy-config.test.ts, 14.
+ENV KEEP_ALIVE_TIMEOUT=75000
 
 # Two steps, and the SECOND IS THE SERVER (owner, 15 Dec 2026: "keep the previous release's files
 # available after each release"). The first copies the page files of the release still answering, so a page opened
