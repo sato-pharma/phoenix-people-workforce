@@ -110,6 +110,26 @@ function testWhatPeopleTyped() {
   assert.deepEqual(wrong, []);
 }
 
+/** Does unused leave move to the new year: HR's to answer (owner, 31 Dec 2026), so every wording of it lands on the one line that says so. */
+const LEAVE_MOVES = [
+  "transfer my leave balance", "what happens to my remaining leave", "will I lose my leave", "can I use last year's leave this year", "can i move my unused leave to next year",
+  "leave carryover", "does annual leave expire", "how many leave days carry over", "3 days leave transferred", "ينفع ارحل اجازاتي", "رصيدي بيترحّل؟", "الاجازات بتضيع اخر السنه؟",
+  "اجازاتي هتروح عليا؟", "هو رصيد السنة اللي فاتت بيتضاف على الجديدة", "ازاي ارحل اجازاتي", "ايه اللي بيحصل للاجازات اللي مخدتهاش", "كام يوم إجازة بيترحل؟", "ترحيل الاجازات", "هل بيترحل 3 ايام اجازة",
+];
+const NOT_LEAVE_MOVES = [
+  "how many leave days do i have", "new year holiday", "how much leave did I take last year", "كام يوم اجازة اخدت السنة اللي فاتت", "فاضل لي كام يوم إجازة؟", "ازاي انقل اجازتي ليوم تاني", "ممكن اخد اجازه",
+  "رصيد اجازاتي", "can i take leave next week", "رحلة الشركة امتى", "المرحلة الجاية", "move my visit", "إمتى الإجازة الرسمية الجاية؟", "ازاي أعدّل خطتي؟",
+];
+function testUnusedLeaveIsKnownAndNeverOffered() {
+  for (const role of ["Medical Rep", "District Manager", "HR Resourcing"] as const) {
+    const hear = finoHears(role);
+    for (const typed of LEAVE_MOVES) assert.equal(finoSays(hear(typed)), "carry", `${role} typed «${typed}»`);
+    const others = [...NOT_LEAVE_MOVES, ...TYPED.filter(([, , said]) => said !== "carry").map(([, typed]) => typed)];
+    for (const typed of others) assert.ok(!JSON.stringify(hear(typed)).includes('"carry"'), `${role} typed «${typed}» and was offered the question that is HR's`);
+  }
+  assert.equal(finoSays(finoHears("Medical Rep")("ازاي أعدّل خطتي؟")), "@how:crm_plan", "a shadda is no letter");
+}
+
 /** The approvals of a marketing manager are four queues: "what waits for my approval" comes first among them. */
 function testTheFirstOfferIsTheLikeliest() {
   const heard = finoHears("Marketing Manager")("any approval pending my approval");
@@ -193,6 +213,7 @@ function testARepsPlan() {
 
 export async function runFinoUnderstandsTests() {
   testWhatPeopleTyped();
+  testUnusedLeaveIsKnownAndNeverOffered();
   testTheFirstOfferIsTheLikeliest();
   testEveryReadyQuestionFindsItself();
   testWhoMaySearchTheLists();

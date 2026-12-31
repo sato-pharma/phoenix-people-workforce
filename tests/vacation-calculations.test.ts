@@ -257,7 +257,7 @@ export function runVacationCalculationTests() {
     "A single-day annual request starting today should still count as one vacation day",
   );
 
-  // Regression: getDeferredDebtFromPreviousPeriods (service.ts) walks an employee's history one
+  // Regression: getCarriedDaysFromPreviousPeriods (service.ts) walks an employee's history one
   // period at a time, calling getVacationBalancePeriod with referenceDate === periodStart to
   // identify each past period. For the very first iteration that referenceDate always equals
   // hireDate itself, so the first-year branch's monthly-accrual math reads back 0 months elapsed

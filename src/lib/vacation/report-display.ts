@@ -57,6 +57,11 @@ export function carriedLeaveDebtLabel(days: number): string | null {
   return days > 0 ? `${vacationDaysLabel(days)} owed from an earlier leave period` : null;
 }
 
+/** The line that says why a leave year holds more than its own days: unused ones that moved in, three at most. */
+export function movedInLeaveLabel(days: number | null | undefined): string | null {
+  return days && days > 0 ? `Includes ${vacationDaysLabel(days)} from the leave year before` : null;
+}
+
 /** "1 warning", "2 warnings" — never "1 warning(s)". */
 export function overlapWarningsLabel(count: number): string {
   return `${count} ${count === 1 ? "warning" : "warnings"}`;

@@ -165,7 +165,7 @@ Two existing assertions pinned the old floor and were changed with it, not worke
 read 0 and reads −1.25.
 
 **How the debt is paid back.** Inside a leave period the entitlement accrues over it (a first-year
-employee by completed month). Across periods, `getDeferredDebtFromPreviousPeriods` already carries
+employee by completed month). Across periods, `getCarriedDaysFromPreviousPeriods` already carries
 `max(0, debt + used − entitlement)` into the next period's used days for every request priced after
 it — the mechanism existed before this change, for payroll's `defer_to_balance`.
 
@@ -265,7 +265,7 @@ re-opening the step in Automated Payroll. The screen only stops being silent abo
 The gap the below-zero change left open, closed in its own PR the same day.
 
 **What was wrong.** Request pricing has always carried an annual-leave debt across a leave-period
-rollover: `calculatePaymentForRequest` adds `getDeferredDebtFromPreviousPeriods` to the period's used
+rollover: `calculatePaymentForRequest` adds `getCarriedDaysFromPreviousPeriods` to the period's used
 days. The report's Balance column never read it. Someone left 2 days below zero when their leave
 year ended read "21 days left" the next morning, and their next request was priced against 19 — two
 answers for one person, on two screens.
@@ -291,7 +291,7 @@ answers for one person, on two screens.
 - **The Deductions dialog already agreed.** `readLeaveBalance` reads the balance off the pricing
   snapshot, debt included, so the dialog's "before" and the report's Balance are now one figure.
 
-**What the debt is — measured from the function, not assumed.** `getDeferredDebtFromPreviousPeriods`
+**What the debt is — measured from the function, not assumed.** `getCarriedDaysFromPreviousPeriods`
 walks every balance period from the hire date up to the current one (never more than 50), oldest
 first, and folds `max(0, debt + used − entitlement)`:
 
@@ -308,7 +308,7 @@ first, and folds `max(0, debt + used − entitlement)`:
 **One copy of the arithmetic.** The walk costs three database reads per past period per person. A
 request prices one person; the report prices everyone on it, on every load. So the dates and the
 fold moved to `src/lib/vacation/calculations.ts` — `pastVacationBalancePeriods` and
-`carriedVacationDebtDays` — and both callers go through them: the pricing walk hands the fold each
+`carriedVacationDays` — and both callers go through them: the pricing walk hands the fold each
 period's days as read from the database, exactly as before; `buildEmployeeEligibilityRows` hands it
 the same days counted from the request rows and the ledger rows it already holds for the current
 period. Nothing about what a request is priced against changed.
@@ -321,6 +321,30 @@ at it (21 of 21). The first row that can move is whoever is past their full enti
 next anniversary.
 
 **No migration, and no money moves.** A display figure on the report, and the tile's ceiling.
+
+## Up to three unused days move into the next leave year — 2026-12-31
+
+The owner: *"by maximum 3 days are transferred from the previous leave balance"*, 2 left and 2 move, 5 left and 3 move.
+Until then a leave year handed on a debt and nothing else: the new year opened with its own 21 whatever was left.
+
+- **Which years.** Those that open on or after 31 December 2026 (*"from today on"*). Phoenix holds leave from January 2026,
+  so what was left at the end of an earlier year is not known: that day 24 active people had an earlier leave year and
+  every one of them read more than three days left, some with no leave on record at all. 21 of them are in a year that
+  opened before it and receive nothing now; three opened a year that very day and receive three each.
+- **The sum.** `carriedVacationDays` answers both: `{ debtDays, movedInDays }`, one of them always 0. Days that moved in are
+  part of the year they are in, so they are spent there without a debt, and an unused one counts again towards that year's
+  three. They never pile up past three.
+- **Where it shows.** Inside the entitlement: "24 total", with "Includes 3 days from the leave year before" under it on the
+  Vacation Report (table, card, the person's own panel, a CSV column) and on the Vacation Request page. It is not a review
+  flag, because nothing is wrong with the row. Approval passes the same entitlement to the database, which works out paid
+  and unpaid from it, so no migration was needed.
+- **Days leave a year only once it has ended.** Next year's leave, asked for while this year is open, is priced on next
+  year's own 21: the days left now can still be taken now, and counting them in both years paid them twice (5 left, 24
+  asked for ahead and paid, then the 5 taken: 29 out of 26). Only a request past 21 days feels it, and one approved after
+  the year turns is priced with them.
+- **What stays behind** is not lost in law: Article 125 of Law 14 of 2025 has the employer settle the balance, or pay for it,
+  at least every three years, and pay for what is left when somebody leaves. Phoenix does not keep that figure.
+- **Fino** sends whoever asks to HR and says nothing about it (owner, the same night).
 
 ## A cleared row can be charged — and the trap inside that
 
@@ -704,7 +728,7 @@ was looked at on screen at desktop or 375px.
 ### The carried debt, 2026-12-09 — what was proven, and what was not
 
 Section 11 of `tests/deductions-leave-balance.test.ts`. The report row and the pricing walk are
-handed ONE set of days — the row builder its in-memory rows, `getDeferredDebtFromPreviousPeriods`
+handed ONE set of days — the row builder its in-memory rows, `getCarriedDaysFromPreviousPeriods`
 the same days through the shared in-memory PostgREST (`tests/support/postgrest-stand-in.ts`) — and
 are pinned to answer the same debt for three people: 2 (one overdrawn year), 10 (every pool, three
 periods) and 2 (a debt partly paid down).

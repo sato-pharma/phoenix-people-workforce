@@ -513,7 +513,7 @@ export function leaveLeftAnswer(input: {
 }): FinoAnswer {
   const base = {
     actions: [openPage("Vacation Request", input.requestHref), openPage("Vacation Report", input.reportHref), ...(input.how ? [{ ar: "أطلب إجازة إزاي؟", en: "How do I ask for leave?", href: `ask:@${input.how}` }] : [])],
-    next: ["reqw", "carry", "hol"],
+    next: ["reqw", "hol"],
     source: from("Vacation Request"),
   };
   if (!input.balance) {
@@ -551,32 +551,17 @@ export function leaveLeftAnswer(input: {
 }
 
 /**
- * "Do my leave days carry over?" The leave year of Phoenix runs from the hire date, and a new one opens with its own
- * days: what was not taken is not added to it. What becomes of those days is HR's to say, so nothing here says "lost".
+ * "Do my leave days carry over?" is HR's to answer, not his (owner, 31 Dec 2026: "Fino says contact the HR", and "he does
+ * not answer"). So no rule, no figure and no day a leave year opens is ever written here.
  */
-export function leaveYearAnswer(input: { firstSixMonths: boolean; left: number; next: string; requestHref: string; today: string }): FinoAnswer {
-  const day = dayText(input.next, input.today);
-  const away = daysBetween(input.today, input.next);
-  const days = daysText(input.left);
+export function askHrAboutLeaveAnswer(input: { /** The key of the guide that says how HR is reached, where this person is offered it. */ how: string | null }): FinoAnswer {
   return buildAnswer({
-    actions: [openPage("Vacation Request", input.requestHref)],
-    after: { ar: ["{اسأل|اسألي} الـ HR قبل ما {تعتمد|تعتمدي} عليهم يا {n}.", ""], en: ["Ask HR before you count on them, {n}.", ""], feel: "care" },
-    cols: [t("", ""), t("", "")],
-    head: input.next.endsWith("-01-01")
-      ? t(`Your new leave year starts on ${day.en}.`, `سنة إجازاتك الجديدة بتبدأ ${day.ar}.`)
-      : t(`Your new leave year starts on ${day.en}, not on 1 January.`, `سنة إجازاتك الجديدة بتبدأ ${day.ar}، مش 1 يناير.`),
-    line: t(
-      "It opens with its own days, and Phoenix does not add days left from the year before. For what happens to days you did not take, ask HR.",
-      "بتفتح بأيامها، وفينيكس مش بيضيف عليها الباقي من السنة اللي قبلها. واللي متاخدش بيحصل فيه إيه، {اسأل|اسألي} الـ HR.",
-    ),
+    actions: input.how ? [{ ar: "أكلّم الـ HR إزاي؟", en: "How do I contact HR?", href: `ask:@${input.how}` }] : [],
+    after: { ar: ["الـ HR هيفيدوك في ده يا {n}.", ""], en: ["HR will help you with this, {n}.", ""], feel: "care" },
+    head: t("Please contact HR about this.", "{كلّم|كلّمي} الـ HR في الموضوع ده."),
+    line: t("This question is for HR to answer.", "السؤال ده الـ HR هما اللي بيردوا عليه."),
     next: ["left", "hol", "reqw"],
-    rows: [
-      [t("Annual leave left now", "الباقي من السنوي دلوقتي"), input.firstSixMonths ? t("Opens after your first six months", "بتفتح بعد أول 6 شهور") : days],
-      // Nothing can be taken in the first six months, so there is no time left to take it in.
-      ...(input.firstSixMonths ? [] : [[t("Time left to take it", "فاضل عليها"), daysText(Math.max(0, away))]]),
-    ],
-    show: "hol",
-    source: from("Vacation Request"),
+    source: t("This one is for HR.", "ده عند الـ HR."),
   });
 }
 

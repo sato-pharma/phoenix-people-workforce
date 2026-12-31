@@ -50,9 +50,9 @@ export type FinoQuestion = {
   k: string;
   /**
    * `more`: a question of another seat, which only the owner is offered; it stands behind one press. `how`: a how-to
-   * page, found by its words and listed behind one press.
+   * page, found by its words and listed behind one press. `typed`: he knows it when it is asked, and offers it nowhere.
    */
-  section: "how" | "job" | "mine" | "more";
+  section: "how" | "job" | "mine" | "more" | "typed";
   /** The heading it stands under, for a seat whose list is long. */
   topic?: string;
 };

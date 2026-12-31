@@ -92,7 +92,7 @@ import type {
 import { VACATION_DAY_PARTS, VACATION_PAYMENT_STATUSES, VACATION_STATUSES, VACATION_TYPES } from "@/lib/vacation/types";
 import { cn } from "@/lib/utils";
 import { cairoDateTime12h, utcDate } from "@/lib/format/cairo-datetime";
-import { annualBalanceLabel, overlapWarningsLabel, showsDailySlaRunCard, vacationDaysLabel, vacationReportStatusLabel } from "@/lib/vacation/report-display";
+import { annualBalanceLabel, movedInLeaveLabel, overlapWarningsLabel, showsDailySlaRunCard, vacationDaysLabel, vacationReportStatusLabel } from "@/lib/vacation/report-display";
 import { CSV_BOM, csvLine } from "@/lib/export/spreadsheet-safe";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
@@ -325,14 +325,20 @@ function downloadCsv(filename: string, csvContent: string) {
   URL.revokeObjectURL(url);
 }
 
+/** Why a year holds more than its own days. A plain line, not a review flag: nothing is wrong with the row. */
+function MovedInLeaveLine({ days }: { days: number }) {
+  const label = movedInLeaveLabel(days);
+  return label ? <p className="mt-1 text-phx-xs font-medium text-slate-500">{label}</p> : null;
+}
+
 function exportEntitlementsCSV(data: VacationEmployeeEligibilityRow[]) {
-  const header = ["HR ID", "Full Name", "Department", "Line", "Hire Date", "Days Since Hire", "6-Month Date", "Eligibility", "Entitlement Days", "Used Days", "Balance Days", "Manager", "Review Flags"];
+  const header = ["HR ID", "Full Name", "Department", "Line", "Hire Date", "Days Since Hire", "6-Month Date", "Eligibility", "Entitlement Days", "Used Days", "Balance Days", "Manager", "Review Flags", "Days From The Leave Year Before"];
   const rows = data.map((r) => csvLine([
     r.hrId, r.displayName, r.departmentName, r.lineName,
     r.hireDate, r.daysSinceHire, r.sixMonthAnniversary,
     eligibilityStatusLabel(r.eligibilityStatus),
     r.annualEntitlementDays, r.annualUsedDays, r.annualBalanceDays,
-    r.managerName, r.reviewFlags.join("; "),
+    r.managerName, r.reviewFlags.join("; "), r.annualMovedInDays,
   ]));
   downloadCsv(`entitlements-${new Date().toISOString().slice(0, 10)}.csv`, [csvLine(header), ...rows].join("\n"));
 }
@@ -604,6 +610,7 @@ function EntitlementCard({ row }: { row: VacationEmployeeEligibilityRow }) {
           <span>Used {formatDays(row.annualUsedDays)}</span>
           <span>of {formatDays(row.annualEntitlementDays)}</span>
         </div>
+        <MovedInLeaveLine days={row.annualMovedInDays} />
       </div>
 
       <div className="mt-3 grid grid-cols-3 gap-2">
@@ -794,6 +801,7 @@ function SelfLeaveBalancePanel({
               <span>of {formatDays(row.annualEntitlementDays)} this leave year</span>
             </div>
             <ReportUsedMeter className="mt-1 h-2" entitlementDays={row.annualEntitlementDays} usedDays={row.annualUsedDays} />
+            <MovedInLeaveLine days={row.annualMovedInDays} />
           </div>
           <div className="mt-5 grid gap-2 sm:grid-cols-2">
             <Link
@@ -1719,6 +1727,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                           <p className="mt-1 text-phx-xs font-medium tabular-nums text-slate-500">
                             {formatDays(row.annualEntitlementDays)} total / {formatDays(row.annualUsedDays)} used
                           </p>
+                          <MovedInLeaveLine days={row.annualMovedInDays} />
                         </td>
                         <td className={reportTableCellClassName}>
                           <p className="break-words font-semibold text-slate-700">{row.managerName ?? "—"}</p>
