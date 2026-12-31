@@ -688,14 +688,21 @@ export function salaryPromptText(): string {
  * 31 of 42 answered salaries in production — taking the other five answers in the same update down
  * with it. The prompt itself invites the shape that broke it — it says, in so many words, "You
  * can write a number, a range, or negotiable".
+ *
+ * HOW MUCH THE FIGURE IS follows `public.ats_salary_band`, the rule the salary filter already uses: "20.000" is
+ * twenty thousand, and a figure under 1,000 is in thousands, because nobody asks for 15 EGP a month. A zero is
+ * no answer. Until 31 Dec 2026 this read "10.000" as 10 and "15" as 15, so 28 people's salaries were stored a
+ * thousand times too low and their answer read "15 EGP" beside a filter that had them right.
  */
 export function parseDeclaredSalaryFigure(raw: string | null | undefined): number | null {
   const cleaned = String(raw ?? "")
     .trim()
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
     .replace(/,/g, "");
-  if (!/^[0-9]+(\.[0-9]+)?$/.test(cleaned)) return null;
-  const value = Number(cleaned);
-  return Number.isFinite(value) ? value : null;
+  if (!/^[0-9]+(\.[0-9]+)*$/.test(cleaned)) return null;
+  const value = Number(/^[0-9]{1,3}(\.[0-9]{3})+$/.test(cleaned) ? cleaned.replace(/\./g, "") : cleaned);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return value < 1000 ? value * 1000 : value;
 }
 
 /** Sent when the typed salary is longer than a figure should be — someone pasted a sentence. Names

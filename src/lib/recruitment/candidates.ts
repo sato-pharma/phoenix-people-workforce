@@ -96,7 +96,8 @@ import { readCandidateStoragePaths, removeCandidateStorageObjects } from "@/lib/
 import { positionFolderLabel } from "@/lib/recruitment/position-folder";
 import { loadManagerShelves } from "@/lib/recruitment/district-manager-folders-db";
 import { chooseFolderForPush, OTHER_CVS_FOLDER_LABEL } from "@/lib/recruitment/manager-cv-folders";
-import { resolveSentForPosition } from "@/lib/recruitment/vacancy-options";
+import { openSeatForFolder, positionOfSeat } from "@/lib/recruitment/folder-seat";
+import { listOpenVacancyOptions, resolveSentForPosition, type VacancyOption } from "@/lib/recruitment/vacancy-options";
 import {
   BULK_DECISION_MAX,
   CANDIDATE_STATUS_NOTE_MAX_LENGTH,
@@ -2389,6 +2390,10 @@ export async function sendCandidatesToManager(
     const onShelf = chooseFolderForPush({ boards: shelves, requested: requestedFolder });
     if (!onShelf) throw new Error(`${requestedFolder} is not a folder on ${manager.name}'s shelf.`);
   }
+  // The seat each CV is sent for, when the send named no vacancy: only the folder (the workspace), or the area
+  // and the job in words (booking the district manager's interview). See folder-seat.ts.
+  const openSeats = sentForPosition?.vacancyId || shelves.length === 0 ? [] : await openSeatsOrNone(manager.hrId);
+  const positionByCandidate: Record<string, SentForPosition> = {};
   const folderByCandidate: Record<string, string | null> = {};
   const filedIn: Array<{ candidateName: string; folder: string | null }> = [];
   for (const candidate of candidates) {
@@ -2402,6 +2407,8 @@ export async function sendCandidatesToManager(
             requested: requestedFolder,
           });
     folderByCandidate[candidate.id] = folder;
+    const seat = openSeatForFolder({ boards: shelves, candidate, folder, vacancies: openSeats, words: sentForPosition });
+    if (seat) positionByCandidate[candidate.id] = positionOfSeat(seat);
     filedIn.push({
       candidateName: candidate.fullName,
       folder: shelves.length === 0 ? null : (folder ?? OTHER_CVS_FOLDER_LABEL),
@@ -2414,6 +2421,7 @@ export async function sendCandidatesToManager(
     folderByCandidate,
     managerHrId: manager.hrId,
     position: sentForPosition,
+    positionByCandidate,
   });
 
   // Sending IS a decision, so it moves each candidate out of "nobody has looked at this yet" —
@@ -2434,6 +2442,22 @@ export async function sendCandidatesToManager(
   }
 
   return { ...sent, candidateNames: candidates.map((candidate) => candidate.fullName), folders: filedIn };
+}
+
+/**
+ * The open seats a send can be matched to. A failed read is logged and answers none: the seat only labels the
+ * send, so it never stops a CV reaching the manager.
+ */
+async function openSeatsOrNone(managerHrId: string): Promise<VacancyOption[]> {
+  try {
+    return await listOpenVacancyOptions();
+  } catch (error) {
+    logError("Recruitment: the open seats could not be read, so a send was recorded without its seat", {
+      error,
+      labels: { event: "recruitment_send_open_seats_unreadable", managerHrId },
+    });
+    return [];
+  }
 }
 
 /** Loads a specific set of candidates, batched because the id list comes from a multi-select. */

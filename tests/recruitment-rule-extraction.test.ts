@@ -28,7 +28,9 @@ import {
   extractEducationHistory,
   findDegree,
   findFaculty,
+  findGrade,
   findGraduationYear,
+  findLanguages,
 } from "../src/lib/recruitment/rule-extraction/education.ts";
 import { resolveGovernorate, parseFullDate, readLabelledValue } from "../src/lib/recruitment/rule-extraction/personal.ts";
 import { classifyHeading, linesOfKinds, sliceCvSections } from "../src/lib/recruitment/rule-extraction/sections.ts";
@@ -508,6 +510,66 @@ function runExperienceFieldsTests() {
   assert.equal(mixedYears?.confidence, "low");
 }
 
+function runLanguageLevelTests() {
+  // 46 of 230 real CVs had the wrong level (31 Dec 2026), nearly all "English: Native": the level was read off
+  // the whole line, and "Arabic: Native | English: Good" is one line about two languages.
+  const levels = (line: string) =>
+    Object.fromEntries((findLanguages(sliceCvSections(["LANGUAGES", line]))?.value ?? []).map((entry): [string, unknown] => [String(entry.language), entry.proficiency ?? null]));
+
+  assert.deepEqual(levels("Arabic: Native | English: Upper-Intermediate"), { Arabic: "Native", English: "Very Good" });
+  assert.deepEqual(levels("Arabic (Native), English (Fluent)"), { Arabic: "Native", English: "Fluent" });
+  assert.deepEqual(levels("Arabic Native English Good"), { Arabic: "Native", English: "Good" }, "no separator at all");
+  assert.deepEqual(levels("Native Arabic and fluent English"), { Arabic: "Native", English: "Fluent" }, "the level comes first");
+  assert.deepEqual(levels("Arabic: Native | English"), { Arabic: "Native", English: null }, "🔴 a language never borrows its neighbour's level");
+  assert.deepEqual(levels("English: Intermediate (B2)"), { English: "Intermediate" }, "the CV's own word before the letters");
+  assert.deepEqual(levels("English: B2"), { English: "Very Good" });
+  assert.deepEqual(levels("English: Excellent"), { English: "Excellent" });
+}
+
+function runGradeTests() {
+  const grade = (...lines: string[]) => findGrade(sliceCvSections(["EDUCATION", "Bachelor of Pharmacy, Cairo University, 2019", ...lines]))?.value ?? null;
+
+  assert.equal(grade("Overall Grade: C+ | Graduation Project: Excellent"), "C+", "🔴 the project's grade is not the degree's");
+  assert.equal(grade("Graduation Project Grade: Excellent"), null, "a project's grade alone is no overall grade");
+  assert.equal(grade("Grade: Very Good", "Graduation Project: Excellent"), "Very Good");
+  assert.equal(grade("GPA: B"), "B");
+  assert.equal(grade("Grade: Above average"), null, "a word that starts with A is not the letter A");
+}
+
+function runDatesUnderTheTitleTests() {
+  // The title and the employer above the dates, bullets below them. The tail of the first wrapped bullet was
+  // filed as the employer.
+  const jobs = extractWorkHistory(
+    sliceCvSections([
+      "EXPERIENCE",
+      "Relationship Officer",
+      "Example Bank | Cairo, Egypt",
+      "Aug 2025 - Present",
+      "• Advised clients on products that suit their",
+      "individual financial needs.",
+      "Example Pharmacy | Giza, Egypt",
+      "Pharmacist",
+      "Jan 2023 - Jul 2025",
+      "• Dispensed prescriptions.",
+    ]),
+  );
+  assert.deepEqual(
+    jobs.map((job) => [job.jobTitle, job.employer]),
+    [
+      ["Relationship Officer", "Example Bank"],
+      ["Pharmacist", "Example Pharmacy"],
+    ],
+    "🔴 the lines above the dates name the job, in either order",
+  );
+  assert.doesNotMatch(JSON.stringify(jobs[0]), /Example Pharmacy/, "the next job's heading is not a duty of this one");
+
+  // The layout that was always read, dates first and the title under them, reads as it did.
+  const titleUnder = extractWorkHistory(
+    sliceCvSections(["EXPERIENCE", "Jan 2022 - Present", "Medical Representative — Example Pharma", "• Visited clinics."]),
+  );
+  assert.deepEqual(titleUnder.map((job) => [job.jobTitle, job.employer]), [["Medical Representative", "Example Pharma"]]);
+}
+
 function runEndToEndTests() {
   const result = runRuleCvExtraction(SAMPLE_CV, {
     senderEmail: "tareknabil88@example.org",
@@ -928,6 +990,9 @@ export function runRecruitmentRuleExtractionTests() {
   runGraduationYearTests();
   runWorkTests();
   runExperienceFieldsTests();
+  runLanguageLevelTests();
+  runGradeTests();
+  runDatesUnderTheTitleTests();
   runEndToEndTests();
   runMergeTests();
   runEscalationTests();
