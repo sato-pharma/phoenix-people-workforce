@@ -155,6 +155,7 @@ export function runCiRunnerSwitchTests() {
 
   assertSetupScripts();
   assertCiJobLedger();
+  assertLibraryUpdatesShareMachines();
 }
 
 // ── THE SETUP SCRIPTS: both CPU types, a pinned checksum each, and a token nothing can print ─────
@@ -467,6 +468,87 @@ function assertCiJobLedger() {
       entry.billedPerRun,
       `CI_JOBS_BY_EVENT.${event}: billedPerRun is ${entry.billedPerRun} but its note says ${note[1]} billed min/run. Change ` +
         `the two together, so the number always has a date and a source.`,
+    );
+  }
+}
+
+// ── LIBRARY UPDATES SHARE FIVE MACHINES, AND NOBODY ELSE EVER WAITS BEHIND THEM ───────────────────
+//
+// WHY (2026-12-31). The organization's free plan runs 20 jobs at once. A rewrite of the history restarted 13
+// pull requests and `main` in the same seconds; nine were Dependabot's and took about half of the CI minutes,
+// so a job that normally waits 7 seconds waited up to 7.5 minutes, the owner's merges included. He chose to let
+// the updates use fewer machines. The groups are EVALUATED below for real runs rather than matched as text:
+// what matters is which runs share a group, and a group shared by accident would hold a production release.
+type CiRun = { head_ref: string; run_id: number };
+
+/** The job-level `concurrency:` of one ci.yml job: its group expression, and its other keys as written. */
+function jobConcurrency(id: string): { expression: string; rest: string[] } {
+  const lines = live("ci.yml").map(({ text }) => text);
+  const start = lines.indexOf(`  ${id}:`, lines.indexOf("jobs:"));
+  assert.ok(start > 0, `ci.yml no longer declares a \`${id}\` job`);
+  const length = lines.slice(start + 1).findIndex((text) => /^ {2}\S/.test(text));
+  const body = lines.slice(start + 1, length === -1 ? undefined : start + 1 + length);
+  const at = body.indexOf("    concurrency:");
+  assert.ok(at >= 0, `ci.yml job \`${id}\` has no \`concurrency:\`, so nine library updates can take every machine again (31 Dec 2026)`);
+  const block: string[] = [];
+  for (const text of body.slice(at + 1)) {
+    if (!/^ {6}\S/.test(text)) break;
+    block.push(text.trim());
+  }
+  const group = block.map((text) => /^group: \$\{\{ (.+) \}\}$/.exec(text)).find(Boolean);
+  assert.ok(group, `ci.yml job \`${id}\`: its concurrency group is not one \${{ }} expression`);
+  return { expression: group[1], rest: block.filter((text) => !text.startsWith("group:")) };
+}
+
+/** What GitHub would name the group. `&&`, `||` and quoted strings mean the same in both languages here. */
+function groupName(expression: string, run: CiRun, part: number): string {
+  const evaluate = new Function("startsWith", "format", "github", "matrix", `return (${expression});`) as (...args: unknown[]) => unknown;
+  return String(
+    evaluate(
+      (text: string, prefix: string) => text.toLowerCase().startsWith(prefix.toLowerCase()),
+      (template: string, ...values: unknown[]) => template.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)])),
+      run,
+      { part },
+    ),
+  );
+}
+
+function assertLibraryUpdatesShareMachines() {
+  const statics = jobConcurrency("static");
+  const units = jobConcurrency("unit");
+  const parts = ciJobs().find((job) => job.id === "unit")?.matrix?.map(Number) ?? [];
+  assert.ok(parts.length > 0, "ci.yml's `unit` job has no matrix parts to count");
+  const groups = (run: CiRun) => [groupName(statics.expression, run, 0), ...parts.map((part) => groupName(units.expression, run, part))];
+
+  const updates = [
+    { head_ref: "dependabot/npm_and_yarn/playwright-8b903335f3", run_id: 101 },
+    { head_ref: "dependabot/github_actions/actions-minor-and-patch-e3816ebe21", run_id: 102 },
+  ];
+  assert.deepEqual(groups(updates[0]), groups(updates[1]), "two library updates must share their groups, or each new one takes machines of its own");
+  assert.equal(new Set(groups(updates[0])).size, parts.length + 1, "each job of one update needs a lane of its own, or an update's parts wait for each other");
+
+  // A push to main and a dispatch have an empty head_ref. Two merges, two of his pull requests, a dispatch:
+  // no group is ever shared, between two of these runs or with the library updates.
+  const own = [
+    { head_ref: "", run_id: 201 },
+    { head_ref: "", run_id: 202 },
+    { head_ref: "codex/leave-years-ending", run_id: 203 },
+    { head_ref: "codex/weekly-deps-refresh-2026-12-27", run_id: 204 },
+    { head_ref: "codex/leave-years-ending", run_id: 205 },
+  ];
+  const names = [...groups(updates[0]), ...own.flatMap(groups)];
+  assert.equal(
+    new Set(names).size,
+    names.length,
+    `a run that is not a library update shares a concurrency group, so it would WAIT behind another run — on \`main\` that holds the release: ${names.join(", ")}`,
+  );
+
+  for (const [id, { rest }] of Object.entries({ static: statics, unit: units })) {
+    assert.deepEqual(
+      rest,
+      ["queue: max"],
+      `ci.yml job \`${id}\` must queue with exactly \`queue: max\`. GitHub's default keeps one waiting job and cancels the ` +
+        `rest, and \`cancel-in-progress\` cancels the running one: either turns \`checks\` red on an update that did nothing wrong.`,
     );
   }
 }

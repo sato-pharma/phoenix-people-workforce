@@ -18,6 +18,39 @@ run their code on the company's own machine. The order is: make the repository p
 follow the 5 Nov section. Whether the repository stays public is the owner's decision, on GitHub's own
 Settings page.
 
+## 2026-12-31 — twenty jobs at once is the whole organization's limit, and library updates share five of them
+
+**What was seen.** CI looked slow and seemed to run one job at a time. Measured from the jobs API, `started_at`
+minus `created_at` for every job:
+
+| When (Cairo) | Jobs running at once | Jobs waiting | Longest wait for a machine |
+| --- | --- | --- | --- |
+| seven sampled days, 14 to 30 December | not measured | not measured | 23 s, median 2 to 7 s |
+| 31 December, 04:50 to 05:20 | 20, flat | up to 48 | 457 s |
+| 31 December, 05:23 | 4 | 0 | back to normal |
+
+**Why.** GitHub's free plan runs 20 jobs at once for the organization, public repository or not, and a job past
+that waits. At 04:56:13 a rewrite of the repository's history force-pushed every branch, which restarted CI on
+13 open pull requests and on `main` within seconds. Nine of the 13 were Dependabot's. They ran a second time at
+05:05 and used about half of the CI minutes of that half hour. The jobs themselves were no slower than before.
+
+**What changed (owner, 31 December).** On a pull request whose branch starts with `dependabot/`, `static` and each
+`unit` part join a concurrency group that every library update shares. One `static` and one of each part run at a
+time, so all the updates together hold five machines at most (`validate` and `checks` take seconds and are not
+limited). Every test still runs; nine updates at once take about half an hour instead of filling the plan.
+
+- 🔴 **`queue: max` stays.** GitHub's default keeps one waiting job per group and cancels the others, which would
+  turn `checks` red on updates that did nothing wrong.
+- 🔴 **Every other run gets a group named after its own run id**, so `main`, the owner's pull requests, the weekly
+  refresh and a dispatch never wait behind another run. A shared group there would hold a production release.
+- An open update keeps the workflow file it was last tested with, so it takes turns from its next push on.
+
+`tests/ci-runner-switch.test.ts` evaluates both group expressions for library updates, merges, pull requests and a
+dispatch, and fails if two runs that must not share a group do.
+
+**Before the next history rewrite:** it restarts every open pull request at once. Close or merge what is finished
+first.
+
 ## 2026-11-05 — CI moves to a free self-hosted machine, behind one repository variable
 
 **This was the current state from 5 Nov 2026 until the repository became public; it is the route back if
