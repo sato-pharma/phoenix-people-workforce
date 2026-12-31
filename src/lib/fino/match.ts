@@ -96,7 +96,7 @@ export const LITTLE: ReadonlySet<string> = new Set("why what whats how who did i
 /** They say when, not what: «تحقيق الشهر ده» is about the achievement, though ten questions hold «الشهر». */
 const PERIOD = new Set("شهر شهري month monthly يوم نهارده انهارده today اسبوع week سنه year امبارح yesterday بكره tomorrow فات فاتت جاي جايه last next previous اخر دا يناير فبراير مارس ابريل مايو يونيو يوليو اغسطس سبتمبر اكتوبر نوفمبر ديسمبر january february march april june july august september october november december".split(" "));
 
-const isPeriod = (word: string): boolean => PERIOD.has(word.replace(/^ال/, ""));
+export const isPeriod = (word: string): boolean => PERIOD.has(word.replace(/^ال/, ""));
 
 /** Every question with its two scores, the likeliest first: all the words, then the words that carry the meaning. */
 export function rankQuestions(questions: ReadonlyArray<readonly [string, FinoAsked]>, typed: string): Array<[string, number, number]> {

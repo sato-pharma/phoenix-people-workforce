@@ -10,7 +10,7 @@ import { closingKey } from "./closing-answers.ts";
 import { asksHow, withoutHow } from "./how.ts";
 import type { CustomerFinder, NamedCustomers } from "./customers.ts";
 import { asksIfLeaveMoves } from "./leave-moves.ts";
-import { isAnswer, isHalfUnderstood, isSlipOf, LITTLE, matchScore, meansThePage, normal, rankQuestions, spokenWords } from "./match.ts";
+import { isAnswer, isHalfUnderstood, isPeriod, isSlipOf, LITTLE, matchScore, meansThePage, normal, rankQuestions, spokenWords } from "./match.ts";
 import { peopleFinder, type NamedPeople } from "./named-people.ts";
 import { isAnIdea, isOnlyTalk, talkOf, type FinoTalk } from "./talk.ts";
 import { repKey, WEAKEST, type RepList } from "./team-answers.ts";
@@ -31,6 +31,8 @@ export type Meaning = {
   made: Made[];
   /** The closest ones, when nothing fits. */
   near: string[];
+  /** He knows every word that matters, or the words name somebody or something of theirs. Otherwise the free AI is asked what is meant (`ai-reader.ts`). */
+  sure: boolean;
   talk: FinoTalk | null;
   /** The person's own customer that the words name (a rep's). */
   who: NamedCustomers<FinoPerson> | null;
@@ -87,6 +89,12 @@ const meaningful = (typed: string) => [...new Set(spokenWords(typed).filter((wor
 /** It knows every word that matters: a guide stands under a question only then. */
 const knowsAll = (question: FinoQuestion, typed: string): boolean => meaningful(typed).every((word) => matchScore(question, word) > 0);
 
+/** The same, but for when it is asked about and small numbers: «تحقيقي الشهر اللي فات» is about the achievement whatever the month. */
+const knowsTheThing = (question: FinoQuestion, typed: string): boolean => {
+  const said = meaningful(typed).filter((word) => !isPeriod(word) && !/^\d+$/.test(word));
+  return said.length > 0 && said.every((word) => matchScore(question, word) > 0);
+};
+
 /** Prepared once for a person, then asked on every key they press. */
 export function understander(known: Known, customers: CustomerFinder<FinoPerson> | null): (typed: string) => Meaning {
   // A `typed` question is known by a rule of its own, so it is never one of several offered.
@@ -135,18 +143,19 @@ export function understander(known: Known, customers: CustomerFinder<FinoPerson>
   }
 
   return (typed) => {
-    const nothing: Meaning = { ask: null, good: [], guides: [], idea: false, made: [], near: [], talk: null, who: null };
-    if (isOnlyTalk(typed)) return { ...nothing, talk: talkOf(typed)! };
+    const nothing: Meaning = { ask: null, good: [], guides: [], idea: false, made: [], near: [], sure: false, talk: null, who: null };
+    const certain: Meaning = { ...nothing, sure: true };
+    if (isOnlyTalk(typed)) return { ...certain, talk: talkOf(typed)! };
 
     const ranked = rankQuestions(questions, typed);
     // The name of a page nobody asks a question about: the page is offered, not the nearest question.
-    if (ranked.length && meansThePage(byId.get(ranked[0][0]), typed, known.pages)) return nothing;
+    if (ranked.length && meansThePage(byId.get(ranked[0][0]), typed, known.pages)) return certain;
     // A guide's own title, pressed or typed whole, is that guide.
     const titled = titles.get(normal(typed));
-    if (titled) return { ...nothing, good: [titled] };
-    if (isAnIdea(typed)) return { ...nothing, idea: true, near: ranked.slice(0, 3).map(([id]) => id) };
+    if (titled) return { ...certain, good: [titled] };
+    if (isAnIdea(typed)) return { ...certain, idea: true, near: ranked.slice(0, 3).map(([id]) => id) };
 
-    if (leaveMoves && asksIfLeaveMoves(typed)) return { ...nothing, good: [leaveMoves] };
+    if (leaveMoves && asksIfLeaveMoves(typed)) return { ...certain, good: [leaveMoves] };
 
     const seen = toSee(typed);
     const good = seen ?? ranked.filter(isAnswer).slice(0, 5);
@@ -159,32 +168,33 @@ export function understander(known: Known, customers: CustomerFinder<FinoPerson>
     // something is done is another question, unless the name is surely one of theirs.
     const who = customers?.(typed) ?? null;
     const talksOfThem = who && (who.match === "sure" ? !(how && steps.length) : !how && ranked.length > 0 && (ranked[0][0] === "doc" || !isAnswer(ranked[0])));
-    if (talksOfThem) return { ...nothing, who };
+    // A name nobody has may be no name at all: «دكتور mazorthomsh».
+    if (talksOfThem) return { ...nothing, sure: who.match !== "none", who };
 
     const person = how ? null : named?.(typed) ?? null;
     const made = person ? aColleague(person, typed) : [];
-    if (made.length) return { ...nothing, ask: made.length > 1 ? "which" : null, made };
+    if (made.length) return { ...certain, ask: made.length > 1 ? "which" : null, made };
     if (!how) {
       const products = known.products.length ? aProduct(typed) : [];
-      if (products.length) return { ...nothing, ask: products.length > 1 ? "which" : null, made: products };
-      if (known.finds && !own && looksForCustomers(typed)) return { ...nothing, made: [{ ar: `دوّر في لستات الفريق: ${typed.trim()}`, en: `Search the team's lists: ${typed.trim()}`, i: "map-pin", id: `@${findKey(typed)}`, page: "Phoenix CRM" }] };
+      if (products.length) return { ...certain, ask: products.length > 1 ? "which" : null, made: products };
+      if (known.finds && !own && looksForCustomers(typed)) return { ...certain, made: [{ ar: `دوّر في لستات الفريق: ${typed.trim()}`, en: `Search the team's lists: ${typed.trim()}`, i: "map-pin", id: `@${findKey(typed)}`, page: "Phoenix CRM" }] };
     }
 
     if (how && steps.length) {
       const best = steps.slice(0, 4);
-      return { ...nothing, ask: fitsMoreThanOne(best) ? "which" : null, good: best.map(([id]) => id), guides: [] };
+      return { ...nothing, ask: fitsMoreThanOne(best) ? "which" : null, good: best.map(([id]) => id), guides: [], sure: knowsTheThing(byId.get(best[0][0])!, withoutHow(typed)) };
     }
     // «ازاي اطبع الشهادة» shares only its «ازاي» with a question about the incentive: the word for "how" is no answer.
     const thing = how ? withoutHow(typed) : typed;
     if (how && thing && !rankQuestions(questions, thing).some(isAnswer)) return { ...nothing };
     if (!good.length) {
-      if (steps.length) return { ...nothing, ask: fitsMoreThanOne(steps) ? "which" : null, good: steps.slice(0, 4).map(([id]) => id) };
-      if (saysNothingYet(typed)) return { ...nothing, ask: "what" };
+      if (steps.length) return { ...nothing, ask: fitsMoreThanOne(steps) ? "which" : null, good: steps.slice(0, 4).map(([id]) => id), sure: knowsTheThing(byId.get(steps[0][0])!, typed) };
+      if (saysNothingYet(typed)) return { ...certain, ask: "what" };
       return { ...nothing, near: ranked.slice(0, 3).map(([id]) => id) };
     }
     // "The lowest ten reps" is the ranking read from its other end; both ends asked together is the question itself.
-    if (good[0][0] === "best" && LOWEST.test(normal(typed)) && !HIGHEST.test(normal(typed))) return { ...nothing, made: [{ ar: WEAKEST.ar, en: WEAKEST.en, i: "target", id: `@${WEAKEST.key}`, page: pageOf("best") }] };
+    if (good[0][0] === "best" && LOWEST.test(normal(typed)) && !HIGHEST.test(normal(typed))) return { ...certain, made: [{ ar: WEAKEST.ar, en: WEAKEST.en, i: "target", id: `@${WEAKEST.key}`, page: pageOf("best") }] };
     const half = good.every(([id]) => isHalfUnderstood(byId.get(id)!, typed));
-    return { ...nothing, ask: half ? "half" : fitsMoreThanOne(good) ? "which" : null, good: good.map(([id]) => id), guides: steps.map(([id]) => id).filter((id) => knowsAll(byId.get(id)!, typed)).slice(0, 2) };
+    return { ...nothing, ask: half ? "half" : fitsMoreThanOne(good) ? "which" : null, good: good.map(([id]) => id), guides: steps.map(([id]) => id).filter((id) => knowsAll(byId.get(id)!, typed)).slice(0, 2), sure: !half && knowsTheThing(byId.get(good[0][0])!, seen ? withoutHow(typed).replace(SEES, " ") : typed) };
   };
 }

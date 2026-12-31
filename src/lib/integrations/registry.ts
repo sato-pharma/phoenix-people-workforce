@@ -388,6 +388,22 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     ],
   },
 
+  {
+    id: "cloudflare-workers-ai",
+    name: "Cloudflare Workers AI",
+    provider: "Cloudflare",
+    category: "AI",
+    usedFor: "Says which of Fino's questions an employee means when Fino is not sure, and reads CVs for meaning when OpenAI cannot.",
+    credential: { kind: "env", anyOf: [["CLOUDFLARE_AI_TOKEN"]] },
+    health: { kind: "ai-failures", routePrefix: "/ai/fino_reader/" },
+    notes: [
+      "Data note: for Fino, the words an employee typed and the titles of that employee's own questions are sent, with the names Fino knows taken out. No HR ID, no figure and no answer is sent.",
+      "Cloudflare's published terms (read 31 Dec 2026): it does not keep what it is sent and does not train on it.",
+      "Free: 10,000 units a day from midnight UTC, about 590 of a medical rep's questions. Fino stops at 400 questions a day, and at 40 for one person.",
+      "With no key, Fino uses fixed rules alone and works as before.",
+    ],
+  },
+
   // ── Maps and location ──────────────────────────────────────────────────────────────────────────────────
   {
     id: "google-maps-server",

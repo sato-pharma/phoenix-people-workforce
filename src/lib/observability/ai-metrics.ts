@@ -37,6 +37,9 @@ export type AiCallComponent =
   // Its own entry: it reads a dispute's whole record and answers questions about it, so a cost or a
   // failure question about the Case Briefing is answered per feature, not per shared helper.
   | "dispute_case_briefing"
+  // `fino_reader` says which of Fino's own questions an employee means, when his own words are not sure (owner, 31 Dec
+  // 2026): one short call on Cloudflare's free allowance, capped by the day and by the person, and only an id comes back.
+  | "fino_reader"
   // `gemini_transcription` writes a CRM voice note out first since 24 Nov 2026 (owner: "Switch to Gemini");
   // `groq_transcription` answers when it cannot. Their own entries, so each engine's failures read apart.
   | "gemini_transcription"
@@ -153,6 +156,7 @@ const COMPONENT_LABELS: Record<AiCallComponent, string> = {
   chatgpt_connector_film_voice: "ChatGPT connector — the voice-over of a Phoenix film",
   cv_meaning_search: "CV Lookup — widening a meaning search into the words a CV would use",
   dispute_case_briefing: "Disputes — the case briefing and its questions",
+  fino_reader: "Fino — which ready question an employee means",
   gemini_transcription: "CRM spoken comment — Gemini speech to text",
   groq_transcription: "CRM spoken comment — Groq speech to text",
   needs_you_summary: "What needs you — the written summary on the daily board",

@@ -5,6 +5,7 @@
  *
  * A read that fails throws, and he says that the page could not be read. He never says a zero he is not sure of.
  */
+import { canAskCloudflareText } from "@/lib/ai/cloudflare-text";
 import { canAccess, filterEmployeeDirectoryForAccess, type AccessContext } from "@/lib/auth/permissions";
 import { isPageFencedForRole } from "@/lib/auth/seat-page-fences";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
@@ -558,6 +559,17 @@ async function allowedQuestions(access: AccessContext): Promise<Array<FinoQuesti
   return topics ? list.sort((a, b) => topics.names.indexOf(a.topic ?? "") - topics.names.indexOf(b.topic ?? "")) : list;
 }
 
+/** What a person's words can lead to, for the free AI that is asked when he is not sure: their questions, then their guides. */
+export async function questionsToChooseFrom(access: AccessContext): Promise<FinoQuestion[]> {
+  const mine = canonicalHrIdKey(access.hrId);
+  const line = getEmployeeDirectoryRows({ includeInactive: true }).then((rows) => rows.find((row) => canonicalHrIdKey(row.hrId) === mine)?.lineName ?? null);
+  const guides = line.then((name) => guidesFor(access, name)).catch((error) => {
+    unreadable("the how-to pages", error);
+    return [];
+  });
+  return [...(await allowedQuestions(access)), ...(await guides)];
+}
+
 /** The pages that ask a phone for its owner's fingerprint before they open. */
 const CRM_PAGES = "/employee-portals/field-crm";
 
@@ -880,6 +892,7 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
     person: me ? { call: callText(me), female: isWoman(me.gender), key: me.hrId } : { call: { ar: "دكتور", en: "Doctor" }, female: false, key: access.role },
     products,
     questions,
+    reads: keeps && canAskCloudflareText(),
     saved: state?.saved.filter((id) => questions.some((question) => question.id === id)) ?? [],
     today,
   };

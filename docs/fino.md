@@ -2,7 +2,8 @@
 
 Fino is the phoenix who stands at the foot of the screen. A person presses the bird, asks a question in Arabic or English,
 and gets the answer from their own data. The owner asked for it on 27 December 2026: a live assistant on each account's own
-data, free, with no AI. He was put live for the owner's account first, and opened
+data, free. No AI writes or works out an answer; since 31 December 2026 a free one may say which question is meant, where he
+is not sure ("Where he is not sure"). He was put live for the owner's account first, and opened
 for all 16 other jobs on 28 December 2026, on the owner's word.
 
 ## What he answers
@@ -24,6 +25,7 @@ as the signed-in person. Fino works out no figure and holds no rule of any modul
 | `hr/` | every HR page, for the Talent Acquisition seat and the HR Manager, in four groups |
 | `queues.ts` | what waits for a person's decision, on their own side of Phoenix |
 | `understand.ts` | what the typed words mean: the one decision, made in the browser |
+| `reader.ts` · `ai-reader.ts` | where he is not sure: what the free AI is told, and what is taken from its answer |
 | `how.ts` · `guides.ts` · `own-guides.ts` | how a thing is done, step by step |
 
 A `*-sources.ts` file asks the page; a `*-answers.ts` file only words it. `may` is the page's own gate, and it is asked
@@ -81,6 +83,41 @@ ones of Fino's (`own-guides.ts`) for what Support has no page for: validating a 
 Phoenix CRM by fingerprint (only for the reps the lock is on for), changing one's own sent plan, and correcting or cancelling a direct order. The names of the
 buttons they quote are checked against the screens in `tests/support-bot-guides.test.ts`. A new Support page needs an entry in
 `HOW`, or `tests/fino-how.test.ts` goes red.
+
+## Where he is not sure
+
+The owner asked on 31 December 2026 for a free AI "at least to be able to understand them", then for the free key with the
+most requests a day. `understand.ts` says `sure` when he knows every word that matters, or the words name somebody or
+something of theirs. Otherwise the first line of the box is "Work out what I mean", and pressing it, or Enter, asks
+`POST /api/fino/mean`. Nothing is asked while a person types, and the same words are asked once.
+
+**What leaves Phoenix**: the typed words, at most 280 letters, and the titles of the questions that person may ask, with their
+job title. The names he knows, whatever follows «دكتور», and any phone, e-mail or long number are taken out in the browser
+first (`withoutNames`). A name he does not know, typed without "Dr", stays. No HR id, no figure and no answer is ever sent.
+Cloudflare says it does not keep or train on what it is sent.
+
+**What comes back** is one id, taken only when it is on that person's own list; the question is then asked through
+`/api/fino/answer`, behind its page's own gate.
+
+| Fino alone | The AI | What happens |
+| --- | --- | --- |
+| nothing, or the same | one | it opens, and "not what I meant" stands under it |
+| another one | one | both are offered, the AI's first |
+| one or more | none | his own are offered as a guess |
+| nothing | none | "there is no ready answer", as before |
+| any | away, slow (7 s) or used up | exactly what he did before it, and the box leaves it alone for ten minutes |
+
+**Measured** on 31 December 2026, on 80 invented or renamed questions he was not sure of: he alone 52 right, the AI alone 65,
+the AI with his own guesses beside the words 72. By the table above 61 opened right, 6 were offered with the right one among
+them, 6 rightly had no answer, 3 opened wrong, 3 were offered without it and 1 wrongly had none. Where he was sure he was right
+54 times of 54.
+
+**The cost** is nothing: Cloudflare gives 10,000 units a day from midnight UTC, a question of a rep takes about 17, and the CV
+search reads on the same allowance. So he stops at 400 a day and 40 a person (`FINO_READS_A_DAY`, `FINO_READS_A_PERSON`). The
+busiest day so far had 74 typed questions. Groq's free key was as good and stops at 100 a day.
+
+When Cloudflare retires the model the call fails, the AI board shows `fino_reader`, and he goes on without it. The next model
+is one line (`CLOUDFLARE_TEXT_MODEL`), after the same measurement.
 
 ## Sales
 
