@@ -364,6 +364,7 @@ export const API_NO_UI: Readonly<Record<string, string>> = {
   "/api/auth": "Sign-in and session",
   "/api/dev-auth": "Developer sign-in",
   "/api/employee-portal": "Portal account (activation, profile photo)",
+  "/api/staff-photos": "A staff photo, drawn on every page that shows a face",
   "/api/whatsapp": "WhatsApp connection setup",
   "/api/support-bot/connect": "Phoenix Support's Confirm in Phoenix link (opened from the bot's chat on Telegram, never by a page)",
   "/api/errors": "Error reporter",

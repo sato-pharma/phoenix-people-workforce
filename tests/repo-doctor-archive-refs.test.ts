@@ -32,16 +32,18 @@
 
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
   NON_ARCHIVE_REF_PREFIXES,
   isArchiveRef,
+  ARCHIVE_REMOTE,
   archivePushTarget,
   laptopOnlyBranches,
   listArchiveRefs,
+  splitByHistory,
   strandedArchives,
 } from "../scripts/repo-doctor-archive-refs.mjs";
 
@@ -177,6 +179,23 @@ export function runRepoDoctorArchiveRefsTests(): void {
       "a namespace that SAYS something keeps it — the backup ref is read months later by someone "
         + "asking what this commit was, and refs/backups/wt-pr1843 alone does not answer that",
     );
+
+    // ── An archive goes to the private repository, and one from the old history goes nowhere ─────
+    const main = git(dir, ["rev-parse", "HEAD"]).trim();
+    const orphan = git(dir, ["commit-tree", "-m", "old history", `${main}^{tree}`]).trim();
+    git(dir, ["update-ref", "refs/backups/from-before", orphan]);
+    const all = listArchiveRefs(dir) ?? [];
+    const split = splitByHistory(all, git(dir, ["rev-list", "--max-parents=0", "HEAD"]).trim(), dir);
+    assert.deepEqual(split.old.map((entry) => entry.ref), ["refs/backups/from-before"], "a ref without today's first commit is old: never offered for a push");
+    assert.equal(split.current.length, all.length - 1, "and every other one is still checked");
+    assert.equal(splitByHistory(all, "0".repeat(40), dir).current.length, 0, "when git cannot tell, nothing is offered for a push");
+    git(dir, ["update-ref", "-d", "refs/backups/from-before"]);
+    assert.ok(!ARCHIVE_REMOTE.includes("phoenix-people-workforce"), "the archive repository is never this public one");
+    for (const file of ["scripts/repo-doctor.mjs", "scripts/prune-stale-branches.ps1"]) {
+      const lines = readFileSync(file, "utf8").split("\n").filter((line) => /git push/.test(line) && /refs\/backups|archivePushTarget/.test(line));
+      assert.ok(lines.length > 0, `${file} still archives`);
+      for (const line of lines) assert.doesNotMatch(line, /git push (--force )?origin/, `${file} must never archive to origin, which is public: ${line.trim()}`);
+    }
 
     // ── THE INVERSION: a namespace nobody has classified must be AUDITED, never ignored ───────
     assert.ok(

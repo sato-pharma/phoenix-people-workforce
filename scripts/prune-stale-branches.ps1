@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Safely reduce remote branch sprawl: mirror every remote branch tip to
-  refs/backups/* on origin (recoverable forever), then delete remote branches
+  refs/backups/* in the PRIVATE repository (never origin, which is public), then delete remote branches
   that are already merged into origin/main.
 
 .DESCRIPTION
@@ -24,7 +24,7 @@
 
 .NOTES
   Recovery of any deleted branch:
-    git fetch origin "refs/backups/*:refs/backups/*"
+    git fetch https://github.com/sato-pharma/phoenix-engineering-hub.git "refs/backups/<name>:refs/backups/<name>"
     git branch <name> refs/backups/<name>
 #>
 [CmdletBinding()]
@@ -36,6 +36,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$ArchiveRemote = 'https://github.com/sato-pharma/phoenix-engineering-hub.git'
 
 $keep = @(
   'main',
@@ -91,7 +92,7 @@ foreach ($name in $allRemote) {
 Write-Host ""
 Write-Host "Total remote branches: $($allRemote.Count)" -ForegroundColor White
 Write-Host "Protected (kept):       $($allRemote.Count - $toBackup.Count)"
-Write-Host "Will back up:           $($toBackup.Count)  -> refs/backups/<name> on origin"
+Write-Host "Will back up:           $($toBackup.Count)  -> refs/backups/<name> in the private repository"
 Write-Host "Merged into main:       $(@($merged | Where-Object { -not (Is-Protected $_) }).Count)"
 Write-Host "Stale unmerged (>$StaleDays d): $($staleCandidates.Count)  (deleted only with -IncludeStaleUnmerged)"
 Write-Host "Will DELETE:            $($toDelete.Count)" -ForegroundColor Yellow
@@ -110,9 +111,11 @@ if (-not $Execute) {
 }
 
 Write-Host ""
-Write-Host "Backing up $($toBackup.Count) branch tips to refs/backups/* on origin..." -ForegroundColor Cyan
+# 🔴 Never to origin: it is public, and a backup there can be downloaded by anybody (owner, 31 December 2026).
+Write-Host "Backing up $($toBackup.Count) branch tips to refs/backups/* in the private repository..." -ForegroundColor Cyan
 foreach ($name in $toBackup) {
-  git push --force origin "refs/remotes/origin/${name}:refs/backups/${name}" | Out-Null
+  git push --force $ArchiveRemote "refs/remotes/origin/${name}:refs/backups/${name}" | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "The backup of $name failed, so nothing was deleted." }
 }
 
 Write-Host "Deleting $($toDelete.Count) merged/stale remote branches..." -ForegroundColor Yellow
@@ -123,4 +126,4 @@ foreach ($name in $toDelete) {
 
 Write-Host ""
 Write-Host "Done. Recover any branch with:" -ForegroundColor Green
-Write-Host '  git fetch origin "refs/backups/*:refs/backups/*"; git branch <name> refs/backups/<name>'
+Write-Host "  git fetch $ArchiveRemote `"refs/backups/<name>:refs/backups/<name>`"; git branch <name> refs/backups/<name>"
