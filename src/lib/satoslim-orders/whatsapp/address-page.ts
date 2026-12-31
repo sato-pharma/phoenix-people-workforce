@@ -55,13 +55,14 @@ main{flex:1;padding-block:26px 40px}
 label{display:block;font-weight:700;font-size:1.1rem;color:var(--forest)}
 label small{font-weight:400;font-size:.92rem;color:var(--soft)}
 .hint{color:var(--soft);font-size:.95rem;line-height:1.5}
-input,select,textarea{display:block;width:100%;min-height:54px;margin-top:7px;padding:10px 14px;border:1.5px solid var(--edge);border-radius:3px;background:var(--paper);color:var(--ink);font:inherit;-webkit-appearance:none;appearance:none}
+input,select,textarea,button{border-radius:0}
+input,select,textarea{display:block;width:100%;min-height:54px;margin-top:7px;padding:10px 14px;border:1.5px solid var(--edge);background:var(--paper);color:var(--ink);font:inherit;-webkit-appearance:none;appearance:none}
 textarea{min-height:92px;resize:none;line-height:1.6}
 select{padding-inline-end:44px;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 9' fill='none' stroke='%231b4d0a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 7 7l5.5-5.5'/%3E%3C/svg%3E") no-repeat left 16px center/14px}
 .wrong input,.wrong select,.wrong textarea{border-color:var(--bad);border-width:2px}
 .say{color:var(--bad);font-weight:700;font-size:1rem;margin-top:6px}
-.note{border:2px solid var(--bad);border-radius:3px;color:var(--bad);font-weight:700;padding:10px 14px;margin-bottom:22px}
-.go{display:flex;width:100%;min-height:56px;align-items:center;justify-content:center;padding:8px 18px;border:0;border-radius:3px;background:var(--forest);color:var(--cream);font:700 1.18rem/1.4 "Cairo","Segoe UI",sans-serif;text-align:center;text-decoration:none;cursor:pointer}
+.note{border:2px solid var(--bad);color:var(--bad);font-weight:700;padding:10px 14px;margin-bottom:22px}
+.go{display:flex;width:100%;min-height:56px;align-items:center;justify-content:center;padding:8px 18px;border:0;background:var(--forest);color:var(--cream);font:700 1.18rem/1.4 "Cairo","Segoe UI",sans-serif;text-align:center;text-decoration:none;cursor:pointer}
 .go:hover{background:#14390a}
 .why{margin-top:12px;color:var(--soft);font-size:.95rem;text-align:center}
 .line{display:block;width:100%;height:auto;margin:6px 0 26px}

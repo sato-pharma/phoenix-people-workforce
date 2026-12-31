@@ -41,8 +41,8 @@ export async function takeSatoslimAddress(token: string, fields: SatoslimAddress
     const at = now.toISOString();
     const step = decideAddressForm(stateOf(chat), { at, fields, token }, ctx);
     if (step.outcome === "form_answered") return "done";
-    if (step.outcome === "form_closed" || !settings.addressFormEnabled) return "closed";
-    if (step.outcome === "form_incomplete") return "form";
+    if (!settings.addressFormEnabled) return "closed";
+    if (step.outcome !== "address_corrected") return step.outcome === "form_closed" ? "closed" : "form";
     const { answers, buyer_decision, current_question_key, status } = step.patch;
     // Taken once: of two presses in the same second, the one that lost reads the chat again and finds it answered.
     const landed = await saveSatoslimTurn(chat.id, chat.last_inbound_at, {
