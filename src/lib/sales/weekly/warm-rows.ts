@@ -4,8 +4,10 @@
  *
  * WHY (26 Dec 2026, "Make it faster"): row-cache.ts keeps the rows until they change, but a release starts a new
  * server with an empty memory, and there were about 40 releases in the day this was written. The first open after
- * each would still read 89,053 rows (4.5 to 27 s on production). The read happens before the new server takes
- * people over from the old one, or while they are signing in, and nobody waits for it.
+ * each would still read 89,053 rows (4.5 to 27 s on production). Nobody waits for it: the new server is given no
+ * visitor until the read has ended, however it ended (start-up-hold.ts, 31 Dec 2026). It used to begin 10 s after the
+ * start, and on a release whose CI was already green that was the moment people arrived: 6 to 23 s of a busy server and
+ * a busy database, and one answer in ten took over 3 s.
  *
  * It goes through loadWeeklyDashboard itself, the same read a manager's page makes, so what is kept is exactly what
  * the page asks for: the rows, and their re-pricing and de-cumulation. The answer is thrown away. A failure costs
@@ -15,9 +17,10 @@
 import { logInfo, logWarning } from "@/lib/observability/log";
 import { unrefTimer } from "@/lib/platform/in-process-host";
 import { resolveProcessRole } from "@/lib/platform/process-role";
+import { holdVisitors } from "@/lib/platform/start-up-hold";
 
-/** Long enough for the server to be answering first; the read then runs beside the first requests. */
-export const WEEKLY_WARM_UP_DELAY_MS = 10_000;
+/** Long enough for the server to be listening first. Every second here is a second a release waits. */
+export const WEEKLY_WARM_UP_DELAY_MS = 3_000;
 
 let started = false;
 
@@ -46,13 +49,16 @@ export function startWeeklyRowsWarmUp(
   const refusal = weeklyWarmUpRefusal(env);
   if (refusal) return { reason: refusal, started: false };
   started = true;
+  const letVisitorsIn = holdVisitors();
   unrefTimer(
     setTimeout(() => {
       const at = Date.now();
-      read().then(
-        () => logInfo("weekly sales history is in memory", { context: { ms: Date.now() - at }, labels: { event: "weekly_rows_warmed" } }),
-        (error) => logWarning("weekly sales history was not read at start-up", { error, labels: { event: "weekly_rows_warm_up_failed" } }),
-      );
+      read()
+        .finally(letVisitorsIn)
+        .then(
+          () => logInfo("weekly sales history is in memory", { context: { ms: Date.now() - at }, labels: { event: "weekly_rows_warmed" } }),
+          (error) => logWarning("weekly sales history was not read at start-up", { error, labels: { event: "weekly_rows_warm_up_failed" } }),
+        );
     }, delayMs),
   );
   return { started: true };
