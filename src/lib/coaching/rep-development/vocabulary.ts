@@ -14,6 +14,10 @@ export const repDevelopmentTitle = "Rep Development";
 export const repDevelopmentLead =
   "Field coaching, the competency survey and the yearly appraisal of each Medical Representative, in one place.";
 
+/** The same line for a viewer the appraisal is closed to (access.ts, canOpenRepAppraisal). */
+export const repDevelopmentLeadWithoutAppraisal =
+  "Field coaching and the competency survey of each Medical Representative, in one place.";
+
 export const repDevelopmentTabs = {
   coaching: "Field Coaching Report",
   competency: "Competency Survey",

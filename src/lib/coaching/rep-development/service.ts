@@ -28,6 +28,7 @@ import {
   appraisalClosedToManagerBy,
   buildRepDevelopmentChainIndex,
   canChangeRepDevelopmentSettings,
+  canOpenRepAppraisal,
   canFillForRep,
   canGiveHrSignOff,
   canWriteCoachingReportForRep,
@@ -307,6 +308,8 @@ export type RepDevelopmentViewer = {
   /** The viewer writes a Field Coaching Report for this rep: his District Manager, or the Training Manager. */
   canWriteCoaching: boolean;
   canHrSignOff: boolean;
+  /** False where the appraisal is closed to this viewer (canOpenRepAppraisal): the record then carries nothing of it. */
+  canOpenAppraisal: boolean;
   /** False while Rep Development is closed to Medical Reps (rollout.ts): what is shared waits for them. */
   repsCanOpen: boolean;
   /**
@@ -532,6 +535,7 @@ export type RepDevelopmentRepRow = {
     daysSinceVisit: number | null;
   };
   competency: RepDevelopmentStatusKey;
+  /** Blank, whatever the rep's own stands at, where the workspace viewer's `canOpenAppraisal` is false. */
   appraisal: { status: RepDevelopmentStatusKey; finalRating: number | null; rating: string | null; provisional: boolean };
   /** What is to be done next for this rep and whose it is (next-step.ts); null when nothing is waiting. */
   next: RepDevelopmentNextStep | null;
@@ -557,6 +561,8 @@ export type RepDevelopmentWorkspace = {
     canChangeSettings: boolean;
     /** The Training Manager and the managers above the District Managers: the Field coaching board tab. */
     canOpenBoard: boolean;
+    /** False where the appraisal is closed to this viewer: the list then has no appraisal column at all. */
+    canOpenAppraisal: boolean;
   };
   reps: RepDevelopmentRepRow[];
   /** The days without a visit that make a rep overdue; null when the flag is off or the year is not this one. */
@@ -1068,7 +1074,9 @@ function toRecord(access: AccessContext, loaded: LoadedRep, owedDays: OwedCoachi
   // sent nothing of his survey or his appraisal.
   const otherFormsClosed = isRep && !REP_DEVELOPMENT_OPEN_TO_REPS;
   const survey = otherFormsClosed ? null : loaded.survey;
-  const appraisal = otherFormsClosed ? null : loaded.appraisal;
+  // A viewer the appraisal is closed to is sent nothing of it: not the paper, not its status, not its step.
+  const canOpenAppraisal = !otherFormsClosed && canOpenRepAppraisal(access);
+  const appraisal = canOpenAppraisal ? loaded.appraisal : null;
   return {
     appraisal: toAppraisalView(appraisal, { directory, rep, survey, today, viewer, year }),
     coaching: {
@@ -1095,7 +1103,7 @@ function toRecord(access: AccessContext, loaded: LoadedRep, owedDays: OwedCoachi
               access.hrId,
               overdue.overdue,
             ),
-            { canFill, canHrSignOff: viewer.canHrSignOff, isRep },
+            { appraisalClosed: !canOpenAppraisal, canFill, canHrSignOff: viewer.canHrSignOff, isRep },
           ),
     rep: {
       active: isActive(rep),
@@ -1111,6 +1119,7 @@ function toRecord(access: AccessContext, loaded: LoadedRep, owedDays: OwedCoachi
     viewer: {
       canFill,
       canHrSignOff: viewer.canHrSignOff,
+      canOpenAppraisal,
       canWriteCoaching,
       isRep,
       name: personName(loaded.viewerPerson),
@@ -1221,6 +1230,7 @@ export async function getRepDevelopmentWorkspace(
   const year = parseRepDevelopmentYear(options.year, today);
   const directory = await getEmployeeDirectoryRows({ includeInactive: true });
   const viewerPerson = findPerson(directory, access.hrId);
+  const canOpenAppraisal = canOpenRepAppraisal(access);
   const base = {
     awaitingYou: [] as CoachingAwaitingView[],
     owed: [] as OwedCoachingDayView[],
@@ -1230,6 +1240,7 @@ export async function getRepDevelopmentWorkspace(
       canChangeSettings: canChangeRepDevelopmentSettings(access),
       canFill: false,
       canWriteCoaching: false,
+      canOpenAppraisal,
       canOpenBoard: canOpenFieldCoachingBoard(access),
       isRep: false,
       name: personName(viewerPerson),
@@ -1274,7 +1285,7 @@ export async function getRepDevelopmentWorkspace(
       const average = averageFieldCoachingSummaries(
         repReports.map((row) => summarizeFieldCoaching(normalizeRatings(row.scores, fieldCoachingSkillKeys))),
       );
-      const appraisal = appraisalByRep.get(key) ?? null;
+      const appraisal = canOpenAppraisal ? (appraisalByRep.get(key) ?? null) : null;
       const survey = surveyByRep.get(key) ?? null;
       const canFill = canFillForRep(access, rep);
       const canWriteCoaching = canWriteCoachingReportForRep(access, rep);
@@ -1311,6 +1322,7 @@ export async function getRepDevelopmentWorkspace(
         managerName: personName(manager) ?? rep.managerName ?? null,
         name: personName(rep) ?? "Medical Representative",
         next: repDevelopmentNextStep(stepFacts(repReports, survey, appraisal, access.hrId, overdue.overdue), {
+          appraisalClosed: !canOpenAppraisal,
           canFill,
           canHrSignOff,
           isRep: false,
@@ -1918,11 +1930,27 @@ export type RepDevelopmentSettingsView = {
   /** Null until somebody saves the tab: the rules shown are then the starting ones. */
   updatedAt: string | null;
   updatedByName: string | null;
-  /** The three lines with the products a focus measure can name, A to Z. */
+  /**
+   * The viewer sets the appraisal's two measures too, the focus products and the pharmacy visits a day.
+   * False where the appraisal is closed to him: both are then sent blank, and a save keeps them as stored.
+   */
+  canSetAppraisalRules: boolean;
+  /** The three lines with the products a focus measure can name, A to Z. Empty without `canSetAppraisalRules`. */
   lines: Array<{ code: RepDevelopmentLineCode; name: string; products: Array<{ code: string; name: string }> }>;
 };
 
-async function buildSettingsView(): Promise<RepDevelopmentSettingsView> {
+async function buildSettingsView(access: AccessContext): Promise<RepDevelopmentSettingsView> {
+  if (!canOpenRepAppraisal(access)) {
+    const [row, directory] = await Promise.all([readRepDevelopmentSettingsRow(), getEmployeeDirectoryRows({ includeInactive: true })]);
+    const { focusProducts, pharmacyCallsPerDay } = repDevelopmentSettingsDefaults;
+    return {
+      canSetAppraisalRules: false,
+      lines: [],
+      settings: { ...row.settings, focusProducts, pharmacyCallsPerDay },
+      updatedAt: row.updatedAt,
+      updatedByName: personName(findPerson(directory, row.updatedBy)),
+    };
+  }
   const [row, directory, names, lineProducts] = await Promise.all([
     readRepDevelopmentSettingsRow(),
     getEmployeeDirectoryRows({ includeInactive: true }),
@@ -1930,6 +1958,7 @@ async function buildSettingsView(): Promise<RepDevelopmentSettingsView> {
     Promise.all(repDevelopmentLines.map((line) => loadTargetableProducts(line.code, null))),
   ]);
   return {
+    canSetAppraisalRules: true,
     lines: repDevelopmentLines.map((line, index) => {
       const products = (lineProducts[index] ?? []).map((product) => ({ code: product.productCode, name: product.productName }));
       const listed = new Set(products.map((product) => product.code));
@@ -1948,7 +1977,7 @@ async function buildSettingsView(): Promise<RepDevelopmentSettingsView> {
 /** The Settings tab, for the Training Manager and the Super Admin only. */
 export async function getRepDevelopmentSettingsView(access: AccessContext): Promise<RepDevelopmentSettingsView> {
   if (!canChangeRepDevelopmentSettings(access)) forbidden("only the Training Manager and the Administrator open the settings.");
-  return buildSettingsView();
+  return buildSettingsView(access);
 }
 
 /** One save of the Settings tab: the whole set of rules, refused whole when any of it does not fit. */
@@ -1961,7 +1990,14 @@ export async function saveRepDevelopmentSettings(access: AccessContext, input: u
   const problems = repDevelopmentSettingsProblems(input);
   if (problems.length > 0) throw new RepDevelopmentError(problems.join(" "));
   const next = normalizeRepDevelopmentSettings(input);
-  const current = await buildSettingsView();
+  // The appraisal's two measures belong to whoever opens the appraisal. A save by anybody else keeps
+  // them as they are stored, whatever it sent: a screen that does not show them must never empty them.
+  if (!canOpenRepAppraisal(access)) {
+    const stored = await readRepDevelopmentSettings();
+    next.focusProducts = stored.focusProducts;
+    next.pharmacyCallsPerDay = stored.pharmacyCallsPerDay;
+  }
+  const current = await buildSettingsView(access);
   for (const line of current.lines) {
     const offered = new Set(line.products.map((product) => product.code));
     if (next.focusProducts[line.code].productCodes.some((code) => !offered.has(code))) {
@@ -1969,7 +2005,7 @@ export async function saveRepDevelopmentSettings(access: AccessContext, input: u
     }
   }
   await writeRepDevelopmentSettings(next, hrIdForStorage(access.hrId));
-  return buildSettingsView();
+  return buildSettingsView(access);
 }
 
 // ─── Writes ───────────────────────────────────────────────────────────────────
@@ -2439,7 +2475,7 @@ async function saveAppraisal(
   }
 
   if (action === "hr") {
-    if (!canGiveHrSignOff(access)) forbidden("only the Training Manager signs for HR / L&D.");
+    if (!canGiveHrSignOff(access)) forbidden("only the Administrator signs for HR / L&D.");
     if (!existing?.shared_at) throw new RepDevelopmentError("The District Manager shares the appraisal before HR / L&D signs it.", 409);
     if (existing.hr_acknowledged_at) throw new RepDevelopmentError("HR / L&D has already signed this appraisal.", 409);
     const acknowledge = payload.acknowledge === true;
@@ -2551,6 +2587,9 @@ export async function saveRepDevelopment(
   // The coaching door alone may be open to reps: his survey and appraisal stay closed to him.
   if (loaded.isRep && !REP_DEVELOPMENT_OPEN_TO_REPS && input.form !== "coaching") {
     forbidden("this form is not open to Medical Representatives yet.");
+  }
+  if (input.form === "appraisal" && !canOpenRepAppraisal(access)) {
+    forbidden("the appraisal is not open to the Training Manager.");
   }
   let saved: { kind: RepDevelopmentSaveEventKind; report: string | null; coachHrId?: string } | null;
   if (input.form === "coaching") saved = await saveCoaching(access, loaded, input.action, input.payload);

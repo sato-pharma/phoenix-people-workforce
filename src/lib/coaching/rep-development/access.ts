@@ -15,7 +15,9 @@
 //   blind     the two halves of the Competency Survey are rated apart — "before looking at the
 //             self-rating" — so neither side is sent the other's ratings until both are handed in.
 //             The masking is done in the service, on the server, never by hiding a column.
-//   HR / L&D  the appraisal's third signature: the Training Manager or the Super Admin.
+//   HR / L&D  the appraisal's third signature: the Super Admin. It was the Training Manager's too until
+//             the owner closed the appraisal to that seat (31 Dec 2026, rollout.ts): the Training Manager
+//             reads and signs the other two forms' side and is sent nothing of an appraisal.
 //   closed    MANAGERS FIRST, REPS LATER (owner, 9 Dec 2026): until he opens it, a Medical Rep has no
 //             door at all — rollout.ts holds the one switch, and the matrix and the portal row read it.
 //
@@ -27,7 +29,10 @@ import { normalizeHrId, type AccessContext, type PhoenixRole } from "@/lib/auth/
 import type { EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
 import { resolveJobFunctionRole } from "@/lib/employees/job-function";
 import { hrIdsMatch } from "@/lib/hr-id";
-import { REP_DEVELOPMENT_REP_DOOR_OPEN } from "@/lib/coaching/rep-development/rollout";
+import {
+  REP_DEVELOPMENT_APPRAISAL_OPEN_TO_TRAINING_MANAGER,
+  REP_DEVELOPMENT_REP_DOOR_OPEN,
+} from "@/lib/coaching/rep-development/rollout";
 import {
   isWithinManagerHierarchy,
   reportsToManagerSeat,
@@ -119,14 +124,33 @@ export function writesFieldCoachingReports(viewer: RepDevelopmentViewer): boolea
   return canFillRepDevelopment(viewer) || (viewer.role === "Training Manager" && Boolean(normalizeHrId(viewer.hrId)));
 }
 
-export function canGiveHrSignOff(viewer: RepDevelopmentViewer): boolean {
-  return hrSignOffRoles.has(viewer.role);
+/**
+ * May this viewer be sent anything of a rep's Performance Appraisal? Asked after `canOpenRepDevelopment`:
+ * everyone that opens Rep Development, except the Training Manager since the owner closed it to that seat
+ * (31 Dec 2026; the switch is rollout.ts). The service asks it before it returns or saves an appraisal,
+ * so a hidden tab is never what keeps it closed. `openToTrainingManager` is a parameter so the test can
+ * ask both answers. The Medical Rep's own door onto it is REP_DEVELOPMENT_OPEN_TO_REPS.
+ */
+export function canOpenRepAppraisal(
+  viewer: Pick<RepDevelopmentViewer, "role">,
+  openToTrainingManager: boolean = REP_DEVELOPMENT_APPRAISAL_OPEN_TO_TRAINING_MANAGER,
+): boolean {
+  return viewer.role !== "Training Manager" || openToTrainingManager;
+}
+
+/** The appraisal's HR / L&D signature: nobody signs a paper that is closed to them. */
+export function canGiveHrSignOff(
+  viewer: RepDevelopmentViewer,
+  openToTrainingManager: boolean = REP_DEVELOPMENT_APPRAISAL_OPEN_TO_TRAINING_MANAGER,
+): boolean {
+  return hrSignOffRoles.has(viewer.role) && canOpenRepAppraisal(viewer, openToTrainingManager);
 }
 
 /**
  * Who changes the rules on the Settings tab — the overdue days, the reminder channels, the focus
  * products and the pharmacy visits a day (owner, 9 Dec 2026: "setting page for administrator and
- * OF-0006"): the Training Manager and the Super Admin, and nobody else reads the tab.
+ * OF-0006"): the Training Manager and the Super Admin, and nobody else reads the tab. The two rules
+ * that only score the appraisal are shown to, and saved by, whoever `canOpenRepAppraisal` says yes to.
  */
 export function canChangeRepDevelopmentSettings(viewer: RepDevelopmentViewer): boolean {
   return viewer.role === "Super Admin" || viewer.role === "Training Manager";

@@ -847,8 +847,9 @@ function hardBoundaryAllowedActions(role: PhoenixRole, resource: PermissionResou
       return [];
     case "rep_development":
       // The owner, 9 Dec 2026: the District Manager fills the three forms, the Medical Rep fills his own
-      // side and acknowledges, the Training Manager and the Super Admin give the HR / L&D sign-off
-      // (all `update`); the chain above, the CEO and the SFE Manager read. Nobody else, by any override.
+      // side and acknowledges, the Super Admin gives the HR / L&D sign-off, and the Training Manager
+      // writes and acknowledges Field Coaching Reports, the appraisal being closed to that seat since
+      // 31 Dec 2026 (all `update`; the service keeps the appraisal from him); the chain above, the CEO and the SFE Manager read. Nobody else, by any override.
       // MANAGERS FIRST, REPS LATER (owner, 9 Dec 2026): a Medical Rep holds nothing here until the
       // one switch in src/lib/coaching/rep-development/rollout.ts is opened on his word. Since 13 Dec 2026
       // the Field Coaching Report alone is open to him (REP_DEVELOPMENT_REP_DOOR_OPEN); the service

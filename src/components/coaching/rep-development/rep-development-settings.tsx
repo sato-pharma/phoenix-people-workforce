@@ -300,8 +300,8 @@ export function RepDevelopmentSettingsPanel() {
         <section className="min-w-0 space-y-3">
           <SectionHeading>Reminders</SectionHeading>
           <p className="text-sm leading-6 text-slate-600">
-            A District Manager is told when a step is waiting on that manager. The Training Manager is told when an appraisal is shared and waits
-            for the HR / L&amp;D signature. A Medical Representative is told nothing until Rep Development is opened to the reps. A notice
+            A District Manager is told when a step is waiting on that manager. The Training Manager is told when a Medical Representative
+            acknowledges a {fieldCoachingTitle}. A Medical Representative is told nothing until Rep Development is opened to the reps. A notice
             names the rep, the form and the step, never a score or a comment.
           </p>
           <div className="grid grid-cols-1 gap-2 @min-[620px]:grid-cols-3">
@@ -316,110 +316,115 @@ export function RepDevelopmentSettingsPanel() {
             </CheckTile>
           </div>
           <CheckTile checked={draft.reminders.weeklyDigest} onChange={(next) => changeReminder("weeklyDigest", next)}>
-            Send the weekly list: every Saturday morning, each District Manager and the Training Manager receive what is waiting on them
+            Send the weekly list: every Saturday morning, each District Manager receives what is waiting on that manager
           </CheckTile>
           {!anyChannel ? <RailNote tone="orange">All three channels are off: nothing is sent, the weekly list included.</RailNote> : null}
         </section>
 
-        <section className="min-w-0 space-y-3">
-          <SectionHeading>{`Focus products · ${kpiName("focus_products_share")}`}</SectionHeading>
-          <p className="text-sm leading-6 text-slate-600">
-            For each line, choose its focus products and the share of a rep&apos;s sales value they should reach. The {repDevelopmentTabs.appraisal}
-            {" "}then scores this KPI from the published Monthly Closing. A line left empty stays &ldquo;Not scored yet&rdquo;. An appraisal
-            keeps the products it was read with until its sales are read again.
-          </p>
-          <div className="grid grid-cols-1 gap-3 @min-[900px]:grid-cols-3">
-            {view.lines.map((line) => {
-              const entry = draft.focus[line.code];
-              const chosen = new Set(entry.productCodes);
-              const nameOf = new Map(line.products.map((product) => [product.code, product.name]));
-              const offered = line.products.filter((product) => !chosen.has(product.code));
-              const full = entry.productCodes.length >= FOCUS_PRODUCTS_MAX;
-              return (
-                <div className="min-w-0 space-y-3 border border-slate-200 bg-white p-3" key={line.code}>
-                  <p className="break-words text-sm font-black text-slate-900">{line.name}</p>
-                  {entry.productCodes.length === 0 ? (
-                    <p className="text-xs text-slate-500">No focus product chosen.</p>
-                  ) : (
-                    <ul className="space-y-1">
-                      {entry.productCodes.map((code) => {
-                        const name = nameOf.get(code) ?? "A product no longer on the list";
-                        return (
-                          <li className="flex items-start justify-between gap-2 border border-slate-200 px-2 py-1.5 text-xs" key={code}>
-                            <span className="min-w-0 break-words font-bold text-slate-900">{name}</span>
-                            <button
-                              aria-label={`Remove ${name} from ${line.name}`}
-                              className="shrink-0 text-slate-500 transition hover:text-rose-700"
-                              onClick={() => changeFocus(line.code, { productCodes: entry.productCodes.filter((item) => item !== code) })}
-                              type="button"
-                            >
-                              <X className="h-4 w-4" />
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                  <FormField hint={full ? `A line holds up to ${FOCUS_PRODUCTS_MAX} focus products.` : undefined} label="Add a focus product">
-                    <SearchableSelect
-                      aria-label={`Add a focus product to ${line.name}`}
-                      className="w-full"
-                      disabled={full || offered.length === 0}
-                      onValueChange={(code) => {
-                        if (code && !chosen.has(code)) changeFocus(line.code, { productCodes: [...entry.productCodes, code] });
-                      }}
-                      placeholder={offered.length === 0 ? "Every product is chosen" : "Search by product name"}
-                      value=""
+        {/* The two measures that only score the appraisal: shown to whoever the appraisal is open to (service.ts). */}
+        {view.canSetAppraisalRules ? (
+          <section className="min-w-0 space-y-3">
+            <SectionHeading>{`Focus products · ${kpiName("focus_products_share")}`}</SectionHeading>
+            <p className="text-sm leading-6 text-slate-600">
+              For each line, choose its focus products and the share of a rep&apos;s sales value they should reach. The {repDevelopmentTabs.appraisal}
+              {" "}then scores this KPI from the published Monthly Closing. A line left empty stays &ldquo;Not scored yet&rdquo;. An appraisal
+              keeps the products it was read with until its sales are read again.
+            </p>
+            <div className="grid grid-cols-1 gap-3 @min-[900px]:grid-cols-3">
+              {view.lines.map((line) => {
+                const entry = draft.focus[line.code];
+                const chosen = new Set(entry.productCodes);
+                const nameOf = new Map(line.products.map((product) => [product.code, product.name]));
+                const offered = line.products.filter((product) => !chosen.has(product.code));
+                const full = entry.productCodes.length >= FOCUS_PRODUCTS_MAX;
+                return (
+                  <div className="min-w-0 space-y-3 border border-slate-200 bg-white p-3" key={line.code}>
+                    <p className="break-words text-sm font-black text-slate-900">{line.name}</p>
+                    {entry.productCodes.length === 0 ? (
+                      <p className="text-xs text-slate-500">No focus product chosen.</p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {entry.productCodes.map((code) => {
+                          const name = nameOf.get(code) ?? "A product no longer on the list";
+                          return (
+                            <li className="flex items-start justify-between gap-2 border border-slate-200 px-2 py-1.5 text-xs" key={code}>
+                              <span className="min-w-0 break-words font-bold text-slate-900">{name}</span>
+                              <button
+                                aria-label={`Remove ${name} from ${line.name}`}
+                                className="shrink-0 text-slate-500 transition hover:text-rose-700"
+                                onClick={() => changeFocus(line.code, { productCodes: entry.productCodes.filter((item) => item !== code) })}
+                                type="button"
+                              >
+                                <X className="h-4 w-4" />
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                    <FormField hint={full ? `A line holds up to ${FOCUS_PRODUCTS_MAX} focus products.` : undefined} label="Add a focus product">
+                      <SearchableSelect
+                        aria-label={`Add a focus product to ${line.name}`}
+                        className="w-full"
+                        disabled={full || offered.length === 0}
+                        onValueChange={(code) => {
+                          if (code && !chosen.has(code)) changeFocus(line.code, { productCodes: [...entry.productCodes, code] });
+                        }}
+                        placeholder={offered.length === 0 ? "Every product is chosen" : "Search by product name"}
+                        value=""
+                      >
+                        <option value="">{offered.length === 0 ? "Every product is chosen" : "Search by product name"}</option>
+                        {offered.map((product) => (
+                          <option key={product.code} value={product.code}>
+                            {product.name}
+                          </option>
+                        ))}
+                      </SearchableSelect>
+                    </FormField>
+                    <FormField
+                      hint="Percent of the rep's sales value, 1 to 100."
+                      htmlFor={`rep-development-focus-share-${line.code}`}
+                      label="Target share"
                     >
-                      <option value="">{offered.length === 0 ? "Every product is chosen" : "Search by product name"}</option>
-                      {offered.map((product) => (
-                        <option key={product.code} value={product.code}>
-                          {product.name}
-                        </option>
-                      ))}
-                    </SearchableSelect>
-                  </FormField>
-                  <FormField
-                    hint="Percent of the rep's sales value, 1 to 100."
-                    htmlFor={`rep-development-focus-share-${line.code}`}
-                    label="Target share"
-                  >
-                    <input
-                      className={phxFieldClassName}
-                      id={`rep-development-focus-share-${line.code}`}
-                      inputMode="decimal"
-                      onChange={(event) => changeFocus(line.code, { targetSharePct: event.target.value })}
-                      placeholder="Not set"
-                      type="text"
-                      value={entry.targetSharePct}
-                    />
-                  </FormField>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+                      <input
+                        className={phxFieldClassName}
+                        id={`rep-development-focus-share-${line.code}`}
+                        inputMode="decimal"
+                        onChange={(event) => changeFocus(line.code, { targetSharePct: event.target.value })}
+                        placeholder="Not set"
+                        type="text"
+                        value={entry.targetSharePct}
+                      />
+                    </FormField>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
 
-        <section className="min-w-0 space-y-3">
-          <SectionHeading>{`Pharmacy visits · ${kpiName("pharmacy_coverage")}`}</SectionHeading>
-          <div className="grid grid-cols-1 gap-3 @min-[620px]:grid-cols-2">
-            <FormField
-              hint={`The pharmacy visits a working day asks of a Medical Representative, up to ${PHARMACY_CALLS_PER_DAY_MAX}. The appraisal scores the rep's pharmacy visits against it over the rep's own working days. Leave it empty and the KPI stays "Not scored yet". Stock checks are not measured.`}
-              htmlFor="rep-development-pharmacy-calls"
-              label="Pharmacy visits a working day"
-            >
-              <input
-                className={phxFieldClassName}
-                id="rep-development-pharmacy-calls"
-                inputMode="decimal"
-                onChange={(event) => change({ pharmacyCallsPerDay: event.target.value })}
-                placeholder="Not set"
-                type="text"
-                value={draft.pharmacyCallsPerDay}
-              />
-            </FormField>
-          </div>
-        </section>
+        {view.canSetAppraisalRules ? (
+          <section className="min-w-0 space-y-3">
+            <SectionHeading>{`Pharmacy visits · ${kpiName("pharmacy_coverage")}`}</SectionHeading>
+            <div className="grid grid-cols-1 gap-3 @min-[620px]:grid-cols-2">
+              <FormField
+                hint={`The pharmacy visits a working day asks of a Medical Representative, up to ${PHARMACY_CALLS_PER_DAY_MAX}. The appraisal scores the rep's pharmacy visits against it over the rep's own working days. Leave it empty and the KPI stays "Not scored yet". Stock checks are not measured.`}
+                htmlFor="rep-development-pharmacy-calls"
+                label="Pharmacy visits a working day"
+              >
+                <input
+                  className={phxFieldClassName}
+                  id="rep-development-pharmacy-calls"
+                  inputMode="decimal"
+                  onChange={(event) => change({ pharmacyCallsPerDay: event.target.value })}
+                  placeholder="Not set"
+                  type="text"
+                  value={draft.pharmacyCallsPerDay}
+                />
+              </FormField>
+            </div>
+          </section>
+        ) : null}
 
         <FormError>{error}</FormError>
         {saved ? <RailNote tone="emerald">Settings saved.</RailNote> : null}

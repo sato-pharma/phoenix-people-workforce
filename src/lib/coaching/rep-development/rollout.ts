@@ -23,6 +23,13 @@ export const REP_DEVELOPMENT_COACHING_OPEN_TO_REPS: boolean = true;
 /** Whether a Medical Rep has a door into Rep Development at all: the whole set, or the coaching report alone. */
 export const REP_DEVELOPMENT_REP_DOOR_OPEN: boolean = REP_DEVELOPMENT_OPEN_TO_REPS || REP_DEVELOPMENT_COACHING_OPEN_TO_REPS;
 
+// THE APPRAISAL IS CLOSED TO THE TRAINING MANAGER (owner, 31 Dec 2026: remove the appraisal from OF-0006).
+// The Field Coaching Report, the Competency Survey, the Field coaching board and the Settings tab stay as they
+// are; of the appraisal the Training Manager is sent nothing, saves nothing and is told nothing, and the
+// HR / L&D signature is the Super Admin's alone. Opening it again is setting this to `true` on the
+// owner's own word: access.ts, notify.ts and every screen read this one constant.
+export const REP_DEVELOPMENT_APPRAISAL_OPEN_TO_TRAINING_MANAGER: boolean = false;
+
 /** What a District Manager is told while the reps cannot open what is shared with them. */
 export const repDevelopmentClosedToRepsNotice =
   "Medical Representatives cannot open Rep Development yet. What you share or hand in here reaches them once it is opened to them.";
