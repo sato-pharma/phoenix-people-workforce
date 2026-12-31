@@ -54,13 +54,6 @@ const targets = [
   // resampling softness is invisible and a larger file would be paid for on every admin page. The
   // entry is a no-op (`withoutEnlargement`) that stops a later pass from shrinking it further.
   { dir: "brand", file: "identity-strip-emblem.png", resize: { height: 512 } },
-  // Employee profile photos — render at ~320×360 in PhoenixIdentityCard.
-  { dir: "images/hr", file: "B-100.jpg", resize: { width: 720 } },
-  { dir: "images/hr", file: "B-85.jpg", resize: { width: 720 } },
-  { dir: "images/hr", file: "B-94.jpg", resize: { width: 720 } },
-  { dir: "images/hr", file: "B-95.jpg", resize: { width: 720 } },
-  { dir: "images/hr", file: "B-96.jpg", resize: { width: 720 } },
-  { dir: "images/hr", file: "taha-mohamed.jpg", resize: { width: 720 } },
 ];
 
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;

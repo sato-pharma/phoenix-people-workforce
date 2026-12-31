@@ -565,7 +565,7 @@ export async function runDeductionsModuleSafetyTests(): Promise<void> {
   // `crm_id IS NULL` — so it caught the unmapped case and missed the
   // mapped-but-never-used one. Measured on July 2026 production data that miss
   // charged two Head Office managers for essentially their whole month:
-  // A-9 20 days / 30,967.74 EGP and A-8 16 days / 22,193.55 EGP, both with ZERO
+  // 20 days for one and 16 for the other, both with ZERO
   // CRM rows while punching in 36 and 13 times. B-155, with 44 CRM rows the
   // same month, is correctly still in scope.
   {

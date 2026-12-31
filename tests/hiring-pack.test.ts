@@ -949,13 +949,13 @@ function testFactsSaveAnchorsBaseSalaryEditThroughTheRealFormula() {
  */
 function testFactsSaveCarriesEveryEmployeeMasterField() {
   const carried = {
-    birthPlace: "الدقهلية - مركز بني عبيد",
+    birthPlace: "القاهرة - مدينة نصر",
     collegeMajor: "Pharmacy",
     contractDuration: "12",
     contractRenewalDate: "2027-12-01",
     kaabElamaalIssueDate: "2026-06-29",
-    kaabElamaalIssuer: "مكتب تشغيل دكرنس",
-    kaabElamaalNumber: "30107171201687202601",
+    kaabElamaalIssuer: "مكتب تشغيل مدينة نصر",
+    kaabElamaalNumber: "29801011234567202601",
     kaabElamaalRefund: "No",
     medicalInsuranceCardReceivedDate: "2026-12-10",
     probationEndDate: "2027-03-01",
@@ -979,7 +979,7 @@ function testFactsSaveCarriesEveryEmployeeMasterField() {
   const merged = hiringFactsEmployeeMutation(current, {
     fullName: "Yasmeen Yacob Merna",
     nameAr: "يمنى ياسر كريم عادل عبدالعزيز",
-    socialInsuranceNumber: "90392716",
+    socialInsuranceNumber: "90000001",
   });
 
   for (const [field, value] of Object.entries(carried)) {
@@ -990,7 +990,7 @@ function testFactsSaveCarriesEveryEmployeeMasterField() {
     );
   }
   assert.equal(merged.nameAr, "يمنى ياسر كريم عادل عبدالعزيز", "the edited Arabic name is what is saved");
-  assert.equal(merged.socialInsuranceNumber, "90392716");
+  assert.equal(merged.socialInsuranceNumber, "90000001");
   assert.equal(merged.healthCardNumber, "H-1");
   assert.equal(merged.socialInsuranceWage, 13077);
   assert.equal(merged.areaId, 1109, "an edit never empties the area of someone who holds a seat");

@@ -265,7 +265,7 @@ export async function runAutomatedPayrollThursdayHalfDayChargeTests() {
   assert.equal(b112Line.chargeableDays, 5);
 
   // ---- END TO END: the money the leaver actually loses ---------------------
-  // Ahmed Helal, B-3: base 16,500 + cost of living 2,000 + fuel 500 = 19,000 net, August = 31 days.
+  // One leaver: base 16,500 + cost of living 2,000 + fuel 500 = 19,000 net, August = 31 days.
   const basis = resolveLeaverBasis({
     source: {
       baseSalary: 16500,

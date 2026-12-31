@@ -231,10 +231,10 @@ export function runCvLinkedInAndSelectableTextTests() {
     assert.equal(safeCvLinkHref(refused), null, `a CV link never opens ${JSON.stringify(refused)}`);
   }
   assert.deepEqual(
-    findCvTextLinks("Giza • +20 120 702 7734 • ramy.samuel89@gmail.com • linkedin.com/in/ramytanas"),
+    findCvTextLinks("Giza • +20 120 000 0034 • name.sample89@gmail.com • linkedin.com/in/name-samp"),
     [
-      { start: 26, end: 49, href: "mailto:ramy.samuel89@gmail.com" },
-      { start: 52, end: 77, href: "https://linkedin.com/in/ramytanas" },
+      { start: 26, end: 49, href: "mailto:name.sample89@gmail.com" },
+      { start: 52, end: 77, href: "https://linkedin.com/in/name-samp" },
     ],
     "an email and a LinkedIn printed as plain text each become a link over exactly their own characters",
   );

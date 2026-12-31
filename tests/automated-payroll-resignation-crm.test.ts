@@ -15,8 +15,8 @@ import { resignationCrmDeduction } from "../src/lib/automated-payroll/recommend.
  *     the shared CRM tab capped Working+Non-Working at the WHOLE MONTH, so a
  *     leaver who worked 9 days of a 31-day month could show 22 "non-working"
  *     days — days AFTER he had already left — and be deducted for them
- *     (verified against a real July 2026 leaver, B-111: base 14,000, resigned
- *     9 July, would have been charged 10,266.67 for 22 days he was not employed).
+ *     (a leaver who resigned on 9 July would have been charged for 22 days he
+ *     was not employed).
  *
  *  2. 2026-08-30 — "in the CRM, it must prorate the net salary." The amount
  *     divided is the leaver's monthly NET (Base + Extra Cost of Living + Fuel),

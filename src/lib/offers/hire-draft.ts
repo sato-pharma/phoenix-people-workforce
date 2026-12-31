@@ -20,8 +20,8 @@ import type { OfferRecord, OfferVacancyOption } from "@/lib/offers/types";
  * starts from, and lets that chain do the rest.
  *
  * 🔴 THE PACKAGE IS THE **NET**, NOT THE GROSS, and this carried it as gross until 2026-09-29.
- * Measured that day against the five accepted offers whose employee record already exists, all
- * five agree to the pound: AI-0023 17,500 -> net 17,500 (gross 19,102.50), AI-0022 Elshikh 18,000 -> net 18,000 (gross 19,727.50), PD-0019 17,000 -> 17,000, PD-0020 18,500 -> 18,500, PD-0018 17,500 -> 17,500. The letter's "total monthly package" is
+ * Measured that day against the five accepted offers whose employee record already exists, the
+ * letter's package equals the record's net to the pound in all five. The letter's "total monthly package" is
  * what reaches the person's hand; gross is derived above it and is always larger. Writing it into
  * `grossSalary` put a number roughly 1,600–1,900 EGP light into the gross box of a form that
  * derives gross from net — visible, wrong, and exactly the kind of figure nobody re-reads.

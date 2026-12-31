@@ -45,9 +45,9 @@ function transfer(part: "first" | "second", overrides: Partial<StandingTransfer>
     firstMonthKey: "2026-11",
     lastMonthKey: "2027-10",
     payeeFullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh",
-    payeeFullNameAr: "أنور إبراهيم أحمد إبراهيم جاويش",
+    payeeFullNameAr: "عطا إسماعيل عبدالناصر إسماعيل جاويش",
     payeeBankName: "CIB",
-    payeeBankAccount: "100023050538",
+    payeeBankAccount: "100000000042",
     reason: "Transfer to Atta",
     active: true,
     ...overrides,
@@ -64,9 +64,9 @@ function registerRow(part: "first" | "second", overrides: Record<string, unknown
     first_month_key: "2026-11",
     last_month_key: "2027-10",
     payee_full_name_en: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh",
-    payee_full_name_ar: "أنور إبراهيم أحمد إبراهيم جاويش",
+    payee_full_name_ar: "عطا إسماعيل عبدالناصر إسماعيل جاويش",
     payee_bank_name: "CIB",
-    payee_bank_account: "100023050538",
+    payee_bank_account: "100000000042",
     reason: "Transfer to Atta",
     active: true,
     ...overrides,
@@ -177,7 +177,7 @@ export async function runAutomatedPayrollStandingTransfersTests() {
   const lines = world.rows("automated_payroll_non_employees");
   assert.deepEqual(
     lines.map((row) => `${String(row.part)}|${String(row.total_salary)}|${String(row.bank_account)}|${String(row.standing_transfer_id)}`).sort(),
-    ["first|1500|100023050538|st-first", "second|1500|100023050538|st-second"],
+    ["first|1500|100000000042|st-first", "second|1500|100000000042|st-second"],
   );
   assert.equal(world.rows("automated_payroll_audit").length, 1, "the seed is audited, to the same client");
 
@@ -205,11 +205,11 @@ export async function runAutomatedPayrollStandingTransfersTests() {
       {
         id: "rec-atta-first",
         part: "first",
-        full_name_ar: "أنور إبراهيم أحمد إبراهيم جاويش",
+        full_name_ar: "عطا إسماعيل عبدالناصر إسماعيل جاويش",
         full_name_en: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh",
         total_salary: 158_487,
         bank_name: "CIB",
-        bank_account: "100023050538",
+        bank_account: "100000000042",
         active: true,
         note: null,
       },
@@ -220,11 +220,11 @@ export async function runAutomatedPayrollStandingTransfersTests() {
         recurring_id: null,
         standing_transfer_id: "st-first",
         part: "first",
-        full_name_ar: "أنور إبراهيم أحمد إبراهيم جاويش",
+        full_name_ar: "عطا إسماعيل عبدالناصر إسماعيل جاويش",
         full_name_en: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh",
         total_salary: 1_500,
         bank_name: "CIB",
-        bank_account: "100023050538",
+        bank_account: "100000000042",
       },
     ],
   });
@@ -250,12 +250,11 @@ export async function runAutomatedPayrollStandingTransfersTests() {
   assert.match(migration, /add column if not exists standing_transfer_id uuid/);
   assert.match(migration, /on public\.automated_payroll_non_employees \(run_id, standing_transfer_id\)\s+where standing_transfer_id is not null/);
   assert.match(migration, /insert into recovery\.protected_tables/);
-  assert.match(migration, /'b10', p\.part, 1500, '2026-11', '2027-10'/, "the owner's two entries: 1,500 a part, November 2026 to October 2027");
-  assert.match(migration, /values \('first'\), \('second'\)/);
+  assert.doesNotMatch(migration, /insert into public\.automated_payroll_standing_transfers/, "a transfer is data, written to the database and never to this file");
   assert.doesNotMatch(migration, /grant[^;]*\bto (anon|authenticated)\b/i, "no grant to anon or authenticated");
 
   // ---- ONE LINE PER PAYEE PER PART ON THE SHEETS AND THE BANK FILES (owner, 2026-11-24) ----------
-  // "One line: 159,987" — the 1,500 transfer is ADDED onto the owner's own line of the same part and the
+  // "One line: 101,500" — the 1,500 transfer is ADDED onto the owner's own line of the same part and the
   // same account in the Excel and the CIB / FAB files; the run keeps the two stored rows.
   const line = (id: string, part: "first" | "second", amount: number, over: Partial<NonEmployeePayrollRow> = {}): NonEmployeePayrollRow => ({
     id,
@@ -265,7 +264,7 @@ export async function runAutomatedPayrollStandingTransfersTests() {
     fullNameEn: "Atta Ismaiel Abdelnaser Ismaiel Gaweesh",
     totalSalary: amount,
     bankName: "CIB",
-    bankAccount: "100023050538",
+    bankAccount: "100000000042",
     recurringId: null,
     standingTransferId: null,
     createdBy: "B-10",
@@ -274,28 +273,28 @@ export async function runAutomatedPayrollStandingTransfersTests() {
     ...over,
   });
   const november: NonEmployeePayrollRow[] = [
-    line("salary-1", "first", 158487),
+    line("salary-1", "first", 100000),
     line("transfer-1", "first", 1500, { standingTransferId: "st-first" }),
     line("wafaa", "first", 5000, { fullNameEn: "Wafaa Abdelwahab", bankName: "Instapay", bankAccount: "01000000000" }),
     line("salary-2", "second", 90000),
-    line("transfer-2", "second", 1500, { standingTransferId: "st-second", bankAccount: "1000 2305 0538" }),
+    line("transfer-2", "second", 1500, { standingTransferId: "st-second", bankAccount: "1000 0000 0042" }),
   ];
   const merged = mergeStandingTransferLinesForExport(november);
   assert.deepEqual(
     merged.map((row) => [row.part, row.fullNameEn, row.totalSalary]),
     [
-      ["first", "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", 159987],
+      ["first", "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", 101500],
       ["first", "Wafaa Abdelwahab", 5000],
       ["second", "Atta Ismaiel Abdelnaser Ismaiel Gaweesh", 91500],
     ],
-    "one line per payee per part: 159,987 in Part 1 and 91,500 in Part 2 (spaces in the account do not matter)",
+    "one line per payee per part: 101,500 in Part 1 and 91,500 in Part 2 (spaces in the account do not matter)",
   );
   const sum = (rows: NonEmployeePayrollRow[]) => rows.reduce((total, row) => total + row.totalSalary, 0);
   assert.equal(sum(merged), sum(november), "merging never changes a total");
-  assert.equal(november[0].totalSalary, 158487, "the stored rows are never mutated");
+  assert.equal(november[0].totalSalary, 100000, "the stored rows are never mutated");
 
   const cibPart1 = cibRowsForNonEmployees(november, "part1");
-  assert.deepEqual(cibPart1.map((row) => row.salary), [159987], "the CIB file sends Atta ONE Part 1 transfer");
+  assert.deepEqual(cibPart1.map((row) => row.salary), [101500], "the CIB file sends Atta ONE Part 1 transfer");
   assert.deepEqual(cibRowsForNonEmployees(november, "part2").map((row) => row.salary), [91500]);
   for (const scope of ["part1", "part2"] as const) {
     const coverage = buildBankCoverage({ rows: [], nonEmployees: november, scope });

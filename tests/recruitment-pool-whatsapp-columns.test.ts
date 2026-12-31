@@ -582,9 +582,9 @@ export async function runRecruitmentPoolWhatsAppColumnsTests() {
   );
 
   // ── 14 · An address that cannot receive mail is flagged, never rewritten (owner, 2026-10-19 — "Stop
-  // broken emails at intake"). PD-0029's CV said "ayamamdouh78@yahoo.om"; the pool showed it as written.
+  // broken emails at intake"). PD-0029's CV said "example78@yahoo.om"; the pool showed it as written.
   assert.equal(EMAIL_CHECK_LABEL, "Check email");
-  assert.equal(candidateEmailProblem("ayamamdouh78@yahoo.om")?.likely, "ayamamdouh78@yahoo.com", "a known provider with the wrong ending");
+  assert.equal(candidateEmailProblem("example78@yahoo.om")?.likely, "example78@yahoo.com", "a known provider with the wrong ending");
   assert.equal(candidateEmailProblem("someone@gmail.co")?.likely, "someone@gmail.com", "gmail has one ending");
   assert.equal(candidateEmailProblem("someone@gmial.com")?.likely, "someone@gmail.com", "a misspelled provider");
   assert.equal(candidateEmailProblem("someone@hotmial.com")?.likely, "someone@hotmail.com");

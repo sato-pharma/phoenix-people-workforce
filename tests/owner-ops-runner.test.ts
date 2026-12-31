@@ -336,9 +336,9 @@ function theHiringJobsAreNarrow() {
     refused([job, "--employee", "Yasmeen Yacob", "--body", "b.json"], "an HR id, never a name");
     refused([job, "--employee", "PD-0043"], "the body says what is filed or saved");
   }
-  const ok = parseHiringFactsBody({ facts: { socialInsuranceNumber: " 90392716 " }, master: { kaabElamaalIssueDate: "2026-06-29" }, profile: { nationality: "مصرية", addressBuilding: "" } });
+  const ok = parseHiringFactsBody({ facts: { socialInsuranceNumber: " 90000001 " }, master: { kaabElamaalIssueDate: "2026-06-29" }, profile: { nationality: "مصرية", addressBuilding: "" } });
   assert.equal(ok.ok, true);
-  assert.deepEqual((ok as Extract<typeof ok, { ok: true }>).body, { facts: { socialInsuranceNumber: "90392716" }, master: { kaabElamaalIssueDate: "2026-06-29" }, profile: { addressBuilding: null, nationality: "مصرية" } }, "values are trimmed and an empty one is a clear");
+  assert.deepEqual((ok as Extract<typeof ok, { ok: true }>).body, { facts: { socialInsuranceNumber: "90000001" }, master: { kaabElamaalIssueDate: "2026-06-29" }, profile: { addressBuilding: null, nationality: "مصرية" } }, "values are trimmed and an empty one is a clear");
   assert.equal(parseHiringFactsBody({ facts: { baseSalary: "15000" } }).ok, false, "pay is never set from a paper");
   assert.equal(parseHiringFactsBody({ facts: { hireDate: "2026-12-01" } }).ok, false, "nor the hire date");
   assert.equal(parseHiringFactsBody({ profile: { contractDurationMonths: "12" } }).ok, false, "nor a contract term");

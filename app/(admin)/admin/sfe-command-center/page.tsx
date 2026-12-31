@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { AppRouteLoadingState } from "@/components/ui/loading-state";
 import { resolveAccessContextFromPage, resolveViewerIdentityFromPage } from "@/lib/auth/server";
 import { getCeoCommandCenterData } from "@/lib/ceo/command-center";
+import { SFE_PORTRAIT_SRC } from "@/lib/employees/profile-images";
 import { readHomeNotices } from "@/lib/notifications/home-notices";
 import { BreakableCode } from "@/components/ui/breakable-code";
 
@@ -72,7 +73,7 @@ async function SfeCommandContent({ access }: { access: Awaited<ReturnType<typeof
   // Do not "unify" them — that has now been got wrong in both directions inside four days, and
   // tests/admin-landing-identity-strip.test.ts pins each surface to its own.
   //
-  // The portrait is the bundled file, not the Storage lookup. `CeoHeroIdentity` hides it on a load
+  // The portrait is the one kept for this board, not the person's own upload. `CeoHeroIdentity` hides it on a load
   // error, so the page renders whether or not it is present, and `viewer.initials` is the medallion
   // behind it. This photo carries its own dark studio background — it is NOT a "-transparent"
   // asset like the CEO's — which is why the hero masks its left and bottom edges.
@@ -80,7 +81,7 @@ async function SfeCommandContent({ access }: { access: Awaited<ReturnType<typeof
     fullName: viewer.displayName,
     roleLabel: "SFE Manager",
     hrId: access.hrId,
-    imageUrl: "/people/sfe-khaled-bedair.png",
+    imageUrl: SFE_PORTRAIT_SRC,
     initials: viewer.initials,
   };
 

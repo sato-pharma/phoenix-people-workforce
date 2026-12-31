@@ -51,7 +51,7 @@ const MISSPELT_COM: ReadonlySet<string> = new Set(["om", "cm", "co", "con", "cpm
 
 /**
  * A Gmail or Yahoo address whose ending the CV ITSELF misspells, put right — PD-0029's CV prints
- * "ayamamdouh78@yahoo.om", the reader copied it faithfully at high confidence, and mail to it
+ * "example78@yahoo.om", the reader copied it faithfully at high confidence, and mail to it
  * fails (production, 2026-10-19; owner: "make the CV reader correct a misspelt Yahoo or Gmail
  * ending"). Gmail has exactly one domain, so any other ending after "gmail." is a typo. Yahoo also
  * runs real country domains (yahoo.fr, yahoo.co.uk), so only a misspelt ".com" is corrected there.

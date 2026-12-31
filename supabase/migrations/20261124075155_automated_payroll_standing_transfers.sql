@@ -1,9 +1,8 @@
 -- Automated Payroll — standing transfers: part of an employee's salary paid to a non-employee, every
 -- month for a fixed window.
 --
--- Owner request 2026-11-24: "deduct 1500 from omar gawish from first part and 1500 from the second
--- part and put the first 1500 with the non employees with anwar gawish and the second 1500 with the
--- second part with anwar gawish", then "starting from november 2026 and 11 months ahead".
+-- Owner request 2026-11-24: take an amount from each part of one employee's salary and pay it to one
+-- non-employee with the same part, from November 2026 and for the 11 months after it.
 --
 -- One row is one instalment of one transfer. While a month falls inside [first_month_key,
 -- last_month_key]:
@@ -15,7 +14,7 @@
 -- It never pays anybody by itself, and it never edits a line HR typed.
 --
 -- Additive only: one new table, one nullable column, indexes, a registry row. No application data is
--- changed except the two register rows below.
+-- changed.
 
 begin;
 
@@ -91,20 +90,7 @@ insert into recovery.protected_tables (source_schema, source_table, pk_columns, 
 values ('public', 'automated_payroll_standing_transfers', array['id'], 'REC-036 standing transfers', 72)
 on conflict do nothing;
 
--- The owner's two entries (2026-11-24): 1,500 EGP from each part of Omar Anwar Ibrahim Ahmed Gawish's
--- salary to Anwar Ibrahim Ahmed Ibrahim Gaweesh, paid on that part's Non-Employees list, November
--- 2026 and the 11 months after it (to October 2027). The payee's bank and account are the ones his
--- own Non-Employees lines have carried every month since July 2026.
-insert into public.automated_payroll_standing_transfers
-  (employee_hr_id, employee_hr_id_compact, part, amount, first_month_key, last_month_key,
-   payee_full_name_en, payee_full_name_ar, payee_bank_name, payee_bank_account, reason, created_by)
-select e.hr_id, 'b10', p.part, 1500, '2026-11', '2027-10',
-       'Anwar Ibrahim Ahmed Ibrahim Gaweesh', 'أنور إبراهيم أحمد إبراهيم جاويش', 'CIB', '100023050538',
-       'Transfer to Anwar Ibrahim Ahmed Ibrahim Gaweesh, 1,500 EGP from each part, November 2026 to October 2027',
-       'B-10'
-from public.employees e
-cross join (values ('first'), ('second')) as p(part)
-where e.hr_id = 'B-10'
-on conflict (employee_hr_id_compact, part, payee_bank_account, first_month_key) do nothing;
+-- The owner's two entries of 2026-11-24 were DATA. They were written to production that day and live in the table alone:
+-- this repository is public, so no name, bank, account or amount of a real person is kept in a file (31 December 2026).
 
 commit;

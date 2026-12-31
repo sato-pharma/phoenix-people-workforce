@@ -56,7 +56,7 @@ comment on column public.automated_payroll_non_employee_recurring.part is
   'Which installment this person is normally paid with: first (Part 1) or second (Part 2). Copied onto the run entry, where it stays independently editable.';
 
 -- One register row per person per installment. Someone paid in BOTH installments
--- (as the July run's largest entry was — 158,487.00 with Part 1 and a further
+-- (as the July run's largest entry was — 100,000.00 with Part 1 and a further
 -- 90,000.00 with Part 2) is two rows, which is correct: they are two different
 -- payments on two different dates, and the amounts differ.
 create unique index if not exists automated_payroll_non_employee_recurring_person_idx

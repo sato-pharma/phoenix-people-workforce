@@ -91,8 +91,8 @@ export function runRecruitmentCandidateMatchingTests() {
   // the forwarder's shape: same number, different person, no email and no national ID on either.
   assert.equal(
     findMatchingCandidate(
-      [{ id: "forwarder", nationalIdNorm: null, emailNorm: null, phoneNorm: "201001407066" }],
-      { nationalIdNorm: null, emailNorm: null, phoneNorm: "201001407066" },
+      [{ id: "forwarder", nationalIdNorm: null, emailNorm: null, phoneNorm: "201000000066" }],
+      { nationalIdNorm: null, emailNorm: null, phoneNorm: "201000000066" },
     ),
     null,
     "two CVs forwarded from one handset stay two candidates",

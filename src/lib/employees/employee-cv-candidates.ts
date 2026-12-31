@@ -48,7 +48,7 @@ export const MIN_CANDIDATE_QUERY_LENGTH = 3;
 
 const DEFAULT_LIMIT = 10;
 
-/** Digits only, so "+20 109 588 8700", "0109 588 8700" and "01095888700" are one query. */
+/** Digits only, so "+20 100 000 0700", "0100 000 0700" and "01000000700" are one query. */
 export function digitsOf(value: string | null | undefined): string {
   return String(value ?? "").replace(/\D/g, "");
 }
@@ -103,8 +103,8 @@ export function newestCvPerCandidate(
  *     record carries the full legal name and a CV carries whatever the person calls themselves, so
  *     a whole-string match is the one thing guaranteed to fail. Each WORD is searched instead, and
  *     the rows that match more of them rank first.
- *   - THE PHONE. "01095888700" matched only the candidates whose number happens to be stored
- *     unformatted; the same person stored as "+20 109 588 8700" did not match, because the digits
+ *   - THE PHONE. "01000000700" matched only the candidates whose number happens to be stored
+ *     unformatted; the same person stored as "+20 100 000 0700" did not match, because the digits
  *     are split by spaces in the column. So the database filter now uses only the LAST FOUR digits,
  *     which survive every format seen here, and the real comparison is done on digits-only values
  *     afterwards — which also throws out the accidental substring hits that a 4-digit filter drags
@@ -125,13 +125,13 @@ export function planCandidateQuery(query: string | null | undefined): {
   if (raw.length < MIN_CANDIDATE_QUERY_LENGTH) return { filters: [], phoneTailDigits: null, tokens: [] };
 
   const digits = digitsOf(raw);
-  // "Mostly digits" rather than "only digits": a pasted number arrives as "+20 109 588 8700" and
-  // as "0109 588 8700 (work)". A name never reaches this ratio.
+  // "Mostly digits" rather than "only digits": a pasted number arrives as "+20 100 000 0700" and
+  // as "0100 000 0700 (work)". A name never reaches this ratio.
   const looksLikePhone = digits.length >= 6 && digits.length >= raw.replace(/\s/g, "").length - 4;
   if (looksLikePhone) {
     // The last 9 digits are the Egyptian subscriber number without the country code — the widest
     // comparison that cannot confuse two people. The FILTER is the last 4, because that is the
-    // longest run that stays contiguous through "+20 109 588 8700".
+    // longest run that stays contiguous through "+20 100 000 0700".
     const tail = digits.slice(-9);
     const tailFilter = ilikeContainsValue(digits.slice(-4));
     return {
@@ -240,7 +240,7 @@ export async function findCandidateCvMatches(input: {
     if (!cv) continue;
     const phone = (row as { phone?: string | null }).phone ?? null;
     // The real phone comparison, on digits only. The database filter above could only ask for the
-    // last four digits (the longest run that survives "+20 109 588 8700"), so without this a
+    // last four digits (the longest run that survives "+20 100 000 0700"), so without this a
     // search for one number would also return everyone whose number merely ENDS in those four.
     if (plan.phoneTailDigits && !digitsOf(phone).endsWith(plan.phoneTailDigits)) continue;
     scored.push({

@@ -4,7 +4,7 @@ import { validateEmployeeImportRows } from "../src/lib/imports/employee-validato
 
 // The Employee Master upload normalizes Fuel Allowance to the payroll figure on every row. On
 // 2026-09-15 that reset a Medical Representative whose fuel is the standard 500 plus a 1,500 car
-// allowance (owner decision) back to 500, and her net from 20,000 to 18,500. The approved figure now
+// allowance (owner decision) back to 500, and the net with it. The approved figure now
 // comes from the same resolver the upload normalizes to, so re-uploading it is a no-op.
 
 const existingState = {
@@ -16,10 +16,10 @@ const existingState = {
 function medicalRepRow(overrides: Record<string, unknown>) {
   return {
     Area: "Cairo",
-    "Base Salary": 16000,
+    "Base Salary": 10000,
     "Extra Cost Of Living": 2000,
     "Full Name": "Test Employee",
-    "Gross Salary": 20358.35,
+    "Gross Salary": 18358.35,
     "Job Title": "Medical Representative",
     Line: "Pedia",
     Position: "Medical Representative",
@@ -43,12 +43,12 @@ function upload(row: Record<string, unknown>, hrId: string) {
 export function runEmployeeImportPersonalFuelAllowanceTests() {
   // Re-uploading the approved figures changes nothing and warns about nothing.
   const kept = upload(
-    medicalRepRow({ "Full Name": "Exception Employee", HR_ID: "PD-0013", "Fuel Allowance": 2000, "Net Salary": 20000 }),
+    medicalRepRow({ "Full Name": "Exception Employee", HR_ID: "PD-0013", "Fuel Allowance": 2000, "Net Salary": 14000 }),
     "PD-0013",
   );
   assert.equal(kept.compensation.fuelAllowance, 2000, "the upload keeps the approved 2,000 fuel allowance");
   assert.equal(kept.compensation.extraCostOfLiving, 2000, "cost of living stays the Medical Representative standard");
-  assert.equal(kept.compensation.netSalary, 20000, "net stays base 16,000 + cost of living 2,000 + fuel 2,000");
+  assert.equal(kept.compensation.netSalary, 14000, "net stays base 10,000 + cost of living 2,000 + fuel 2,000");
   assert.ok(
     !kept.warningCodes.includes("fuel_allowance_policy_mismatch"),
     "the approved fuel figure must not be reported as a policy mismatch",
@@ -60,19 +60,19 @@ export function runEmployeeImportPersonalFuelAllowanceTests() {
 
   // A sheet still carrying the standard 500 is corrected up to the approved figure, with the warning.
   const corrected = upload(
-    medicalRepRow({ "Full Name": "Exception Employee", HR_ID: "PD-0013", "Fuel Allowance": 500, "Net Salary": 18500 }),
+    medicalRepRow({ "Full Name": "Exception Employee", HR_ID: "PD-0013", "Fuel Allowance": 500, "Net Salary": 12500 }),
     "PD-0013",
   );
   assert.equal(corrected.compensation.fuelAllowance, 2000, "an upload carrying 500 is corrected to the approved 2,000");
-  assert.equal(corrected.compensation.netSalary, 20000, "and its net is corrected with it");
+  assert.equal(corrected.compensation.netSalary, 14000, "and its net is corrected with it");
   assert.ok(corrected.warningCodes.includes("fuel_allowance_policy_mismatch"), "the correction is reported");
 
   // Everyone else is still normalized to the standard 500, exactly as before.
   const standard = upload(
-    medicalRepRow({ "Full Name": "Standard Employee", HR_ID: "T-001", "Fuel Allowance": 2000, "Net Salary": 20000 }),
+    medicalRepRow({ "Full Name": "Standard Employee", HR_ID: "T-001", "Fuel Allowance": 2000, "Net Salary": 14000 }),
     "T-001",
   );
   assert.equal(standard.compensation.fuelAllowance, 500, "an employee with no approved exception is still normalized to 500");
-  assert.equal(standard.compensation.netSalary, 18500, "and that employee's net is normalized with it");
+  assert.equal(standard.compensation.netSalary, 12500, "and that employee's net is normalized with it");
   assert.ok(standard.warningCodes.includes("fuel_allowance_policy_mismatch"), "the normalization is still reported");
 }

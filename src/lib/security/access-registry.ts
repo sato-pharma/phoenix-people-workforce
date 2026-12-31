@@ -874,6 +874,7 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "export", required: true }, methods: readOnly, pattern: "/api/cv-database/template", permission: { resource: "recruitment", action: "read" } }),
   sessionApi({ audit: { classification: "export", required: true }, methods: readOnly, pattern: "/api/employees/template", permission: { resource: "employees", action: "export" } }),
   sessionApi({ methods: allMethods, pattern: "/api/employees/**", permission: { resource: "employees", action: "read" }, csrfRequired: true }),
+  sessionApi({ methods: readOnly, pattern: "/api/staff-photos/**", permission: null, guard: "domain-helper", serviceRoleReason: "Streams one of the photos HR held before people could upload their own, or a dashboard portrait, from the private employee-photos bucket. Any signed-in person, as before; a guest is refused, and only the keys named in src/lib/employees/profile-images.ts are ever answered." }),
   // Re-runs one unfinished hire hand-off step now (REC-027) — the right that made the hire finishes it.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/employees/hire-handoff/retry", permission: { resource: "employees", action: "create" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST", "DELETE"], pattern: "/api/employee-portal/profile-photo", permission: { resource: "employee_profile", action: "update" }, csrfRequired: true }),

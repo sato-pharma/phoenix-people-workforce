@@ -39,7 +39,7 @@ export function runAttendanceDeductionCancelRuleTests() {
   assert.equal(
     isAttendanceDeductionCancelled({ ...NO_COVER, hasCrmFieldVisit: true }),
     true,
-    "a real CRM field visit cancels the charge — B-155 on 2026-08-11 was charged 419.35 EGP on a day he logged CRM Traveling back from Minya, and A-12 on 2026-08-24 was charged 1,451.61 EGP on a logged Campaign meeting",
+    "a real CRM field visit cancels the charge — B-155 on 2026-08-11 was charged on a day he logged CRM Traveling back from Minya, and A-12 on 2026-08-24 was charged on a logged Campaign meeting",
   );
 
   // The two cancels that already worked — pinned so the rewrite cannot lose them.

@@ -70,7 +70,7 @@ function nonEmployee(overrides: Partial<NonEmployeePayrollRow> = {}): NonEmploye
     part: "first",
     fullNameAr: "شخص خارج الكشوف",
     fullNameEn: "Standing Roster Person",
-    totalSalary: 158487,
+    totalSalary: 100000,
     bankName: "CIB",
     bankAccount: "100000000009",
     recurringId: null,
