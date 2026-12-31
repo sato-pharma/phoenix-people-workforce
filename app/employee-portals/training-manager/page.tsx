@@ -96,7 +96,7 @@ export default async function TrainingManagerOverviewPage() {
   const previousMonthReports = previousMonthResult.status === "fulfilled" ? previousMonthResult.value : [];
   const lineTopAchievers = topAchieversResult.status === "fulfilled" ? topAchieversResult.value : [];
 
-  const { shell, pendingVacationCount, pendingExcuseCount, leaveEntitlementDays } = snapshot;
+  const { shell, pendingVacationCount, pendingExcuseCount, leaveDaysRemaining } = snapshot;
   const totalPending = pendingVacationCount + pendingExcuseCount;
   const reportsThisMonth = coachingReports.filter((r) => r.coachingMonth === currentMonth).length;
   const scoreTrend = buildMonthlyCoachingScoreTrend(coachingReports);
@@ -147,8 +147,8 @@ export default async function TrainingManagerOverviewPage() {
           },
           {
             icon: CalendarDays,
-            value: leaveEntitlementDays != null ? `${leaveEntitlementDays} days` : "Not set",
-            label: "leave balance",
+            value: leaveDaysRemaining != null ? `${leaveDaysRemaining} days` : "—",
+            label: "annual leave left",
             href: "/employee-portals/vacation-request",
           },
         ]}

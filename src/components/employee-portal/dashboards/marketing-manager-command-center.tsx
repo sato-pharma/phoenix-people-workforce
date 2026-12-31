@@ -36,6 +36,7 @@ import { AwaitCard, AwaitRoleExtras, roleExtrasOf } from "@/components/employee-
 import type { AccessContext } from "@/lib/auth/permissions";
 import type { PortalHomeSnapshot } from "@/lib/employee-portal/home-snapshot";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
+import { vacationDaysLabel } from "@/lib/vacation/report-display";
 
 
 /** Whole days since an ISO timestamp (clamped at 0). null when the timestamp is missing. */
@@ -163,7 +164,7 @@ export function MarketingManagerCommandCenter({ snapshot, access }: { snapshot: 
     pendingVacationCount,
     pendingExcuseCount,
     pendingCountsAvailable,
-    leaveEntitlementDays,
+    leaveDaysRemaining,
     plansAwaitingManagerApproval,
     plansCountAvailable,
     earlyBirdStars,
@@ -262,9 +263,17 @@ export function MarketingManagerCommandCenter({ snapshot, access }: { snapshot: 
         </div>
       </div>
 
-      {leaveEntitlementDays != null && totalPending === 0 && (
-        <p className="px-1 text-phx-xs text-slate-400">{leaveEntitlementDays} leave days remaining this cycle.</p>
-      )}
+      {totalPending === 0 ? (
+        <Suspense fallback={null}>
+          <AwaitCard value={snapshot.leaveLeftCard ?? leaveDaysRemaining}>
+            {(daysLeft) =>
+              daysLeft != null ? (
+                <p className="px-1 text-phx-xs text-slate-400">Annual leave left: {vacationDaysLabel(daysLeft)}.</p>
+              ) : null
+            }
+          </AwaitCard>
+        </Suspense>
+      ) : null}
     </div>
   );
 }

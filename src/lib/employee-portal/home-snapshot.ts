@@ -433,6 +433,8 @@ export type PortalHomeSnapshot = {
    * entitlement figure. Null only when the balance could not be computed (no employee match).
    */
   leaveDaysRemaining: number | null;
+  /** The same figure for the Marketing Manager's landing, still running there: it is the last line of that page. */
+  leaveLeftCard?: Streamed<number | null>;
   mrSalesAchievement: { achievementPercent: number; salesValue: number; targetValue: number } | null;
   monthlySalesTrend: Array<{ year: number; month: number; achievementPercent: number; salesValue: number; targetValue: number }> | null;
   /**
@@ -698,7 +700,7 @@ const STREAM_DV_FOCUS_ROLES = new Set([
  *
  * - payslip: no landing draws it — no payslip on any overview, for any role (portal rules).
  * - planCount: the District and National Sales Manager's pending band shows leave and excuses only.
- * - leaveLeft: those two, the Marketing Manager and the PM/GPM landings show the entitlement, not days left.
+ * - leaveLeft: those two show no leave figure, and the PM/GPM landing shows the year's entitlement, named so.
  * - earlyBirds: only the four sales and marketing manager landings carry the Early Bird card.
  * - dvFocus: the Training Manager holds a focus, but her landing (the standard one) never draws it.
  */
@@ -708,7 +710,6 @@ const LANDING_WITHOUT_PLAN_COUNT = new Set(["District Manager", "National Sales 
 const LANDING_WITHOUT_LEAVE_LEFT = new Set([
   "District Manager",
   "National Sales Manager",
-  "Marketing Manager",
   "Product Manager",
   "Group Product Manager",
 ]);
@@ -1293,6 +1294,8 @@ export async function getPortalHomeSnapshot(
   const streamDvFocus = options?.streamDvFocus === true && STREAM_DV_FOCUS_ROLES.has(role);
   // And the four cards any landing may draw, none of which anything above them on the page reads.
   const streamLandingCards = options?.streamLandingCards === true;
+  // And the Marketing Manager's days of leave left, the last line of that landing.
+  const streamLeaveLeft = streamLandingCards && role === "Marketing Manager";
   // A streamed card starts once the frame has its data; one this function awaits below starts at once.
   const card = <T>(streamed: boolean, start: () => Promise<T>): Promise<T> =>
     startAfter(streamed ? options?.cardsAfter : null, start);
@@ -1370,7 +1373,7 @@ export async function getPortalHomeSnapshot(
   const planAdherencePromise = hrId ? card(streamLandingCards, () => timedCard("plan_adherence", loadPortalPlanAdherence(hrId).catch(() => null))) : Promise.resolve(null);
   // Days LEFT, not the raw entitlement — see leaveDaysRemaining's own doc on PortalHomeSnapshot.
   const leaveDaysRemainingPromise = hrId && !skippedOnLanding.leaveLeft
-    ? card(streamRepCards, () => timedCard("leave_left", getEmployeeAnnualLeaveBalanceDays(hrId).catch(() => null)))
+    ? card(streamRepCards || streamLeaveLeft, () => timedCard("leave_left", getEmployeeAnnualLeaveBalanceDays(hrId).catch(() => null)))
     : Promise.resolve(null);
   // The CV folders on a sales manager's shelf (owner, 2026-10-16). Started here with the rest; a failed
   // read degrades to no row, because a landing page must never fail over a folder summary.
@@ -1581,7 +1584,8 @@ export async function getPortalHomeSnapshot(
       streamLandingCards ? Promise.resolve([]) : earlyBirdStarsPromise,
       streamLandingCards ? Promise.resolve(null) : planAdherencePromise,
       // Streamed: the leave left rides on repCards.record, so the page does not wait for it here.
-      repCards ? Promise.resolve(null) : leaveDaysRemainingPromise,
+      // Streamed too on the Marketing Manager's landing, on leaveLeftCard.
+      streamLeaveLeft ? Promise.resolve(null) : repCards ? Promise.resolve(null) : leaveDaysRemainingPromise,
       streamLandingCards ? Promise.resolve([]) : myInterviewsPromise,
       streamLandingCards ? Promise.resolve(null) : cvFoldersPromise,
       latestPayslipPromise,
@@ -1599,6 +1603,7 @@ export async function getPortalHomeSnapshot(
     latestPayslip,
     leaveEntitlementDays: balance?.entitlementDays ?? null,
     leaveDaysRemaining,
+    leaveLeftCard: streamLeaveLeft ? leaveDaysRemainingPromise : leaveDaysRemaining,
     mrSalesAchievement,
     monthlySalesTrend,
     mrAchievementPeriod,
