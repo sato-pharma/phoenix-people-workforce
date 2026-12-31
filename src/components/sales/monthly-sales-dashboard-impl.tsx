@@ -298,9 +298,12 @@ function Bar2({ value, max, color }: { value: number; max: number; color: string
 export function MonthlySalesDashboard({
   initialData,
   initialError,
+  oneMonthDownloads = false,
 }: {
   initialData: SalesDashboardData | null;
   initialError: string | null;
+  /** This reader downloads one month at a time (`downloadsOneClosingMonthOnly`); the route refuses any other choice. */
+  oneMonthDownloads?: boolean;
 }) {
   const [data, setData] = useState<SalesDashboardData | null>(initialData);
   const [error, setError] = useState<string | null>(initialError);
@@ -336,6 +339,9 @@ export function MonthlySalesDashboard({
     () => effectiveList(options.products, filters.products, productMode),
     [options.products, filters.products, productMode],
   );
+
+  // No month picked is every month here, so the button waits for exactly one.
+  const pickOneMonth = oneMonthDownloads && effectivePeriods.length !== 1;
 
   const queryKey = useMemo(() => {
     const params = new URLSearchParams();
@@ -554,12 +560,16 @@ export function MonthlySalesDashboard({
           <button
             type="button"
             onClick={() => void handleExport()}
-            disabled={downloading || loading || !hasData}
+            disabled={downloading || loading || !hasData || pickOneMonth}
             className="inline-flex items-center gap-1.5 rounded-[6px] border border-orange-600 bg-orange-600 px-3.5 py-2 text-sm font-black text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50"
-            title="Download a detailed multi-sheet Excel workbook with the current filters applied"
+            title={
+              pickOneMonth
+                ? "You can download one month at a time. Pick a single month, then export it."
+                : "Download a detailed multi-sheet Excel workbook with the current filters applied"
+            }
           >
             {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-            {downloading ? "Preparing…" : "Export detailed XLSX"}
+            {downloading ? "Preparing…" : pickOneMonth ? "Pick one month to export" : "Export detailed XLSX"}
           </button>
         }
         badges={

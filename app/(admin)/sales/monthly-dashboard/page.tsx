@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { MonthlySalesDashboard } from "@/components/sales/monthly-sales-dashboard";
 import { canAccess, resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
+import { downloadsOneClosingMonthOnly } from "@/lib/sales/closing-consolidated";
 import { getSalesDashboard } from "@/lib/sales/service";
 import type { SalesDashboardData } from "@/lib/sales/types";
 
@@ -29,5 +30,11 @@ export default async function MonthlySalesDashboardPage() {
     initialError = caught instanceof Error ? caught.message : "Failed to load monthly sales dashboard.";
   }
 
-  return <MonthlySalesDashboard initialData={initialData} initialError={initialError} />;
+  return (
+    <MonthlySalesDashboard
+      initialData={initialData}
+      initialError={initialError}
+      oneMonthDownloads={downloadsOneClosingMonthOnly(access.role)}
+    />
+  );
 }

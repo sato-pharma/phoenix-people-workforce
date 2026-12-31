@@ -54,6 +54,14 @@ export function downloadsOneClosingMonthOnly(role: string | null | undefined): b
   return role === "SFE Manager";
 }
 
+/**
+ * The same limit on the Achievement Dashboard's workbook (owner, 2026-12-31: that download "to one month too").
+ * 🔴 There NO month picked means EVERY month, so it needs exactly one: an empty choice is refused like twelve.
+ */
+export function dashboardDownloadNeedsOneMonth(role: string | null | undefined, periods: ReadonlyArray<string>): boolean {
+  return downloadsOneClosingMonthOnly(role) && new Set(periods).size !== 1;
+}
+
 export const ONE_CLOSING_MONTH_MESSAGE = "You can download one month at a time. Pick a single month, then export it.";
 
 /** One month is the ordinary closing, which already has its own three buttons. */
