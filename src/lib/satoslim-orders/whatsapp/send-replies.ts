@@ -7,11 +7,12 @@ import { updateSatoslimConversation } from "./store";
 /**
  * Sends what one turn of a Satoslim chat answers, in order, after the turn has been saved. A refused message ends the
  * turn and is kept on the chat (`window_closed` is expected after 24 hours of silence; anything else is logged by the
- * sending door itself). 🔴 A refused address form is not a refused turn: the buyer is asked to type instead.
+ * sending door itself). 🔴 A refused address button is not a refused turn: the buyer is asked to type instead.
  */
 export async function sendSatoslimReplies(input: {
   chatId: string;
-  inbound: SatoslimInbound;
+  /** Who is answered, on which line, and the message it answers: none for the address page. */
+  inbound: Pick<SatoslimInbound, "phoneNumberId" | "waId"> & { wamid: string | null };
   orderNumber: number | null;
   step: string;
   send: readonly SatoslimOutgoing[];
@@ -30,7 +31,7 @@ export async function sendSatoslimReplies(input: {
   for (const outgoing of input.send) {
     let sent = await sendOne(outgoing);
     if (!sent.ok && sent.reason !== "window_closed" && outgoing.kind === "address_form") {
-      logWarning("The Satoslim address form was refused; the buyer is asked to type", { labels: { event: "satoslim_whatsapp_address_form_refused", reason: sent.reason } });
+      logWarning("The Satoslim address button was refused; the buyer is asked to type", { labels: { event: "satoslim_whatsapp_address_form_refused", reason: sent.reason } });
       if (outgoing.fallback === null) continue;
       sent = await sendOne({ kind: "text", text: outgoing.fallback });
     }

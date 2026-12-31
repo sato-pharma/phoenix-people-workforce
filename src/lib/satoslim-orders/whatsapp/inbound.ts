@@ -4,8 +4,6 @@ import { hasAiApiKey } from "@/lib/ai/openai-client";
 import { logError, logInfo } from "@/lib/observability/log";
 import { recruitmentInboxLine } from "@/lib/whatsapp-inbox/lines";
 
-import { addressFormFlowId, addressFormToken, addressFormTokenIn, heldAddressForm } from "./address-form";
-import { decideAddressForm } from "./address-form-answer";
 import { alertSatoslimTeam } from "./alert";
 import { handleReorderReply, keepOptOut } from "./reorder-chat";
 import { asksToStopMessages, isReorderTap, toldNotToTake } from "./reorder-shape";
@@ -14,7 +12,6 @@ import {
   alertDue,
   decideInboundStep,
   effectiveAutoReplies,
-  isRoutableConversation,
   pickConversation,
   reaskOutgoing,
   replyIn,
@@ -58,8 +55,8 @@ import {
  * A VOICE NOTE is written out (voice.ts) and then handled exactly like the same words typed. A buyer who needs a
  * person is given the team's number, and the team's line is alerted (alert.ts) — at most once per chat in six hours.
  *
- * THE ADDRESS FORM (address-form.ts) comes back as a message of its own: it is read against the chat its token names and
- * never by the rules for words. AN ANSWER TO THE REORDER REMINDER (reorder.ts) arrives weeks after its order's chat, so
+ * THE ADDRESS PAGE (address-form.ts) never comes through here: a turn only sends its button, and its answer is taken by
+ * address-form-chat.ts. AN ANSWER TO THE REORDER REMINDER (reorder.ts) arrives weeks after its order's chat, so
  * whoever got one in the last seven days is taken here too, and is answered by reorder-chat.ts.
  *
  * Each answer is saved the moment it arrives, before anything is sent back. A free-form reply after the buyer's 24-hour
@@ -93,7 +90,6 @@ const SAVE_ATTEMPTS = 4;
  * it now stands, so neither answer, nor its handled mark, is overwritten by the other.
  */
 async function handleOne(inbound: SatoslimInbound, now: Date): Promise<string> {
-  if (inbound.formResponse) return handleAddressForm(inbound, inbound.formResponse, now);
   const tapped = isReorderTap(inbound);
   const reminder = (await reorderRemindersTo([inbound.waId], now, new Set(tapped ? [inbound.waId] : []))).get(inbound.waId) ?? null;
   // Kept across the attempts: a voice note is listened to once, and its own claim is not a duplicate.
@@ -117,9 +113,8 @@ async function handleOne(inbound: SatoslimInbound, now: Date): Promise<string> {
       doneReplySent: Boolean(conversation.done_reply_sent_at),
       status: conversation.status,
     };
-    const flowId = addressFormFlowId(settings);
     const ctx: SatoslimStepContext = {
-      addressForm: flowId ? { at: new Date().toISOString(), flowId, token: addressFormToken(randomBytes(24).toString("base64url")) } : null,
+      addressForm: settings.addressFormEnabled ? { at: new Date().toISOString(), token: randomBytes(24).toString("base64url") } : null,
       buttons: settings.buttons,
       replies: effectiveAutoReplies(overrides),
       vars: replyVars(order),
@@ -203,40 +198,6 @@ async function stopMessages(state: SatoslimConversationState, message: SatoslimI
     return null;
   }
   return { outcome: "opted_out", patch: state.status === "sent" ? { status: "open" } : {}, send: [{ kind: "text", text: replyIn(ctx, "reorder_stopped") }, ...reaskOutgoing(state, ctx)] };
-}
-
-/**
- * A filled-in address form. 🔴 What is in it is never logged: only the outcome's name is. A form that names no chat of
- * this very number, or that decideAddressForm ignores, writes nothing at all.
- */
-async function handleAddressForm(inbound: SatoslimInbound, responseJson: string, now: Date): Promise<string> {
-  const token = addressFormTokenIn(responseJson);
-  if (!token) return "form_ignored";
-  for (let attempt = 1; attempt <= SAVE_ATTEMPTS; attempt += 1) {
-    const chat = (await routableConversationsFor([inbound.waId], now)).find((row) => heldAddressForm(row.answers)?.token === token && isRoutableConversation(row, now));
-    if (!chat) return "form_ignored";
-    const [settings, overrides, order] = await Promise.all([loadSatoslimSettings(), loadSatoslimReplyOverrides(), loadOrderForMessage(chat.easy_orders_id)]);
-    const ctx: SatoslimStepContext = { buttons: settings.buttons, replies: effectiveAutoReplies(overrides), vars: replyVars(order) };
-    const before = chat.answers ?? {};
-    const state: SatoslimConversationState = { answers: before, buyerDecision: chat.buyer_decision, currentQuestionKey: chat.current_question_key, doneReplySent: Boolean(chat.done_reply_sent_at), status: chat.status };
-    if (wasHandled(before, inbound.wamid)) return "duplicate";
-    const at = new Date().toISOString();
-    const step = decideAddressForm(state, { at, responseJson, token }, ctx);
-    if (step.outcome === "form_ignored") return step.outcome;
-    const { answers, buyer_decision, current_question_key, status } = step.patch;
-    // Taken once: of two deliveries in the same second, the one that lost reads the chat again and finds it answered.
-    const landed = await saveSatoslimTurn(chat.id, chat.last_inbound_at, {
-      ...(buyer_decision ? { buyer_decision } : {}),
-      ...(current_question_key !== undefined ? { current_question_key } : {}),
-      ...(status ? { status } : {}),
-      answers: withHandled(answers ?? before, inbound.wamid),
-      last_inbound_at: at,
-    });
-    if (!landed) continue;
-    await sendSatoslimReplies({ buttons: settings.buttons, chatId: chat.id, inbound, orderNumber: order?.order_number ?? null, send: step.send, step: step.outcome });
-    return step.outcome;
-  }
-  throw new Error("The Satoslim chat kept changing while its address form was read; it was not saved.");
 }
 
 /** Handles the taken messages one by one, in order. Never throws. */

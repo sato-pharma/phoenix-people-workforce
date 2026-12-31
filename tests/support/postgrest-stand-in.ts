@@ -212,10 +212,11 @@ function matchesCondition(row: Row, condition: string): boolean {
 function matchesParam(row: Row, key: string, raw: string): boolean {
   if (key === "or" || key === "and") return matchesCondition(row, `${key}${raw}`);
   if (key === "not.or" || key === "not.and") return matchesCondition(row, `${key}${raw}`);
-  // `column->>key`: one key of a JSON column, read as text, as Postgres reads it. A deeper path is still refused.
-  const [column, jsonKey, ...deeper] = key.split("->>");
-  if (jsonKey !== undefined && deeper.length === 0 && !column.includes("->")) {
-    const held = (row[column] as Row | null | undefined)?.[jsonKey];
+  // `column->>key`, or `column->key->>key`: one value inside a JSON column, read as text, as Postgres reads it.
+  const [path, jsonKey, ...deeper] = key.split("->>");
+  if (jsonKey !== undefined && deeper.length === 0) {
+    const inside = path.split("->").reduce<unknown>((held, step) => (held && typeof held === "object" ? (held as Row)[step] : undefined), row);
+    const held = (inside as Row | null | undefined)?.[jsonKey];
     return matchesOperator(held != null && typeof held === "object" ? JSON.stringify(held) : held, raw);
   }
   // `column->key`: the same key kept as JSON. A key that is absent is null; a JSON null is a value, as Postgres has it.

@@ -76,18 +76,14 @@ function usableId(form: MetaForm | null): string | null {
   return form.id && USABLE.has(form.status ?? "") ? form.id : null;
 }
 
-/**
- * One form's id on one account: found by its name, or created and published. Throws with Meta's own reason. Exported for
- * Satoslim's address form (src/lib/satoslim-orders/whatsapp), which its owner publishes by a press.
- */
-export async function publishWhatsAppForm(businessAccountId: string, design: { name: string; json: Record<string, unknown> }): Promise<string> {
-  const { name } = design;
+async function ensurePublished(businessAccountId: string): Promise<string> {
+  const name = screeningFormName();
   let form = await findForm(businessAccountId, name);
   if (!form) {
     try {
       const created = await askMeta(`${encodeURIComponent(businessAccountId)}/flows`, {
         categories: ["OTHER"],
-        flow_json: JSON.stringify(design.json),
+        flow_json: JSON.stringify(screeningFormJson()),
         name,
       });
       form = { id: created.id, name, status: "DRAFT" };
@@ -127,7 +123,7 @@ async function resolveForm(
   if (cached && !options.fresh && (cached.id || cached.publishTried || !options.publish)) {
     if (Date.now() - cached.at < (cached.id ? FOUND_FOR_MS : FAILED_FOR_MS)) return cached;
   }
-  const find = options.publish ? (id: string) => publishWhatsAppForm(id, { json: screeningFormJson(), name: screeningFormName() }) : lookUp;
+  const find = options.publish ? ensurePublished : lookUp;
   let next: Known;
   try {
     next = { at: Date.now(), id: await find(businessAccountId), problem: null, publishTried: options.publish };

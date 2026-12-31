@@ -26,7 +26,7 @@
 
 import { buildTemplateMessage, type InboxTemplate } from "@/lib/whatsapp-inbox/graph";
 import { SATOSLIM_HEALTH_ANSWERS, type SatoslimHealthKey } from "../health-answers";
-import { addressFormMessage, addressFormTokenIn, asksForAddressChange, heldAddressForm, type SatoslimAddressFormOffer } from "./address-form";
+import { addressFormMessage, asksForAddressChange, heldAddressForm, type SatoslimAddressFormOffer } from "./address-form";
 import { SATOSLIM_REMINDER_UNDELIVERED_PREFIX, SATOSLIM_UNDELIVERED_PREFIX } from "./delivery-shape";
 import { healthAnswersFor, healthConditionsIn, withoutAPress } from "./health-conditions";
 
@@ -130,8 +130,6 @@ export type SatoslimSettingsRow = {
   reminder_enabled?: boolean | null;
   team_alerts?: boolean | null;
   address_form_enabled?: boolean | null;
-  address_form_id?: string | null;
-  address_form_name?: string | null;
   reorder_enabled?: boolean | null;
   reorder_daily_cap?: number | null;
   template_name?: string | null;
@@ -152,11 +150,8 @@ export type SatoslimSettings = {
   reminderEnabled: boolean;
   /** A WhatsApp alert to the Satoslim team's line when a buyer needs a person. On unless he switched it off. */
   teamAlerts: boolean;
-  /** The small address form inside the chat. OFF until the owner switches it on, and silent until he publishes it. */
+  /** The button in the chat that opens the address page. OFF until the owner switches it on. */
   addressFormEnabled: boolean;
-  /** The published form's id on Meta, and the design it was published from; null = never published. */
-  addressFormId: string | null;
-  addressFormName: string | null;
   /** One paid message before the boxes run out (reorder.ts). OFF until the owner switches it on. */
   reorderEnabled: boolean;
   /** The most of those messages in one Cairo day. */
@@ -190,8 +185,6 @@ export function settingsFromRow(row: SatoslimSettingsRow | null | undefined): Sa
   const cap = row?.reorder_daily_cap;
   return {
     addressFormEnabled: row?.address_form_enabled === true,
-    addressFormId: clean(row?.address_form_id),
-    addressFormName: clean(row?.address_form_name),
     buttons: {
       cancel: cancel ?? SATOSLIM_DEFAULT_BUTTONS.cancel,
       change: change ?? SATOSLIM_DEFAULT_BUTTONS.change,
@@ -550,8 +543,6 @@ export type SatoslimInbound = {
   /** A voice note's (or audio file's) media id and type, for the smart layer to listen to. */
   mediaId?: string | null;
   mediaMime?: string | null;
-  /** What a filled-in form carried back (`nfm_reply.response_json`), unread. 🔴 It holds an address: never logged. */
-  formResponse?: string | null;
 };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -582,8 +573,6 @@ export function readSatoslimInbound(raw: unknown, phoneNumberId: string): Satosl
     const reply = asRecord(interactive?.button_reply) ?? asRecord(interactive?.list_reply);
     replyId = asText(reply?.id);
     text = asText(reply?.title);
-    const formResponse = asText(asRecord(interactive?.nfm_reply)?.response_json);
-    if (formResponse) return { formResponse, messageType, phoneNumberId, replyId: null, text: null, waId, wamid };
   } else if (messageType === "audio") {
     const audio = asRecord(message.audio);
     return { mediaId: asText(audio?.id), mediaMime: asText(audio?.mime_type), messageType, phoneNumberId, replyId, text, waId, wamid };
@@ -638,8 +627,8 @@ export function splitSatoslimDelivery(payload: unknown, lineId: string | null, b
         if (!from || !buyerWaIds.has(from)) return true;
         const inbound = readSatoslimInbound(rawMessage, id);
         if (!inbound) return true;
-        // A form is taken only when it is Satoslim's own: a job applicant's screening form can come from a buyer too.
-        if (inbound.formResponse && !addressFormTokenIn(inbound.formResponse)) return true;
+        // A filled-in WhatsApp form is a job applicant's: Satoslim sends none, and an applicant can be a buyer too.
+        if (asRecord(asRecord(asRecord(rawMessage)?.interactive)?.nfm_reply)) return true;
         taken.push(inbound);
         return false;
       });
@@ -731,15 +720,15 @@ export const SATOSLIM_AUTO_REPLIES: readonly SatoslimAutoReply[] = [
     defaultBody: "لو التعديل في العنوان، العنوان الجديد يتكتب من الزرار ده 👇 أو هنا في رسالة واحدة.",
     group: "chat",
     key: "address_form_ask",
-    label: "With the address form",
-    note: "Sent with a button, تعديل العنوان, that opens the small address form inside the chat: right after the message above, or alone when the buyer writes that the address is wrong. Only while the address form is switched on and published; otherwise the buyer is asked to type, as above.",
+    label: "With the address page's button",
+    note: "Sent with a button, تعديل العنوان, that opens our own address page: right after the message above, or alone when the buyer writes that the address is wrong. Only while the address page is switched on; otherwise the buyer is asked to type, as above.",
   },
   {
     defaultBody: "شكراً يا {name} 🌿 سجلنا طلبك، وفريق ساتوسليم هيتواصل معاك قريب.",
     group: "chat",
     key: "closing",
     label: "After the buyer writes what to change",
-    note: "Sent with the two buttons once the buyer has written what to change, or has sent the address form. Phoenix adds the change to the order on Easy Orders as a private note, which the buyer never sees.",
+    note: "Sent with the two buttons once the buyer has written what to change, or has sent the address page. Phoenix adds the change to the order on Easy Orders as a private note, which the buyer never sees.",
   },
   {
     defaultBody: "تمام، وصلنا طلب إلغاء الطلب رقم {order} وهنبلغ الفريق فوراً. لو غيرت رأيك ابعتلنا في أي وقت 🌿",
@@ -1199,8 +1188,8 @@ export type SatoslimOutgoing =
   | { kind: "faq_menu"; body: string }
   | { kind: "medical_list"; body: string }
   | { kind: "offer_list"; body: string }
-  /** The address form; `fallback` is what goes as words when Meta refuses the form, null where they already went. */
-  | { kind: "address_form"; body: string; flowId: string; token: string; fallback: string | null };
+  /** The button to the address page; `fallback` goes as words when Meta refuses the button, null where they already went. */
+  | { kind: "address_form"; body: string; token: string; fallback: string | null };
 
 export type SatoslimStep = {
   outcome:
@@ -1232,7 +1221,7 @@ export type SatoslimStepContext = {
   replies: Record<SatoslimAutoReplyKey, string>;
   buttons: SatoslimButtonLabels;
   vars: SatoslimReplyVars;
-  /** The address form this turn may send, or nothing: then the buyer is asked to type, as before (./address-form.ts). */
+  /** The address page this turn may send, or nothing: then the buyer is asked to type, as before (./address-form.ts). */
   addressForm?: SatoslimAddressFormOffer | null;
 };
 
@@ -1315,13 +1304,13 @@ function closeWithOffer(answers: SatoslimAnswers, offer: SatoslimOffer, ctx: Sat
   };
 }
 
-/** The address form for this chat, once a chat, with the chat's answers as they are kept beside it. Null = none to send. */
+/** The address page for this chat, once a chat, with the chat's answers as they are kept beside it. Null = none to send. */
 function addressFormOnce(answers: SatoslimAnswers, ctx: SatoslimStepContext, fallback: string | null): { answers: SatoslimAnswers; outgoing: SatoslimOutgoing } | null {
   const form = ctx.addressForm;
   if (!form || heldAddressForm(answers)) return null;
   return {
     answers: { ...answers, address_form: { sent_at: form.at, token: form.token } },
-    outgoing: { body: replyIn(ctx, "address_form_ask"), fallback, flowId: form.flowId, kind: "address_form", token: form.token },
+    outgoing: { body: replyIn(ctx, "address_form_ask"), fallback, kind: "address_form", token: form.token },
   };
 }
 
@@ -1353,7 +1342,7 @@ function decide(decision: SatoslimDecision, answers: SatoslimAnswers, ctx: Satos
   if (decision === "change") {
     const offer = satoslimOfferChoice(answers);
     if (offer) return closeWithOffer({ ...answers, change_request: answers.change_request ?? offerName(offer) }, offer, ctx, "change");
-    // The question goes as words first, so a phone that cannot open the form still shows it; then the form, if there is one.
+    // The question goes as words first, so a buyer who prefers to type reads it first; then the button, if there is one.
     const form = addressFormOnce(answers, ctx, null);
     return {
       outcome: "change_requested",
@@ -1582,7 +1571,7 @@ export function outgoingMessage(outgoing: SatoslimOutgoing, labels: SatoslimButt
   if (outgoing.kind === "faq_menu") return faqMenuMessage(outgoing.body);
   if (outgoing.kind === "offer_list") return offerListMessage(outgoing.body);
   if (outgoing.kind === "medical_list") return medicalListMessage(outgoing.body);
-  if (outgoing.kind === "address_form") return addressFormMessage({ body: outgoing.body.slice(0, SATOSLIM_BODY_MAX), flowId: outgoing.flowId, token: outgoing.token });
+  if (outgoing.kind === "address_form") return addressFormMessage({ body: outgoing.body.slice(0, SATOSLIM_BODY_MAX), token: outgoing.token });
   return decisionButtonsMessage(outgoing.body, labels);
 }
 

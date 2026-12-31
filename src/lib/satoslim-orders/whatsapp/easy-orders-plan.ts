@@ -14,7 +14,7 @@ import { formatEgp, offerName, satoslimOfferChoice, SATOSLIM_OFFERS, SATOSLIM_RO
  *   - Cancelled → the status becomes **canceled**, only while it reads "pending" or "confirmed". Once the agency has
  *     moved the order on (processing, in delivery, delivered…) the status is left alone; the note still tells the team.
  *   - Change → a note, and each change the buyer typed is a note of its own.
- *   - A corrected address, sent on the address form → a note. 🔴 Easy Orders has no call that changes an address, and an
+ *   - A corrected address, sent on the address page → a note. 🔴 Easy Orders has no call that changes an address, and an
  *     address never replaces an order: the team reads the note.
  *   - An offer picked → a note ("3 علب بـ 660 جنيه") AND, when the order's boxes differ, THE ORDER IS REPLACED (owner,
  *     8 Dec 2026, 17:05: "I made the order as one box … I choose the 3 boxes offer. In easy order doesn't change"; his
@@ -214,7 +214,7 @@ const oneLine = (value: string): string => value.replace(/\s+/g, " ").trim();
 const offerFor = (boxes: number, price: number): SatoslimOffer => SATOSLIM_OFFERS.find((offer) => offer.boxes === boxes) ?? { boxes: boxes as SatoslimOffer["boxes"], price, was: price };
 
 export const EASY_ORDERS_NOTES = {
-  /** The address the buyer sent on the address form, on the order that ships. */
+  /** The address the buyer sent on the address page, on the order that ships. */
   address: (address: string) => `العنوان الجديد اللي العميل كتبه على واتساب: ${address}`,
   cancel: "العميل طلب إلغاء الطلب على واتساب (رسالة ساتوسليم الآلية من فينكس).",
   change: "العميل طلب تعديل الطلب على واتساب (رسالة ساتوسليم الآلية من فينكس).",

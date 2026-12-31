@@ -61,7 +61,7 @@ export type SatoslimChatThread = {
   bubbles: SatoslimChatBubble[];
   /** What the buyer asked to change, as typed. */
   changeRequest: string | null;
-  /** True once the buyer sent the address form. The address itself is never on this page: the store and the export have it. */
+  /** True once the buyer sent the address page. The address itself is never on the chats page: the store and the export have it. */
   addressCorrected: boolean;
   /** What still waits for a person from the team, in the buyer's own words. */
   needsHuman: string[];
