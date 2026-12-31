@@ -301,7 +301,8 @@ export function RepDevelopmentSettingsPanel() {
           <SectionHeading>Reminders</SectionHeading>
           <p className="text-sm leading-6 text-slate-600">
             A District Manager is told when a step is waiting on that manager. The Training Manager is told when a Medical Representative
-            acknowledges a {fieldCoachingTitle}. A Medical Representative is told nothing until Rep Development is opened to the reps. A notice
+            acknowledges a {fieldCoachingTitle}.
+            {view.canSetAppraisalRules ? " The Administrator is told when an appraisal is shared and waits for the HR / L&D signature." : ""} A Medical Representative is told nothing until Rep Development is opened to the reps. A notice
             names the rep, the form and the step, never a score or a comment.
           </p>
           <div className="grid grid-cols-1 gap-2 @min-[620px]:grid-cols-3">
@@ -317,6 +318,7 @@ export function RepDevelopmentSettingsPanel() {
           </div>
           <CheckTile checked={draft.reminders.weeklyDigest} onChange={(next) => changeReminder("weeklyDigest", next)}>
             Send the weekly list: every Saturday morning, each District Manager receives what is waiting on that manager
+            {view.canSetAppraisalRules ? ", and the Administrator the appraisals to sign" : ""}
           </CheckTile>
           {!anyChannel ? <RailNote tone="orange">All three channels are off: nothing is sent, the weekly list included.</RailNote> : null}
         </section>
