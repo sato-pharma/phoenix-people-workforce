@@ -382,8 +382,12 @@ export const ACCOUNT_FAR_LINE_METERS = 500;
  * The line a rep's visit is REFUSED at, for this customer. An AM customer (a hospital or an account) gets
  * at least 500 m; a PM doctor's clinic keeps the settings' line (300 m). Only the refusal reads this: the
  * visit's own `location_flag` and every board keep the settings' line, so nothing already measured moves.
+ *
+ * `ownMeters` is the narrower line the owner set for ONE rep at ONE customer (31 Dec 2026,
+ * `phoenix_crm_rep_customer_far_lines`). It only ever narrows: a wider or unreadable figure changes nothing.
  */
-export function farRefusalLineFor(listType: unknown, settingsFarMeters: number): number {
-  const line = Number.isFinite(settingsFarMeters) && settingsFarMeters > 0 ? settingsFarMeters : 300;
-  return listType === "AM" ? Math.max(line, ACCOUNT_FAR_LINE_METERS) : line;
+export function farRefusalLineFor(listType: unknown, settingsFarMeters: number, ownMeters: number | null = null): number {
+  const settingsLine = Number.isFinite(settingsFarMeters) && settingsFarMeters > 0 ? settingsFarMeters : 300;
+  const line = listType === "AM" ? Math.max(settingsLine, ACCOUNT_FAR_LINE_METERS) : settingsLine;
+  return ownMeters !== null && Number.isFinite(ownMeters) && ownMeters > 0 ? Math.min(line, ownMeters) : line;
 }

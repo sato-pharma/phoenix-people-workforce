@@ -77532,6 +77532,33 @@ ALTER TABLE public.phoenix_crm_removed_visits OWNER TO postgres;
 COMMENT ON TABLE public.phoenix_crm_removed_visits IS 'A visit the Super Admin entered for a rep and then removed as a mistake (owner, 2026-10-01), with the visit, its off-plan approval and that approval''s events as they stood. Production has no point-in-time recovery, so a removal keeps its own copy.';
 
 --
+-- Name: phoenix_crm_rep_customer_far_lines; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.phoenix_crm_rep_customer_far_lines (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    rep_hr_id text NOT NULL,
+    customer_id uuid NOT NULL,
+    max_meters integer NOT NULL,
+    set_by_hr_id text NOT NULL,
+    note text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    ended_at timestamp with time zone,
+    ended_by_hr_id text,
+    CONSTRAINT phoenix_crm_rep_customer_far_lines_ended_check CHECK (((ended_at IS NULL) = (ended_by_hr_id IS NULL))),
+    CONSTRAINT phoenix_crm_rep_customer_far_lines_meters_check CHECK (((max_meters >= 50) AND (max_meters <= 500))),
+    CONSTRAINT phoenix_crm_rep_customer_far_lines_rep_check CHECK (((rep_hr_id = upper(btrim(rep_hr_id))) AND (rep_hr_id <> ''::text)))
+);
+
+ALTER TABLE public.phoenix_crm_rep_customer_far_lines OWNER TO postgres;
+
+--
+-- Name: TABLE phoenix_crm_rep_customer_far_lines; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.phoenix_crm_rep_customer_far_lines IS 'The narrower distance the owner set for one rep at one customer (31 December 2026). The refusal of a rep''s own visit reads it (loadOwnFarLines). No screen writes it, the rep is told nothing new, and whoever reads refused tries sees the line that refused one.';
+
+--
 -- Name: phoenix_crm_settings; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -90033,6 +90060,13 @@ ALTER TABLE ONLY public.phoenix_crm_removed_visits
     ADD CONSTRAINT phoenix_crm_removed_visits_pkey PRIMARY KEY (id);
 
 --
+-- Name: phoenix_crm_rep_customer_far_lines phoenix_crm_rep_customer_far_lines_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_rep_customer_far_lines
+    ADD CONSTRAINT phoenix_crm_rep_customer_far_lines_pkey PRIMARY KEY (id);
+
+--
 -- Name: phoenix_crm_rep_entry_days_cache phoenix_crm_rep_entry_days_cache_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -98849,6 +98883,18 @@ CREATE INDEX phoenix_crm_refused_readings_told_idx ON public.phoenix_crm_refused
 CREATE INDEX phoenix_crm_removed_visits_seat_idx ON public.phoenix_crm_removed_visits USING btree (seat_id, visit_date DESC);
 
 --
+-- Name: phoenix_crm_rep_customer_far_lines_customer; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_rep_customer_far_lines_customer ON public.phoenix_crm_rep_customer_far_lines USING btree (customer_id);
+
+--
+-- Name: phoenix_crm_rep_customer_far_lines_one_in_force; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX phoenix_crm_rep_customer_far_lines_one_in_force ON public.phoenix_crm_rep_customer_far_lines USING btree (customer_id, rep_hr_id) WHERE (ended_at IS NULL);
+
+--
 -- Name: phoenix_crm_rep_entry_days_cache_crm_day_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -105871,6 +105917,13 @@ ALTER TABLE ONLY public.phoenix_crm_refused_readings
     ADD CONSTRAINT phoenix_crm_refused_readings_shared_place_id_fkey FOREIGN KEY (shared_place_id) REFERENCES public.phoenix_crm_shared_places(id) ON DELETE SET NULL;
 
 --
+-- Name: phoenix_crm_rep_customer_far_lines phoenix_crm_rep_customer_far_lines_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_rep_customer_far_lines
+    ADD CONSTRAINT phoenix_crm_rep_customer_far_lines_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.phoenix_crm_customers(id) ON DELETE CASCADE;
+
+--
 -- Name: phoenix_crm_shared_place_timetable_marks phoenix_crm_shared_place_timetable_marks_shared_place_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -111921,6 +111974,18 @@ ALTER TABLE public.phoenix_crm_removed_visits ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY phoenix_crm_removed_visits_service_role ON public.phoenix_crm_removed_visits TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: phoenix_crm_rep_customer_far_lines; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_rep_customer_far_lines ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: phoenix_crm_rep_customer_far_lines phoenix_crm_rep_customer_far_lines_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phoenix_crm_rep_customer_far_lines_service_role ON public.phoenix_crm_rep_customer_far_lines TO service_role USING (true) WITH CHECK (true);
 
 --
 -- Name: phoenix_crm_rep_entry_days_cache; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -124379,6 +124444,12 @@ GRANT ALL ON TABLE public.phoenix_crm_removed_plans TO service_role;
 --
 
 GRANT ALL ON TABLE public.phoenix_crm_removed_visits TO service_role;
+
+--
+-- Name: TABLE phoenix_crm_rep_customer_far_lines; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.phoenix_crm_rep_customer_far_lines TO service_role;
 
 --
 -- Name: TABLE phoenix_crm_settings; Type: ACL; Schema: public; Owner: postgres
