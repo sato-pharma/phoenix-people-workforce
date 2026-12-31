@@ -44,9 +44,18 @@ export function dayStartDoneTitle(clock: string): string {
 
 export const DAY_START_DONE_NOTE = "You started your day at this time. Log your visits as normal.";
 
+/**
+ * How new the position must be when he presses. The day screen can stay open on a sleeping phone until the next morning, and
+ * the reading it kept is then yesterday's (owner, 31 Dec 2026: "fix the old location on I started working").
+ */
+export const DAY_START_FIX_WITHIN_MS = 60_000;
+
 /** The server's sentence when the phone will not give a position — his own work failing, nothing else. */
 export const NO_FIX_FOR_A_DAY_START =
   `Your location is switched off, so this cannot be sent. Switch location on for ${BROWSER_PLACEHOLDER} and press it again.`;
+
+/** When the phone is only slow to find him: true, and nothing about how old the last one was. */
+export const NO_NEW_FIX_FOR_A_DAY_START = "Your phone has not found where you are yet. Wait a few seconds and press it again.";
 
 export type DayStartView = {
   /** The server's stamp, ISO. */
