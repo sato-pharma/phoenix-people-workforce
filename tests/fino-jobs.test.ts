@@ -150,7 +150,7 @@ async function testViewAsSeatKeepsNothing() {
   assert.equal(finoKeeps(access), false);
   await withPostgrestStandIn({ tables: { employees: [person("ZZ-1")], fino_people: [] } }, async (seen) => {
     const start = await startFinoFor(access);
-    assert.deepEqual([start.keeps, start.birthday, start.news.show, start.questions.some((question) => question.id === "news")], [false, false, false, false]);
+    assert.deepEqual([start.keeps, start.birthday, start.newYear, start.news.show, start.questions.some((question) => question.id === "news")], [false, false, null, false, false]);
     assert.deepEqual(writesTo(seen, "fino_people"), []);
     assert.ok(!seen.some((entry) => entry.table?.startsWith("fino_")), "his memory of a real person is not even read");
   });

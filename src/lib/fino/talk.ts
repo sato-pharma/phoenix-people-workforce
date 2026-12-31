@@ -18,6 +18,8 @@ export type FinoTalk = {
 
 export const TALK: readonly FinoTalk[] = [
   { ar: "{وأنا مستنيه معاك|وأنا مستنياه معاكي} يا {n}! التورتة عليّا.", en: "I am waiting for it too, {n}! The cake is on me.", feel: "cheer", id: "birthday", says: /عيد ?ميلاد|birthday/i },
+  // the answer to his own New Year wish (31 Dec 2026), and to the same words on every feast
+  { ar: "{وإنت طيب|وإنتي طيبة} يا {n}!", en: "And to you, {n}!", feel: "cheer", id: "wish", says: /كل (سن[ةه]|عام) و ?[اإأ]نت|سن[ةه] (سعيد|حلو)[ةه] (عليك|عليكي)|happy new year/i, waves: true },
   { ar: "العفو يا {n}! دي شغلتي.", en: "Any time, {n}. This is my job.", feel: "proud", id: "thanks", says: /شكر|متشكر|تسلم|\bthank|\bthx/i },
   { ar: "{كسفتني|كسفتيني} يا {n}!", en: "{n}, you are making my feathers red.", feel: "shy", id: "praise", says: /بحبك|برافو|شاطر|جامد|love you|good job|well done|\bbravo|amazing/i },
   { ar: "حقك عليا يا {n}. {قول|قولي} لي إيه اللي حصل.", en: "I am sorry, {n}. Tell me what happened.", feel: "care", id: "sorry", says: /غبي|زفت|وحش|زهقت|تعبت|مش فاهم|stupid|useless|\bbad\b|tired|angry/i },

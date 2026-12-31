@@ -179,6 +179,19 @@ first opening of a day reads the figures again and compares. A page that is slow
 its old figure, so it is never compared as a zero and he never says that nothing changed over it. If no page answered, the
 day is not kept and the next opening asks again. A kept line is given back only while the person may open its question. The very first day has nothing to compare, so the news starts the day after.
 
+## The New Year wish
+
+From 31 December to 3 January, the first time a person opens Phoenix, Fino walks in holding a gift, puts it down and wishes
+them a happy new year by name, in Arabic and then in English (owner, 31 Dec 2026: "Yes, New Year Fino", "make today"). The
+window is wider than the day because New Year's Day is often a day off. A press opens the gift: gold flies up and the party
+hat inside lands on his own head. Left alone, it opens by itself after 20 seconds. The morning news waits for the gift, and
+a birthday comes before both.
+
+`newYearToWish` (`service.ts`) says which year is wished, and `fino_people.new_year_seen_on` that it was shown, so it is told
+once a person and not once a computer. When that row cannot be read he says nothing: a wish that comes back on every page is
+a nuisance. It uses only drawings he already had. The words in fire are the owner's own pictures, so a "Happy New Year"
+in fire waits for one from him.
+
 ## How he stands and moves
 
 `src/lib/fino/place.ts` is pure: where he stands, and where his words, his news and his box go beside him, for every
@@ -188,7 +201,7 @@ upset about it. Only left and right are remembered, in that browser (`fino.place
 
 He starts only after the page has loaded and is idle. If anything of his fails, he is not there and the page is untouched.
 With less movement asked for in the system settings he stands still. On View as Seat he answers as that seat and keeps
-nothing: no stars, no saved question, no news and no birthday. A test account never has him.
+nothing: no stars, no saved question, no news, no birthday and no New Year wish. A test account never has him.
 
 ## His drawings
 

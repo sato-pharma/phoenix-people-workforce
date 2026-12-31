@@ -101,6 +101,8 @@ export type FinoStart = {
   pages: Array<{ label: string; href: string }>;
   news: FinoNews;
   birthday: boolean;
+  /** The year he wishes this person a happy one for, once; null on every other day and once it was shown. */
+  newYear: number | null;
   /** False while the owner looks at a seat (View as Seat): he answers, and nothing is kept. */
   keeps: boolean;
 };

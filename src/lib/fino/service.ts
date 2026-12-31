@@ -865,6 +865,8 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
     finds,
     guides,
     keeps,
+    // Only where it can be kept that it was shown: a wish that comes back on every page is a nuisance.
+    newYear: state ? newYearToWish(today, state.newYearSeenOn) : null,
     news: newsCard({
       compared: day?.compared ?? [],
       lines: day?.lines ?? [],
@@ -881,6 +883,17 @@ export async function startFinoFor(access: AccessContext): Promise<FinoStart> {
     saved: state?.saved.filter((id) => questions.some((question) => question.id === id)) ?? [],
     today,
   };
+}
+
+/**
+ * The year to wish somebody well for, from the last day of the old year to 3 January (owner, 31 Dec 2026), once: the
+ * first opening of Phoenix in those days. New Year's Day is often a day off, so a wish on that day alone misses most.
+ */
+export function newYearToWish(today: string, seenOn: string | null): number | null {
+  const day = today.slice(5);
+  const year = Number(today.slice(0, 4)) + (day === "12-31" ? 1 : 0);
+  if (day !== "12-31" && !(day >= "01-01" && day <= "01-03")) return null;
+  return seenOn && seenOn >= `${year - 1}-12-31` ? null : year;
 }
 
 /** Born on 29 February: 28 February in a year without one. */

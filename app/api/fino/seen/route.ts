@@ -7,7 +7,7 @@ import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Today's news or birthday was shown, so no other tab or computer shows it again today. */
+/** Today's news, birthday or New Year wish was shown, so no other tab or computer shows it again today. */
 export async function POST(request: Request) {
   const refused = assertSameOriginMutation(request);
   if (refused) return refused;

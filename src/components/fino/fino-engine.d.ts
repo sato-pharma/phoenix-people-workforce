@@ -9,7 +9,7 @@ export type FinoApi = {
   rate: (rating: FinoRating) => Promise<void>;
   save: (ids: string[]) => Promise<void>;
   missed: (text: string) => Promise<void>;
-  seen: (what: "birthday" | "news") => Promise<void>;
+  seen: (what: "birthday" | "news" | "newYear") => Promise<void>;
   /** One notice of the bell was opened from his box. */
   read: (id: string) => Promise<void>;
 };

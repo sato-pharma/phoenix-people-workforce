@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { mock } from "node:test";
 
 import { GET as answerRoute } from "@/app/api/fino/answer/route.ts";
 import { POST as ratingRoute } from "@/app/api/fino/rating/route.ts";
@@ -23,7 +24,7 @@ import {
 import { finoGround } from "@/lib/fino/ground.ts";
 import { FINO_FIGURE_KEYS, mergeFigures, newsAnswer, newsCard, newsLines, type FinoFigures } from "@/lib/fino/news.ts";
 import { FINO_LINES, FINO_QUESTIONS } from "@/lib/fino/questions.ts";
-import { answerFinoQuestion, isBirthday, startFinoFor } from "@/lib/fino/service.ts";
+import { answerFinoQuestion, isBirthday, newYearToWish, startFinoFor } from "@/lib/fino/service.ts";
 import { keepFinoDay, keepMissedQuestion, markFinoSeen, rateFinoAnswer, readFinoState, saveFinoQuestions } from "@/lib/fino/store.ts";
 import type { FinoAnswer } from "@/lib/fino/types.ts";
 import { callText, countAr, dayText, daysText, jobText, spanText } from "@/lib/fino/words.ts";
@@ -179,6 +180,36 @@ function testBirthday() {
   assert.equal(isBirthday("1992-02-29", "2028-02-29"), true);
 }
 
+/** Once, on the first opening from the last day of the old year to 3 January (owner, 31 Dec 2026). */
+function testNewYear() {
+  const wished = (today: string, seenOn: string | null = null) => newYearToWish(today, seenOn);
+  assert.deepEqual(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-03", "2027-01-04", "2027-12-31"].map((day) => wished(day)), [null, 2027, 2027, 2027, null, 2028]);
+  assert.deepEqual(["2026-12-31", "2027-01-01", "2027-01-03"].map((day) => wished(day, "2026-12-31")), [null, null, null], "shown on the last day of the year, and never again that year");
+  assert.equal(wished("2027-01-02", "2027-01-01"), null);
+  assert.equal(wished("2027-12-31", "2027-01-03"), 2028, "the next year is wished anew");
+}
+
+async function testHisNewYearWish() {
+  mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-31T08:00:00Z") });
+  try {
+    const employees = [{ au_status: "Active", birth_date: "1990-06-15", employment_status: "Active", full_name: "Sherif Adel", gender: "Male", hr_id: "MR-1", job_title: "Medical Representative", name_ar: "شريف عادل", status: "Active" }];
+    const who = seat({ hrId: "MR-1", role: "Medical Rep" as AccessContext["role"], scope: "self" as AccessContext["scope"] });
+    const tables: Record<string, Row[]> = { employees, fino_people: [] };
+    await withPostgrestStandIn({ tables }, async () => {
+      assert.equal((await startFinoFor(who)).newYear, 2027);
+      await markFinoSeen("MR-1", "newYear", "2026-12-31");
+      assert.equal((await startFinoFor(who)).newYear, null, "one computer showed it, and no other shows it again");
+    });
+    await withPostgrestStandIn({ failReads: { fino_people: DOWN }, tables }, async () => {
+      assert.equal((await startFinoFor(who)).newYear, null, "without his memory it would come back on every page");
+    });
+  } finally {
+    mock.timers.reset();
+  }
+  const engine = readFileSync("src/components/fino/fino-engine.js", "utf8");
+  assert.match(engine, /START\.birthday && once\("birthday"\)[\s\S]{0,120}START\.newYear && once\("newYear"\)\) \{\s+api\.seen\("newYear"\)[\s\S]{0,80}yearOn\(\);[\s\S]{0,40}START\.news\.show/, "a birthday first, then the year, then the news");
+}
+
 const status = (expected: number) => (error: unknown) => (error as { status?: number }).status === expected;
 
 async function testWhatHeKeeps() {
@@ -188,13 +219,14 @@ async function testWhatHeKeeps() {
     await keepFinoDay("hr-1", { figures: { disputes: 2 }, news: [], since: null, today: TODAY });
     await saveFinoQuestions("HR-1", ["off", "off", "inb"]);
     await markFinoSeen("HR-1", "news", TODAY);
+    await markFinoSeen("HR-1", "newYear", "2026-12-31");
     const state = await readFinoState("HR-1");
-    assert.deepEqual([state.figures, state.figuresOn, state.saved, state.newsSeenOn, state.birthdaySeenOn], [{ disputes: 2 }, TODAY, ["off", "inb"], TODAY, null]);
+    assert.deepEqual([state.figures, state.figuresOn, state.saved, state.newsSeenOn, state.birthdaySeenOn, state.newYearSeenOn], [{ disputes: 2 }, TODAY, ["off", "inb"], TODAY, null, "2026-12-31"]);
     assert.equal(tables.fino_people.length, 1, "one row a person, however the ID is typed");
     assert.equal(tables.fino_people[0].hr_id, "HR-1");
 
     for (const bad of [["off", "drop table"], "off", [1], Array.from({ length: 41 }, () => "off")]) await assert.rejects(saveFinoQuestions("HR-1", bad), status(400));
-    await assert.rejects(markFinoSeen("HR-1", "everything", TODAY), status(400));
+    for (const what of ["everything", "constructor", null]) await assert.rejects(markFinoSeen("HR-1", what, TODAY), status(400));
     await assert.rejects(keepFinoDay(null, { figures: {}, news: [], since: null, today: TODAY }), status(403));
 
     await rateFinoAnswer("HR-1", { comment: "  the total is old  ", question: "off", reasons: [1, 9, 1], stars: 2 }, TODAY);
@@ -410,6 +442,7 @@ export async function runFinoTests() {
   testMoneyStaysOnItsPage();
   testNews();
   testBirthday();
+  testNewYear();
   testHisDrawingsAreThere();
   await testWhatHeKeeps();
   await testTheDoors();
@@ -417,4 +450,5 @@ export async function runFinoTests() {
   await testAFencedPageIsFencedHereToo();
   await testAFailedQueueIsNotAnEmptyOne();
   await testHisMorning();
+  await testHisNewYearWish();
 }

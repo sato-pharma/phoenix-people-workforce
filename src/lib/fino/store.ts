@@ -15,6 +15,8 @@ export type FinoPersonState = {
   birthdaySeenOn: string | null;
   figures: FinoFigures;
   figuresOn: string | null;
+  /** The day his New Year wish was last shown. */
+  newYearSeenOn: string | null;
   news: FinoNewsLine[];
   newsSeenOn: string | null;
   newsSince: string | null;
@@ -25,6 +27,7 @@ export const EMPTY_FINO_STATE: FinoPersonState = {
   birthdaySeenOn: null,
   figures: {},
   figuresOn: null,
+  newYearSeenOn: null,
   news: [],
   newsSeenOn: null,
   newsSince: null,
@@ -42,7 +45,7 @@ const badRequest = (message: string) => new ApiError(400, "invalid_request", mes
 export async function readFinoState(hrId: string | null | undefined): Promise<FinoPersonState> {
   const { data, error } = await getSupabaseAdmin()
     .from("fino_people")
-    .select("saved_questions,figures,figures_on,news,news_since,news_seen_on,birthday_seen_on")
+    .select("saved_questions,figures,figures_on,news,news_since,news_seen_on,birthday_seen_on,new_year_seen_on")
     .eq("hr_id", keyOf(hrId))
     .maybeSingle();
   if (error) throw error;
@@ -53,6 +56,7 @@ export async function readFinoState(hrId: string | null | undefined): Promise<Fi
     birthdaySeenOn: day(row.birthday_seen_on),
     figures: (row.figures ?? {}) as FinoFigures,
     figuresOn: day(row.figures_on),
+    newYearSeenOn: day(row.new_year_seen_on),
     news: Array.isArray(row.news) ? (row.news as FinoNewsLine[]) : [],
     newsSeenOn: day(row.news_seen_on),
     newsSince: day(row.news_since),
@@ -75,9 +79,12 @@ export async function keepFinoDay(
   await writeState(hrId, { figures: day.figures, figures_on: day.today, news: day.news, news_since: day.since });
 }
 
+const SEEN_ON = { birthday: "birthday_seen_on", news: "news_seen_on", newYear: "new_year_seen_on" } as const;
+
 export async function markFinoSeen(hrId: string | null | undefined, what: unknown, today: string): Promise<void> {
-  if (what !== "birthday" && what !== "news") throw badRequest("Say what was shown: the news or the birthday.");
-  await writeState(hrId, what === "news" ? { news_seen_on: today } : { birthday_seen_on: today });
+  const column = typeof what === "string" && Object.hasOwn(SEEN_ON, what) ? SEEN_ON[what as keyof typeof SEEN_ON] : null;
+  if (!column) throw badRequest("Say what was shown: the news, the birthday or the New Year wish.");
+  await writeState(hrId, { [column]: today });
 }
 
 export async function saveFinoQuestions(hrId: string | null | undefined, ids: unknown): Promise<void> {
