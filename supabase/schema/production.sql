@@ -31144,6 +31144,73 @@ ALTER FUNCTION public.phx_crm_brick_meta(p_brick_ids text[]) OWNER TO postgres;
 COMMENT ON FUNCTION public.phx_crm_brick_meta(p_brick_ids text[]) IS 'The named bricks that are not retired, as one jsonb array of [brick_id, brick_name, area_code, area_name, region_name] - the region from the area''s region code, else the brick''s own. Read by loadBrickMeta (src/lib/crm/reps-list.ts). See supabase/migrations/20261102010000_phx_crm_board_reads_in_one_statement.sql.';
 
 --
+-- Name: phx_crm_company_plans(date, date); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_crm_company_plans(p_from date, p_to date) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_array(
+        e.crm_plan_entry_id, e.agent_crm_id, e.agent_hr_id, e.contact_crm_id, e.contact_grade, e.contact_name,
+        e.crm_region_name, e.plan_date, e.plan_status, e.speciality, e.synced_at
+      )
+      order by e.crm_plan_entry_id, e.plan_date, e.agent_hr_id nulls last
+    ),
+    '[]'::jsonb
+  )
+  from public.crm_plan_entries_unified e
+  where e.plan_date between p_from and p_to;
+$$;
+
+ALTER FUNCTION public.phx_crm_company_plans(p_from date, p_to date) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_crm_company_plans(p_from date, p_to date); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_crm_company_plans(p_from date, p_to date) IS 'The company''s crm_plan_entries_unified rows of a window, one tuple per planned call by entry id. Read by scanPlanEntries through src/lib/crm/people-rows.ts. See supabase/migrations/20261231102849_phx_crm_company_reads_in_one_statement.sql.';
+
+--
+-- Name: phx_crm_company_visits(date, date, bigint[], integer[], boolean, boolean); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_crm_company_visits(p_from date, p_to date, p_excluded_crm_ids bigint[], p_visit_types integer[], p_kpi_only boolean, p_keep_awaiting boolean) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_array(
+        v.id, v.agent_crm_id, v.agent_hr_id, v.agent_name, v.ampm, v.comment, v.contact_crm_id, v.crm_contact_grade,
+        v.crm_save_date, v.crm_visit_id, v.double_crm_id, v.double_hr_id, v.source, v.speciality, v.visit_date,
+        v.visit_type, v.visit_type_description, v.phoenix_customer_validated
+      )
+      order by v.id
+    ),
+    '[]'::jsonb
+  )
+  from public.crm_visits_unified v
+  where v.visit_date between p_from and p_to
+    and not (v.exclusion_crm_id = any (p_excluded_crm_ids))
+    and (p_visit_types is null or v.visit_type = any (p_visit_types))
+    and (
+      not p_kpi_only
+      or (v.counts_in_kpi and (p_keep_awaiting or v.phoenix_customer_validated is not false))
+    );
+$$;
+
+ALTER FUNCTION public.phx_crm_company_visits(p_from date, p_to date, p_excluded_crm_ids bigint[], p_visit_types integer[], p_kpi_only boolean, p_keep_awaiting boolean) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_crm_company_visits(p_from date, p_to date, p_excluded_crm_ids bigint[], p_visit_types integer[], p_kpi_only boolean, p_keep_awaiting boolean); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_crm_company_visits(p_from date, p_to date, p_excluded_crm_ids bigint[], p_visit_types integer[], p_kpi_only boolean, p_keep_awaiting boolean) IS 'The company''s crm_visits_unified rows of a window, one tuple per visit in id order, under the visits door''s own filters. Read by queryVisits through src/lib/crm/people-rows.ts. See supabase/migrations/20261231102849_phx_crm_company_reads_in_one_statement.sql.';
+
+--
 -- Name: phx_crm_contact_checkins(bigint[]); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -118332,6 +118399,20 @@ GRANT ALL ON FUNCTION public.phx_crm_agent_crm_ids_for_hr_ids(p_agent_hr_ids tex
 
 REVOKE ALL ON FUNCTION public.phx_crm_brick_meta(p_brick_ids text[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_crm_brick_meta(p_brick_ids text[]) TO service_role;
+
+--
+-- Name: FUNCTION phx_crm_company_plans(p_from date, p_to date); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_crm_company_plans(p_from date, p_to date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_crm_company_plans(p_from date, p_to date) TO service_role;
+
+--
+-- Name: FUNCTION phx_crm_company_visits(p_from date, p_to date, p_excluded_crm_ids bigint[], p_visit_types integer[], p_kpi_only boolean, p_keep_awaiting boolean); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_crm_company_visits(p_from date, p_to date, p_excluded_crm_ids bigint[], p_visit_types integer[], p_kpi_only boolean, p_keep_awaiting boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_crm_company_visits(p_from date, p_to date, p_excluded_crm_ids bigint[], p_visit_types integer[], p_kpi_only boolean, p_keep_awaiting boolean) TO service_role;
 
 --
 -- Name: FUNCTION phx_crm_contact_checkins(p_contact_ids bigint[]); Type: ACL; Schema: public; Owner: postgres

@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { createAccessContext, parseRoleStrict } from "../src/lib/auth/permissions.ts";
+import { _resetSharedReadCache } from "../src/lib/cache/shared-read.ts";
 import type { DoctorCoverageScope } from "../src/lib/crm/doctor-coverage-roles.ts";
 import { kpiBoardDiscovery, resolveKpiBoardAgents, URL_MAX_PEOPLE } from "../src/lib/crm/kpi-board-agents.ts";
 import { getKpisBoard } from "../src/lib/crm/kpis-board.ts";
 import { PEOPLE_CHECKIN_TUPLE_COLUMNS, PEOPLE_PLAN_TUPLE_COLUMNS, PEOPLE_VISIT_TUPLE_COLUMNS, tuplePlacesOf } from "../src/lib/crm/people-rows.ts";
-import { fitsOneStatement, queryCheckins, queryVisits } from "../src/lib/crm/reads.ts";
+import { fitsOneCompanyVisitStatement, fitsOneStatement, queryCheckins, queryVisits } from "../src/lib/crm/reads.ts";
 import { scanPlanEntries, type PlanChunkMemo } from "../src/lib/crm/rep-doctor-lists.ts";
 import { invalidateEmployeeDirectoryCache } from "../src/lib/employees/employee-directory.ts";
 
@@ -14,6 +15,8 @@ import { invalidateEmployeeDirectoryCache } from "../src/lib/employees/employee-
 // request address can safely name, so the board read the whole company's month, a day per request (186 requests,
 // 108,645 rows for 28 reps). The people are a parameter now and each kind of row is one request. These run the REAL
 // doors against a fake database that records every request.
+// 31 Dec 2026, "fix the slow team visit frequency answer in Fino": a viewer of EVERY line has nobody to name, so his board
+// still read the company a day per request (175 requests, 13.3 s). The company's month is one request a read too.
 
 const FAKE_URL = "http://127.0.0.1:54393";
 const VISITS = "crm_visits_unified";
@@ -23,6 +26,8 @@ const IDS_RPC = "rpc/phx_crm_people_ids";
 const VISITS_RPC = "rpc/phx_crm_people_visits";
 const CHECKINS_RPC = "rpc/phx_crm_people_checkins";
 const PLANS_RPC = "rpc/phx_crm_people_plans";
+const COMPANY_VISITS_RPC = "rpc/phx_crm_company_visits";
+const COMPANY_PLANS_RPC = "rpc/phx_crm_company_plans";
 const WINDOW = { from: "2026-12-01", to: "2026-12-31" };
 const DAYS = { dateFrom: "2026-12-01", dateTo: "2026-12-24" };
 
@@ -227,6 +232,113 @@ async function testABoardOfNamedPeopleNeverWalksADoor() {
   );
 }
 
+async function testTheVisitsDoorAsksOnceForTheCompany() {
+  const rows = [visitRow(1), visitRow(2, { crm_save_date: "2026-12-03T11:00:00" }), visitRow(3, { agent_crm_id: null, agent_hr_id: "B-60" })];
+  const answer: Answer = (table) => (table === COMPANY_VISITS_RPC ? rows.map((row) => tuple(PEOPLE_VISIT_TUPLE_COLUMNS, row)) : []);
+  const board = { ...DAYS, collapseDoubleVisits: true, columns: "agent_hr_id, contact_crm_id", inOneStatement: true };
+  _resetSharedReadCache();
+  await withFakeDatabase(answer, async (asked) => {
+    const read = await queryVisits<Record<string, unknown>>({ ...board, kpiOnly: true, reuseRecentWindow: true });
+    assert.deepEqual(read.map((row) => row.id), [uuid(1), uuid(3)], "the same stop saved twice is still one visit, the earliest save");
+    assert.ok(!("comment" in read[0]) && !("source" in read[0]), "a caller gets the columns it asked for, as the day walk gave them");
+    const [{ body }] = of(asked, COMPANY_VISITS_RPC);
+    assert.deepEqual(
+      [body.p_from, body.p_to, body.p_visit_types, body.p_kpi_only, body.p_keep_awaiting],
+      [DAYS.dateFrom, DAYS.dateTo, null, true, false],
+      "the reader's own rule on what counts travels with it",
+    );
+    assert.ok((body.p_excluded_crm_ids as number[]).length > 0, "departed agents are left out");
+
+    read[0].agent_hr_id = "changed";
+    const again = await queryVisits<Record<string, unknown>>({ ...board, kpiOnly: true, reuseRecentWindow: true });
+    assert.deepEqual([of(asked, COMPANY_VISITS_RPC).length, again[0].agent_hr_id], [1, "B-59"], "a second display board inside the minute takes the copy, never another caller's changes");
+    await queryVisits({ ...board, kpiOnly: true, keepAwaitingValidation: true, reuseRecentWindow: true });
+    await queryVisits({ ...board, reuseRecentWindow: true, visitTypes: [0, -8] });
+    await queryVisits({ ...board, kpiOnly: true });
+    const calls = of(asked, COMPANY_VISITS_RPC).map((request) => request.body);
+    assert.equal(calls.length, 4, "another rule is its own read, and a caller that did not opt in reads live");
+    assert.equal(calls[1].p_keep_awaiting, true);
+    assert.deepEqual(calls[2].p_visit_types, [0, -8]);
+    assert.equal(of(asked, VISITS).length, 0, "no day is walked");
+  });
+
+  // What the function cannot answer goes back to the day walk; what it answers wrongly is an error, never "no work".
+  const read = (extra: Record<string, unknown>) => queryVisits({ ...DAYS, columns: "comment", inOneStatement: true, ...extra });
+  await withFakeDatabase(() => [], async (asked) => {
+    for (const extra of [{ includeResignedAgents: true }, { visitDates: ["2026-12-03"] }, { doubleHrIds: ["B-59"] }, { columns: "raw_payload" }, { inOneStatement: undefined }, { dateFrom: "2026-10-01" }])
+      await read(extra);
+    assert.equal(of(asked, COMPANY_VISITS_RPC).length, 0, "a filter, a column or a long window the function should not carry is never sent to it");
+    assert.ok(of(asked, VISITS).length >= 6);
+  });
+  await withFakeDatabase((table) => (table === COMPANY_VISITS_RPC ? missing(table) : table === VISITS ? [visitRow(1)] : []), async () => assert.equal((await read({})).length, 1, "a database without the function walks its days"));
+  await withFakeDatabase((table) => (table === COMPANY_VISITS_RPC ? { nothing: true } : []), async () => assert.rejects(() => read({}), /not a list/));
+  await withFakeDatabase(
+    (table) => (table === COMPANY_VISITS_RPC ? new Response(JSON.stringify({ code: "57014", message: "canceling statement" }), { status: 500 }) : []),
+    async () => assert.rejects(() => read({}), /canceling statement/),
+  );
+  assert.equal(fitsOneCompanyVisitStatement({ ...DAYS, inOneStatement: true, agentCrmOrHrIds: { crmIds: [7] } }), false, "named people have a function of their own");
+  assert.equal(fitsOneCompanyVisitStatement({ dateFrom: DAYS.dateFrom, inOneStatement: true }), false, "an open-ended read is not a window");
+  assert.equal(fitsOneCompanyVisitStatement({ dateFrom: "2026-10-31", dateTo: "2026-12-31", inOneStatement: true }), true, "two months come in one answer");
+  assert.equal(fitsOneCompanyVisitStatement({ dateFrom: "2026-01-01", dateTo: "2026-12-31", inOneStatement: true }), false, "RED a year in one answer freezes the web server while it is taken apart");
+}
+
+async function testTheCompanysPlansAskOnce() {
+  const plans = [planRow(2), planRow(5), planRow(5, { agent_crm_id: null, agent_hr_id: "B-60" })];
+  const entries = (rows: readonly unknown[]) => rows.map((row) => [(row as { crm_plan_entry_id: number }).crm_plan_entry_id, (row as { agent_hr_id: string }).agent_hr_id]);
+  const wanted = [[2, "B-59"], [5, "B-59"], [5, "B-60"]];
+  _resetSharedReadCache();
+  await withFakeDatabase(
+    (table) => (table === COMPANY_PLANS_RPC ? plans.map((row) => tuple(PEOPLE_PLAN_TUPLE_COLUMNS, row)) : []),
+    async (asked) => {
+      const share = { inOneStatement: true, reuseRecentWindow: true };
+      assert.deepEqual(entries(await scanPlanEntries(WINDOW.from, WINDOW.to, share)), wanted, "both reps of one entry");
+      assert.deepEqual(entries(await scanPlanEntries(WINDOW.from, WINDOW.to, share)), wanted);
+      assert.equal(of(asked, COMPANY_PLANS_RPC).length, 1, "one copy a minute");
+      assert.deepEqual(of(asked, COMPANY_PLANS_RPC)[0].body, { p_from: WINDOW.from, p_to: WINDOW.to });
+      await scanPlanEntries(WINDOW.from, WINDOW.to, { inOneStatement: true });
+      assert.equal(of(asked, COMPANY_PLANS_RPC).length, 2, "a caller that did not opt in reads live");
+      assert.equal(of(asked, PLANS).length, 0, "no day is walked");
+      await scanPlanEntries("2026-01-01", WINDOW.to, { inOneStatement: true });
+      await scanPlanEntries(WINDOW.from, WINDOW.to);
+      assert.equal(of(asked, COMPANY_PLANS_RPC).length, 2, "a long window, or a caller that did not ask for one answer, walks its days");
+      assert.ok(of(asked, PLANS).length >= 2);
+    },
+  );
+  _resetSharedReadCache();
+  await withFakeDatabase(
+    (table) => (table === COMPANY_PLANS_RPC ? missing(table) : table === PLANS ? [planRow(2)] : []),
+    async () => assert.deepEqual(entries(await scanPlanEntries(WINDOW.from, WINDOW.to, { inOneStatement: true })), [[2, "B-59"]], "a database without the function walks its days"),
+  );
+}
+
+/** The board of somebody who sees every line, end to end: what the Marketing Manager's question in Fino stands on. */
+async function testACompanyBoardNeverWalksADoorAndItsHalvesRunTogether() {
+  const answer: Answer = (table) => {
+    if (table === "rpc/phoenix_crm_started_team_reps") return [{ agent_crm_id: 7, counted_from: "2026-10-01", counted_until: null, hr_id: "B-59" }];
+    if (table === "employees") return [{ employment_status: "Active", full_name: "A Rep", hr_id: "B-59", job_title: "Medical Rep", line_name: "Delta" }];
+    if (table === COMPANY_VISITS_RPC) return [tuple(PEOPLE_VISIT_TUPLE_COLUMNS, visitRow(1))];
+    if (table === COMPANY_PLANS_RPC) return [tuple(PEOPLE_PLAN_TUPLE_COLUMNS, planRow(1))];
+    return [];
+  };
+  invalidateEmployeeDirectoryCache();
+  _resetSharedReadCache();
+  await withFakeDatabase(
+    answer,
+    async (asked) => {
+      const access = createAccessContext({ hrId: "B-1", loginId: "B-1", role: parseRoleStrict("Super Admin"), source: "dev-header", testPersona: null });
+      const board = await getKpisBoard({ access, month: "2026-12", todayIso: "2026-12-25" });
+      assert.deepEqual([board.reps.length, board.kpiReports.length], [1, 1], `the rep is on the company's board with his reports: ${board.scopeLabel}`);
+      assert.equal(of(asked, VISITS, PLANS).length, 0, "no door is walked day by day");
+      assert.equal(of(asked, COMPANY_PLANS_RPC).length, 1, "both halves share one read of the plans");
+      const visits = of(asked, COMPANY_VISITS_RPC);
+      assert.equal(visits.length, 3, "the doctor lists, the call rate, and one read for the Phoenix half and the reports");
+      const firstBack = Math.min(...visits.map((request) => request.doneAt ?? Number.POSITIVE_INFINITY));
+      for (const request of visits) assert.ok(request.at < firstBack, "RED one half waits for the other again");
+    },
+    (table) => (table === COMPANY_VISITS_RPC ? 60 : 0),
+  );
+}
+
 /** The tuple's order lives in two files, and the doors' filters in two languages. */
 function testTheMigrationAndTheReaderAgree() {
   const sql = readFileSync("supabase/migrations/20261225133444_phx_crm_people_reads_in_one_statement.sql", "utf8");
@@ -242,6 +354,20 @@ function testTheMigrationAndTheReaderAgree() {
   assert.match(visits, /v\.counts_in_kpi and \(p_keep_awaiting or v\.phoenix_customer_validated is not false\)/, "a visit waiting for validation counts in no KPI");
   assert.equal((sql.match(/not \(\w\.exclusion_crm_id = any \(p_excluded_crm_ids\)\)/g) ?? []).length, 3, "both visit reads and the check-ins leave departed agents out");
   assert.equal((sql.match(/revoke execute on function public\.phx_crm_people_\w+\([^)]*\) from public, anon, authenticated;/g) ?? []).length, 4);
+
+  // The company's two answer the same tuples under the same rules, with nobody named.
+  const company = readFileSync("supabase/migrations/20261231102849_phx_crm_company_reads_in_one_statement.sql", "utf8");
+  const bodyOf = (text: string, name: string) => text.split(`function public.${name}(`)[1].split("$$;")[0].replace(/\s+/g, " ");
+  const tupleOf = (text: string, name: string) => bodyOf(text, name).split("jsonb_build_array(")[1].split(")")[0].replace(/\b\w\./g, "").trim();
+  assert.equal(tupleOf(company, "phx_crm_company_visits"), tupleOf(sql, "phx_crm_people_visits"));
+  assert.equal(tupleOf(company, "phx_crm_company_plans"), tupleOf(sql, "phx_crm_people_plans"));
+  const companyVisits = bodyOf(company, "phx_crm_company_visits");
+  assert.match(companyVisits, /not \(v\.exclusion_crm_id = any \(p_excluded_crm_ids\)\)/, "departed agents are left out");
+  assert.match(companyVisits, /not p_kpi_only or \(v\.counts_in_kpi and \(p_keep_awaiting or v\.phoenix_customer_validated is not false\)\)/, "a visit waiting for validation counts in no KPI");
+  assert.match(companyVisits, /order by v\.id/, "in the door's order");
+  assert.match(bodyOf(company, "phx_crm_company_plans"), /order by e\.crm_plan_entry_id, e\.plan_date, e\.agent_hr_id nulls last/, "in entry order");
+  assert.equal((company.match(/revoke execute on function public\.phx_crm_company_\w+\([^)]*\) from public, anon, authenticated;/g) ?? []).length, 2);
+
   assert.deepEqual(tuplePlacesOf("agent_hr_id, id", PEOPLE_VISIT_TUPLE_COLUMNS), [["agent_hr_id", 2], ["id", 0]]);
   assert.equal(tuplePlacesOf("agent_hr_id, raw_payload", PEOPLE_VISIT_TUPLE_COLUMNS), null);
   assert.equal(tuplePlacesOf("*", PEOPLE_VISIT_TUPLE_COLUMNS), null);
@@ -254,5 +380,8 @@ export async function runKpiLineInOneReadTests() {
   await testTheVisitsDoorAsksOnce();
   await testCheckinsAndPlansAskOnce();
   await testABoardOfNamedPeopleNeverWalksADoor();
+  await testTheVisitsDoorAsksOnceForTheCompany();
+  await testTheCompanysPlansAskOnce();
+  await testACompanyBoardNeverWalksADoorAndItsHalvesRunTogether();
   console.log("kpi line in one read: OK");
 }

@@ -76,8 +76,8 @@ import {
   getDoctorCoverageConfig,
   type DoctorCoverageNorms,
 } from "@/lib/crm/doctor-coverage-config";
-import { dayScanSlices, expandHrIdFilterValues, getEffectiveExcludedAgentCrmIds, queryVisits, readCompanyWindow } from "@/lib/crm/reads";
-import { readPeoplePlanRows } from "@/lib/crm/people-rows";
+import { companyWindowFitsOneAnswer, dayScanSlices, expandHrIdFilterValues, getEffectiveExcludedAgentCrmIds, queryVisits, readCompanyWindow } from "@/lib/crm/reads";
+import { readCompanyPlanRows, readPeoplePlanRows } from "@/lib/crm/people-rows";
 import { planEntryKeyOf, planEntryKeysetAfter } from "@/lib/crm/plan-entry-keyset";
 import { CAMPAIGN_TYPE } from "@/lib/crm/visit-types";
 import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
@@ -483,9 +483,9 @@ export async function scanPlanEntries(
      */
     reuseRecentWindow?: boolean;
     /**
-     * Opt-in, for a scan that names agents: the people travel as a parameter and every row comes back in one
-     * request, in entry order (people-rows.ts), so a whole line can be named. The same rows as the passes below;
-     * a database without the function runs those.
+     * Opt-in: every row comes back in one request, in entry order (people-rows.ts). For a scan that names agents
+     * they travel as a parameter, so a whole line can be named; a scan that names nobody asks for the company's
+     * window. The same rows as the passes below; a database without the function runs those.
      */
     inOneStatement?: boolean;
   },
@@ -555,7 +555,9 @@ export async function scanPlanEntries(
         cursor = last;
       }
     };
-    const readWindow = () => readCompanyWindow<ScannedPlanRow>({
+    const readAtOnce = async () =>
+      options?.inOneStatement && companyWindowFitsOneAnswer(days) ? readCompanyPlanRows<ScannedPlanRow>({ from, projection: PLAN_SCAN_COLUMNS, to }) : null;
+    const readWindow = async () => (await readAtOnce()) ?? readCompanyWindow<ScannedPlanRow>({
       days,
       pageSize: PLAN_PAGE_SIZE,
       probe: async () => {
@@ -785,7 +787,7 @@ export async function getRepDoctorLists(input: {
         // back in entry-id order, and the builder takes a rep's identity from his FIRST plan row, so
         // the union is put back into that order.
         scanPlanEntries(from, to, { agentCrmIds: agents.crmIds, agentHrIds: agents.hrIds, memo: input.planChunks, inOneStatement: true }).then(inPlanEntryOrder)
-      : scanPlanEntries(from, to, { reuseRecentWindow: input.reuseRecentWindow === true }),
+      : scanPlanEntries(from, to, { inOneStatement: true, reuseRecentWindow: input.reuseRecentWindow === true }),
     queryVisits<VisitRow>({
       collapseDoubleVisits: true,
       columns:
@@ -798,7 +800,8 @@ export async function getRepDoctorLists(input: {
       visitTypes: [0, CAMPAIGN_TYPE],
       reuseRecentWindow: input.reuseRecentWindow === true,
       // One read, in the visits door's id order — the same order the company-wide read is in.
-      ...(agents ? { agentCrmOrHrIds: { crmIds: agents.crmIds, hrIds: agents.hrIds }, inOneStatement: true } : {}),
+      inOneStatement: true,
+      ...(agents ? { agentCrmOrHrIds: { crmIds: agents.crmIds, hrIds: agents.hrIds } } : {}),
     }),
     getEffectiveExcludedAgentCrmIds(),
     getEmployeeDirectoryRows({ includeInactive: true }),

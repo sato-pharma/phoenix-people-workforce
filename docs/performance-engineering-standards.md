@@ -434,3 +434,26 @@ holidays only where it folds, and the three asks share one read.
 asks two more months; the configured calendar answers nothing on every cold read before the next one does. The
 departed-rep list still builds the whole directory when its 15-minute copy runs out. Both are shared by every holiday or
 CRM reader, not the tile's own.
+
+### The board of somebody who sees every line (31 Dec 2026, "fix the slow team visit frequency answer in Fino")
+
+**What production read.** The Marketing Manager asked Fino which customers are short of visits: 13.3 s at 10:16 Cairo.
+
+**Why it was slow.** The answer is the KPIs board. On 25 Dec a named line stopped being read a day per request, because
+its people travel as a parameter; a viewer of every line has nobody to name, so his board still walked the month: one
+request a day, the visits three times over, and the Phoenix half only once the first half had come back.
+
+**What changed.** `phx_crm_company_visits` and `phx_crm_company_plans` answer the company's window in one request each,
+the same rows under the same filters. The two halves run side by side, and the reports take the Phoenix half's copy of
+the visits, since both now name the same columns. A window past 62 days keeps the day walk.
+
+| The Marketing Manager's reads, production data, from the laptop | Before | After |
+| --- | --- | --- |
+| Fino's answer, everything cold | 175 requests, 34 MB, 16.9 s | 31 requests, 20 MB, 11.8 s |
+| The board, November | 188 requests | 24 requests |
+| The board, December, with every rep's customers | 127 requests | 30 requests |
+| The board, one week | 124 requests | 16 requests |
+| The figures: the answer and the three boards, 86 to 88 reps each | | byte-identical |
+
+The laptop's line is most of its time (15 MB of visits take 8 s to arrive); in the database a visits read takes about
+1 s alone and 2 s beside the others, and the plans 1.3 s.

@@ -31,14 +31,9 @@ import {
 import { KPI_NARROW_MAX_CRM_IDS, resolveKpiBoardAgents, type KpiBoardAgents } from "@/lib/crm/kpi-board-agents";
 import { queryCheckins, queryVisits } from "@/lib/crm/reads";
 import { inPlanEntryOrder, scanPlanEntries, type PlanChunkMemo } from "@/lib/crm/rep-doctor-lists";
-import { loadFormerPanelRows, loadPanelRows, narrowListType } from "@/lib/crm/rep-kpi-reports-data";
+import { KPI_VISIT_COLUMNS, loadFormerPanelRows, loadPanelRows, narrowListType } from "@/lib/crm/rep-kpi-reports-data";
 import type { RepKpiStandards } from "@/lib/crm/rep-kpi-reports";
 import { canonicalHrIdKey, hrIdAliasSources } from "@/lib/hr-id";
-
-// `source` and `crm_visit_id` tell a Phoenix CRM visit apart: it is its own check-in (rule 10, see
-// `phoenixVisitHasCheckin`), and the check-in door never serves a vendor check-in on its day.
-const VISIT_COLUMNS =
-  "agent_hr_id,agent_crm_id,contact_crm_id,visit_date,visit_type,visit_type_description,comment,ampm,speciality,crm_save_date,source,crm_visit_id";
 
 type VisitRecord = Omit<PhoenixVisit, "hasCheckin"> & {
   agent_hr_id: string | null;
@@ -186,7 +181,7 @@ export async function loadPhoenixRepKpis(input: {
         input.boardReads?.discover,
       )
     : null;
-  const people = narrowed ? { agentCrmOrHrIds: { crmIds: narrowed.crmIds, hrIds: narrowed.hrIds }, inOneStatement: true } : {};
+  const people = { inOneStatement: true, ...(narrowed ? { agentCrmOrHrIds: { crmIds: narrowed.crmIds, hrIds: narrowed.hrIds } } : {}) };
   const [planRows, visitRows, checkinRows, formerPanelRows, holidays, employees] = await Promise.all([
     narrowed
       ? // Two passes (CRM ids, then hr ids) are folded one after the other; the company-wide read
@@ -197,12 +192,12 @@ export async function loadPhoenixRepKpis(input: {
           memo: input.boardReads?.planChunks,
           inOneStatement: true,
         }).then(inPlanEntryOrder)
-      : scanPlanEntries(input.month.start, input.month.end, { reuseRecentWindow }),
+      : scanPlanEntries(input.month.start, input.month.end, { inOneStatement: true, reuseRecentWindow }),
     hasWindow
       ? queryVisits<VisitRecord>({
           dateFrom: input.month.start,
           dateTo: input.window.dateTo,
-          columns: VISIT_COLUMNS,
+          columns: KPI_VISIT_COLUMNS,
           collapseDoubleVisits: true,
           reuseRecentWindow,
           // Counts visits: only the rows that count (counts_in_kpi — never a campaign, archived or uncounted copied old visit).

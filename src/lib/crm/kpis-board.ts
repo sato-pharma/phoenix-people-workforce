@@ -1457,11 +1457,7 @@ export async function getKpisBoard(input: {
   const pmOnlyRead = loadPmOnlyRepKeys();
   // PHASE 6. Loaded when the company-wide cutover has passed, OR when ANY team in scope went live before
   // this period — the per-team switch (owner, 2026-10-07).
-  const loadPhoenixHalf = (
-    employees: Awaited<typeof employeesRead> | typeof employeesRead,
-    cutover: Awaited<typeof cutoverRead>,
-    startedWindows: Awaited<typeof startedRead>,
-  ) =>
+  const loadPhoenixHalf = (cutover: Awaited<typeof cutoverRead>, startedWindows: Awaited<typeof startedRead>) =>
     kpiRulesFor(cutover, range.dateFrom, range.windowEnd).rules === "phoenix" ||
     phoenixRuleRepKeys(startedWindows, range.dateFrom).size > 0
       ? loadPhoenixRepKpis({
@@ -1476,38 +1472,36 @@ export async function getKpisBoard(input: {
           },
           month: { start: `${input.month}-01`, end: range.monthEnd },
           today: input.todayIso,
-          employees,
+          employees: employeesRead,
           // Only the scope's reps when it is a few people, as the doctor-list half above reads.
           narrowToScope: true,
           reuseRecentWindow: true,
           boardReads: { discover, planChunks },
         })
       : Promise.resolve(null);
-  // BESIDE THE FIRST HALF, NOT AFTER IT, when the board reads a few people: a rep's KPI tile finished last
-  // on his landing because this half only started once the other had come back. A company-wide board keeps
-  // the two halves in turn, so one open never doubles the day-slice requests in flight on the database.
+  // BESIDE THE FIRST HALF, NOT AFTER IT: a rep's KPI tile finished last on his landing because this half only
+  // started once the other had come back. A company-wide board kept the two in turn until 31 Dec 2026, so that
+  // one open never doubled the day-slice requests on the database; its reads are one request each now
+  // (people-rows.ts), and waiting only made the Marketing Manager's answer in Fino 13 s long.
   // NOR AFTER THE DIRECTORY (30 Nov 2026, "speed up the field KPIs card on the portal home"): the half
   // reads its CRM rows first and puts dates to people only when it folds them, so it is handed the
   // directory read itself and awaits it there. A cold directory (about 1.3 s on production) no longer
   // holds back the rep's own Phoenix reads; whether this half runs at all still waits on the two
   // settings that decide it.
-  const phoenixBeside = agentsRead.then((agents) =>
-    agents
-      ? Promise.all([cutoverRead, startedRead]).then(async ([cutover, startedWindows]) => ({
-          load: await loadPhoenixHalf(employeesRead, cutover, startedWindows),
-        }))
-      : null,
-  );
+  const phoenixBeside = Promise.all([cutoverRead, startedRead]).then(([cutover, startedWindows]) => loadPhoenixHalf(cutover, startedWindows));
   // Awaited below; a failure here must not surface as unhandled while the first half is still running.
   phoenixBeside.catch(() => undefined);
-  // THE REPORTS' VISITS TOO (25 Dec 2026, "Fix KPIs"), for a board of named people: they were asked last, once
-  // everything else had been counted, though only the counting needs the call rate's working days. The open lists every
-  // half reads are one shared copy, so asking for them now makes nobody wait for them later.
-  if (scope.kind === "agents") loadPanelRows({ reuseRecentWindow: true }).catch(() => undefined);
+  // THE REPORTS' VISITS TOO (25 Dec 2026, "Fix KPIs"): they were asked last, once everything else had been counted,
+  // though only the counting needs the call rate's working days. The open lists every half reads are one shared copy,
+  // so asking for them now makes nobody wait for them later; so is a company board's month of visits, which the Phoenix
+  // half above has already asked for.
+  loadPanelRows({ reuseRecentWindow: true }).catch(() => undefined);
   const reportVisitsBeside =
     input.includeReports === false
       ? null
-      : agentsRead.then((agents) => (agents ? readRepKpiReportVisits({ dateFrom: range.dateFrom, dateTo: range.dateTo, agents }) : null));
+      : agentsRead.then((agents) =>
+          readRepKpiReportVisits({ dateFrom: range.dateFrom, dateTo: range.dateTo, ...(agents ? { agents } : { reuseRecentWindow: true }) }),
+        );
   reportVisitsBeside?.catch(() => undefined);
   const [callRate, docList, employees, windowHolidays, cutover, startedWindows] = await Promise.all([
     // Through YESTERDAY (ruling C1): its working days are the denominator every rate on this board
@@ -1608,8 +1602,7 @@ export async function getKpisBoard(input: {
   // PHASE 6. Restamped BEFORE the facets, filters, podium and totals, so every one of them reads the
   // Phoenix numbers. Each row is stamped only if ITS OWN rep is one of the started ones, so a rep still
   // on iReports360 keeps the old numbers beside him.
-  const beside = await phoenixBeside;
-  const phoenix = beside ? beside.load : await loadPhoenixHalf(employees, cutover, startedWindows);
+  const phoenix = await phoenixBeside;
   if (phoenix) {
     for (const row of scopedReps) {
       // PER REP. The company-wide cutover stamps everybody; a per-team start stamps only its own
