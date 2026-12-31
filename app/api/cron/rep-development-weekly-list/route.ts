@@ -14,9 +14,9 @@ export const maxDuration = 60;
 /**
  * Rep Development's weekly list (owner, 9 Dec 2026: reminders on the bell, Telegram and email), on
  * Saturday at 09:37 Cairo, the first morning of the working week. Each District Manager with a step
- * of their own waiting gets ONE notice listing those steps. The Training Manager's list of the appraisals
- * waiting for the HR / L&D signature goes out only while the appraisal is open to that seat (closed by the
- * owner on 31 Dec 2026: rollout.ts). A Medical Rep is sent nothing.
+ * of their own waiting gets ONE notice listing those steps, and whoever signs for HR / L&D (the Super
+ * Admin since 31 Dec 2026: access.ts, appraisalSignerRoles) gets ONE listing the appraisals waiting for that
+ * signature. A Medical Rep is sent nothing.
  *
  * The Settings tab in Rep Development decides whether it goes out and on which channels: the weekly
  * list switch off, or all three channels off, sends nothing. A week with nothing waiting sends

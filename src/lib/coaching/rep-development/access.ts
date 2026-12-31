@@ -147,6 +147,17 @@ export function canGiveHrSignOff(
 }
 
 /**
+ * The seats that sign an appraisal for HR / L&D, by the same rule as the signature itself. notify.ts tells
+ * whoever holds them when one is shared (owner, 31 Dec 2026: "notify me when an appraisal is waiting for my
+ * signature"), so the notice always reaches the person who can act on it.
+ */
+export function appraisalSignerRoles(
+  openToTrainingManager: boolean = REP_DEVELOPMENT_APPRAISAL_OPEN_TO_TRAINING_MANAGER,
+): PhoenixRole[] {
+  return [...hrSignOffRoles].filter((role) => canGiveHrSignOff({ hrId: null, role }, openToTrainingManager));
+}
+
+/**
  * Who changes the rules on the Settings tab — the overdue days, the reminder channels, the focus
  * products and the pharmacy visits a day (owner, 9 Dec 2026: "setting page for administrator and
  * OF-0006"): the Training Manager and the Super Admin, and nobody else reads the tab. The two rules

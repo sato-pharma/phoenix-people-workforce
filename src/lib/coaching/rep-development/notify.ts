@@ -6,11 +6,10 @@
 //
 //   the channels    the three switches of the Settings tab (./settings.ts, `reminders`). All three off
 //                   sends nothing; the weekly list also needs its own switch.
-//   the people      the District Manager for a step waiting on that manager, every Training Manager for
-//                   an appraisal waiting for the HR / L&D signature ONLY while the appraisal is open to
-//                   that seat (./rollout.ts, REP_DEVELOPMENT_APPRAISAL_OPEN_TO_TRAINING_MANAGER: closed by
-//                   the owner on 31 Dec 2026, so nobody is told and the Super Admin, who signs it, finds
-//                   it as the next step on the list), and the Medical Rep ONLY once Rep
+//   the people      the District Manager for a step waiting on that manager, whoever signs for HR / L&D
+//                   for an appraisal waiting for that signature (access.ts, appraisalSignerRoles: the
+//                   Super Admin alone since the owner closed the appraisal to the Training Manager and
+//                   asked to be told himself, 31 Dec 2026), and the Medical Rep ONLY once Rep
 //                   Development is opened to reps (./rollout.ts, REP_DEVELOPMENT_OPEN_TO_REPS) — or,
 //                   for a Field Coaching Report alone, once the coaching door is open
 //                   (REP_DEVELOPMENT_COACHING_OPEN_TO_REPS, owner 13 Dec 2026). The Field Coaching
@@ -36,13 +35,10 @@ import {
   renderPhoenixDataGridText,
   type PhoenixEmailGridColumn,
 } from "@/emails/phoenix-email-layout";
+import { appraisalSignerRoles } from "@/lib/coaching/rep-development/access";
 import { repDevelopmentHref } from "@/lib/coaching/rep-development/links";
 import { fieldCoachingGateMessage, owedDayLabel, owedKindLabel, type OwedRepDay } from "@/lib/coaching/rep-development/plan-gate";
-import {
-  REP_DEVELOPMENT_APPRAISAL_OPEN_TO_TRAINING_MANAGER,
-  REP_DEVELOPMENT_COACHING_OPEN_TO_REPS,
-  REP_DEVELOPMENT_OPEN_TO_REPS,
-} from "@/lib/coaching/rep-development/rollout";
+import { REP_DEVELOPMENT_COACHING_OPEN_TO_REPS, REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
 import type { RepDevelopmentReminderChannels, RepDevelopmentSettings } from "@/lib/coaching/rep-development/settings";
 import { readRepDevelopmentSettings } from "@/lib/coaching/rep-development/settings-store";
 import type {
@@ -105,8 +101,7 @@ function uniqueHrIds(values: ReadonlyArray<string | null | undefined>): string[]
 /**
  * Who one save event is told to.
  *
- *   appraisalShared        every Training Manager (the HR / L&D signature is next) while the appraisal
- *                          is open to that seat, and the rep
+ *   appraisalShared        whoever signs for HR / L&D (that signature is next), and the rep
  *   appraisalSigned        the District Manager who wrote it
  *   surveySelfHandedIn     the District Manager (the development actions are next)
  *   coachingShared         the rep
@@ -125,8 +120,8 @@ export function repDevelopmentEventRecipients(
   options: {
     openToReps: boolean;
     coachingOpenToReps?: boolean;
-    /** Absent means closed: a Training Manager is told of an appraisal only where the caller says it is open. */
-    appraisalOpenToTrainingManager?: boolean;
+    /** Who signs an appraisal for HR / L&D (access.ts, appraisalSignerRoles). */
+    appraisalSignerHrIds?: ReadonlyArray<string | null | undefined>;
     trainingManagerHrIds: ReadonlyArray<string | null | undefined>;
   },
 ): string[] {
@@ -134,7 +129,7 @@ export function repDevelopmentEventRecipients(
   const rep = repMayBeTold ? [event.repHrId] : [];
   const chosen: Array<string | null | undefined> =
     event.kind === "appraisalShared"
-      ? [...(options.appraisalOpenToTrainingManager === true ? options.trainingManagerHrIds : []), ...rep]
+      ? [...(options.appraisalSignerHrIds ?? []), ...rep]
       : event.kind === "appraisalSigned" || event.kind === "surveySelfHandedIn"
         ? [event.managerHrId]
         : event.kind === "coachingShared" || event.kind === "surveyManagerHandedIn"
@@ -230,9 +225,9 @@ function eventWords(event: RepDevelopmentSaveEvent, audience: RepDevelopmentNoti
             title: `Your ${year} appraisal was shared with you`,
           }
         : {
-            happened: "Shared, waiting for the HR / L&D signature",
-            message: `${manager} shared the ${year} ${formNames.appraisal} of ${rep}. It is waiting for the HR / L&D signature.`,
-            title: `An appraisal is waiting for the HR / L&D signature: ${rep}`,
+            happened: "Shared, waiting for your signature",
+            message: `${manager} shared the ${year} ${formNames.appraisal} of ${rep}. It is waiting for your HR / L&D signature.`,
+            title: `An appraisal is waiting for your signature: ${rep}`,
           };
     case "appraisalSigned":
       return {
@@ -373,12 +368,12 @@ function repCount(items: readonly RepDevelopmentWaitingItem[]): number {
 
 /**
  * The weekly list, one notice per reader: each District Manager with at least one step of their own
- * waiting gets those steps, and every Training Manager gets the appraisals waiting for the HR / L&D
- * signature while the appraisal is open to that seat. Somebody with nothing waiting gets nothing, and a Medical Rep is in neither list.
+ * waiting gets those steps, and whoever signs for HR / L&D gets the appraisals waiting for that
+ * signature. Somebody with nothing waiting gets nothing, and a Medical Rep is in neither list.
  */
 export function repDevelopmentWeeklyNotices(
   list: RepDevelopmentWaitingList,
-  options: { appraisalOpenToTrainingManager?: boolean; trainingManagerHrIds: ReadonlyArray<string | null | undefined> },
+  options: { appraisalSignerHrIds: ReadonlyArray<string | null | undefined> },
 ): RepDevelopmentNotice[] {
   const week = repDevelopmentIsoWeek(list.today);
   const listUrl = repDevelopmentHref(PORTAL_LIST_PATH, { year: list.year });
@@ -403,9 +398,9 @@ export function repDevelopmentWeeklyNotices(
       title: `Rep Development: ${steps} waiting on you`,
     });
   }
-  if (options.appraisalOpenToTrainingManager === true && list.hr.length > 0) {
+  if (list.hr.length > 0) {
     const appraisals = countOf(list.hr.length, "appraisal is", "appraisals are");
-    for (const recipientHrId of uniqueHrIds(options.trainingManagerHrIds)) {
+    for (const recipientHrId of uniqueHrIds(options.appraisalSignerHrIds)) {
       notices.push({
         actionUrl: listUrl,
         audience: "hr",
@@ -413,10 +408,10 @@ export function repDevelopmentWeeklyNotices(
         ctaLabel: "Open Rep Development",
         eventType: REP_DEVELOPMENT_WEEKLY_EVENT_TYPE,
         idempotencyKey: `rep-development-weekly:${week}:hr:${recipientHrId}`,
-        message: `${appraisals} waiting for the HR / L&D signature in Rep Development. The list below names each one.`,
+        message: `${appraisals} waiting for your HR / L&D signature in Rep Development. The list below names each one.`,
         recipientHrId,
         rows: waitingRows(list.hr),
-        title: `Rep Development: ${appraisals} waiting for the HR / L&D signature`,
+        title: `Rep Development: ${appraisals} waiting for your signature`,
       });
     }
   }
@@ -484,8 +479,8 @@ export type RepDevelopmentNotifyDeps = {
   openToReps: boolean;
   /** The coaching door alone (rollout.ts): a rep is told of his Field Coaching Reports while the rest stays closed. */
   coachingOpenToReps: boolean;
-  /** The appraisal's door for the Training Manager (rollout.ts): closed, that seat is told of no appraisal. */
-  appraisalOpenToTrainingManager: boolean;
+  /** Who holds a seat that signs an appraisal for HR / L&D (access.ts, appraisalSignerRoles). */
+  appraisalSignerHrIds: () => Promise<string[]>;
   readSettings: () => Promise<RepDevelopmentSettings>;
   trainingManagerHrIds: () => Promise<string[]>;
   /** Of these HR ids, the ones whose login holds the Medical Rep role. Throws when it cannot be read. */
@@ -498,6 +493,11 @@ export type RepDevelopmentNotifyDeps = {
 
 async function liveTrainingManagerHrIds(): Promise<string[]> {
   return (await resolveHrIdsForRole("Training Manager", "Rep Development reminder")).hrIds;
+}
+
+async function liveAppraisalSignerHrIds(): Promise<string[]> {
+  const seats = await Promise.all(appraisalSignerRoles().map((role) => resolveHrIdsForRole(role, "Rep Development signature")));
+  return uniqueHrIds(seats.flatMap((seat) => seat.hrIds));
 }
 
 async function liveMedicalRepHrIds(hrIds: readonly string[]): Promise<string[]> {
@@ -544,7 +544,7 @@ async function deliver(notice: RepDevelopmentNotice, channels: RepDevelopmentNot
 }
 
 const liveDeps: RepDevelopmentNotifyDeps = {
-  appraisalOpenToTrainingManager: REP_DEVELOPMENT_APPRAISAL_OPEN_TO_TRAINING_MANAGER,
+  appraisalSignerHrIds: liveAppraisalSignerHrIds,
   coachingOpenToReps: REP_DEVELOPMENT_COACHING_OPEN_TO_REPS,
   medicalRepHrIds: liveMedicalRepHrIds,
   openToReps: REP_DEVELOPMENT_OPEN_TO_REPS,
@@ -604,14 +604,12 @@ export async function notifyRepDevelopmentEvent(
   const settings = await deps.readSettings();
   const channels = repDevelopmentReminderChannels(settings.reminders);
   if (channels.length === 0) return { reason: "all_channels_off", skipped: 0, told: 0 };
-  // The Training Managers are read only for the events that are theirs.
+  // The Training Managers and the signers are read only for the event that is theirs.
   const trainingManagerHrIds =
-    (event.kind === "appraisalShared" && deps.appraisalOpenToTrainingManager) ||
-    (event.kind === "coachingRepAcknowledged" && !event.writtenByTrainingManager)
-      ? await deps.trainingManagerHrIds()
-      : [];
+    event.kind === "coachingRepAcknowledged" && !event.writtenByTrainingManager ? await deps.trainingManagerHrIds() : [];
+  const appraisalSignerHrIds = event.kind === "appraisalShared" ? await deps.appraisalSignerHrIds() : [];
   const notices = repDevelopmentEventNotices(event, {
-    appraisalOpenToTrainingManager: deps.appraisalOpenToTrainingManager,
+    appraisalSignerHrIds,
     coachingOpenToReps: deps.coachingOpenToReps,
     openToReps: deps.openToReps,
     today: deps.today(),
@@ -621,8 +619,8 @@ export async function notifyRepDevelopmentEvent(
 }
 
 /**
- * Send the weekly list: to each District Manager what waits on that manager, to every Training
- * Manager the appraisals waiting for the HR / L&D signature while they are open to that seat. Off while the weekly-list switch or all
+ * Send the weekly list: to each District Manager what waits on that manager, to whoever signs for
+ * HR / L&D the appraisals waiting for that signature. Off while the weekly-list switch or all
  * three channels are off. Settings that cannot be read THROW, so the job reports a failed run rather
  * than a quiet week.
  */
@@ -635,13 +633,11 @@ export async function sendRepDevelopmentWeeklyList(
   if (settings.reminders.weeklyDigest !== true) return { reason: "weekly_list_off", skipped: 0, told: 0 };
   const channels = repDevelopmentReminderChannels(settings.reminders);
   if (channels.length === 0) return { reason: "all_channels_off", skipped: 0, told: 0 };
-  const { appraisalOpenToTrainingManager } = deps;
-  const appraisalsToTell = appraisalOpenToTrainingManager && list.hr.length > 0;
-  if (list.managers.every((manager) => manager.items.length === 0) && !appraisalsToTell) {
+  if (list.managers.every((manager) => manager.items.length === 0) && list.hr.length === 0) {
     return { reason: "nothing_waiting", skipped: 0, told: 0 };
   }
-  const trainingManagerHrIds = appraisalsToTell ? await deps.trainingManagerHrIds() : [];
-  return sendNotices(repDevelopmentWeeklyNotices(list, { appraisalOpenToTrainingManager, trainingManagerHrIds }), channels, deps);
+  const appraisalSignerHrIds = list.hr.length > 0 ? await deps.appraisalSignerHrIds() : [];
+  return sendNotices(repDevelopmentWeeklyNotices(list, { appraisalSignerHrIds }), channels, deps);
 }
 
 /**
