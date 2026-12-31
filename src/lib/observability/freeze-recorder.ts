@@ -32,6 +32,7 @@
 import { Worker } from "node:worker_threads";
 
 import { logInfo, logWarning } from "@/lib/observability/log";
+import { rememberFreezeReading } from "@/lib/observability/long-freeze";
 import { PROCESSOR_SHARE_FILE } from "@/lib/observability/processor-share";
 import { resolveProcessRole } from "@/lib/platform/process-role";
 
@@ -291,6 +292,8 @@ export function watchForFreezes(options: Options = {}): { stop: () => Promise<vo
 }
 
 function logFreezeReading(reading: FreezeReading): void {
+  // The long-freeze Telegram says whose freeze it was from the same reading.
+  rememberFreezeReading(reading);
   logInfo("What the page server was doing when it froze", { context: { ...reading }, labels: { event: "server_freeze_reading" } });
 }
 

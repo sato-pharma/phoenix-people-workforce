@@ -6,7 +6,7 @@ import { readUrgentDeployRevision } from "@/lib/observability/urgent-deploy-mark
 import { logWarning } from "@/lib/observability/log";
 import { evaluateReleaseGate, type ReleaseGateDecision } from "@/lib/platform/release-gate";
 import { releaseGateHasRecord } from "@/lib/platform/release-gate-store";
-import { visitorsAreHeld } from "@/lib/platform/start-up-hold";
+import { visitorsAreHeld, visitorsMayComeNow } from "@/lib/platform/start-up-hold";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { cachedWorkflowRegistryAudit } from "@/lib/workflow-registry/audit-cache";
 import { auditWorkflowRegistryModules } from "@/lib/workflow-registry/service";
@@ -146,6 +146,7 @@ export async function GET() {
   // minutes (start-up-hold.ts), so a page that never loads cannot hold a release.
   const pagesLoaded = !visitorsAreHeld();
   const ready = missingEnv.length === 0 && databaseOk && releaseGate.passed && pagesLoaded;
+  if (ready) visitorsMayComeNow();
   const workflowRegistryOk = skippedModules.length === 0 && !registryCheckError;
 
   // 🔴 THE PUBLIC ANSWER IS BOOLEANS ONLY (23 Oct 2026 audit, Pass 5). This route is unauthenticated and

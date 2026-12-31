@@ -564,6 +564,7 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
       "database_host_low_root_disk",
       "database_restarted",
       "new_app_error",
+      "page_server_froze",
       "saved_key_in_use",
       "github_workflow_overdue",
       "search_console_not_indexed",

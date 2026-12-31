@@ -20,6 +20,7 @@ const ALARMS: Alarm[] = [
   { event: "notification_drain_stranded", file: "src/lib/notifications/drain-health-alert.ts" },
   { event: "database_restarted", file: "src/lib/observability/database-restart-alert.ts" },
   { event: "new_app_error", file: "src/lib/error-monitor/new-error-alert.ts" },
+  { event: "page_server_froze", file: "src/lib/observability/long-freeze-alert.ts" },
   { event: "saved_key_in_use", file: "src/lib/observability/saved-key-notice.ts" },
   { event: "search_console_not_indexed", file: "src/lib/observability/search-console-index-watch-alert.ts" },
   { event: "fuel_price_changed", file: "src/lib/outstation/fuel-price-watch.ts" },
