@@ -276,7 +276,8 @@ function phoenixVisitIsItsOwnCheckin() {
 
   // The loader must select the two columns the rule reads, and must ask the rule — not the matcher alone.
   const loader = read("src/lib/crm/phoenix-kpi-data.ts");
-  assert.match(loader, /const VISIT_COLUMNS =\s*"[^"]*\bsource,crm_visit_id"/, "the KPI loader selects source and crm_visit_id");
+  assert.match(loader, /columns: KPI_VISIT_COLUMNS,/, "the KPI loader reads the columns it shares with the reports");
+  assert.match(read("src/lib/crm/rep-kpi-reports-data.ts"), /const KPI_VISIT_COLUMNS =\s*"[^"]*\bsource,crm_visit_id"/, "which carry source and crm_visit_id");
   assert.match(loader, /hasCheckin: phoenixVisitHasCheckin\(\s*row,/, "the KPI loader decides rule 10 through phoenixVisitHasCheckin");
 }
 

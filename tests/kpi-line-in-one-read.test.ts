@@ -333,9 +333,12 @@ async function testACompanyBoardNeverWalksADoorAndItsHalvesRunTogether() {
       const visits = of(asked, COMPANY_VISITS_RPC);
       assert.equal(visits.length, 3, "the doctor lists, the call rate, and one read for the Phoenix half and the reports");
       const firstBack = Math.min(...visits.map((request) => request.doneAt ?? Number.POSITIVE_INFINITY));
-      for (const request of visits) assert.ok(request.at < firstBack, "RED one half waits for the other again");
+      for (const request of visits) assert.ok(request.at < firstBack, "RED one visits read waits for another again");
+      // The closed list periods are read by the Phoenix half alone, so this is that half's own clock.
+      const phoenixHalf = of(asked, "crm_contact_assignments");
+      assert.ok(phoenixHalf.length > 0 && phoenixHalf[0].at < firstBack, "RED THE PHOENIX HALF WAITS FOR THE FIRST HALF AGAIN: 13 s for the Marketing Manager's answer in Fino");
     },
-    (table) => (table === COMPANY_VISITS_RPC ? 60 : 0),
+    (table) => (table === COMPANY_VISITS_RPC ? 200 : 0),
   );
 }
 
