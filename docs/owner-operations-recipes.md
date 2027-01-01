@@ -285,6 +285,20 @@ Not a runner job yet. First used 25 Dec 2026 on six bricks.
   An email about it, when he asks for one, goes from production (`railway run`) through the HR reply
   composer's own code, after he approves the exact text.
 
+### Approve a District Manager's claim WITH the allowance the work rule took ("approve it as an exception")
+
+- **Only on his own order, for the one claim he names.** Plain Approve pays the cut figure, and Reduce cannot go above
+  the claim, so the allowance is put back first. Never offer it.
+- **Two steps of the app, in a one-off `.ts`** (`node scripts/run-ts.mjs --env`, as B-10, with
+  `installOwnerOpsDryRunFence` from `scripts/lib/owner-ops-fence.ts` before any other import for the dry run):
+  1. `updateManagerExpenseAsAdmin(id, owner, {}, { expectedRevision })` (`src/lib/outstation/service.ts`), the trip
+     edit with nothing changed: it puts back the policy's allowance, and the morning pricing never writes over it.
+  2. Re-read the claim with `loadDeskClaims`, stop unless the total is the one expected, then `decideDeskClaims`
+     with `approve`, that revision and a comment that says it is an exception.
+- **Proof:** the request reads `accepted_by_admin` with its allowance, and `outstation_expenses` holds one row for it,
+  `Approved`, with its payout month.
+- **First run:** 1 Jan 2027, claim 440 of B-119: EGP 180 became 305, paid in January 2027.
+
 ### Approve a claim he had rejected ("the ones I rejected because of the photos, approve them")
 
 - **Only on his own order, for the claims his words cover.** Read each claim's rejection reason first

@@ -81,7 +81,7 @@ function visit(id: string, capturedAt: string, confirmed: boolean) {
   return { capturedAt, confirmedAt: confirmed ? capturedAt : null, id, repName: "Rep" };
 }
 
-function day(am: number, pm: number, visits = [visit("a", "2026-12-01T08:00:00Z", true), visit("b", "2026-12-01T14:00:00Z", true)]): DmTripDayWork {
+function day(am: number, pm: number, visits: DmTripDayWork["doubleVisits"] = [visit("a", "2026-12-01T08:00:00Z", true), visit("b", "2026-12-01T14:00:00Z", true)]): DmTripDayWork {
   return { am, doubleVisits: visits, final: true, pm };
 }
 

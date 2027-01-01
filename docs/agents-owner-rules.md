@@ -9955,7 +9955,8 @@ first and last CONFIRMED double visit, and a day of single visits has none, so i
 it held. The written policy never said so. Three waiting claims had met 1 AM and 6 PM and lost EGP 125 each
 (440, 473, 521). Asked how such a day is paid, he picked "Pay with location": the same AM and PM rule, and the
 first and the last single visit of the day must carry a location, which is what a confirmation records on a
-double visit. 473 and 521 pass; 440 does not, because its last visit has no location. He was told that B-119
+double visit. 473 and 521 pass; 440 does not, because its last visit has no location, and the same evening he
+approved that one claim with its allowance: "approve 1 December for Saad as an exception". The rule is unchanged. He was told that B-119
 logged all seven PM visits of each day inside two minutes; no rule was asked for on that.
 
 ## A Part 1 held and then released is paid in Part 2 — owner, 9 Dec 2026
