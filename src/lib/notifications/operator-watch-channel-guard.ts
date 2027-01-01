@@ -42,6 +42,8 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   // The close of the two AI account alarms (18 Nov 2026), on their audience and channels.
   "ai_account_answering",
   "ai_key_rejected",
+  // The same-day fingerprint alarm (2 Jan 2027), Telegram only.
+  "attendance_device_silent",
   // The Telegram half of the punch-feed alarm (13 Nov 2026). Its in-app half was written as never
   // email on 2026-08-08 and 2026-08-09 (attendance-alert-channel-guard.ts); this holds the same rule
   // on the one path that guard cannot see, a failed Telegram send.

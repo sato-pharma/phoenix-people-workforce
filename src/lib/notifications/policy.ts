@@ -590,6 +590,7 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
       "ai_key_rejected",
       "ai_account_answering",
       "activity_inactivity_digest",
+      "attendance_device_silent",
       "attendance_punch_feed_stalled",
       "brick_move_net_unsettled",
       "brick_move_queue_stuck",

@@ -5,6 +5,7 @@ import {
   planDeviceUserActivity,
   type DeviceUserMapSnapshot,
 } from "@/lib/attendance/device-user-activity";
+import { recordDeviceContact } from "@/lib/attendance/device-contact-alert";
 import { routeAttendancePunch } from "@/lib/attendance/metrics";
 import { insertRawPunches } from "@/lib/attendance/raw-punch-batch";
 import { toApiError, unauthorizedError, validationError } from "@/lib/http/api-errors";
@@ -410,6 +411,10 @@ export async function POST(request: Request) {
         skippedUnknown: 0,
         unknownDeviceUsers: [] as string[],
       };
+
+    // Every delivery, new punches or not: the device re-sends its whole buffer, so this is the one sign
+    // that it is alive on a quiet hour (device-contact.ts). Only after the punches are stored.
+    if (validated.length > result.failures.length) await recordDeviceContact();
 
     const failures = [...validationFailures, ...result.failures];
     return NextResponse.json({

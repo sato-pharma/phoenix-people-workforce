@@ -1,6 +1,7 @@
 import { CronExpressionParser } from "cron-parser";
 
 import {
+  CONTACT_SLUGS,
   JOB_SCHEDULE_TIMEZONE,
   type JobScheduleDeclaration,
 } from "@/lib/observability/job-schedule";
@@ -167,7 +168,7 @@ export function assessJobHeartbeats(params: {
   // Rows no declaration claims. Computed from the other direction to this loop, which is the whole
   // point: iterating declarations is what made a retired slug's row invisible.
   const declaredSlugs = new Set(declarations.map((declaration) => declaration.slug));
-  const undeclared = rows.map((row) => row.slug).filter((slug) => !declaredSlugs.has(slug));
+  const undeclared = rows.map((row) => row.slug).filter((slug) => !declaredSlugs.has(slug) && !CONTACT_SLUGS.has(slug));
   let checked = 0;
 
   for (const declaration of declarations) {

@@ -438,6 +438,13 @@ export function jobSchedulesFor(splitOn: boolean): readonly JobScheduleDeclarati
  */
 export const JOB_SCHEDULES: readonly JobScheduleDeclaration[] = jobSchedulesFor(dailyJobsSplitIsOn());
 
+/**
+ * Rows of `job_heartbeats` that hold when something outside Phoenix was last heard from, not when a job ran.
+ * They have no schedule, so the sweep neither judges them nor reports them as a retired job.
+ * The fingerprint device: src/lib/attendance/device-contact.ts.
+ */
+export const CONTACT_SLUGS: ReadonlySet<string> = new Set(["phoenix-attendance-device-contact"]);
+
 export const JOB_HEARTBEAT_SWEEP_SLUG = "phoenix-job-heartbeat-sweep" as const;
 
 /**
