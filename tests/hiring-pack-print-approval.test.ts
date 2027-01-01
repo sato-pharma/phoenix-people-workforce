@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { employeePapersStanding } from "../src/lib/hiring-documents/readiness-signal.ts";
+import type { HiringDocumentDefinition } from "../src/lib/hiring-documents/types.ts";
 import type { AccessContext } from "../src/lib/auth/permissions.ts";
 import { missingRequiredPapers, printLockOf, printsOnlyCompletePeople, withPrintingBlocked } from "../src/lib/hiring-pack/print-approval.ts";
 import {
@@ -33,6 +35,7 @@ const WOMAN = "MR-9003";
 const ID_SLOT = "11111111-1111-4111-8111-111111111111";
 const MILITARY = "22222222-2222-4222-8222-222222222222";
 const CONTRACT = "33333333-3333-4333-8333-333333333333";
+const CLEARANCE = "66666666-6666-4666-8666-666666666666";
 
 const as = (role: string, hrId: string) => ({ hrId: hrId.toLowerCase(), loginId: hrId, role, scope: "all" }) as unknown as AccessContext;
 const she = as("HR Resourcing", ASKER);
@@ -55,6 +58,7 @@ function world(): StandIn {
       hiring_document_statuses: [ticked(DONE, ID_SLOT), ticked(DONE, MILITARY), ticked(SHORT, ID_SLOT), ticked(SHORT, MILITARY), ticked(WOMAN, ID_SLOT)],
       // SHORT's military paper was ticked and never uploaded.
       hiring_document_files: [filed(DONE, ID_SLOT), filed(DONE, MILITARY), filed(SHORT, ID_SLOT), filed(WOMAN, ID_SLOT)],
+      hiring_document_employee_notes: [],
       hr_form_print_requests: [],
       employees: [
         { full_name: "Test Complete", gender: "male", hr_id: DONE, nickname: null },
@@ -80,10 +84,13 @@ const down = { body: { code: "42501", message: "permission denied for table" }, 
 function theRules() {
   for (const role of ["Super Admin", "HR Administration", "HR Operations", "CEO"]) assert.equal(printsOnlyCompletePeople(role), false, `${role} prints as before`);
   const slots = [{ id: "a", name: "A", uploadKey: null }, { id: "m", name: "M", uploadKey: "military_status" }];
-  assert.deepEqual(missingRequiredPapers(slots, new Map([["a", { files: 0, submitted: true }]]), "Female"), ["A"], "a tick with no file is not an upload");
-  assert.deepEqual(missingRequiredPapers(slots, new Map([["a", { files: 1, submitted: false }]]), null), ["A", "M"], "a file nobody accepted is not complete, and an unknown gender is asked");
+  assert.deepEqual(missingRequiredPapers(slots, new Map([["a", { files: 0, submitted: true }]]), { firstJob: false, gender: "Female" }), ["A"], "a tick with no file is not an upload");
+  assert.deepEqual(missingRequiredPapers(slots, new Map([["a", { files: 1, submitted: false }]]), { firstJob: true, gender: null }), ["A", "M"], "a file nobody accepted is not complete, and an unknown gender is asked");
   const asked = (status: "approved" | "pending" | "rejected") => printLockOf(["A"], { askedAt: "2027-01-01T00:00:00Z", status }).locked;
   assert.deepEqual([asked("approved"), asked("pending"), asked("rejected"), printLockOf([], null).locked], [false, true, true, false]);
+  const clearance = [{ id: "c", isExitDocument: false, uploadKey: "previous_employer_clearance" }] as unknown as HiringDocumentDefinition[];
+  const total = (firstJob: boolean) => employeePapersStanding(clearance, { documents: {}, employmentStatus: "active", firstJob }).total;
+  assert.deepEqual([total(false), total(true)], [1, 0], "Hiring Documents stops counting it too");
   const page = withPrintingBlocked("<html><head><style>p{}</style></head><body><p>x</p></body></html>");
   assert.match(page, /@media print\{html body>\*\{display:none!important\}[^<]*<\/style><\/head>/, "the paper shows and prints blank");
 }
@@ -130,8 +137,18 @@ async function theLock() {
     assert.deepEqual(await printLockFor(as("HR Resourcing", "HR-9003"), SHORT), { locked: true, missing: ["Military status"], request: null }, "an approval is the asker's own");
   });
 
+  // The last employer's clearance is asked, until HR says it is a first job (owner, 2027-01-01).
+  const cleared = world();
+  cleared.tables.hiring_document_definitions!.push(slot(CLEARANCE, "Clearance from the last employer", "required", "previous_employer_clearance"));
+  await withPostgrestStandIn(cleared, async () => {
+    assert.deepEqual(await printLockFor(she, DONE), { locked: true, missing: ["Clearance from the last employer"], request: null });
+    cleared.tables.hiring_document_employee_notes!.push({ employee_hr_id: WOMAN, first_job: false }, { employee_hr_id: DONE, first_job: true });
+    assert.deepEqual(await printLockFor(she, DONE), { locked: false }, "nobody can clear a first job");
+    assert.equal((await printLockFor(she, WOMAN)).locked, true, "a note alone is not a first job");
+  });
+
   // 🔴 A read that failed never opens a print.
-  for (const table of ["hiring_document_definitions", "hiring_document_statuses", "hiring_document_files", "hr_form_print_requests"]) {
+  for (const table of ["hiring_document_employee_notes", "hiring_document_definitions", "hiring_document_statuses", "hiring_document_files", "hr_form_print_requests"]) {
     await withPostgrestStandIn({ ...world(), failReads: { [table]: down } } as StandIn, async () => {
       await assert.rejects(() => assertPrintOpen(she, DONE), `${table} unread: refused`);
     });

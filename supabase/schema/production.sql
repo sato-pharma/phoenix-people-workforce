@@ -69634,10 +69634,17 @@ CREATE TABLE public.hiring_document_employee_notes (
     employee_hr_id text NOT NULL,
     notes text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    first_job boolean DEFAULT false NOT NULL
 );
 
 ALTER TABLE public.hiring_document_employee_notes OWNER TO postgres;
+
+--
+-- Name: COLUMN hiring_document_employee_notes.first_job; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.hiring_document_employee_notes.first_job IS 'True when HR said this is the person''s first job: no clearance from a last employer is asked of them.';
 
 --
 -- Name: hiring_document_files; Type: TABLE; Schema: public; Owner: postgres
