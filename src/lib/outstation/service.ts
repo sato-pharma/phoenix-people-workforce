@@ -156,6 +156,7 @@ import {
   dmArrivalAnchor,
   dmDepartureOpensAt,
   dmDepartureTooSoonMessage,
+  dmTicketClosedNote,
   dmTicketSourceRefusal,
   initialDmWorkAllowanceStamp,
 } from "@/lib/outstation/dm-expense-rules";
@@ -7931,33 +7932,16 @@ export async function getOwnOutstationRequestsMissingTicket(
     .order("created_at", { ascending: false });
   if (error) throw new Error(`The claims missing a ticket could not be read: ${error.message}`);
 
-  const today = currentCairoDateOnlyIso();
-  return (data as Array<Record<string, unknown>>)
+  const rows = (data as Array<Record<string, unknown>>)
     .map(mapOutstationRequestRow)
-    .filter((row) => normalizeHrIdForAccess(row.employeeHrId) === callerHrId)
-    .map((row) => {
-      const ticketCount = ticketPathsOutsideStops(row.ticketAttachmentPaths, row.journeyStops ?? []).length;
-      // The return ticket, asked with the departure photo (owner, 2026-11-23). Only once the outbound is
-      // here: a claim with no ticket at all is asked for "the ticket" first.
-      const returnMissing =
-        ticketCount > 0 &&
-        returnTicketState({
-          returnAmount: row.returnTicketAmount,
-          tickets: row.ticketAttachmentMetadata,
-          transportation: row.transportationType,
-        }) === "missing" &&
-        returnTicketAskIsDue({ hasDeparturePhoto: tripEvidenceOnFile(row).hasDeparturePhoto, today, tripEndDate: row.tripEndDate });
-      return { returnMissing, row, ticketCount };
-    })
-    .filter(({ returnMissing, row, ticketCount }) =>
-      canAttachMissingOutstationTicket({
-        returnTicketMissing: returnMissing,
-        status: row.status,
-        ticketAttachmentCount: ticketCount,
-        transportationType: row.transportationType,
-      }),
-    )
-    .map(({ returnMissing, row }) => {
+    .filter((row) => normalizeHrIdForAccess(row.employeeHrId) === callerHrId);
+  const closed = await closedTicketAsks(rows);
+  return rows
+    .map((row) => ({ row, which: missingTicketAsk(row) }))
+    // Asked only while the server would still take it: a District Manager's 12 hours may be over.
+    .filter(({ row, which }) => which !== null && !closed.has(row.id))
+    .map(({ row, which }) => {
+      const returnMissing = which === "return";
       const leg = returnMissing ? legOnClaim(row.ticketAttachmentMetadata) : null;
       return {
         destination: text(row.toLabel) || text(row.toCity) || text(row.toArea) || "—",
@@ -7969,6 +7953,50 @@ export async function getOwnOutstationRequestsMissingTicket(
         tripStartDate: row.tripStartDate,
       };
     });
+}
+
+/** Which ticket this claim still lacks, by the attach route's own rule; null when it lacks none or takes none. */
+function missingTicketAsk(row: OutstationExpenseRequest): "return" | "ticket" | null {
+  const ticketCount = ticketPathsOutsideStops(row.ticketAttachmentPaths, row.journeyStops ?? []).length;
+  // The return ticket, asked with the departure photo (owner, 2026-11-23). Only once the outbound is
+  // here: a claim with no ticket at all is asked for "the ticket" first.
+  const returnTicketMissing =
+    ticketCount > 0 &&
+    returnTicketState({
+      returnAmount: row.returnTicketAmount,
+      tickets: row.ticketAttachmentMetadata,
+      transportation: row.transportationType,
+    }) === "missing" &&
+    returnTicketAskIsDue({
+      hasDeparturePhoto: tripEvidenceOnFile(row).hasDeparturePhoto,
+      today: currentCairoDateOnlyIso(),
+      tripEndDate: row.tripEndDate,
+    });
+  const owed = canAttachMissingOutstationTicket({
+    returnTicketMissing,
+    status: row.status,
+    ticketAttachmentCount: ticketCount,
+    transportationType: row.transportationType,
+  });
+  if (!owed) return null;
+  return returnTicketMissing ? "return" : "ticket";
+}
+
+/** The claims among these that lack a ticket nobody can add any more, each with the sentence that says so. */
+async function closedTicketAsks(rows: OutstationExpenseRequest[]): Promise<Map<number, string>> {
+  const asked = rows.flatMap((row) => {
+    const which = isDistrictManagerRole(row.employeeRole) ? missingTicketAsk(row) : null;
+    return which ? [{ row, which }] : [];
+  });
+  if (asked.length === 0) return new Map();
+  const { dmTicketClosedAt } = await import("@/lib/outstation/dm-work-allowance-server");
+  const notes = await Promise.all(
+    asked.map(async ({ row, which }) => {
+      const deadlineMs = await dmTicketClosedAt(row);
+      return deadlineMs === null ? null : ([row.id, dmTicketClosedNote({ deadlineMs, which })] as const);
+    }),
+  );
+  return new Map(notes.filter((note) => note !== null));
 }
 
 /** Logs why one of the caller's own to-do reads failed, and answers null: "could not be read". */
@@ -8070,9 +8098,11 @@ export type MyOutstationSubmission = {
   /**
    * True while he may attach the ticket this train or bus claim arrived WITHOUT (owner,
    * 2026-10-22 — missing-ticket.ts): undecided, and no ticket on it at all. Evidence only; the
-   * server re-checks every condition.
+   * server re-checks every condition. False once a District Manager's 12 hours are over.
    */
   canAttachMissingTicket: boolean;
+  /** Said instead of the ask when a ticket is missing and its time is over (dm-expense-rules.ts); else null. */
+  ticketClosedNote: string | null;
   /** How the journey is priced once it has a stop; null for a trip with no stop. */
   journey: {
     /** True when the approver has something to look at — the WORDING is the approver's only. */
@@ -8167,6 +8197,7 @@ function buildMyOutstationSubmission(
   request: OutstationExpenseRequest,
   capturedLocation: Awaited<ReturnType<typeof resolveOutstationCapturedLocation>>,
   decision: MyOutstationSubmissionDecision | null,
+  ticketClosedNote: string | null,
 ): MyOutstationSubmission {
   const evidence = tripEvidenceOnFile(request);
   const gate = resolveOutstationGateState({
@@ -8193,7 +8224,7 @@ function buildMyOutstationSubmission(
       (!stopRule.photo || evidence.hasArrivalPhoto) &&
       journeyStops.length < MAX_JOURNEY_STOPS &&
       isWithinDepartureWindow({ capturedAt: new Date().toISOString(), tripEndDate: request.tripEndDate }),
-    canAttachMissingTicket: canAttachMissingOutstationTicket({
+    canAttachMissingTicket: ticketClosedNote === null && canAttachMissingOutstationTicket({
       status: request.status,
       ticketAttachmentCount: ticketPathsOutsideStops(request.ticketAttachmentPaths, journeyStops).length,
       transportationType: request.transportationType,
@@ -8274,6 +8305,7 @@ function buildMyOutstationSubmission(
     submittedAt: request.submittedAt,
     ticketAmount: request.ticketAmount ?? 0,
     ticketAttachmentCount: request.attachmentCount,
+    ticketClosedNote,
     transportationType: request.transportationType,
     travelCost: request.reportTravelCost ?? request.fuelAmount,
     tripEndDate: request.tripEndDate,
@@ -8334,8 +8366,15 @@ export async function listOwnOutstationSubmissions(
     ),
   );
 
+  const closedTickets = await closedTicketAsks(requests);
+
   return requests.map((request, index) =>
-    buildMyOutstationSubmission(request, capturedLocations[index], decisions.get(request.id) ?? null),
+    buildMyOutstationSubmission(
+      request,
+      capturedLocations[index],
+      decisions.get(request.id) ?? null,
+      closedTickets.get(request.id) ?? null,
+    ),
   );
 }
 
@@ -8367,6 +8406,7 @@ export async function getOutstationSubmissionForManager(
     request,
     request.capturedLocation,
     decisions.get(request.id) ?? null,
+    (await closedTicketAsks([request])).get(request.id) ?? null,
   );
   return { ...submission, employeeHrId: request.employeeHrId, employeeName: request.employeeName };
 }

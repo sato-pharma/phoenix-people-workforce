@@ -513,6 +513,9 @@ export function MyExpenseSubmissions({
                       {submission.gateMessage}
                     </p>
                   ) : null}
+                  {submission.ticketClosedNote ? (
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{submission.ticketClosedNote}</p>
+                  ) : null}
                   {nowAndNext ? (
                     <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
                       <span

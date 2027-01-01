@@ -34,6 +34,7 @@ import {
   type DmTicketFile,
   dmTicketSourceRefusal,
   dmTicketTooLateMessage,
+  dmTicketWindowClosed,
   dmAllowanceEditedSincePriced,
   dmExpectedTotalAfter,
   firstAndLastDoubleVisit,
@@ -613,20 +614,38 @@ export async function notifyDmDoubleVisitToConfirm(input: {
 
 // ── A ticket added after the claim ────────────────────────────────────────────────────────────────
 
+type DmTicketClaim = { employeeHrId: string | null; tripEndDate: string | null; tripStartDate: string | null };
+
+/** The last instant a District Manager may add a ticket to this claim: the one reading the ask and the refusal share. */
+async function dmTicketDeadlineOf(claim: DmTicketClaim) {
+  const lastDay = cairoDateOnly(claim.tripEndDate || claim.tripStartDate || null);
+  const hrId = String(claim.employeeHrId ?? "").trim();
+  const firstVisitAt = lastDay && hrId ? await firstDmDoubleVisitAtOn(hrId, lastDay).catch(() => null) : null;
+  return dmTicketDeadline({ firstDoubleVisitAt: firstVisitAt, tripEndDate: lastDay });
+}
+
+/**
+ * When the ticket time of this claim ended, or null while a ticket may still be added (and for every role
+ * but the District Manager, whose 12 hours these are). The card stops asking on it: on 1 Jan 2027 claim 389
+ * still asked for a ticket the server had refused since 20 November.
+ */
+export async function dmTicketClosedAt(claim: DmTicketClaim & { employeeRole: string }, now = new Date()): Promise<number | null> {
+  if (!isDistrictManagerRole(claim.employeeRole)) return null;
+  const deadline = await dmTicketDeadlineOf(claim);
+  return deadline && dmTicketWindowClosed(deadline, now.getTime()) ? deadline.deadlineMs : null;
+}
+
 /**
  * A District Manager adding a ticket to his claim (owner, 28 Nov 2026): a live photo or the operator's
  * PDF, and within 12 hours of his first double visit of the trip's last day — else of that day's end.
  * Null when it may be added.
  */
 export async function dmTicketAddRefusal(
-  claim: { employeeHrId: string | null; tripEndDate: string | null; tripStartDate: string | null },
+  claim: DmTicketClaim,
   files: ReadonlyArray<DmTicketFile>,
   now = new Date(),
 ): Promise<string | null> {
   const source = dmTicketSourceRefusal(files);
   if (source) return source;
-  const lastDay = cairoDateOnly(claim.tripEndDate || claim.tripStartDate || null);
-  const hrId = String(claim.employeeHrId ?? "").trim();
-  const firstVisitAt = lastDay && hrId ? await firstDmDoubleVisitAtOn(hrId, lastDay).catch(() => null) : null;
-  return dmTicketTooLateMessage({ deadline: dmTicketDeadline({ firstDoubleVisitAt: firstVisitAt, tripEndDate: lastDay }), nowMs: now.getTime() });
+  return dmTicketTooLateMessage({ deadline: await dmTicketDeadlineOf(claim), nowMs: now.getTime() });
 }

@@ -52,9 +52,11 @@ import {
   initialDmWorkAllowanceStamp,
   dmArrivalAnchor,
   dmDepartureTooSoonMessage,
+  dmTicketClosedNote,
   dmTicketDeadline,
   dmTicketSourceRefusal,
   dmTicketTooLateMessage,
+  dmTicketWindowClosed,
   judgeDmTripDay,
   planDmWorkAllowance,
   readDmWorkAllowance,
@@ -151,6 +153,32 @@ function twelveHours() {
   assert.equal(dmTicketTooLateMessage({ deadline, nowMs: Date.parse("2026-12-01T19:59:00Z") }), null);
   assert.match(dmTicketTooLateMessage({ deadline, nowMs: Date.parse("2026-12-01T20:01:00Z") }) ?? "", /must be added within 12 hours of your first double visit/);
   assert.equal(dmTicketDeadline({ firstDoubleVisitAt: null, tripEndDate: "2026-12-01" })?.basis, "trip_end", "no double visit: from the end of the trip's last day");
+}
+
+// 1 Jan 2027: claim 389 (Cairo, 18 to 19 Nov, no double visit) still asked for a ticket on 1 January, and the
+// server had refused every ticket on it since noon on 20 November.
+function askStopsWithTheDeadline() {
+  const deadline = dmTicketDeadline({ firstDoubleVisitAt: null, tripEndDate: "2026-11-19" });
+  assert.equal(deadline?.deadlineMs, Date.parse("2026-11-20T10:00:00Z"), "noon in Cairo on the day after the trip");
+  for (const at of ["2026-11-20T09:59:00Z", "2026-11-20T10:00:00Z", "2026-11-20T10:01:00Z", "2027-01-01T18:00:00Z"]) {
+    const nowMs = Date.parse(at);
+    assert.equal(dmTicketWindowClosed(deadline, nowMs), dmTicketTooLateMessage({ deadline, nowMs }) !== null, `the ask and the refusal agree at ${at}`);
+  }
+  assert.equal(dmTicketWindowClosed(deadline, Date.parse("2027-01-01T18:00:00Z")), true, "HEADLINE: claim 389 is no longer asked for its ticket");
+  assert.equal(dmTicketWindowClosed(null, Date.now()), false, "no deadline known: still asked");
+
+  const note = dmTicketClosedNote({ deadlineMs: deadline?.deadlineMs ?? 0, which: "ticket" });
+  assert.match(note, /^This claim has no ticket, and the time to add one ended on 20 Nov, 12:00\. There is nothing for you to do here/);
+  assert.match(dmTicketClosedNote({ deadlineMs: deadline?.deadlineMs ?? 0, which: "return" }), /the ticket of one way only, and the time to add the other ended on/);
+
+  const service = fs.readFileSync("src/lib/outstation/service.ts", "utf8");
+  const reader = service.slice(service.indexOf("export async function getOwnOutstationRequestsMissingTicket("), service.indexOf("function missingTicketAsk("));
+  assert.match(reader, /which !== null && !closed\.has\(row\.id\)/, "HEADLINE: Needs you now drops a claim whose ticket time is over");
+  assert.match(service, /canAttachMissingTicket: ticketClosedNote === null && canAttachMissingOutstationTicket\(/, "and so does the claim's own row");
+  const server = fs.readFileSync("src/lib/outstation/dm-work-allowance-server.ts", "utf8");
+  assert.equal(server.split("await dmTicketDeadlineOf(claim)").length - 1, 2, "the ask and the refusal read one deadline");
+  const list = fs.readFileSync("src/components/outstation/my-expense-submissions.tsx", "utf8");
+  assert.match(list, /\{submission\.ticketClosedNote\}/, "the row says why nothing is asked");
 }
 
 function liveTickets() {
@@ -507,6 +535,7 @@ export async function runOutstationDmExpenseRulesTests() {
   dayWork();
   threeHours();
   twelveHours();
+  askStopsWithTheDeadline();
   liveTickets();
   bookingOnce();
   trainCap();
