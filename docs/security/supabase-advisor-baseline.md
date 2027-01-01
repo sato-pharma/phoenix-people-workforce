@@ -13,7 +13,7 @@ This is the single triage reference for `get_advisors` output. Items listed here
 
 ## 2 January 2027: the list cleared, and what cannot clear
 
-The owner asked for the advisor list to be zero. Production read **1,273** findings that night and **201** after.
+The owner asked for the advisor list to be zero. Production read **1,273** findings that night and **202** after.
 
 | Category | Before | After | What was done |
 | --- | --- | --- | --- |
@@ -21,7 +21,7 @@ The owner asked for the advisor list to be zero. Production read **1,273** findi
 | `rls_enabled_no_policy` | 343 | 0 | A restrictive `server_only_no_browser_access` policy on each table |
 | `no_primary_key` | 513 | 0 | 512 snapshot copies and `au.monthly_attribution_rollup` keyed |
 | `unindexed_foreign_keys` | 5 | 0 | Five indexes |
-| `unused_index` | 400 | 200 | 204 dropped; the new foreign-key indexes join the list until something uses them |
+| `unused_index` | 400 | 201 | 204 dropped; the new foreign-key indexes join the list until something uses them |
 | `auth_db_connections_absolute` | 1 | 1 | A dashboard setting, not reachable by SQL |
 
 Migrations `20270102013745` to `20270102013754`, staging first, then production.
@@ -30,10 +30,10 @@ Migrations `20270102013745` to `20270102013754`, staging first, then production.
 every helper, and one account of each role saw the same number of rows in all 26 tables whose policies call one;
 the 15 months of `au.monthly_attribution_rollup` summed to the same units and value.
 
-**Why unused indexes stop at 200.** 176 stand behind foreign keys. The advisor asks for an index on every foreign
+**Why unused indexes stop at 201.** 176 stand behind foreign keys. The advisor asks for an index on every foreign
 key and also lists that index while nothing has scanned it, so the two findings trade places and never both reach
-zero. Of the other 24, 17 are younger than 18 Nov 2026 and 7 are kept by a written rule or a test: the sales import
-index, three on `ireports360_visits`, two on its run log, and the customer map's name index.
+zero. Of the other 25, 17 are younger than 18 Nov 2026 and 8 are kept by a written rule, a test or their job: the sales import
+index, three on `ireports360_visits`, two on its run log, the customer map's name index and the recovery store's lookup by table and time.
 🔴 **Scanning each index once would empty the list, and was refused:** it makes an unused index read as used, which
 removes the only evidence this check has. A crash restart would bring the list back anyway.
 
@@ -646,7 +646,7 @@ Earlier history:
   overlapping `authenticated` SELECT policies into one; writes unchanged). Perf-only, not
   a security gap.
 
-### FLOOR REACHED 2027-01-02 - `unused_index` (256 by our definition, 200 by the advisor's; 508 accepted as of 2026-11-14; 755 on 2026-10-28; 842 on 2026-10-23, 722 on 2026-10-09, 615 on 2026-09-29, 326 before that)
+### FLOOR REACHED 2027-01-02 - `unused_index` (256 by our definition, 201 by the advisor's; 508 accepted as of 2026-11-14; 755 on 2026-10-28; 842 on 2026-10-23, 722 on 2026-10-09, 615 on 2026-09-29, 326 before that)
 
 **Lowered 755 to 508 on 2026-11-14, on the owner's word.** The daily check read 513 (7 Nov), 507
 (8 Nov), 500 (9 Nov), 499 (10 Nov), 490 (11 and 12 Nov), 482 (13 Nov) and 508 (14 Nov), and production

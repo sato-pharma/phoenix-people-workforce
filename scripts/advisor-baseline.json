@@ -52,7 +52,7 @@
     "unused_index": {
       "accepted": 256,
       "severity": "info",
-      "why": "Production's reading on 2027-01-02, after 204 never-used indexes were dropped (460 that morning by this check's own definition). It cannot be zero: 176 of the advisor's 200 stand behind foreign keys, and dropping one turns it into an unindexed_foreign_keys finding. The rest are the sales import index, the iReports360 and customer-map ones a rule or a test names, the search and embedding indexes, and indexes younger than 18 Nov 2026. Counters reset on a crash restart, so a young reading is a warning."
+      "why": "Production's reading on 2027-01-02, after 204 never-used indexes were dropped (460 that morning by this check's own definition). It cannot be zero: 176 of the advisor's 201 stand behind foreign keys, and dropping one turns it into an unindexed_foreign_keys finding. The rest are the sales import index, the iReports360 and customer-map ones a rule or a test names, the search and embedding indexes, and indexes younger than 18 Nov 2026. Counters reset on a crash restart, so a young reading is a warning."
     }
   }
 }
