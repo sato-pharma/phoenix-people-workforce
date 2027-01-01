@@ -1,48 +1,35 @@
 // The Satoslim address form (owner, 31 Dec 2026: "WhatsApp forms: the buyer corrects the address in the chat") — when it
-// is offered, how it is sent, and what it leaves on the chat. Pure, and light enough for a screen to load: the form's
-// design and the reading of its answer are in ./address-form-answer.ts.
+// is offered, how it is sent, and what it leaves on the chat. Pure, and light enough for a screen to load: the reading of
+// its answer is in ./address-form-answer.ts, the page itself in ./address-page.ts.
 //
-// 🔴 THE CHAT IS ALWAYS UNDERNEATH. The form is one message of type "flow" inside the buyer's open 24 hours, so it costs
-// nothing. With the switch off, no published form saved, a design newer than the published one, or a send Meta refuses,
-// the buyer is asked to type the change exactly as before.
+// THE FORM IS OUR OWN PAGE (owner, 1 Jan 2027: "Same questions on our own page, opened by a button in the chat"). Meta
+// blocks a form inside the chat on this account ("WABA is below mid trust tier"), so the bot sends one free message with a
+// button that opens the page. Meta's rules for that button: 20 characters at most, one address.
 //
-// ONE FORM A CHAT. Its token is made here for that chat (inbound.ts), kept in `answers.address_form`, and never logged.
+// 🔴 THE CHAT IS ALWAYS UNDERNEATH. With the switch off, or a send Meta refuses, the buyer is asked to type the change
+// exactly as before.
+//
+// ONE FORM A CHAT. Its token is made here for that chat (inbound.ts), kept in `answers.address_form`, and never logged. It
+// is the whole key to the page: random, and it names neither the buyer nor the order.
+
+import { systemDeployment } from "@/config/system-settings";
 
 import type { SatoslimAnswers } from "./rules";
 
-/** The form's name on Meta. A published form can never be edited: a changed design takes the next number here. */
-export const SATOSLIM_ADDRESS_FORM_NAME = "satoslim_address_form_v1";
-export const SATOSLIM_ADDRESS_FORM_SCREEN = "ADDRESS";
-/** The words on the button that opens it (Meta: at most 30 characters, no emoji). */
+/** The words on the button that opens it (Meta: at most 20 characters, no emoji). */
 export const SATOSLIM_ADDRESS_FORM_BUTTON = "تعديل العنوان";
-/** A form sent back later than this changes nothing: the buyer is given the team's number instead. */
+/** A page opened later than this takes nothing: the buyer is given the team's number instead. */
 export const SATOSLIM_ADDRESS_FORM_VALID_MS = 24 * 60 * 60 * 1000;
 
-const TOKEN_PREFIX = "phx-satoslim-address:";
+/** 24 random bytes in base64url. Anything else in the page's address is turned away before the database is asked. */
+export const SATOSLIM_ADDRESS_TOKEN = /^[A-Za-z0-9_-]{32}$/;
 
-export function addressFormToken(secret: string): string {
-  return `${TOKEN_PREFIX}${secret}`;
+export function addressPagePath(token: string): string {
+  return `/api/public/satoslim-address/${token}`;
 }
 
-/** The published form to send, or null when the bot must go on asking the buyer to type. */
-export function addressFormFlowId(settings: { addressFormEnabled: boolean; addressFormId: string | null; addressFormName: string | null }): string | null {
-  return settings.addressFormEnabled && settings.addressFormName === SATOSLIM_ADDRESS_FORM_NAME ? settings.addressFormId : null;
-}
-
-/** The answers object of a form WhatsApp sent back, or null when it is not readable. */
-export function formAnswerOf(responseJson: string | null | undefined): Record<string, unknown> | null {
-  try {
-    const raw: unknown = JSON.parse(String(responseJson ?? ""));
-    return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The token of a Satoslim address form, or null for any other form (a job applicant's screening form, for one). */
-export function addressFormTokenIn(responseJson: string | null | undefined): string | null {
-  const token = formAnswerOf(responseJson)?.flow_token;
-  return typeof token === "string" && token.startsWith(TOKEN_PREFIX) && token.length > TOKEN_PREFIX.length ? token : null;
+export function addressPageUrl(token: string): string {
+  return `${systemDeployment.productionUrl}${addressPagePath(token)}`;
 }
 
 // ── What it leaves on the chat ──
@@ -76,24 +63,14 @@ export function correctedAddressText(answers: unknown): string {
 // ── Sending it ──
 
 /** What the bot needs to send the form to one chat, made by inbound.ts; absent = the buyer types, as before. */
-export type SatoslimAddressFormOffer = { flowId: string; token: string; at: string };
+export type SatoslimAddressFormOffer = { token: string; at: string };
 
-export function addressFormMessage(input: { body: string; flowId: string; token: string }): Record<string, unknown> & { type: string } {
+export function addressFormMessage(input: { body: string; token: string }): Record<string, unknown> & { type: string } {
   return {
     interactive: {
-      action: {
-        name: "flow",
-        parameters: {
-          flow_action: "navigate",
-          flow_action_payload: { screen: SATOSLIM_ADDRESS_FORM_SCREEN },
-          flow_cta: SATOSLIM_ADDRESS_FORM_BUTTON,
-          flow_id: input.flowId,
-          flow_message_version: "3",
-          flow_token: input.token,
-        },
-      },
+      action: { name: "cta_url", parameters: { display_text: SATOSLIM_ADDRESS_FORM_BUTTON, url: addressPageUrl(input.token) } },
       body: { text: input.body },
-      type: "flow",
+      type: "cta_url",
     },
     type: "interactive",
   };

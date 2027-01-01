@@ -9,7 +9,6 @@ import { askConfirm } from "@/components/ui/ask";
 import { CheckTile, FormField } from "@/components/ui/form-kit";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
-import { SATOSLIM_ADDRESS_FORM_NAME } from "@/lib/satoslim-orders/whatsapp/address-form";
 import { SATOSLIM_REORDER_COST_USD, SATOSLIM_REORDER_TEMPLATE } from "@/lib/satoslim-orders/whatsapp/reorder-shape";
 import { SATOSLIM_REORDER_CAP_MAX, type SatoslimSettings } from "@/lib/satoslim-orders/whatsapp/rules";
 
@@ -17,7 +16,7 @@ import { satoslimWhatsAppCall } from "./satoslim-whatsapp-api";
 import { standingWords, SUBMITTABLE, type MetaStanding } from "./satoslim-whatsapp-template-words";
 
 type Forecast = { buyers: number; cap: number; costUsd: number };
-type Busy = null | "form" | "publish" | "reorder" | "submit" | "cap";
+type Busy = null | "form" | "reorder" | "submit" | "cap";
 
 function forecastWords(forecast: Forecast | null, error: string | null): string {
   if (error) return `The buyers due a reminder could not be counted: ${error}`;
@@ -26,7 +25,7 @@ function forecastWords(forecast: Forecast | null, error: string | null): string 
   return `Next 30 days: about ${buyers}, about $${forecast.costUsd.toFixed(2)} (${SATOSLIM_REORDER_COST_USD} US dollars each). Counted from the buyers who have confirmed so far; new ones add to it.`;
 }
 
-/** The address form and the reorder reminder (owner, 31 Dec 2026): each has its own switch, and both start off. */
+/** The address page and the reorder reminder (owner, 31 Dec 2026): each has its own switch, and both start off. */
 export function SatoslimWhatsAppExtrasPanel({ initialSettings }: { initialSettings: SatoslimSettings }) {
   const [settings, setSettings] = React.useState(initialSettings);
   const [cap, setCap] = React.useState(String(initialSettings.reorderDailyCap));
@@ -80,8 +79,6 @@ export function SatoslimWhatsAppExtrasPanel({ initialSettings }: { initialSettin
     }
   }
 
-  const published = settings.addressFormId !== null && settings.addressFormName === SATOSLIM_ADDRESS_FORM_NAME;
-
   async function toggleReorder(next: boolean) {
     if (
       next &&
@@ -103,7 +100,7 @@ export function SatoslimWhatsAppExtrasPanel({ initialSettings }: { initialSettin
   const capFits = Number.isInteger(wantedCap) && wantedCap >= 1 && wantedCap <= SATOSLIM_REORDER_CAP_MAX;
 
   return (
-    <SatoslimPanel title="The address form and the reorder reminder" description="Two extras, each with its own switch. Both are off until you turn them on.">
+    <SatoslimPanel title="The address page and the reorder reminder" description="Two extras, each with its own switch. Both are off until you turn them on.">
       <div className="space-y-5 p-4 sm:p-5">
         {error ? (
           <AdminCallout tone="danger">
@@ -125,29 +122,18 @@ export function SatoslimWhatsAppExtrasPanel({ initialSettings }: { initialSettin
               "form",
               "settings",
               { addressFormEnabled: next },
-              next
-                ? published
-                  ? "The address form is ON. The next buyer who must change the address gets it."
-                  : "The switch is ON. Publish the form below: until then the buyer types the address, as before."
-                : "The address form is OFF. The buyer types the address, as before.",
+              next ? "The address page is ON. The next buyer who must change the address gets its button." : "The address page is OFF. The buyer types the address, as before, and the pages already sent are closed.",
             )
           }
         >
           <span className="min-w-0 text-sm">
-            <span className="block font-bold text-slate-900">{settings.addressFormEnabled ? "Address form ON" : "Address form OFF — the buyer types the address"}</span>
+            <span className="block font-bold text-slate-900">{settings.addressFormEnabled ? "Address page ON" : "Address page OFF — the buyer types the address"}</span>
             <span className="block text-slate-600">
-              A buyer who presses Change, or writes that the address is wrong, gets a small form inside the chat: governorate, area, street and building, landmark. It is free. The new address goes to the order on Easy Orders as a private note and stands beside the typed one in the orders export.
+              A buyer who presses Change, or writes that the address is wrong, gets a button in the chat that opens our own page: governorate, area, street and building, landmark. It is free, works for one day and is answered once. The new address goes to the order on Easy Orders as a private note and stands beside the typed one in the orders export.
             </span>
-            <span className="mt-1 block break-words text-slate-700">{published ? "The form is published on Meta." : "The form is not published yet."}</span>
           </span>
           {busy === "form" ? <Loader2 className="ml-auto h-4 w-4 shrink-0 animate-spin" /> : null}
         </CheckTile>
-        {published ? null : (
-          <button className={phxButtonGhostClassName} disabled={busy !== null} onClick={() => void press("publish", "address-form", {}, "The address form is published on Meta.")} type="button">
-            {busy === "publish" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-            Publish the address form
-          </button>
-        )}
 
         <CheckTile checked={settings.reorderEnabled} onChange={(next) => void toggleReorder(next)}>
           <span className="min-w-0 text-sm">

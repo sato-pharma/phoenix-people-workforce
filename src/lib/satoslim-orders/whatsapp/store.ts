@@ -62,7 +62,7 @@ export type SatoslimSettingsPatch = {
   reminderEnabled?: boolean;
   /** The WhatsApp alert to the team's line when a buyer needs a person. */
   teamAlerts?: boolean;
-  /** The address form inside the chat. */
+  /** The button that opens the address page. */
   addressFormEnabled?: boolean;
   /** The one paid message before the boxes run out, and the most of them in one Cairo day. */
   reorderEnabled?: boolean;
@@ -121,15 +121,6 @@ export async function saveSatoslimSettings(patch: SatoslimSettingsPatch, actorHr
       { onConflict: "id" },
     );
   if (error) throw new Error(`The Satoslim WhatsApp settings could not be saved: ${error.message}`);
-  return loadSatoslimSettings();
-}
-
-/** Keeps the address form just published on Meta: until this is saved, the bot asks the buyer to type. Not the switch. */
-export async function saveSatoslimAddressForm(form: { id: string; name: string }, actorHrId: string | null): Promise<SatoslimSettings> {
-  const { error } = await getSupabaseAdmin()
-    .from(SETTINGS)
-    .upsert({ address_form_id: form.id, address_form_name: form.name, id: 1, updated_at: new Date().toISOString(), updated_by_hr_id: hrIdForStorage(actorHrId) }, { onConflict: "id" });
-  if (error) throw new Error(`The address form is on Meta, but Phoenix could not save it: ${error.message}`);
   return loadSatoslimSettings();
 }
 
@@ -221,6 +212,13 @@ export async function claimSatoslimConversation(input: {
 export async function updateSatoslimConversation(id: string, patch: Partial<Omit<SatoslimConversationRow, "id" | "easy_orders_id" | "created_at">>): Promise<void> {
   const { error } = await getSupabaseAdmin().from(CONVERSATIONS).update(patch).eq("id", id);
   if (error) throw new Error(`The Satoslim WhatsApp conversation could not be saved: ${error.message}`);
+}
+
+/** The chat an address page was made for, or null. Throws: a page that cannot be checked is never called closed. */
+export async function satoslimChatByAddressToken(token: string): Promise<SatoslimConversationRow | null> {
+  const { data, error } = await getSupabaseAdmin().from(CONVERSATIONS).select(CONVERSATION_COLUMNS).eq("answers->address_form->>token", token).limit(1);
+  if (error) throw new Error(`The Satoslim chat of an address page could not be read: ${error.message}`);
+  return ((data ?? [])[0] as SatoslimConversationRow | undefined) ?? null;
 }
 
 /**

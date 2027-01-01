@@ -12012,7 +12012,7 @@ await runTest(
 );
 
 await runTest(
-  "a Satoslim buyer corrects the address on a small form inside the chat: off until its switch and until it is published, today's words otherwise and when Meta refuses the form, one form a chat, taken once and only with that chat's own token, a late or unreadable one gives the team's number, the address goes to Easy Orders as a private note and into no log line, and a job applicant's form still goes to recruitment",
+  "a Satoslim buyer corrects the address on our own page, opened by a button in the chat: off until its switch, today's words otherwise and when Meta refuses the button, one page a chat, taken once, within a day and only with that chat's own link, nothing about the buyer or the order on it, what is typed never read as code, the address goes to Easy Orders as a private note and into no log line, and a job applicant's form still goes to recruitment",
   runSatoslimAddressFormTests,
 );
 

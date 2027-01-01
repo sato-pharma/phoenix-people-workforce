@@ -30,7 +30,7 @@ const SWITCHES = [
   ["smartReplies", "Satoslim WhatsApp bot’s smart replies"],
   ["reminderEnabled", "Satoslim WhatsApp reminder to silent buyers"],
   ["teamAlerts", "Satoslim WhatsApp alert to the team’s line"],
-  ["addressFormEnabled", "Satoslim WhatsApp address form"],
+  ["addressFormEnabled", "Satoslim WhatsApp address page"],
   ["reorderEnabled", "Satoslim WhatsApp reorder reminder"],
 ] as const;
 

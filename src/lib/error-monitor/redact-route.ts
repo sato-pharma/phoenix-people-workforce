@@ -28,6 +28,7 @@ export const CREDENTIAL_ROUTE_PREFIXES: readonly string[] = [
   "/api/email-signature",
   "/api/email/unsubscribe",
   "/api/public/offer-acceptance",
+  "/api/public/satoslim-address",
   "/api/recruitment/interview-calendar/ics",
   "/api/sato-email/media",
   "/api/share/cv-lifecycle",
