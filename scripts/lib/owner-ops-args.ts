@@ -161,7 +161,8 @@ export type OwnerOpsPlan =
   | { job: "sync-insurance-master"; apply: boolean }
   | { job: "end-insurance-cover"; apply: boolean; hrIds: string[] }
   | { job: "reinstate-insurance-cover"; apply: boolean; hrIds: string[] }
-  | { job: "reject-expense" | "approve-rejected-expense"; apply: boolean; requestId: number; reason: string }
+  | { job: "reject-expense"; apply: boolean; requestId: number; reason: string }
+  | { job: "approve-rejected-expense"; apply: boolean; requestId: number; reason: string }
   | { job: "remove-pushed-day"; apply: boolean; hrIds: string[]; date: string }
   | { job: "payroll-deduction"; apply: boolean; month: number; year: number; hrId: string; amount: number; reason: string }
   | { job: "file-hiring-documents"; apply: boolean; hrId: string; bodyPath: string }
@@ -880,7 +881,8 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     const reason = need("--reason");
     if (typeof reason !== "string") return { ok: false, ...reason };
     if (reason.length < 20 || reason.length > 500) return { ok: false, error: "--reason must be 20 to 500 characters: the employee reads it on the claim" };
-    return { ok: true, plan: { job, apply, requestId: Number(raw), reason } };
+    const claim = { apply, requestId: Number(raw), reason };
+    return { ok: true, plan: job === "reject-expense" ? { job: "reject-expense", ...claim } : { job: "approve-rejected-expense", ...claim } };
   }
 
   if (job === "match-app-version") {

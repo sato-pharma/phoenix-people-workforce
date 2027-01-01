@@ -34,7 +34,8 @@ export type StrandedReleaseCandidate = {
   evidenceGateStatus: OutstationEvidenceGateStatus;
   id: number;
   status: string;
-  transportationType?: string | null;
+  /** With the role, says what the trip owes: never optional, or a caller that forgot it would be judged wrongly. */
+  transportationType: string | null;
   workloadGateStatus: OutstationWorkloadGateStatus;
 };
 
