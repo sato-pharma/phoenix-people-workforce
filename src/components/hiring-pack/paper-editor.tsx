@@ -339,6 +339,8 @@ type PaperEditorCommonProps = {
    * answering null (no register yet), and Print behaves exactly as it always has.
    */
   onIssueReference?: () => Promise<string | null>;
+  /** Asked before a print: false stops it. Absent lets every print through. */
+  mayPrint?: () => Promise<boolean>;
 };
 
 /**
@@ -533,6 +535,7 @@ export function HiringPackPaperEditor({
   onPackChange,
   onClose,
   onIssueReference,
+  mayPrint,
 }: PaperEditorProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   /**
@@ -2149,6 +2152,7 @@ export function HiringPackPaperEditor({
   const print = useCallback(async () => {
     const frame = frameRef.current;
     if (!frame?.contentWindow) return;
+    if (mayPrint && !(await mayPrint())) return;
     if (onIssueReference) {
       setPrinting(true);
       try {
@@ -2165,7 +2169,7 @@ export function HiringPackPaperEditor({
     }
     frame.contentWindow.focus();
     frame.contentWindow.print();
-  }, [documentKey, onIssueReference]);
+  }, [documentKey, mayPrint, onIssueReference]);
 
   const saveSelection = useCallback(
     (typed: string) => {

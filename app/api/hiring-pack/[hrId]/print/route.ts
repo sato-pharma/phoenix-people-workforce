@@ -10,6 +10,8 @@ import {
   type PrintableDocument,
 } from "@/lib/hiring-pack/document-registry";
 import { stampPaperReference } from "@/lib/hiring-pack/paper-reference";
+import { withPrintingBlocked } from "@/lib/hiring-pack/print-approval";
+import { assertPrintOpen, printLockFor } from "@/lib/hiring-pack/print-approval-store";
 import { issuePaperNumber } from "@/lib/hiring-pack/paper-register-store";
 import { isCustomTemplateLayerMissing } from "@/lib/hiring-pack/custom-template-store";
 import { documentCarriesHousePageNumbers } from "@/lib/hiring-pack/house-identity";
@@ -104,6 +106,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ hrId
     // This one paper, for a seat limited to a list. renderHiringPaper refuses the same papers again
     // as the choke point; this is the answer said where the route can shape it.
     await assertMayPrintPaper(access, requested, "read");
+
+    // PRINTING WAITS FOR THE REQUIRED HIRING PAPERS (owner, 2027-01-01; print-approval.ts). A page to read and fill
+    // is still served, and prints blank; a file is a print whatever `preview` says.
+    const isPreview = url.searchParams.get("preview") === "1";
+    const asFile = url.searchParams.get("format") === "pdf";
+    const fieldListOnly = url.searchParams.get("inventory") === "1";
+    if (!fieldListOnly && (!isPreview || asFile)) await assertPrintOpen(access, hrId);
+    const printsBlank = !fieldListOnly && isPreview && (await printLockFor(access, hrId)).locked;
 
     // WHICH COMPANY ADDRESS THE PAPER PRINTS, chosen at the desk before printing (`address=registered`
     // or `office`). Absent — every link that predates the prompt — is the registered head office.
@@ -209,7 +219,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ hrId
     // being fixed here is precisely somebody trusting a screen that did not match the paper. The
     // filing path depends on the same property from the other direction.
     // ─────────────────────────────────────────────────────────────────────────────────────────
-    const isPreview = url.searchParams.get("preview") === "1";
     // AND ONLY FOR THE TEN. `recordHiringPackPrinted` writes a `*_printed_at` column named in
     // `DOCUMENT_BINDINGS`, and a company template has no such column — nor should it get one per
     // template. That is the same position the two custody receipts are already in: they print, the
@@ -314,7 +323,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ hrId
       }
     }
 
-    return new Response(stampPaperReference(paper.html, reference, requested), {
+    const page = stampPaperReference(paper.html, reference, requested);
+    return new Response(printsBlank ? withPrintingBlocked(page) : page, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         // Never cached: the document carries live salary and identity data, and a stale copy

@@ -715,6 +715,25 @@ const onHold: ApprovalChart = {
   title: "How a request on hold is decided",
 };
 
+const hrFormPrints: ApprovalChart = {
+  routes: [
+    {
+      id: "incomplete",
+      label: "Required documents missing",
+      notes: [
+        "An employee whose required hiring documents are all in is printed with no approval.",
+        "An approval opens all of that employee's papers to the person who asked. After a refusal it can be asked again.",
+      ],
+      steps: [
+        step("Ask to print", "Talent Acquisition", ["Waiting"]),
+        step("Only approval", HR, ["Approved, and the papers print", "Refused"]),
+      ],
+    },
+  ],
+  source: ["src/lib/hiring-pack/print-approval.ts", "src/lib/hiring-pack/print-approval-store.ts"],
+  title: "How printing with documents missing is approved",
+};
+
 const earlyBird: ApprovalChart = {
   routes: [
     {
@@ -775,6 +794,7 @@ export const APPROVAL_CHARTS: Readonly<Record<ApprovalChartId, ApprovalChart>> =
   excuses,
   expenses,
   hiring,
+  hr_form_prints: hrFormPrints,
   hr_reports: hrReports,
   market_awareness: marketAwareness,
   marketing,

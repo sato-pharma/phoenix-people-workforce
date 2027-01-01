@@ -41,6 +41,7 @@ import {
   summarizeOrphans,
 } from "@/lib/approvals/orphaned-requests";
 import { countRequestHolds } from "@/lib/approvals/fake-location-holds";
+import { countWaitingPrintRequests } from "@/lib/hiring-pack/print-approval-store";
 import { getPayrollAwaitingPublish } from "@/lib/automated-payroll/awaiting-publish";
 import { getUncollectedLeaverDeductions } from "@/lib/deductions/uncollected-leaver-deductions";
 import {
@@ -1550,6 +1551,25 @@ const fakeLocationHolds: NeedsYouAdapter = {
   },
 };
 
+/** Requests to print the HR papers of a person with required documents missing (owner, 1 Jan 2027). One counted read. */
+const hrFormPrints: NeedsYouAdapter = {
+  id: "hr-form-prints",
+  load: async (access) => {
+    const notYours = ownerOnlyQueue(access, "A request to print HR papers is answered by the Super Admin alone");
+    if (notYours) return notYours;
+    return countItem({
+      id: "hr-form-prints",
+      key: "hr-form-prints:waiting",
+      count: await countWaitingPrintRequests(),
+      label: (count) => `${count} ${plural(count, "request", "requests")} to print HR papers ${plural(count, "waits", "wait")} for your approval`,
+      overdue: false,
+      lane: "yours",
+      kind: "approval",
+      note: "Required hiring documents are missing, so the papers do not print until you approve. Answer on the Print approvals tab of HR Forms.",
+    });
+  },
+};
+
 // ── The vendor accounts (owner, 3 Nov 2026, vendor-accounts-rules.ts) ──
 
 const VENDOR_NOT_YOURS = "A vendor account is the Super Admin's to settle";
@@ -1604,6 +1624,7 @@ export const needsYouAdapters: readonly NeedsYouAdapter[] = [
   stoppedApprovalEmails,
   typedPharmacyCodes,
   fakeLocationHolds,
+  hrFormPrints,
   vendorGithub,
   vendorWhatsApp,
   vendorTelegram,

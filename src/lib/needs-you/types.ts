@@ -170,6 +170,9 @@ export const needsYouSourceIds = [
   // Added 2026-12-26. A marketing request or a direct order on hold because a rep used a fake location on its customer
   // (src/lib/approvals/fake-location-holds.ts). Every other queue leaves it out, so without this it would wait on no board.
   "fake-location-holds",
+  // Added 2027-01-01. Talent Acquisition asks to print the HR papers of a person whose required hiring documents are
+  // incomplete (src/lib/hiring-pack/print-approval-store.ts). Nobody else can answer, and she cannot print until he does.
+  "hr-form-prints",
   // Added 2026-11-03, after GitHub suspended the account on 2 Nov and no board said so. Three sources rather
   // than one, so one failed read cannot hide another or print a false all-clear (vendor-accounts-rules.ts).
   "vendor-github",
@@ -215,6 +218,7 @@ export const needsYouSourceLabels: Record<NeedsYouSourceId, string> = {
   "stopped-approval-emails": "Approval emails that stopped retrying",
   "typed-pharmacy-codes": "Typed pharmacy codes to confirm",
   "fake-location-holds": "Requests on hold for a fake location",
+  "hr-form-prints": "Requests to print HR papers",
   "vendor-github": "The GitHub account",
   "vendor-whatsapp": "The WhatsApp account",
   "vendor-telegram": "The Telegram bot",
@@ -289,6 +293,7 @@ export const needsYouDestinations: Record<NeedsYouSourceId, { href: `/${string}`
   // Marketing Control, whose first panel shows each code beside the pharmacy and takes the press. The board never does.
   "typed-pharmacy-codes": { href: "/admin/marketing-requests/control", screen: "Marketing Control" },
   "fake-location-holds": { href: "/admin/approvals/on-hold", screen: "On Hold" },
+  "hr-form-prints": { href: "/hiring-pack?tab=approvals", screen: "HR Forms" },
   // An account is settled on the vendor's own site, and no Phoenix screen can do it. System Audit is where the
   // failed runs behind these rows are recorded, so that is where the board sends him to read more.
   "vendor-github": { href: "/admin/system-audit", screen: "System Audit" },

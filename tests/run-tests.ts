@@ -3793,6 +3793,7 @@ import { runTableHeadingsKeepWordsWholeTests } from "./table-headings-keep-words
 import { runWordsAreNeverCutTests } from "./words-are-never-cut.test.ts";
 import { runTopBarMoreButtonTests } from "./top-bar-more-button.test.ts";
 
+import { runHiringPackPrintApprovalTests } from "./hiring-pack-print-approval.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -14653,6 +14654,7 @@ await runTest("Fino stands on the ground wherever he is carried: on every screen
 await runTest("What is published about a person's deductions: a salary part that is not out is never a \"no\", a released daily deduction is always said, a published month is the payslip, and a failed read throws", runDeductionsPublishedTests);
 await runTest("Fino Questions: a medical rep's question is kept once with the answer the rep was given, nothing else is, a lost row never costs the answer, and the page reads them back", runFinoQuestionsTests);
 await runTest("Fino asks the free AI which question is meant only where he is not sure and on a press: no name and no HR id leaves, only a question of theirs comes back, his day ends before the allowance, and he goes on without it", runFinoReaderTests);
+await runTest("HR Forms: printing waits for the required hiring papers", runHiringPackPrintApprovalTests);
 const totalMs = testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

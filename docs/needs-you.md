@@ -90,7 +90,7 @@ the identical 14 / 9 / 1 lanes.
 `phoenix-crm-decisions` · `orphaned-requests` ·
 `uncollected-leaver-deductions` · `calendar-review-requests` · `closing-publication-drift` ·
 `office-allocation-drift` · `organogram-seat-drift` · `hire-handoff-gaps` · `deduction-disputes` ·
-`stopped-approval-emails` · `typed-pharmacy-codes` · `vendor-github` · `vendor-whatsapp` · `vendor-telegram`
+`stopped-approval-emails` · `typed-pharmacy-codes` · `hr-form-prints` · `vendor-github` · `vendor-whatsapp` · `vendor-telegram`
 
 `vendor-github`, `vendor-whatsapp` and `vendor-telegram` joined on 2026-11-03, after GitHub suspended the account on
 2 Nov and Supabase showed outstanding invoices, and neither reached any board. **Three sources, not one**, so one failed

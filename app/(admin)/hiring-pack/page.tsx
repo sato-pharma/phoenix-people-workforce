@@ -8,6 +8,7 @@ import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { BANK_LETTER_PAGE } from "@/lib/hiring-pack/bank-account-letter";
 import { loadFormsLayoutOrDefault } from "@/lib/hiring-pack/forms-layout-store";
 import { hrFormsAccessFor, packForViewer, type HrFormsAccess } from "@/lib/hiring-pack/paper-access";
+import { printsOnlyCompletePeople } from "@/lib/hiring-pack/print-approval";
 import {
   getHiringPack,
   hiringPackErrorMessage,
@@ -38,7 +39,7 @@ function hiringPackPageError(error: unknown) {
 export default async function HiringPackPage({
   searchParams,
 }: {
-  searchParams: Promise<{ hrId?: string }>;
+  searchParams: Promise<{ hrId?: string; tab?: string }>;
 }) {
   const access = await resolveAccessContextFromPage();
   // An HR seat holding employee_documents (the HR Operations Specialist too since 2026-11-02), or a
@@ -49,7 +50,7 @@ export default async function HiringPackPage({
     redirect("/employee-portals");
   }
 
-  const { hrId } = await searchParams;
+  const { hrId, tab } = await searchParams;
 
   return (
     <Suspense
@@ -60,7 +61,7 @@ export default async function HiringPackPage({
         />
       }
     >
-      <HiringPackContent access={access} forms={forms} hrId={hrId ?? null} />
+      <HiringPackContent access={access} forms={forms} hrId={hrId ?? null} openPrintApprovals={tab === "approvals"} />
     </Suspense>
   );
 }
@@ -69,10 +70,12 @@ async function HiringPackContent({
   access,
   forms,
   hrId,
+  openPrintApprovals,
 }: {
   access: AccessContext;
   forms: HrFormsAccess;
   hrId: string | null;
+  openPrintApprovals: boolean;
 }) {
   let candidates: HiringPackCandidate[] = [];
   let lines: { id: number; name: string }[] = [];
@@ -124,6 +127,8 @@ async function HiringPackContent({
         salaryReadOnly={forms.salaryReadOnly}
         contractTermsReadOnly={forms.contractTermsReadOnly}
         factsReadOnly={forms.factsReadOnly}
+        openPrintApprovals={openPrintApprovals}
+        printNeedsCompletePapers={printsOnlyCompletePeople(access.role)}
       />
     </>
   );
