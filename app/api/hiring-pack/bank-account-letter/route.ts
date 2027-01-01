@@ -10,6 +10,8 @@ import { buildBankAccountLetterDocx } from "@/lib/hiring-pack/bank-account-lette
 import { listBankLetterEmployees, loadBankLetterIdPages, loadBankLetterImages } from "@/lib/hiring-pack/bank-account-letter-store";
 import { loadCompanyDetails } from "@/lib/hiring-pack/company-details-store";
 import { hrFormsAccessFor } from "@/lib/hiring-pack/paper-access";
+import { assertPrintOpenForAll } from "@/lib/hiring-pack/print-approval-store";
+import { ApiError } from "@/lib/http/api-errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,6 +69,7 @@ export async function GET(request: Request) {
       chosen.push(employee);
     }
 
+    await assertPrintOpenForAll(access, requested);
     const [company, idPages] = await Promise.all([loadCompanyDetails(), loadBankLetterIdPages(chosen)]);
     const today = cairoDate();
     const docx = await buildBankAccountLetterDocx({
@@ -100,6 +103,7 @@ export async function GET(request: Request) {
       },
     });
   } catch (error) {
+    if (error instanceof ApiError) return fail(error.status, "forbidden", error.message);
     if (isForbiddenError(error)) return fail(403, "forbidden", "You do not have access to the bank account letter.");
     console.error("[bank-account-letter] failed", error);
     return fail(500, "bank_account_letter_failed", "The letter could not be generated. Try again.");

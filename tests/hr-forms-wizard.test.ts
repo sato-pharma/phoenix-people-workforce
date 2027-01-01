@@ -165,7 +165,7 @@ function testTheScreenIsTheWizard() {
   assert.ok(manager.includes('current.paper === "form1" ? renderJoinerFields(pack, [IDENTITY_GROUP, FORM1_GROUP], false)'), "Form 1's step carries Form 1's boxes");
   assert.ok(manager.includes('current.paper === "form6" ? renderExitFields(pack, [DEPARTURE_GROUP], true)'), "Form 6's step carries the departure");
   assert.ok(manager.includes('-${paperRedraw}`}'), "a save draws the paper under its fields again");
-  assert.equal(manager.split("setPaperRedraw((value) => value + 1);").length - 1, 3, "every one of the three saves redraws it");
+  assert.equal(manager.split("setPaperRedraw((value) => value + 1);").length - 1, 4, "every one of the three saves redraws it, and so does an approval to print (print-approval.ts)");
   // A different package starts over with nobody chosen: a new hire must never reach Form 6.
   const choosePath = manager.slice(manager.indexOf("const choosePath = "), manager.indexOf("const chooseEmployee = "));
   assert.ok(choosePath.includes('if (value !== path) void selectEmployee("");'), "changing the package clears the person");

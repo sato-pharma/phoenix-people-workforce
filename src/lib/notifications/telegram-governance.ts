@@ -111,6 +111,8 @@ const defaultTelegramPolicies: TelegramModulePolicy[] = [
   // A pharmacist waits for an answer or an invoice check (owner, 1 Jan 2027: Telegram and in-app, both). Without this row the
   // fail-safe below drops the Telegram copy silently. Every other Satoslim notice names its own channels, without Telegram.
   { enabled: true, genericOnly: false, module: "satoslim", notes: "A pharmacist waits: to the one person who answers, or who checks invoices. Never the pharmacist's name, number or words.", optional: false },
+  // Talent Acquisition asks to print HR papers with required documents missing (1 Jan 2027): to the HR Manager alone.
+  { enabled: true, genericOnly: false, module: "hr_forms", notes: "A request to print the HR papers of an employee with required documents missing: names and papers, never a salary or an ID number.", optional: false },
 ];
 
 function cleanModule(value: unknown) {

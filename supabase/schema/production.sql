@@ -70137,6 +70137,39 @@ CREATE TABLE public.hr_clearance_stations (
 ALTER TABLE public.hr_clearance_stations OWNER TO postgres;
 
 --
+-- Name: hr_form_print_requests; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.hr_form_print_requests (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    employee_hr_id text NOT NULL,
+    requested_by_hr_id text NOT NULL,
+    document text,
+    document_label text,
+    missing_papers text[] DEFAULT '{}'::text[] NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    decided_by_hr_id text,
+    decided_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT hr_form_print_requests_decided_check CHECK (((status = 'pending'::text) = (decided_at IS NULL))),
+    CONSTRAINT hr_form_print_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])))
+);
+
+ALTER TABLE public.hr_form_print_requests OWNER TO postgres;
+
+--
+-- Name: TABLE hr_form_print_requests; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.hr_form_print_requests IS 'Requests to print the HR papers of an employee whose required hiring documents are incomplete. The newest row per employee and asker decides; approved opens that employee''s papers to that asker.';
+
+--
+-- Name: COLUMN hr_form_print_requests.missing_papers; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.hr_form_print_requests.missing_papers IS 'The required papers still missing on the day it was asked, by name.';
+
+--
 -- Name: hr_ops_report_lines; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -88611,6 +88644,13 @@ ALTER TABLE ONLY public.hr_clearance_stations
     ADD CONSTRAINT hr_clearance_stations_station_key_key UNIQUE (station_key);
 
 --
+-- Name: hr_form_print_requests hr_form_print_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.hr_form_print_requests
+    ADD CONSTRAINT hr_form_print_requests_pkey PRIMARY KEY (id);
+
+--
 -- Name: hr_ops_report_lines hr_ops_report_lines_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -96143,6 +96183,18 @@ CREATE INDEX hiring_pack_paper_register_document_hr_idx ON public.hiring_pack_pa
 --
 
 CREATE INDEX hiring_pack_paper_register_issued_at_idx ON public.hiring_pack_paper_register USING btree (issued_at DESC);
+
+--
+-- Name: hr_form_print_requests_newest_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX hr_form_print_requests_newest_idx ON public.hr_form_print_requests USING btree (employee_hr_id, requested_by_hr_id, created_at DESC);
+
+--
+-- Name: hr_form_print_requests_one_waiting_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX hr_form_print_requests_one_waiting_idx ON public.hr_form_print_requests USING btree (employee_hr_id, requested_by_hr_id) WHERE (status = 'pending'::text);
 
 --
 -- Name: hr_ops_report_lines_bridge_waiting_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -105176,6 +105228,13 @@ ALTER TABLE ONLY public.hr_clearance_items
     ADD CONSTRAINT hr_clearance_items_checklist_id_fkey FOREIGN KEY (checklist_id) REFERENCES public.hr_clearance_checklists(id) ON DELETE CASCADE;
 
 --
+-- Name: hr_form_print_requests hr_form_print_requests_employee_hr_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.hr_form_print_requests
+    ADD CONSTRAINT hr_form_print_requests_employee_hr_id_fkey FOREIGN KEY (employee_hr_id) REFERENCES public.employees(hr_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
 -- Name: hr_ops_report_lines hr_ops_report_lines_carried_from_line_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -110492,6 +110551,12 @@ ALTER TABLE public.hr_clearance_items ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.hr_clearance_stations ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: hr_form_print_requests; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.hr_form_print_requests ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: hr_ops_report_lines; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -123702,6 +123767,12 @@ GRANT ALL ON TABLE public.hr_clearance_items TO service_role;
 --
 
 GRANT ALL ON TABLE public.hr_clearance_stations TO service_role;
+
+--
+-- Name: TABLE hr_form_print_requests; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.hr_form_print_requests TO service_role;
 
 --
 -- Name: TABLE hr_ops_report_lines; Type: ACL; Schema: public; Owner: postgres

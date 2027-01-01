@@ -102,6 +102,9 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   "satoslim_pharmacist_invoice",
   "satoslim_pharmacist_question",
 
+  // Talent Acquisition asks to print HR papers (1 Jan 2027): Telegram and the bell, never email.
+  "print_request_waiting",
+
   // Daily lateness jobs: a failed Telegram round would otherwise become bulk email.
   "distributor_upload_overdue",
   "field_capture_backlog",

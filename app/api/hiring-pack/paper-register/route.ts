@@ -13,6 +13,7 @@ import {
   listRecentPaperIssues,
   type PaperIssueMode,
 } from "@/lib/hiring-pack/paper-register-store";
+import { assertMayTypePaperByHand, assertPrintOpen } from "@/lib/hiring-pack/print-approval-store";
 import { isBuiltInDocument } from "@/lib/hiring-pack/types";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -113,6 +114,9 @@ export async function POST(request: Request) {
     }
     await assertMayPrintPaper(access, document, "read");
     const mode: PaperIssueMode = payload.mode === "manual" ? "manual" : "employee";
+    // No number for a print that may not happen (owner, 2027-01-01; print-approval.ts).
+    if (mode === "employee" && typeof payload.hrId === "string") await assertPrintOpen(access, payload.hrId);
+    else assertMayTypePaperByHand(access);
     const copies = Number.parseInt(String(payload.copies ?? "1"), 10);
     // A built-in paper is named from the registry, never from the request. Only an uploaded
     // template's name has to come from the caller, which holds the row.

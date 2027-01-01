@@ -22,6 +22,7 @@ export const APPROVAL_CHART_TAB = {
   excuses: "Excuse approvals",
   expenses: "Expenses approvals",
   hiring: "Hiring approvals",
+  hr_form_prints: "Print approvals",
   hr_reports: "Report approvals",
   market_awareness: "Awareness approvals",
   marketing: "Marketing approvals",

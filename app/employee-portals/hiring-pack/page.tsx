@@ -20,6 +20,7 @@ import {
   listHiringPackLines,
 } from "@/lib/hiring-pack/service";
 import type { HiringPackCandidate, HiringPackData } from "@/lib/hiring-pack/types";
+import { printsOnlyCompletePeople } from "@/lib/hiring-pack/print-approval";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
 
 export const dynamic = "force-dynamic";
@@ -148,6 +149,7 @@ async function HiringPackContent({
       salaryReadOnly={forms.salaryReadOnly}
       contractTermsReadOnly={forms.contractTermsReadOnly}
       factsReadOnly={forms.factsReadOnly}
+      printNeedsCompletePapers={printsOnlyCompletePeople(access.role)}
     />
   );
 }
