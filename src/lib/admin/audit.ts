@@ -577,6 +577,7 @@ export type AuditEntityType =
   // The Satoslim WhatsApp bot's settings, template, questions and replies (/admin/satoslim/whatsapp, Super Admin only).
   | "satoslim_whatsapp_bot"
   // Added 15 Dec 2026: a Satoslim chat marked answered by the team, or put back on the waiting list.
+  | "satoslim_pharmacist"
   | "satoslim_whatsapp_chat"
   // Added 22 Dec 2026: the switch and wording of the private replies to Facebook and Instagram comments.
   | "satoslim_comment_replies"

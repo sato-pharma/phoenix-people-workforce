@@ -5,6 +5,7 @@ import { ArrowLeft, MessageCircle } from "lucide-react";
 import { AdminCallout } from "@/components/admin/admin-design-system";
 import { SatoslimChatAnswered } from "@/components/admin/satoslim/satoslim-chat-answered";
 import { SatoslimPanel } from "@/components/admin/satoslim/satoslim-panel";
+import { SatoslimPharmacistsPanel } from "@/components/admin/satoslim/satoslim-pharmacists-panel";
 import { FormField } from "@/components/ui/form-kit";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxCheckInputClassName, phxFieldClassName, phxSelectClassName } from "@/components/ui/form-tokens";
 import { logError } from "@/lib/observability/log";
@@ -16,7 +17,7 @@ import { cn } from "@/lib/utils";
 /**
  * THE SATOSLIM WHATSAPP CHATS PAGE (owner, 8 Dec 2026: "a page for OF-0001 with all the WhatsApp conversations so he
  * can review"). Server-drawn: every chat, newest first, and the one chosen beside the list — both sides, the buttons
- * each message offered and the words each buyer tapped. No reply box, no phone number. Its one action is "Answered"
+ * each message offered and the words each buyer tapped. No reply box, no buyer's phone number. Its one action is "Answered"
  * (satoslim-chat-answered.tsx): the team replies from its own phone, which Phoenix cannot see, so a person says it here.
  *
  * Shared by /admin/satoslim/chats (Super Admin) and /employee-portals/satoslim/chats (OF-0001). The CALLER checks
@@ -81,6 +82,8 @@ export async function SatoslimWhatsAppChats({ basePath, chatId, filter }: { base
           </span>
         </AdminCallout>
       ) : null}
+
+      <SatoslimPharmacistsPanel />
 
       <ChatFilters basePath={basePath} filter={filter} />
 
