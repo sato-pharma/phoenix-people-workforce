@@ -35,6 +35,7 @@ import { blankFrameSentence } from "@/lib/outstation/blank-frame";
 import { returnFareLabel, type ReturnTicketState } from "@/lib/outstation/return-ticket";
 import { distanceBasisVerdict, isDistrictManagerRole, type DistanceBasis } from "@/lib/outstation/dm-double-visit-distance";
 import { cairoShortTime, type DmWorkAllowanceRecord } from "@/lib/outstation/dm-expense-rules";
+import { LOCATION_ONLY_ROUGH_METERS } from "@/lib/outstation/location-only-evidence";
 
 /** A departure photo farther than this from the arrival photo is not "around the destination". */
 export const DEPARTURE_MAX_KM_FROM_ARRIVAL = 40;
@@ -106,6 +107,11 @@ export type ClaimCheckFacts = {
   /** Files attached to the claim: tickets, an invoice, a receipt. */
   attachments: number;
   departure: ClaimPhotoFacts & {
+    /**
+     * How exact the second location is, in metres, on a trip proven by locations alone. Undefined on a
+     * photo, null when the phone did not say.
+     */
+    accuracyMeters?: number | null;
     flags: string[];
     kmFromArrival: number | null;
     minutesAfterArrival: number | null;
@@ -133,6 +139,8 @@ export type ClaimCheckFacts = {
   /** Null when Phoenix CRM could not be read — never the same as "nothing there". */
   fieldWork: FieldWorkReading | null;
   hasNoTicketFare: boolean;
+  /** A District Manager's No-ticket trip: two locations are owed and no photo (location-only-evidence.ts). */
+  locationOnly?: boolean;
   /** The meeting amount the claim would be paid; a Traveling or Other claim that carries one is held to the Thursday rule. */
   meetingCost?: number;
   /** The stored fare's own line — the stations and the fixed fare — so the approver sees what it was priced on. */
@@ -179,6 +187,13 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 
 function check(key: CheckKey, answer: CheckAnswer, sentence: string): ClaimCheck {
   return { answer, key, label: CHECK_LABEL[key], sentence };
+}
+
+/** The same two checks on a trip that owes no photo: named for what it owes, never "photo". */
+const LOCATION_CHECK_LABEL = { arrival_photo: "Arrival location", departure_photo: "Second location" } as const;
+
+function locationCheck(key: keyof typeof LOCATION_CHECK_LABEL, answer: CheckAnswer, sentence: string): ClaimCheck {
+  return { answer, key, label: LOCATION_CHECK_LABEL[key], sentence };
 }
 
 /** A claim for a meeting or another cost is not a trip: it has no trip days, photos or route. */
@@ -267,9 +282,34 @@ function onTrip(day: string | null, facts: ClaimCheckFacts): boolean {
   return Boolean(day && first && last && day >= first && day <= last);
 }
 
+/**
+ * The arrival of a trip that owes his location and no photo (owner, 1 Jan 2027). Held to what the photo was
+ * held to, minus the picture: a position, a day inside the trip, and before the first double visit.
+ */
+function arrivalLocationCheck(facts: ClaimCheckFacts): ClaimCheck {
+  const key = "arrival_photo" as const;
+  const record = facts.arrival;
+  if (!record.onFile) return locationCheck(key, "fail", "No location was recorded on arrival.");
+  if (!record.hasPosition) return locationCheck(key, "fail", "The arrival record holds no GPS position.");
+  if (!onTrip(record.capturedOn, facts)) {
+    return locationCheck(key, "fail", `Recorded on ${shortDay(record.capturedOn)}, outside the trip.`);
+  }
+  const firstVisit = facts.distanceBasis?.visit?.capturedAt ? Date.parse(facts.distanceBasis.visit.capturedAt) : NaN;
+  const arrivedAt = record.capturedAt ? Date.parse(record.capturedAt) : NaN;
+  if (Number.isFinite(firstVisit) && Number.isFinite(arrivedAt) && arrivedAt > firstVisit) {
+    return locationCheck(
+      key,
+      "unknown",
+      `Recorded at ${cairoShortTime(arrivedAt)}, after the first double visit of the trip at ${cairoShortTime(firstVisit)}. The first location is due at the start of the trip.`,
+    );
+  }
+  return locationCheck(key, "pass", `Location recorded on ${shortDay(record.capturedOn)}. This trip owes no photo.`);
+}
+
 function arrivalCheck(facts: ClaimCheckFacts): ClaimCheck {
   const notOwed = notOwedPhoto(facts, "arrival_photo");
   if (notOwed) return notOwed;
+  if (facts.locationOnly) return arrivalLocationCheck(facts);
   const photo = facts.arrival;
   if (!photo.onFile) return check("arrival_photo", "fail", "No arrival photo.");
   if (photo.blank) return check("arrival_photo", "fail", blankFrameSentence("arrival"));
@@ -308,9 +348,45 @@ function stayLabel(minutes: number): string {
   return hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} h`;
 }
 
+/** The second location of a trip that owes no photo: where he was, and how long after the first. */
+function secondLocationCheck(facts: ClaimCheckFacts): ClaimCheck {
+  const key = "departure_photo" as const;
+  const record = facts.departure;
+  const last = facts.tripDates[facts.tripDates.length - 1];
+  if (!record.onFile) {
+    return last && last >= facts.today
+      ? locationCheck(key, "unknown", "Not recorded yet: the trip is not over.")
+      : locationCheck(key, "fail", "No second location was recorded.");
+  }
+  if (!record.hasPosition) return locationCheck(key, "fail", "The second record holds no GPS position.");
+  if (record.flags.includes("outside_trip_window")) {
+    return locationCheck(key, "fail", `Recorded on ${shortDay(record.capturedOn)}, after the trip ended.`);
+  }
+  if (record.kmFromArrival !== null && record.kmFromArrival > DEPARTURE_MAX_KM_FROM_ARRIVAL) {
+    return locationCheck(key, "fail", `Recorded ${Math.round(record.kmFromArrival)} km from the first location.`);
+  }
+  // Undefined = the claim carries a photo from before the rule, which was never asked how exact it was.
+  if (record.accuracyMeters === null) {
+    return locationCheck(key, "unknown", "The phone did not say how exact the second location is.");
+  }
+  if (record.accuracyMeters !== undefined && record.accuracyMeters > LOCATION_ONLY_ROUGH_METERS) {
+    return locationCheck(
+      key,
+      "unknown",
+      `The second location is exact only to ${Math.round(record.accuracyMeters).toLocaleString("en-US")} m, too rough to show the place.`,
+    );
+  }
+  if (record.kmFromArrival === null || record.minutesAfterArrival === null) {
+    return locationCheck(key, "pass", "Recorded with its position, inside the trip.");
+  }
+  const km = Math.round(record.kmFromArrival * 10) / 10;
+  return locationCheck(key, "pass", `Recorded ${km} km from the first location, ${stayLabel(record.minutesAfterArrival)} later.`);
+}
+
 function departureCheck(facts: ClaimCheckFacts): ClaimCheck {
   const notOwed = notOwedPhoto(facts, "departure_photo");
   if (notOwed) return notOwed;
+  if (facts.locationOnly) return secondLocationCheck(facts);
   const photo = facts.departure;
   const last = facts.tripDates[facts.tripDates.length - 1];
   if (!photo.onFile) {

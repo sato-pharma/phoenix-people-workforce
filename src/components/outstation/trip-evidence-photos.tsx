@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, ImageOff, MapPinOff, TriangleAlert } from "lucide-react";
+import { ExternalLink, ImageOff, MapPin, MapPinOff, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
@@ -78,7 +78,7 @@ function TripEvidencePhoto({
               </div>
             ) : (
               <div className="flex min-h-32 items-center justify-center gap-2 bg-slate-50 p-4 text-center text-xs font-semibold text-slate-500">
-                <ImageOff className="h-4 w-4 shrink-0" />
+                {photo.locationOnly ? <MapPin className="h-4 w-4 shrink-0" /> : <ImageOff className="h-4 w-4 shrink-0" />}
                 <span>{photo.missingNote}</span>
               </div>
             )}

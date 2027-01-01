@@ -37,6 +37,12 @@ export type OutstationLocalDraft = {
   pmWorkload?: string;
   amWorkload?: string;
   returnTicketAmount: string;
+  /**
+   * He pressed "Save offline" on the finished claim. A trip that owes a photo is known to be finished when it
+   * holds one; a trip that owes none has no such sign, so it is replayed on this press alone and never
+   * because the signal came back while he was still filling the form.
+   */
+  submitPressed?: boolean;
   syncPending: boolean;
   transportationType: OutstationTransportationType;
   travelCostAmount?: string;

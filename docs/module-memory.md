@@ -128,7 +128,7 @@ fold splits off is in its parent's group by itself.
 | `incentives` — Incentives and targets payout | `src/lib/incentives/**` and 3 more |
 | `expenses` — Expenses and outstation trips | `src/lib/outstation/**` and 5 more |
 | `expenses-approvals` — Expenses — the Expense Approvals desk | `src/lib/outstation/approvals/**` and 5 more |
-| `expenses-capture` — Expenses — a trip's photos, odometer and journey stops | `src/lib/outstation/{journey-stop-location,journey-stop-rules,admin-stop-notice,blank-frame,blank-frame-server,photo-frame,evidence-photo-inspection,evidence-waiver,departure-evidence,departure-location-refusals,departure-photo-location,capture-timeliness,captured-location,captured-coordinates,odometer-refusal-memory,odometer-scan,odometer-scan-rules,car-evidence,car-evidence-storage,dm-confirm-location}.ts` and 7 more |
+| `expenses-capture` — Expenses — a trip's photos, odometer and journey stops | `src/lib/outstation/{journey-stop-location,journey-stop-rules,admin-stop-notice,blank-frame,blank-frame-server,photo-frame,evidence-photo-inspection,evidence-waiver,departure-evidence,departure-location-refusals,departure-photo-location,capture-timeliness,captured-location,captured-coordinates,odometer-refusal-memory,odometer-scan,odometer-scan-rules,car-evidence,car-evidence-storage,dm-confirm-location,location-only-evidence}.ts` and 7 more |
 | `expenses-screens` — Expenses — the Submit Expense page, the dashboard, the heatmap and the test account | `app/**/submit-expense/**` and 4 more |
 
 ### 4. Recruitment and hiring papers (11)

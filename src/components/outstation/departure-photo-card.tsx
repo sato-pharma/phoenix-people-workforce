@@ -42,6 +42,8 @@ export type DeparturePhotoPendingRequest = {
    * only while it has not opened, so the card shows the time instead of a camera the server would refuse.
    */
   opensAt?: string;
+  /** This trip owes his location again and no photo: departure-location-card.tsx draws it, never this camera. */
+  locationOnly?: boolean;
 };
 
 /** The server set `opensAt` only while the camera is still closed, so the render never reads the clock. */
@@ -54,7 +56,7 @@ function notOpenYet(request: DeparturePhotoPendingRequest): boolean {
  * the try (owner, 2026-09-18: "Record refused tries"). Best effort: the employee is reading the
  * refusal either way, and a failed report must never replace it with another error.
  */
-async function reportRefusedTry(requestId: number, reason: DepartureLocationRefusalReason) {
+export async function reportRefusedTry(requestId: number, reason: DepartureLocationRefusalReason) {
   try {
     await fetch(`/api/outstation/${requestId}/departure-photo/location-refusal`, {
       body: JSON.stringify({ reason }),

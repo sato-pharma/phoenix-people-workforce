@@ -22,6 +22,7 @@ import type { ClaimVerdict, DeskClaim } from "@/lib/outstation/approvals/types";
 import { usablePosition } from "@/lib/outstation/captured-coordinates";
 import { cairoDateOnly } from "@/lib/outstation/departure-evidence";
 import { resolveOutstationGateState } from "@/lib/outstation/expense-gate";
+import { isLocationOnlyRecord, tripEvidenceOnFile } from "@/lib/outstation/location-only-evidence";
 import { ticketReceiptFingerprint } from "@/lib/outstation/duplicate-ticket-guard";
 import { payableExpenseAmount } from "@/lib/outstation/payable";
 import { mapOutstationRequestRowToPayrollApproval, outstationPayrollTripId, outstationReportOverride } from "@/lib/outstation/payroll-expense-mapping";
@@ -165,12 +166,25 @@ export type ClaimContext = {
   today: string;
 };
 
+/** Is the arrival, and the departure, on file: a photo, or a location where the trip owes no photo. */
+function evidenceOfRow(row: ClaimRow) {
+  return tripEvidenceOnFile({
+    carEvidenceImagePath: text(row.car_evidence_image_path) || null,
+    carEvidenceMetadata: row.car_evidence_metadata,
+    departureEvidenceImagePath: text(row.departure_evidence_image_path) || null,
+    departureEvidenceMetadata: row.departure_evidence_metadata,
+    employeeRole: text(row.employee_role),
+    transportationType: text(row.transportation_type),
+  });
+}
+
 /** The stored facts the checks read. Reads the row only; the context brings what other reads found. */
 export function claimFactsFromRow(row: ClaimRow, context: ClaimContext): ClaimCheckFacts {
   const arrivalMeta = object(row.car_evidence_metadata);
   const departureMeta = object(row.departure_evidence_metadata);
-  const arrivalOnFile = Boolean(text(row.car_evidence_image_path));
-  const departureOnFile = Boolean(text(row.departure_evidence_image_path));
+  const evidence = evidenceOfRow(row);
+  const arrivalOnFile = evidence.hasArrivalPhoto;
+  const departureOnFile = evidence.hasDeparturePhoto;
   const tickets = Array.isArray(row.ticket_attachment_metadata) ? row.ticket_attachment_metadata.length : 0;
   const attachments = Math.max(num(row.attachment_count) ?? 0, tickets + (text(row.meeting_invoice_path) ? 1 : 0));
   const fileTakenAt = arrivalMeta && "fileTakenAt" in arrivalMeta ? arrivalMeta.fileTakenAt : undefined;
@@ -179,7 +193,8 @@ export function claimFactsFromRow(row: ClaimRow, context: ClaimContext): ClaimCh
 
   return {
     arrival: {
-      blank: arrivalOnFile ? frameOfMetadata(arrivalMeta)?.blank : undefined,
+      // On a trip that owes no photo, what a photo shows decides nothing (location-only-evidence.ts).
+      blank: arrivalOnFile && !evidence.locationOnly ? frameOfMetadata(arrivalMeta)?.blank : undefined,
       capturedAt: text(arrivalMeta?.capturedAt) || null,
       capturedOn: cairoDateOnly(text(arrivalMeta?.capturedAt) || null),
       fileTakenOn: fileTakenAt === undefined ? undefined : cairoDateOnly(text(fileTakenAt) || null),
@@ -189,7 +204,9 @@ export function claimFactsFromRow(row: ClaimRow, context: ClaimContext): ClaimCh
     },
     attachments,
     departure: {
-      blank: departureOnFile ? frameOfMetadata(departureMeta)?.blank : undefined,
+      // Read only where the location is all the proof there is: a live photo is not judged on it.
+      accuracyMeters: isLocationOnlyRecord(departureMeta) ? num(departureMeta?.accuracyMeters) : undefined,
+      blank: departureOnFile && !evidence.locationOnly ? frameOfMetadata(departureMeta)?.blank : undefined,
       capturedOn: cairoDateOnly(text(departureMeta?.capturedAt) || null),
       flags: Array.isArray(departureMeta?.flags) ? (departureMeta.flags as unknown[]).map(String) : [],
       hasPosition:
@@ -216,6 +233,7 @@ export function claimFactsFromRow(row: ClaimRow, context: ClaimContext): ClaimCh
     expenseType: text(row.expense_type) || "traveling",
     fieldWork: context.fieldWork ?? null,
     hasNoTicketFare: readNoTicketFare(row.no_ticket_fare) !== null,
+    locationOnly: evidence.locationOnly,
     // The meeting amount as payroll reads it: HR's override when there is one, else the claim's own.
     meetingCost: outstationReportOverride(row.report_meeting_amount, num(row.meeting_amount) ?? 0),
     noTicketFareLine: text(object(row.no_ticket_fare)?.line) || null,
@@ -267,8 +285,7 @@ export function holdReasonOfRow(row: ClaimRow): string | null {
     employeeRole: text(row.employee_role),
     // The same fallbacks the service reads a row with: an unstamped row is a pre-gate one.
     evidenceGateStatus: (text(row.evidence_gate_status) as OutstationEvidenceGateStatus) || "grandfathered",
-    hasArrivalPhoto: Boolean(text(row.car_evidence_image_path)),
-    hasDeparturePhoto: Boolean(text(row.departure_evidence_image_path)),
+    ...evidenceOfRow(row),
     workloadGateStatus: (text(row.workload_gate_status) as OutstationWorkloadGateStatus) || "grandfathered",
   });
   return gate.isPayrollEligible ? null : gate.message;

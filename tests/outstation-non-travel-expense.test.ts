@@ -92,7 +92,7 @@ export function runOutstationNonTravelExpenseTests() {
   for (const needle of [
     "const isNonTravel = isNonTravelExpenseType(expenseType);",
     "visible={isTicketBased || isNonTravel}",
-    "const arrivalPhotoOwed = !isNonTravel && !isEvidencePhotoWaived;",
+    "const arrivalPhotoOwed = !isNonTravel && !isEvidencePhotoWaived && !locationOnly;",
     "transportationType: isNonTravel",
     "(captured || isNonTravel)",
   ]) {

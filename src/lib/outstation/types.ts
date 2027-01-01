@@ -38,7 +38,11 @@ export type OutstationApprovalRecommendation =
 // the browser reported, whereas an upload is a file of unknown provenance whose GPS is copied
 // from the trip's destination capture. Anything weighing this evidence must read this field
 // rather than assume every arrival photo was taken live.
-export type OutstationCarEvidenceSource = "live_camera" | "upload";
+//
+// `location_only` (owner, 1 Jan 2027) is not a photo at all: a District Manager's No-ticket trip owes
+// none, and the record holds his position and its time alone. The server writes it, never a client
+// (location-only-evidence.ts).
+export type OutstationCarEvidenceSource = "live_camera" | "upload" | "location_only";
 
 export type OutstationCarEvidenceMetadata = {
   capturedAt: string;
@@ -88,6 +92,8 @@ export type OutstationEvidenceGateStatus =
  * FLAG a suspicious pair rather than refuse it, so nothing here blocks a submission.
  */
 export type OutstationDepartureEvidenceMetadata = {
+  /** How exact the position is, in metres, on a record with no photo (location-only-evidence.ts). Null = the phone did not say. */
+  accuracyMeters?: number | null;
   capturedAt: string;
   capturedLatitude: number | null;
   capturedLocationLabel: string | null;
@@ -107,7 +113,8 @@ export type OutstationDepartureEvidenceMetadata = {
    * and a photo substituted from somewhere else leaves a permanent trail beside it.
    */
   previousVersions?: OutstationDepartureEvidenceVersion[];
-  source: "live_camera";
+  /** `location_only`: a District Manager's No-ticket trip, which owes his position and no photo. */
+  source: "live_camera" | "location_only";
   summary: string;
   /** 1 for a first capture, 2+ after a retake. Absent on rows written before retakes existed. */
   version?: number;
@@ -121,7 +128,8 @@ export type OutstationDepartureEvidenceVersion = {
   capturedLongitude: number | null;
   distanceFromArrivalKm: number | null;
   flags: string[];
-  imagePath: string;
+  /** Null when the record replaced held a location and no photo. */
+  imagePath: string | null;
   minutesAfterArrival: number | null;
   version: number;
 };

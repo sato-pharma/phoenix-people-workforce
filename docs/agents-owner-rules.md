@@ -9940,6 +9940,15 @@ Later the same day, for everyone: "the weekly meetings are only accepted on Thur
 be accepted not on Thursday" — asked whether that is everyone or District Managers only, he picked everyone. A
 new claim is refused at submit; the desk's flag stays for claims already stored.
 
+**A No ticket trip owes no photo — owner, 1 Jan 2027.** He asked why B-119's expense photos were "captured
+blank", and then passed on what B-119 told him: "حتى لما بنختار نو تيكت بيطلب مني ان انا اصور" (even when we
+choose No ticket it makes me take a photo). Production agreed: of 15 claims whose photos showed only cloth or a
+plain colour, 11 were No ticket trips, which have no car and no ticket to photograph, while his 43 car trips
+carried a sharp dashboard. The form even asked a trip with no car for "one live photo of the car". Asked what
+such a trip should ask for instead, he picked "Location twice, no photo": his location on arrival and again at
+least 3 hours later before leaving, so the length of the stay is still proven. Fuel and Ticket trips keep both
+photos. Built in `src/lib/outstation/location-only-evidence.ts`.
+
 ## A Part 1 held and then released is paid in Part 2 — owner, 9 Dec 2026
 
 His words: "B-76 salary was held in November 1st for an automated payroll, and it's not paid outside

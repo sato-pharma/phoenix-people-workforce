@@ -281,7 +281,7 @@ export async function runOutstationClaimGuardsTests() {
   assert.ok(closed.includes("can only be taken") && closed.includes("2026-10-22") && closed.includes("HR can release"), "the first capture's refusal");
   assert.ok(departurePhotoWindowClosedMessage("2026-10-22", true).includes("can only be retaken"), "the retake's refusal");
   assert.ok(
-    /const stillOpen = isWithinDepartureWindow\(\{[\s\S]{0,120}\}\);\s*if \(!stillOpen\) \{\s*throw new Error\(departurePhotoWindowClosedMessage\(/.test(service),
+    /const stillOpen = isWithinDepartureWindow\(\{[\s\S]{0,120}\}\);\s*if \(!stillOpen\) \{\s*throw new Error\(\s*evidence\.locationOnly\s*\? secondLocationWindowClosedMessage\(request\.tripEndDate\)\s*: departurePhotoWindowClosedMessage\(/.test(service),
     "the window is checked for EVERY capture, not only inside a retake branch",
   );
   assert.ok(!/if \(isRetake\) \{\s*const stillOpen/.test(service), "the window must not go back to binding a retake only");

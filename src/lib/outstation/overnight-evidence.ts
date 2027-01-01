@@ -42,6 +42,8 @@ function readableDay(day: string): string {
  */
 export function overnightStayEvidenceHoldReason(input: {
   arrivalCapturedAt: string | null | undefined;
+  /** The arrival is a location with no photo (location-only-evidence.ts), so the sentence names no photo. */
+  locationOnly?: boolean;
   tripEndDate: string | null | undefined;
   tripStartDate: string | null | undefined;
 }): string | null {
@@ -53,8 +55,8 @@ export function overnightStayEvidenceHoldReason(input: {
   if (!arrivalDay || arrivalDay <= firstDay) return null;
 
   return (
-    `This trip joins ${readableDay(firstDay)} to ${readableDay(lastDay)} as an overnight stay, but its arrival photo ` +
-    `was taken on ${readableDay(arrivalDay)}, so nothing shows the employee was away on ${readableDay(firstDay)}. ` +
+    `This trip joins ${readableDay(firstDay)} to ${readableDay(lastDay)} as an overnight stay, but its arrival ${input.locationOnly ? "location" : "photo"} ` +
+    `was ${input.locationOnly ? "recorded" : "taken"} on ${readableDay(arrivalDay)}, so nothing shows the employee was away on ${readableDay(firstDay)}. ` +
     "Only an overnight stay spans two days; a same-day return is one trip per day. It is held for Super Admin review before it moves to payroll."
   );
 }

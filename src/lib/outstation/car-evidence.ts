@@ -1,5 +1,6 @@
 import { isDistrictManagerRole } from "@/lib/outstation/dm-expense-rules";
 import { isOutstationEvidenceWaivedRole } from "@/lib/outstation/evidence-waiver";
+import { isLocationOnlyTrip } from "@/lib/outstation/location-only-evidence";
 import type {
   OutstationCarEvidenceMetadata,
   OutstationTransportationType,
@@ -36,6 +37,10 @@ const UPLOADED_EVIDENCE_SOURCE = "upload";
  * — it is unreadable evidence, and letting it through by role would put it in front of an
  * approver looking like the real thing.
  *
+ * Not owed on a District Manager's No-ticket trip (owner, 1 Jan 2027): his location is the evidence and
+ * there is nothing to photograph — see location-only-evidence.ts. Again the REQUIREMENT alone: a photo a
+ * phone still holding the old page sends is checked like any other.
+ *
  * `employeeRole` is the canonical job-function role, and it is REQUIRED rather than optional: a
  * caller that forgets it must fail to compile rather than silently re-impose a requirement the
  * owner removed.
@@ -50,13 +55,15 @@ export function validateLiveArrivalEvidence(params: {
   const isWaived = isOutstationEvidenceWaivedRole(params.employeeRole);
 
   if (!params.carEvidenceMetadata) {
-    if (isWaived) return { isValid: true, message: "" };
+    if (isWaived || isLocationOnlyTrip(params)) return { isValid: true, message: "" };
     return {
       isValid: false,
       message:
         params.transportationType === "car"
           ? "Car transport requires one live in-app camera capture before submitting the request."
-          : `A ${params.transportationType} trip requires one arrival photo before submitting the request — take a live photo or upload one.`,
+          : isDistrictManagerRole(params.employeeRole)
+            ? `A ${params.transportationType} trip requires one arrival photo before submitting the request — take it live in the app.`
+            : `A ${params.transportationType} trip requires one arrival photo before submitting the request — take a live photo or upload one.`,
     };
   }
 

@@ -27,6 +27,7 @@ import {
   type ScannedTrainTicket,
 } from "@/components/outstation/train-ticket-scan";
 import { isDistrictManagerRole } from "@/lib/outstation/dm-expense-rules";
+import { isLocationOnlyTrip } from "@/lib/outstation/location-only-evidence";
 import {
   arrivalRefusalScope,
   clearOdometerRefusals,
@@ -261,6 +262,7 @@ type SubmittedClaim = {
   isCarTrip: boolean;
   isNonTravel: boolean;
   isTicketBased: boolean;
+  locationOnly: boolean;
   photosWaived: boolean;
   ticketsAttached: number;
 };
@@ -505,6 +507,8 @@ export function MobileOutstationWizard({
   const [isCalculating, setIsCalculating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
+  // He pressed "Save offline": what makes a claim that owes no photo ready to be sent by itself (local-draft.ts).
+  const [submitPressed, setSubmitPressed] = useState(false);
   const [permissionPrompt, setPermissionPrompt] = useState<PermissionPromptState | null>(null);
   const [pickedTicketFiles, setPickedTicketFiles] = useState<File[]>([]);
   // A train ticket is read the moment it is picked (owner, 2026-11-07; train-ticket-scan.tsx), and the
@@ -596,7 +600,11 @@ export function MobileOutstationWizard({
   // manager never sees the photo step. Hiding a step the server still demanded (or the reverse)
   // is exactly the dead-end this page had to be fixed for on 2026-08-04.
   const isEvidencePhotoWaived = isOutstationEvidenceWaivedRole(employeeRole);
-  const arrivalPhotoOwed = !isNonTravel && !isEvidencePhotoWaived;
+  // A District Manager's No-ticket trip owes his location twice and no photo (owner, 1 Jan 2027;
+  // src/lib/outstation/location-only-evidence.ts, the predicate the server asks too). The Destination step's
+  // capture is the first; the second is one button on the portal before he leaves.
+  const locationOnly = !isNonTravel && isLocationOnlyTrip({ employeeRole, transportationType });
+  const arrivalPhotoOwed = !isNonTravel && !isEvidencePhotoWaived && !locationOnly;
   const isTicketRequired = isTicketBased && !isOutstationTicketWaivedRole(employeeRole);
   // The arrival photo is required for EVERY transportation type — validateLiveArrivalEvidence()
   // was widened past `car` on 2026-08-04. The capture card below must therefore render for every
@@ -610,17 +618,26 @@ export function MobileOutstationWizard({
   // server would then reject is exactly the dead-end this whole page just got fixed for.
   // A District Manager's arrival photo is live on every trip (owner, 28 Nov 2026; car-evidence.ts refuses an upload).
   const canUploadArrivalPhoto = transportationType !== "car" && !isDistrictManagerRole(employeeRole);
-  const arrivalPhotoHeading = canUploadArrivalPhoto
-    ? "Add one arrival photo — take it live or upload it"
-    : "Take one live photo of the car";
+  // Until 1 Jan 2027 "no upload" alone chose the car's words, so a District Manager on a Ticket trip was
+  // asked for "one live photo of the car" he did not have. The car is named on a car trip only.
+  const arrivalPhotoHeading =
+    transportationType === "car"
+      ? "Take one live photo of the car"
+      : canUploadArrivalPhoto
+        ? "Add one arrival photo — take it live or upload it"
+        : "Take one live photo of the place you arrived at";
   const arrivalPhotoHint =
     transportationType === "car"
       ? "Car requests require one in-app camera photo of the dashboard, with the kilometre number sharp and in view: the system reads it from the photo."
-      : "This trip requires one arrival photo. Take it live, or upload one — an uploaded photo is stamped as uploaded.";
+      : canUploadArrivalPhoto
+        ? "This trip requires one arrival photo. Take it live, or upload one — an uploaded photo is stamped as uploaded."
+        : "This trip requires one arrival photo of the station or the place you arrived at, taken live in the app. A picture from the gallery is not accepted.";
   const arrivalPhotoMissingMessage =
     transportationType === "car"
       ? "Capture the live car photo before submitting this car request."
-      : "Add the arrival photo before submitting — take it live or upload one.";
+      : canUploadArrivalPhoto
+        ? "Add the arrival photo before submitting — take it live or upload one."
+        : "Take the arrival photo before submitting.";
   // Kept deliberately short: this one renders inside the narrow mobile action bar and
   // must stay on a single line without wrapping.
   const arrivalPhotoMissingShort =
@@ -663,7 +680,9 @@ export function MobileOutstationWizard({
       kind === "camera"
         ? transportationType === "car"
           ? "Camera permission was declined. The car photo cannot be taken without camera access."
-          : "Camera permission was declined. Allow the camera, or upload the arrival photo instead."
+          : canUploadArrivalPhoto
+            ? "Camera permission was declined. Allow the camera, or upload the arrival photo instead."
+            : "Camera permission was declined. Allow the camera to take the arrival photo."
         : "Location permission was declined. This expense cannot continue without GPS access.",
     );
   }
@@ -712,6 +731,7 @@ export function MobileOutstationWizard({
     ticketPickSequenceRef.current += 1;
     setIsReadingTickets(false);
     setTransportationType("car");
+    setSubmitPressed(false);
     setStep(1);
   }, [draftKey, employeeHrId, stopCarEvidenceCamera]);
 
@@ -765,6 +785,7 @@ export function MobileOutstationWizard({
     setTransportationType(
       restore.transportationType === "bus" ? "train" : restore.transportationType === "other" ? "car" : restore.transportationType,
     );
+    setSubmitPressed(restore.submitPressed === true);
     setTripEndDate(restore.tripEndDate);
     setTripStartDate(restore.tripStartDate);
   }, [draftKey, employeeHrId]);
@@ -816,6 +837,7 @@ export function MobileOutstationWizard({
       notes,
       ownerHrId: employeeHrId,
       returnTicketAmount,
+      submitPressed,
       syncPending: true,
       transportationType,
       travelCostAmount: "",
@@ -846,6 +868,7 @@ export function MobileOutstationWizard({
     medicalTripHrId,
     notes,
     returnTicketAmount,
+    submitPressed,
     ticketFiles.length,
     transportationType,
     durationSummary,
@@ -857,6 +880,8 @@ export function MobileOutstationWizard({
     if (!isOffline) {
       const syncPending = async () => {
         const draft = readStoredDraft(draftKey);
+        const replaysByLocation =
+          draft !== null && isLocationOnlyTrip({ employeeRole, transportationType: draft.transportationType });
         if (
           // Only the signed-in person's own draft is ever sent: the server files it under THIS
           // session, so another person's draft replayed here became their claim under our name.
@@ -865,13 +890,16 @@ export function MobileOutstationWizard({
           !draft.tripEndDate ||
           // Applies to EVERY transport type, not just car: the server refuses any request
           // without arrival evidence, so replaying an evidence-less train draft would burn the
-          // one sync attempt (syncAttemptedRef) on a request that cannot succeed.
-          !draft.carEvidenceRequestId ||
-          !draft.carEvidenceCapturedAt ||
-          !draft.carEvidenceImageDataUrl ||
-          draft.carEvidenceLatitude == null ||
-          !draft.carEvidenceLocationLabel ||
-          draft.carEvidenceLongitude == null ||
+          // one sync attempt (syncAttemptedRef) on a request that cannot succeed. A trip that owes
+          // no photo is replayed on his own press instead (submitPressed, local-draft.ts).
+          (replaysByLocation
+            ? draft.submitPressed !== true
+            : !draft.carEvidenceRequestId ||
+              !draft.carEvidenceCapturedAt ||
+              !draft.carEvidenceImageDataUrl ||
+              draft.carEvidenceLatitude == null ||
+              !draft.carEvidenceLocationLabel ||
+              draft.carEvidenceLongitude == null) ||
           syncAttemptedRef.current
         ) {
           return;
@@ -904,7 +932,7 @@ export function MobileOutstationWizard({
               // NOT gated on car. The arrival photo is required for every transport type, so
               // stripping the evidence here for a train or bus draft guaranteed the sync would
               // be refused — the same defect that broke the online path, in its offline twin.
-              carEvidenceMetadata: draft.carEvidenceRequestId
+              carEvidenceMetadata: draft.carEvidenceRequestId && !replaysByLocation
                 ? {
                     capturedAt: draft.carEvidenceCapturedAt ?? "",
                     capturedLatitude: Number(draft.carEvidenceLatitude),
@@ -918,7 +946,7 @@ export function MobileOutstationWizard({
                     source: draft.carEvidenceSource ?? "live_camera",
                   }
                 : undefined,
-              carEvidenceImageDataUrl: draft.carEvidenceImageDataUrl ?? undefined,
+              carEvidenceImageDataUrl: replaysByLocation ? undefined : (draft.carEvidenceImageDataUrl ?? undefined),
               hasTicketAttachments: draft.hasTicketAttachments,
               kilometerReading: Number(draft.kilometerReading || 0),
               meetingAmount: Number(draft.meetingAmount || 0),
@@ -948,7 +976,9 @@ export function MobileOutstationWizard({
             setMessage(
               replayed?.dryRun === true
                 ? `${TEST_CLAIM_NOT_SAVED_TITLE}. ${TEST_CLAIM_NOT_SAVED_DETAIL}`
-                : "Your saved claim was sent now that you are back online. Take the departure photo before you leave, and for a train or bus trip attach the ticket on the claim under My claims below.",
+                : replaysByLocation
+                  ? "Your saved claim was sent now that you are back online. Record your location once more before you leave, at least 3 hours after the first."
+                  : "Your saved claim was sent now that you are back online. Take the departure photo before you leave, and for a train or bus trip attach the ticket on the claim under My claims below.",
             );
             router.refresh();
           } else {
@@ -962,7 +992,7 @@ export function MobileOutstationWizard({
     } else {
       syncAttemptedRef.current = false;
     }
-  }, [draftKey, employeeHrId, isOffline, medicalTripOptions, resetFormState, router]);
+  }, [draftKey, employeeHrId, employeeRole, isOffline, medicalTripOptions, resetFormState, router]);
 
   const hasTicketAttachments = ticketFiles.length > 0;
   const hasCarEvidence = Boolean(carEvidence?.imageDataUrl);
@@ -1588,6 +1618,7 @@ export function MobileOutstationWizard({
 
     setIsSubmitting(true);
     setMessage(null);
+    if (isOffline) setSubmitPressed(true);
     try {
       const endpoint = isOffline ? "/api/outstation/sync-offline" : "/api/outstation/submit";
       // Sent on BOTH routes (owner, 2026-10-22: "fix the offline ticket gap"). `navigator.onLine`
@@ -1680,6 +1711,7 @@ export function MobileOutstationWizard({
         isCarTrip: !isNonTravel && transportationType === "car",
         isNonTravel,
         isTicketBased,
+        locationOnly,
         photosWaived: isOutstationEvidenceWaivedRole(employeeRole),
         ticketsAttached: ticketAttachments?.length ?? 0,
       });
@@ -1702,19 +1734,21 @@ export function MobileOutstationWizard({
   // ── The step form ───────────────────────────────────────────────────────────────────────
   // Every rule of WHICH step needs WHAT lives in src/lib/outstation/submit-expense-steps.ts; this
   // only feeds it the screen's state.
-  const steps = submitExpenseSteps(isNonTravel);
+  const steps = submitExpenseSteps(isNonTravel, locationOnly);
   const stepNumber = Math.min(Math.max(step, 1), steps.length);
   const currentStep = steps[stepNumber - 1];
   const nextStep = stepNumber < steps.length ? steps[stepNumber] : null;
   const isReviewStep = currentStep.key === "review";
   const facts: SubmitExpenseFacts = {
     arrivalPhotoOwed,
+    canUploadArrivalPhoto,
     captured: Boolean(captured),
     hasArrivalPhoto: hasCarEvidence,
     isNonTravel,
     isOffline,
     isTicketBased,
     isTicketRequired,
+    locationOnly,
     meetingAmount,
     otherAmount,
     ticketCount: ticketFiles.length,
@@ -2105,7 +2139,14 @@ export function MobileOutstationWizard({
           {isOffline ? "No connection: you" : "No ticket yet? You"} can submit without it now — the claim is held for review until you attach the ticket from My claims, below this form.
         </StepNote>
       ) : null}
-      {!arrivalPhotoOwed && !(isTicketBased || isNonTravel) ? (
+      {locationOnly ? (
+        <>
+          <Field label="Your arrival — the location you captured">
+            <LocationReadout value={captured ? destinationLocation.fullAddress : "Not captured yet"} />
+          </Field>
+          <StepNote tone="neutral">Nothing to add on this step. Press Next.</StepNote>
+        </>
+      ) : !arrivalPhotoOwed && !(isTicketBased || isNonTravel) ? (
         <StepNote tone="neutral">Nothing to add on this step for your role. Press Next.</StepNote>
       ) : null}
     </div>
@@ -2217,6 +2258,7 @@ export function MobileOutstationWizard({
     isCarTrip: !isNonTravel && transportationType === "car",
     isNonTravel,
     isTicketBased,
+    locationOnly,
     photosWaived: isEvidencePhotoWaived,
     ticketsAttached: ticketFiles.length,
   });
@@ -2364,7 +2406,11 @@ export function MobileOutstationWizard({
           {isOffline ? "Ready to save on this phone" : `Ready to submit${calculation ? ` · ${egp(calculation.expectedTotalAmount)}` : ""}`}
         </span>
         <span className="block break-words text-xs font-semibold leading-5 text-slate-500">
-          {arrivalPhotoOwed ? "Next: the departure photo, before you leave." : "Next: validation, then payroll."}
+          {arrivalPhotoOwed
+            ? "Next: the departure photo, before you leave."
+            : locationOnly
+              ? "Next: your location once more, before you leave."
+              : "Next: validation, then payroll."}
         </span>
       </span>
     </p>
@@ -2737,7 +2783,7 @@ function permissionPromptCopy(kind: PermissionPromptKind, blocked?: boolean) {
       badge: blocked ? "Location blocked" : "Location permission",
       description: blocked
         ? "Location is blocked by the browser for this website. Open browser settings, change location to Allow for this site, return here, then retry."
-        : "Phoenix will request the real browser location permission now and attach the GPS position to this car photo.",
+        : "Phoenix will request the real browser location permission now and attach the GPS position to this photo.",
       title: blocked ? "Location permission blocked" : "Location permission required",
     };
   }

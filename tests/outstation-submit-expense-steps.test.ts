@@ -220,7 +220,7 @@ export function runOutstationSubmitExpenseStepsTests() {
 
   // ── 4. The wizard is driven by these rules and never resets in silence ───────
   const wizard = read("src/components/outstation/mobile-outstation-wizard.tsx");
-  assert.ok(wizard.includes("submitExpenseSteps(isNonTravel)"), "the rail is the module's steps");
+  assert.ok(wizard.includes("submitExpenseSteps(isNonTravel, locationOnly)"), "the rail is the module's steps");
   assert.ok(wizard.includes("submitExpenseStepInstruction(currentStep.key, facts)"), "each step opens with its instruction");
   assert.ok(wizard.includes("firstOpenSubmitExpenseStep("), "Submit is judged by the module's own rule");
   assert.ok(wizard.includes("<FormWizard"), "the step form is the shared FormWizard, the one Log a visit renders");
@@ -293,7 +293,7 @@ export function runOutstationSubmitExpenseStepsTests() {
   const list = read("src/components/outstation/my-expense-submissions.tsx");
   assert.ok(list.includes("{departureDue || ticketDue ? ("), "a missing ticket is an Action needed too");
   assert.ok(list.includes("{ticketDue ? (") && list.includes("<MissingTicketCard"), "the ticket is attachable inside the claim");
-  assert.ok(list.includes("rowNowAndNext(stages, { departureDue, ticketDue })"), "every row says what is now and what is next");
+  assert.ok(list.includes("rowNowAndNext(stages, { departureDue, locationOnly: submission.locationOnly, ticketDue })"), "every row says what is now and what is next");
   assert.ok(!list.includes("<JourneyStopCard"), "the next place is captured at the top of the page, not inside a closed claim");
   assert.ok(wizard.includes(`isCarTrip: !isNonTravel && transportationType === "car",`), "the screen after Submit knows a car trip");
 }

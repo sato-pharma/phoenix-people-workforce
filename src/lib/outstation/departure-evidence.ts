@@ -150,6 +150,8 @@ export function reviewDepartureEvidence(input: {
   departureCapturedAt: string | null | undefined;
   departureLatitude: number | null | undefined;
   departureLongitude: number | null | undefined;
+  /** The record is a location with no photo (location-only-evidence.ts): the same review, said in its own words. */
+  locationOnly?: boolean;
   tripEndDate: string | null | undefined;
 }): DepartureEvidenceReview {
   const arrival = usablePosition(input.arrivalLatitude, input.arrivalLongitude);
@@ -190,8 +192,33 @@ export function reviewDepartureEvidence(input: {
     flags,
     isWithinTripWindow,
     minutesAfterArrival,
-    summary: buildSummary({ distanceFromArrivalKm, flags, minutesAfterArrival }),
+    summary: input.locationOnly
+      ? buildLocationSummary({ distanceFromArrivalKm, flags, minutesAfterArrival })
+      : buildSummary({ distanceFromArrivalKm, flags, minutesAfterArrival }),
   };
+}
+
+/** The same line for two locations and no photo: a "departure photo" nobody took must never be named. */
+function buildLocationSummary(input: {
+  distanceFromArrivalKm: number | null;
+  flags: DepartureReviewFlag[];
+  minutesAfterArrival: number | null;
+}): string {
+  const where =
+    input.distanceFromArrivalKm == null
+      ? "distance from the first unknown"
+      : `${input.distanceFromArrivalKm} km from the first`;
+  const when =
+    input.minutesAfterArrival == null
+      ? "gap unknown"
+      : `${input.minutesAfterArrival} ${plural(input.minutesAfterArrival, "minute")} after it`;
+  if (input.flags.length === 0) return `Second location recorded ${where}, ${when}.`;
+  const reasons = input.flags.map((flag) => {
+    if (flag === "far_from_arrival") return "recorded well away from where the trip was";
+    if (flag === "too_soon_after_arrival") return "recorded almost immediately after the first";
+    return "recorded after the trip's last day";
+  });
+  return `Review: second location ${where}, ${when} — ${reasons.join("; ")}.`;
 }
 
 function buildSummary(input: {

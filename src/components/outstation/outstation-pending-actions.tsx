@@ -7,6 +7,7 @@ import {
   DeparturePhotoCard,
   type DeparturePhotoPendingRequest,
 } from "@/components/outstation/departure-photo-card";
+import { DepartureLocationCard } from "@/components/outstation/departure-location-card";
 import { DmVisitConfirmCard, type DmVisitToConfirmRow } from "@/components/outstation/dm-visit-confirm-card";
 import { MissingTicketCard, type MissingTicketRequest } from "@/components/outstation/missing-ticket-card";
 
@@ -43,7 +44,7 @@ export function OutstationPendingActions({
   const count = photos.length + tickets.length + (toConfirm > 0 ? 1 : 0);
   const unread = departurePhotoDue === null || missingTicket === null ? (
     <p className="border border-amber-200 bg-amber-50 px-3 py-2 text-phx-md leading-relaxed text-amber-800">
-      A departure photo or a ticket you still owe could not be checked just now. Reload the page to try again.
+      A departure photo, a location or a ticket you still owe could not be checked just now. Reload the page to try again.
     </p>
   ) : null;
   if (count === 0) return unread;
@@ -66,7 +67,12 @@ export function OutstationPendingActions({
       <DeparturePhotoCard
         employeeHrId={employeeHrId}
         onCaptured={() => router.refresh()}
-        requests={photos}
+        requests={photos.filter((request) => !request.locationOnly)}
+      />
+      {/* A District Manager's No-ticket trip owes his location again and no photo (owner, 1 Jan 2027). */}
+      <DepartureLocationCard
+        onCaptured={() => router.refresh()}
+        requests={photos.filter((request) => request.locationOnly)}
       />
       <MissingTicketCard requests={tickets} />
     </section>

@@ -34,8 +34,11 @@ export type SubmitExpenseStep = {
   title: string;
 };
 
-/** The steps a claim walks through. A Meeting or Other expense is not a trip, so it has no destination. */
-export function submitExpenseSteps(isNonTravel: boolean): SubmitExpenseStep[] {
+/**
+ * The steps a claim walks through. A Meeting or Other expense is not a trip, so it has no destination. A
+ * District Manager's No-ticket trip owes no photo (location-only-evidence.ts), so its step never names one.
+ */
+export function submitExpenseSteps(isNonTravel: boolean, locationOnly = false): SubmitExpenseStep[] {
   return [
     { key: "trip", label: "Trip", description: isNonTravel ? "Type and dates" : "Type, dates and transport", title: isNonTravel ? "The expense" : "Your trip" },
     ...(isNonTravel
@@ -43,7 +46,9 @@ export function submitExpenseSteps(isNonTravel: boolean): SubmitExpenseStep[] {
       : [{ key: "destination" as const, label: "Destination", description: "Where you are now", title: "Capture where you are" }]),
     isNonTravel
       ? { key: "evidence", label: "Invoice", description: "Invoice or picture", title: "Invoice or picture" }
-      : { key: "evidence", label: "Evidence", description: "Arrival photo and ticket", title: "Arrival photo and ticket" },
+      : locationOnly
+        ? { key: "evidence", label: "Evidence", description: "Your location, no photo", title: "No photo on this trip" }
+        : { key: "evidence", label: "Evidence", description: "Arrival photo and ticket", title: "Arrival photo and ticket" },
     { key: "amounts", label: "Amounts", description: "What you paid", title: "Amounts and notes" },
     { key: "review", label: "Review & submit", description: "Check, then submit", title: "Check and submit" },
   ];
@@ -52,12 +57,16 @@ export function submitExpenseSteps(isNonTravel: boolean): SubmitExpenseStep[] {
 /** What the form knows when it judges a step. */
 export type SubmitExpenseFacts = {
   arrivalPhotoOwed: boolean;
+  /** False when only a live photo is accepted: a car trip, and a District Manager's every trip. Absent = it may be uploaded. */
+  canUploadArrivalPhoto?: boolean;
   captured: boolean;
   hasArrivalPhoto: boolean;
   isNonTravel: boolean;
   isOffline: boolean;
   isTicketBased: boolean;
   isTicketRequired: boolean;
+  /** A District Manager's No-ticket trip: his location now and again before he leaves, and no photo. */
+  locationOnly?: boolean;
   meetingAmount: string;
   otherAmount: string;
   ticketCount: number;
@@ -85,9 +94,13 @@ export function submitExpenseStepInstruction(key: SubmitExpenseStepKey, facts: S
           : "Take the arrival photo here at the destination, then attach your bus ticket.";
       }
       if (facts.arrivalPhotoOwed) {
-        return facts.transportationType === "car"
-          ? "Take one live photo of the car here at the destination."
+        if (facts.transportationType === "car") return "Take one live photo of the car here at the destination.";
+        return facts.canUploadArrivalPhoto === false
+          ? "Take the arrival photo here at the destination."
           : "Take the arrival photo here at the destination, or upload one.";
+      }
+      if (facts.locationOnly) {
+        return "No photo is needed. The location you captured is your arrival. Before you leave, and at least 3 hours after it, record your location once more.";
       }
       return facts.isTicketBased
         ? "Attach your ticket if you have it. No photo is needed for your role."
@@ -119,8 +132,9 @@ export function submitExpenseStepProblem(key: SubmitExpenseStepKey, facts: Submi
         : "Tap Capture my location while you are at the destination.";
     case "evidence":
       if (facts.arrivalPhotoOwed && !facts.hasArrivalPhoto) {
-        return facts.transportationType === "car"
-          ? "Take the live car photo."
+        if (facts.transportationType === "car") return "Take the live car photo.";
+        return facts.canUploadArrivalPhoto === false
+          ? "Take the arrival photo live."
           : "Add the arrival photo — take it live or upload it.";
       }
       // The ticket never blocks Next (owner, 2026-10-27): online or offline, a claim without it is
@@ -173,6 +187,8 @@ export function afterSubmitGuidance(input: {
   isCarTrip: boolean;
   isNonTravel: boolean;
   isTicketBased: boolean;
+  /** This trip owes his location again before he leaves, and no photo (location-only-evidence.ts). */
+  locationOnly?: boolean;
   /** This role carries no photo evidence, so the next place is its location alone. */
   photosWaived?: boolean;
   ticketsAttached: number;
@@ -184,7 +200,9 @@ export function afterSubmitGuidance(input: {
         ? "Your claim and its amounts are recorded."
         : input.arrivalPhotoOwed
           ? "Your arrival photo went with it."
-          : "Your trip is recorded.",
+          : input.locationOnly
+            ? "Your location on arrival went with it."
+            : "Your trip is recorded.",
       done: true,
       key: "submitted",
       title: "Claim submitted",
@@ -216,6 +234,15 @@ export function afterSubmitGuidance(input: {
       done: false,
       key: "departure",
       title: `Take the departure photo before you leave ${place}`,
+    });
+  }
+  if (input.locationOnly) {
+    items.push({
+      detail:
+        "It waits at the top of this page and on the claim under My claims: one button, no photo. Press it on the day the trip ends, at least 3 hours after your first location. The claim does not reach payroll without it.",
+      done: false,
+      key: "departure",
+      title: `Record your location again before you leave ${place}`,
     });
   }
   if (input.isTicketBased && input.ticketsAttached === 0) {

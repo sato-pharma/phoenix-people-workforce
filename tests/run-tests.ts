@@ -2240,6 +2240,7 @@ import { runOutstationClaimedTotalTests } from "./outstation-claimed-total.test.
 import { runOutstationClaimValidationTests } from "./outstation-claim-validation.test.ts";
 import { runOutstationRequestTypeValidationTests } from "./outstation-request-type-validation.test.ts";
 import { runOutstationEvidenceWaiverTests } from "./outstation-evidence-waiver.test.ts";
+import { runOutstationLocationOnlyEvidenceTests } from "./outstation-location-only-evidence.test.ts";
 import { runOutstationNsmNoHoldTests } from "./outstation-nsm-no-hold.test.ts";
 import { runOutstationSheetRefusesWorkflowTripIdsTests } from "./outstation-sheet-refuses-workflow-trip-ids.test.ts";
 import { runOutstationSheetRefusesApprovalsExportTests } from "./outstation-sheet-refuses-approvals-export.test.ts";
@@ -10536,6 +10537,11 @@ await runTest(
 await runTest(
   "outstation evidence waiver (Product / Group Product / National Sales Managers submit with no photo, and their train-bus ticket is optional)",
   runOutstationEvidenceWaiverTests,
+);
+
+await runTest(
+  "outstation location-only evidence (a District Manager's No ticket trip owes his location twice and no photo; every other trip keeps its photos)",
+  runOutstationLocationOnlyEvidenceTests,
 );
 
 await runTest(
