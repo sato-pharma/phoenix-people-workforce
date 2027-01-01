@@ -53,6 +53,7 @@ mechanically and two of which fail the required `validate` job:
 | A public `SECURITY DEFINER` function must `revoke execute ... from public, anon, authenticated`, then re-grant to `service_role` | **fails CI** | anon and authenticated inherit EXECUTE through PUBLIC membership, so revoking only those two is a no-op and the function is callable with the key that ships in the browser bundle |
 | Never `alter default privileges ... in schema public grant ... to anon` or `authenticated` | **fails CI** | the exact statement behind the 2026-08-06 exposure — 412 customer names readable with the public anon key for two days. Every table created afterwards is born readable; no existing table changes, so nothing else notices |
 | A snapshot table goes in `<domain>_backup_YYYYMMDD`, never in `public` | **fails CI** | `public` is the one schema PostgREST exposes, and Supabase grants anon SELECT on new tables there |
+| A new `public` table with row level security has a policy; a server-only one carries `server_only_no_browser_access` (restrictive, for all, anon and authenticated, false) | **fails CI** | the Supabase advisor lists it again, and the owner keeps that list at zero since 2 Jan 2027 |
 | `DROP TABLE` / `TRUNCATE` wants `-- SAFE: <reason>` | warns | the annotation is how the next reader knows the loss was intended |
 
 Two more that no checker can catch for you:

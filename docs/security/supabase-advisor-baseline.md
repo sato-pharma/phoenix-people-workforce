@@ -1,7 +1,7 @@
 # Supabase Advisor Baseline — Accepted / By-Design Items
 
 **Project:** Phoenix HR production (`ozucdzovmcqvepbozvqf`)
-**Last reviewed:** 2026-12-29 *(previously 2026-11-18, 2026-10-23, 2026-10-13, 2026-10-09, 2026-09-30, 2026-09-29, and 2026-07-19 before that)*
+**Last reviewed:** 2027-01-02 *(previously 2026-12-29, 2026-11-18, 2026-10-23, 2026-10-13, 2026-10-09, 2026-09-30, 2026-09-29, and 2026-07-19 before that)*
 
 This is the single triage reference for `get_advisors` output. Items listed here are
 **reviewed and accepted as by-design** (or explicitly deferred). Related context:
@@ -10,6 +10,37 @@ This is the single triage reference for `get_advisors` output. Items listed here
 [`production-blocker-remediation-plan.md`](./production-blocker-remediation-plan.md).
 
 > Anything **not** on this list is a genuine new finding and must be triaged, not assumed benign.
+
+## 2 January 2027: the list cleared, and what cannot clear
+
+The owner asked for the advisor list to be zero. Production read **1,273** findings that night and **201** after.
+
+| Category | Before | After | What was done |
+| --- | --- | --- | --- |
+| `authenticated_security_definer_function_executable` | 11 | 0 | The eleven helpers moved to `private`; `public` keeps SECURITY INVOKER wrappers |
+| `rls_enabled_no_policy` | 343 | 0 | A restrictive `server_only_no_browser_access` policy on each table |
+| `no_primary_key` | 513 | 0 | 512 snapshot copies and `au.monthly_attribution_rollup` keyed |
+| `unindexed_foreign_keys` | 5 | 0 | Five indexes |
+| `unused_index` | 400 | 200 | 204 dropped; the new foreign-key indexes join the list until something uses them |
+| `auth_db_connections_absolute` | 1 | 1 | A dashboard setting, not reachable by SQL |
+
+Migrations `20270102013745` to `20270102013754`, staging first, then production.
+
+**Proved on production, before against after:** all 239 accounts (and nobody signed in) got the same answer from
+every helper, and one account of each role saw the same number of rows in all 26 tables whose policies call one;
+the 15 months of `au.monthly_attribution_rollup` summed to the same units and value.
+
+**Why unused indexes stop at 200.** 176 stand behind foreign keys. The advisor asks for an index on every foreign
+key and also lists that index while nothing has scanned it, so the two findings trade places and never both reach
+zero. Of the other 24, 17 are younger than 18 Nov 2026 and 7 are kept by a written rule or a test: the sales import
+index, three on `ireports360_visits`, two on its run log, and the customer map's name index.
+🔴 **Scanning each index once would empty the list, and was refused:** it makes an unused index read as used, which
+removes the only evidence this check has. A crash restart would bring the list back anyway.
+
+**Why the snapshot keys run hourly.** `create table ... as select` copies rows and never a key, so every repair adds
+tables with none. pg_cron `phoenix-snapshot-keys` keys each new one, on a column already unique in it.
+
+The sections below are the history of each number.
 
 ## The page used to say a health check *should* compare against it. Nothing did.
 
@@ -57,7 +88,11 @@ Three things to know before trusting it:
 
 ## Security advisors
 
-### ACCEPTED — `authenticated_security_definer_function_executable` (WARN ×11 since 2026-10-08)
+### RESOLVED 2027-01-02 — `authenticated_security_definer_function_executable` (0; was WARN ×11 from 2026-10-08)
+
+**The helpers are in `private` now** (`20270102013747`). Everything below about who calls them still holds, and the
+EXECUTE grants did not change; only the schema did.
+
 The `current_access_*` / `current_phoenix_role` helper functions are `SECURITY DEFINER`
 and callable by the `authenticated` role **by design**: they are the primitives RLS
 policies call to resolve the caller's identity/scope, so `authenticated` *must* be able
@@ -157,7 +192,7 @@ Not applicable. Phoenix uses **application-managed auth** (HR_ID + `bcryptjs` + 
 app-signed session cookie verified against `app_auth_users`), **not** Supabase Auth, so
 the HaveIBeenPwned check on Supabase Auth passwords governs no real login path.
 
-### ACCEPTED - `rls_enabled_no_policy` (338 as of 2026-12-29; 309 on 2026-11-18; 297 on 2026-11-14; 284 on 2026-11-13; 280 on 2026-11-03; 277 on 2026-11-01; 275 on 2026-10-30; 274 on 2026-10-27; 272 on 2026-10-26; 260 on 2026-10-23; 212 on 2026-10-13; 210 on 2026-10-09; 176 on 2026-09-29)
+### RESOLVED 2027-01-02 - `rls_enabled_no_policy` (0; 338 as of 2026-12-29; 309 on 2026-11-18; 297 on 2026-11-14; 284 on 2026-11-13; 280 on 2026-11-03; 277 on 2026-11-01; 275 on 2026-10-30; 274 on 2026-10-27; 272 on 2026-10-26; 260 on 2026-10-23; 212 on 2026-10-13; 210 on 2026-10-09; 176 on 2026-09-29)
 
 **Raised 309 to 338 on 2026-12-29 — 111 tables joined above the 18 Nov baseline's newest, 82 old ones left.**
 Production read **338** live on 29 Dec. Of the 338, **227** have oid <= 758193 (the `au.bak_20261117_*`
@@ -611,7 +646,7 @@ Earlier history:
   overlapping `authenticated` SELECT policies into one; writes unchanged). Perf-only, not
   a security gap.
 
-### DEFERRED - `unused_index` (508 accepted as of 2026-11-14; 755 on 2026-10-28; 842 on 2026-10-23, 722 on 2026-10-09, 615 on 2026-09-29, 326 before that)
+### FLOOR REACHED 2027-01-02 - `unused_index` (256 by our definition, 200 by the advisor's; 508 accepted as of 2026-11-14; 755 on 2026-10-28; 842 on 2026-10-23, 722 on 2026-10-09, 615 on 2026-09-29, 326 before that)
 
 **Lowered 755 to 508 on 2026-11-14, on the owner's word.** The daily check read 513 (7 Nov), 507
 (8 Nov), 500 (9 Nov), 499 (10 Nov), 490 (11 and 12 Nov), 482 (13 Nov) and 508 (14 Nov), and production

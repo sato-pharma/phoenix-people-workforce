@@ -2614,6 +2614,7 @@ import { runSchemaShapePrivateUsageTests } from "./schema-shape-private-usage.te
 import { runSchemaShapeRecoveryHealthTests } from "./schema-shape-recovery-health.test.ts";
 import { runSchemaShapeEmployeeKeysTests } from "./schema-shape-employee-keys.test.ts";
 import { runForeignKeyIndexesTests } from "./foreign-key-indexes.test.ts";
+import { runAdvisorStaysAtZeroTests } from "./advisor-stays-at-zero.test.ts";
 import { runSchemaBaselineTests } from "./schema-baseline.test.ts";
 import { runDbAccessTestsTests } from "./db-access-tests.test.ts";
 import { runSupabaseFolderLayoutTests } from "./supabase-folder-layout.test.ts";
@@ -10268,6 +10269,10 @@ await runTest(
 await runTest(
   "every foreign key in public has an index that leads with its columns (F-DB-006: the advisor's 59, the 21 employee keys among them, names within 63 bytes, inside the migration's transaction)",
   runForeignKeyIndexesTests,
+);
+await runTest(
+  "the Supabase advisor stays at zero (a server-only table with no policy is refused by the migration check, every clearable category is held at zero, and each of the 204 dropped indexes can be rebuilt)",
+  runAdvisorStaysAtZeroTests,
 );
 await runTest(
   "the production schema baseline is normalised, committed and checked every night (REC-041: noise stripped, objects compared by name, unexplained drift is red)",

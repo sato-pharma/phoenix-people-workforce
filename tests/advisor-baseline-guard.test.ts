@@ -119,16 +119,22 @@ const PRODUCTION_TODAY: AdvisorCount[] = [
   // 338, RAISED from 309 on 2026-12-29 — production read 338: 227 of those older tables remain, 111 above oid 758193 joined
   // (68 new server-only public tables and 43 snapshot tables in six dated backup schemas), while 82 old tables left.
   // 0 of all 338 grant anon, authenticated or PUBLIC anything, read live.
-  { category: "rls_enabled_no_policy", current_count: 338 },
+  // 0 on 2027-01-02, on the owner's word that the list be cleared: every server-only table carries a written refusal
+  // (20270102013745), and the two categories after it are watched from that day (20270102013754).
+  { category: "rls_enabled_no_policy", current_count: 0 },
+  { category: "no_primary_key", current_count: 0 },
+  { category: "unindexed_foreign_keys", current_count: 0 },
   { category: "function_search_path_mutable", current_count: 0 },
   // 0 since 2026-10-23: pg_trgm moved to `extensions` in 20261023043536 (was 1).
   { category: "extension_in_public", current_count: 0 },
-  { category: "authenticated_security_definer_function_executable", current_count: 11 },
+  // 0 since 2027-01-02: the eleven helpers moved to `private` (20270102013747).
+  { category: "authenticated_security_definer_function_executable", current_count: 0 },
   // 755, LOWERED from 842 on 2026-10-28 on the owner's word — the highest daily reading of the
   // five days to 27 Oct (755, 720, 751, 713, 699); 842 had been the highest reading to 2026-10-23.
   // 508, LOWERED from 755 on 2026-11-14 on the owner's word — that day's reading, and the highest of the
   // seven days to 14 Nov (513 on 7 Nov, then 507, 500, 499, 490, 490, 482, 508).
-  { category: "unused_index", current_count: 508 },
+  // 256, LOWERED from 508 on 2027-01-02 — 204 dropped (20270102013752); most of what is left backs foreign keys.
+  { category: "unused_index", current_count: 256 },
   { category: "stats_age_hours", current_count: -1 },
 ];
 
@@ -159,13 +165,13 @@ export function runAdvisorBaselineGuardTests() {
 
   // ── growth is an error ───────────────────────────────────────────────────
   const grew = PRODUCTION_TODAY.map((r) =>
-    r.category === "rls_enabled_no_policy" ? { ...r, current_count: 339 } : r,
+    r.category === "rls_enabled_no_policy" ? { ...r, current_count: 1 } : r,
   );
   const growth = evaluateAdvisorCounts(REAL_BASELINE, grew);
   const exceeded = growth.find((f) => f.code === "advisor_baseline_exceeded");
   assert.ok(exceeded, "a single new untriaged table must fail the check");
   assert.equal(exceeded!.severity, "error");
-  assert.match(exceeded!.message, /339/);
+  assert.match(exceeded!.message, /rls_enabled_no_policy` is 1,/);
   assert.match(exceeded!.message, /\+1/, "the message must say HOW MUCH it grew, not just that it did");
   // 🔴 pg_trgm left `public` on 2026-10-23, so the floor is zero: an extension installed back into
   // `public` is growth, and fails.
@@ -181,7 +187,7 @@ export function runAdvisorBaselineGuardTests() {
   // ── a fall is NOT an error ───────────────────────────────────────────────
   // Fixing something must never turn the build red, or the next person stops fixing things.
   const fixed = PRODUCTION_TODAY.map((r) =>
-    r.category === "unused_index" ? { ...r, current_count: 400 } : r,
+    r.category === "unused_index" ? { ...r, current_count: 200 } : r,
   );
   const improved = evaluateAdvisorCounts(REAL_BASELINE, fixed);
   assert.ok(
@@ -319,7 +325,7 @@ export function runAdvisorBaselineGuardTests() {
   }
   // Young counters soften ONLY unused_index — a catalog count does not reset with the counters.
   const youngAndGrew = afterCrash(18).map((r) =>
-    r.category === "rls_enabled_no_policy" ? { ...r, current_count: 339 } : r,
+    r.category === "rls_enabled_no_policy" ? { ...r, current_count: 1 } : r,
   );
   assert.ok(
     evaluateAdvisorCounts(REAL_BASELINE, youngAndGrew)

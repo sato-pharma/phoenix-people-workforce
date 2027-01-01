@@ -2887,6 +2887,11 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // phoenix_crm_visits_one_a_day is unique WHERE (NOT far_refused); 158 visits are marked, none against its hold.
   // 🔴 Never re-apply: it drops a constraint that is already an index, so a second run fails (and changes nothing).
   "20261228192711_phoenix_crm_second_try_after_a_rejected_visit.sql",
+  // Applied to production 2 Jan 2027 through scripts/apply-sql-file.mjs, table by table so no screen waited, and
+  // again as the whole file (the drops are destructive SQL, which the MCP declines). Read back from the catalog:
+  // the five <table>_<column>_fk_idx indexes exist, none of the 204 named indexes does, and
+  // phx_ci_advisor_counts() answers unindexed_foreign_keys 0. Staging the same day, the same way.
+  "20270102013752_advisor_index_keys_and_drop_dead_indexes.sql",
 ]);
 
 export type LocalMigration = { fileName: string; version: string; name: string; commitTimeMs: number | null };
