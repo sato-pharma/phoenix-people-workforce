@@ -9949,6 +9949,15 @@ such a trip should ask for instead, he picked "Location twice, no photo": his lo
 least 3 hours later before leaving, so the length of the stay is still proven. Fuel and Ticket trips keep both
 photos. Built in `src/lib/outstation/location-only-evidence.ts`.
 
+**A day worked alone pays when it carries a location — owner, 1 Jan 2027.** He passed on B-119's message: "لو يوم
+اشتغلت سنجل مش بيحسب الونس" (a day I work single does not count the allowance). It was true: a day is paid on its
+first and last CONFIRMED double visit, and a day of single visits has none, so it paid nothing however much work
+it held. The written policy never said so. Three waiting claims had met 1 AM and 6 PM and lost EGP 125 each
+(440, 473, 521). Asked how such a day is paid, he picked "Pay with location": the same AM and PM rule, and the
+first and the last single visit of the day must carry a location, which is what a confirmation records on a
+double visit. 473 and 521 pass; 440 does not, because its last visit has no location. He was told that B-119
+logged all seven PM visits of each day inside two minutes; no rule was asked for on that.
+
 ## A Part 1 held and then released is paid in Part 2 — owner, 9 Dec 2026
 
 His words: "B-76 salary was held in November 1st for an automated payroll, and it's not paid outside

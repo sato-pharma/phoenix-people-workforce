@@ -3,8 +3,9 @@
  *
  *   1. The day's work: within 150 km a full day is AM ≥ 1 and PM ≥ 6 (the owner lowered AM from 2 to 1 on
  *      28 Nov 2026); no AM visit counts as PM only and pays half; fewer than 6 PM pays PM/6; beyond 150 km a PM half day is allowed. Only the
- *      allowance is cut, per trip day, and a day whose first or last double visit is not confirmed — or
- *      that had no double visit — pays nothing. A row already at 0 stays 0; a re-price starts from the
+ *      allowance is cut, per trip day, and a day whose first or last double visit is not confirmed pays
+ *      nothing. A day he worked alone (owner, 1 Jan 2027, "Pay with location") pays the same way when its
+ *      first and last single visits carry a location, else nothing. A row already at 0 stays 0; a re-price starts from the
  *      day's own base, never from a cut.
  *   2. The 3-hour gap: the departure photo opens 3 hours after the arrival, and a phone clock set back
  *      cannot open it early on an online claim.
@@ -109,6 +110,25 @@ function dayWork() {
   const none = judge(day(2, 6, []));
   assert.equal(none.paidAmount, 0, "no double visit with him that day: nothing to confirm, nothing paid");
   assert.match(none.reason, /No double visit with you that day/);
+
+  // A day he worked alone (owner, 1 Jan 2027): the first and the last of his own visits carry a location.
+  const own = (id: string, capturedAt: string, hasLocation: boolean) => ({ capturedAt, hasLocation, id });
+  const alone = (am: number, pm: number, located: boolean[], doubles: DmTripDayWork["doubleVisits"] = []) =>
+    judge({ ...day(am, pm, doubles), singleVisits: located.map((at, i) => own(`s${i}`, `2026-12-01T1${i}:00:00Z`, at)) });
+  const paidAlone = alone(1, 7, [true, false, true]);
+  assert.equal(paidAlone.paidAmount, 200, "HEADLINE: a single-visit day with a location on its first and last visit pays in full");
+  assert.deepEqual([paidAlone.single, paidAlone.confirmed, paidAlone.firstVisitId, paidAlone.lastVisitId], [true, true, "s0", "s2"]);
+  assert.match(paidAlone.reason, /^Single visits, the first and the last with a location\. 1 AM; 7 PM\.$/);
+  const noLast = alone(1, 7, [true, true, false]);
+  assert.equal(noLast.paidAmount, 0, "HEADLINE: no location on the last single visit: no allowance");
+  assert.match(noLast.reason, /^Single visits, and the last has no location: no allowance/);
+  assert.match(alone(1, 7, [false, true, false]).reason, /the first and the last have no location/);
+  assert.match(alone(1, 0, [false]).reason, /^The day's single visit has no location/);
+  assert.equal(alone(0, 6, [true, true]).paidAmount, 100, "the same work rule: no AM visit pays half");
+  assert.equal(alone(1, 3, [true, true]).paidAmount, 100, "and 3 of 6 PM pays half");
+  const mixed = alone(1, 7, [true, true], [visit("a", "2026-12-01T08:00:00Z", false)]);
+  assert.equal(mixed.paidAmount, 0, "HEADLINE: single visits never stand in for a double visit left unconfirmed");
+  assert.equal(mixed.single, undefined);
   assert.equal(judge({ ...day(2, 6), final: false }).final, false, "a day not over yet is not final");
 
   const plan = planDmWorkAllowance({
@@ -366,6 +386,18 @@ function pricerGuards() {
   const flagged = planDmWorkAllowance({ evidenceFlags: ["Offline gallery ticket."], km: 100, now: "n", rowDates: [], rows: [], work: () => day(2, 6) });
   assert.deepEqual(readDmWorkAllowance(flagged.record)?.evidenceFlags, ["Offline gallery ticket."], "a flag survives the re-price");
   assert.match(server, /evidenceFlags: previous\?\.evidenceFlags/);
+
+  // A day he worked alone is one whose EVERY field visit is his own, and it is read through the one door.
+  assert.match(server, /\(d\.own \?\? 0\) > 0 && d\.own === d\.total && !byDay\.has\(d\.date\)/, "HEADLINE: a day a rep logged with him, a late one included, is never judged as a single day");
+  const singles = server.slice(server.indexOf("async function readOwnSingleVisits("), server.indexOf("type ConfirmationRead"));
+  assert.match(singles, /loadManagerOwnVisitRows\(/);
+  assert.match(singles, /arrivedBeforeDayClosed\(\{ created_at: row\.loggedAt, visit_date: row\.date \}\)/, "a visit entered after the day closed is never its first or last");
+  assert.match(server, /singleVisits: singles\.get\(date\)/, "and handed to the pricer");
+  assert.match(
+    fs.readFileSync("src/components/phoenix-crm/manager-single-visits.tsx", "utf8"),
+    /\{view\.singleVisitLimit \? \(\s*<CrmNote tone="info">\{DM_SINGLE_DAY_LOCATION_LINE\}/,
+    "the District Manager's own-visit form says the location pays the day, and nobody else's does",
+  );
 }
 
 function capByDirection() {

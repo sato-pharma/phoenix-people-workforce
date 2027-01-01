@@ -526,7 +526,8 @@ function distanceCheck(facts: ClaimCheckFacts): ClaimCheck | null {
 
 /**
  * A District Manager trip filed under the work rules (owner, 28 Nov 2026): each trip day's allowance is
- * paid on the day's AM and PM work, and only when its first and last double visits are confirmed. The
+ * paid on the day's AM and PM work, and only when its first and last double visits are confirmed — or, on a
+ * day of his own single visits, when the first and the last carry a location (owner, 1 Jan 2027). The
  * system has already priced it; this tells the approver how, and holds the row until every day is over.
  */
 function workAllowanceCheck(facts: ClaimCheckFacts): ClaimCheck | null {
@@ -558,7 +559,14 @@ function workAllowanceCheck(facts: ClaimCheckFacts): ClaimCheck | null {
   if (short.length > 0) {
     return check("work_allowance", "pass", `${paid}, cut on ${dayList(short.map((day) => day.date))} for the day's work: ${short[0].reason}`);
   }
-  return check("work_allowance", "pass", `${paid}: every trip day worked in full, with its first and last double visits confirmed.`);
+  const alone = record.days.filter((day) => day.single).length;
+  const proof =
+    alone === 0
+      ? "its first and last double visits confirmed"
+      : alone === record.days.length
+        ? "a location on its first and last single visits"
+        : "its first and last visits confirmed, or carrying a location on a day of single visits";
+  return check("work_allowance", "pass", `${paid}: every trip day worked in full, with ${proof}.`);
 }
 
 /**
