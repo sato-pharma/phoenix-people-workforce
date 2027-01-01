@@ -139,12 +139,26 @@ export function dmTicketDeadline(input: {
   return { basis: "trip_end", deadlineMs: endOfLastDay + DM_TICKET_WINDOW_HOURS * HOUR_MS };
 }
 
+/** True once the 12 hours are over. The screen's ask and the server's refusal both read this, so they never disagree. */
+export function dmTicketWindowClosed(deadline: { deadlineMs: number } | null, nowMs: number): boolean {
+  return deadline !== null && nowMs > deadline.deadlineMs;
+}
+
+/** What his claim says instead of asking, once the 12 hours are over: a ticket sent now would be refused. */
+export function dmTicketClosedNote(input: { deadlineMs: number; which: "return" | "ticket" }): string {
+  const what =
+    input.which === "return"
+      ? "This claim carries the ticket of one way only, and the time to add the other"
+      : "This claim has no ticket, and the time to add one";
+  return `${what} ended on ${cairoShortTime(input.deadlineMs)}. There is nothing for you to do here: the claim is reviewed as it is.`;
+}
+
 /** The refusal for a ticket added after its 12 hours, or null when it is in time. */
 export function dmTicketTooLateMessage(input: {
   deadline: { basis: "first_double_visit" | "trip_end"; deadlineMs: number } | null;
   nowMs: number;
 }): string | null {
-  if (!input.deadline || input.nowMs <= input.deadline.deadlineMs) return null;
+  if (!input.deadline || !dmTicketWindowClosed(input.deadline, input.nowMs)) return null;
   const from =
     input.deadline.basis === "first_double_visit"
       ? "your first double visit of that day"
