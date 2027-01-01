@@ -146,6 +146,13 @@ export function dmSingleVisitLimitLine(used: number, approvedDays = 0): string {
   return `${free} A second or third day needs your managers' approval first.`;
 }
 
+/**
+ * What a district manager's own-visit form says above it: on an outstation trip day he works alone, the location
+ * on his first and last visit is what pays the day (owner, 1 Jan 2027; judgeDmTripDay in outstation).
+ */
+export const DM_SINGLE_DAY_LOCATION_LINE =
+  "On an outstation trip day you work alone, press Capture location on your first and your last visit. Without both, that day's allowance is not paid.";
+
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }

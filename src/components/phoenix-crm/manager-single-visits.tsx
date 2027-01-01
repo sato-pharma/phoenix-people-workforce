@@ -66,7 +66,7 @@ import {
   crmTextareaClassName,
   type CrmChoiceOption,
 } from "@/components/phoenix-crm/ui";
-import { dmSingleVisitLimitLine, MANAGER_CUSTOMER_ADDRESS_MAX, SINGLE_VISIT_LOCATION_NEEDED, VACANT_AREA_NOTE, VACANT_LIST_LABEL, vacantVisitPlaceError } from "@/lib/phoenix-crm/manager-plan-rules";
+import { DM_SINGLE_DAY_LOCATION_LINE, dmSingleVisitLimitLine, MANAGER_CUSTOMER_ADDRESS_MAX, SINGLE_VISIT_LOCATION_NEEDED, VACANT_AREA_NOTE, VACANT_LIST_LABEL, vacantVisitPlaceError } from "@/lib/phoenix-crm/manager-plan-rules";
 import { MANAGER_VISIT_DETAIL_MAX } from "@/lib/phoenix-crm/manager-visit-detail-rules";
 import {
   isManagerSingleVisit,
@@ -259,6 +259,9 @@ export function ManagerSingleVisits({ test }: { test: boolean }) {
           {logging && !phoneOnly ? (
             <div className="min-w-0 scroll-mt-24" ref={formRef}>
               <CrmBlock>
+                {view.singleVisitLimit ? (
+                  <CrmNote tone="info">{DM_SINGLE_DAY_LOCATION_LINE}</CrmNote>
+                ) : null}
                 <LogForm
                   areas={view.areas}
                   companionOffers={view.companionOffers}

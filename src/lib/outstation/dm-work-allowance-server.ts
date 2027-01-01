@@ -8,7 +8,7 @@
  *   - `getOwnDoubleVisitsToConfirm`: what his Submit Expense page offers to confirm today, while a trip
  *     claim of his covers today.
  *   - `priceDmWorkAllowance`: re-prices each trip day's allowance on the day's AM and PM work and its
- *     confirmations. Only a claim filed under the rules (`dm_work_allowance` set at submit), only while it
+ *     confirmations — or, on a day he worked alone, the locations on his own single visits. Only a claim filed under the rules (`dm_work_allowance` set at submit), only while it
  *     waits and no payroll row carries it, only the version it read. It runs after he submits, after each
  *     confirmation, after the departure photo and every morning with the first-double-visit pricing.
  */
@@ -25,6 +25,7 @@ import { type RoughConfirmReason, roughConfirmMessage, roughConfirmReason } from
 import { isDistrictManagerRole, isTripExpense, readDistanceBasis, WAITING_STATUSES } from "@/lib/outstation/dm-double-visit-distance";
 import {
   type DmDoubleVisit,
+  type DmSingleVisit,
   type DmTripDayWork,
   type DmWorkAllowanceRecord,
   arrivedBeforeDayClosed,
@@ -43,6 +44,8 @@ import {
 import { distanceKm } from "@/lib/outstation/train-fare";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
 import { VISIT_MAX_ACCURACY_METERS } from "@/lib/phoenix-crm/entry-rules";
+import { loadManagerOwnVisitRows, loadManagerVisitFixes } from "@/lib/phoenix-crm/server/manager-plan-readers";
+import { managerOwnVisitUuid } from "@/lib/phoenix-crm/server/manager-visit-details";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -108,6 +111,31 @@ export async function readDmDoubleVisits(managerHrId: string, start: string, end
       repHrId: row.rep_hr_id ? String(row.rep_hr_id) : null,
       visitDate: row.visit_date ? String(row.visit_date) : null,
     }));
+}
+
+/**
+ * His own single visits on the days he worked alone, by day, each with whether it carries a location (owner,
+ * 1 Jan 2027), no rougher than a double visit's confirmation may be. One logged after its CRM day closed is left
+ * out, as a late double visit is, and so is one the administrator entered for him: it never carries a location, so
+ * it must not become the day's last visit and take a located day to nothing. A failed read throws.
+ */
+async function readOwnSingleVisits(managerHrId: string, days: string[]): Promise<Map<string, DmSingleVisit[]>> {
+  const out = new Map<string, DmSingleVisit[]>();
+  if (days.length === 0) return out;
+  const wanted = new Set(days);
+  const sorted = [...days].sort();
+  const rows = (await loadManagerOwnVisitRows({ end: sorted[sorted.length - 1], managerHrIds: [managerHrId], start: sorted[0] })).filter(
+    (row) => wanted.has(row.date) && !row.enteredByAdmin && row.loggedAt && arrivedBeforeDayClosed({ created_at: row.loggedAt, visit_date: row.date }),
+  );
+  const fixes = new Map((await loadManagerVisitFixes(rows.map((row) => managerOwnVisitUuid(row.id)))).map((fix) => [fix.id, fix]));
+  for (const row of rows) {
+    const fix = fixes.get(managerOwnVisitUuid(row.id));
+    const list = out.get(row.date) ?? [];
+    const hasLocation = num(fix?.lat) !== null && num(fix?.lon) !== null && (fix?.accuracyMeters ?? 0) <= VISIT_MAX_ACCURACY_METERS;
+    list.push({ capturedAt: String(row.loggedAt), hasLocation, id: managerOwnVisitUuid(row.id) });
+    out.set(row.date, list);
+  }
+  return out;
 }
 
 type ConfirmationRead = { confirmedAt: string; distanceKm: number | null };
@@ -395,11 +423,16 @@ export async function priceDmWorkAllowance(
     byDay.set(v.visitDate, list);
   }
   const counts = new Map(workload.dateBreakdown.map((d) => [d.date, d]));
+  // A day he worked alone: visits of his own, and no double visit he could have confirmed. A rep's visit that
+  // synced after the day closed is not one (readDmDoubleVisits), so it never takes a located day to nothing.
+  const aloneDays = workload.dateBreakdown.filter((d) => (d.own ?? 0) > 0 && !byDay.has(d.date)).map((d) => d.date);
+  const singles = await readOwnSingleVisits(hrId, aloneDays);
   const work = (date: string): DmTripDayWork => ({
     am: counts.get(date)?.am ?? 0,
     doubleVisits: byDay.get(date) ?? [],
     final: now.getTime() >= crmDayClosesAt(date),
     pm: counts.get(date)?.pm ?? 0,
+    singleVisits: singles.get(date),
   });
   const km = readDistanceBasis(row.distance_basis)?.pricedKm ?? num(row.distance_from_residence_km);
 
@@ -456,7 +489,7 @@ export async function priceDmWorkAllowance(
       entityType: "outstation_request",
       newValues: { allowance: plan.record.allowanceAfter, claimedTotal: write.claimed_total_amount, source: "dm_work_allowance" },
       oldValues: { allowance: allowanceNow, claimedTotal: claimed },
-      summary: `District Manager claim ${requestId}: the allowance was priced on each trip day's work and confirmed double visits.`,
+      summary: `District Manager claim ${requestId}: the allowance was priced on each trip day's work and confirmed visits.`,
     });
   }
   return { allowanceAfter: plan.record.allowanceAfter, allowanceBefore: allowanceNow, requestId, result: "written" };

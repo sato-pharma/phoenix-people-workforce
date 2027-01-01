@@ -19,6 +19,9 @@
  *      evening ("make the am account 1 instead of 2", 28 Nov 2026). Only the allowance moves — never fuel or tickets.
  *   4. On every trip day the District Manager confirms the first and the last double visit a rep logs with
  *      him, and the confirmation records where he was. A day without both loses its whole allowance.
+ *   5. A day he worked alone has no double visit to confirm, so the first and the last of his own single
+ *      visits must carry a location instead; rule 3 pays it the same way (owner, 1 Jan 2027, "Pay with
+ *      location": such a day had paid nothing since 28 Nov 2026).
  */
 import { cairoMidnightUtcIso } from "@/lib/attendance/timezone";
 import { CAIRO_MONTHS } from "@/lib/format/cairo-datetime";
@@ -178,6 +181,9 @@ export type DmDoubleVisit = {
   repName: string | null;
 };
 
+/** One of his own single visits: the location he sent with it is what a confirmation is on a double visit. */
+export type DmSingleVisit = { capturedAt: string; hasLocation: boolean; id: string };
+
 export type DmTripDayWork = {
   /** AM visits that day: hospitals and contract accounts (the AM list), his own and his double visits. */
   am: number;
@@ -187,13 +193,18 @@ export type DmTripDayWork = {
   final: boolean;
   /** PM visits that day: the evening clinic list. Pharmacies are never inside PM or AM. */
   pm: number;
+  /** His own single visits, given ONLY for a day whose field visits were all his own; ignored beside a double visit. */
+  singleVisits?: DmSingleVisit[];
 };
 
 export type DmDayVerdict = {
   am: number;
   /** The day's allowance before the rule. */
   baseAmount: number;
-  /** Both the first and the last double visit confirmed (true when the day had exactly one and it is). */
+  /**
+   * Both the first and the last double visit confirmed (true when the day had exactly one and it is); on a
+   * day of single visits, both the first and the last of them carry a location.
+   */
   confirmed: boolean;
   date: string;
   final: boolean;
@@ -205,14 +216,18 @@ export type DmDayVerdict = {
   pm: number;
   /** One plain sentence: how the day was worked out. */
   reason: string;
+  /** A day he worked alone, judged on his own single visits. */
+  single?: true;
 };
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-/** The first and the last double visit of a day, by when the rep logged it. */
-export function firstAndLastDoubleVisit(visits: DmDoubleVisit[]): { first: DmDoubleVisit | null; last: DmDoubleVisit | null } {
+/** The first and the last visit of a day, by when it was logged. */
+export function firstAndLastDoubleVisit<Visit extends { capturedAt: string; id: string }>(
+  visits: Visit[],
+): { first: Visit | null; last: Visit | null } {
   const sorted = [...visits]
     .filter((v) => instant(v.capturedAt) !== null)
     .sort((a, b) => (instant(a.capturedAt) ?? 0) - (instant(b.capturedAt) ?? 0) || a.id.localeCompare(b.id));
@@ -221,7 +236,8 @@ export function firstAndLastDoubleVisit(visits: DmDoubleVisit[]): { first: DmDou
 
 /**
  * One trip day, judged. `km` is the trip's distance from home. The share is the work rule; an unconfirmed
- * first or last double visit — or no double visit at all — makes the day pay nothing.
+ * first or last double visit makes the day pay nothing. A day of his own single visits has nothing to
+ * confirm, so the first and the last of them must carry a location; a day with neither pays nothing.
  */
 export function judgeDmTripDay(input: {
   baseAmount: number;
@@ -231,7 +247,11 @@ export function judgeDmTripDay(input: {
 }): DmDayVerdict {
   const { am, pm, doubleVisits, final } = input.work;
   const { first, last } = firstAndLastDoubleVisit(doubleVisits);
-  const confirmed = Boolean(first?.confirmedAt) && Boolean(last?.confirmedAt);
+  const alone = first ? { first: null, last: null } : firstAndLastDoubleVisit(input.work.singleVisits ?? []);
+  const single = alone.first !== null;
+  const confirmed = single
+    ? Boolean(alone.first?.hasLocation) && Boolean(alone.last?.hasLocation)
+    : Boolean(first?.confirmedAt) && Boolean(last?.confirmedAt);
   const far = typeof input.km === "number" && input.km > DM_FULL_DAY_DISTANCE_KM;
   const half = !far && am < DM_AM_MINIMUM;
   const pmShare = Math.min(Math.max(pm, 0), DM_PM_MINIMUM) / DM_PM_MINIMUM;
@@ -245,7 +265,12 @@ export function judgeDmTripDay(input: {
   else parts.push(`${am} AM`);
   parts.push(pm >= DM_PM_MINIMUM ? `${pm} PM` : `${pm} of ${DM_PM_MINIMUM} PM`);
   let reason = parts.join("; ") + ".";
-  if (!first) reason = `No double visit with you that day, so nothing to confirm: no allowance. ${reason}`;
+  if (single) {
+    const missing = [!alone.first?.hasLocation ? "first" : null, !alone.last?.hasLocation ? "last" : null].filter(Boolean);
+    if (confirmed) reason = `Single visits, the first and the last with a location. ${reason}`;
+    else if (alone.first?.id === alone.last?.id) reason = `The day's single visit has no location: no allowance. ${reason}`;
+    else reason = `Single visits, and the ${missing.join(" and the ")} ${missing.length > 1 ? "have" : "has"} no location: no allowance. ${reason}`;
+  } else if (!first) reason = `No double visit with you that day, so nothing to confirm: no allowance. ${reason}`;
   else if (!confirmed) {
     const missing =
       first.id === last?.id
@@ -263,11 +288,12 @@ export function judgeDmTripDay(input: {
     date: input.date,
     factor,
     final,
-    firstVisitId: first?.id ?? null,
-    lastVisitId: last?.id ?? null,
+    firstVisitId: first?.id ?? alone.first?.id ?? null,
+    lastVisitId: last?.id ?? alone.last?.id ?? null,
     paidAmount,
     pm,
     reason,
+    ...(single ? { single: true as const } : {}),
   };
 }
 
@@ -423,7 +449,7 @@ export function dmExpectedTotalAfter(input: { delta: number; eligibilityStatus: 
 
 /**
  * Why a District Manager trip under the work rules cannot be approved yet, or null when it can (owner,
- * 28 Nov 2026). Its allowance is priced on each trip day's work and confirmed double visits, and an
+ * 28 Nov 2026). Its allowance is priced on each trip day's work and confirmed visits, and an
  * approval freezes the figure: approved before every day is over, a later day would stay at what it paid
  * so far (often nothing). So Approve waits until every trip day is final.
  */
@@ -441,7 +467,7 @@ export function dmAllowanceApprovalHold(
     ? new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Africa/Cairo", year: "numeric" })
     : null;
   return (
-    "This District Manager trip is paid on each trip day's field work and its confirmed double visits, and " +
+    "This District Manager trip is paid on each trip day's field work and its confirmed visits, and " +
     `not every day is priced yet${last ? ` (the trip's last day, ${last}, closes at 02:00 the next morning)` : ""}. ` +
     "Approve it once the work allowance check reads final; approving now would freeze the days still open. " +
     "You can still reject it."
