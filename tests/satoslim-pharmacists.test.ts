@@ -24,6 +24,9 @@ import {
   SATOSLIM_PHARMACISTS_WORDS,
   type PharmacistRow,
 } from "../src/lib/satoslim-orders/whatsapp/pharmacists-shape.ts";
+import { operatorWatchBlocksTelegramFallback } from "../src/lib/notifications/operator-watch-channel-guard.ts";
+import { resolveNotificationPolicy } from "../src/lib/notifications/policy.ts";
+import { defaultTelegramPolicyFor } from "../src/lib/notifications/telegram-governance.ts";
 import { canDoSatoslimPharmacistWork, SATOSLIM_PHARMACIST_HR_IDS } from "../src/lib/satoslim-orders/access.ts";
 import { handlePharmacist } from "../src/lib/satoslim-orders/whatsapp/pharmacists.ts";
 import { markPharmacistDone, pharmacistsToWrite, readPharmacistsList } from "../src/lib/satoslim-orders/whatsapp/pharmacists-store.ts";
@@ -309,7 +312,15 @@ function checkTheDoors() {
   const bell = readFileSync("src/lib/satoslim-orders/whatsapp/pharmacists-bell.ts", "utf8");
   assert.match(bell, /invoices: \{\s*actionUrl: "\/employee-portals\/satoslim\/chats"/);
   assert.match(bell, /questions: \{\s*actionUrl: "\/employee-portals\/satoslim\/comments"/);
-  assert.match(bell, /channels: \["in_app", "push"\]/);
+  // Telegram and the bell, both (owner, 1 Jan 2027). Three places must agree, or the Telegram copy is dropped without a word.
+  assert.match(bell, /channels: \["in_app", "telegram"\]/);
+  for (const eventType of ["satoslim_pharmacist_question", "satoslim_pharmacist_invoice"]) {
+    assert.deepEqual(resolveNotificationPolicy({ eventType, module: "satoslim" }).channels, ["in_app", "telegram"], eventType);
+    assert.equal(operatorWatchBlocksTelegramFallback(eventType), true, `${eventType}: a failed Telegram never becomes an email`);
+  }
+  const allowed = defaultTelegramPolicyFor("satoslim");
+  assert.deepEqual([allowed.enabled, allowed.genericOnly], [true, false], "🔒 Telegram is allowed for Satoslim, or the fail-safe drops it");
+  assert.deepEqual(resolveNotificationPolicy({ eventType: "satoslim_comments_waiting", module: "satoslim" }).channels, ["in_app"], "the comments keep the bell alone");
 }
 
 export async function runSatoslimPharmacistsTests() {

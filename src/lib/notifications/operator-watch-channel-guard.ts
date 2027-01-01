@@ -98,6 +98,10 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   "attendance_day_dispute_decided",
   "attendance_day_disputed",
 
+  // A pharmacist waits (owner, 1 Jan 2027): Telegram and the bell, never email.
+  "satoslim_pharmacist_invoice",
+  "satoslim_pharmacist_question",
+
   // Daily lateness jobs: a failed Telegram round would otherwise become bulk email.
   "distributor_upload_overdue",
   "field_capture_backlog",
