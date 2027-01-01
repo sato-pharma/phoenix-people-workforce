@@ -736,6 +736,8 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/admin/satoslim/whatsapp/replies", permission: null, guard: "domain-helper", csrfRequired: true }),
   // "Answered" on the chats page (15 Dec 2026): the Super Admin and OF-0001, by canViewSatoslimChats. Sends nothing.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/satoslim/chats/answered", permission: null, guard: "domain-helper", csrfRequired: true }),
+  // A pharmacist's question answered (A-9) or invoice checked (OF-0001); canDoSatoslimPharmacistWork.
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/satoslim/pharmacists/done", permission: null, guard: "domain-helper", csrfRequired: true }),
   // The private replies to Facebook and Instagram comments (22 Dec 2026): Super Admin only, by canManageSatoslimWhatsApp.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/satoslim/comments", permission: null, guard: "domain-helper", csrfRequired: true }),
   // "Answered" on a comment that waits for a person (23 Dec 2026): A-9 and the Super Admin, by canAnswerSatoslimComments. Sends nothing.

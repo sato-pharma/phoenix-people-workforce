@@ -83,7 +83,7 @@ export async function SatoslimWhatsAppChats({ basePath, chatId, filter }: { base
         </AdminCallout>
       ) : null}
 
-      <SatoslimPharmacistsPanel />
+      <SatoslimPharmacistsPanel work="invoices" />
 
       <ChatFilters basePath={basePath} filter={filter} />
 

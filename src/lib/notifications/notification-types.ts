@@ -466,6 +466,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "satoslim", eventType: "satoslim_returns_reminder", label: "Satoslim returns: the daily 11:00 reminder to upload them", sentFrom: ["src/lib/satoslim-orders/returns-reminder.ts"], delivery: "direct_email" },
   // In the bell of A-9 alone, at most once an hour (owner, 23 Dec 2026).
   { module: "satoslim", eventType: "satoslim_comments_waiting", label: "Comments under Satoslim's posts are waiting for a person", sentFrom: ["src/lib/satoslim-orders/comments/team-bell.ts"] },
+  { module: "satoslim", eventType: "satoslim_pharmacist_invoice", label: "A pharmacist's invoice is waiting to be checked", sentFrom: ["src/lib/satoslim-orders/whatsapp/pharmacists-bell.ts"] },
+  { module: "satoslim", eventType: "satoslim_pharmacist_question", label: "A pharmacist is waiting for an answer", sentFrom: ["src/lib/satoslim-orders/whatsapp/pharmacists-bell.ts"] },
 
   // ── System and operations ───────────────────────────────────────────────────────────────────
   { module: "system", eventType: "daily_hr_digest", label: "The daily HR digest", sentFrom: ["src/lib/notifications/telegram-operations.ts"] },
@@ -555,7 +557,6 @@ export const UNTYPED_SENDS: ReadonlyArray<{ channel: "email" | "telegram"; file:
   { channel: "telegram", file: "src/lib/satoslim-orders/meta/health.ts", label: "The Super Admin's alert when Meta changes a Satoslim ad account or rejects an ad" },
   { channel: "telegram", file: "src/lib/satoslim-orders/meta/ad-spend.ts", label: "The Super Admin's alert when a Satoslim campaign costs far more than usual for each confirmed order, or Meta stops saying what an ad account spent" },
   { channel: "telegram", file: "src/lib/satoslim-orders/whatsapp/delivery.ts", label: "The Super Admin's alert when Meta refuses Satoslim order confirmations (no payment method, numbers off WhatsApp)" },
-  { channel: "telegram", file: "src/lib/satoslim-orders/whatsapp/pharmacists.ts", label: "The Super Admin's alert when a pharmacist on the Satoslim number waits for an answer" },
   { channel: "telegram", file: "src/lib/whatsapp-inbox/number-warning.ts", label: "The Super Admin's alert when Meta lowers a company WhatsApp number's quality, holds it back or changes its daily limit, or that limit is near" },
 ];
 

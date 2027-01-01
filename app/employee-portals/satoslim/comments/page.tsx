@@ -2,10 +2,11 @@ import { redirect } from "next/navigation";
 
 import { AdminCallout } from "@/components/admin/admin-design-system";
 import { SatoslimCommentTeam } from "@/components/admin/satoslim/satoslim-comment-lists";
+import { SatoslimPharmacistsPanel } from "@/components/admin/satoslim/satoslim-pharmacists-panel";
 import { EmployeePortalPageShell } from "@/components/employee-portal/enterprise-shell";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { logError } from "@/lib/observability/log";
-import { canAnswerSatoslimComments } from "@/lib/satoslim-orders/access";
+import { canAnswerSatoslimComments, canDoSatoslimPharmacistWork } from "@/lib/satoslim-orders/access";
 import { metaCommentsToken } from "@/lib/satoslim-orders/comments/meta";
 import { commentStanding } from "@/lib/satoslim-orders/comments/rules";
 import { loadCommentSettings, loadCommentTeam, type CommentTeamList } from "@/lib/satoslim-orders/comments/store";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * The comments under Satoslim's posts and ads that a person must answer, for A-9 (owner, 23 Dec 2026). Only the
- * team's list: the switch, the message and the price questions are the Super Admin's, at /admin/satoslim/comments. The
+ * team's list, and the pharmacists who wait for his answer (1 Jan 2027): the switch, the message and the price questions are the Super Admin's, at /admin/satoslim/comments. The
  * gate is canAnswerSatoslimComments (src/lib/satoslim-orders/access.ts), asked here on the server and again by the
  * button's own route.
  */
@@ -41,10 +42,11 @@ export default async function SatoslimCommentsPortalPage() {
     <EmployeePortalPageShell
       badge="Sales"
       title="Satoslim comments"
-      description="The comments under Satoslim's posts and ads that a person must answer."
+      description="The pharmacists and the comments under Satoslim's posts and ads that a person must answer."
       errorBoundaryTitle="Satoslim comments unavailable"
     >
       <div className="space-y-6">
+        {canDoSatoslimPharmacistWork("questions", access.role, access.hrId) ? <SatoslimPharmacistsPanel work="questions" /> : null}
         {arriving === true ? null : (
           <AdminCallout tone="warning">
             <span>

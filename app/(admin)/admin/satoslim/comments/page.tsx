@@ -4,6 +4,7 @@ import { MessageSquareReply, Power, ShoppingBag, Users } from "lucide-react";
 
 import { AdminPageHero, AdminStatCard } from "@/components/admin/admin-design-system";
 import { CommentRows, SatoslimCommentTeam } from "@/components/admin/satoslim/satoslim-comment-lists";
+import { SatoslimPharmacistsPanel } from "@/components/admin/satoslim/satoslim-pharmacists-panel";
 import { SatoslimCommentRepliesPanel } from "@/components/admin/satoslim/satoslim-comment-replies-panel";
 import { SatoslimPanel } from "@/components/admin/satoslim/satoslim-panel";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
@@ -67,6 +68,7 @@ export default async function SatoslimCommentsPage() {
         <p className="border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">The switch and the message could not be read just now, so they are not shown. Refresh to try again.</p>
       )}
 
+      <SatoslimPharmacistsPanel work="questions" />
       <SatoslimCommentTeam team={team} />
 
       <SatoslimPanel title="Price and pharmacy questions" description={`What became of each one. Last ${COMMENT_LISTED_DAYS} days, the newest ${COMMENT_LATEST_ROWS}. Thanks, tags and jokes are not kept.`}>

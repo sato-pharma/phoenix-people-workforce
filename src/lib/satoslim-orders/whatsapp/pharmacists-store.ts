@@ -1,6 +1,9 @@
 import { logWarning } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { recruitmentInboxLine } from "@/lib/whatsapp-inbox/lines";
+import { WHATSAPP_INBOX_MESSAGES_TABLE } from "@/lib/whatsapp-inbox/record";
 
+import type { SatoslimPharmacistWork } from "../access";
 import { cairoChatTime } from "./chats-shape";
 import { NO_PHARMACISTS_PRIVATE, pharmacistsGroupLink, type PharmacistRow, type PharmacistsPrivate } from "./pharmacists-shape";
 import { stillWaiting, type SatoslimAnswers } from "./rules";
@@ -16,7 +19,7 @@ const PHARMACISTS = "satoslim_pharmacists";
 const SENDS = "satoslim_pharmacist_sends";
 /** The closed store the WhatsApp Inbox already uses. */
 const PICTURES = "whatsapp-inbox-media";
-const COLUMNS = "wa_id, source, agreed_at, pharmacy, answers, last_inbound_at, last_sent_at, team_answered_through, created_at";
+const COLUMNS = "wa_id, source, agreed_at, pharmacy, answers, last_inbound_at, last_sent_at, team_answered_through, invoices_checked_through, created_at";
 
 type DbError = { code?: string; message: string };
 const failed = (what: string, error: DbError): Error => new Error(`${what}: ${error.message}`);
@@ -86,41 +89,74 @@ export async function savePharmacistTurn(waId: string, readInboundAt: string | n
   return (data ?? []).length === 1;
 }
 
-// ── The list a person reads ──
+// ── The two lists ──
 
-export type PharmacistWaiting = { waId: string; phone: string; pharmacy: string | null; words: string[]; files: number; at: string; atText: string };
-export type PharmacistsBoard = { waiting: PharmacistWaiting[]; people: number; agreed: number };
+export type PharmacistPicture = { url: string | null; atText: string };
+export type PharmacistWaiting = { waId: string; pharmacy: string | null; at: string; atText: string; words: string[]; pictures: PharmacistPicture[] };
+export type PharmacistsList = { waiting: PharmacistWaiting[]; people: number };
 
-/** Who waits for a person, oldest first, and how many there are. Null while the tables are not in this database. Throws. */
-export async function readPharmacistsBoard(): Promise<PharmacistsBoard | null> {
+const PICTURES_MAX = 20;
+
+/** The pictures this number sent since `after`, newest first, each by an address that lasts an hour. Throws. */
+async function picturesOf(waId: string, after: string): Promise<PharmacistPicture[]> {
   const supabase = getSupabaseAdmin();
-  const [rows, people, agreed] = await Promise.all([
-    supabase.from(PHARMACISTS).select(COLUMNS).not("answers->needs_human", "is", null).order("last_inbound_at", { ascending: true }),
-    supabase.from(PHARMACISTS).select("wa_id", { count: "exact", head: true }),
-    supabase.from(PHARMACISTS).select("wa_id", { count: "exact", head: true }).not("agreed_at", "is", null),
-  ]);
-  const error = rows.error ?? people.error ?? agreed.error;
-  if (error && notInstalled(error)) return null;
-  if (error) throw failed("The Satoslim pharmacists could not be read", error);
-  const waiting = ((rows.data ?? []) as PharmacistRow[]).flatMap((row) => {
-    const words = stillWaiting(row.answers, "needs_human", row.team_answered_through);
-    if (words.length === 0 || !row.last_inbound_at) return [];
-    return [{ at: row.last_inbound_at, atText: cairoChatTime(row.last_inbound_at), files: Array.isArray(row.answers?.files) ? row.answers.files.length : 0, pharmacy: row.pharmacy, phone: `+${row.wa_id}`, waId: row.wa_id, words: [...new Set(words)] }];
-  });
-  return { agreed: agreed.count ?? 0, people: people.count ?? 0, waiting };
+  const { data, error } = await supabase
+    .from(WHATSAPP_INBOX_MESSAGES_TABLE)
+    .select("media_storage_path, sent_at")
+    .eq("phone_number_id", recruitmentInboxLine().phoneNumberId)
+    .eq("contact_wa_id", waId)
+    .eq("direction", "inbound")
+    .in("message_type", ["image", "document"])
+    .gt("sent_at", after)
+    .order("sent_at", { ascending: false })
+    .limit(PICTURES_MAX);
+  if (error) throw failed("The pharmacist's pictures could not be read", error);
+  return Promise.all(
+    ((data ?? []) as Array<{ media_storage_path: string | null; sent_at: string | null }>).map(async (row) => {
+      // No copy yet, or an address that could not be made: the picture is listed without one, never left out.
+      const signed = row.media_storage_path ? await supabase.storage.from(PICTURES).createSignedUrl(row.media_storage_path, 60 * 60) : null;
+      return { atText: cairoChatTime(row.sent_at), url: signed?.data?.signedUrl ?? null };
+    }),
+  );
 }
 
-/** "Answered" beside a pharmacist, never past the last message. False = no such number. */
-export async function markPharmacistAnswered(waId: string, input: { through: string; byHrId: string | null }, now = new Date()): Promise<boolean> {
+/** Who waits on one of the two lists, oldest first. Null while the tables are not in this database. Throws. */
+export async function readPharmacistsList(work: SatoslimPharmacistWork): Promise<PharmacistsList | null> {
+  const supabase = getSupabaseAdmin();
+  const [rows, people] = await Promise.all([
+    supabase.from(PHARMACISTS).select(COLUMNS).not(work === "questions" ? "answers->needs_human" : "answers->files", "is", null).order("last_inbound_at", { ascending: true }),
+    supabase.from(PHARMACISTS).select("wa_id", { count: "exact", head: true }),
+  ]);
+  const error = rows.error ?? people.error;
+  if (error && notInstalled(error)) return null;
+  if (error) throw failed("The Satoslim pharmacists could not be read", error);
+  const waiting = await Promise.all(
+    ((rows.data ?? []) as PharmacistRow[]).map(async (row): Promise<PharmacistWaiting | null> => {
+      if (!row.last_inbound_at) return null;
+      const base = { at: row.last_inbound_at, atText: cairoChatTime(row.last_inbound_at), pharmacy: row.pharmacy, waId: row.wa_id };
+      if (work === "questions") {
+        const said = [...new Set(stillWaiting(row.answers, "needs_human", row.team_answered_through))];
+        return said.length > 0 ? { ...base, pictures: [], words: said } : null;
+      }
+      const through = row.invoices_checked_through ? Date.parse(row.invoices_checked_through) : 0;
+      const unchecked = (Array.isArray(row.answers?.files) ? (row.answers.files as unknown[]) : []).some((at) => typeof at === "string" && Date.parse(at) > through);
+      return unchecked ? { ...base, pictures: await picturesOf(row.wa_id, row.invoices_checked_through ?? row.created_at), words: [] } : null;
+    }),
+  );
+  return { people: people.count ?? 0, waiting: waiting.filter((entry): entry is PharmacistWaiting => entry !== null) };
+}
+
+/** "Answered" or "Checked" beside a pharmacist: each list its own mark, never past the last message. False = no such number. */
+export async function markPharmacistDone(work: SatoslimPharmacistWork, waId: string, input: { through: string; byHrId: string | null }, now = new Date()): Promise<boolean> {
   const row = await pharmacistRow(waId);
   if (!row) return false;
   const last = row.last_inbound_at ?? row.created_at;
   const through = Date.parse(input.through) < Date.parse(last) ? input.through : last;
-  const { data, error } = await getSupabaseAdmin()
-    .from(PHARMACISTS)
-    .update({ team_answered_at: now.toISOString(), team_answered_by_hr_id: input.byHrId, team_answered_through: through })
-    .eq("wa_id", waId)
-    .select("wa_id");
+  const mark =
+    work === "questions"
+      ? { team_answered_at: now.toISOString(), team_answered_by_hr_id: input.byHrId, team_answered_through: through }
+      : { invoices_checked_at: now.toISOString(), invoices_checked_by_hr_id: input.byHrId, invoices_checked_through: through };
+  const { data, error } = await getSupabaseAdmin().from(PHARMACISTS).update(mark).eq("wa_id", waId).select("wa_id");
   if (error) throw failed("The Satoslim pharmacist could not be marked", error);
   return (data ?? []).length === 1;
 }
