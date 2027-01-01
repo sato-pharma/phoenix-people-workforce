@@ -602,6 +602,7 @@ export function MyExpenseSubmissions({
                         {
                           destination: submission.destination,
                           id: submission.id,
+                          opensAt: submission.departureOpensAt ?? undefined,
                           tripEndDate: submission.tripEndDate,
                           tripStartDate: submission.tripStartDate,
                         },

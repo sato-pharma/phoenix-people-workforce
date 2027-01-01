@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { systemAccessContext } from "@/lib/auth/permissions";
 import { CRM_VISITS_TABLE } from "@/lib/crm/tables";
 import { resolveOutstationGateState } from "@/lib/outstation/expense-gate";
+import { tripEvidenceOnFile } from "@/lib/outstation/location-only-evidence";
 import {
   retryOutstationWorkloadCapture,
   setOutstationWorkloadManually,
@@ -59,7 +60,9 @@ const COUNTED_VISIT_TYPES = new Set([0, -8]);
 type RequestRow = {
   am_workload: number | null;
   car_evidence_image_path: string | null;
+  car_evidence_metadata: unknown;
   departure_evidence_image_path: string | null;
+  departure_evidence_metadata: unknown;
   employee_hr_id: string | null;
   employee_name: string | null;
   employee_role: string | null;
@@ -69,6 +72,7 @@ type RequestRow = {
   pharmacy_workload: number | null;
   pm_workload: number | null;
   status: string | null;
+  transportation_type: string | null;
   trip_end_date: string | null;
   trip_start_date: string | null;
   workload_capture_attempts: number | null;
@@ -183,8 +187,14 @@ async function diagnose(db: SupabaseClient, request: RequestRow) {
   const gate = resolveOutstationGateState({
     employeeRole: role,
     evidenceGateStatus: evidenceGateStatus(request.evidence_gate_status),
-    hasArrivalPhoto: Boolean(request.car_evidence_image_path),
-    hasDeparturePhoto: Boolean(request.departure_evidence_image_path),
+    ...tripEvidenceOnFile({
+      carEvidenceImagePath: request.car_evidence_image_path,
+      carEvidenceMetadata: request.car_evidence_metadata,
+      departureEvidenceImagePath: request.departure_evidence_image_path,
+      departureEvidenceMetadata: request.departure_evidence_metadata,
+      employeeRole: role,
+      transportationType: request.transportation_type,
+    }),
     workloadGateStatus: workloadGateStatus(request.workload_gate_status),
   });
 

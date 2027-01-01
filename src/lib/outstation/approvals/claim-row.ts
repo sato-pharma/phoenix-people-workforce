@@ -67,7 +67,7 @@ export const DESK_CLAIM_COLUMNS = [
   "expense_type", "transportation_type", "notes", "approval_reason", "eligibility_status", "eligibility_reason",
   "car_evidence_image_path", "car_evidence_metadata", "departure_evidence_image_path", "departure_evidence_metadata",
   "evidence_gate_status", "workload_gate_status", "system_lane_at_decision", "system_verdict_at_decision",
-  "distance_basis", "hr_amounts", "dm_work_allowance",
+  "distance_basis", "hr_amounts", "dm_work_allowance", "offline_captured", "submitted_at",
 ].join(", ");
 
 /**
@@ -190,11 +190,17 @@ export function claimFactsFromRow(row: ClaimRow, context: ClaimContext): ClaimCh
   const fileTakenAt = arrivalMeta && "fileTakenAt" in arrivalMeta ? arrivalMeta.fileTakenAt : undefined;
   const odometer = odometerReadingsOfRow(row);
   const reading = (record: OutstationOdometerRecord) => ({ km: record.km, status: record.status });
+  // The RECORD says how it is judged, never the trip's type: a claim from before the No-ticket rule holds
+  // photos and is held to them, and one HR re-typed to Fuel or Ticket still holds locations.
+  const arrivalByLocation = !text(row.car_evidence_image_path) && isLocationOnlyRecord(arrivalMeta);
+  const departureByLocation = !text(row.departure_evidence_image_path) && isLocationOnlyRecord(departureMeta);
+  const departedAt = Date.parse(text(departureMeta?.capturedAt));
+  const filedAt = Date.parse(text(row.submitted_at));
 
   return {
     arrival: {
-      // On a trip that owes no photo, what a photo shows decides nothing (location-only-evidence.ts).
-      blank: arrivalOnFile && !evidence.locationOnly ? frameOfMetadata(arrivalMeta)?.blank : undefined,
+      blank: arrivalOnFile ? frameOfMetadata(arrivalMeta)?.blank : undefined,
+      byLocation: arrivalByLocation,
       capturedAt: text(arrivalMeta?.capturedAt) || null,
       capturedOn: cairoDateOnly(text(arrivalMeta?.capturedAt) || null),
       fileTakenOn: fileTakenAt === undefined ? undefined : cairoDateOnly(text(fileTakenAt) || null),
@@ -205,14 +211,19 @@ export function claimFactsFromRow(row: ClaimRow, context: ClaimContext): ClaimCh
     attachments,
     departure: {
       // Read only where the location is all the proof there is: a live photo is not judged on it.
-      accuracyMeters: isLocationOnlyRecord(departureMeta) ? num(departureMeta?.accuracyMeters) : undefined,
-      blank: departureOnFile && !evidence.locationOnly ? frameOfMetadata(departureMeta)?.blank : undefined,
+      accuracyMeters: departureByLocation ? num(departureMeta?.accuracyMeters) : undefined,
+      blank: departureOnFile ? frameOfMetadata(departureMeta)?.blank : undefined,
+      byLocation: departureByLocation,
       capturedOn: cairoDateOnly(text(departureMeta?.capturedAt) || null),
       flags: Array.isArray(departureMeta?.flags) ? (departureMeta.flags as unknown[]).map(String) : [],
       hasPosition:
         departureOnFile && usablePosition(num(departureMeta?.capturedLatitude), num(departureMeta?.capturedLongitude)) !== null,
       kmFromArrival: num(departureMeta?.distanceFromArrivalKm),
       minutesAfterArrival: num(departureMeta?.minutesAfterArrival),
+      minutesAfterOfflineFiling:
+        departureByLocation && row.offline_captured === true && Number.isFinite(departedAt) && Number.isFinite(filedAt)
+          ? Math.round((departedAt - filedAt) / 60_000)
+          : undefined,
       onFile: departureOnFile,
     },
     // Read only for a District Manager's trip: the rule is his alone (dm-double-visit-distance.ts).

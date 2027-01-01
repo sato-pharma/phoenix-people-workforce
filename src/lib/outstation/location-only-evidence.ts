@@ -112,6 +112,9 @@ export function secondLocationWindowClosedMessage(tripEndDate: string | null | u
 /** The one sentence that stands where a photo would be, for the employee and for his approver. */
 export const LOCATION_ONLY_NO_PHOTO_NOTE = "Location recorded. A No ticket trip owes no photo.";
 
+/** The approver's sentence on a claim HR re-typed to Fuel or Ticket: its locations stand, and no photo was ever taken. */
+export const LOCATION_ONLY_RETYPED_NOTE = "Only a location is on file, no photo: this claim was filed as No ticket.";
+
 // ── The records ──────────────────────────────────────────────────────────────────────────────────
 
 /**

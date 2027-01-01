@@ -117,7 +117,7 @@ export async function POST(
       success: true,
     });
   } catch (error) {
-    const message = clientSafeErrorMessage(error, "Unable to save the departure photo.");
+    const message = clientSafeErrorMessage(error, "Unable to save your departure photo or location.");
     return NextResponse.json(
       {
         error: isForbiddenError(error) ? "forbidden" : (photoRefusalCode(error) ?? "outstation_departure_photo_failed"),

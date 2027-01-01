@@ -70,8 +70,8 @@ export function validateLiveArrivalEvidence(params: {
   // A waived role that volunteers a photo may equally volunteer an uploaded one — the live-camera
   // mandate on car exists to make a REQUIRED photo hard to fake, and there is no longer a
   // required photo here to protect.
-  // A District Manager's arrival photo is live on EVERY trip (owner, 28 Nov 2026: "every photo is taken
-  // live"), so it also anchors his 3-hour stay (dm-expense-rules.ts).
+  // A District Manager's arrival photo is live on every trip that owes one (owner, 28 Nov 2026: "every photo is taken
+  // live"; his No-ticket trip owes none since 1 Jan 2027), so it also anchors his 3-hour stay (dm-expense-rules.ts).
   const liveOnly = (params.transportationType === "car" && !isWaived) || isDistrictManagerRole(params.employeeRole);
   const acceptedSources = liveOnly ? [CAR_EVIDENCE_SOURCE] : [CAR_EVIDENCE_SOURCE, UPLOADED_EVIDENCE_SOURCE];
 

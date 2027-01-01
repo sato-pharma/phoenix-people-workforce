@@ -20,7 +20,7 @@ import assert from "node:assert/strict";
 import { POST as postDeparture } from "../app/api/outstation/[id]/departure-photo/route.ts";
 import { createAccessContext } from "../src/lib/auth/permissions.ts";
 import { judgeClaim, runClaimChecks, type ClaimCheckFacts } from "../src/lib/outstation/approvals/checks.ts";
-import { claimFactsFromRow, holdReasonOfRow } from "../src/lib/outstation/approvals/claim-row.ts";
+import { claimFactsFromRow, DESK_CLAIM_COLUMNS, holdReasonOfRow } from "../src/lib/outstation/approvals/claim-row.ts";
 import { validateLiveArrivalEvidence } from "../src/lib/outstation/car-evidence.ts";
 import { resolveOutstationGateState } from "../src/lib/outstation/expense-gate.ts";
 import {
@@ -445,14 +445,48 @@ function testTheDesk() {
   assert.equal(answer("departure_photo", { departure_evidence_metadata: null })?.answer, "fail", "the trip is over and it was never recorded");
   assert.equal(judgeClaim(facts({ departure_evidence_metadata: null })).lane, "your_call");
 
-  // A covered photo from before the rule decides nothing on a trip that owes none; on a Fuel trip it still fails.
+  // A claim from before the rule holds photos, and the approver still reads what they show: the owner changed
+  // what such a trip asks for, never how a photo already on file is judged.
   const covered = { blank: true, edge: 0, mean: 20, sd: 1 };
+  const photo = (meta: object, over: Row = {}) => ({ ...meta, source: "live_camera", ...over });
   const old = {
     car_evidence_image_path: "a.jpg",
-    car_evidence_metadata: { ...first, frame: covered, source: "live_camera" },
+    car_evidence_metadata: photo(first, { frame: covered }),
+    departure_evidence_image_path: "d.jpg",
+    departure_evidence_metadata: photo(second, { distanceFromArrivalKm: 1.4, frame: covered, minutesAfterArrival: 240 }),
   };
-  assert.equal(answer("arrival_photo", old)?.answer, "pass");
-  assert.equal(answer("arrival_photo", { ...old, transportation_type: "car" })?.answer, "fail");
+  for (const transportation_type of ["no_ticket", "car"]) {
+    for (const key of ["arrival_photo", "departure_photo"]) {
+      assert.equal(answer(key, { ...old, transportation_type })?.answer, "fail", `a covered ${key} on ${transportation_type}`);
+    }
+  }
+  const clear = { ...old, car_evidence_metadata: photo(first), departure_evidence_metadata: photo(second, { distanceFromArrivalKm: 1.4, minutesAfterArrival: 240 }) };
+  assert.equal(answer("arrival_photo", clear)?.answer, "pass");
+  assert.equal(answer("arrival_photo", clear)?.label, "Arrival photo", "a photo is called a photo");
+  assert.equal(answer("departure_photo", clear)?.answer, "pass");
+
+  // HR re-types a No-ticket claim to Fuel or Ticket: no sentence may say a photo was taken, and nobody is paid
+  // on that in a batch.
+  for (const transportation_type of ["car", "train"]) {
+    for (const key of ["arrival_photo", "departure_photo"]) {
+      const retyped = answer(key, { transportation_type });
+      assert.equal(retyped?.answer, "unknown", `${key} on a claim re-typed to ${transportation_type}`);
+      assert.match(String(retyped?.sentence), /no photo/);
+    }
+    assert.equal(judgeClaim(facts({ transportation_type })).lane, "your_call");
+  }
+  const [retypedPicture] = approverTripPhotos({ carEvidenceMetadata: first, employeeRole: DM, evidenceGateStatus: "complete", transportationType: "car" });
+  assert.match(String(retypedPicture.missingNote), /filed as No ticket/);
+
+  // Filed offline, the first time is the phone's own: a second location soon after the claim arrived is his call.
+  for (const column of ["offline_captured", "submitted_at"]) {
+    assert.ok(DESK_CLAIM_COLUMNS.split(", ").includes(column), `the desk reads ${column}, or this check can never fire`);
+  }
+  const offline = (submitted_at: string) => answer("departure_photo", { offline_captured: true, submitted_at });
+  assert.equal(offline("2026-12-20T10:50:00.000Z")?.answer, "unknown");
+  assert.match(String(offline("2026-12-20T10:50:00.000Z")?.sentence), /filed offline.*10 minutes after the claim reached Phoenix/);
+  assert.equal(offline("2026-12-20T07:30:00.000Z")?.answer, "pass", "three hours on the server's own clock");
+  assert.equal(answer("departure_photo", { offline_captured: false, submitted_at: "2026-12-20T10:50:00.000Z" })?.answer, "pass", "an online claim's first time is already held to the server's clock");
 
   // The pair he opens: two places on the map, no broken picture, no photo named.
   const [photoA, photoD] = approverTripPhotos({

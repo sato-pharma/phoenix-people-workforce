@@ -8050,6 +8050,8 @@ export type MyOutstationSubmission = {
   amWorkload: number;
   /** True while the employee can still fix this himself from the portal. */
   canCaptureDeparturePhoto: boolean;
+  /** When a District Manager's second record opens (3 hours after the first), only while it has not yet; else null. */
+  departureOpensAt: string | null;
   /**
    * True when a departure photo EXISTS and the trip window is still open, so he may replace a
    * blurred or mis-aimed one. Bounded by the same deadline as the first capture (owner decision
@@ -8200,6 +8202,7 @@ function buildMyOutstationSubmission(
     canCaptureDeparturePhoto:
       gate.blocker === "departure_photo" &&
       isWithinDepartureWindow({ capturedAt: new Date().toISOString(), tripEndDate: request.tripEndDate }),
+    departureOpensAt: dmDepartureOpensLater(request).opensAt ?? null,
     canRetakeDeparturePhoto:
       evidence.hasDeparturePhoto &&
       isWithinDepartureWindow({
@@ -8856,15 +8859,16 @@ export async function resendOutstationDeparturePhotoReminder(
       );
     }
 
-    const owed = isLocationOnlyTrip(request) ? "second location" : "departure photo";
+    const byLocation = isLocationOnlyTrip(request);
+    const owed = byLocation ? "second location" : "departure photo";
     const lastDay = String(request.tripEndDate ?? "").slice(0, 10);
     if (lastDay && lastDay < today) {
       // The common one, and the whole reason the overdue reminder was retired: he is home, the
       // photo can no longer be taken where it had to be taken, and asking again would only get
       // him to capture the wrong place or ignore the mail. Point at the release instead.
       throw new Error(
-        `The trip ended on ${lastDay}, so the ${owed} can no longer be taken at the destination — ` +
-          "there is nothing left to ask them for. Release the request without the photo instead.",
+        `The trip ended on ${lastDay}, so the ${owed} can no longer be ${byLocation ? "recorded" : "taken"} at the destination — ` +
+          `there is nothing left to ask them for. Release the request without the ${byLocation ? "location" : "photo"} instead.`,
       );
     }
     throw new Error(

@@ -165,7 +165,7 @@ export function HeldRequestsPanel() {
         cannot be added to payroll. The employee is not paid until each one clears. A request still
         awaiting approval is listed too — the same check will hold it the moment it is approved, so
         it is better fixed now. Trips that have not finished yet are not listed: the departure photo
-        is not due until the employee leaves the destination.
+        or second location is not due until the employee leaves the destination.
       </p>
 
       {notice ? (

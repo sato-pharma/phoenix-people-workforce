@@ -142,12 +142,12 @@ export function runOutstationDeparturePhotoResendTests() {
   // told only "not sent" on a two-week-old trip will press the button again tomorrow.
   assert.match(
     resendSlice,
-    /can no longer be taken at the destination/,
+    /can no longer be \$\{byLocation \? "recorded" : "taken"\} at the destination/,
     "a finished trip must be refused in plain words — there is no photo left for him to take",
   );
   assert.match(
     resendSlice,
-    /Release the request without the photo instead\./,
+    /Release the request without the \$\{byLocation \? "location" : "photo"\} instead\./,
     "…and must point at the action that DOES clear it, or the refusal is a dead end",
   );
   assert.match(

@@ -24,6 +24,7 @@ import {
 import { isOutstationEvidenceWaivedRole } from "@/lib/outstation/evidence-waiver";
 import {
   LOCATION_ONLY_NO_PHOTO_NOTE,
+  LOCATION_ONLY_RETYPED_NOTE,
   isLocationOnlyRecord,
   isLocationOnlyTrip,
 } from "@/lib/outstation/location-only-evidence";
@@ -118,7 +119,8 @@ function missingNote(label: string, path: string | null, url: string | null, not
 }
 
 /** What stands where the picture would be, on a trip that owes a location and no photo. */
-function locationNote(recorded: boolean): string {
+function locationNote(recorded: boolean, owesLocations: boolean): string {
+  if (recorded && !owesLocations) return LOCATION_ONLY_RETYPED_NOTE;
   return recorded ? LOCATION_ONLY_NO_PHOTO_NOTE : "Not recorded yet. A No ticket trip owes a location here and no photo.";
 }
 
@@ -168,7 +170,7 @@ export function approverTripPhotos(input: ApproverTripPhotosInput): [ApproverTri
       locationLabel: text(arrivalMeta?.capturedLocationLabel),
       locationOnly: arrivalByLocation,
       longitude: arrivalPosition?.longitude ?? null,
-      missingNote: arrivalByLocation ? locationNote(arrivalRecorded) : missingNote("Arrival photo", arrivalPath, arrivalUrl, notOwed),
+      missingNote: arrivalByLocation ? locationNote(arrivalRecorded, owesLocations) : missingNote("Arrival photo", arrivalPath, arrivalUrl, notOwed),
       refusedTries: [],
       retakeCount: 0,
       review: null,
@@ -187,7 +189,7 @@ export function approverTripPhotos(input: ApproverTripPhotosInput): [ApproverTri
       locationOnly: departureByLocation,
       longitude: departurePosition?.longitude ?? null,
       missingNote: departureByLocation
-        ? locationNote(departureRecorded)
+        ? locationNote(departureRecorded, owesLocations)
         : missingNote("Departure photo", departurePath, departureUrl, notOwed),
       refusedTries,
       retakeCount: Number.isFinite(version) ? Math.max(0, Math.trunc(version) - 1) : 0,

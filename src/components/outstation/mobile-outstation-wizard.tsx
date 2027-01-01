@@ -880,8 +880,11 @@ export function MobileOutstationWizard({
     if (!isOffline) {
       const syncPending = async () => {
         const draft = readStoredDraft(draftKey);
+        // A draft saved by the page before 1 Jan 2027 may hold the photo it asked for: it goes as it was saved.
         const replaysByLocation =
-          draft !== null && isLocationOnlyTrip({ employeeRole, transportationType: draft.transportationType });
+          draft !== null &&
+          !draft.carEvidenceImageDataUrl &&
+          isLocationOnlyTrip({ employeeRole, transportationType: draft.transportationType });
         if (
           // Only the signed-in person's own draft is ever sent: the server files it under THIS
           // session, so another person's draft replayed here became their claim under our name.
