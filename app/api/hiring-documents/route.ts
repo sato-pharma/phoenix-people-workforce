@@ -12,9 +12,11 @@ import {
   isHiringDocumentsSchemaMissing,
   selectHiringDocumentEmployee,
   updateHiringDocumentEmployeeNotes,
+  updateHiringDocumentFirstJob,
   updateHiringDocumentStatus,
 } from "@/lib/hiring-documents/service";
 import type {
+  UpdateHiringDocumentFirstJobInput,
   UpdateHiringDocumentNotesInput,
   UpdateHiringDocumentStatusInput,
 } from "@/lib/hiring-documents/types";
@@ -82,15 +84,18 @@ export async function PATCH(request: Request) {
     await assertPermission(access, "employee_documents", "update");
     assertPageOpenForRole(access.role, "/hiring-documents");
     const payload = (await request.json()) as {
+      firstJob?: UpdateHiringDocumentFirstJobInput;
       notes?: UpdateHiringDocumentNotesInput;
       status?: UpdateHiringDocumentStatusInput;
-      type?: "notes" | "status";
+      type?: "first_job" | "notes" | "status";
     };
 
     if (payload.type === "status" && payload.status) {
       await updateHiringDocumentStatus(access, payload.status);
     } else if (payload.type === "notes" && payload.notes) {
       await updateHiringDocumentEmployeeNotes(access, payload.notes);
+    } else if (payload.type === "first_job" && typeof payload.firstJob?.firstJob === "boolean") {
+      await updateHiringDocumentFirstJob(access, payload.firstJob);
     } else {
       return NextResponse.json(
         { error: "invalid_hiring_document_payload", message: "Status or notes payload is required." },

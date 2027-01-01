@@ -62,8 +62,9 @@ async function readPeople(hrIds: readonly string[], requesterHrId: string | null
   for (let start = 0; start < hrIds.length; start += CHUNK) {
     const keys = [...new Set(hrIds.slice(start, start + CHUNK).flatMap((hrId) => hrIdLookupKeys(hrId)))];
     if (keys.length === 0) continue;
-    const [employees, statuses, files, requests] = await Promise.all([
+    const [employees, firstJobs, statuses, files, requests] = await Promise.all([
       client.from("employees").select("hr_id,gender").in("hr_id", keys),
+      client.from("hiring_document_employee_notes").select("employee_hr_id").in("employee_hr_id", keys).eq("first_job", true),
       client
         .from("hiring_document_statuses")
         .select("employee_hr_id,document_id,status")
@@ -103,9 +104,13 @@ async function readPeople(hrIds: readonly string[], requesterHrId: string | null
       const key = keyOf(row.employee_hr_id);
       if (!newest.has(key)) newest.set(key, { askedAt: row.created_at, status: row.status });
     }
+    const firstJobbers = new Set(rowsOf<{ employee_hr_id: string }>(firstJobs).map((row) => keyOf(row.employee_hr_id)));
     for (const row of rowsOf<{ gender: string | null; hr_id: string }>(employees)) {
       const key = keyOf(row.hr_id);
-      const missing = missingRequiredPapers(slots, standing.get(key) ?? new Map(), row.gender);
+      const missing = missingRequiredPapers(slots, standing.get(key) ?? new Map(), {
+        firstJob: firstJobbers.has(key),
+        gender: row.gender,
+      });
       people.set(key, { hrId: row.hr_id, lock: printLockOf(missing, newest.get(key) ?? null) });
     }
   }

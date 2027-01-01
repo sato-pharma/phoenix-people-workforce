@@ -40,6 +40,7 @@ import {
   employeePapersStanding,
   HIRING_DOCUMENT_SIGNAL_LABEL,
   hiringDocumentsFor,
+  LAST_EMPLOYER_CLEARANCE,
   hiringDocumentSignal,
   type HiringDocumentSignal,
 } from "@/lib/hiring-documents/readiness-signal";
@@ -428,6 +429,35 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
     }
   }
 
+  async function saveFirstJob(employee: HiringDocumentEmployeeRow, firstJob: boolean) {
+    if (!canManage) return;
+    setBusyKey(`${employee.hrId}:first-job`);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch("/api/hiring-documents", {
+        body: JSON.stringify({ firstJob: { employeeHrId: employee.hrId, firstJob }, type: "first_job" }),
+        headers: { "Content-Type": "application/json" },
+        method: "PATCH",
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        setError(replyMessage(payload, "Unable to save the first job."));
+        return;
+      }
+      setData(payload);
+      setNotice(
+        firstJob
+          ? `First job saved for ${employee.fullName}. The last employer's clearance is not asked.`
+          : `The last employer's clearance is asked of ${employee.fullName} again.`,
+      );
+    } catch {
+      setError("Unable to save the first job.");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
   async function saveEmployeeNotes(employeeHrId: string, notes: string) {
     if (!canManage) return;
     setBusyKey(`${employeeHrId}:notes`);
@@ -562,6 +592,21 @@ export function HiringDocumentsManager({ canEditChecklist, canManage, canRemoveF
 
   const renderNotes = (employee: (typeof filteredEmployees)[number]) => (
     <div>
+      {documents.some((document) => document.uploadKey === LAST_EMPLOYER_CLEARANCE) ? (
+        <label className="mb-3 flex items-start gap-2 text-sm font-bold text-phx-ink">
+          <input
+            checked={employee.firstJob === true}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-orange-600"
+            disabled={!canManage || busyKey === `${employee.hrId}:first-job`}
+            onChange={(event) => void saveFirstJob(employee, event.target.checked)}
+            type="checkbox"
+          />
+          <span>
+            First job
+            <span className="block text-phx-xs font-semibold text-phx-ink-soft">The last employer&apos;s clearance is not asked.</span>
+          </span>
+        </label>
+      ) : null}
       <span className={fieldLabelClassName}>Notes</span>
       <textarea
         aria-label={`HR notes for ${employee.fullName}`}

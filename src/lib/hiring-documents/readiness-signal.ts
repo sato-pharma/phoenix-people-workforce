@@ -24,6 +24,9 @@ import type {
   HiringDocumentEntry,
 } from "@/lib/hiring-documents/types";
 
+/** The slot holding the clearance from the last employer, by its `joining_form_upload` key. */
+export const LAST_EMPLOYER_CLEARANCE = "previous_employer_clearance";
+
 /**
  * Does this document apply to this person at all?
  *
@@ -45,9 +48,11 @@ import type {
  * what stops this list drifting from the rest of the system, which cost 46 people once already.
  */
 export function hiringDocumentApplies(
-  document: Pick<HiringDocumentDefinition, "isExitDocument">,
-  employee: Pick<HiringDocumentEmployeeRow, "employmentStatus">,
+  document: Pick<HiringDocumentDefinition, "isExitDocument" | "uploadKey">,
+  employee: Pick<HiringDocumentEmployeeRow, "employmentStatus" | "firstJob">,
 ): boolean {
+  // Nobody can clear a person from an employer they never had (owner, 2027-01-01).
+  if (employee.firstJob && document.uploadKey === LAST_EMPLOYER_CLEARANCE) return false;
   if (!document.isExitDocument) return true;
   return hasDepartedEmployment(employee.employmentStatus);
 }
@@ -55,7 +60,7 @@ export function hiringDocumentApplies(
 /** The documents that apply to one person, in the checklist's own order. */
 export function hiringDocumentsFor(
   documents: HiringDocumentDefinition[],
-  employee: Pick<HiringDocumentEmployeeRow, "employmentStatus">,
+  employee: Pick<HiringDocumentEmployeeRow, "employmentStatus" | "firstJob">,
 ): HiringDocumentDefinition[] {
   return documents.filter((document) => hiringDocumentApplies(document, employee));
 }
@@ -186,7 +191,7 @@ export type EmployeePapersStanding = {
 /** What one employee's row says about their papers, counted from the same signal as the workbook. */
 export function employeePapersStanding(
   documents: HiringDocumentDefinition[],
-  employee: Pick<HiringDocumentEmployeeRow, "documents" | "employmentStatus">,
+  employee: Pick<HiringDocumentEmployeeRow, "documents" | "employmentStatus" | "firstJob">,
   today: Date = startOfToday(),
 ): EmployeePapersStanding {
   const standing: EmployeePapersStanding = { missing: 0, noScan: 0, overdue: 0, received: 0, total: 0 };

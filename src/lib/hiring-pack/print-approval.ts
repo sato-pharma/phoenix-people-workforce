@@ -9,7 +9,7 @@
 // AND holding a file. A tick with no file is not an upload. Papers signed on joining (the contract itself) are another
 // group and never count, or nobody could print the first contract.
 
-import { hiringDocumentSignal } from "@/lib/hiring-documents/readiness-signal";
+import { hiringDocumentSignal, LAST_EMPLOYER_CLEARANCE } from "@/lib/hiring-documents/readiness-signal";
 
 /** The seat this holds: Talent Acquisition. Every other seat prints as before. */
 export function printsOnlyCompletePeople(role: string | null | undefined): boolean {
@@ -21,15 +21,19 @@ export type RequiredSlot = { id: string; name: string; uploadKey: string | null 
 /** What is on record for one slot of one person. */
 export type SlotStanding = { files: number; submitted: boolean };
 
-/** The names of the required papers one person still owes. Military service is asked of men only. */
+/**
+ * The names of the required papers one person still owes. Military service is asked of men only, and the last
+ * employer's clearance of nobody in a first job (HR's tick in Hiring Documents; owner, 2027-01-01).
+ */
 export function missingRequiredPapers(
   slots: readonly RequiredSlot[],
   standing: ReadonlyMap<string, SlotStanding>,
-  gender: string | null | undefined,
+  person: { firstJob: boolean; gender: string | null | undefined },
 ): string[] {
-  const female = String(gender ?? "").trim().toLowerCase() === "female";
+  const female = String(person.gender ?? "").trim().toLowerCase() === "female";
   return slots
     .filter((slot) => !(female && slot.uploadKey === "military_status"))
+    .filter((slot) => !(person.firstJob && slot.uploadKey === LAST_EMPLOYER_CLEARANCE))
     .filter((slot) => {
       const held = standing.get(slot.id);
       return (
