@@ -285,6 +285,17 @@ Not a runner job yet. First used 25 Dec 2026 on six bricks.
   An email about it, when he asks for one, goes from production (`railway run`) through the HR reply
   composer's own code, after he approves the exact text.
 
+### Approve a claim he had rejected ("the ones I rejected because of the photos, approve them")
+
+- **Only on his own order, for the claims his words cover.** Read each claim's rejection reason first
+  (`outstation_expense_requests.approval_reason`) and its failed checks: a claim with another fault than the one he
+  named is put to him, never approved with the rest. Never offer this yourself.
+- **Run:** `owner-ops.ts approve-rejected-expense --claim <claim number> --reason "<the note kept on the claim>"`, dry
+  run first, then the same line with `--apply`. One claim per run.
+- **What it does:** the History row's Approve (`decideDeskClaims`): in full, the claim's own version, and refused once
+  the payout month's payroll has its second part confirmed or is published. Nobody is notified.
+- **Proof:** the claim re-read through the desk, approved and waiting for its payroll, or held with the reason.
+
 ## Leave
 
 ### Close the HR approver's own leave that waits on himself ("I already accepted this")
