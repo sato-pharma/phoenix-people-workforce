@@ -81804,6 +81804,67 @@ CREATE TABLE public.satoslim_order_sync_state (
 ALTER TABLE public.satoslim_order_sync_state OWNER TO postgres;
 
 --
+-- Name: satoslim_pharmacist_sends; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_pharmacist_sends (
+    wa_id text NOT NULL,
+    template text NOT NULL,
+    sent_at timestamp with time zone NOT NULL,
+    failure text
+);
+
+ALTER TABLE public.satoslim_pharmacist_sends OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_pharmacist_sends; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_pharmacist_sends IS 'One row for each pharmacist and paid WhatsApp template. Written before the send: losing the insert race means it already went. failure = why Meta refused it; it is never sent again.';
+
+--
+-- Name: satoslim_pharmacists; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_pharmacists (
+    wa_id text NOT NULL,
+    source text NOT NULL,
+    agreed_at timestamp with time zone,
+    agreed_how text,
+    pharmacy text,
+    answers jsonb DEFAULT '{}'::jsonb NOT NULL,
+    last_inbound_at timestamp with time zone,
+    last_sent_at timestamp with time zone,
+    team_answered_through timestamp with time zone,
+    team_answered_at timestamp with time zone,
+    team_answered_by_hr_id text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT satoslim_pharmacists_agreed_check CHECK (((agreed_at IS NULL) = (agreed_how IS NULL))),
+    CONSTRAINT satoslim_pharmacists_source_check CHECK ((source = ANY (ARRAY['wrote_first'::text, 'written_to'::text]))),
+    CONSTRAINT satoslim_pharmacists_wa_id_check CHECK ((wa_id ~ '^[0-9]{8,15}$'::text))
+);
+
+ALTER TABLE public.satoslim_pharmacists OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_pharmacists; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_pharmacists IS 'Pharmacy WhatsApp numbers of the Satoslim pharmacists'' campaign, and their side of the chat. A number here is answered as a pharmacist, never asked for a CV.';
+
+--
+-- Name: COLUMN satoslim_pharmacists.agreed_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_pharmacists.agreed_at IS 'When this pharmacist said yes to messages from us. Null = never: no paid message goes to this number.';
+
+--
+-- Name: COLUMN satoslim_pharmacists.agreed_how; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_pharmacists.agreed_how IS 'How the yes was given: the button in the chat, or where and by whom it was taken.';
+
+--
 -- Name: satoslim_reorder_reminders; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -82027,6 +82088,7 @@ CREATE TABLE public.satoslim_whatsapp_settings (
     address_form_name text,
     reorder_enabled boolean DEFAULT false NOT NULL,
     reorder_daily_cap integer DEFAULT 20 NOT NULL,
+    pharmacists_private jsonb,
     CONSTRAINT satoslim_whatsapp_settings_id_check CHECK ((id = 1)),
     CONSTRAINT satoslim_whatsapp_settings_reorder_daily_cap_check CHECK (((reorder_daily_cap >= 1) AND (reorder_daily_cap <= 100)))
 );
@@ -82092,6 +82154,12 @@ COMMENT ON COLUMN public.satoslim_whatsapp_settings.reorder_enabled IS 'True = o
 --
 
 COMMENT ON COLUMN public.satoslim_whatsapp_settings.reorder_daily_cap IS 'The most reorder reminders in one Cairo day.';
+
+--
+-- Name: COLUMN satoslim_whatsapp_settings.pharmacists_private; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_whatsapp_settings.pharmacists_private IS 'What pharmacists read and the open code may not hold: body, profit, file (words), profit_picture (a path in whatsapp-inbox-media), group_link. Null = not saved yet.';
 
 --
 -- Name: sensitive_data_access_audit; Type: TABLE; Schema: public; Owner: postgres
@@ -91590,6 +91658,20 @@ ALTER TABLE ONLY public.satoslim_order_returns
 
 ALTER TABLE ONLY public.satoslim_order_sync_state
     ADD CONSTRAINT satoslim_order_sync_state_pkey PRIMARY KEY (id);
+
+--
+-- Name: satoslim_pharmacist_sends satoslim_pharmacist_sends_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_pharmacist_sends
+    ADD CONSTRAINT satoslim_pharmacist_sends_pkey PRIMARY KEY (wa_id, template);
+
+--
+-- Name: satoslim_pharmacists satoslim_pharmacists_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_pharmacists
+    ADD CONSTRAINT satoslim_pharmacists_pkey PRIMARY KEY (wa_id);
 
 --
 -- Name: satoslim_reorder_reminders satoslim_reorder_reminders_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -107164,6 +107246,13 @@ ALTER TABLE ONLY public.sales_records
     ADD CONSTRAINT sales_records_manager_hr_id_fkey FOREIGN KEY (manager_hr_id) REFERENCES public.employees(hr_id);
 
 --
+-- Name: satoslim_pharmacist_sends satoslim_pharmacist_sends_wa_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_pharmacist_sends
+    ADD CONSTRAINT satoslim_pharmacist_sends_wa_id_fkey FOREIGN KEY (wa_id) REFERENCES public.satoslim_pharmacists(wa_id) ON DELETE CASCADE;
+
+--
 -- Name: satoslim_reorder_reminders satoslim_reorder_reminders_easy_orders_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -114352,6 +114441,18 @@ ALTER TABLE public.satoslim_order_returns ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.satoslim_order_sync_state ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_pharmacist_sends; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_pharmacist_sends ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_pharmacists; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_pharmacists ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: satoslim_reorder_reminders; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -125762,6 +125863,18 @@ GRANT ALL ON TABLE public.satoslim_order_returns TO service_role;
 --
 
 GRANT ALL ON TABLE public.satoslim_order_sync_state TO service_role;
+
+--
+-- Name: TABLE satoslim_pharmacist_sends; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_pharmacist_sends TO service_role;
+
+--
+-- Name: TABLE satoslim_pharmacists; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_pharmacists TO service_role;
 
 --
 -- Name: TABLE satoslim_reorder_reminders; Type: ACL; Schema: public; Owner: postgres

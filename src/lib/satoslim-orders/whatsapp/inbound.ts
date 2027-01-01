@@ -5,6 +5,9 @@ import { logError, logInfo } from "@/lib/observability/log";
 import { recruitmentInboxLine } from "@/lib/whatsapp-inbox/lines";
 
 import { alertSatoslimTeam } from "./alert";
+import { handlePharmacist } from "./pharmacists";
+import { pharmacistComesFirst, pharmacistTakes } from "./pharmacists-shape";
+import { pharmacistsAmong } from "./pharmacists-store";
 import { handleReorderReply, keepOptOut } from "./reorder-chat";
 import { asksToStopMessages, isReorderTap, toldNotToTake } from "./reorder-shape";
 import { reorderRemindersTo } from "./reorder-store";
@@ -59,6 +62,9 @@ import {
  * address-form-chat.ts. AN ANSWER TO THE REORDER REMINDER (reorder.ts) arrives weeks after its order's chat, so
  * whoever got one in the last seven days is taken here too, and is answered by reorder-chat.ts.
  *
+ * A PHARMACIST OF THE CAMPAIGN (pharmacists-shape.ts, 1 Jan 2027) is taken message by message and answered by
+ * pharmacists.ts, unless the number's own order is being confirmed by a newer message.
+ *
  * Each answer is saved the moment it arrives, before anything is sent back. A free-form reply after the buyer's 24-hour
  * window has closed is refused by Meta (`window_closed`) and simply not sent.
  */
@@ -70,9 +76,9 @@ export async function takeSatoslimMessages(payload: unknown, now = new Date()): 
     const senders = satoslimCandidateSenders(payload, lineId);
     if (senders.length === 0) return { payload, taken: [] };
     const tapped = new Set(satoslimCandidateSenders(payload, lineId, isReorderTap));
-    const [rows, reminded] = await Promise.all([routableConversationsFor(senders, now), reorderRemindersTo(senders, now, tapped)]);
+    const [rows, reminded, pharmacists] = await Promise.all([routableConversationsFor(senders, now), reorderRemindersTo(senders, now, tapped), pharmacistsAmong(senders)]);
     const buyers = new Set([...rows.filter((row) => row.wa_id && pickConversation([row], now)).map((row) => row.wa_id!), ...reminded.keys()]);
-    return splitSatoslimDelivery(payload, lineId, buyers);
+    return splitSatoslimDelivery(payload, lineId, buyers, (inbound) => pharmacistTakes(inbound, pharmacists.get(inbound.waId) ?? null, now));
   } catch (error) {
     logError("Satoslim WhatsApp split failed; the delivery goes on untouched", { error, labels: { event: "satoslim_whatsapp_split_threw" } });
     return { payload, taken: [] };
@@ -92,6 +98,11 @@ const SAVE_ATTEMPTS = 4;
 async function handleOne(inbound: SatoslimInbound, now: Date): Promise<string> {
   const tapped = isReorderTap(inbound);
   const reminder = (await reorderRemindersTo([inbound.waId], now, new Set(tapped ? [inbound.waId] : []))).get(inbound.waId) ?? null;
+  const pharmacist = (await pharmacistsAmong([inbound.waId])).get(inbound.waId) ?? null;
+  if (pharmacistTakes(inbound, pharmacist, now)) {
+    const order = pickConversation(await routableConversationsFor([inbound.waId], now), now);
+    if (pharmacistComesFirst(inbound, pharmacist, order?.template_sent_at ?? null)) return handlePharmacist(inbound, now);
+  }
   // Kept across the attempts: a voice note is listened to once, and its own claim is not a duplicate.
   let heard: string | null | undefined;
   for (let attempt = 1; attempt <= SAVE_ATTEMPTS; attempt += 1) {
