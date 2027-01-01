@@ -674,13 +674,13 @@ export async function loadManagerOwnVisitRows(input: {
  */
 export async function loadManagerVisitFixes(
   visitIds: ReadonlyArray<string>,
-): Promise<Array<{ id: string; lat: number | null; lon: number | null; customerId: string | null }>> {
-  const out: Array<{ id: string; lat: number | null; lon: number | null; customerId: string | null }> = [];
+): Promise<Array<{ accuracyMeters: number | null; id: string; lat: number | null; lon: number | null; customerId: string | null }>> {
+  const out: Array<{ accuracyMeters: number | null; id: string; lat: number | null; lon: number | null; customerId: string | null }> = [];
   for (const part of chunk(dedupeIds(visitIds), 100)) {
-    const { data, error } = await getSupabaseAdmin().from("phoenix_crm_manager_visits").select("id, lat, lon, customer_id").in("id", part);
+    const { data, error } = await getSupabaseAdmin().from("phoenix_crm_manager_visits").select("id, lat, lon, accuracy_meters, customer_id").in("id", part);
     if (error) throw new Error(`Could not read where the district managers' visits were logged: ${error.message}`);
-    for (const row of (data ?? []) as Array<{ id: string; lat: number | null; lon: number | null; customer_id: string | null }>) {
-      out.push({ customerId: row.customer_id ? String(row.customer_id) : null, id: String(row.id), lat: row.lat, lon: row.lon });
+    for (const row of (data ?? []) as Array<{ accuracy_meters: number | string | null; id: string; lat: number | null; lon: number | null; customer_id: string | null }>) {
+      out.push({ accuracyMeters: row.accuracy_meters === null ? null : Number(row.accuracy_meters), customerId: row.customer_id ? String(row.customer_id) : null, id: String(row.id), lat: row.lat, lon: row.lon });
     }
   }
   return out;

@@ -387,8 +387,10 @@ function pricerGuards() {
   assert.deepEqual(readDmWorkAllowance(flagged.record)?.evidenceFlags, ["Offline gallery ticket."], "a flag survives the re-price");
   assert.match(server, /evidenceFlags: previous\?\.evidenceFlags/);
 
-  // A day he worked alone is one whose EVERY field visit is his own, and it is read through the one door.
-  assert.match(server, /\(d\.own \?\? 0\) > 0 && d\.own === d\.total && !byDay\.has\(d\.date\)/, "HEADLINE: a day a rep logged with him, a late one included, is never judged as a single day");
+  // A day he worked alone holds his own visits and no double visit he could have confirmed, read through the one door.
+  assert.match(server, /\(d\.own \?\? 0\) > 0 && !byDay\.has\(d\.date\)/, "HEADLINE: a day with a double visit to confirm is never judged as a single day");
+  assert.match(server, /\(fix\?\.accuracyMeters \?\? 0\) <= VISIT_MAX_ACCURACY_METERS/, "HEADLINE: a location too rough to confirm a double visit does not pay a single day");
+  assert.match(server, /!row\.enteredByAdmin/, "a visit the administrator entered for him is never the day's last");
   const singles = server.slice(server.indexOf("async function readOwnSingleVisits("), server.indexOf("type ConfirmationRead"));
   assert.match(singles, /loadManagerOwnVisitRows\(/);
   assert.match(singles, /arrivedBeforeDayClosed\(\{ created_at: row\.loggedAt, visit_date: row\.date \}\)/, "a visit entered after the day closed is never its first or last");

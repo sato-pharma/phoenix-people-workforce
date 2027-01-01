@@ -115,7 +115,9 @@ export async function readDmDoubleVisits(managerHrId: string, start: string, end
 
 /**
  * His own single visits on the days he worked alone, by day, each with whether it carries a location (owner,
- * 1 Jan 2027). One logged after its CRM day closed is left out, as a late double visit is. A failed read throws.
+ * 1 Jan 2027), no rougher than a double visit's confirmation may be. One logged after its CRM day closed is left
+ * out, as a late double visit is, and so is one the administrator entered for him: it never carries a location, so
+ * it must not become the day's last visit and take a located day to nothing. A failed read throws.
  */
 async function readOwnSingleVisits(managerHrId: string, days: string[]): Promise<Map<string, DmSingleVisit[]>> {
   const out = new Map<string, DmSingleVisit[]>();
@@ -123,13 +125,14 @@ async function readOwnSingleVisits(managerHrId: string, days: string[]): Promise
   const wanted = new Set(days);
   const sorted = [...days].sort();
   const rows = (await loadManagerOwnVisitRows({ end: sorted[sorted.length - 1], managerHrIds: [managerHrId], start: sorted[0] })).filter(
-    (row) => wanted.has(row.date) && row.loggedAt && arrivedBeforeDayClosed({ created_at: row.loggedAt, visit_date: row.date }),
+    (row) => wanted.has(row.date) && !row.enteredByAdmin && row.loggedAt && arrivedBeforeDayClosed({ created_at: row.loggedAt, visit_date: row.date }),
   );
   const fixes = new Map((await loadManagerVisitFixes(rows.map((row) => managerOwnVisitUuid(row.id)))).map((fix) => [fix.id, fix]));
   for (const row of rows) {
     const fix = fixes.get(managerOwnVisitUuid(row.id));
     const list = out.get(row.date) ?? [];
-    list.push({ capturedAt: String(row.loggedAt), hasLocation: num(fix?.lat) !== null && num(fix?.lon) !== null, id: managerOwnVisitUuid(row.id) });
+    const hasLocation = num(fix?.lat) !== null && num(fix?.lon) !== null && (fix?.accuracyMeters ?? 0) <= VISIT_MAX_ACCURACY_METERS;
+    list.push({ capturedAt: String(row.loggedAt), hasLocation, id: managerOwnVisitUuid(row.id) });
     out.set(row.date, list);
   }
   return out;
@@ -420,9 +423,9 @@ export async function priceDmWorkAllowance(
     byDay.set(v.visitDate, list);
   }
   const counts = new Map(workload.dateBreakdown.map((d) => [d.date, d]));
-  // A day he worked alone: every field visit counted that day is his own. A day a rep logged with him, a late
-  // one included, keeps the double-visit rule.
-  const aloneDays = workload.dateBreakdown.filter((d) => (d.own ?? 0) > 0 && d.own === d.total && !byDay.has(d.date)).map((d) => d.date);
+  // A day he worked alone: visits of his own, and no double visit he could have confirmed. A rep's visit that
+  // synced after the day closed is not one (readDmDoubleVisits), so it never takes a located day to nothing.
+  const aloneDays = workload.dateBreakdown.filter((d) => (d.own ?? 0) > 0 && !byDay.has(d.date)).map((d) => d.date);
   const singles = await readOwnSingleVisits(hrId, aloneDays);
   const work = (date: string): DmTripDayWork => ({
     am: counts.get(date)?.am ?? 0,
