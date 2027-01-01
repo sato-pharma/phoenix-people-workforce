@@ -12,9 +12,9 @@ AGENTS.md and `.claude/rules/`; when a rule names a note, say you cannot open it
 
 **Local sessions ignore this mirror** — they have the live originals under `~/.claude/`.
 
-## What is here (generated 30 Dec 2026, 21:01 Cairo)
+## What is here (generated 1 Jan 2027, 03:07 Cairo)
 - Global standing rules: 14.1 KB
-- Pinned laptop hooks: **9** in `laptop-hooks/` (274.1 KB) — scratchpad-guard.mjs, next-step-capture.mjs, risky-allow-guard.mjs, memory-guard.mjs, dev-server-reaper.mjs, weekly-review-readonly.mjs, spawn-probe.mjs, session-recall.mjs, lib/recall-glossary.mjs
+- Pinned laptop hooks: **9** in `laptop-hooks/` (288.0 KB) — scratchpad-guard.mjs, next-step-capture.mjs, risky-allow-guard.mjs, memory-guard.mjs, dev-server-reaper.mjs, weekly-review-readonly.mjs, spawn-probe.mjs, session-recall.mjs, lib/recall-glossary.mjs
 
 `laptop-hooks/` is **not for a cloud session to read.** One of them runs there by itself:
 `session-recall.mjs`, started by `.claude/hooks/session-recall-cloud.mjs`, which gives a compacted
