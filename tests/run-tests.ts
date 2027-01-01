@@ -3037,6 +3037,7 @@ import { runTargetsUploadedNotificationTests } from "./targets-uploaded-notifica
 import { runSatoslimAddressFormTests } from "./satoslim-address-form.test.ts";
 import { runSatoslimBotFollowupsTests } from "./satoslim-bot-followups.test.ts";
 import { runSatoslimReorderReminderTests } from "./satoslim-reorder-reminder.test.ts";
+import { runSatoslimPharmacistsTests } from "./satoslim-pharmacists.test.ts";
 import { runSatoslimCommentReadingsTests } from "./satoslim-comment-readings.test.ts";
 import { runSatoslimCommentRepliesTests } from "./satoslim-comment-replies.test.ts";
 import { runSatoslimEasyOrdersWritesTests } from "./satoslim-easy-orders-writes.test.ts";
@@ -12019,6 +12020,11 @@ await runTest(
 await runTest(
   "a Satoslim buyer who confirmed gets one paid reorder reminder before the boxes run out (15 days a box), and never one who cancelled, returned, ordered again, was told not to take it, wrote of a side effect or asked for no more: off by default, production only, 10:00 to 21:00 Cairo, after Meta's approval, under the day's cap and the line's room, claimed before the send, and an answer to it never changes the old order",
   runSatoslimReorderReminderTests,
+);
+
+await runTest(
+  "a Satoslim pharmacist is answered on the number that confirms the orders, never asked for a CV: by the two pictures, or by a person; a stop is kept first, January's offer ends with January, and the paid message goes only to a number that said yes",
+  runSatoslimPharmacistsTests,
 );
 
 await runTest(

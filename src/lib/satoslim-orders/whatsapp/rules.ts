@@ -606,12 +606,12 @@ export type SatoslimSplit = { payload: unknown; taken: SatoslimInbound[] };
  * Takes the messages on `lineId` whose sender is in `buyerWaIds` out of the delivery, modelled on the approvals line's
  * split — but per MESSAGE, not per change, because an applicant's CV and a buyer's answer can share one change.
  * Statuses (ticks) stay where they are. The very same object comes back when nothing was taken; the input is never
- * mutated.
+ * mutated. `also` picks single messages of anybody else: a pharmacist's (./pharmacists-shape.ts).
  */
-export function splitSatoslimDelivery(payload: unknown, lineId: string | null, buyerWaIds: ReadonlySet<string>): SatoslimSplit {
+export function splitSatoslimDelivery(payload: unknown, lineId: string | null, buyerWaIds: ReadonlySet<string>, also?: (inbound: SatoslimInbound) => boolean): SatoslimSplit {
   const id = lineId?.trim();
   const root = asRecord(payload);
-  if (!id || !root || !Array.isArray(root.entry) || buyerWaIds.size === 0) return { payload, taken: [] };
+  if (!id || !root || !Array.isArray(root.entry) || (buyerWaIds.size === 0 && !also)) return { payload, taken: [] };
   const taken: SatoslimInbound[] = [];
   const entry = root.entry.map((rawEntry) => {
     const entryRecord = asRecord(rawEntry);
@@ -624,9 +624,8 @@ export function splitSatoslimDelivery(payload: unknown, lineId: string | null, b
       if (String(asRecord(value.metadata)?.phone_number_id ?? "").trim() !== id) return rawChange;
       const kept = value.messages.filter((rawMessage) => {
         const from = asText(asRecord(rawMessage)?.from);
-        if (!from || !buyerWaIds.has(from)) return true;
-        const inbound = readSatoslimInbound(rawMessage, id);
-        if (!inbound) return true;
+        const inbound = from ? readSatoslimInbound(rawMessage, id) : null;
+        if (!from || !inbound || !(buyerWaIds.has(from) || also?.(inbound))) return true;
         // A filled-in WhatsApp form is a job applicant's: Satoslim sends none, and an applicant can be a buyer too.
         if (asRecord(asRecord(asRecord(rawMessage)?.interactive)?.nfm_reply)) return true;
         taken.push(inbound);
