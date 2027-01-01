@@ -108,6 +108,9 @@ const defaultTelegramPolicies: TelegramModulePolicy[] = [
   // the same miss direct_orders and market_awareness carry above. Not genericOnly: the message names the
   // line and the month and carries no figure.
   { enabled: true, genericOnly: false, module: "sales", notes: "Monthly Closing published to everyone seated on the line; names the line and the month, no sales figure.", optional: false },
+  // A pharmacist waits for an answer or an invoice check (owner, 1 Jan 2027: Telegram and in-app, both). Without this row the
+  // fail-safe below drops the Telegram copy silently. Every other Satoslim notice names its own channels, without Telegram.
+  { enabled: true, genericOnly: false, module: "satoslim", notes: "A pharmacist waits: to the one person who answers, or who checks invoices. Never the pharmacist's name, number or words.", optional: false },
 ];
 
 function cleanModule(value: unknown) {

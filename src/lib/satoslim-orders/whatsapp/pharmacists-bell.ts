@@ -6,7 +6,8 @@ import { SATOSLIM_PHARMACIST_HR_IDS, type SatoslimPharmacistWork } from "../acce
 
 /**
  * Tells the one person a pharmacist waits for (owner, 1 Jan 2027): a question rings A-9, an invoice rings OF-0001. The bell
- * and the phone, never email. It never says who the pharmacist is or what was written: both stay on the page.
+ * and Telegram, both (owner, the same day, in place of the phone's own alert), never email, not even when Telegram fails
+ * (operator-watch-channel-guard.ts). It never says who the pharmacist is or what was written: both stay on the page.
  *
  * Production only, and it never throws: the pharmacist has been answered and the list holds the message either way. A bell
  * that could not ring is an error, which the error log sends to the Super Admin.
@@ -29,7 +30,7 @@ export async function ringForPharmacist(work: SatoslimPharmacistWork, wamid: str
   try {
     const { actionUrl, message, title } = NOTICES[work];
     await createSystemNotificationForRecipients(
-      { actionUrl, actorId: "satoslim-pharmacists", category: "general", channels: ["in_app", "push"], eventType: work === "questions" ? "satoslim_pharmacist_question" : "satoslim_pharmacist_invoice", message, metadata: { idempotencyKey: `satoslim_pharmacist_${work}:${wamid}` }, module: "satoslim", priority: "normal", title },
+      { actionUrl, actorId: "satoslim-pharmacists", category: "general", channels: ["in_app", "telegram"], eventType: work === "questions" ? "satoslim_pharmacist_question" : "satoslim_pharmacist_invoice", message, metadata: { idempotencyKey: `satoslim_pharmacist_${work}:${wamid}` }, module: "satoslim", priority: "normal", title },
       [...SATOSLIM_PHARMACIST_HR_IDS[work]],
     );
   } catch (error) {
