@@ -110,7 +110,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ hrId
     // PRINTING WAITS FOR THE REQUIRED HIRING PAPERS (owner, 2027-01-01; print-approval.ts). A page to read and fill
     // is still served, and prints blank; a file is a print whatever `preview` says.
     const isPreview = url.searchParams.get("preview") === "1";
-    const asFile = url.searchParams.get("format") === "pdf";
+    const format = url.searchParams.get("format");
+    const asFile = format === "pdf";
     const fieldListOnly = url.searchParams.get("inventory") === "1";
     if (!fieldListOnly && (!isPreview || asFile)) await assertPrintOpen(access, hrId);
     const printsBlank = !fieldListOnly && isPreview && (await printLockFor(access, hrId)).locked;

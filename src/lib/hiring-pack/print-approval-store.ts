@@ -291,7 +291,7 @@ async function tellWhoAsked(row: RequestRow, decision: "approved" | "rejected", 
   const employee = (await nameReader([row.employee_hr_id]))(row.employee_hr_id);
   const approved = decision === "approved";
   await raiseApproval({ decision, module: "hr_forms", step: "decided" }, { via: "notices", notice: {
-      actionUrl: `/hr/hiring-pack?hrId=${encodeURIComponent(row.employee_hr_id)}`,
+      actionUrl: `/hiring-pack?hrId=${encodeURIComponent(row.employee_hr_id)}`,
       actorId: by,
       category: "general",
       channels: ["in_app", "push"],
