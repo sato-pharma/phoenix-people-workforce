@@ -9,6 +9,8 @@ import { handleSatoslimInbound, takeSatoslimMessages } from "../src/lib/satoslim
 import { writeToPharmacists, type PharmacistsSendDeps } from "../src/lib/satoslim-orders/whatsapp/pharmacists-send.ts";
 import {
   decidePharmacistStep,
+  PHARMACIST_ALERTED,
+  pharmacistAlertDue,
   pharmacistComesFirst,
   pharmacistOpens,
   NO_PHARMACISTS_PRIVATE,
@@ -22,7 +24,9 @@ import {
   SATOSLIM_PHARMACISTS_WORDS,
   type PharmacistRow,
 } from "../src/lib/satoslim-orders/whatsapp/pharmacists-shape.ts";
-import { markPharmacistAnswered, pharmacistsToWrite, readPharmacistsBoard } from "../src/lib/satoslim-orders/whatsapp/pharmacists-store.ts";
+import { canDoSatoslimPharmacistWork, SATOSLIM_PHARMACIST_HR_IDS } from "../src/lib/satoslim-orders/access.ts";
+import { handlePharmacist } from "../src/lib/satoslim-orders/whatsapp/pharmacists.ts";
+import { markPharmacistDone, pharmacistsToWrite, readPharmacistsList } from "../src/lib/satoslim-orders/whatsapp/pharmacists-store.ts";
 import type { SatoslimInbound } from "../src/lib/satoslim-orders/whatsapp/rules.ts";
 import { withPostgrestStandIn, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
 
@@ -35,7 +39,7 @@ const NOON = new Date("2027-01-05T12:00:00.000Z");
 const ago = (ms: number, from = NOON) => new Date(from.getTime() - ms).toISOString();
 const OPENING = "من صيدلية، وعايزين الحسبة والعرض";
 
-const row = (over: Partial<PharmacistRow> = {}): PharmacistRow => ({ agreed_at: null, answers: {}, created_at: ago(DAY), last_inbound_at: null, last_sent_at: ago(DAY), pharmacy: null, source: "written_to", team_answered_through: null, wa_id: WHO, ...over });
+const row = (over: Partial<PharmacistRow> = {}): PharmacistRow => ({ agreed_at: null, answers: {}, created_at: ago(DAY), invoices_checked_through: null, last_inbound_at: null, last_sent_at: ago(DAY), pharmacy: null, source: "written_to", team_answered_through: null, wa_id: WHO, ...over });
 const inbound = (over: Partial<SatoslimInbound>): SatoslimInbound => ({ messageType: "text", phoneNumberId: LINE, replyId: null, text: null, waId: WHO, wamid: "w", ...over });
 const typed = (text: string) => inbound({ text });
 const press = (replyId: string) => inbound({ messageType: "button", replyId, text: "زرار" });
@@ -112,6 +116,10 @@ function checkAnswers() {
   assert.deepEqual([more.send.length, (more.answers.files as string[]).length], [0, 2], "three photos at once are thanked once and all counted");
   assert.deepEqual([step(typed("شكرا")).send.length, step(inbound({ messageType: "reaction" })).send.length], [0, 0]);
 
+  // Each list has its own six hours.
+  const told = { [PHARMACIST_ALERTED.questions]: ago(60 * 60 * 1000) };
+  assert.deepEqual([pharmacistAlertDue("questions", told, NOON), pharmacistAlertDue("invoices", told, NOON), pharmacistAlertDue("questions", { alerted_at: ago(7 * 60 * 60 * 1000) }, NOON)], [false, true, true]);
+
   // February: no message states January's offer.
   const february = new Date("2027-02-01T10:00:00.000Z");
   for (const late of [press(PRESS.profit), typed("بكام"), typed("ساتوسليم")]) {
@@ -129,7 +137,7 @@ function checkWordsAndPictures() {
   for (const title of [...Object.values(buttons), SATOSLIM_PHARMACISTS_WORDS.welcomeYes, SATOSLIM_PHARMACISTS_WORDS.welcomeNo]) assert.ok(title.length <= 20, `WhatsApp's button limit: ${title}`);
   for (const banned of ["آمن", "أمان", "كيلو", "حرق", "دهون", "شهية", "تخسيس", "مضمون", "كورس", "نص ساعة", "قبل الأكل", "6059"]) assert.ok(!all.some((words) => words.includes(banned)), `🔴 ${banned}`);
   // 🔴 The repository is public: no price, margin or offer, and no group link, in anything it holds.
-  const here = ["pharmacists-shape.ts", "pharmacists-store.ts", "pharmacists.ts", "pharmacists-send.ts"].map((file) => readFileSync(`src/lib/satoslim-orders/whatsapp/${file}`, "utf8"));
+  const here = ["pharmacists-shape.ts", "pharmacists-store.ts", "pharmacists.ts", "pharmacists-send.ts", "pharmacists-bell.ts"].map((file) => readFileSync(`src/lib/satoslim-orders/whatsapp/${file}`, "utf8"));
   here.push(readFileSync("supabase/migrations/20270101141500_satoslim_pharmacists.sql", "utf8"));
   for (const source of here) assert.doesNotMatch(source, /جنيه|كاش باك|\bEGP\b|\d \+ \d|chat\.whatsapp\.com\/[A-Za-z0-9]{10}/, "🔴 the trade price or the group's link is in the open code");
   assert.ok(body.includes("الكبد") && footer.includes("2025/12088"), "the warning and the current number");
@@ -166,7 +174,7 @@ async function checkTheWebhook() {
   const whole = world();
   const group = "https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv";
   whole.tables.satoslim_whatsapp_settings![0]!.pharmacists_private = { group_link: group, profit: "سطر", profit_picture: "satoslim-pharmacists/p.jpg" };
-  whole.storage = (seen) => (seen.target.includes("/object/sign/whatsapp-inbox-media/satoslim-pharmacists/p.jpg") ? { body: { signedURL: "/object/sign/p?token=t" }, status: 200 } : null);
+  whole.storage = (seen) => (/\/object\/sign\/whatsapp-inbox-media\/(?:satoslim-pharmacists\/p|in\/invoice)\.jpg/.test(seen.target) ? { body: { signedURL: "/object/sign/p?token=t" }, status: 200 } : null);
   await withPostgrestStandIn(whole, async () => {
     const held = () => whole.tables.satoslim_pharmacists![0]! as Row & { answers: Record<string, unknown> };
     assert.deepEqual(await say(text("w1", OPENING)), ["satoslim_pharmacist_welcomed"]);
@@ -180,11 +188,23 @@ async function checkTheWebhook() {
     assert.deepEqual(await say({ id: "w4", image: { id: "media-1", mime_type: "image/jpeg" }, type: "image" }), ["satoslim_duplicate"], "a delivery Meta sends twice is answered once");
     assert.equal(sent.length, 4);
 
-    const board = (await readPharmacistsBoard())!;
-    assert.deepEqual([board.people, board.agreed, board.waiting.length, board.waiting[0]!.files], [1, 1, 1, 1], "🔴 an invoice waits for a person");
-    assert.equal(await markPharmacistAnswered(WHO, { byHrId: null, through: "2030-01-01T00:00:00.000Z" }), true);
+    // Two people, two lists: the invoice is not a question, and one mark never clears the other's work.
+    whole.tables.whatsapp_inbox_messages!.push({ contact_wa_id: WHO, direction: "inbound", media_storage_path: "in/invoice.jpg", message_type: "image", phone_number_id: LINE, sent_at: new Date(Date.now() + 60_000).toISOString() });
+    assert.equal((await readPharmacistsList("questions"))!.waiting.length, 0);
+    const invoices = (await readPharmacistsList("invoices"))!.waiting;
+    assert.deepEqual([invoices.length, invoices[0]!.waId, invoices[0]!.pictures.length], [1, WHO, 1], "🔴 an invoice waits, with its picture");
+    assert.match(String(invoices[0]!.pictures[0]!.url), /\/object\/sign\/p\?token=t$/, "the picture opens from the closed store");
+    assert.deepEqual(await say(text("w4b", "الكاش باك هيوصل امتى؟")), ["satoslim_pharmacist_handed_over"]);
+    assert.equal((await readPharmacistsList("questions"))!.waiting[0]!.words[0], "الكاش باك هيوصل امتى؟");
+    assert.equal(await markPharmacistDone("invoices", WHO, { byHrId: "OF-0001", through: String(held().last_inbound_at) }), true);
+    assert.deepEqual([(await readPharmacistsList("questions"))!.waiting.length, (await readPharmacistsList("invoices"))!.waiting.length], [1, 0], "🔴 a checked invoice leaves the question waiting");
+    assert.deepEqual(await say({ id: "w4c", image: { id: "media-2", mime_type: "image/jpeg" }, type: "image" }), ["satoslim_pharmacist_file"]);
+    assert.equal(await markPharmacistDone("questions", WHO, { byHrId: "A-9", through: "2030-01-01T00:00:00.000Z" }), true);
     assert.equal(held().team_answered_through, held().last_inbound_at, "🔒 never past the last message");
-    assert.equal((await readPharmacistsBoard())!.waiting.length, 0);
+    assert.deepEqual([(await readPharmacistsList("questions"))!.waiting.length, (await readPharmacistsList("invoices"))!.waiting.length], [0, 1], "🔴 an answered question leaves the invoice waiting");
+    assert.equal(await markPharmacistDone("invoices", WHO, { byHrId: "OF-0001", through: String(held().last_inbound_at) }), true);
+    assert.deepEqual([(await readPharmacistsList("invoices"))!.waiting.length, held().invoices_checked_by_hr_id, held().team_answered_by_hr_id], [0, "OF-0001", "A-9"]);
+    assert.equal(await markPharmacistDone("invoices", "201099999999", { byHrId: null, through: NOON.toISOString() }), false);
 
     assert.deepEqual(await pharmacistsToWrite("t"), [WHO]);
     assert.deepEqual(await say(tap("w5", "وقّفوا الرسايل", PRESS.stop)), ["satoslim_pharmacist_opted_out"]);
@@ -198,6 +218,19 @@ async function checkTheWebhook() {
     assert.equal(sent.length, 0, "🔴 never told it stopped when it could not be kept");
   }, { env: ENV });
 
+  // Whose bell: a question rings one person, an invoice the other, each once in six hours.
+  const ringing = world([{ ...row({ last_inbound_at: ago(DAY) }) }]);
+  await withPostgrestStandIn(ringing, async () => {
+    const rung: string[] = [];
+    const turn = (over: Partial<SatoslimInbound>) => handlePharmacist(inbound(over), new Date(), async (work, wamid) => void rung.push(`${work}:${wamid}`));
+    await turn({ text: "عندي سؤال", wamid: "r1" });
+    await turn({ messageType: "image", wamid: "r2" });
+    await turn({ text: "الو", wamid: "r3" });
+    await turn({ messageType: "image", wamid: "r4" });
+    await turn({ replyId: PRESS.profit, wamid: "r5" });
+    assert.deepEqual(rung, ["questions:r1", "invoices:r2"], "🔴 each rings its own person, and never twice in a row");
+  }, { env: ENV });
+
   // A stranger, and a database without the tables: the delivery goes on exactly as it came.
   const stranger = delivery(text("w1", "عايز اقدم على وظيفة"));
   await withPostgrestStandIn(world(), async () => assert.equal((await takeSatoslimMessages(stranger, now)).payload, stranger, "🔴 the same delivery, untouched"), { env: ENV });
@@ -205,7 +238,7 @@ async function checkTheWebhook() {
   without.failReads = { satoslim_pharmacists: { body: { code: "PGRST205", message: "no such table" }, status: 404 } };
   await withPostgrestStandIn(without, async () => {
     assert.equal((await takeSatoslimMessages(stranger, now)).payload, stranger);
-    assert.equal(await readPharmacistsBoard(), null);
+    assert.equal(await readPharmacistsList("questions"), null);
   }, { env: ENV });
 }
 
@@ -259,7 +292,24 @@ function checkTheDoors() {
   const fence = readFileSync("src/lib/recruitment/workspace/fence.ts", "utf8");
   assert.match(fence, /\.from\("satoslim_pharmacists"\)\.select\("wa_id"\)\.in\("wa_id", batch\)/, "🔴 trade prices and invoices are hidden from the Talent Acquisition seat");
   const route = readFileSync("app/api/admin/satoslim/chats/answered/route.ts", "utf8");
-  assert.ok(route.indexOf("!canViewSatoslimChats(") < route.indexOf("await markPharmacistAnswered("), "the seat is checked before the mark");
+  assert.doesNotMatch(route, /harmacist/, "the buyers' button marks buyers only");
+  const done = readFileSync("app/api/admin/satoslim/pharmacists/done/route.ts", "utf8");
+  const gate = done.indexOf("!canDoSatoslimPharmacistWork(work, access.role, access.hrId)");
+  assert.ok(gate > done.indexOf("assertSameOriginMutation(request)") && gate < done.indexOf("await markPharmacistDone("), "same origin, then the seat, then the mark");
+  assert.ok(done.indexOf("await writeAuditLog(") > gate, "every press is audited");
+
+  // One person for each list, by HR ID, and the Super Admin for both.
+  const may = (role: Parameters<typeof canDoSatoslimPharmacistWork>[1], hrId: string) => (["questions", "invoices"] as const).map((work) => canDoSatoslimPharmacistWork(work, role, hrId));
+  assert.deepEqual([may("Marketing Manager", "A-9"), may("Employee", "OF-0001"), may("Super Admin", "B-10")], [[true, false], [false, true], [true, true]], "🔒 each his own list");
+  assert.deepEqual([may("Employee", "OF-0002"), may("Marketing Manager", "A-10"), may("CEO", "AA"), may("Talent Acquisition" as never, "B-1")], [[false, false], [false, false], [false, false], [false, false]], "🔒 never a role");
+  assert.deepEqual(SATOSLIM_PHARMACIST_HR_IDS, { invoices: ["OF-0001"], questions: ["A-9"] });
+  assert.match(readFileSync("app/employee-portals/satoslim/comments/page.tsx", "utf8"), /canDoSatoslimPharmacistWork\("questions", access\.role, access\.hrId\) \? <SatoslimPharmacistsPanel work="questions" \/>/);
+  assert.match(readFileSync("src/components/admin/satoslim/satoslim-whatsapp-chats.tsx", "utf8"), /<SatoslimPharmacistsPanel work="invoices" \/>/);
+  // Each bell opens the page its list stands on, and names nobody.
+  const bell = readFileSync("src/lib/satoslim-orders/whatsapp/pharmacists-bell.ts", "utf8");
+  assert.match(bell, /invoices: \{\s*actionUrl: "\/employee-portals\/satoslim\/chats"/);
+  assert.match(bell, /questions: \{\s*actionUrl: "\/employee-portals\/satoslim\/comments"/);
+  assert.match(bell, /channels: \["in_app", "push"\]/);
 }
 
 export async function runSatoslimPharmacistsTests() {

@@ -81839,6 +81839,9 @@ CREATE TABLE public.satoslim_pharmacists (
     team_answered_at timestamp with time zone,
     team_answered_by_hr_id text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    invoices_checked_through timestamp with time zone,
+    invoices_checked_at timestamp with time zone,
+    invoices_checked_by_hr_id text,
     CONSTRAINT satoslim_pharmacists_agreed_check CHECK (((agreed_at IS NULL) = (agreed_how IS NULL))),
     CONSTRAINT satoslim_pharmacists_source_check CHECK ((source = ANY (ARRAY['wrote_first'::text, 'written_to'::text]))),
     CONSTRAINT satoslim_pharmacists_wa_id_check CHECK ((wa_id ~ '^[0-9]{8,15}$'::text))
@@ -81863,6 +81866,12 @@ COMMENT ON COLUMN public.satoslim_pharmacists.agreed_at IS 'When this pharmacist
 --
 
 COMMENT ON COLUMN public.satoslim_pharmacists.agreed_how IS 'How the yes was given: the button in the chat, or where and by whom it was taken.';
+
+--
+-- Name: COLUMN satoslim_pharmacists.invoices_checked_through; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_pharmacists.invoices_checked_through IS 'The pictures this pharmacist sent up to here were checked. Apart from team_answered_through: two people, two lists.';
 
 --
 -- Name: satoslim_reorder_reminders; Type: TABLE; Schema: public; Owner: postgres

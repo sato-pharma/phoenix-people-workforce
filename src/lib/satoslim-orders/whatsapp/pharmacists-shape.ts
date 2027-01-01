@@ -9,6 +9,7 @@
 // reach the chat through `PharmacistsPrivate`.
 // 🔴 January's offer is January's alone. From 1 February no message here states it: whoever asks is passed to a person.
 
+import type { SatoslimPharmacistWork } from "../access";
 import { healthConditionsIn, reportsSideEffect } from "./health-conditions";
 import { asksToStopMessages } from "./reorder-shape";
 import { keepLast, normaliseArabic, SATOSLIM_ALERT_EVERY_MS, type SatoslimAnswers, type SatoslimInbound } from "./rules";
@@ -35,11 +36,11 @@ export const SATOSLIM_PHARMACISTS_PAYLOADS = {
 } as const;
 
 export const SATOSLIM_PHARMACISTS_WORDS = {
-  file: "وصلت، شكرًا يا دكاترة.\nلو دي الفاتورة المختومة: هنراجع الختم والرقم والتاريخ وعدد العلب. ولو فيها حاجة ناقصة، هنقول لكم هنا.",
+  file: "وصلت، شكرًا يا دكاترة.\nلو دي الفاتورة المختومة: هنراجع الختم والرقم والتاريخ وعدد العلب. ولو فيها حاجة ناقصة، هنكلمكم.",
   group: "عشان تتابعوا العروض أول بأول، ادخلوا جروب الصيادلة:",
-  handoff: "وصلت رسالتكم يا دكاترة. حد من الفريق هيرد عليكم هنا.",
+  handoff: "وصلت رسالتكم يا دكاترة. حد من الفريق هيكلمكم على واتساب.",
   inside: "كله مكتوب على العلبة.",
-  offerOver: "عرض يناير خلص. حد من الفريق هيرد عليكم هنا بالمتاح دلوقتي.",
+  offerOver: "عرض يناير خلص. حد من الفريق هيكلمكم على واتساب بالمتاح دلوقتي.",
   profit: "ابعتوا صورة الفاتورة المختومة هنا.",
   stopped: "تمام، مش هنبعت لكم عروض تاني.\nلو احتجتوا أي حاجة، ابعتوا «ساتوسليم» في أي وقت.",
   welcome:
@@ -94,6 +95,7 @@ export type PharmacistRow = {
   last_inbound_at: string | null;
   last_sent_at: string | null;
   team_answered_through: string | null;
+  invoices_checked_through: string | null;
   created_at: string;
 };
 
@@ -160,8 +162,8 @@ export type PharmacistStep = {
   /** Set the moment the pharmacist says yes to more messages. */
   agreed?: true;
   pharmacy?: string;
-  /** What a person is told. */
-  forAPerson?: string;
+  /** Whose bell rings: whoever answers questions, or whoever checks invoices. */
+  forAPerson?: SatoslimPharmacistWork;
 };
 
 const PROFIT_WORDS = /(?:^| )(?:و|ب)?(?:ال)?(?:بكام|كام|سعر|سعره|اسعار|مكسب|نكسب|هنكسب|ربح|هامش|خصم|عرض|عروض|حسبه)(?: |$)/;
@@ -192,17 +194,17 @@ const PROFIT = [SATOSLIM_PHARMACISTS_PAYLOADS.profit, LABEL.profit] as const;
 const STOP = [SATOSLIM_PHARMACISTS_PAYLOADS.stop, LABEL.stop] as const;
 
 /** One message of a pharmacist: what is kept and what is sent back. `baseUrl` is the app's public address. Pure. */
-export function decidePharmacistStep(row: PharmacistRow | null, inbound: SatoslimInbound, ctx: { baseUrl: string; now: Date; closed: PharmacistsPrivate }): PharmacistStep {
+export function decidePharmacistStep(row: PharmacistRow | null, inbound: SatoslimInbound, ctx: { baseUrl: string; now: Date; closed: PharmacistsPrivate; /** The time this turn is saved under, so what waits and the mark that ends it read one clock. */ stamp?: string }): PharmacistStep {
   const W = SATOSLIM_PHARMACISTS_WORDS;
   const before = row?.answers ?? {};
-  const at = ctx.now.toISOString();
+  const at = ctx.stamp ?? ctx.now.toISOString();
   const picture = (which: keyof typeof SATOSLIM_PHARMACISTS_PICTURES) => `${ctx.baseUrl.replace(/\/+$/, "")}${SATOSLIM_PHARMACISTS_PICTURES[which]}`;
   const said = inbound.text?.trim().slice(0, 500) || null;
 
   const person = (words: string, reply: string = W.handoff): PharmacistStep => {
     // Told once: what is written after it only joins the list, until somebody presses Answered.
     const waiting = typeof before.handed_at === "string" && !(row?.team_answered_through && Date.parse(row.team_answered_through) >= Date.parse(before.handed_at));
-    return { answers: { ...before, handed_at: waiting ? before.handed_at : at, needs_human: keepLast(before.needs_human, words, 10) }, forAPerson: words, outcome: waiting ? "kept" : "handed_over", send: waiting ? [] : [text(reply)] };
+    return { answers: { ...before, handed_at: waiting ? before.handed_at : at, needs_human: keepLast(before.needs_human, words, 10) }, forAPerson: "questions", outcome: waiting ? "kept" : "handed_over", send: waiting ? [] : [text(reply)] };
   };
   const profit = (): PharmacistStep => {
     if (offerOver(ctx.now)) return person(said ?? LABEL.profit, W.offerOver);
@@ -228,8 +230,7 @@ export function decidePharmacistStep(row: PharmacistRow | null, inbound: Satosli
   if (inbound.messageType === "image" || inbound.messageType === "document") {
     const thanked = typeof before.file_thanked_at === "string" && ctx.now.getTime() - Date.parse(before.file_thanked_at) < FILE_THANKS_EVERY_MS;
     const files = keepLast(before.files, at, 40);
-    const words = inbound.messageType === "image" ? "بعت صورة (فاتورة؟)" : "بعت ملف (فاتورة؟)";
-    return { answers: { ...before, file_thanked_at: thanked ? before.file_thanked_at : at, files, needs_human: keepLast(before.needs_human, words, 10) }, forAPerson: words, outcome: "file", send: thanked ? [] : [text(ctx.closed.file ?? W.file)] };
+    return { answers: { ...before, file_thanked_at: thanked ? before.file_thanked_at : at, files }, forAPerson: "invoices", outcome: "file", send: thanked ? [] : [text(ctx.closed.file ?? W.file)] };
   }
   // A reaction or a sticker asks for nothing; a voice note is heard by a person.
   if (!said) return inbound.messageType === "audio" ? person("بعت تسجيل صوتي") : { answers: before, outcome: "kept", send: [] };
@@ -252,9 +253,13 @@ export function decidePharmacistStep(row: PharmacistRow | null, inbound: Satosli
   return person(said);
 }
 
-/** True when a person may be told again about this pharmacist: once in six hours. Pure. */
-export function pharmacistAlertDue(answers: SatoslimAnswers | null, now: Date): boolean {
-  const last = typeof answers?.alerted_at === "string" ? Date.parse(answers.alerted_at) : 0;
+/** Where the time of the last bell about this pharmacist is kept, for each of the two. */
+export const PHARMACIST_ALERTED = { invoices: "invoices_alerted_at", questions: "alerted_at" } as const;
+
+/** True when a person may be told again about this pharmacist: once in six hours, each list for itself. Pure. */
+export function pharmacistAlertDue(work: SatoslimPharmacistWork, answers: SatoslimAnswers | null, now: Date): boolean {
+  const at = answers?.[PHARMACIST_ALERTED[work]];
+  const last = typeof at === "string" ? Date.parse(at) : 0;
   return now.getTime() - last >= SATOSLIM_ALERT_EVERY_MS;
 }
 

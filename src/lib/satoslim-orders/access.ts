@@ -75,3 +75,17 @@ export function canViewSatoslimChats(role: PhoenixRole | null | undefined, hrId?
   const key = canonicalHrIdKey(hrId);
   return Boolean(key && SATOSLIM_CHATS_HR_IDS.some((id) => canonicalHrIdKey(id) === key));
 }
+
+/**
+ * WHO LOOKS AFTER THE PHARMACISTS OF THE WHATSAPP CAMPAIGN (owner, 1 Jan 2027, naming both): A-9, the Marketing Manager,
+ * answers what they ask; OF-0001, the Admin Assistant, checks the invoices they send. By HR ID, beside the Super Admin. Each
+ * sees and marks his own list only, and each list has its own bell.
+ */
+export type SatoslimPharmacistWork = "questions" | "invoices";
+export const SATOSLIM_PHARMACIST_HR_IDS: Readonly<Record<SatoslimPharmacistWork, readonly string[]>> = { invoices: ["OF-0001"], questions: ["A-9"] };
+
+export function canDoSatoslimPharmacistWork(work: SatoslimPharmacistWork, role: PhoenixRole | null | undefined, hrId?: string | null): boolean {
+  if (role === "Super Admin") return true;
+  const key = canonicalHrIdKey(hrId);
+  return Boolean(key && SATOSLIM_PHARMACIST_HR_IDS[work].some((id) => canonicalHrIdKey(id) === key));
+}

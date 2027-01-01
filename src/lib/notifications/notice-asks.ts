@@ -211,7 +211,7 @@ const ASKING: Record<string, Record<string, Rule>> = {
   resignations: { resignation_sla_reminder: UNTIL_OPENED, workflow_updated: { when: hrAt("submitted", "under_review") } },
   retention_risk: { retention_risk_flagged: UNTIL_OPENED },
   sales: { distributor_upload_overdue: UNTIL_OPENED },
-  satoslim: { satoslim_comments_waiting: UNTIL_OPENED },
+  satoslim: { satoslim_comments_waiting: UNTIL_OPENED, satoslim_pharmacist_invoice: UNTIL_OPENED, satoslim_pharmacist_question: UNTIL_OPENED },
   support_requests: {
     support_bot_digest: UNTIL_OPENED,
     support_bot_fix: UNTIL_OPENED,
