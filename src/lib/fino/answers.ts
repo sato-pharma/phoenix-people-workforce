@@ -960,7 +960,7 @@ export function myDisputeAnswer(input: {
 }
 
 export function myExpenseAnswer(input: {
-  claims: Array<{ amount: number; day: string; destination: string; standing: "held" | "paid" | "passed" | "photo" | "rejected" | "review" }>;
+  claims: Array<{ amount: number; day: string; destination: string; standing: "held" | "location" | "paid" | "passed" | "photo" | "rejected" | "review" }>;
   href: string;
   today: string;
 }): FinoAnswer {
@@ -976,6 +976,7 @@ export function myExpenseAnswer(input: {
   }
   const WORD: Record<(typeof input.claims)[number]["standing"], FinoText> = {
     held: t("Held, open the page", "واقف، {افتح|افتحي} الصفحة"),
+    location: t("Second location needed", "ناقص اللوكيشن التاني"),
     paid: t("Paid", "اتصرف"),
     passed: t("Approved", "اتوافق عليه"),
     photo: t("Departure photo needed", "ناقص صورة الرجوع"),
@@ -984,6 +985,7 @@ export function myExpenseAnswer(input: {
   };
   const HEAD: Record<(typeof input.claims)[number]["standing"], FinoText> = {
     held: t("Your last expense is held.", "آخر مصاريف ليك واقفة."),
+    location: t("Your last expense needs your second location.", "آخر مصاريف ليك ناقصها اللوكيشن التاني."),
     paid: t("Your last expense is paid.", "آخر مصاريف ليك اتصرفت."),
     passed: t("Your last expense is approved.", "آخر مصاريف ليك اتوافق عليها."),
     photo: t("Your last expense needs its departure photo.", "آخر مصاريف ليك ناقصها صورة الرجوع."),

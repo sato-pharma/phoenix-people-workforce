@@ -43,6 +43,14 @@ import type { DoubleVisitExpenseWorkloadEvidence } from "@/lib/double-visit-anal
 import { adminJourneyStopNoticeMessage, adminStopNoticeKey, adminStopPlace } from "@/lib/outstation/admin-stop-notice";
 import { validateLiveArrivalEvidence } from "@/lib/outstation/car-evidence";
 import {
+  LOCATION_ONLY_SOURCE,
+  SECOND_LOCATION_REQUIRED_MESSAGE,
+  arrivalLocationRecord,
+  isLocationOnlyTrip,
+  secondLocationWindowClosedMessage,
+  tripEvidenceOnFile,
+} from "@/lib/outstation/location-only-evidence";
+import {
   formatOutstationDescriptionInline,
   humanizeOutstationCode,
   parseOutstationDescription,
@@ -359,7 +367,8 @@ function appendCarEvidenceNote(
   // label a train's evidence "Car". The stored shape is unchanged — only the label moves.
   transportationType: OutstationTransportationType,
 ) {
-  if (!metadata) return notes;
+  // A location-only record has no photo to describe, and its position and time are the claim's own columns.
+  if (!metadata || metadata.source === LOCATION_ONLY_SOURCE) return notes;
 
   const evidenceLine = [
     transportationType === "car" ? "Car live evidence:" : "Arrival photo evidence:",
@@ -2357,17 +2366,27 @@ export async function submitOutstationRequest(
   // overnight evidence, no ticket rule. Their evidence is an uploaded invoice or picture, held
   // for review when missing — never refused.
   const nonTravel = isNonTravelExpenseType(calculation.expenseType);
+  // A District Manager's No-ticket trip owes his location twice and no photo (owner, 1 Jan 2027;
+  // location-only-evidence.ts): the position captured on the form's Destination step IS the arrival. A photo
+  // that comes anyway, from a phone still holding the old page, is kept and judged like any other.
+  const locationOnly =
+    !nonTravel &&
+    isLocationOnlyTrip({
+      employeeRole: calculation.employeeRole,
+      transportationType: calculation.transportationType,
+    });
+  const arrivalByLocation = locationOnly && !input.carEvidenceImageDataUrl;
   const evidenceValidation = nonTravel
     ? { isValid: true as const, message: "" }
     : validateLiveArrivalEvidence({
-        carEvidenceMetadata: input.carEvidenceMetadata,
+        carEvidenceMetadata: arrivalByLocation ? null : input.carEvidenceMetadata,
         employeeRole: calculation.employeeRole,
         transportationType: input.transportationType,
       });
   // Whether this submitter owes a photo at all. Read from the CALCULATION's role, which is the
   // same value written to `employee_role` below and therefore the same value every later read of
   // this request resolves the waiver from.
-  const evidencePhotoWaived = isOutstationEvidenceWaivedRole(calculation.employeeRole);
+  const evidencePhotoWaived = isOutstationEvidenceWaivedRole(calculation.employeeRole) || locationOnly;
   // Owner rule (2026-08-28): a National Sales Manager is never held, for any reason. Read from
   // the same CALCULATION role written to `employee_role` below, so every later read of this
   // request resolves the rule from the value the claim was submitted under.
@@ -2502,13 +2521,23 @@ export async function submitOutstationRequest(
   // already refuses a train or bus request that carries no arrival photo, so gating the
   // persistence on `car` meant the only photo that could ever satisfy the gate was silently
   // dropped for the very types the gate had just been widened to cover.
-  const storedCarEvidenceMetadata = !nonTravel && input.carEvidenceMetadata
-    ? {
-        ...input.carEvidenceMetadata,
-        employeeHrId: calculation.employeeHrId,
-        requestId: input.carEvidenceMetadata.requestId ?? null,
-      }
-    : null;
+  const storedCarEvidenceMetadata: OutstationCarEvidenceMetadata | null = nonTravel
+    ? null
+    : arrivalByLocation
+      ? arrivalLocationRecord({
+          capturedAt: calculation.capturedAt,
+          capturedLatitude: calculation.capturedLatitude,
+          capturedLongitude: calculation.capturedLongitude,
+          employeeHrId: calculation.employeeHrId,
+          locationLabel: calculation.toLabel,
+        })
+      : input.carEvidenceMetadata
+        ? {
+            ...input.carEvidenceMetadata,
+            employeeHrId: calculation.employeeHrId,
+            requestId: input.carEvidenceMetadata.requestId ?? null,
+          }
+        : null;
   let carEvidenceImagePath: string | null = null;
 
   // A blocked draft is recoverable; an approved 0.00 EGP fuel line is not. Condition and message
@@ -2641,6 +2670,7 @@ export async function submitOutstationRequest(
     ? null
     : overnightStayEvidenceHoldReason({
         arrivalCapturedAt: storedCarEvidenceMetadata?.capturedAt ?? null,
+        locationOnly: arrivalByLocation,
         tripEndDate: calculation.tripEndDate,
         tripStartDate: calculation.tripStartDate,
       });
@@ -2790,7 +2820,12 @@ export async function submitOutstationRequest(
     // `grandfathered`: exempt from the photo gate, but distinct from a two-photo `complete` row.
     evidence_gate_status: nextEvidenceGateStatus({
       grandfathered: nonTravel,
-      hasArrivalPhoto: Boolean(carEvidenceImagePath),
+      hasArrivalPhoto: tripEvidenceOnFile({
+        carEvidenceImagePath,
+        carEvidenceMetadata: storedCarEvidenceMetadata,
+        employeeRole: calculation.employeeRole,
+        transportationType: calculation.transportationType,
+      }).hasArrivalPhoto,
       hasDeparturePhoto: false,
     }),
     // The RESOLVED figure, never the raw posted one. This is also the OFFLINE entry point —
@@ -4347,8 +4382,7 @@ export async function approveOutstationRequestForPayroll(
   const existingGate = resolveOutstationGateState({
     employeeRole: existing.employeeRole,
     evidenceGateStatus: existing.evidenceGateStatus,
-    hasArrivalPhoto: Boolean(existing.carEvidenceImagePath),
-    hasDeparturePhoto: Boolean(existing.departureEvidenceImagePath),
+    ...tripEvidenceOnFile(existing),
     workloadGateStatus: existing.workloadGateStatus,
   });
   if (
@@ -4517,8 +4551,7 @@ export async function releaseOutstationRequestToPayrollIfReady(
     const gate = resolveOutstationGateState({
       employeeRole: request.employeeRole,
       evidenceGateStatus: request.evidenceGateStatus,
-      hasArrivalPhoto: Boolean(request.carEvidenceImagePath),
-      hasDeparturePhoto: Boolean(request.departureEvidenceImagePath),
+      ...tripEvidenceOnFile(request),
       workloadGateStatus: request.workloadGateStatus,
     });
     if (!gate.isPayrollEligible) return { reason: gate.message, released: false };
@@ -6043,11 +6076,12 @@ export async function sendOutstationDeparturePhotoReminder(
   // A Meeting or Other claim is not a trip, so there is no departure photo to remind anyone of.
   // Decided here rather than at one caller, so the daily job and the Super Admin resend agree.
   if (isNonTravelExpenseType(row.expenseType)) return false;
+  // A trip that owes no photo is reminded of its second location, never of a photo (location-only-evidence.ts).
+  const { locationOnly } = tripEvidenceOnFile(row);
   const gate = resolveOutstationGateState({
     employeeRole: row.employeeRole,
     evidenceGateStatus: row.evidenceGateStatus,
-    hasArrivalPhoto: Boolean(row.carEvidenceImagePath),
-    hasDeparturePhoto: Boolean(row.departureEvidenceImagePath),
+    ...tripEvidenceOnFile(row),
     workloadGateStatus: row.workloadGateStatus,
   });
   const { due } = outstationDeparturePhotoReminderDue({
@@ -6071,7 +6105,7 @@ export async function sendOutstationDeparturePhotoReminder(
       channels: ["in_app", "email", "push"],
       email: {
         ctaHref: "/employee-portals/expense-submissions",
-        ctaLabel: "Take the photo",
+        ctaLabel: locationOnly ? "Record my location" : "Take the photo",
         // Pinned to the plain template. Left to module routing, `outstation` picked the SUBMIT
         // template, so this reminder reached the employee as "An Outstation / Expense request for
         // B-119 needs your review … submitted automatically and requires your review", with the HR
@@ -6081,7 +6115,9 @@ export async function sendOutstationDeparturePhotoReminder(
         tone: "neutral" as const,
       },
       eventType: "outstation_departure_photo_due",
-      message: `Today is the last day to take the departure photo for your trip to ${destination}. Your expense does not reach payroll until it is captured.`,
+      message: locationOnly
+        ? `Today is the last day to record your second location for your trip to ${destination}. Record it before you leave; no photo is needed. Your expense does not reach payroll until it is recorded.`
+        : `Today is the last day to take the departure photo for your trip to ${destination}. Your expense does not reach payroll until it is captured.`,
       // Keyed WITHOUT the date, unlike the SLA reminder. The daily job would otherwise nag the
       // same person about the same trip every morning — and a reminder that arrives every day is
       // one people learn to delete. ONE is the whole budget per request, ever, now that the
@@ -6104,7 +6140,7 @@ export async function sendOutstationDeparturePhotoReminder(
       // therefore told nothing at all, on any channel. The three other outstation notifications
       // all pass this correctly — this one call was the omission.
       subjectHrId: row.employeeHrId,
-      title: "Departure photo due today",
+      title: locationOnly ? "Record your location before you leave" : "Departure photo due today",
     },
     [row.employeeHrId],
   );
@@ -6337,10 +6373,17 @@ export async function recordOutstationDepartureLocationRefusal(
 // The review NEVER refuses the photo — the owner chose to flag a suspicious pair rather than
 // block it, so an employee with a poor GPS fix is never stranded. What it does is make the
 // distance, the gap and a late capture visible to whoever approves the request.
+//
+// A District Manager's No-ticket trip comes here with his location and NO photo (owner, 1 Jan 2027;
+// location-only-evidence.ts). Every rule below still holds it: his own claim, the trip still open, the
+// arrival on file, 3 hours since, a position reported. Any other trip without its photo is refused.
 export async function captureOutstationDeparturePhoto(
   access: AccessContext,
   input: {
-    imageDataUrl: string;
+    /** How exact the position is, in metres. Kept on a record with no photo, where it is all the proof there is. */
+    accuracyMeters?: number | null;
+    /** The stamped picture. Null only on a trip that owes none. */
+    imageDataUrl: string | null;
     latitude?: number | null;
     locationLabel?: string | null;
     longitude?: number | null;
@@ -6378,15 +6421,24 @@ export async function captureOutstationDeparturePhoto(
   // week later, 322 km away in another city — so the photo evidenced where he was when he remembered,
   // not that he left the destination. A claim whose window closed is released by a Super Admin with a
   // reason (releaseOutstationRequestWithoutEvidence), exactly as departure-evidence.ts always said.
-  const isRetake = Boolean(request.departureEvidenceImagePath);
+  const evidence = tripEvidenceOnFile(request);
+  const byLocation = !input.imageDataUrl;
+  if (byLocation && !evidence.locationOnly) {
+    throw new Error("The departure photo is required. Capture it before submitting it.");
+  }
+  const isRetake = evidence.hasDeparturePhoto;
   const stillOpen = isWithinDepartureWindow({
     capturedAt: new Date().toISOString(),
     tripEndDate: request.tripEndDate,
   });
   if (!stillOpen) {
-    throw new Error(departurePhotoWindowClosedMessage(request.tripEndDate, isRetake));
+    throw new Error(
+      evidence.locationOnly
+        ? secondLocationWindowClosedMessage(request.tripEndDate)
+        : departurePhotoWindowClosedMessage(request.tripEndDate, isRetake),
+    );
   }
-  if (!request.carEvidenceImagePath) {
+  if (!evidence.hasArrivalPhoto) {
     throw new Error(
       "The arrival photo is missing, so a departure photo cannot be accepted yet — capture the arrival photo first.",
     );
@@ -6400,6 +6452,7 @@ export async function captureOutstationDeparturePhoto(
         offlineCaptured: request.offlineCaptured,
         submittedAt: request.submittedAt,
       }),
+      locationOnly: evidence.locationOnly,
       nowMs: Date.now(),
     });
     if (tooSoon) throw new Error(tooSoon);
@@ -6414,24 +6467,29 @@ export async function captureOutstationDeparturePhoto(
     await appendDepartureLocationRefusal(request, "not_reported");
   }
   const locationRefusal = departurePhotoLocationRefusal(input.latitude, input.longitude);
-  if (locationRefusal) throw new Error(locationRefusal);
+  if (locationRefusal) throw new Error(byLocation ? SECOND_LOCATION_REQUIRED_MESSAGE : locationRefusal);
 
   // Measured and, on a car trip, its odometer read before anything is stored (owner, 2026-11-23;
   // evidence-photo-inspection.ts): a blank frame and an odometer the system cannot read are refused
   // with what to do. A role that owes no photo keeps it, marked.
   // A departure reading below the same trip's arrival reading is a misread, refused once (claim 423);
   // after one odometer refusal the next photo is kept for the approver (owner, 2026-11-25).
-  const { frame: departureFrame, odometer: departureOdometer } = await inspectEvidencePhoto({
-    arrivalOdometer: odometerOfMetadata(request.carEvidenceMetadata),
-    bytes: parseOutstationCarEvidenceImageDataUrl(input.imageDataUrl).bytes,
-    car: request.transportationType === "car",
-    mayRefuse: !isOutstationEvidenceWaivedRole(request.employeeRole),
-    measure: measureEvidencePhoto,
-    now: new Date().toISOString(),
-    odometerRefusedTries: input.odometerRefusedTries ?? 0,
-    photo: "departure",
-    readOdometer: readCarOdometer,
-  });
+  // A location with no photo has nothing to measure.
+  const inspection = input.imageDataUrl
+    ? await inspectEvidencePhoto({
+        arrivalOdometer: odometerOfMetadata(request.carEvidenceMetadata),
+        bytes: parseOutstationCarEvidenceImageDataUrl(input.imageDataUrl).bytes,
+        car: request.transportationType === "car",
+        mayRefuse: !isOutstationEvidenceWaivedRole(request.employeeRole) && !evidence.locationOnly,
+        measure: measureEvidencePhoto,
+        now: new Date().toISOString(),
+        odometerRefusedTries: input.odometerRefusedTries ?? 0,
+        photo: "departure",
+        readOdometer: readCarOdometer,
+      })
+    : null;
+  const departureFrame = inspection?.frame ?? null;
+  const departureOdometer = inspection?.odometer ?? null;
 
   const capturedAt = new Date().toISOString();
   const review = reviewDepartureEvidence({
@@ -6441,6 +6499,7 @@ export async function captureOutstationDeparturePhoto(
     departureCapturedAt: capturedAt,
     departureLatitude: input.latitude ?? null,
     departureLongitude: input.longitude ?? null,
+    locationOnly: byLocation,
     tripEndDate: request.tripEndDate,
   });
 
@@ -6450,7 +6509,7 @@ export async function captureOutstationDeparturePhoto(
   const existing = request.departureEvidenceMetadata;
   const previousVersions: OutstationDepartureEvidenceVersion[] = [
     ...(existing?.previousVersions ?? []),
-    ...(isRetake && request.departureEvidenceImagePath
+    ...(isRetake
       ? [
           {
             capturedAt: existing?.capturedAt ?? request.departureCapturedAt ?? capturedAt,
@@ -6469,14 +6528,17 @@ export async function captureOutstationDeparturePhoto(
 
   const version = previousVersions.length + 1;
 
-  const path = await uploadOutstationDepartureEvidenceImage({
-    employeeHrId: request.employeeHrId,
-    imageDataUrl: input.imageDataUrl,
-    requestId: request.id,
-    version,
-  });
+  const path = input.imageDataUrl
+    ? await uploadOutstationDepartureEvidenceImage({
+        employeeHrId: request.employeeHrId,
+        imageDataUrl: input.imageDataUrl,
+        requestId: request.id,
+        version,
+      })
+    : null;
 
   const metadata: OutstationDepartureEvidenceMetadata = {
+    ...(byLocation ? { accuracyMeters: input.accuracyMeters ?? null } : {}),
     capturedAt,
     capturedLatitude: typeof input.latitude === "number" ? input.latitude : null,
     capturedLocationLabel: text(input.locationLabel) || null,
@@ -6487,19 +6549,19 @@ export async function captureOutstationDeparturePhoto(
     minutesAfterArrival: review.minutesAfterArrival,
     ...(departureOdometer ? { odometer: departureOdometer } : {}),
     previousVersions,
-    source: "live_camera",
+    source: byLocation ? LOCATION_ONLY_SOURCE : "live_camera",
     // The retake count rides in the SUMMARY as well as the structured field, because the summary
     // is the line the approver actually reads on the approvals screen. A photo retaken four times
     // may be perfectly innocent, but he must not have to go looking to find that out.
     summary:
       version > 1
-        ? `${review.summary} Retaken ${version - 1} time${version === 2 ? "" : "s"} — ${version} captures in total, all kept.`
+        ? `${review.summary} ${byLocation ? "Recorded again" : "Retaken"} ${version - 1} time${version === 2 ? "" : "s"} — ${version} captures in total, all kept.`
         : review.summary,
     version,
   };
 
   const gateStatus = nextEvidenceGateStatus({
-    hasArrivalPhoto: Boolean(request.carEvidenceImagePath),
+    hasArrivalPhoto: evidence.hasArrivalPhoto,
     hasDeparturePhoto: true,
   });
 
@@ -6518,7 +6580,11 @@ export async function captureOutstationDeparturePhoto(
     // The photo is already in storage. Leave it: an orphaned object is cheap, whereas deleting it
     // here would discard the employee's only capture if the retry then succeeds against a row
     // that did save. The upload is keyed on the request id, so a retry overwrites nothing.
-    throw new Error(`The departure photo was uploaded but the request could not be updated: ${error.message}`);
+    throw new Error(
+      byLocation
+        ? `Your second location could not be saved: ${error.message}`
+        : `The departure photo was uploaded but the request could not be updated: ${error.message}`,
+    );
   }
 
   // With both photos in hand the trip is over, so this is the natural moment to grab the
@@ -7212,7 +7278,7 @@ export async function captureOutstationJourneyStop(
         "Ask a system administrator if this needs changing.",
     );
   }
-  if (rule.photo && !request.carEvidenceImagePath) {
+  if (rule.photo && !tripEvidenceOnFile(request).hasArrivalPhoto) {
     throw new Error("The arrival photo is missing, so a stop cannot be added yet — capture the arrival photo first.");
   }
   const existingStops = request.journeyStops ?? [];
@@ -7254,7 +7320,7 @@ export async function captureOutstationJourneyStop(
       longitude: request.carEvidenceMetadata?.capturedLongitude ?? request.capturedLongitude,
     },
     capturedAt,
-    departure: request.departureEvidenceImagePath
+    departure: tripEvidenceOnFile(request).hasDeparturePhoto
       ? {
           capturedAt: request.departureCapturedAt ?? request.departureEvidenceMetadata?.capturedAt ?? null,
           latitude: request.departureEvidenceMetadata?.capturedLatitude ?? null,
@@ -7450,7 +7516,7 @@ export async function addOutstationJourneyStopAsAdmin(
       longitude: request.carEvidenceMetadata?.capturedLongitude ?? request.capturedLongitude,
     },
     capturedAt: stoppedAt,
-    departure: request.departureEvidenceImagePath
+    departure: tripEvidenceOnFile(request).hasDeparturePhoto
       ? {
           capturedAt: request.departureCapturedAt ?? request.departureEvidenceMetadata?.capturedAt ?? null,
           latitude: request.departureEvidenceMetadata?.capturedLatitude ?? null,
@@ -7737,6 +7803,8 @@ export type OutstationDeparturePhotoDue = {
   tripStartDate: string;
   /** The trip's last Cairo day has passed, so the photo can no longer be taken (2026-11-22). */
   windowClosed?: boolean;
+  /** This trip owes his location again and no photo (location-only-evidence.ts): a button, never a camera. */
+  locationOnly?: boolean;
   /**
    * A District Manager's departure camera opens 3 hours after his arrival photo (owner, 28 Nov 2026,
    * dm-expense-rules.ts). Set only while it has not opened yet, so the card shows the time instead of a
@@ -7786,14 +7854,14 @@ export async function getOwnOutstationRequestsAwaitingDeparturePhoto(
         resolveOutstationGateState({
           employeeRole: row.employeeRole,
           evidenceGateStatus: row.evidenceGateStatus,
-          hasArrivalPhoto: Boolean(row.carEvidenceImagePath),
-          hasDeparturePhoto: Boolean(row.departureEvidenceImagePath),
+          ...tripEvidenceOnFile(row),
           workloadGateStatus: row.workloadGateStatus,
         }).blocker === "departure_photo",
     )
     .map((row) => ({
       destination: text(row.toLabel) || text(row.toCity) || text(row.toArea) || "—",
       id: row.id,
+      ...(isLocationOnlyTrip(row) ? { locationOnly: true } : {}),
       tripEndDate: row.tripEndDate,
       tripStartDate: row.tripStartDate,
       // The card says so instead of offering a camera the server would refuse (2026-11-22).
@@ -7878,7 +7946,7 @@ export async function getOwnOutstationRequestsMissingTicket(
           tickets: row.ticketAttachmentMetadata,
           transportation: row.transportationType,
         }) === "missing" &&
-        returnTicketAskIsDue({ hasDeparturePhoto: Boolean(row.departureEvidenceImagePath), today, tripEndDate: row.tripEndDate });
+        returnTicketAskIsDue({ hasDeparturePhoto: tripEvidenceOnFile(row).hasDeparturePhoto, today, tripEndDate: row.tripEndDate });
       return { returnMissing, row, ticketCount };
     })
     .filter(({ returnMissing, row, ticketCount }) =>
@@ -7982,6 +8050,8 @@ export type MyOutstationSubmission = {
   amWorkload: number;
   /** True while the employee can still fix this himself from the portal. */
   canCaptureDeparturePhoto: boolean;
+  /** When a District Manager's second record opens (3 hours after the first), only while it has not yet; else null. */
+  departureOpensAt: string | null;
   /**
    * True when a departure photo EXISTS and the trip window is still open, so he may replace a
    * blurred or mis-aimed one. Bounded by the same deadline as the first capture (owner decision
@@ -8059,10 +8129,13 @@ export type MyOutstationSubmission = {
   /** The single next thing this submission is waiting for, or null when nothing. */
   gateBlocker: OutstationGateBlocker | null;
   gateMessage: string;
+  /** The arrival / departure evidence is on file: a photo, or a location on a trip that owes no photo. */
   hasArrivalPhoto: boolean;
   hasDeparturePhoto: boolean;
   id: number;
   isPayrollEligible: boolean;
+  /** This trip owes two locations and no photo (location-only-evidence.ts). */
+  locationOnly: boolean;
   meetingAmount: number;
   notes: string | null;
   origin: string;
@@ -8095,11 +8168,11 @@ function buildMyOutstationSubmission(
   capturedLocation: Awaited<ReturnType<typeof resolveOutstationCapturedLocation>>,
   decision: MyOutstationSubmissionDecision | null,
 ): MyOutstationSubmission {
+  const evidence = tripEvidenceOnFile(request);
   const gate = resolveOutstationGateState({
     employeeRole: request.employeeRole,
     evidenceGateStatus: request.evidenceGateStatus,
-    hasArrivalPhoto: Boolean(request.carEvidenceImagePath),
-    hasDeparturePhoto: Boolean(request.departureEvidenceImagePath),
+    ...tripEvidenceOnFile(request),
     workloadGateStatus: request.workloadGateStatus,
   });
 
@@ -8117,7 +8190,7 @@ function buildMyOutstationSubmission(
     canAddJourneyStop:
       request.expenseType === "traveling" &&
       isJourneyStopOpen(request.status, request.employeeRole) &&
-      (!stopRule.photo || Boolean(request.carEvidenceImagePath)) &&
+      (!stopRule.photo || evidence.hasArrivalPhoto) &&
       journeyStops.length < MAX_JOURNEY_STOPS &&
       isWithinDepartureWindow({ capturedAt: new Date().toISOString(), tripEndDate: request.tripEndDate }),
     canAttachMissingTicket: canAttachMissingOutstationTicket({
@@ -8129,8 +8202,9 @@ function buildMyOutstationSubmission(
     canCaptureDeparturePhoto:
       gate.blocker === "departure_photo" &&
       isWithinDepartureWindow({ capturedAt: new Date().toISOString(), tripEndDate: request.tripEndDate }),
+    departureOpensAt: dmDepartureOpensLater(request).opensAt ?? null,
     canRetakeDeparturePhoto:
-      Boolean(request.departureEvidenceImagePath) &&
+      evidence.hasDeparturePhoto &&
       isWithinDepartureWindow({
         capturedAt: new Date().toISOString(),
         tripEndDate: request.tripEndDate,
@@ -8154,8 +8228,7 @@ function buildMyOutstationSubmission(
     fuelAmount: request.fuelAmount,
     gateBlocker: gate.blocker,
     gateMessage: gate.message,
-    hasArrivalPhoto: Boolean(request.carEvidenceImagePath),
-    hasDeparturePhoto: Boolean(request.departureEvidenceImagePath),
+    ...tripEvidenceOnFile(request),
     id: request.id,
     isPayrollEligible: gate.isPayrollEligible,
     journey: journeyPricing
@@ -8416,6 +8489,8 @@ export type HeldOutstationRequest = {
   id: number;
   lastAttemptAt: string | null;
   lastAttemptError: string | null;
+  /** This trip owes locations and no photo (location-only-evidence.ts), so the panel never says "photo". */
+  locationOnly: boolean;
   message: string;
   /**
    * Whether asking this employee again could still achieve anything today.
@@ -8474,8 +8549,7 @@ export async function listHeldOutstationRequests(
       gate: resolveOutstationGateState({
         employeeRole: request.employeeRole,
         evidenceGateStatus: request.evidenceGateStatus,
-        hasArrivalPhoto: Boolean(request.carEvidenceImagePath),
-        hasDeparturePhoto: Boolean(request.departureEvidenceImagePath),
+        ...tripEvidenceOnFile(request),
         workloadGateStatus: request.workloadGateStatus,
       }),
     }))
@@ -8496,6 +8570,7 @@ export async function listHeldOutstationRequests(
       id: request.id,
       lastAttemptAt: request.workloadLastAttemptAt,
       lastAttemptError: request.workloadLastAttemptError,
+      locationOnly: isLocationOnlyTrip(request),
       message: gate.message,
       reminderResendable: outstationDeparturePhotoReminderDue({
         gateBlocker: gate.blocker,
@@ -8564,8 +8639,7 @@ export async function retryOutstationWorkloadCapture(
       ? resolveOutstationGateState({
           employeeRole: after.employeeRole,
           evidenceGateStatus: after.evidenceGateStatus,
-          hasArrivalPhoto: Boolean(after.carEvidenceImagePath),
-          hasDeparturePhoto: Boolean(after.departureEvidenceImagePath),
+          ...tripEvidenceOnFile(after),
           workloadGateStatus: after.workloadGateStatus,
         })
       : null;
@@ -8694,8 +8768,7 @@ export async function releaseOutstationRequestWithoutEvidence(
   const gate = resolveOutstationGateState({
     employeeRole: request.employeeRole,
     evidenceGateStatus: request.evidenceGateStatus,
-    hasArrivalPhoto: Boolean(request.carEvidenceImagePath),
-    hasDeparturePhoto: Boolean(request.departureEvidenceImagePath),
+    ...tripEvidenceOnFile(request),
     workloadGateStatus: request.workloadGateStatus,
   });
 
@@ -8777,8 +8850,7 @@ export async function resendOutstationDeparturePhotoReminder(
     const gate = resolveOutstationGateState({
       employeeRole: request.employeeRole,
       evidenceGateStatus: request.evidenceGateStatus,
-      hasArrivalPhoto: Boolean(request.carEvidenceImagePath),
-      hasDeparturePhoto: Boolean(request.departureEvidenceImagePath),
+      ...tripEvidenceOnFile(request),
       workloadGateStatus: request.workloadGateStatus,
     });
     if (gate.blocker !== "departure_photo") {
@@ -8787,18 +8859,20 @@ export async function resendOutstationDeparturePhotoReminder(
       );
     }
 
+    const byLocation = isLocationOnlyTrip(request);
+    const owed = byLocation ? "second location" : "departure photo";
     const lastDay = String(request.tripEndDate ?? "").slice(0, 10);
     if (lastDay && lastDay < today) {
       // The common one, and the whole reason the overdue reminder was retired: he is home, the
       // photo can no longer be taken where it had to be taken, and asking again would only get
       // him to capture the wrong place or ignore the mail. Point at the release instead.
       throw new Error(
-        `The trip ended on ${lastDay}, so the departure photo can no longer be taken at the destination — ` +
-          "there is nothing left to ask them for. Release the request without the photo instead.",
+        `The trip ended on ${lastDay}, so the ${owed} can no longer be ${byLocation ? "recorded" : "taken"} at the destination — ` +
+          `there is nothing left to ask them for. Release the request without the ${byLocation ? "location" : "photo"} instead.`,
       );
     }
     throw new Error(
-      "The trip has not finished yet — the departure photo is not due until the employee leaves.",
+      `The trip has not finished yet — the ${owed} is not due until the employee leaves.`,
     );
   }
 

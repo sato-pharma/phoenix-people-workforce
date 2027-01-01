@@ -22,6 +22,12 @@ import {
   readDepartureLocationRefusals,
 } from "@/lib/outstation/departure-location-refusals";
 import { isOutstationEvidenceWaivedRole } from "@/lib/outstation/evidence-waiver";
+import {
+  LOCATION_ONLY_NO_PHOTO_NOTE,
+  LOCATION_ONLY_RETYPED_NOTE,
+  isLocationOnlyRecord,
+  isLocationOnlyTrip,
+} from "@/lib/outstation/location-only-evidence";
 import type {
   OutstationCarEvidenceMetadata,
   OutstationDepartureEvidenceMetadata,
@@ -41,7 +47,7 @@ export type ApproverTripPhoto = {
   /** True only when the stored review raised a flag. A flag asks for a look; it never blocks pay. */
   isFlagged: boolean;
   kind: ApproverTripPhotoKind;
-  label: "Arrival photo" | "Departure photo";
+  label: "Arrival photo" | "Departure photo" | "Arrival location" | "Second location";
   /**
    * Where the photo was taken, from the stored metadata — so the approver's map can pin it beside
    * the trip's check-ins (owner, 2026-11-07). Null when the photo has no usable position (the
@@ -49,6 +55,8 @@ export type ApproverTripPhoto = {
    */
   latitude: number | null;
   locationLabel: string | null;
+  /** This trip owes his location here and no photo (location-only-evidence.ts), and holds no picture. */
+  locationOnly: boolean;
   longitude: number | null;
   /** Why no picture is shown, in words: never taken, or on file but not openable right now. */
   missingNote: string | null;
@@ -77,6 +85,8 @@ export type ApproverTripPhotosInput = {
   departureLocationRefusals?: unknown;
   employeeRole?: string | null;
   evidenceGateStatus?: OutstationEvidenceGateStatus | null;
+  /** With the role, says whether the trip owes photos at all: a District Manager's No-ticket trip owes none. */
+  transportationType?: string | null;
 };
 
 /**
@@ -108,6 +118,12 @@ function missingNote(label: string, path: string | null, url: string | null, not
   return notOwed ?? `No ${label.toLowerCase()} has been taken.`;
 }
 
+/** What stands where the picture would be, on a trip that owes a location and no photo. */
+function locationNote(recorded: boolean, owesLocations: boolean): string {
+  if (recorded && !owesLocations) return LOCATION_ONLY_RETYPED_NOTE;
+  return recorded ? LOCATION_ONLY_NO_PHOTO_NOTE : "Not recorded yet. A No ticket trip owes a location here and no photo.";
+}
+
 /** Always two entries, arrival first, so a missing photo is said out loud instead of vanishing. */
 export function approverTripPhotos(input: ApproverTripPhotosInput): [ApproverTripPhoto, ApproverTripPhoto] {
   const arrivalUrl = text(input.carEvidenceImageUrl);
@@ -131,8 +147,15 @@ export function approverTripPhotos(input: ApproverTripPhotosInput): [ApproverTri
   }));
   // A position only travels with a photo that exists: metadata left behind by a deleted file
   // must not put a pin on the map for a picture nobody can see.
-  const arrivalPosition = arrivalPath ? usablePosition(arrivalMeta?.capturedLatitude, arrivalMeta?.capturedLongitude) : null;
-  const departurePosition = departurePath
+  // A location-only record IS the position, with no picture to go with it (owner, 1 Jan 2027). A trip that
+  // owes no photo but holds one, from before the rule, still shows it as the photo it is.
+  const arrivalRecorded = isLocationOnlyRecord(arrivalMeta);
+  const departureRecorded = isLocationOnlyRecord(departureMeta);
+  const owesLocations = isLocationOnlyTrip({ employeeRole: input.employeeRole, transportationType: input.transportationType });
+  const arrivalByLocation = !arrivalPath && !notOwed && (arrivalRecorded || owesLocations);
+  const departureByLocation = !departurePath && !notOwed && (departureRecorded || owesLocations);
+  const arrivalPosition = arrivalPath || arrivalRecorded ? usablePosition(arrivalMeta?.capturedLatitude, arrivalMeta?.capturedLongitude) : null;
+  const departurePosition = departurePath || departureRecorded
     ? usablePosition(departureMeta?.capturedLatitude, departureMeta?.capturedLongitude)
     : null;
 
@@ -142,11 +165,12 @@ export function approverTripPhotos(input: ApproverTripPhotosInput): [ApproverTri
       gpsMissingReason: null,
       isFlagged: false,
       kind: "arrival",
-      label: "Arrival photo",
+      label: arrivalByLocation ? "Arrival location" : "Arrival photo",
       latitude: arrivalPosition?.latitude ?? null,
       locationLabel: text(arrivalMeta?.capturedLocationLabel),
+      locationOnly: arrivalByLocation,
       longitude: arrivalPosition?.longitude ?? null,
-      missingNote: missingNote("Arrival photo", arrivalPath, arrivalUrl, notOwed),
+      missingNote: arrivalByLocation ? locationNote(arrivalRecorded, owesLocations) : missingNote("Arrival photo", arrivalPath, arrivalUrl, notOwed),
       refusedTries: [],
       retakeCount: 0,
       review: null,
@@ -158,12 +182,15 @@ export function approverTripPhotos(input: ApproverTripPhotosInput): [ApproverTri
       gpsMissingReason: departureGpsMissingReason,
       isFlagged: departureFlags.length > 0,
       kind: "departure",
-      label: "Departure photo",
+      label: departureByLocation ? "Second location" : "Departure photo",
       latitude: departurePosition?.latitude ?? null,
       // "Location unavailable" beside the reason would say the same thing twice, less well.
       locationLabel: departureGpsMissingReason ? null : text(departureMeta?.capturedLocationLabel),
+      locationOnly: departureByLocation,
       longitude: departurePosition?.longitude ?? null,
-      missingNote: missingNote("Departure photo", departurePath, departureUrl, notOwed),
+      missingNote: departureByLocation
+        ? locationNote(departureRecorded, owesLocations)
+        : missingNote("Departure photo", departurePath, departureUrl, notOwed),
       refusedTries,
       retakeCount: Number.isFinite(version) ? Math.max(0, Math.trunc(version) - 1) : 0,
       review: text(departureMeta?.summary),

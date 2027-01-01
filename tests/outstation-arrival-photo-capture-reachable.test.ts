@@ -95,7 +95,8 @@ export function runOutstationArrivalPhotoCaptureReachableTests() {
   // buttons, never one — because a single-button regression is exactly how the mobile action bar
   // once stayed live while the desktop card was fixed.
   // Owner request 2026-09-19: a Meeting or Other expense owes no arrival photo either, so the guard is
-  // now `arrivalPhotoOwed` (= not a non-travel expense AND not a waived role). The waiver half is
+  // now `arrivalPhotoOwed` (= not a non-travel expense AND not a waived role; since 1 Jan 2027 also not a
+  // District Manager's No-ticket trip, which owes a location twice and no photo: location-only-evidence.ts). The waiver half is
   // asserted separately below so this guard can never silently drop it.
   // Owner request 2026-10-22 ("make it in a form exactly like … log a visit in Phoenix CRM"): the
   // form is a step form now, with ONE action bar on every screen size, so there is ONE Submit
@@ -112,7 +113,7 @@ export function runOutstationArrivalPhotoCaptureReachableTests() {
     "there is exactly one Submit press in the form — a second one is a second guard that can drift",
   );
   assert.ok(
-    wizard.includes("const arrivalPhotoOwed = !isNonTravel && !isEvidencePhotoWaived;"),
+    wizard.includes("const arrivalPhotoOwed = !isNonTravel && !isEvidencePhotoWaived && !locationOnly;"),
     "arrivalPhotoOwed must keep the evidence waiver in it — the two buttons guard on it, so dropping the waiver here disables a waived manager's button with no photo card on screen",
   );
   assert.ok(

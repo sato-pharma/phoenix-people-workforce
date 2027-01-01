@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "rename-marketing-customer", "pin-pharmacy", "load-crm-list", "seat-in-building", "add-camera-boards", "confirm-seated", "close-camera-items", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "reject-crm-validation", "approve-offplan-visit", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "move-crm-place", "remove-crm-pharmacy", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "record-resignation", "part-time", "make-film", "film-file", "finish-crm-proof"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "rename-marketing-customer", "pin-pharmacy", "load-crm-list", "seat-in-building", "add-camera-boards", "confirm-seated", "close-camera-items", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "approve-rejected-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "reject-crm-validation", "approve-offplan-visit", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "move-crm-place", "remove-crm-pharmacy", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "record-resignation", "part-time", "make-film", "film-file", "finish-crm-proof"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -81,6 +81,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "end-insurance-cover": ["--employee"],
   "reinstate-insurance-cover": ["--employee"],
   "reject-expense": ["--claim", "--reason"],
+  "approve-rejected-expense": ["--claim", "--reason"],
   "remove-pushed-day": ["--employee", "--date"],
   "payroll-deduction": ["--month", "--employee", "--amount", "--reason"],
   "file-hiring-documents": ["--employee", "--body"],
@@ -161,6 +162,7 @@ export type OwnerOpsPlan =
   | { job: "end-insurance-cover"; apply: boolean; hrIds: string[] }
   | { job: "reinstate-insurance-cover"; apply: boolean; hrIds: string[] }
   | { job: "reject-expense"; apply: boolean; requestId: number; reason: string }
+  | { job: "approve-rejected-expense"; apply: boolean; requestId: number; reason: string }
   | { job: "remove-pushed-day"; apply: boolean; hrIds: string[]; date: string }
   | { job: "payroll-deduction"; apply: boolean; month: number; year: number; hrId: string; amount: number; reason: string }
   | { job: "file-hiring-documents"; apply: boolean; hrId: string; bodyPath: string }
@@ -394,6 +396,11 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       Reject one outstation expense claim exactly as Expense Approvals' Reject does: the same press,
       the claim's own version, the in-payroll lock and the employee's notice (in-app, Telegram, push;
       never email). The reason is what the employee reads on the claim. One claim per run.
+  approve-rejected-expense --claim <claim number> --reason "<the note kept on the claim>"
+      Approve IN FULL one claim the owner had rejected, exactly as its History row's Approve does: the
+      same press, the claim's own version, and the payout month's own payroll run (refused once that
+      run's second part is confirmed or published). Only on his own order, for the claims it names.
+      A claim that is not rejected is refused. Nobody is notified. One claim per run.
   remove-pushed-day --employee <HR id[,HR id…]> --date <YYYY-MM-DD>
       Take back a day deducted BY HAND on Daily Deductions (its "Deduct a day by hand" panel) for each
       named employee: the row is retired, never deleted, so it leaves the Deductions screen and the
@@ -867,14 +874,15 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     return { ok: true, plan: { job, apply, hrId: employee.toUpperCase(), workHalf: halves[word] } };
   }
 
-  if (job === "reject-expense") {
+  if (job === "reject-expense" || job === "approve-rejected-expense") {
     const raw = need("--claim");
     if (typeof raw !== "string") return { ok: false, ...raw };
     if (!/^[1-9][0-9]{0,8}$/.test(raw)) return { ok: false, error: `--claim must be the claim's number, got "${raw}"` };
     const reason = need("--reason");
     if (typeof reason !== "string") return { ok: false, ...reason };
     if (reason.length < 20 || reason.length > 500) return { ok: false, error: "--reason must be 20 to 500 characters: the employee reads it on the claim" };
-    return { ok: true, plan: { job, apply, requestId: Number(raw), reason } };
+    const claim = { apply, requestId: Number(raw), reason };
+    return { ok: true, plan: job === "reject-expense" ? { job: "reject-expense", ...claim } : { job: "approve-rejected-expense", ...claim } };
   }
 
   if (job === "match-app-version") {

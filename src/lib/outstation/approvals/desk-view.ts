@@ -522,11 +522,14 @@ export function reasonChips(claim: DeskClaim): ReasonChip[] {
   if (failed.has("route")) {
     chips.push({ key: "route", label: "Not at the destination", text: "The field work recorded on this trip was not at the claimed destination." });
   }
-  if (failed.has("arrival_photo")) {
-    chips.push({ key: "arrival-photo", label: "Arrival photo", text: "The arrival photo is missing or did not pass its check." });
+  // Named as the check names itself: "Arrival photo", or "Arrival location" on a trip that owes no photo.
+  const arrival = failed.get("arrival_photo");
+  if (arrival) {
+    chips.push({ key: "arrival-photo", label: arrival.label, text: `The ${arrival.label.toLowerCase()} is missing or did not pass its check.` });
   }
-  if (failed.has("departure_photo")) {
-    chips.push({ key: "departure-photo", label: "Departure photo", text: "The departure photo is missing or did not pass its check." });
+  const departure = failed.get("departure_photo");
+  if (departure) {
+    chips.push({ key: "departure-photo", label: departure.label, text: `The ${departure.label.toLowerCase()} is missing or did not pass its check.` });
   }
   if (failed.has("ticket")) chips.push({ key: "ticket", label: "No ticket", text: "No ticket was attached to this trip." });
   if (failed.has("meeting_day")) chips.push({ key: "meeting-day", label: "Not a Thursday", text: "The meeting on this claim was not held on a Thursday." });

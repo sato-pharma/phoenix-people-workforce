@@ -89,11 +89,24 @@ export function dmArrivalAnchor(input: {
   return arrival === null ? floor : Math.max(arrival, floor);
 }
 
-/** The refusal for a departure photo taken under 3 hours after the arrival, or null when it may be taken. */
-export function dmDepartureTooSoonMessage(input: { arrivalAnchorMs: number | null; nowMs: number }): string | null {
+/**
+ * The refusal for a departure record taken under 3 hours after the arrival, or null when it may be taken.
+ * `locationOnly`: his No-ticket trip, which owes a second location and no photo (location-only-evidence.ts).
+ */
+export function dmDepartureTooSoonMessage(input: {
+  arrivalAnchorMs: number | null;
+  locationOnly?: boolean;
+  nowMs: number;
+}): string | null {
   if (input.arrivalAnchorMs === null) return null;
   const opensAt = input.arrivalAnchorMs + DM_TRIP_PHOTO_GAP_HOURS * HOUR_MS;
   if (input.nowMs >= opensAt) return null;
+  if (input.locationOnly) {
+    return (
+      `Your second location must be at least ${DM_TRIP_PHOTO_GAP_HOURS} hours after the first. ` +
+      `Record it before you leave, from ${cairoShortTime(opensAt)}.`
+    );
+  }
   return (
     `The departure photo must be at least ${DM_TRIP_PHOTO_GAP_HOURS} hours after the arrival photo. ` +
     `Take it at the end of the trip, from ${cairoShortTime(opensAt)}.`

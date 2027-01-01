@@ -19,6 +19,8 @@ type HeldRequest = {
   id: number;
   lastAttemptAt: string | null;
   lastAttemptError: string | null;
+  /** The trip owes locations and no photo, so nothing on its row may say "photo". */
+  locationOnly: boolean;
   message: string;
   /** Server's answer to "would asking him again achieve anything today?". Never recomputed here. */
   reminderResendable: boolean;
@@ -32,6 +34,12 @@ const BLOCKER_LABEL: Record<string, string> = {
   departure_photo: "Waiting for the departure photo",
   inconsistent: "Data fault — needs a system administrator",
   workload: "Waiting for the CRM workload",
+};
+
+/** The two that name a photo, on a trip that owes locations instead (a District Manager's No ticket trip). */
+const LOCATION_BLOCKER_LABEL: Record<string, string> = {
+  arrival_photo: "Waiting for the arrival location",
+  departure_photo: "Waiting for the second location",
 };
 
 /**
@@ -157,7 +165,7 @@ export function HeldRequestsPanel() {
         cannot be added to payroll. The employee is not paid until each one clears. A request still
         awaiting approval is listed too — the same check will hold it the moment it is approved, so
         it is better fixed now. Trips that have not finished yet are not listed: the departure photo
-        is not due until the employee leaves the destination.
+        or second location is not due until the employee leaves the destination.
       </p>
 
       {notice ? (
@@ -180,7 +188,9 @@ export function HeldRequestsPanel() {
                 </p>
               </div>
               <span className="inline-flex shrink-0 items-center rounded-full bg-phx-danger-bg px-2 py-0.5 text-phx-sm font-bold uppercase tracking-wider text-phx-danger ring-1 ring-phx-danger-line">
-                {BLOCKER_LABEL[request.blocker] ?? request.blocker}
+                {(request.locationOnly ? LOCATION_BLOCKER_LABEL[request.blocker] : undefined) ??
+                  BLOCKER_LABEL[request.blocker] ??
+                  request.blocker}
               </span>
             </div>
 
@@ -220,7 +230,7 @@ export function HeldRequestsPanel() {
                   ) : (
                     <Mail className="h-3.5 w-3.5" />
                   )}
-                  Ask again for the photo
+                  {request.locationOnly ? "Ask again for the location" : "Ask again for the photo"}
                 </button>
                 <p className="mt-1.5 text-phx-xs font-semibold text-slate-500">
                   Email and push. Once a day — pressing it twice today sends one message.
@@ -241,13 +251,13 @@ export function HeldRequestsPanel() {
                 {waiveFor === request.id ? (
                   <div className="rounded-md border border-amber-200 bg-amber-50 p-3">
                     <p className="text-xs font-bold text-amber-900">
-                      Release without the photo. This waives the evidence check permanently and
+                      Release without the {request.locationOnly ? "location" : "photo"}. This waives the evidence check permanently and
                       marks the request exempt from the workload check too.
                     </p>
                     <textarea
                       className={`${phxTextareaClassName} mt-2`}
                       onChange={(event) => setWaiveReason(event.target.value)}
-                      placeholder="Why can this photo never arrive? (required)"
+                      placeholder={`Why can this ${request.locationOnly ? "location" : "photo"} never arrive? (required)`}
                       rows={2}
                       value={waiveReason}
                     />
@@ -289,7 +299,7 @@ export function HeldRequestsPanel() {
                     type="button"
                   >
                     <AlertTriangle className="h-3.5 w-3.5" />
-                    The photo cannot arrive — release it
+                    The {request.locationOnly ? "location" : "photo"} cannot arrive — release it
                   </button>
                 )}
               </div>

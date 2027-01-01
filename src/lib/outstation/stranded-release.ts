@@ -17,6 +17,7 @@
  */
 
 import { resolveOutstationGateState } from "@/lib/outstation/expense-gate";
+import { tripEvidenceOnFile } from "@/lib/outstation/location-only-evidence";
 import { outstationPayrollTripId } from "@/lib/outstation/payroll-expense-mapping";
 import type { OutstationEvidenceGateStatus, OutstationWorkloadGateStatus } from "@/lib/outstation/types";
 
@@ -25,11 +26,16 @@ export const STRANDED_RELEASE_MAX_PER_RUN = 25;
 
 export type StrandedReleaseCandidate = {
   carEvidenceImagePath: string | null;
+  /** The stored record, so a claim proven by locations alone is read as proven (location-only-evidence.ts). */
+  carEvidenceMetadata?: unknown;
   departureEvidenceImagePath: string | null;
+  departureEvidenceMetadata?: unknown;
   employeeRole: string;
   evidenceGateStatus: OutstationEvidenceGateStatus;
   id: number;
   status: string;
+  /** With the role, says what the trip owes: never optional, or a caller that forgot it would be judged wrongly. */
+  transportationType: string | null;
   workloadGateStatus: OutstationWorkloadGateStatus;
 };
 
@@ -46,8 +52,7 @@ export function selectStrandedAcceptedClaims<T extends StrandedReleaseCandidate>
         resolveOutstationGateState({
           employeeRole: request.employeeRole,
           evidenceGateStatus: request.evidenceGateStatus,
-          hasArrivalPhoto: Boolean(request.carEvidenceImagePath),
-          hasDeparturePhoto: Boolean(request.departureEvidenceImagePath),
+          ...tripEvidenceOnFile(request),
           workloadGateStatus: request.workloadGateStatus,
         }).isPayrollEligible,
     )

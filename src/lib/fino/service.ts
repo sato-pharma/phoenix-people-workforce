@@ -133,7 +133,8 @@ async function readMyClaims({ access }: Ask) {
     day: claim.tripStartDate ?? claim.submittedAt ?? "",
     destination: claim.destination,
     id: claim.id,
-    standing: word[myClaimStanding(claim)],
+    // A trip that owes his location again and no photo must not be told a photo is missing.
+    standing: claim.locationOnly && myClaimStanding(claim) === "departure_photo" ? ("location" as const) : word[myClaimStanding(claim)],
   }));
 }
 

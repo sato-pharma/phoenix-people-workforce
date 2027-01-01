@@ -84,7 +84,8 @@ export function runOutstationDeparturePhotoRetakeTests() {
     "the flat capture-once refusal must be gone — it is what pushed honest employees into asking an admin to waive the gate over a blurred photo",
   );
   assert.ok(
-    service.includes("const isRetake = Boolean(request.departureEvidenceImagePath)") &&
+    service.includes("const evidence = tripEvidenceOnFile(request);") &&
+      service.includes("const isRetake = evidence.hasDeparturePhoto;") &&
       service.includes("isWithinDepartureWindow({"),
     "a retake must be gated on the trip window in the service, not merely hidden in the UI — the UI is a usability choice, the service is the boundary",
   );

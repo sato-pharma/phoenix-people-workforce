@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { readAccuracyInput } from "@/lib/geo/coordinate-input";
 import { readDeparturePhotoPosition } from "@/lib/outstation/departure-evidence";
 import { captureOutstationDeparturePhoto } from "@/lib/outstation/service";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
@@ -28,10 +29,12 @@ const departureCoordinateField = z.union([z.number(), z.string()]).nullable().op
 
 /**
  * What the departure-photo card sends (departure-photo-card.tsx): the stamped JPEG as a data URL — never capped
- * here, the service judges its size — and the position it was taken at. A missing photo still gets the
- * route's own words, and a missing position the service's.
+ * here, the service judges its size — and the position it was taken at. The location card
+ * (departure-location-card.tsx) sends the position and how exact it is, and no photo: a District Manager's
+ * No-ticket trip owes none (owner, 1 Jan 2027). WHICH trip may come without one is the service's call.
  */
 const DeparturePhotoBodySchema = z.object({
+  accuracyMeters: departureCoordinateField,
   imageDataUrl: z.string().nullable().optional(),
   latitude: departureCoordinateField,
   locationLabel: z.string().nullable().optional(),
@@ -88,13 +91,9 @@ export async function POST(
       return NextResponse.json({ error: "invalid_request_body", message: parsedBody.message }, { status: 400 });
     }
     const body = parsedBody.data;
-    const imageDataUrl = String(body.imageDataUrl ?? "");
-    if (!imageDataUrl) {
-      return NextResponse.json(
-        { error: "missing_photo", message: "Capture the departure photo before submitting it." },
-        { status: 400 },
-      );
-    }
+    // Empty on a location-only trip. Any other trip without its photo is refused in the service, which
+    // knows the trip; its message carries "required", so the status map above answers 400.
+    const imageDataUrl = String(body.imageDataUrl ?? "") || null;
 
     // Read here, judged in the service: a photo with no position is refused there (owner ruling,
     // 2026-09-18, departure-photo-location.ts), and its message carries "required", so the status
@@ -103,6 +102,7 @@ export async function POST(
     const { latitude, longitude } = readDeparturePhotoPosition(body);
 
     const result = await captureOutstationDeparturePhoto(access, {
+      accuracyMeters: readAccuracyInput(body.accuracyMeters),
       imageDataUrl,
       latitude,
       locationLabel: typeof body.locationLabel === "string" ? body.locationLabel : null,
@@ -117,7 +117,7 @@ export async function POST(
       success: true,
     });
   } catch (error) {
-    const message = clientSafeErrorMessage(error, "Unable to save the departure photo.");
+    const message = clientSafeErrorMessage(error, "Unable to save your departure photo or location.");
     return NextResponse.json(
       {
         error: isForbiddenError(error) ? "forbidden" : (photoRefusalCode(error) ?? "outstation_departure_photo_failed"),

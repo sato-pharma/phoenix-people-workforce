@@ -525,12 +525,12 @@ async function readPaidTrips(ask: Ask) {
 }
 
 async function readRequests(ask: Ask): Promise<FinoAnswer> {
-  const [{ listOutstationRequests }, { OUTSTATION_UNDECIDED_STATUSES }, people] = await Promise.all([import("@/lib/outstation/service"), import("@/lib/outstation/undecided-claim"), loadPeople(ask.access)]);
+  const [{ listOutstationRequests }, { OUTSTATION_UNDECIDED_STATUSES }, { isLocationOnlyTrip }, people] = await Promise.all([import("@/lib/outstation/service"), import("@/lib/outstation/undecided-claim"), import("@/lib/outstation/location-only-evidence"), loadPeople(ask.access)]);
   const open = (await listOutstationRequests()).filter((row) => (OUTSTATION_UNDECIDED_STATUSES as readonly string[]).includes(row.status));
   const rows = open.map((row) => {
     const missing: MissingOnRequest[] = [];
     if (row.evidenceGateStatus === "pending_arrival_photo") missing.push("arrival", "leaving");
-    if (row.evidenceGateStatus === "pending_departure_photo") missing.push("leaving");
+    if (row.evidenceGateStatus === "pending_departure_photo") missing.push(isLocationOnlyTrip(row) ? "location" : "leaving");
     if (row.workloadGateStatus === "pending_workload") missing.push("visits");
     return { day: cairoDay(row.tripStartDate), days: daysBetween(cairoDay(row.submittedAt ?? row.createdAt), ask.today), missing, who: people.who(row.employeeHrId, { job: row.employeeRole, name: row.employeeName }) };
   });

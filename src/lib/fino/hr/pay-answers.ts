@@ -683,14 +683,15 @@ export function tripsOfAnswer(input: { href: string; month: string; today: strin
   });
 }
 
-export type MissingOnRequest = "arrival" | "leaving" | "visits";
-const MISSING: Record<MissingOnRequest, FinoText> = { arrival: t("Arrival photo", "صورة الوصول"), leaving: t("Leaving photo", "صورة المشي"), visits: t("The day's visits in Phoenix CRM", "زيارات اليوم في Phoenix CRM") };
+export type MissingOnRequest = "arrival" | "leaving" | "location" | "visits";
+const MISSING: Record<MissingOnRequest, FinoText> = { arrival: t("Arrival photo", "صورة الوصول"), leaving: t("Leaving photo", "صورة المشي"), location: t("Second location", "اللوكيشن التاني"), visits: t("The day's visits in Phoenix CRM", "زيارات اليوم في Phoenix CRM") };
 /** The requests not decided yet that are not whole, and what each one still needs. */
 export function requestsAnswer(input: { href: string; rows: Array<{ day: string; days: number; missing: MissingOnRequest[]; who: FinoWho }>; today: string; whole: number }): FinoAnswer {
   const rows = [...input.rows].sort((a, b) => b.days - a.days || byName(a, b));
   const of = (kind: MissingOnRequest) => rows.filter((row) => row.missing.includes(kind)).length;
   const all = rows.length + input.whole;
-  const photos = rows.filter((row) => row.missing.some((kind) => kind !== "visits")).length;
+  const photos = rows.filter((row) => row.missing.some((kind) => kind === "arrival" || kind === "leaving")).length;
+  const locations = of("location");
   return buildAnswer({
     actions: [openPage("Expense Requests", input.href)],
     cols: rows.length ? [EMPLOYEE, t("Trip day", "يوم المأمورية"), t("Still missing", "لسه ناقص"), t("Sent", "اتبعت")] : [],
@@ -699,6 +700,8 @@ export function requestsAnswer(input: { href: string; rows: Array<{ day: string;
       : t(all ? "Every open expense request is complete." : "No expense request is open.", all ? "كل طلبات المصاريف المفتوحة كاملة." : "مفيش طلبات مصاريف مفتوحة."),
     line: join(
       rows.length > 0 && t(`${figure(photos)} ${photos === 1 ? "has" : "have"} no photo, and ${figure(of("visits"))} ${of("visits") === 1 ? "waits" : "wait"} for the visits of the day.`, `${figure(photos)} ناقصهم صورة، و${figure(of("visits"))} مستنيين زيارات اليوم.`),
+      // A trip that owes no photo waits for his second location instead (a District Manager's No ticket trip).
+      locations > 0 && t(`${figure(locations)} ${locations === 1 ? "waits" : "wait"} for the second location.`, `${figure(locations)} مستنيين اللوكيشن التاني.`),
       input.whole > 0 && t(`${figure(input.whole)} more ${input.whole === 1 ? "is" : "are"} complete and ${input.whole === 1 ? "waits" : "wait"} for your decision.`, `و${figure(input.whole)} كاملين ومستنيين قرارك.`),
       cutTo(rows.length),
     ),

@@ -107,12 +107,16 @@ function isGrandfathered(
 export function resolveOutstationGateState(input: {
   employeeRole: string;
   evidenceGateStatus: OutstationEvidenceGateStatus;
+  /** The arrival / departure evidence is on file: a photo, or a location-only record. Always from tripEvidenceOnFile. */
   hasArrivalPhoto: boolean;
   hasDeparturePhoto: boolean;
+  /** A trip that owes locations and no photo (location-only-evidence.ts). Changes the words, never the verdict. */
+  locationOnly?: boolean;
   workloadGateStatus: OutstationWorkloadGateStatus;
 }): OutstationGateState {
   const { employeeRole, evidenceGateStatus, hasArrivalPhoto, hasDeparturePhoto, workloadGateStatus } =
     input;
+  const locationOnly = input.locationOnly === true;
 
   // Owner rule (2026-08-28): a National Sales Manager is never held, for any reason. This sits
   // ABOVE every other test on purpose — it is the strongest rule in this function, and putting
@@ -168,7 +172,9 @@ export function resolveOutstationGateState(input: {
     return {
       blocker: "arrival_photo",
       isPayrollEligible: false,
-      message: "Waiting for the arrival photo. Capture it in the app at your destination.",
+      message: locationOnly
+        ? "Waiting for your location on arrival. Record it in the app at your destination."
+        : "Waiting for the arrival photo. Capture it in the app at your destination.",
     };
   }
 
@@ -176,19 +182,21 @@ export function resolveOutstationGateState(input: {
     return {
       blocker: "departure_photo",
       isPayrollEligible: false,
-      message: "Waiting for the departure photo. Capture it before you leave the destination.",
+      message: locationOnly
+        ? "Waiting for your second location. Record it before you leave the destination. No photo is needed."
+        : "Waiting for the departure photo. Capture it before you leave the destination.",
     };
   }
 
-  // Both photos are physically present. Only now may the evidence gate claim to be complete —
+  // Both records are physically present. Only now may the evidence gate claim to be complete —
   // and if the stored status still says otherwise, the row is inconsistent and is held.
   if (evidenceGateStatus !== "complete") {
     return {
       blocker: "inconsistent",
       isPayrollEligible: false,
       message:
-        `Both photos are stored but the evidence gate still reads "${evidenceGateStatus}". ` +
-        "Held for a system administrator — this is a data fault, not a missing photo.",
+        `Both ${locationOnly ? "locations" : "photos"} are stored but the evidence gate still reads "${evidenceGateStatus}". ` +
+        `Held for a system administrator — this is a data fault, not a missing ${locationOnly ? "location" : "photo"}.`,
     };
   }
 
@@ -206,7 +214,9 @@ export function resolveOutstationGateState(input: {
     message:
       workloadGateStatus === "manual"
         ? "Complete — workload was entered by hand by a system administrator, not matched from the CRM."
-        : "Complete — both photos captured and the trip workload matched from the CRM.",
+        : locationOnly
+          ? "Complete — both locations recorded and the trip workload matched from the CRM."
+          : "Complete — both photos captured and the trip workload matched from the CRM.",
   };
 }
 
@@ -219,6 +229,7 @@ export function outstationRequestMayReachPayroll(input: {
   evidenceGateStatus: OutstationEvidenceGateStatus;
   hasArrivalPhoto: boolean;
   hasDeparturePhoto: boolean;
+  locationOnly?: boolean;
   workloadGateStatus: OutstationWorkloadGateStatus;
 }): boolean {
   return resolveOutstationGateState(input).isPayrollEligible;

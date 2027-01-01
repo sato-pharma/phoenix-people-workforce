@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
+import { DepartureLocationCard } from "@/components/outstation/departure-location-card";
 import { DeparturePhotoCard } from "@/components/outstation/departure-photo-card";
 import { JourneyRouteLine } from "@/components/outstation/journey-route-line";
 import { MissingTicketCard } from "@/components/outstation/missing-ticket-card";
@@ -28,6 +29,7 @@ import { claimMoneyRows } from "@/lib/outstation/claim-money-rows";
 import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
 import { readFailureMessage } from "@/lib/http/connection-words";
 import { tidyOutstationAddress } from "@/lib/outstation/description-format";
+import { LOCATION_ONLY_NO_PHOTO_NOTE } from "@/lib/outstation/location-only-evidence";
 import { claimsLabel, isPassedValidation, myClaimStanding, summarizeMyClaims, type MyClaimStanding } from "@/lib/outstation/my-claims-summary";
 import { plural } from "@/lib/format/plural";
 
@@ -158,6 +160,9 @@ export function buildStages(submission: MyOutstationSubmission): Stage[] {
   ): Stage => ({ detail, key, label, state: done ? "done" : current ? "current" : "waiting" });
 
   const overdue = submission.departureDeadline.slice(0, 10) < cairoToday();
+  // A District Manager's No-ticket trip owes his location twice and no photo (owner, 1 Jan 2027), so neither
+  // stage may name a photo he was never asked for.
+  const byLocation = submission.locationOnly;
 
   const stages = [
     stage(
@@ -171,28 +176,36 @@ export function buildStages(submission: MyOutstationSubmission): Stage[] {
     ),
     stage(
       "arrival",
-      "Arrival photo",
+      byLocation ? "Arrival location" : "Arrival photo",
       arrivalDone || photoExempt,
       gateBlocker === "arrival_photo",
       photoExempt
         ? "Not required — this trip was entered by an administrator, not submitted from the app"
         : arrivalDone
-          ? "Captured at the destination"
+          ? byLocation
+            ? "Recorded at the destination"
+            : "Captured at the destination"
           : "Missing. This one cannot be added later — ask a system administrator to release the request",
     ),
     stage(
       "departure",
-      "Departure photo",
+      byLocation ? "Second location" : "Departure photo",
       departureDone || photoExempt,
       gateBlocker === "departure_photo",
       photoExempt
         ? "Not required for an administrator-entered trip"
         : departureDone
           ? submission.departureCapturedAt
-            ? `Captured ${formatPhoenixLongDate(submission.departureCapturedAt)}`
-            : "Captured"
-          : overdue
-            ? // Still offered, never withheld: the capture is accepted after the window and simply
+            ? `${byLocation ? "Recorded" : "Captured"} ${formatPhoenixLongDate(submission.departureCapturedAt)}`
+            : byLocation
+              ? "Recorded"
+              : "Captured"
+          : byLocation
+            ? overdue
+              ? `Not recorded — the trip ended on ${formatPhoenixLongDate(submission.departureDeadline)}. HR can release this claim with a reason.`
+              : `Record it before the end of ${formatPhoenixLongDate(submission.departureDeadline)}, at least 3 hours after the first. No photo is needed.`
+            : overdue
+              ? // Still offered, never withheld: the capture is accepted after the window and simply
               // reaches the approver flagged as late. Telling him it is too late would strand money
               // the system is perfectly willing to release.
               `Overdue — the window closed on ${formatPhoenixLongDate(submission.departureDeadline)}. You can still take it; it reaches your approver marked as late.`
@@ -259,8 +272,15 @@ export function headlineStatus(submission: MyOutstationSubmission): {
   label: string;
   tone: "amber" | "emerald" | "rose" | "slate";
 } {
-  return HEADLINE_STATUS[myClaimStanding(submission)];
+  const standing = myClaimStanding(submission);
+  return (submission.locationOnly ? LOCATION_HEADLINE[standing] : undefined) ?? HEADLINE_STATUS[standing];
 }
+
+/** The two headlines that name a photo, said for a trip that owes locations instead. */
+const LOCATION_HEADLINE: Partial<Record<MyClaimStanding, { label: string; tone: "amber" | "emerald" | "rose" | "slate" }>> = {
+  arrival_photo: { label: "Held — no arrival location", tone: "rose" },
+  departure_photo: { label: "Second location needed", tone: "amber" },
+};
 
 const HEADLINE_STATUS: Record<MyClaimStanding, { label: string; tone: "amber" | "emerald" | "rose" | "slate" }> = {
   arrival_photo: { label: "Held — no arrival photo", tone: "rose" },
@@ -288,7 +308,7 @@ export const TONE_CLASSES: Record<"amber" | "emerald" | "rose" | "slate", string
  */
 export function rowNowAndNext(
   stages: Stage[],
-  action: { departureDue: boolean; ticketDue: boolean },
+  action: { departureDue: boolean; locationOnly?: boolean; ticketDue: boolean },
 ): { next: string | null; now: string; yours: boolean } | null {
   const currentIndex = stages.findIndex((stage) => stage.state === "current");
   if (currentIndex === -1) return null;
@@ -297,7 +317,9 @@ export function rowNowAndNext(
   if (action.departureDue) {
     return {
       next: action.ticketDue ? "Attach the ticket" : (stages.find((stage) => stage.key === "workload")?.label ?? null),
-      now: "Take the departure photo before you leave the destination",
+      now: action.locationOnly
+        ? "Record your location again before you leave the destination"
+        : "Take the departure photo before you leave the destination",
       yours: true,
     };
   }
@@ -440,7 +462,7 @@ export function MyExpenseSubmissions({
           const departureDue =
             submission.canCaptureDeparturePhoto && !captured.includes(submission.id);
           const ticketDue = submission.canAttachMissingTicket;
-          const nowAndNext = rowNowAndNext(stages, { departureDue, ticketDue });
+          const nowAndNext = rowNowAndNext(stages, { departureDue, locationOnly: submission.locationOnly, ticketDue });
 
           return (
             <article
@@ -465,7 +487,13 @@ export function MyExpenseSubmissions({
                     </span>
                     {departureDue || ticketDue ? (
                       <span className="inline-flex items-center gap-1 bg-orange-500 px-2 py-0.5 text-phx-sm font-black uppercase tracking-wider text-white">
-                        {departureDue ? <Camera className="h-3 w-3" /> : <Ticket className="h-3 w-3" />}
+                        {!departureDue ? (
+                          <Ticket className="h-3 w-3" />
+                        ) : submission.locationOnly ? (
+                          <MapPin className="h-3 w-3" />
+                        ) : (
+                          <Camera className="h-3 w-3" />
+                        )}
                         Action needed
                       </span>
                     ) : null}
@@ -567,7 +595,20 @@ export function MyExpenseSubmissions({
                   </section>
 
                   {/* ── The departure photo, capturable right here ──────────── */}
-                  {departureDue ? (
+                  {departureDue && submission.locationOnly ? (
+                    <DepartureLocationCard
+                      onCaptured={(id) => setCaptured((current) => [...current, id])}
+                      requests={[
+                        {
+                          destination: submission.destination,
+                          id: submission.id,
+                          opensAt: submission.departureOpensAt ?? undefined,
+                          tripEndDate: submission.tripEndDate,
+                          tripStartDate: submission.tripStartDate,
+                        },
+                      ]}
+                    />
+                  ) : departureDue ? (
                     <DeparturePhotoCard
                       employeeHrId={employeeHrId}
                       onCaptured={(id) => setCaptured((current) => [...current, id])}
@@ -778,7 +819,7 @@ export function MyExpenseSubmissions({
                     {photoState.kind === "loading" ? (
                       <p className="mt-3 flex items-center gap-2 text-phx-md text-slate-500">
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Loading your photos…
+                        {submission.locationOnly ? "Loading your evidence…" : "Loading your photos…"}
                       </p>
                     ) : null}
                     {photoState.kind === "error" ? (
@@ -792,12 +833,14 @@ export function MyExpenseSubmissions({
                         {[
                           {
                             at: null as string | null,
-                            label: "Arrival photo",
+                            label: submission.locationOnly && !photoState.arrivalUrl ? "Arrival location" : "Arrival photo",
+                            recorded: submission.hasArrivalPhoto,
                             url: photoState.arrivalUrl,
                           },
                           {
                             at: submission.departureCapturedAt,
-                            label: "Departure photo",
+                            label: submission.locationOnly && !photoState.departureUrl ? "Second location" : "Departure photo",
+                            recorded: submission.hasDeparturePhoto,
                             url: photoState.departureUrl,
                           },
                         ].map((photo) => (
@@ -817,9 +860,18 @@ export function MyExpenseSubmissions({
                                 src={photo.url}
                               />
                             ) : (
-                              <div className="flex h-32 items-center justify-center gap-2 text-xs font-bold text-slate-500">
-                                <ImageOff className="h-4 w-4" />
-                                Not captured
+                              <div className="flex min-h-32 items-center justify-center gap-2 p-3 text-center text-xs font-bold text-slate-500">
+                                {submission.locationOnly ? (
+                                  <>
+                                    <MapPin className="h-4 w-4 shrink-0" />
+                                    {photo.recorded ? LOCATION_ONLY_NO_PHOTO_NOTE : "Not recorded yet"}
+                                  </>
+                                ) : (
+                                  <>
+                                    <ImageOff className="h-4 w-4" />
+                                    Not captured
+                                  </>
+                                )}
                               </div>
                             )}
                             <figcaption className="border-t border-slate-200 p-2.5">
@@ -840,8 +892,8 @@ export function MyExpenseSubmissions({
                     {submission.hasDeparturePhoto ? (
                       <p className="mt-2 text-xs text-slate-500">
                         {submission.departureDistanceFromArrivalKm !== null
-                          ? `${submission.departureDistanceFromArrivalKm} km from the arrival photo`
-                          : "Distance from the arrival photo unknown"}
+                          ? `${submission.departureDistanceFromArrivalKm} km from the ${submission.locationOnly ? "first location" : "arrival photo"}`
+                          : `Distance from the ${submission.locationOnly ? "first location" : "arrival photo"} unknown`}
                         {submission.departureMinutesAfterArrival !== null
                           ? ` · ${submission.departureMinutesAfterArrival} ${plural(submission.departureMinutesAfterArrival, "minute")} later`
                           : ""}
@@ -859,7 +911,7 @@ export function MyExpenseSubmissions({
                         delete would be the wrong thing to believe about his own evidence. */}
                     {submission.departureRetakeCount > 0 ? (
                       <p className="mt-1.5 text-xs text-slate-500">
-                        Retaken {submission.departureRetakeCount}{" "}
+                        {submission.locationOnly ? "Recorded again" : "Retaken"} {submission.departureRetakeCount}{" "}
                         {submission.departureRetakeCount === 1 ? "time" : "times"} — every version is
                         kept and stays visible to your approver.
                       </p>
@@ -868,22 +920,40 @@ export function MyExpenseSubmissions({
                     {submission.canRetakeDeparturePhoto && !retaken.includes(submission.id) ? (
                       retakeFor === submission.id ? (
                         <div className="mt-3">
-                          <DeparturePhotoCard
-                            employeeHrId={employeeHrId}
-                            mode="retake"
-                            onCaptured={(id) => {
-                              setRetaken((current) => [...current, id]);
-                              setRetakeFor(null);
-                            }}
-                            requests={[
-                              {
-                                destination: submission.destination,
-                                id: submission.id,
-                                tripEndDate: submission.tripEndDate,
-                                tripStartDate: submission.tripStartDate,
-                              },
-                            ]}
-                          />
+                          {submission.locationOnly ? (
+                            <DepartureLocationCard
+                              mode="retake"
+                              onCaptured={(id) => {
+                                setRetaken((current) => [...current, id]);
+                                setRetakeFor(null);
+                              }}
+                              requests={[
+                                {
+                                  destination: submission.destination,
+                                  id: submission.id,
+                                  tripEndDate: submission.tripEndDate,
+                                  tripStartDate: submission.tripStartDate,
+                                },
+                              ]}
+                            />
+                          ) : (
+                            <DeparturePhotoCard
+                              employeeHrId={employeeHrId}
+                              mode="retake"
+                              onCaptured={(id) => {
+                                setRetaken((current) => [...current, id]);
+                                setRetakeFor(null);
+                              }}
+                              requests={[
+                                {
+                                  destination: submission.destination,
+                                  id: submission.id,
+                                  tripEndDate: submission.tripEndDate,
+                                  tripStartDate: submission.tripStartDate,
+                                },
+                              ]}
+                            />
+                          )}
                           <button
                             className="mt-2 min-h-10 px-3 text-xs font-bold text-slate-600 hover:text-slate-900"
                             onClick={() => setRetakeFor(null)}
@@ -898,8 +968,8 @@ export function MyExpenseSubmissions({
                           onClick={() => setRetakeFor(submission.id)}
                           type="button"
                         >
-                          <Camera className="h-3.5 w-3.5" />
-                          Retake the departure photo
+                          {submission.locationOnly ? <MapPin className="h-3.5 w-3.5" /> : <Camera className="h-3.5 w-3.5" />}
+                          {submission.locationOnly ? "Record my location again" : "Retake the departure photo"}
                         </button>
                       )
                     ) : null}
@@ -908,9 +978,9 @@ export function MyExpenseSubmissions({
                       // Says WHY instead of just hiding the control. A button that silently is not
                       // there is what sends people to an administrator asking for a waiver.
                       <p className="mt-2 text-xs text-slate-500">
-                        The retake window closed at the end of{" "}
+                        The {submission.locationOnly ? "window to record it again" : "retake window"} closed at the end of{" "}
                         {formatPhoenixLongDate(submission.departureDeadline)}. Ask a system
-                        administrator if this photo needs changing.
+                        administrator if this {submission.locationOnly ? "location" : "photo"} needs changing.
                       </p>
                     ) : null}
                   </section>

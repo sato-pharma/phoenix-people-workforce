@@ -166,6 +166,12 @@ function dryRunIsTheDefault() {
   refused(["reject-expense", "--claim", "399"], "a rejection always carries the reason the employee reads");
   refused(["reject-expense", "--claim", "399", "--reason", "same"], "a one-word reason tells her nothing");
   refused(["reject-expense", "--claim", "399", "--reason", why, "--employee", "AI-0013"], "a flag of another job is refused");
+  // Its twin: the History row's Approve on a claim he had rejected, by number, one at a time, dry unless --apply.
+  const note = "A No ticket trip owes no photo.";
+  assert.deepEqual(plan(["approve-rejected-expense", "--claim", "356", "--reason", note]), { apply: false, job: "approve-rejected-expense", reason: note, requestId: 356 });
+  refused(["approve-rejected-expense", "--reason", note], "an approval is never aimed at no claim");
+  refused(["approve-rejected-expense", "--claim", "356,388", "--reason", note], "one claim per run");
+  refused(["approve-rejected-expense", "--claim", "356"], "the claim keeps why it was approved after a rejection");
 }
 
 type Call = { url: string; method: string };

@@ -103,7 +103,7 @@ export function runOutstationDeparturePhotoRequiresLocationTests() {
   // ── The service refuses it BEFORE the upload, so nothing is stored ───────────
   const capture = functionSlice(read(SERVICE), "export async function captureOutstationDeparturePhoto");
   const refusalAt = capture.search(
-    /departurePhotoLocationRefusal\(input\.latitude,\s*input\.longitude\)[\s\S]{0,120}?if \(\w+\) throw new Error\(\w+\);/,
+    /departurePhotoLocationRefusal\(input\.latitude,\s*input\.longitude\)[\s\S]{0,120}?if \(\w+\) throw new Error\((?:byLocation \? SECOND_LOCATION_REQUIRED_MESSAGE : )?\w+\);/,
   );
   const uploadAt = capture.indexOf("uploadOutstationDepartureEvidenceImage(");
   assert.notEqual(refusalAt, -1, "the departure capture must throw the location refusal — the rule lives in the service, which every client reaches");

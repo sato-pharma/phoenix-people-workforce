@@ -38,6 +38,7 @@ function claim(overrides: Partial<StrandedReleaseCandidate> & { id: number }): S
     employeeRole: "District Manager",
     evidenceGateStatus: "complete",
     status: "accepted_by_admin",
+    transportationType: "car",
     workloadGateStatus: "complete",
     ...overrides,
   };

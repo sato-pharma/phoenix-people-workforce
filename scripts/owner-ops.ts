@@ -2455,7 +2455,7 @@ function describeDeskClaim(claim: import("@/lib/outstation/approvals/types").Des
   return `claim ${claim.requestId} · ${claim.employeeName} (${claim.hrId ?? "no HR id"}) · ${claim.from} → ${claim.to} · ${claim.tripStart} to ${claim.tripEnd} · EGP ${claim.total} · ${claim.standing}${claim.decidedAt ? ` · decided ${claim.decidedAt}` : ""}${claim.locked ? " · LOCKED by payroll" : ""}`;
 }
 
-async function runRejectExpense(plan: Extract<OwnerOpsPlan, { job: "reject-expense" }>, owner: AccessContext) {
+async function runRejectExpense(plan: { apply: boolean; reason: string; requestId: number }, owner: AccessContext) {
   const { loadDeskClaims } = await import("@/lib/outstation/approvals/queue");
   const { decideDeskClaims } = await import("@/lib/outstation/approvals/decide");
   // Read as the desk reads it, so the press carries the claim's own version (a claim that moved since
@@ -2473,6 +2473,30 @@ async function runRejectExpense(plan: Extract<OwnerOpsPlan, { job: "reject-expen
   const after = (await loadDeskClaims(owner, [plan.requestId])).get(plan.requestId);
   console.log(`
 PROOF — the claim as it stands now${plan.apply ? "" : " (the dry run changed nothing)"}:`);
+  console.log(`  ${after ? describeDeskClaim(after) : "could not be re-read"}${after?.hrComment ? ` · comment: ${after.hrComment}` : ""}`);
+  return { employees: [], focus: {}, proofDone: true };
+}
+
+/** The History row's Approve on a claim he had rejected (decided-change.ts). Never a waiting or an approved one. */
+async function runApproveRejectedExpense(plan: { apply: boolean; reason: string; requestId: number }, owner: AccessContext) {
+  const { loadDeskClaims } = await import("@/lib/outstation/approvals/queue");
+  const { decideDeskClaims } = await import("@/lib/outstation/approvals/decide");
+  const before = (await loadDeskClaims(owner, [plan.requestId])).get(plan.requestId);
+  if (!before) throw new Error(`Expense Approvals shows no claim ${plan.requestId} to this owner — nothing was approved`);
+  if (before.standing !== "rejected") throw new Error(`${describeDeskClaim(before)} — it is not rejected, so this job leaves it alone`);
+  console.log(`  ${plan.apply ? "Approving" : "Would approve"} in full ${describeDeskClaim(before)}`);
+  console.log(`  It was rejected with: ${before.hrComment || "no reason"}`);
+  console.log(`  Payout month: ${before.payoutYear ?? "?"}-${before.payoutMonth ?? "?"}`);
+  for (const check of before.verdict.checks) if (check.answer !== "pass") console.log(`  CHECK ${check.label} — ${check.answer}: ${check.sentence}`);
+  console.log(`  Note kept on the claim: ${plan.reason}`);
+  const [outcome] = await decideDeskClaims(owner, [{ action: "approve", comment: plan.reason, requestId: plan.requestId, revision: before.revision }]);
+  if (!outcome) throw new Error("the desk answered nothing for this claim");
+  // Held back by the fence, the approval reads "has not reached payroll": a real refusal names its own reason
+  // (the payroll month is confirmed or ran, the claim moved) and lists no write below.
+  if (!plan.apply) console.log(`  The desk answered ${outcome.code}: ${outcome.message ?? "no message"} (a dry run's write never lands, so "has not reached payroll" is expected)`);
+  else if (outcome.code !== "saved") throw new Error(`the desk answered ${outcome.code}: ${outcome.message ?? "no message"}`);
+  const after = (await loadDeskClaims(owner, [plan.requestId])).get(plan.requestId);
+  console.log(`\nPROOF — the claim as it stands now${plan.apply ? "" : " (the dry run changed nothing)"}:`);
   console.log(`  ${after ? describeDeskClaim(after) : "could not be re-read"}${after?.hrComment ? ` · comment: ${after.hrComment}` : ""}`);
   return { employees: [], focus: {}, proofDone: true };
 }
@@ -3179,6 +3203,7 @@ async function main() {
     else if (plan.job === "end-insurance-cover") outcome = await runEndInsuranceCover(plan, owner.access);
     else if (plan.job === "reinstate-insurance-cover") outcome = await runReinstateInsuranceCover(plan, owner.access);
     else if (plan.job === "reject-expense") outcome = await runRejectExpense(plan, owner.access);
+    else if (plan.job === "approve-rejected-expense") outcome = await runApproveRejectedExpense(plan, owner.access);
     else if (plan.job === "remove-pushed-day") outcome = await runRemovePushedDay(plan, owner.access);
     else if (plan.job === "payroll-deduction") outcome = await runPayrollDeduction(plan, owner.access);
     else if (plan.job === "make-film") outcome = await runMakeFilm(plan, owner.access);
