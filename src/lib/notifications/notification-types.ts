@@ -501,6 +501,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "system", eventType: "ai_key_rejected", label: "The AI service rejected its key", sentFrom: ["src/lib/notifications/ai-quota-alert.ts"] },
   { module: "system", eventType: "ai_account_answering", label: "An AI account is answering again after an outage", sentFrom: ["src/lib/notifications/ai-quota-alert.ts"] },
   { module: "system", eventType: "activity_inactivity_digest", label: "Colleagues who have not used Phoenix lately", sentFrom: ["src/lib/notifications/inactive-user-digest.ts"] },
+  { module: "system", eventType: "attendance_device_silent", label: "The fingerprint device has stopped reaching Phoenix", sentFrom: ["src/lib/attendance/device-contact-alert.ts"] },
   { module: "system", eventType: "attendance_punch_feed_stalled", label: "Attendance punches have stopped arriving", sentFrom: ["src/lib/attendance/punch-feed-stalled-telegram.ts"] },
   { module: "system", eventType: "brick_move_net_unsettled", label: "A brick move left sales figures unsettled", sentFrom: ["src/lib/sales/master-data/brick-move-net-alert.ts"] },
   { module: "system", eventType: "brick_move_queue_stuck", label: "Brick moves are stuck in their queue", sentFrom: ["src/lib/sales/master-data/brick-move-stuck-alert.ts"] },

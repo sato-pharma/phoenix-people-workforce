@@ -225,6 +225,7 @@ const ASKING: Record<string, Record<string, Rule>> = {
   system: {
     ai_key_rejected: UNTIL_OPENED,
     ai_quota_exhausted: UNTIL_OPENED,
+    attendance_device_silent: UNTIL_OPENED,
     attendance_punch_feed_stalled: UNTIL_OPENED,
     background_jobs_run_failed: UNTIL_OPENED,
     brick_move_net_unsettled: UNTIL_OPENED,

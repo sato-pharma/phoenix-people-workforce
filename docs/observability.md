@@ -1441,6 +1441,22 @@ ISS-034). It now also sends one Telegram message per person per Cairo day
 
 Pinned by `tests/punch-feed-stalled-telegram.test.ts`.
 
+### The same-day fingerprint alarm (2 January 2027)
+
+The daily alarm above counts whole missed days, so a cable fault just before midnight on 30 December was
+first told a full day later. The office computer re-sends the device's whole buffer about every 15 minutes,
+new punches or not, so `POST /api/attendance/raw-punches` now stamps each stored delivery on one
+`job_heartbeats` row (`phoenix-attendance-device-contact`), and the five-minute pass reads it
+(`src/lib/attendance/device-contact.ts`, `device-contact-alert.ts`, event `attendance_device_silent`).
+
+- **Silent = no delivery for 75 minutes, on a working day, 11:00 to 18:00 Cairo.** Healthy gaps ran up to 46
+  minutes on 28 to 30 December, and the office computer is often switched on after 10:00.
+- **One Telegram per person per Cairo day**, same audience and same switch as the daily alarm, never email.
+- **The row is a contact, not a job.** It is in `CONTACT_SLUGS` (`job-schedule.ts`), so the sweep neither
+  judges it nor reports it as a retired job. Never declare it in `JOB_SCHEDULES`: it is quiet every night.
+
+Pinned by `tests/device-contact-alert.test.ts`.
+
 ### The in-house register — `public.job_heartbeats`
 
 `pingDeadMansSwitch` now writes to **two** backends on every call, and neither can block the other
