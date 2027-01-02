@@ -1,22 +1,23 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, CheckCircle2, Loader2, Send } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 
 import { AdminCallout } from "@/components/admin/admin-design-system";
 import { SatoslimPanel } from "@/components/admin/satoslim/satoslim-panel";
 import { askConfirm } from "@/components/ui/ask";
 import { CheckTile, FormField } from "@/components/ui/form-kit";
-import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName } from "@/components/ui/form-tokens";
+import { phxButtonPrimaryClassName, phxFieldClassName } from "@/components/ui/form-tokens";
 import { readFailureMessage, saveFailureMessage } from "@/lib/http/connection-words";
 import { SATOSLIM_REORDER_COST_USD, SATOSLIM_REORDER_TEMPLATE } from "@/lib/satoslim-orders/whatsapp/reorder-shape";
 import { SATOSLIM_REORDER_CAP_MAX, type SatoslimSettings } from "@/lib/satoslim-orders/whatsapp/rules";
 
+import { EarlierBuyersTile, PaidMessageWords, SubmitToMetaButton } from "./satoslim-earlier-buyers-tile";
 import { satoslimWhatsAppCall } from "./satoslim-whatsapp-api";
-import { standingWords, SUBMITTABLE, type MetaStanding } from "./satoslim-whatsapp-template-words";
+import { standingWords, type MetaStanding } from "./satoslim-whatsapp-template-words";
 
-type Forecast = { buyers: number; cap: number; costUsd: number };
-type Busy = null | "form" | "reorder" | "submit" | "cap";
+type Forecast = { buyers: number; cap: number; costUsd: number; earlierWaiting: number };
+type Busy = null | "form" | "reorder" | "earlier" | "submit" | "cap";
 
 function forecastWords(forecast: Forecast | null, error: string | null): string {
   if (error) return `The buyers due a reminder could not be counted: ${error}`;
@@ -25,7 +26,7 @@ function forecastWords(forecast: Forecast | null, error: string | null): string 
   return `Next 30 days: about ${buyers}, about $${forecast.costUsd.toFixed(2)} (${SATOSLIM_REORDER_COST_USD} US dollars each). Counted from the buyers who have confirmed so far; new ones add to it.`;
 }
 
-/** The address page and the reorder reminder (owner, 31 Dec 2026): each has its own switch, and both start off. */
+/** The address page, the reorder reminder (owner, 31 Dec 2026) and the message to earlier buyers (1 Jan 2027): a switch each, all off at first. */
 export function SatoslimWhatsAppExtrasPanel({ initialSettings }: { initialSettings: SatoslimSettings }) {
   const [settings, setSettings] = React.useState(initialSettings);
   const [cap, setCap] = React.useState(String(initialSettings.reorderDailyCap));
@@ -33,14 +34,18 @@ export function SatoslimWhatsAppExtrasPanel({ initialSettings }: { initialSettin
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [standing, setStanding] = React.useState<MetaStanding | null>(null);
+  const [earlierStanding, setEarlierStanding] = React.useState<MetaStanding | null>(null);
   const [metaError, setMetaError] = React.useState<string | null>(null);
   const [forecast, setForecast] = React.useState<Forecast | null>(null);
   const [forecastError, setForecastError] = React.useState<string | null>(null);
 
   const readStanding = React.useCallback(
     () =>
-      satoslimWhatsAppCall<{ reorder?: MetaStanding }>("template")
-        .then((json) => setStanding(json.reorder ?? null))
+      satoslimWhatsAppCall<{ earlier?: MetaStanding; reorder?: MetaStanding }>("template")
+        .then((json) => {
+          setStanding(json.reorder ?? null);
+          setEarlierStanding(json.earlier ?? null);
+        })
         .catch((caught: unknown) => setMetaError(readFailureMessage(caught, String(caught)))),
     [],
   );
@@ -100,7 +105,7 @@ export function SatoslimWhatsAppExtrasPanel({ initialSettings }: { initialSettin
   const capFits = Number.isInteger(wantedCap) && wantedCap >= 1 && wantedCap <= SATOSLIM_REORDER_CAP_MAX;
 
   return (
-    <SatoslimPanel title="The address page and the reorder reminder" description="Two extras, each with its own switch. Both are off until you turn them on.">
+    <SatoslimPanel title="The address page, the reorder reminder and earlier buyers" description="Three extras, each with its own switch. All are off until you turn them on.">
       <div className="space-y-5 p-4 sm:p-5">
         {error ? (
           <AdminCallout tone="danger">
@@ -148,18 +153,28 @@ export function SatoslimWhatsAppExtrasPanel({ initialSettings }: { initialSettin
           {busy === "reorder" ? <Loader2 className="ml-auto h-4 w-4 shrink-0 animate-spin" /> : null}
         </CheckTile>
 
-        <div className="border border-slate-200 p-4">
-          <p className="text-sm font-bold text-slate-900">What the buyer reads</p>
-          <p className="mt-1 whitespace-pre-line break-words text-sm text-slate-700" dir="rtl">
-            {SATOSLIM_REORDER_TEMPLATE.body}
-          </p>
-          <p className="mt-2 break-words text-sm text-slate-600">
-            Two buttons under it: <bdi>{SATOSLIM_REORDER_TEMPLATE.buttons.again}</bdi> and <bdi>{SATOSLIM_REORDER_TEMPLATE.buttons.stop}</bdi>. {"{{1}}"} is the buyer&rsquo;s first name.
-          </p>
-        </div>
+        <PaidMessageWords body={SATOSLIM_REORDER_TEMPLATE.body} title="What the buyer reads before the boxes run out" />
+
+        <EarlierBuyersTile
+          cap={settings.reorderDailyCap}
+          countError={forecastError}
+          metaError={metaError}
+          on={settings.earlierEnabled}
+          onToggle={(next) =>
+            void press(
+              "earlier",
+              "settings",
+              { earlierEnabled: next },
+              next ? "The message to earlier buyers is ON. It starts once Meta has approved it." : "The message to earlier buyers is OFF. Nobody of months ago is written to.",
+            )
+          }
+          saving={busy === "earlier"}
+          standing={earlierStanding}
+          waiting={forecast?.earlierWaiting ?? null}
+        />
 
         <div className="flex flex-wrap items-end gap-3">
-          <FormField hint={`From 1 to ${SATOSLIM_REORDER_CAP_MAX}. Reminders also stop once 150 chats were started in 24 hours, so the order confirmations always go.`} htmlFor="satoslim-reorder-cap" label="Most reminders in one day">
+          <FormField hint={`From 1 to ${SATOSLIM_REORDER_CAP_MAX}. Both messages also stop once 150 chats were started in 24 hours, so the order confirmations always go.`} htmlFor="satoslim-reorder-cap" label="Most of these messages in one day">
             <input className={phxFieldClassName} id="satoslim-reorder-cap" inputMode="numeric" onChange={(event) => setCap(event.target.value)} value={cap} />
           </FormField>
           <button
@@ -172,12 +187,11 @@ export function SatoslimWhatsAppExtrasPanel({ initialSettings }: { initialSettin
             Save the limit
           </button>
         </div>
-        {standing && SUBMITTABLE.has(standing.status) ? (
-          <button className={phxButtonGhostClassName} disabled={busy !== null} onClick={() => void press("submit", "template", { which: "reorder" }, "Submitted to Meta for review.", readStanding)} type="button">
-            {busy === "submit" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-            Submit the reorder reminder to Meta
-          </button>
-        ) : null}
+        <div className="flex flex-wrap gap-3">
+          {([["reorder", standing, "Submit the reorder reminder to Meta"], ["earlier", earlierStanding, "Submit the message to earlier buyers to Meta"]] as const).map(([which, its, label]) => (
+            <SubmitToMetaButton busy={busy !== null} key={which} label={label} onPress={() => void press("submit", "template", { which }, "Submitted to Meta for review.", readStanding)} standing={its} submitting={busy === "submit"} />
+          ))}
+        </div>
       </div>
     </SatoslimPanel>
   );

@@ -67,6 +67,7 @@ export type SatoslimSettingsPatch = {
   /** The one paid message before the boxes run out, and the most of them in one Cairo day. */
   reorderEnabled?: boolean;
   reorderDailyCap?: number;
+  earlierEnabled?: boolean;
   templateName?: string;
   templateLanguage?: string;
   /** Blank = back to the default. */
@@ -109,6 +110,7 @@ export async function saveSatoslimSettings(patch: SatoslimSettingsPatch, actorHr
         ...(patch.addressFormEnabled !== undefined ? { address_form_enabled: patch.addressFormEnabled } : {}),
         ...(patch.reorderEnabled !== undefined ? { reorder_enabled: patch.reorderEnabled } : {}),
         ...(cap !== undefined ? { reorder_daily_cap: cap } : {}),
+        ...(patch.earlierEnabled !== undefined ? { earlier_enabled: patch.earlierEnabled } : {}),
         reminder_enabled: patch.reminderEnabled !== undefined ? patch.reminderEnabled : current.reminderEnabled,
         smart_replies: patch.smartReplies !== undefined ? patch.smartReplies : current.smartReplies,
         team_alerts: patch.teamAlerts !== undefined ? patch.teamAlerts : current.teamAlerts,

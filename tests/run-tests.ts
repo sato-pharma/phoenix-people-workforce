@@ -3039,6 +3039,7 @@ import { runTargetsUploadedNotificationTests } from "./targets-uploaded-notifica
 import { runSatoslimAddressFormTests } from "./satoslim-address-form.test.ts";
 import { runSatoslimBotFollowupsTests } from "./satoslim-bot-followups.test.ts";
 import { runSatoslimReorderReminderTests } from "./satoslim-reorder-reminder.test.ts";
+import { runSatoslimEarlierBuyersTests } from "./satoslim-earlier-buyers.test.ts";
 import { runSatoslimPharmacistsTests } from "./satoslim-pharmacists.test.ts";
 import { runSatoslimCommentReadingsTests } from "./satoslim-comment-readings.test.ts";
 import { runSatoslimCommentRepliesTests } from "./satoslim-comment-replies.test.ts";
@@ -12033,6 +12034,11 @@ await runTest(
 await runTest(
   "a Satoslim buyer who confirmed gets one paid reorder reminder before the boxes run out (15 days a box), and never one who cancelled, returned, ordered again, was told not to take it, wrote of a side effect or asked for no more: off by default, production only, 10:00 to 21:00 Cairo, after Meta's approval, under the day's cap and the line's room, claimed before the send, and an answer to it never changes the old order",
   runSatoslimReorderReminderTests,
+);
+
+await runTest(
+  "a Satoslim buyer of months ago gets one paid message (a month for each box, up to eight months, more than once first), and never one who cancelled, returned, named an illness or asked for no more: off by default, after the reorder reminder inside the same daily cap, only while Meta calls the number healthy, and an answer is kept on a chat that is never counted as an order asked to confirm",
+  runSatoslimEarlierBuyersTests,
 );
 
 await runTest(
