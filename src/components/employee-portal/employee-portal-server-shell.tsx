@@ -230,7 +230,7 @@ export async function EmployeePortalServerShell({
         )}
       </EmployeePortalChrome>
       {/* Fino, for the people he is on for. He asks for nothing before the page has loaded and is idle. */}
-      {finoIsOnFor(access) && !appShell ? <FinoHost pages={menuRows()} /> : null}
+      {finoIsOnFor(access) && !appShell ? <FinoHost key={`${access.source}:${access.loginId ?? ""}:${access.hrId ?? ""}:${access.role}:${Boolean(access.seatView)}`} pages={menuRows()} /> : null}
     </>
   );
 }

@@ -71,6 +71,9 @@ function resolveRelative(specifier, parentURL) {
 }
 
 export function resolve(specifier, context, nextResolve) {
+  // This runner is a server environment. Use Next's own server-side marker implementation;
+  // the production browser compiler still rejects imports of `server-only` modules.
+  if (specifier === "server-only") return nextResolve("next/dist/compiled/server-only/empty.js", context);
   if (specifier === "next/server" || specifier === "next/headers") {
     return nextResolve(`${specifier}.js`, context);
   }

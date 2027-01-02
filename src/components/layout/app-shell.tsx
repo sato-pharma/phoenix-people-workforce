@@ -323,7 +323,7 @@ export async function AppShell({
           </div>
         </div>
         {/* Fino, for the people he is on for. He asks for nothing before the page has loaded and is idle. */}
-        {finoIsOnFor(access) ? <FinoHost /> : null}
+        {finoIsOnFor(access) ? <FinoHost key={`${access.source}:${access.loginId ?? ""}:${access.hrId ?? ""}:${access.role}:${Boolean(access.seatView)}`} /> : null}
       </div>
       </NewPagesProvider>
       </ModuleLockProvider>

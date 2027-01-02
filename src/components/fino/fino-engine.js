@@ -8,6 +8,8 @@ import { finoPointer } from "@/lib/fino/pointer";
 import { meantTogether, ownGuesses, withoutNames } from "@/lib/fino/reader";
 import { talkOf } from "@/lib/fino/talk";
 import { understander } from "@/lib/fino/understand";
+import { friendlyFino, specialClock, specialDialogue, specialMemory, specialPick, specialSensitivePath, SPECIAL_TIMING } from "@/lib/fino/special-state";
+import { SPECIAL_ACTIONS, SPECIAL_GESTURES, SPECIAL_MOTIONS } from "@/lib/fino/special-motion";
 
 /**
  * Fino, the phoenix who answers from a person's own pages (owner, 27 Dec 2026). His look, his moves and every
@@ -57,7 +59,8 @@ export function startFino(opts) {
         return m.d === START.today ? m : {
           d: START.today,
           said: [],
-          rest: m.rest
+          rest: m.rest,
+          special: m.special
         };
       } catch {
         return {
@@ -80,6 +83,13 @@ export function startFino(opts) {
       return true;
     };
   let REST = !!memory().rest;
+  // Personal dialogue is supplied only by the server. Neither the saved state nor any browser input grants it.
+  let special = START.special || null;
+  let specialState = special ? specialMemory(memory().special, START.today) : null;
+  let specialRunning = false, specialGeneration = 0, specialTimer, specialDeadline = 0, specialLastInput = 0, specialTaps = 0;
+  let specialPaused = false, specialHiding = false;
+  const specialDue = special ? specialClock() : null;
+  const specialDate = special ? new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }) : null;
   const ic = (n, c = "") => `<svg class="i ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({
     "&": "&amp;",
@@ -277,6 +287,14 @@ export function startFino(opts) {
       html: esc(Q[k].t),
       w: Q[k].p
     })).join("")}` : "") + jobs(of("job")) + part("About you", of("mine")) + howTo() + more(of("more")) + `<div class="low">${SPOTS[kind()] !== null ? `<button class="more" data-corner="1">Put Fino back in his corner</button>` : `<span class="tip">Hold Fino and move him anywhere.</span>`}<button class="more" data-rest="1">Let Fino rest on this computer</button></div>`;
+    if (special && specialState) {
+      const mute = document.createElement("button");
+      mute.type = "button";
+      mute.className = "more";
+      mute.dataset.specialMute = "1";
+      mute.textContent = specialState.muted ? "Unmute playful scenes" : "Mute playful scenes";
+      out.querySelector(".low")?.append(mute);
+    }
     pick(0);
   }
   function list(q) {
@@ -545,6 +563,7 @@ export function startFino(opts) {
     });
   }
   function open(yes = true) {
+    stopSpecial();
     $("shade").hidden = !yes;
     APP.classList.toggle("open", yes);
     // On a phone the box is the whole screen, so it comes over the page's own bar and "+" while it is open.
@@ -634,6 +653,11 @@ export function startFino(opts) {
     } else if (d.guides) {
       guides = true;
       home();
+    } else if (d.specialMute && specialState) {
+      stopSpecial();
+      specialState.muted = !specialState.muted;
+      keepSpecial();
+      home();
     } else if (d.rest) rest(true);else if (d.corner) corner();else if (t.id === "save") {
       const it = base(cur);
       if (saved.has(it)) saved.delete(it);else saved.add(it);
@@ -683,6 +707,7 @@ export function startFino(opts) {
   };
   // he may be sent to rest: he sleeps, small, in his corner, until he is pressed
   function rest(yes) {
+    stopSpecial();
     REST = yes;
     const m = memory();
     m.rest = yes;
@@ -1724,6 +1749,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
   });
   // taken from where he is drawn now: he may have leapt aside, or still be falling
   function lift() {
+    stopSpecial();
     const h = held,
       r = B.getBoundingClientRect();
     h.on = true;
@@ -2195,7 +2221,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
       feeling = sleeping ? "sleep" : act || (G.busy ? "read" : G.mood),
       glad = G.mood === "proud" && !act,
       sad = G.mood === "sad",
-      free = !held && !G.drop && !acting() && !REST && !BD && !MN && !open && !glad && !sad && !calm && !flying && !G.offer && !G.dizzy && !sleeping,
+      free = !specialRunning && !held && !G.drop && !acting() && !REST && !BD && !MN && !open && !glad && !sad && !calm && !flying && !G.offer && !G.dizzy && !sleeping,
       has = G.px !== null,
       dist = has ? Math.hypot(G.px, G.py) : 1e3,
       nr = near();
@@ -2301,12 +2327,12 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
     } else if (G.drop) fallStep(dt);else if (G.walk) {
       const w = G.walk;
       G.quiet = 0;
-      G.x += w.dir * 62 * dt;
+      G.x += w.dir * (w.special ? 250 : 62) * dt;
       G.rot = Math.sin(c * 13) * 3.4;
       if (c >= w.till) {
         G.walk = null;
         G.rot = 0;
-        stay();
+        if (w.special) { G.x = w.target; w.then(); } else stay();
       }
     } else if (held && held.on) {
       // carried: he swings behind the hand, and his feathers trail
@@ -2655,8 +2681,8 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
     if (!P0.bubble.over) G.hx = LEFT ? Math.max(G.hx, G.x + kx) : Math.min(G.hx, G.x + kx);
     G.hy = lerp(G.hy, Math.min(0, G.y), 1 - Math.exp(-dt * 10));
     G.room = lerp(G.room || 0, BD && BD.mv && BD.al > .5 ? 1 : 0, calm ? 1 : 1 - Math.exp(-dt * 12));
-    HI.style.setProperty("--bx", (G.hx + (LEFT ? 0 : Math.min(0, X.ext, -92 * G.room))).toFixed(1) + "px");
-    HI.style.setProperty("--by", (G.hy - (LEFT ? 70 * G.room : 0)).toFixed(1) + "px");
+    HI.style.setProperty("--bx", specialHiding ? "0px" : (G.hx + (LEFT ? 0 : Math.min(0, X.ext, -92 * G.room))).toFixed(1) + "px");
+    HI.style.setProperty("--by", specialHiding ? "0px" : (G.hy - (LEFT ? 70 * G.room : 0)).toFixed(1) + "px");
     if (!blind && SAD && SAD.host.isConnected) SAD.draw(V);
     if (BD && !calm) cakeStep(dt);
     if (MN && !calm) mornStep(dt);
@@ -2719,6 +2745,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
       return;
     }
     open(shut());
+    if (special && !specialPaused && !specialSensitivePath(location.pathname)) specialTap();
     if (G.taps.length >= 4) {
       G.taps = [];
       feel("laugh", 2.6);
@@ -2786,6 +2813,7 @@ void main(){vec4 c;if(kind<.5){vec2 p=v*S;c=F(p);c=lid(c,p,E1.xy,l1,1.);c=lid(c,
   let was = "",
     knew = null;
   inp.addEventListener("input", () => {
+    stopSpecial();
     const v = inp.value.trim(),
       ar = isAr(v);
     wrote = v;
@@ -4824,7 +4852,7 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     untold = noticesToKnow(bell.filter(n => !opened.has(n.id)), START.today).filter(n => !n.ids.every(id => seen("bell:" + id)));
   }
   function tell() {
-    if (dead || document.hidden || !untold.length || REST || !shut() || acting() || held || flying || MN || BD || G.drop || G.hop || G.act && G.act.till > G.clock || G.offer || G.tease || !NW.hidden || HI.classList.contains("on")) return;
+    if (dead || specialRunning || document.hidden || !untold.length || REST || !shut() || acting() || held || flying || MN || BD || G.drop || G.hop || G.act && G.act.till > G.clock || G.offer || G.tease || !NW.hidden || HI.classList.contains("on")) return;
     const l = untold,
       ar = LN() === "ar",
       w = tellNotices(l)[ar ? "ar" : "en"];
@@ -4843,6 +4871,195 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
     talk(w[0], w[1], 9000);
   }
   const teller = setInterval(tell, 2500);
+  // Special edition: the existing bird, poses, renderer and controls are the only UI. All state is local mascot state.
+  function keepSpecial() {
+    if (specialState) keep({ ...memory(), special: specialState });
+  }
+  function rememberSpecial(id, unsolicited) {
+    if (!specialState) return;
+    specialState.recent = [...specialState.recent.filter(k => k !== id), id].slice(-24);
+    if (unsolicited) specialState.spoken++;
+    keepSpecial();
+  }
+  function stopSpecial() {
+    if (!specialRunning) return;
+    specialRunning = false;
+    specialDeadline = 0;
+    specialGeneration++;
+    clearTimeout(specialTimer);
+    clearTimeout(talkT);
+    G.show = G.act = G.hop = G.walk = G.voice = null;
+    G.x = G.y = G.rot = G.hx = G.hy = 0;
+    clearSpecialHide();
+    HI.classList.remove("on");
+    HI.querySelector("b").textContent = "";
+    HI.querySelector("span").textContent = "";
+    out.querySelector("[data-fino-special-caption]")?.remove();
+    if (specialState?.story === "playing") {
+      specialState.story = "complete";
+      keepSpecial();
+    }
+  }
+  function disableSpecial() {
+    stopSpecial();
+    out.querySelector("[data-special-mute]")?.remove();
+    special = specialState = null;
+    delete START.special;
+    specialPaused = true;
+    clearInterval(specialPoll);
+  }
+  function specialFree() {
+    if (!special || specialState?.muted || specialPaused || dead || REST || document.hidden || !document.hasFocus() || !shut() || specialRunning ||
+      specialSensitivePath(location.pathname) || performance.now() - specialLastInput < 5000 ||
+      held || flying || MN || BD || G.drop || G.hop || G.offer || acting() || G.act && G.act.till > G.clock || G.tease || !NW.hidden || HI.classList.contains("on")) return false;
+    const active = document.activeElement;
+    if (active?.matches("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return false;
+    return ![...document.querySelectorAll("dialog[open], [role='dialog'], [aria-modal='true'], form[aria-busy='true'], [data-submitting='true']")]
+      .some(el => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden");
+  }
+  function specialCaption(line) {
+    if (!line) return;
+    // Plain text only, including on a small screen when the normal assistant is open.
+    if (!shut()) {
+      out.querySelector("[data-fino-special-caption]")?.remove();
+      const note = document.createElement("div");
+      note.className = "none said";
+      note.dir = "rtl";
+      note.dataset.finoSpecialCaption = "";
+      note.textContent = you(line);
+      out.prepend(note);
+    } else talk(line, "", 6000);
+  }
+  function clearSpecialHide() {
+    if (!specialHiding) return;
+    specialHiding = false;
+    B.style.removeProperty("clip-path");
+    put(HI, P0.bubble);
+    HI.style.maxWidth = P0.bubble.maxWidth.toFixed(0) + "px";
+  }
+  function specialHide(motion, done) {
+    const width = APP.clientWidth, height = APP.clientHeight;
+    const sides = [...document.querySelectorAll("aside, [data-sidebar]")].map(el => el.getBoundingClientRect())
+      .filter(r => r.width > 30 && r.width < Math.min(450, width * .65) && r.height > height * .45 && (r.left < 12 || r.right > width - 12));
+    const side = sides.find(r => r.left < 12) || sides[0];
+    const right = side ? side.right > width - 12 : !LEFT;
+    const edge = side ? right ? side.left : side.right : right ? width : 0;
+    const center = P0.left + B.offsetWidth / 2;
+    const target = edge - center + (right ? 1 : -1) * B.offsetWidth * .22;
+    // Mask only the moving bird. The readable caption stays in the available content area above him.
+    specialHiding = true;
+    const areaLeft = right ? 0 : edge, areaRight = right ? edge : width;
+    const x0 = areaLeft - B.offsetLeft, x1 = areaRight - B.offsetLeft;
+    const y0 = -B.offsetTop, y1 = height - B.offsetTop;
+    B.style.clipPath = `polygon(${x0}px ${y0}px, ${x1}px ${y0}px, ${x1}px ${y1}px, ${x0}px ${y1}px)`;
+    const max = Math.min(300, Math.max(80, areaRight - areaLeft - 24));
+    put(HI, { left: right ? Math.max(12, areaRight - max - 12) : areaLeft + 12, bottom: P0.bottom + B.offsetHeight + 18 });
+    HI.style.maxWidth = `${max}px`;
+    const generation = specialGeneration;
+    const travel = (destination, next) => {
+      const traverse = Math.max(.15, Math.abs(destination - G.x) / 250);
+      const dir = destination > G.x ? 1 : -1;
+      show(dir > 0 ? "e12~" : "e12", traverse + .1);
+      G.walk = { special: true, dir, till: G.clock + traverse, target: destination, then: next };
+    };
+    travel(target, () => {
+      if (!specialRunning || generation !== specialGeneration) return;
+      wink();
+      reel(motion.frames.map(([pose, seconds]) => [right ? `${pose}~` : pose, seconds]), () => {
+        if (!specialRunning || generation !== specialGeneration) return;
+        hop(G.x, 0, { arc: 26, d: .35, then: () => travel(0, () => { clearSpecialHide(); done(); }) });
+      });
+    });
+  }
+  function startSpecialScene(scene, unsolicited = false) {
+    if (!special || specialState?.muted || specialPaused || REST || dead || specialSensitivePath(location.pathname)) return;
+    if (unsolicited && specialState.spoken >= SPECIAL_TIMING.maxDialogue) return;
+    stopSpecial();
+    specialRunning = true;
+    specialDeadline = performance.now() + 25000;
+    const generation = ++specialGeneration;
+    rememberSpecial(scene.id, unsolicited);
+    if (scene.line) specialCaption(scene.line);
+    const motion = SPECIAL_MOTIONS[scene.animation];
+    const finish = () => {
+      if (!specialRunning || generation !== specialGeneration) return;
+      if (scene.after) {
+        specialCaption(scene.after);
+        specialTimer = setTimeout(() => {
+          if (generation !== specialGeneration) return;
+          const opening = specialState?.story === "playing";
+          stopSpecial();
+          if (opening && specialFree()) welcomeSpecial();
+        }, 4200);
+      } else specialTimer = setTimeout(() => generation === specialGeneration && stopSpecial(), scene.line ? 2600 : 100);
+    };
+    if (!motion || calm || !GLR) {
+      specialTimer = setTimeout(finish, scene.line ? 2800 : 100);
+      return;
+    }
+    G.rest = 12;
+    if (motion.feel) feel(motion.feel, 2.1);
+    if (motion.hide && shut()) { specialHide(motion, finish); return; }
+    if (motion.hop && shut()) hop(0, 0, { arc: motion.hop, d: .65 });
+    if (motion.sparks && shut()) feathers(4, 0);
+    if (motion.frames?.length) reel(motion.frames.map(([pose, seconds]) => [pose, seconds]), finish);
+    else specialTimer = setTimeout(finish, 1900);
+  }
+  function specialTap() {
+    if (!specialState || !special || specialState.muted) return;
+    const pool = specialTaps++ % 2 ? special.secondClick : special.firstClick;
+    const scene = specialPick(pool, specialState.recent);
+    if (scene) startSpecialScene(scene);
+  }
+  function welcomeSpecial() {
+    if (!specialState || !special || specialState.muted) return;
+    specialState.story = "complete";
+    keepSpecial();
+    const scene = specialPick(special.reunion, specialState.recent);
+    if (scene) startSpecialScene(scene);
+  }
+  function specialStep() {
+    if (specialRunning && performance.now() >= specialDeadline) stopSpecial();
+    if (!specialFree()) { if (specialRunning && (document.hidden || !document.hasFocus() || specialSensitivePath(location.pathname))) stopSpecial(); return; }
+    const today = specialDate.format(new Date());
+    if (specialState.day !== today) { specialState = specialMemory(specialState, today); keepSpecial(); }
+    if (specialState.story === "new" && specialState.spoken < SPECIAL_TIMING.maxDialogue) {
+      specialState.story = "playing";
+      const scene = specialPick(special.opening, specialState.recent);
+      if (scene) startSpecialScene(scene, true);
+      return;
+    }
+    const due = specialDue(true);
+    if (due === "dialogue") {
+      const scene = specialDialogue(special, specialState, new Date().getHours());
+      if (scene) startSpecialScene(scene, true);
+    } else if (due && !calm) {
+      const pool = due === "gesture" ? SPECIAL_GESTURES : SPECIAL_ACTIONS;
+      const scene = specialPick(pool.map(animation => ({ id: `silent:${animation}`, animation, line: "" })), specialState.recent);
+      if (scene) startSpecialScene(scene);
+    }
+  }
+  const specialPoll = special ? setInterval(specialStep, 1000) : undefined;
+  if (special) {
+    on(inp, "keydown", e => {
+      if (e.key !== "Enter" || !special || specialState?.muted || specialPaused || specialSensitivePath(location.pathname) || !friendlyFino(inp.value)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      inp.value = "";
+      home();
+      fit();
+      welcomeSpecial();
+    }, { capture: true });
+    on(window, "blur", stopSpecial);
+    on(document, "visibilitychange", () => { if (document.hidden) stopSpecial(); });
+    on(document, "focusin", e => { if (e.target !== HOST) { specialLastInput = performance.now(); stopSpecial(); } });
+    on(window, "keydown", () => { specialLastInput = performance.now(); if (shut()) stopSpecial(); }, { capture: true });
+    on(window, "pointerdown", e => {
+      if (!e.composedPath().includes(HOST)) { specialLastInput = performance.now(); stopSpecial(); }
+    }, { capture: true, passive: true });
+    on(window, "resize", stopSpecial);
+    on(document, "submit", () => { specialLastInput = performance.now(); stopSpecial(); }, { capture: true });
+  }
   // ── he comes in ──
   APP.classList.toggle("rest", REST);
   place();
@@ -4894,6 +5111,7 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
   return {
     destroy() {
       dead = true;
+      disableSpecial();
       HOST.removeAttribute("data-open");
       clearInterval(teller);
       leave.abort();
@@ -4917,6 +5135,9 @@ float H0(vec4 c){return smoothstep(.55,1.,c.g/max(c.a,.05))*c.a;}
         d: .4
       });
     },
-    open: () => open(true)
+    open: () => open(true),
+    pauseSpecial() { specialPaused = true; stopSpecial(); },
+    resumeSpecial() { if (special) specialPaused = false; },
+    disableSpecial
   };
 }

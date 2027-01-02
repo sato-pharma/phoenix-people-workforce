@@ -33,4 +33,7 @@ export function startFino(options: {
   open: () => void;
   /** The bell's own list, each time the page reads it: he tells what was not opened yet. */
   notices: (list: BellNotice[]) => void;
+  pauseSpecial: () => void;
+  resumeSpecial: () => void;
+  disableSpecial: () => void;
 };

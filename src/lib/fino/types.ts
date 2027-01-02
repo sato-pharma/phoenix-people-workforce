@@ -82,6 +82,8 @@ export type FinoNews = {
 };
 
 export type FinoStart = {
+  /** Absent for all ordinary accounts. Server-authorized, private startup data only. */
+  special?: import("./special-types").SpecialEdition;
   /** Cairo's day, YYYY-MM-DD. */
   today: string;
   person: { key: string; call: FinoText; female: boolean };

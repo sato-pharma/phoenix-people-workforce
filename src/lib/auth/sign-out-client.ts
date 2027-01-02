@@ -10,6 +10,22 @@ export const SIGN_OUT_FAILED_MESSAGE =
   "Sign-out did not reach the server, so you are still signed in. Check the connection and press Logout again.";
 
 /**
+ * Fino's private scenes leave this page and this person's other open tabs as soon as the server has signed them out.
+ * It is only a courtesy to the screen, so nothing in it may ever stop the sign-out: the drafts are still cleared and
+ * the browser still goes to /login, and a tab that was not told finds out when it next asks (fino-host.tsx).
+ */
+function tellOpenPagesSignedOut(): void {
+  try {
+    window.dispatchEvent(new Event("fino:session-ended"));
+  } catch { /* the page is about to be left anyway */ }
+  try {
+    const channel = new BroadcastChannel("phoenix-auth-session");
+    channel.postMessage("signed-out");
+    channel.close();
+  } catch { /* the other tabs ask again on focus and every five minutes */ }
+}
+
+/**
  * EVERY SIGN-OUT BUTTON CALLS THIS (technical audit, 2026-10-23, P7-03).
  *
  * The buttons used to go to /login whether or not the request landed — the admin top bar swallowed
@@ -45,6 +61,7 @@ export async function signOutAndLeave(): Promise<boolean> {
     toast.error(typeof payload?.message === "string" && payload.message ? payload.message : SIGN_OUT_FAILED_MESSAGE);
     return false;
   }
+  tellOpenPagesSignedOut();
   clearSignedOutDrafts(browserLocalStorage());
   hardNavigate("/login");
   return true;

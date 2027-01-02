@@ -92,10 +92,12 @@ export function FinoHost({ pages }: { pages?: FinoStart["pages"] }) {
     let fino: ReturnType<StartFino> | null = null;
     let look: number | undefined;
     let bell = () => {};
+    let stopSpecialWatching = () => {};
     const leave = () => {
       gone = true;
       window.clearInterval(look);
       bell();
+      stopSpecialWatching();
       fino?.destroy();
       fino = null;
       if (host.shadowRoot) host.shadowRoot.innerHTML = "";
@@ -118,6 +120,50 @@ export function FinoHost({ pages }: { pages?: FinoStart["pages"] }) {
           root.adoptedStyleSheets = [sheet];
           root.innerHTML = FINO_FRAME;
           const bird = (fino = startFino({ api: start.keeps ? api : looking, art: ART, go: (href) => go.current(href), root, start: { ...start, pages: menu.current ?? start.pages } }));
+          // Only the authorized session revalidates. Do not cache or request this for standard Fino.
+          const hasSpecial = Boolean(start.special);
+          delete start.special;
+          if (hasSpecial) {
+            let ended = false;
+            let checking = false;
+            let channel: BroadcastChannel | null = null;
+            try { if (typeof BroadcastChannel === "function") channel = new BroadcastChannel("phoenix-auth-session"); } catch { /* focus revalidation remains active */ }
+            const stop = () => {
+              if (ended) return;
+              ended = true;
+              bird.disableSpecial();
+              window.clearInterval(recheck);
+              channel?.close();
+            };
+            const validate = async () => {
+              if (ended || checking || document.hidden || !document.hasFocus()) return;
+              checking = true;
+              bird.pauseSpecial();
+              try {
+                const result = await ask<{ allowed: boolean }>("special");
+                if (!result.allowed) stop();
+                else if (!ended && !gone) bird.resumeSpecial();
+              } catch { stop(); }
+              finally { checking = false; }
+            };
+            const pause = () => bird.pauseSpecial();
+            const visibility = () => { if (document.hidden) pause(); else void validate(); };
+            const recheck = window.setInterval(() => void validate(), 300_000);
+            window.addEventListener("blur", pause);
+            window.addEventListener("focus", validate);
+            window.addEventListener("pagehide", stop);
+            window.addEventListener("fino:session-ended", stop);
+            document.addEventListener("visibilitychange", visibility);
+            if (channel) channel.onmessage = (event) => { if (event.data === "signed-out") stop(); };
+            stopSpecialWatching = () => {
+              stop();
+              window.removeEventListener("blur", pause);
+              window.removeEventListener("focus", validate);
+              window.removeEventListener("pagehide", stop);
+              window.removeEventListener("fino:session-ended", stop);
+              document.removeEventListener("visibilitychange", visibility);
+            };
+          }
           const ground = () => {
             if (!document.hidden) bird.ground(finoGround(host));
           };
@@ -143,7 +189,9 @@ export function FinoHost({ pages }: { pages?: FinoStart["pages"] }) {
       window.removeEventListener(OFF, leave);
       window.clearInterval(look);
       bell();
+      stopSpecialWatching();
       fino?.destroy();
+      if (host.shadowRoot) host.shadowRoot.innerHTML = "";
     };
   }, []);
 
