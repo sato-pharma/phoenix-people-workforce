@@ -19,4 +19,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **A WORKTREE'S `.env*` FILES ARE HARD LINKS TO THE PRIMARY'S, NEVER COPIES — EDIT ONE IN PLACE AND YOU EDIT THEM ALL** (credentials audit, 18 Nov 2026, finding 3). Copies left 18 stale sets of the production service key, cron secret and database password behind every rotation. `scripts/lib/env-file-links.mjs` links a missing file, re-links an identical or OLDER copy and a link the primary has replaced, keeps a file written after the primary's (`--force` re-links), never hands out a dated, backup or retired name, and removes a worktree's covered copy of one. Own values: delete the link, then write a fresh file. Pinned by `tests/worktree-provision-all.test.ts`; account: `docs/agents-worktree-and-machine-limits.md`, "A worktree's env files are hard links".
 <!-- module-memory:rules:end -->
 
-**Memory notes (66):** `.claude/module-notes/git-worktrees.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (67):** `.claude/module-notes/git-worktrees.md` — open it before acting on anything this module's notes may cover.
