@@ -54,6 +54,7 @@ import { alertIfBuyerSentPhoto } from "@/lib/recruitment/inbound/whatsapp-buyer-
 import { sendWhatsAppText } from "@/lib/recruitment/inbound/whatsapp-interactive";
 import { isWhatsAppImportSender } from "@/lib/recruitment/inbound/whatsapp-payload-parser";
 import { textOnlySenderLabel, TEXT_ONLY_WINDOW_MS } from "@/lib/recruitment/inbound/whatsapp-text-only-applicant";
+import { startsJobChats } from "@/lib/whatsapp-inbox/lines";
 
 /** Same window as the text-only path, deliberately: a person who tries again tomorrow is a new
  *  attempt and deserves the same help, while a burst of photo pages tonight is one conversation. */
@@ -290,7 +291,7 @@ export async function handleUnreadableWhatsAppCv(input: {
       historical: input.historical,
       isImportSender: false,
       priorUnreadableInWindow: await countPriorUnreadable({ now, phone: senderIdentifier }),
-      replyEnabled: isUnreadableCvReplyEnabled(),
+      replyEnabled: isUnreadableCvReplyEnabled() && startsJobChats(input.deliveredToPhoneNumberId),
     });
 
     if (!action.ask && !action.notify) return { asked: false, reason: action.reason };

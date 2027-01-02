@@ -15,7 +15,10 @@ import { withPostgrestStandIn, type Row, type Seen, type StandIn } from "./postg
 // One applicant's conversation and the one-page form it sends, for the two test files that drive it.
 
 export const WA_ID = "201000000001";
-export const LINE = "1319071451278873";
+/** The HR handset, the line that hires. */
+export const LINE = "477586495433549";
+/** +20 10 98500699, Satoslim's since 2 Jan 2027: no job chat starts on it. */
+export const SATOSLIM_LINE = "1319071451278873";
 export const CANDIDATE_ID = "22222222-2222-4222-8222-222222222222";
 export const SESSION_ID = "11111111-1111-4111-8111-111111111111";
 const APP_SECRET = "stand-in-app-secret";
@@ -26,7 +29,9 @@ const ENV = {
   RECRUITMENT_WHATSAPP_CLASSIFY_ENABLED: "true",
   WHATSAPP_ACCESS_TOKEN: "stand-in-token",
   WHATSAPP_APP_SECRET: APP_SECRET,
-  WHATSAPP_INBOX_RECRUITMENT_PHONE_NUMBER_ID: LINE,
+  WHATSAPP_INBOX_HANDSET_PHONE_NUMBER_ID: LINE,
+  WHATSAPP_INBOX_RECRUITMENT_PHONE_NUMBER_ID: SATOSLIM_LINE,
+  WHATSAPP_PHONE_NUMBER_ID: SATOSLIM_LINE,
 };
 
 const RESETS = [

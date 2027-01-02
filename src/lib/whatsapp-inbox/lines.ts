@@ -61,6 +61,19 @@ export function recruitmentInboxLine(): WhatsAppInboxLine {
   return fromEnv(RECRUITMENT_LINE, "WHATSAPP_INBOX_RECRUITMENT");
 }
 
+/**
+ * Whether the bot may start talking to somebody about a job on this line.
+ *
+ * 🔴 NEVER ON +20 10 98500699 (owner, 2 Jan 2027: "THIS NUMBER I AM NOT USING IT FOR RECRUITMENT", then "وقّفه"). It is
+ * the Satoslim number now, and a stranger who asked about the product there was told to send a CV. A CV sent there is still filed, a chat
+ * already open is finished, and what HR sends by hand ("Ask again") still goes out from it and is still answered.
+ * A message that carries no line is answered from the default number, so that is the line it is judged by.
+ */
+export function startsJobChats(phoneNumberId: string | null | undefined): boolean {
+  const line = phoneNumberId?.trim() || process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  return line !== recruitmentInboxLine().phoneNumberId;
+}
+
 /** The handset's line, the one whose app must be opened every 14 days. */
 export function hrHandsetInboxLine(): WhatsAppInboxLine {
   return fromEnv(HR_HANDSET_LINE, "WHATSAPP_INBOX_HANDSET");

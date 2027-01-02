@@ -8,7 +8,8 @@
  * 2. One applicant is asked once, and one chat holds one open question: that index makes the insert the claim, before
  *    anything is sent. An address that cannot receive mail either is asked about again, twice at most.
  * 3. Nobody rejected, hired or archived is asked, nor somebody who works here, nor a chat a person of ours is
- *    writing in. A read that fails asks nobody: the pool's "Check email" still tells HR.
+ *    writing in, nor anybody on a line that no longer hires (startsJobChats). A read that fails asks nobody: the
+ *    pool's "Check email" still tells HR.
  * 4. The answer replaces the address only while it is still the broken one. Somebody's correction stands, and an
  *    address another candidate holds is never taken from them.
  */
@@ -22,6 +23,7 @@ import { isWhatsAppClassifyEnabled } from "@/lib/recruitment/inbound/whatsapp-cl
 import { PERSON_HOLD_MS, isHiredAndHere, personWroteSince } from "@/lib/recruitment/inbound/whatsapp-conversation-hold";
 import { EMAIL_CHECK_DEFAULT, EMAIL_SAVED_DEFAULT, emailAnswerIn } from "@/lib/recruitment/inbound/whatsapp-email-check-words";
 import { sendWhatsAppText } from "@/lib/recruitment/inbound/whatsapp-interactive";
+import { startsJobChats } from "@/lib/whatsapp-inbox/lines";
 
 const TABLE = "ats_whatsapp_email_checks";
 const MOST_TIMES_ASKED = 3;
@@ -52,7 +54,7 @@ export type EmailAsk = "asked" | "already_asked" | "email_works" | "held" | "not
 
 /** After a CV is read. Never throws: the CV is filed, and that is what matters. */
 export async function askForWorkingEmail(input: { candidateId: string; phoneNumberId: string | null; waId: string }): Promise<EmailAsk> {
-  if (!isWhatsAppClassifyEnabled()) return "off";
+  if (!isWhatsAppClassifyEnabled() || !startsJobChats(input.phoneNumberId)) return "off";
   try {
     const db = recruitmentDb();
     const found = await db.from("ats_candidates").select("email,status,archived_at").eq("id", input.candidateId).maybeSingle();
