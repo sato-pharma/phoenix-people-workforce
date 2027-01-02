@@ -41,9 +41,9 @@ export function earlierOfferWords(offer: SatoslimOffer): string {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A month for each box, as the owner counts it. At two tablets a day a box ends sooner, so nobody is written to early. */
-export const SATOSLIM_EARLIER_DAYS_PER_BOX = 30;
+const SATOSLIM_EARLIER_DAYS_PER_BOX = 30;
 /** Older than this the number may be somebody else's by now. */
-export const SATOSLIM_EARLIER_OLDEST_DAYS = 240;
+const SATOSLIM_EARLIER_OLDEST_DAYS = 240;
 
 export type EarlierRefusal =
   | "no_number"

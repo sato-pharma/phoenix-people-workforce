@@ -83,7 +83,7 @@ function checkWords() {
   assert.doesNotMatch(body, /[0-9٠-٩٪%](?!\}\})|كيلو|وزن|تخسيس|تخس|رجيم|دايت|دهون|حرق|شهية|أكل|صحة|صحي|علاج|مضمون|نتيج|مجان|يوم|شهر/);
   assert.doesNotMatch(body, /اضغطي|اضغط |اطلبي|ابعتي|اكتبي|عايزة|حبيبتي|دوسي/);
 
-  const message = earlierMessage("تجربة", 1) as { template: { components: Array<{ parameters: Array<Record<string, string>> }>; name: string } };
+  const message = earlierMessage("تجربة", 1) as unknown as { template: { components: Array<{ parameters: Array<Record<string, string>> }>; name: string } };
   assert.equal(message.template.name, name);
   assert.deepEqual(message.template.components[0]!.parameters.map((value) => value.text), ["تجربة", "علبتين بـ 495 جنيه بدل 660، والشحن 75 جنيه"]);
   assert.deepEqual(message.template.components.slice(1).map((component) => component.parameters[0]!.payload), [SATOSLIM_REORDER_PAYLOADS.again, SATOSLIM_REORDER_PAYLOADS.stop]);
