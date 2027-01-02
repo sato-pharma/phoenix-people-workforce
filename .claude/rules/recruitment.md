@@ -99,4 +99,4 @@ Text extraction and its worker-thread limits, OCR, the rule pass and the model r
 - 🔴 **A CV SENT TO A MANAGER CARRIES THE OPEN SEAT IT IS FOR, WORKED OUT FROM HIS LINE AND THE FOLDER'S AREA — AND ONLY WHEN EXACTLY ONE OPEN SEAT ANSWERS** (31 Dec 2026; 0 of 52 sends had named one, because the workspace posts only the manager and the folder, and a booking posts words). `openSeatForFolder` (`src/lib/recruitment/folder-seat.ts`) answers null for two open seats, another line, another kind of job or words that name another place; a vacancy the recruiter picked is taken as picked; seats that cannot be read never stop a send. Pinned by `tests/recruitment-send-names-its-seat.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (74):** `.claude/module-notes/recruitment.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (75):** `.claude/module-notes/recruitment.md` — open it before acting on anything this module's notes may cover.
