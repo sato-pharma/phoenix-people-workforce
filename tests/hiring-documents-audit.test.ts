@@ -44,6 +44,7 @@ const WRITERS = [
   { entityType: "hiring_document_definition", fn: "deleteHiringDocumentDefinition" },
   { entityType: "hiring_document_status", fn: "updateHiringDocumentStatus" },
   { entityType: "hiring_document_note", fn: "updateHiringDocumentEmployeeNotes" },
+  { entityType: "hiring_document_note", fn: "updateHiringDocumentFirstJob" },
   { entityType: "hiring_document_file", fn: "attachHiringDocumentFiles" },
   { entityType: "hiring_document_file", fn: "removeHiringDocumentFile" },
 ];

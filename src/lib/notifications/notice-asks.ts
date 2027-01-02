@@ -101,6 +101,7 @@ const ASKING: Record<string, Record<string, Rule>> = {
     request_submitted: LEAVES_FOR_DECIDER,
   },
   holiday_confirmation: { holiday_confirmation_reminder: UNTIL_OPENED },
+  hr_forms: { print_request_waiting: UNTIL_OPENED },
   hr_ops_reports: { "hr_ops_reports.report_ready": UNTIL_OPENED, "hr_ops_reports.report_submitted": UNTIL_OPENED },
   mailbox_offboarding: { mailbox_offboarding_overdue: UNTIL_OPENED },
   market_awareness: { market_awareness_activity_returned: UNTIL_OPENED, market_awareness_decision_pending: UNTIL_OPENED },
@@ -224,6 +225,7 @@ const ASKING: Record<string, Record<string, Rule>> = {
   system: {
     ai_key_rejected: UNTIL_OPENED,
     ai_quota_exhausted: UNTIL_OPENED,
+    attendance_device_silent: UNTIL_OPENED,
     attendance_punch_feed_stalled: UNTIL_OPENED,
     background_jobs_run_failed: UNTIL_OPENED,
     brick_move_net_unsettled: UNTIL_OPENED,

@@ -978,6 +978,10 @@ export const accessRegistry = [
   sessionApi({ methods: ["PUT"], pattern: "/api/hiring-pack/:hrId/offboarding", permission: [{ resource: "employee_documents", action: "update" }, { resource: "contracts", action: "update" }, { resource: "resignations", action: "update" }], guard: "domain-helper", csrfRequired: true }),
   sessionApi({ methods: ["POST"], pattern: "/api/hiring-pack/:hrId/sign", permission: [{ resource: "employee_documents", action: "update" }, { resource: "resignations", action: "update" }], guard: "domain-helper", csrfRequired: true }),
   sessionApi({ methods: ["POST"], pattern: "/api/hiring-pack/manual", permission: [{ resource: "employee_documents", action: "read" }, { resource: "contracts", action: "read" }, { resource: "resignations", action: "read" }], guard: "domain-helper", csrfRequired: true }),
+  // Asking to print with required documents missing, and the Super Admin's answer: the seat and the role are checked in
+  // src/lib/hiring-pack/print-approval-store.ts, on top of the same HR Forms gate.
+  sessionApi({ methods: readOnly, pattern: "/api/hiring-pack/print-requests", permission: { resource: "employee_documents", action: "read" }, guard: "domain-helper" }),
+  sessionApi({ methods: ["POST", "PUT"], pattern: "/api/hiring-pack/print-requests", permission: { resource: "employee_documents", action: "update" }, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ methods: ["GET", "POST"], pattern: "/api/hiring-pack/paper-register", permission: [{ resource: "employee_documents", action: "read" }, { resource: "contracts", action: "read" }, { resource: "resignations", action: "read" }], guard: "domain-helper", csrfRequired: true }),
   // ── Business cards ─────────────────────────────────────────────────────────────────────────
   // POST only because the chosen people and their on-screen corrections travel in a body; it writes

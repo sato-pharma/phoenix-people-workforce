@@ -49,6 +49,7 @@ export const approvalModules = [
   "offer",
   "early_bird",
   "attendance_exception",
+  "hr_forms",
 ] as const;
 export type ApprovalModule = (typeof approvalModules)[number];
 

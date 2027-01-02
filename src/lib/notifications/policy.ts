@@ -120,6 +120,10 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // A pharmacist of the WhatsApp campaign waits (owner, 1 Jan 2027, naming both people): the bell and Telegram, never email.
   "satoslim.satoslim_pharmacist_invoice": { actionUrlRequired: true, channels: ["in_app", "telegram"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   "satoslim.satoslim_pharmacist_question": { actionUrlRequired: true, channels: ["in_app", "telegram"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
+  // Printing HR papers with required documents missing (owner, 1 Jan 2027): the HR Manager is asked on the bell and
+  // Telegram, and whoever asked is answered on the bell and the phone. Never email. print-approval-store.ts names both.
+  "hr_forms.print_request_waiting": { actionUrlRequired: true, channels: ["in_app", "telegram"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
+  "hr_forms.print_request_decided": { actionUrlRequired: true, channels: ["in_app", "push"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"] },
   // Weekly attendance review (owner rule 2026-09-17, replacing 2026-09-15's "never email"): once the
   // Super Admin releases a week, and when a disputed day is decided, the employee is told by email to
   // their own work address, by Telegram and in-app. Recipients are passed explicitly (the employee
@@ -586,6 +590,7 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
       "ai_key_rejected",
       "ai_account_answering",
       "activity_inactivity_digest",
+      "attendance_device_silent",
       "attendance_punch_feed_stalled",
       "brick_move_net_unsettled",
       "brick_move_queue_stuck",

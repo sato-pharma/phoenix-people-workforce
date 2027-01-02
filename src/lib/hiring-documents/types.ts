@@ -136,6 +136,8 @@ export type HiringDocumentDefinition = {
    */
   sheetHeader: string | null;
   name: string;
+  /** What this slot holds, by the joining form's own key (`joining_form_upload`), never by its editable name. */
+  uploadKey?: string | null;
 };
 
 export type HiringDocumentEntry = {
@@ -165,6 +167,8 @@ export type HiringDocumentEmployeeRow = {
   managerHrId: string | null;
   managerName: string | null;
   notes: string | null;
+  /** HR said this is their first job, so there is no last employer to clear them. */
+  firstJob?: boolean;
   documents: Record<string, HiringDocumentEntry>;
 };
 
@@ -190,6 +194,11 @@ export type UpdateHiringDocumentStatusInput = {
   employeeHrId: string;
   notes?: string | null;
   status: HiringDocumentStatus;
+};
+
+export type UpdateHiringDocumentFirstJobInput = {
+  employeeHrId: string;
+  firstJob: boolean;
 };
 
 export type UpdateHiringDocumentNotesInput = {

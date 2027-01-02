@@ -42,6 +42,8 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   // The close of the two AI account alarms (18 Nov 2026), on their audience and channels.
   "ai_account_answering",
   "ai_key_rejected",
+  // The same-day fingerprint alarm (2 Jan 2027), Telegram only.
+  "attendance_device_silent",
   // The Telegram half of the punch-feed alarm (13 Nov 2026). Its in-app half was written as never
   // email on 2026-08-08 and 2026-08-09 (attendance-alert-channel-guard.ts); this holds the same rule
   // on the one path that guard cannot see, a failed Telegram send.
@@ -101,6 +103,9 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   // A pharmacist waits (owner, 1 Jan 2027): Telegram and the bell, never email.
   "satoslim_pharmacist_invoice",
   "satoslim_pharmacist_question",
+
+  // Talent Acquisition asks to print HR papers (1 Jan 2027): Telegram and the bell, never email.
+  "print_request_waiting",
 
   // Daily lateness jobs: a failed Telegram round would otherwise become bulk email.
   "distributor_upload_overdue",

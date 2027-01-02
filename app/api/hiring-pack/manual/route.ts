@@ -11,6 +11,7 @@ import {
   manualPaperInputs,
   sanitizeManualValues,
 } from "@/lib/hiring-pack/manual-pack";
+import { assertMayTypePaperByHand } from "@/lib/hiring-pack/print-approval-store";
 import { renderHiringPaper } from "@/lib/hiring-pack/render-paper";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
@@ -43,6 +44,8 @@ export async function POST(request: Request) {
     // Gated like printing: employee_documents as before, or a seat in SEAT_PRINTABLE_DOCUMENTS on
     // its own papers only (checked below once the document is known).
     await assertMayUseHrForms(access, "read");
+    // Nobody on record means no required documents to be complete (owner, 2027-01-01; print-approval.ts).
+    assertMayTypePaperByHand(access);
 
     const payload = (await request.json()) as {
       address?: unknown;

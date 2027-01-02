@@ -254,6 +254,9 @@ const FILES_NAMING_AN_HR_SEAT: readonly string[] = [
   // 2026-10-20), and creating, renewing, not renewing or cancelling one stays his. contracts:delete
   // stays a boundary.
   "src/lib/contracts/service.ts",
+  // Holds the Talent Acquisition seat to people whose required hiring documents are complete (owner, 2027-01-01). Reviewed
+  // against the seat: it grants nothing, it only takes a print away until the Super Admin approves.
+  "src/lib/hiring-pack/print-approval.ts",
   // src/lib/hiring-pack/document-registry.ts left this list on 2026-11-02: its table of printable
   // papers is empty since the owner opened the whole of HR Forms to the HR Operations Specialist.
   // src/lib/distribution-lists/access.ts left this list on 2026-10-08: it named only the retired HR Advisory seat.

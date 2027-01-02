@@ -48,6 +48,7 @@ import {
 } from "@/components/admin/admin-design-system";
 import { adminPanelClassName } from "@/components/admin/admin-design-tokens";
 import { issuePaperReference } from "@/components/hiring-pack/issue-paper-reference";
+import { PrintApprovalBand, PrintApprovalsPanel, readPrintLock } from "@/components/hiring-pack/print-approval";
 import { PrintOptionsDialog, type PrintAnswer } from "@/components/hiring-pack/print-options-dialog";
 import { HiringPackPaperEditor } from "@/components/hiring-pack/paper-editor";
 import { putHiringPackRecord } from "@/components/hiring-pack/save-employee-facts";
@@ -79,6 +80,7 @@ import {
   type StoredTemplate,
 } from "@/components/hiring-pack/use-company-templates";
 import type { PaperStore } from "@/lib/hiring-pack/paper-fields";
+import { printRefusal, type PrintLock } from "@/lib/hiring-pack/print-approval";
 import {
   asPrintableDocument,
   documentDefaultCopies,
@@ -1027,6 +1029,13 @@ type Props = {
    * Absent → the standard order.
    */
   formsLayout?: StoredFormsLayout;
+  /**
+   * True for the seat that prints only people whose required hiring documents are complete, and asks the HR Manager
+   * for anybody else (owner, 2027-01-01). The print route refuses on its own; this is so the screen says why.
+   */
+  printNeedsCompletePapers?: boolean;
+  /** Opens the Super Admin's Print approvals tab first: where the bell and Telegram send him. */
+  openPrintApprovals?: boolean;
 };
 
 /** The standard order, for a page that passes no arrangement. Module scope, so it is stable. */
@@ -1068,12 +1077,16 @@ export function HiringPackManager({
   contractTermsReadOnly = false,
   factsReadOnly = false,
   formsLayout = STANDARD_FORMS_LAYOUT,
+  printNeedsCompletePapers = false,
+  openPrintApprovals = false,
 }: Props) {
   const scoped = paperScope !== null;
   const canEditFacts = canManage && !factsReadOnly;
   // The Control tab's arrangement, replaced in place after a save there so the wizard follows at once.
   const [storedLayout, setStoredLayout] = useState<StoredFormsLayout>(formsLayout);
-  const [screenTab, setScreenTab] = useState<"forms" | "control">("forms");
+  const [screenTab, setScreenTab] = useState<"forms" | "control" | "approvals">(
+    canEditAnyForm && openPrintApprovals ? "approvals" : "forms",
+  );
   const [pack, setPack] = useState<HiringPackData | null>(initialPack);
   const [selectedHrId, setSelectedHrId] = useState(initialPack?.employee.hrId ?? "");
   const [form, setForm] = useState<FormState>(initialPack ? formFromPack(initialPack) : emptyForm());
@@ -1489,10 +1502,62 @@ export function HiringPackManager({
       live = false;
     };
   }, [printRequest]);
+  // WHETHER THIS PERSON MAY BE PRINTED, for the one seat that is asked. Read when a person opens, and again at
+  // every press of Print: an approval given meanwhile opens it with no refresh.
+  const [printLock, setPrintLock] = useState<{ hrId: string; lock: PrintLock } | null>(null);
+  const lockedHrId = printNeedsCompletePapers ? (pack?.employee.hrId ?? null) : null;
+  const shownLock = lockedHrId && printLock?.hrId === lockedHrId && printLock.lock.locked ? printLock.lock : null;
+  useEffect(() => {
+    if (!lockedHrId) return;
+    let live = true;
+    void readPrintLock(lockedHrId)
+      .then((lock) => {
+        if (live) setPrintLock({ hrId: lockedHrId, lock });
+      })
+      .catch(() => {
+        // Said at the press of Print, which reads it again and refuses on a failure.
+      });
+    return () => {
+      live = false;
+    };
+  }, [lockedHrId]);
+  /** A paper drawn while it was shut prints blank, so the paper on screen is drawn again the moment it opens. */
+  const applyLock = useCallback(
+    (hrId: string, lock: PrintLock) => {
+      setPrintLock({ hrId, lock });
+      if (shownLock && !lock.locked) setPaperRedraw((value) => value + 1);
+    },
+    [shownLock],
+  );
+  const mayPrintNow = useCallback(async (): Promise<boolean> => {
+    if (!lockedHrId) return true;
+    try {
+      const lock = await readPrintLock(lockedHrId);
+      applyLock(lockedHrId, lock);
+      if (lock.locked) {
+        setError(printRefusal(lock));
+        return false;
+      }
+      setError(null);
+      return true;
+    } catch (cause) {
+      setError(readFailureMessage(cause, "Could not check whether this may be printed. Try again."));
+      return false;
+    }
+  }, [applyLock, lockedHrId]);
+  /** The paper on screen prints itself: one just drawn again needs a second press. */
+  const mayPrintPaperOnScreen = useCallback(async (): Promise<boolean> => {
+    if (!(await mayPrintNow())) return false;
+    if (!shownLock) return true;
+    setNotice("Printing is approved. Press Print again.");
+    return false;
+  }, [mayPrintNow, shownLock]);
   const requestPrint = useCallback(
     (document: PrintableDocument, versionId?: string, copiesOverride?: number) =>
-      setPrintRequest({ copiesOverride, document, versionId }),
-    [setPrintRequest],
+      void mayPrintNow().then((open) => {
+        if (open) setPrintRequest({ copiesOverride, document, versionId });
+      }),
+    [mayPrintNow, setPrintRequest],
   );
   const recordSignature = useCallback(
     async (document: HiringPackDocument) => {
@@ -1533,9 +1598,11 @@ export function HiringPackManager({
         // feel faster, and would put a tab in front of somebody a moment before telling them
         // their signature failed to record.
         // ─────────────────────────────────────────────────────────────────────────────────────
-        const printed = openPrint(document);
+        const printed = shownLock ? false : openPrint(document);
         const signedLine = `${documentLabel(document)} recorded as signed on ${formatDate(signedDate)}.`;
-        const printLine = printed
+        const printLine = shownLock
+          ? "It prints once the HR Manager approves."
+          : printed
           ? "The print tab is open."
           : "The print tab was blocked by your browser — use Print on the row to open it.";
 
@@ -1553,7 +1620,7 @@ export function HiringPackManager({
         setBusy("");
       }
     },
-    [applyPack, openPrint, pack, readError, signDates],
+    [applyPack, openPrint, pack, readError, shownLock, signDates],
   );
 
   /**
@@ -2398,11 +2465,12 @@ export function HiringPackManager({
           the route refuses a save from anyone else.
         */}
         {canEditAnyForm ? (
-          <div aria-label="HR Forms sections" className="grid grid-cols-2 border-b border-phx-line sm:flex sm:flex-wrap" role="tablist">
+          <div aria-label="HR Forms sections" className="grid grid-cols-3 border-b border-phx-line sm:flex sm:flex-wrap" role="tablist">
             {(
               [
                 { id: "forms", label: "Forms" },
                 { id: "control", label: "Arrange forms" },
+                { id: "approvals", label: "Print approvals" },
               ] as const
             ).map((tab) => (
               <button
@@ -2423,7 +2491,12 @@ export function HiringPackManager({
             ))}
           </div>
         ) : null}
-        {canEditAnyForm && screenTab === "control" ? (
+        {canEditAnyForm && screenTab === "approvals" ? (
+          <section className={cn(adminPanelClassName, "flex flex-col gap-4 p-4 sm:p-6")}>
+            <h2 className="text-lg font-black text-phx-ink">Requests to print with documents missing</h2>
+            <PrintApprovalsPanel />
+          </section>
+        ) : canEditAnyForm && screenTab === "control" ? (
           <section className={cn(adminPanelClassName, "flex flex-col gap-4 p-4 sm:p-6")}>
             <div className="flex flex-col gap-1">
               <p className="text-phx-xs font-black uppercase tracking-wide text-phx-accent-press">Employee documents</p>
@@ -2496,6 +2569,18 @@ export function HiringPackManager({
           title="HR Forms"
           wrapPhoneStepper
         >
+          {shownLock && pack && current.kind !== "path" && current.kind !== "employee" ? (
+            <PrintApprovalBand
+              document={preview?.documentKey ?? null}
+              hrId={pack.employee.hrId}
+              lock={shownLock}
+              onLock={(lock) => {
+                applyLock(pack.employee.hrId, lock);
+                setError(null);
+              }}
+              person={pack.employee.fullName}
+            />
+          ) : null}
           {current.kind === "path" ? (
             <div className="grid gap-3 sm:grid-cols-3">
               {HR_FORMS_PATHS.map((option) => {
@@ -2813,6 +2898,7 @@ export function HiringPackManager({
                     subjectName: pack.employee.nameAr ?? pack.employee.fullName,
                   })
                 }
+                mayPrint={printNeedsCompletePapers ? mayPrintPaperOnScreen : undefined}
                 onPackChange={applyPack}
                 pack={pack}
                 {...preview}
@@ -2828,7 +2914,7 @@ export function HiringPackManager({
           company templates — neither is offered to a seat limited to its own papers. Both open their
           paper in the editor inside the wizard, so the page scrolls up to it.
         */}
-        {scoped || (canEditAnyForm && screenTab === "control") ? null : (
+        {scoped || (canEditAnyForm && screenTab !== "forms") ? null : (
           <>
             <TemplateArchive
               employeeSelected={Boolean(pack)}

@@ -418,6 +418,9 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // database because the advisor's `deallocate all` breaks any pooled connection it is called through.
   // NO watchingSince: new.
   { slug: "phoenix-index-advice", kind: "cron", schedule: "33 0,6,12,18 * * *", graceSeconds: 2 * HOUR },
+  // Gives every new snapshot table a primary key, so the advisor's list stays empty
+  // (20270102013750_advisor_every_table_has_a_key.sql). pg_cron, every hour at :40. NO watchingSince: new.
+  { slug: "phoenix-snapshot-keys", kind: "cron", schedule: "40 * * * *", graceSeconds: 2 * HOUR },
   // The sweeper itself. Declared like any other job so it holds a row and verifies itself on every
   // run. It cannot report its OWN silence — see the migration header and docs/observability.md.
   { slug: "phoenix-job-heartbeat-sweep", kind: "cron", schedule: "*/15 * * * *", graceSeconds: 30 * MINUTE },
@@ -437,6 +440,13 @@ export function jobSchedulesFor(splitOn: boolean): readonly JobScheduleDeclarati
  * `PHOENIX_DAILY_JOBS_SPLIT` changes, so the routes and these declarations always agree.
  */
 export const JOB_SCHEDULES: readonly JobScheduleDeclaration[] = jobSchedulesFor(dailyJobsSplitIsOn());
+
+/**
+ * Rows of `job_heartbeats` that hold when something outside Phoenix was last heard from, not when a job ran.
+ * They have no schedule, so the sweep neither judges them nor reports them as a retired job.
+ * The fingerprint device: src/lib/attendance/device-contact.ts.
+ */
+export const CONTACT_SLUGS: ReadonlySet<string> = new Set(["phoenix-attendance-device-contact"]);
 
 export const JOB_HEARTBEAT_SWEEP_SLUG = "phoenix-job-heartbeat-sweep" as const;
 

@@ -34,14 +34,17 @@ function definitions(): Array<{ file: string; body: string; header: string }> {
   const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql")).sort();
   for (const file of files) {
     const sql = stripComments(readFileSync(path.join(MIGRATIONS_DIR, file), "utf8"));
-    const create = new RegExp(`create\\s+(?:or\\s+replace\\s+)?function\\s+(?:"?public"?\\.)?"?${NAME}"?\\s*\\(`, "gi");
+    const create = new RegExp(`create\\s+(?:or\\s+replace\\s+)?function\\s+(?:"?private"?\\.|"?public"?\\.)?"?${NAME}"?\\s*\\(`, "gi");
     let m: RegExpExecArray | null;
     while ((m = create.exec(sql)) !== null) {
       const rest = sql.slice(m.index);
       const open = rest.indexOf("$$");
       const close = open === -1 ? -1 : rest.indexOf("$$", open + 2);
       assert.ok(open !== -1 && close !== -1, `${file}: could not find the $$-quoted body of ${NAME}`);
-      found.push({ file, header: rest.slice(0, open), body: rest.slice(open + 2, close) });
+      const body = rest.slice(open + 2, close);
+      // Since 20270102013747 the rule lives in `private` and public holds a one-line wrapper that decides nothing.
+      if (new RegExp(`^\\s*select private\\.${NAME}\\(`).test(body)) continue;
+      found.push({ file, header: rest.slice(0, open), body });
     }
   }
   return found;
@@ -80,7 +83,7 @@ export function runCanSeeEmployeeBlankIdTests() {
   );
   assert.match(
     body,
-    /public\.current_access_can_manage_employees\(\) or/,
+    /(?:private|public)\.current_access_can_manage_employees\(\) or/,
     `${latest.file}: the manage-employees branch must stay first and untouched`,
   );
   assert.match(
@@ -97,12 +100,12 @@ export function runCanSeeEmployeeBlankIdTests() {
   const fileSql = stripComments(readFileSync(path.join(MIGRATIONS_DIR, latest.file), "utf8")).replace(/\s+/g, " ").toLowerCase();
   assert.match(
     fileSql,
-    /revoke execute on function public\.current_access_can_see_employee\(text, text\) from public;/,
+    /execute format\('revoke execute on function public\.%s from public', f\);/,
     `${latest.file}: the rewrite must revoke EXECUTE from PUBLIC (check-migrations rule 4)`,
   );
   assert.match(
     fileSql,
-    /grant execute on function public\.current_access_can_see_employee\(text, text\) to authenticated, service_role;/,
+    /execute format\('grant execute on function public\.%s to authenticated, service_role', f\);/,
     `${latest.file}: authenticated keeps EXECUTE — the live policies and the phase 25/26 smokes need it ` +
       "(tests/access-helper-execute-grant-lock.test.ts)",
   );

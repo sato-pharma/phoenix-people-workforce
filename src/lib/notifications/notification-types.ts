@@ -267,6 +267,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "marketing_requests", eventType: "request_approved", label: "A marketing request was approved", sentFrom: [MARKETING_REQUESTS] },
   { module: "marketing_requests", eventType: "request_rejected", label: "Your marketing request was rejected", sentFrom: [MARKETING_REQUESTS] },
   { module: "marketing_requests", eventType: "request_returned", label: "Your marketing request was sent back for changes", sentFrom: [MARKETING_REQUESTS] },
+  { module: "hr_forms", eventType: "print_request_waiting", label: "Someone asks to print the HR papers of an employee with required documents missing", sentFrom: ["src/lib/hiring-pack/print-approval-store.ts"] },
+  { module: "hr_forms", eventType: "print_request_decided", label: "Your request to print an employee's HR papers was answered", sentFrom: ["src/lib/hiring-pack/print-approval-store.ts"] },
   { module: "marketing_requests", eventType: "request_on_hold", label: "A marketing request is on hold for you: a fake location was used on its customer", sentFrom: ["src/lib/approvals/fake-location-holds.ts"] },
   { module: "marketing_requests", eventType: "request_cancelled", label: "Your marketing request was cancelled by the administrator", sentFrom: ["src/lib/approvals/fake-location-hold-decision.ts"] },
   // The daily SLA pass sends the more urgent of the two for each request (mostUrgentMarketingSla).
@@ -499,6 +501,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "system", eventType: "ai_key_rejected", label: "The AI service rejected its key", sentFrom: ["src/lib/notifications/ai-quota-alert.ts"] },
   { module: "system", eventType: "ai_account_answering", label: "An AI account is answering again after an outage", sentFrom: ["src/lib/notifications/ai-quota-alert.ts"] },
   { module: "system", eventType: "activity_inactivity_digest", label: "Colleagues who have not used Phoenix lately", sentFrom: ["src/lib/notifications/inactive-user-digest.ts"] },
+  { module: "system", eventType: "attendance_device_silent", label: "The fingerprint device has stopped reaching Phoenix", sentFrom: ["src/lib/attendance/device-contact-alert.ts"] },
   { module: "system", eventType: "attendance_punch_feed_stalled", label: "Attendance punches have stopped arriving", sentFrom: ["src/lib/attendance/punch-feed-stalled-telegram.ts"] },
   { module: "system", eventType: "brick_move_net_unsettled", label: "A brick move left sales figures unsettled", sentFrom: ["src/lib/sales/master-data/brick-move-net-alert.ts"] },
   { module: "system", eventType: "brick_move_queue_stuck", label: "Brick moves are stuck in their queue", sentFrom: ["src/lib/sales/master-data/brick-move-stuck-alert.ts"] },

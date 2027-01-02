@@ -1,5 +1,6 @@
 
 import { runAegisMessages, type AegisMessagesResult } from "@/lib/aegis/messages";
+import { runDeviceContactAlert } from "@/lib/attendance/device-contact-alert";
 import { runAttendanceIngestionAlert } from "@/lib/attendance/ingestion-health";
 import {
   processNotificationOutbox,
@@ -107,6 +108,8 @@ async function runNotificationProcessingSteps(limit: number) {
     // `deduction_candidates` table, which nothing reads any more — do not re-add it.)
     // Never throws; per-day idempotency key prevents duplicate alerts across runs.
     const attendanceAgent = await runStep("attendance-agent", () => runAttendanceIngestionAlert(), budget);
+    // Never throws; the same-day half of the alarm above, at most one Telegram per person per Cairo day.
+    const fingerprintDevice = await runStep("fingerprint-device", () => runDeviceContactAlert(), budget);
     // Never throws; clears Source of Sales batches that died mid-pipeline before reaching 'validated'.
     const staleSosBatches = await runStep("stale-sos-batches", () => cleanupStalePendingSosBatches(), budget);
     const outbox = await runStep(
@@ -222,6 +225,7 @@ async function runNotificationProcessingSteps(limit: number) {
       attendanceAgent,
       deferred,
       drainHealth,
+      fingerprintDevice,
       outbox,
       probationReminders,
       push,

@@ -26,6 +26,7 @@ import type {
   HiringDocumentFileSource,
   HiringDocumentsDashboardData,
   HiringDocumentStatus,
+  UpdateHiringDocumentFirstJobInput,
   UpdateHiringDocumentNotesInput,
   UpdateHiringDocumentStatusInput,
 } from "@/lib/hiring-documents/types";
@@ -57,6 +58,7 @@ type HiringDocumentDefinitionDbRow = {
   is_exit_document: boolean | null;
   document_group: string | null;
   sheet_header: string | null;
+  joining_form_upload: string | null;
   name: string;
 };
 
@@ -71,6 +73,7 @@ type HiringDocumentStatusDbRow = {
 
 type HiringDocumentEmployeeNoteDbRow = {
   employee_hr_id: string;
+  first_job: boolean | null;
   notes: string | null;
 };
 
@@ -145,6 +148,7 @@ function toDefinition(row: HiringDocumentDefinitionDbRow): HiringDocumentDefinit
         : "required",
     sheetHeader: row.sheet_header ?? null,
     name: row.name,
+    uploadKey: row.joining_form_upload ?? null,
   };
 }
 
@@ -224,7 +228,7 @@ async function loadEmployeeDisplayNames(hrIds: string[]) {
 async function loadDocumentDefinitions() {
   const { data, error } = await getSupabaseAdmin()
     .from("hiring_document_definitions")
-    .select("id,name,description,display_order,created_at,is_exit_document,document_group,sheet_header")
+    .select("id,name,description,display_order,created_at,is_exit_document,document_group,sheet_header,joining_form_upload")
     .eq("is_active", true)
     .order("display_order", { ascending: true })
     .order("name", { ascending: true });
@@ -345,7 +349,7 @@ async function employeesWithPapers(
         .in("employee_hr_id", batch),
       supabase
         .from("hiring_document_employee_notes")
-        .select("employee_hr_id,notes")
+        .select("employee_hr_id,first_job,notes")
         .in("employee_hr_id", batch),
       fileTableReady
         ? supabase.from("hiring_document_files").select("employee_hr_id,document_id").in("employee_hr_id", batch)
@@ -389,6 +393,8 @@ async function employeesWithPapers(
     noteRows.map((row) => [normalizeHrId(row.employee_hr_id) ?? "", row.notes]),
   );
 
+  const firstJobbers = new Set(noteRows.filter((row) => row.first_job).map((row) => normalizeHrId(row.employee_hr_id) ?? ""));
+
   return employeeRows.map((row) => {
     const hrId = normalizeHrId(row.hr_id) ?? "";
     const documentsById: Record<string, HiringDocumentEntry> = {};
@@ -406,6 +412,7 @@ async function employeesWithPapers(
     return {
       documents: documentsById,
       employmentStatus: row.employment_status,
+      firstJob: firstJobbers.has(hrId),
       fullName: resolveEmployeeDisplayName(row.full_name ?? "", row.nickname),
       hireDate: row.hire_date,
       hrId,
@@ -622,6 +629,41 @@ export async function updateHiringDocumentEmployeeNotes(
     newValues: { notes: nextNotes },
     oldValues: { notes: previousNotes },
     summary: `Hiring notes for ${target.employeeName} ${nextNotes ? "updated" : "cleared"}.`,
+  });
+}
+
+/** HR says whether this is the person's first job; the last employer's clearance is then not asked of them. */
+export async function updateHiringDocumentFirstJob(access: AccessContext, input: UpdateHiringDocumentFirstJobInput) {
+  const employeeHrId = normalizeHrId(input.employeeHrId);
+  if (!employeeHrId) throw new Error("Employee is required.");
+  if (typeof input.firstJob !== "boolean") throw new Error("Say whether this is their first job.");
+
+  const { data: before, error: readError } = await getSupabaseAdmin()
+    .from("hiring_document_employee_notes")
+    .select("first_job")
+    .eq("employee_hr_id", employeeHrId)
+    .maybeSingle();
+  if (readError) throw new Error(readError.message);
+
+  const { error } = await getSupabaseAdmin()
+    .from("hiring_document_employee_notes")
+    .upsert(
+      { employee_hr_id: employeeHrId, first_job: input.firstJob, updated_at: new Date().toISOString() },
+      { onConflict: "employee_hr_id" },
+    );
+  if (error) throw new Error(error.message);
+  invalidateHiringDocumentsDashboardCache();
+
+  const target = await describeHiringDocumentTarget(employeeHrId, null);
+  await writeRequiredAuditLog({
+    actorLoginId: hiringAuditActor(access),
+    entityId: employeeHrId,
+    entityType: "hiring_document_note",
+    newValues: { firstJob: input.firstJob },
+    oldValues: { firstJob: (before as { first_job: boolean } | null)?.first_job ?? false },
+    summary: input.firstJob
+      ? `First job for ${target.employeeName}: no clearance from a last employer is asked.`
+      : `${target.employeeName} is no longer marked as a first job: the last employer's clearance is asked again.`,
   });
 }
 
