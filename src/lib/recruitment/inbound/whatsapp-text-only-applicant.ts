@@ -43,11 +43,15 @@ import { isHiredAndHere, senderStanding } from "@/lib/recruitment/inbound/whatsa
 import { sendWhatsAppText } from "@/lib/recruitment/inbound/whatsapp-interactive";
 import { isWhatsAppImportSender } from "@/lib/recruitment/inbound/whatsapp-payload-parser";
 import { bySendersOnlyCandidate } from "@/lib/recruitment/inbound/whatsapp-session-link";
+import { startsJobChats } from "@/lib/whatsapp-inbox/lines";
 import { NOT_A_PHONE_MATCH_LINK } from "@/lib/whatsapp-inbox/phone-link";
 
 /** How far back "we already handled this sender" looks. Matches the classify session's own day-ish
  *  rhythm and Meta's 24h service window, so a person who writes again tomorrow is asked again. */
 export const TEXT_ONLY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** How long after HR's "Ask again" a message on a line that no longer hires is still taken as the answer to it. */
+const ASK_AGAIN_ANSWER_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * Everything the decision needs, gathered by the caller. Kept as plain data so the guard order is
@@ -357,9 +361,9 @@ type SenderHistory = {
  *
  * And only when there is something to pick up: the person is still open (not hired, rejected or
  * archived) and either has questions unanswered or is not filed in any tab yet. Never a guess from
- * the number's newest CV.
+ * the number's newest CV. With `askedSince`, only somebody HR pressed "Ask again" for since then.
  */
-export async function findResumeCandidate(input: { waId: string }): Promise<string | null> {
+export async function findResumeCandidate(input: { waId: string; askedSince?: Date | null }): Promise<string | null> {
   const supabase = recruitmentDb();
   const { data: chats, error } = await supabase
     .from("whatsapp_inbox_conversations")
@@ -386,8 +390,14 @@ export async function findResumeCandidate(input: { waId: string }): Promise<stri
     .is("archived_at", null)
     .order("followup_sent_at", { ascending: false, nullsFirst: false });
   if (candidateError) throw candidateError;
-  const open = ((candidates ?? []) as Array<{ id: string; status: string | null; missing_answer_keys: string[] | null }>).filter(
-    (row) => row.status !== "hired" && row.status !== "rejected",
+  const askedSinceMs = input.askedSince?.getTime();
+  const open = (
+    (candidates ?? []) as Array<{ id: string; status: string | null; missing_answer_keys: string[] | null; followup_sent_at: string | null }>
+  ).filter(
+    (row) =>
+      row.status !== "hired" &&
+      row.status !== "rejected" &&
+      (askedSinceMs === undefined || Date.parse(row.followup_sent_at ?? "") >= askedSinceMs),
   );
   if (open.length === 0) return null;
 
@@ -411,7 +421,12 @@ export async function findResumeCandidate(input: { waId: string }): Promise<stri
  * Returning optimistic defaults instead would turn a transient database blip into a duplicate
  * reply to a real applicant.
  */
-export async function loadSenderHistory(input: { phone: string; waId: string; now: Date }): Promise<SenderHistory> {
+export async function loadSenderHistory(input: {
+  phone: string;
+  waId: string;
+  phoneNumberId: string | null;
+  now: Date;
+}): Promise<SenderHistory> {
   const supabase = recruitmentDb();
   const sinceIso = new Date(input.now.getTime() - TEXT_ONLY_WINDOW_MS).toISOString();
 
@@ -437,7 +452,9 @@ export async function loadSenderHistory(input: { phone: string; waId: string; no
   if (recentCv.error) throw recentCv.error;
 
   // Only worth a read when no conversation is open — an open one is answered by the bot already.
-  const resumeCandidateId = session.data ? null : await findResumeCandidate({ waId: input.waId });
+  // On a line that no longer hires, only an answer to HR's own "Ask again" is picked up.
+  const askedSince = startsJobChats(input.phoneNumberId) ? null : new Date(input.now.getTime() - ASK_AGAIN_ANSWER_MS);
+  const resumeCandidateId = session.data ? null : await findResumeCandidate({ askedSince, waId: input.waId });
   const nobodyHeld = !session.data && !resumeCandidateId;
   const worksHere = nobodyHeld && (await isHiredAndHere(input.waId));
 
@@ -573,7 +590,7 @@ export async function handleTextOnlyMessage(input: {
   const phone = `+${input.waId}`;
 
   try {
-    const history = await loadSenderHistory({ now, phone, waId: input.waId });
+    const history = await loadSenderHistory({ now, phone, phoneNumberId: input.deliveredToPhoneNumberId, waId: input.waId });
     const action = decideTextOnlyAction({
       canResume: Boolean(history.resumeCandidateId),
       historical: false,
@@ -581,7 +598,7 @@ export async function handleTextOnlyMessage(input: {
       hasRecentCv: history.hasRecentCv,
       isImportSender: false,
       priorTextOnlyEventsInWindow: history.priorTextOnlyEventsInWindow,
-      replyEnabled: isTextOnlyReplyEnabled(),
+      replyEnabled: isTextOnlyReplyEnabled() && startsJobChats(input.deliveredToPhoneNumberId),
       standing: history.standing,
       worksHere: history.worksHere,
     });

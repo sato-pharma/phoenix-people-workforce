@@ -144,6 +144,7 @@ import {
   startExtraQuestionLoop,
 } from "@/lib/recruitment/inbound/whatsapp-screening-questions-session";
 import { nextActiveQuestion, questionsStillToAsk } from "@/lib/recruitment/inbound/whatsapp-screening-questions";
+import { startsJobChats } from "@/lib/whatsapp-inbox/lines";
 
 const SESSIONS_TABLE = "ats_whatsapp_classification_sessions";
 
@@ -675,6 +676,8 @@ export type StartClassificationOutcome =
   | "skipped_import_sender"
   | "skipped_historical"
   | "skipped_hired"
+  /** The line no longer hires (startsJobChats): the CV is filed and nobody is asked anything. */
+  | "skipped_line"
   /** They finished moments ago and answered everything: the closing line was sent again, or nothing was. */
   | "closing_repeated"
   | "already_answered"
@@ -770,10 +773,11 @@ function quietForAMonth(session: Pick<OpenSessionRow, "updated_at">): boolean {
   return Date.now() - Date.parse(session.updated_at ?? "") > FORGOTTEN_MS;
 }
 
-/** Opens the conversation this CV starts, and asks question one. */
+/** Opens the conversation this CV starts, and asks question one. Every new conversation starts here. */
 export async function openConversation(
   input: Pick<StartClassificationInput, "cvWamid" | "phoneNumberId" | "waId">,
-): Promise<"already_open" | "asked" | "send_failed"> {
+): Promise<"already_open" | "asked" | "send_failed" | "skipped_line"> {
+  if (!startsJobChats(input.phoneNumberId)) return "skipped_line";
   const { data: inserted, error } = await recruitmentDb()
     .from(SESSIONS_TABLE)
     .insert({
