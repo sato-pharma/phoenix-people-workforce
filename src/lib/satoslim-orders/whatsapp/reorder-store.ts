@@ -13,7 +13,8 @@ import { cairoDay, SATOSLIM_ROUTE_WINDOW_MS, type SatoslimAnswers } from "./rule
  * The reorder reminder's database half. Rules: ./reorder-shape.ts.
  *
  * `satoslim_reorder_reminders` holds one row for each order reminded, written BEFORE its send: the row is the claim, and
- * its key (the order) is what makes it one reminder for each order, ever. `satoslim_whatsapp_opt_outs` holds the numbers
+ * its key (the order) is what makes it one reminder for each order, ever. The message to an earlier buyer is claimed there
+ * too, with kind "earlier" (./earlier-store.ts). `satoslim_whatsapp_opt_outs` holds the numbers
  * that asked for no more reminders. READS HERE THROW — a list that could not be read sends nothing — except the one the
  * webhook asks (`reorderRemindersTo`), which must never cost Meta its answer.
  */
@@ -67,6 +68,9 @@ export async function recordSatoslimOptOut(waId: string, how: "button" | "typed"
 
 // ── The claim ──
 
+/** The reorder reminder before the boxes run out, or the message to a buyer of months ago. */
+export type PaidMessageKind = "reminder" | "earlier";
+
 /** Reminders claimed since midnight in Cairo, the refused ones too. */
 export async function reorderRemindersToday(now: Date): Promise<number> {
   const { count, error } = await getSupabaseAdmin()
@@ -78,8 +82,8 @@ export async function reorderRemindersToday(now: Date): Promise<number> {
 }
 
 /** THE CLAIM. False = this order already had its one reminder, and the caller sends nothing. */
-export async function claimReorderReminder(input: { easyOrdersId: string; waId: string; at: string }): Promise<boolean> {
-  const { error } = await getSupabaseAdmin().from(REMINDERS).insert({ easy_orders_id: input.easyOrdersId, sent_at: input.at, wa_id: input.waId });
+export async function claimReorderReminder(input: { easyOrdersId: string; waId: string; at: string; kind: PaidMessageKind }): Promise<boolean> {
+  const { error } = await getSupabaseAdmin().from(REMINDERS).insert({ easy_orders_id: input.easyOrdersId, kind: input.kind, sent_at: input.at, wa_id: input.waId });
   if (!error) return true;
   if (error.code === "23505") return false;
   throw failed("The Satoslim reorder claim could not be written", error);
@@ -203,7 +207,7 @@ export async function buyerWords(waId: string): Promise<string[]> {
 
 // ── The buyer's answer ──
 
-export type SentReorderReminder = { easyOrdersId: string; sentAt: string };
+export type SentReorderReminder = { easyOrdersId: string; sentAt: string; kind: PaidMessageKind };
 
 /**
  * The latest reorder reminder of each of these numbers that it may be answering: whoever answers one is the bot's, never
@@ -216,13 +220,13 @@ export async function reorderRemindersTo(waIds: string[], now: Date, tapped: Rea
   try {
     const { data, error } = await getSupabaseAdmin()
       .from(REMINDERS)
-      .select("easy_orders_id, wa_id, sent_at")
+      .select("easy_orders_id, wa_id, sent_at, kind")
       .in("wa_id", waIds)
       .is("failure", null)
       .order("sent_at", { ascending: true });
     if (error && !notInstalled(error)) throw error;
-    for (const row of (data ?? []) as Array<{ easy_orders_id: string; wa_id: string; sent_at: string }>) {
-      if (tapped.has(row.wa_id) || now.getTime() - Date.parse(row.sent_at) <= SATOSLIM_ROUTE_WINDOW_MS) out.set(row.wa_id, { easyOrdersId: String(row.easy_orders_id), sentAt: row.sent_at });
+    for (const row of (data ?? []) as Array<{ easy_orders_id: string; wa_id: string; sent_at: string; kind?: string | null }>) {
+      if (tapped.has(row.wa_id) || now.getTime() - Date.parse(row.sent_at) <= SATOSLIM_ROUTE_WINDOW_MS) out.set(row.wa_id, { easyOrdersId: String(row.easy_orders_id), kind: row.kind === "earlier" ? "earlier" : "reminder", sentAt: row.sent_at });
     }
   } catch (error) {
     logWarning("The Satoslim reorder reminders could not be read for routing", { error, labels: { event: "satoslim_reorder_route_read_failed" } });

@@ -444,6 +444,10 @@ export async function inboxConversationsHiddenFrom(
     // Nor is a pharmacist's of the Satoslim campaign: trade prices and invoices (1 Jan 2027). No such table yet = nobody.
     const { data: pharmacists, error: pharmacistsError } = await recruitmentDb().from("satoslim_pharmacists").select("wa_id").in("wa_id", batch);
     if (pharmacistsError && pharmacistsError.code !== "42P01" && pharmacistsError.code !== "PGRST205") throw pharmacistsError;
+    // Nor is an earlier buyer's, who may have no chat of their own (earlier-store.ts, 2 Jan 2027).
+    const { data: written, error: writtenError } = await recruitmentDb().from("satoslim_reorder_reminders").select("wa_id").in("wa_id", batch);
+    if (writtenError) throw writtenError;
+    for (const buyer of (written ?? []) as Array<{ wa_id: string }>) hrWaIds.add(buyer.wa_id);
     for (const pharmacist of (pharmacists ?? []) as Array<{ wa_id: string }>) hrWaIds.add(pharmacist.wa_id);
   }
   return hiddenInboxConversationIds(rows, hiddenCandidates, hrWaIds);

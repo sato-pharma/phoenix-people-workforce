@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { readJsonBody, satoslimActor, satoslimApiError, satoslimProblem, satoslimWhatsAppForbidden } from "@/app/api/admin/satoslim/whatsapp/_lib/http";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { resolveAccessContext } from "@/lib/auth/server";
+import { earlierSubmissionRequest, SATOSLIM_EARLIER_TEMPLATE } from "@/lib/satoslim-orders/whatsapp/earlier-shape";
 import { reorderSubmissionRequest, SATOSLIM_REORDER_TEMPLATE } from "@/lib/satoslim-orders/whatsapp/reorder-shape";
 import {
   alertSubmissionRequest,
@@ -29,7 +30,7 @@ export const maxDuration = 60;
  *
  * The reminder and the team alert (owner, 7 Dec 2026) are two further templates with fixed wording (rules.ts): GET
  * reports where each stands, and POST { which: "reminder" | "alert" } submits that one. The reorder reminder (31 Dec 2026)
- * is a fourth, "reorder", submitted as marketing.
+ * is a fourth, "reorder", and the message to earlier buyers (1 Jan 2027) a fifth, "earlier"; both go in as marketing.
  */
 export async function GET(request: Request) {
   try {
@@ -46,6 +47,7 @@ export async function GET(request: Request) {
     };
     return NextResponse.json({
       alert: standing(SATOSLIM_ALERT_TEMPLATE),
+      earlier: standing(SATOSLIM_EARLIER_TEMPLATE),
       reminder: standing(SATOSLIM_REMINDER_TEMPLATE),
       reorder: standing(SATOSLIM_REORDER_TEMPLATE),
       template: match
@@ -70,10 +72,11 @@ export async function POST(request: Request) {
     const which = (await readJsonBody(request).catch(() => ({}) as Record<string, unknown>)).which;
     const fixed = {
       alert: { label: "team alert", request: alertSubmissionRequest, template: SATOSLIM_ALERT_TEMPLATE },
+      earlier: { label: "message to earlier buyers", request: earlierSubmissionRequest, template: SATOSLIM_EARLIER_TEMPLATE },
       reminder: { label: "reminder", request: () => reminderSubmissionRequest(settings.buttons), template: SATOSLIM_REMINDER_TEMPLATE },
       reorder: { label: "reorder reminder", request: reorderSubmissionRequest, template: SATOSLIM_REORDER_TEMPLATE },
     };
-    if (which === "reminder" || which === "alert" || which === "reorder") {
+    if (which === "reminder" || which === "alert" || which === "reorder" || which === "earlier") {
       const { label, request: submission, template } = fixed[which];
       const submitted = await submitWhatsAppTemplate(recruitmentInboxLine().businessAccountId, submission());
       await writeAuditLog({

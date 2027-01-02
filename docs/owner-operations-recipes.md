@@ -1687,7 +1687,7 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
 
 ### Turn on the Satoslim address page or the reorder reminder ("switch the address page on", "start the reorder reminder")
 
-- **Where:** `/admin/satoslim/whatsapp`, "The address page and the reorder reminder". Both ship switched off, and the
+- **Where:** `/admin/satoslim/whatsapp`, "The address page, the reorder reminder and earlier buyers". All ship switched off, and the
   presses are his: the reminder puts a message on Meta in the company's name and costs money.
 - **Before either:** migration `20261231204230_satoslim_address_form_and_reorder_reminder.sql` is on production. It goes
   there BEFORE the merge, on his word, then `node scripts/schema-baseline.mjs --write`.
@@ -1695,9 +1695,13 @@ first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, c
   page (Meta blocks a form inside the chat on this account, 1 Jan 2027). Switching it off closes the pages already sent.
 - **The reorder reminder, in this order:** "Submit the reorder reminder to Meta", wait until its line says "Approved by
   Meta", then its switch. The bot's main switch must be on too. The page shows how many buyers it would message in the
-  next 30 days and the cost (0.0644 US dollars each); "Most reminders in one day" starts at 20.
+  next 30 days and the cost (0.0644 US dollars each); "Most of these messages in one day" starts at 20.
   - It is an advert: his rule is that the food authority sees every new advert a week before it goes out.
   - A new wording is a new template name in `SATOSLIM_REORDER_TEMPLATE` (`whatsapp/reorder-shape.ts`), submitted again.
+- **The message to earlier buyers** (1 Jan 2027): migration `20270102054500_satoslim_earlier_buyers.sql` goes on production BEFORE
+  the merge. Then the same order: "Submit the message to earlier buyers to Meta", Meta's approval, its own switch. It shares the
+  daily limit with the reminder, which goes first. By code: `{ earlierEnabled: true }`. What went, by kind:
+  `select kind, count(*), count(failure) from satoslim_reorder_reminders group by kind`.
 - **From the code, on his word for that switch:** `saveSatoslimSettings({ addressFormEnabled: true }, "B-10")` or
   `{ reorderEnabled: true }` or `{ reorderDailyCap: 30 }`, then `writeAuditLog`, as in the recipe above.
 - **The page's words and look** are `whatsapp/address-page.ts`: a change ships like any code. `address_form_id` and

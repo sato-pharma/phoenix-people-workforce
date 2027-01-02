@@ -192,6 +192,7 @@ async function checkRun() {
         candidates: async () => (calls.push("read"), [candidate("1")]),
         claim: async ({ easyOrdersId }) => (calls.push(`claim:${easyOrdersId}`), true),
         line: () => ({ businessAccountId: "waba", phoneNumberId: "line-1" }),
+        lineHealthy: async () => true,
         now: () => NOON,
         production: () => true,
         refused: async (id, failure) => void calls.push(`refused:${id}:${failure}`),
@@ -301,12 +302,12 @@ async function checkStore() {
     assert.equal(found.find((entry) => entry.easyOrdersId === "eo-6")!.facts.boxes, 3);
     assert.deepEqual(await buyerWords("201000000001"), ["الو"], "the buyer's own words only");
 
-    assert.equal(await claimReorderReminder({ at: NOON.toISOString(), easyOrdersId: "eo-1", waId: "201000000001" }), true);
+    assert.equal(await claimReorderReminder({ at: NOON.toISOString(), easyOrdersId: "eo-1", kind: "reminder", waId: "201000000001" }), true);
     assert.equal(await reorderRemindersToday(NOON), 1, "yesterday's are not today's");
   });
   // Two runs at once: the order is the table's key, so the second insert is refused.
   await withPostgrestStandIn({ failWrites: { satoslim_reorder_reminders: { body: { code: "23505", message: "duplicate key" }, status: 409 } }, tables: empty() }, async () => {
-    assert.equal(await claimReorderReminder({ at: NOON.toISOString(), easyOrdersId: "eo-1", waId: "201000000001" }), false, "🔴 one reminder for each order, ever");
+    assert.equal(await claimReorderReminder({ at: NOON.toISOString(), easyOrdersId: "eo-1", kind: "reminder", waId: "201000000001" }), false, "🔴 one reminder for each order, ever");
   });
   await withPostgrestStandIn({ failReads: { satoslim_whatsapp_opt_outs: { body: { message: "down" }, status: 500 } }, tables }, async () => {
     await assert.rejects(reorderCandidates({ from: new Date(NOON.getTime() - SATOSLIM_REORDER_LATE_MS), until: NOON }, NOON), /opt-outs could not be read/, "🔴 an unread stop list messages nobody");

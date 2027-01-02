@@ -4,12 +4,17 @@
 // offer picked here is a NEW order, which the team makes. The chat of the old order only keeps the words, is marked "Needs
 // a person", and the team's line is told, as for any buyer who needs a person.
 //
+// An earlier buyer (./earlier-shape.ts) is answered the same way. Their order is older than the bot, so the chat is made when
+// they first answer, and the store's link opens at the boxes they were offered.
+//
 // Fixed rules alone, no AI reading. A health question gets the owner's approved answers, as everywhere else.
 
 import { logError } from "@/lib/observability/log";
 
 import { alertSatoslimTeam } from "./alert";
 import { readEasyOrdersRecord } from "./easy-orders-plan";
+import { earlierOffer } from "./earlier-shape";
+import { openEarlierChat } from "./earlier-store";
 import { recordSatoslimOptOut, type SentReorderReminder } from "./reorder-store";
 import { asksToStopMessages, reorderLink, SATOSLIM_REORDER_PAYLOADS, toldNotToTake } from "./reorder-shape";
 import {
@@ -104,6 +109,10 @@ const SAVE_ATTEMPTS = 4;
 export async function handleReorderReply(inbound: SatoslimInbound, reminder: SentReorderReminder, now: Date): Promise<string> {
   for (let attempt = 1; attempt <= SAVE_ATTEMPTS; attempt += 1) {
     const chat = await loadSatoslimConversationOfOrder(reminder.easyOrdersId);
+    if (!chat && reminder.kind === "earlier") {
+      await openEarlierChat(reminder, inbound.waId);
+      continue;
+    }
     if (!chat) return "no_conversation";
     const before = chat.answers ?? {};
     if (wasHandled(before, inbound.wamid)) return "duplicate";
@@ -111,7 +120,8 @@ export async function handleReorderReply(inbound: SatoslimInbound, reminder: Sen
     const ctx: SatoslimStepContext = { buttons: settings.buttons, replies: effectiveAutoReplies(overrides), vars: replyVars(order) };
     // Phoenix's replacement of the order, when there is one, is the order that shipped.
     const { replacement } = readEasyOrdersRecord(before);
-    const step = decideReorderStep(before, inbound, ctx, replacement && !replacement.undone ? replacement.boxes : (order?.units ?? null));
+    const shipped = replacement && !replacement.undone ? replacement.boxes : (order?.units ?? null);
+    const step = decideReorderStep(before, inbound, ctx, reminder.kind === "earlier" && shipped ? (earlierOffer(shipped)?.boxes ?? shipped) : shipped);
 
     // 🔴 The stop is kept before the buyer is told it stopped.
     if (step.outcome === "opted_out") await keepOptOut(inbound);

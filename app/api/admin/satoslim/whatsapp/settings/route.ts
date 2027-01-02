@@ -32,6 +32,7 @@ const SWITCHES = [
   ["teamAlerts", "Satoslim WhatsApp alert to the team’s line"],
   ["addressFormEnabled", "Satoslim WhatsApp address page"],
   ["reorderEnabled", "Satoslim WhatsApp reorder reminder"],
+  ["earlierEnabled", "Satoslim WhatsApp message to earlier buyers"],
 ] as const;
 
 function changeSummary(before: SatoslimSettings, after: SatoslimSettings): string {
@@ -44,6 +45,7 @@ function changeSummary(before: SatoslimSettings, after: SatoslimSettings): strin
 
 const auditedSettings = (settings: SatoslimSettings) => ({
   addressFormEnabled: settings.addressFormEnabled,
+  earlierEnabled: settings.earlierEnabled,
   enabled: settings.enabled,
   reminderEnabled: settings.reminderEnabled,
   reorderDailyCap: settings.reorderDailyCap,
@@ -71,6 +73,7 @@ export async function POST(request: Request) {
     const patch: SatoslimSettingsPatch = {
       addressFormEnabled: typeof body.addressFormEnabled === "boolean" ? body.addressFormEnabled : undefined,
       buttons: buttons ? { cancel: text(buttons.cancel), change: text(buttons.change), confirm: text(buttons.confirm) } : undefined,
+      earlierEnabled: typeof body.earlierEnabled === "boolean" ? body.earlierEnabled : undefined,
       enabled: typeof body.enabled === "boolean" ? body.enabled : undefined,
       reminderEnabled: typeof body.reminderEnabled === "boolean" ? body.reminderEnabled : undefined,
       reorderDailyCap: typeof body.reorderDailyCap === "number" ? body.reorderDailyCap : undefined,

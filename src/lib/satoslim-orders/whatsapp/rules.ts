@@ -132,6 +132,7 @@ export type SatoslimSettingsRow = {
   address_form_enabled?: boolean | null;
   reorder_enabled?: boolean | null;
   reorder_daily_cap?: number | null;
+  earlier_enabled?: boolean | null;
   template_name?: string | null;
   template_language?: string | null;
   template_body?: string | null;
@@ -154,8 +155,10 @@ export type SatoslimSettings = {
   addressFormEnabled: boolean;
   /** One paid message before the boxes run out (reorder.ts). OFF until the owner switches it on. */
   reorderEnabled: boolean;
-  /** The most of those messages in one Cairo day. */
+  /** The most of those messages in one Cairo day, the ones to earlier buyers included. */
   reorderDailyCap: number;
+  /** One paid message to a buyer of months ago (earlier-shape.ts). OFF until the owner switches it on. */
+  earlierEnabled: boolean;
   templateName: string;
   templateLanguage: string;
   /** What goes to Meta: the owner's wording, else the default. */
@@ -191,6 +194,7 @@ export function settingsFromRow(row: SatoslimSettingsRow | null | undefined): Sa
       confirm: confirm ?? SATOSLIM_DEFAULT_BUTTONS.confirm,
     },
     customised: { body: Boolean(body), cancel: Boolean(cancel), change: Boolean(change), confirm: Boolean(confirm) },
+    earlierEnabled: row?.earlier_enabled === true,
     enabled: row?.enabled === true,
     reminderEnabled: row?.reminder_enabled === true,
     reorderDailyCap: typeof cap === "number" && Number.isInteger(cap) && cap >= 1 && cap <= SATOSLIM_REORDER_CAP_MAX ? cap : SATOSLIM_REORDER_CAP_DEFAULT,

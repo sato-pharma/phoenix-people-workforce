@@ -91,10 +91,10 @@ export type ReorderFacts = {
 };
 
 /** The order is off, on its way back, or its money is: nothing of it is being used up. */
-const NOT_KEPT = new Set(["canceled", "paid_failed", "returning_from_delivery", "request_refund", "refund_in_progress", "refunded"]);
+export const SATOSLIM_NOT_KEPT: ReadonlySet<string> = new Set(["canceled", "paid_failed", "returning_from_delivery", "request_refund", "refund_in_progress", "refunded"]);
 
 /** Every word of the buyer's that a chat keeps: later messages, what went to the team, the change, voice notes. */
-function keptWords(answers: SatoslimAnswers | null): string[] {
+export function keptWords(answers: SatoslimAnswers | null): string[] {
   const values = [answers?.later_messages, answers?.needs_human, answers?.unanswered, answers?.change_request, answers?.voice_notes];
   return values.flatMap((value) => (value && typeof value === "object" ? Object.values(value) : [value])).filter((value): value is string => typeof value === "string");
 }
@@ -113,7 +113,7 @@ export function reorderRefusal(facts: ReorderFacts, now: Date): ReorderRefusal |
   const due = reorderDueAt(facts.confirmedAt, facts.boxes);
   if (!due) return "boxes_unknown";
   if (facts.reminded) return "already_reminded";
-  if (!facts.orderStatus || NOT_KEPT.has(facts.orderStatus.trim().toLowerCase())) return "cancelled";
+  if (!facts.orderStatus || SATOSLIM_NOT_KEPT.has(facts.orderStatus.trim().toLowerCase())) return "cancelled";
   if (facts.returned) return "returned";
   if (facts.orderedAgain) return "ordered_again";
   if (facts.optedOut) return "opted_out";
@@ -158,13 +158,15 @@ export function reorderForecast(dueTimes: readonly number[], cap: number, now: D
 
 // ── The message ──
 
-/** The request body that submits the reminder for Meta's review, as marketing. */
-export function reorderSubmissionRequest(): Record<string, unknown> {
-  const { body, buttons, language, name } = SATOSLIM_REORDER_TEMPLATE;
+type TwoButtonTemplate = { body: string; buttons: { again: string; stop: string }; language: string; name: string };
+
+/** The request body that submits one of the two paid messages for Meta's review, as marketing. `example` fills its blanks. */
+export function twoButtonSubmission(template: TwoButtonTemplate, example: readonly string[]): Record<string, unknown> {
+  const { body, buttons, language, name } = template;
   return {
     category: "MARKETING",
     components: [
-      { example: { body_text: [["منى"]] }, text: body, type: "BODY" },
+      { example: { body_text: [[...example]] }, text: body, type: "BODY" },
       { buttons: [buttons.again, buttons.stop].map((text) => ({ text, type: "QUICK_REPLY" })), type: "BUTTONS" },
     ],
     language,
@@ -172,21 +174,22 @@ export function reorderSubmissionRequest(): Record<string, unknown> {
   };
 }
 
-/** The reminder as the Cloud API sends it: the first name and the two buttons' payloads. */
-export function reorderMessage(firstName: string | null): Record<string, unknown> & { type: string } {
+/** One of them as the Cloud API sends it: its blanks filled in order, and the two buttons' payloads. */
+export function twoButtonMessage(source: TwoButtonTemplate, values: readonly string[]): Record<string, unknown> & { type: string } {
+  const blanks = values.map((_value, index) => ({ example: null, key: `body:${index + 1}`, label: `Message blank ${index + 1}`, name: String(index + 1) }));
   const template: InboxTemplate = {
-    bodyFields: [{ example: null, key: "body:1", label: "Message blank 1", name: "1" }],
-    bodyText: SATOSLIM_REORDER_TEMPLATE.body,
+    bodyFields: blanks,
+    bodyText: source.body,
     category: "MARKETING",
     footerText: null,
     headerFields: [],
     headerText: null,
-    language: SATOSLIM_REORDER_TEMPLATE.language,
-    name: SATOSLIM_REORDER_TEMPLATE.name,
+    language: source.language,
+    name: source.name,
     parameterFormat: "positional",
     unsupportedReason: null,
   };
-  const message = buildTemplateMessage(template, { "body:1": firstName?.trim() || SATOSLIM_NAME_FALLBACK });
+  const message = buildTemplateMessage(template, Object.fromEntries(values.map((value, index) => [`body:${index + 1}`, value])));
   const inner = message.template as { components?: Array<Record<string, unknown>> };
   inner.components = [
     ...(inner.components ?? []),
@@ -194,6 +197,11 @@ export function reorderMessage(firstName: string | null): Record<string, unknown
   ];
   return message;
 }
+
+export const reorderSubmissionRequest = (): Record<string, unknown> => twoButtonSubmission(SATOSLIM_REORDER_TEMPLATE, ["منى"]);
+
+/** The reminder as it is sent: the first name and the two buttons. */
+export const reorderMessage = (firstName: string | null): Record<string, unknown> & { type: string } => twoButtonMessage(SATOSLIM_REORDER_TEMPLATE, [firstName?.trim() || SATOSLIM_NAME_FALLBACK]);
 
 // ── The link in the answer to «أطلب تاني» ──
 
