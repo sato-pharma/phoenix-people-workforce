@@ -15,6 +15,9 @@ import path from "node:path";
 //    helper — which is why grepping for `rpc("current_…")` finds nothing and reads as proof of no
 //    caller — and `phase25-*`/`phase26-*` reach the sixth through policies they create at smoke time.
 //
+// RESOLVED ANOTHER WAY on 2 Jan 2027: 20270102013747 moved the eleven to `private`, which the API does not serve, and
+// left SECURITY INVOKER wrappers of the same names in `public`. The WARN reads 0 and no grant changed.
+//
 // So this file pins the decision AND the evidence it rests on. It is static: no database, no network.
 
 const ELEVEN = [
@@ -97,7 +100,7 @@ export async function runAccessHelperExecuteGrantLockTests() {
       hits.map((h) => `  ${h.file}: ${h.fn} from ${h.grantees}`).join("\n"),
   );
 
-  // 2. The advisor baseline still ACCEPTS all eleven, as a warn, not as something to drive to zero.
+  // 2. The eleven live in `private` and only wrappers stay in `public`, so the advisor category is held at zero.
   const baseline = JSON.parse(read(BASELINE_JSON)) as {
     categories: Record<string, { accepted: number; severity: string; why: string }>;
   };
@@ -105,16 +108,24 @@ export async function runAccessHelperExecuteGrantLockTests() {
   assert.ok(category, `${BASELINE_JSON} no longer carries the advisor category at all`);
   assert.equal(
     category.accepted,
-    ELEVEN.length,
-    `${BASELINE_JSON} accepts ${category.accepted} but this lock lists ${ELEVEN.length} helpers — ` +
-      "if a helper was legitimately revoked, update both and the doc's audit in one change",
+    0,
+    "the eleven helpers left the exposed schema on 2 Jan 2027: a public SECURITY DEFINER function a signed-in user " +
+      "can run is a new one, and it goes to `private` too",
   );
   assert.equal(category.severity, "warn");
   assert.match(
     category.why,
     /rpcValue/,
-    `${BASELINE_JSON} must keep the reason the "spare" six are not spare — the phase24 rpcValue helper`,
+    `${BASELINE_JSON} must keep the reason the public wrappers stay — the phase24 rpcValue helper`,
   );
+  const move = read(path.join(MIGRATIONS_DIR, "20270102013747_advisor_access_helpers_move_to_private.sql"));
+  for (const name of ELEVEN) {
+    const wrapper = new RegExp(
+      `create or replace function public\\.${name}\\([^)]*\\) returns \\w+\\s+language sql stable security invoker ` +
+        `set search_path to ''\\s+as \\$\\$ select private\\.${name}\\(`,
+    );
+    assert.match(move, wrapper, `public.${name} must stay a SECURITY INVOKER wrapper of private.${name}`);
+  }
 
   // 3. The written audit names every one of the eleven, so the next reader triages instead of guessing.
   const doc = read(BASELINE_DOC);

@@ -1070,6 +1070,7 @@ policy):
    | `phoenix-recovery-snapshot` | `5 * * * *` | 1h | pg_cron job `phoenix-recovery-snapshot`, inside the database · **in-house only** |
    | `phoenix-analyze-tables-without-statistics` | `20 4 * * *` | 2h | pg_cron job `phoenix-analyze-tables-without-statistics` at 02:20 UTC (04:20 Cairo in winter, 05:20 in summer — declared at the earlier), inside the database · **in-house only** |
    | `phoenix-index-advice` | `33 0,6,12,18 * * *` | 2h | pg_cron job `phoenix-index-advice` at 04:33, 10:33, 16:33 and 22:33 UTC (an hour later in Cairo's summer — declared at the earlier), inside the database · **in-house only** |
+   | `phoenix-snapshot-keys` | `40 * * * *` | 2h | pg_cron job `phoenix-snapshot-keys`, inside the database · **in-house only** |
    | `phoenix-job-heartbeat-sweep` | `*/15 * * * *` | 30m | cron-job.org job `8351275` |
    | `phoenix-cloudflare-standby` | `*/10 * * * *` | 30m | Cloudflare Worker `phoenix-standby-scheduler` (cloudflare/standby-scheduler/, deployed by scripts/cloudflare-standby-deploy.mjs), not cron-job.org · **in-house only** |
 
@@ -1233,6 +1234,7 @@ policy):
    | `phoenix-recovery-snapshot` | `platform in-house-only` | The hourly :05 pg_cron capture of the protected tables into the recovery undo log, which stands in for the point-in-time recovery production does not have. It reports a failure when any one table could not be captured. A red means the undo log has stopped being a recovery path. |
    | `phoenix-analyze-tables-without-statistics` | `platform in-house-only` | The nightly pg_cron ANALYZE of every table that holds data and has no column statistics, so the database never plans a query from its built-in guess of 350 rows. Most nights it analyzes nothing, which is correct. A red means a new or refilled table can sit with that guess until its own traffic reaches autovacuum. |
    | `phoenix-index-advice` | `platform in-house-only` | The pg_cron run, four times a day, that asks the index advisor about the slowest plain reads and keeps its answers for `node scripts/index-advice.mjs`. It builds nothing. A red means the advice has stopped being refreshed; no screen depends on it. The reason is in `cron.job_run_details`. |
+   | `phoenix-snapshot-keys` | `platform in-house-only` | The hourly :40 pg_cron run that gives each new snapshot table a primary key, and the written refusal where row security is on. It touches dated snapshot schemas only. A red means new snapshots will show on the Supabase advisor; no screen depends on it. |
    | `phoenix-job-heartbeat-sweep` | `platform` | The sweeper for the in-house dead-man's switch: it judges every declared job against its schedule and pages a human when one stops reporting. A red here means the thing that watches everything else has stopped. |
    | `phoenix-cloudflare-standby` | `platform in-house-only` | The standby tick a Cloudflare Worker calls every 10 minutes, independent of cron-job.org. It starts the heartbeat sweep only when the sweep has not succeeded for 35 minutes, so it is the one thing that notices cron-job.org itself going quiet. A red means the Worker stopped or its CRON_SECRET is out of date (re-run scripts/cloudflare-standby-deploy.mjs after a rotation). |
 
@@ -1552,7 +1554,8 @@ judged. Three things in it are deliberate:
 Pinned by `tests/pg-cron-heartbeats.test.ts`, which also asserts that every `cron.schedule` in any
 migration names one of these seven jobs, `phoenix-analyze-tables-without-statistics` (the nightly
 statistics sweep, `20261025230153`, pinned by `tests/phoenix-crm-team-starts-statistics.test.ts`) or
-`phoenix-index-advice` (below) — a new pg_cron job must be declared here too.
+`phoenix-index-advice` (below) or `phoenix-snapshot-keys` (`20270102013750`) — a new pg_cron job must be
+declared here too.
 
 **The index advice runs here because it cannot run through the API** (15 Dec 2026, `20261215132258`).
 `extensions.index_advisor()` runs `deallocate all`, twice per query it answers. The db-health-snapshot

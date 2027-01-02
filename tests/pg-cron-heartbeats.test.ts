@@ -135,6 +135,18 @@ const JOBS: Job[] = [
     statementTimeout: "90s",
     notForTheServiceRole: true,
   },
+  {
+    job: "phoenix-snapshot-keys",
+    slug: "phoenix-snapshot-keys",
+    bare: "private.phx_key_snapshot_tables()",
+    wrapper: "private.phx_key_snapshot_tables_run()",
+    schedule: "40 * * * *",
+    graceSeconds: 7200,
+    tags: ["platform", "in-house-only"],
+    migration: "20270102013750_advisor_every_table_has_a_key.sql",
+    scheduledAt: "40 * * * *",
+    notForTheServiceRole: true,
+  },
 ];
 
 /** The departed-agent cache's job, wired by 20261023220000 and pinned by its own test. */

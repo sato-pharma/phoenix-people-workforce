@@ -288,6 +288,39 @@ for (const file of files) {
   }
 }
 
+// 4c. A new public table with row level security says who may read it, in a policy.
+// Row security on with no policy is closed, but it is closed by silence: the Supabase advisor lists it
+// (`rls_enabled_no_policy`), and that list read 343 before 20270102013745 wrote the answer on each table.
+// The owner wants the list at zero, so a table that joins without a policy is caught here, not by the next
+// day's drift check. Judged over the whole directory: the policy may sit in a later file.
+const TABLE_POLICY_CUTOFF = '20270102013745';
+{
+  const recent = files
+    .filter((file) => /^\d{14}_/.test(file) && file.slice(0, 14) > TABLE_POLICY_CUTOFF)
+    .map((file) => ({
+      file,
+      sql: fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8').replace(/--[^\n]*/g, '').toLowerCase(),
+    }));
+  const named = (pattern) => {
+    const found = new Map();
+    for (const { file, sql } of recent) {
+      for (const hit of sql.matchAll(pattern)) if (!found.has(hit[1])) found.set(hit[1], file);
+    }
+    return found;
+  };
+  const created = named(/\bcreate\s+(?:unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?public\.([a-z_][a-z0-9_]*)/g);
+  const secured = named(/\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?public\.([a-z_][a-z0-9_]*)\s+enable\s+row\s+level\s+security/g);
+  const withPolicy = named(/\bcreate\s+policy\s+(?:"[^"]+"|[a-z0-9_]+)\s+on\s+public\.([a-z_][a-z0-9_]*)/g);
+  for (const [table, file] of created) {
+    if (!secured.has(table) || withPolicy.has(table)) continue;
+    fail(
+      `"${file}" creates public.${table} with row level security and no policy. A table only the server reads says so: ` +
+      `create policy server_only_no_browser_access on public.${table} as restrictive for all ` +
+      'to anon, authenticated using (false) with check (false);'
+    );
+  }
+}
+
 // 4b. Every function a migration creates must PIN search_path — and the check is per FUNCTION.
 // A function with no `set search_path` resolves its unqualified names through whatever the CALLER's
 // search_path happens to be, so the same function can read a different table depending on who calls

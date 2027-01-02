@@ -1488,6 +1488,238 @@ ALTER FUNCTION au.transfer_occupant(p_hr_id text, p_from_seat text, p_to_seat te
 COMMENT ON FUNCTION au.transfer_occupant(p_hr_id text, p_from_seat text, p_to_seat text, p_effective_date date, p_reason text, p_actor text) IS 'Moves an occupant between seats. Inherits area_state maintenance from au.resign_occupant (from-seat -> vacant_will_hire) and au.hire_into_seat (to-seat -> occupied); do not add a third copy of that UPDATE here.';
 
 --
+-- Name: current_access_can_manage_employees(); Type: FUNCTION; Schema: private; Owner: postgres
+--
+
+CREATE FUNCTION private.current_access_can_manage_employees() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+        select private.phx_current_role() = 'Super Admin';
+      $$;
+
+ALTER FUNCTION private.current_access_can_manage_employees() OWNER TO postgres;
+
+--
+-- Name: current_access_can_manage_payroll(); Type: FUNCTION; Schema: private; Owner: postgres
+--
+
+CREATE FUNCTION private.current_access_can_manage_payroll() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+        select private.phx_current_role() in ('Finance Manager', 'Super Admin');
+      $$;
+
+ALTER FUNCTION private.current_access_can_manage_payroll() OWNER TO postgres;
+
+--
+-- Name: current_access_can_see_employee(text, text); Type: FUNCTION; Schema: private; Owner: postgres
+--
+
+CREATE FUNCTION private.current_access_can_see_employee(employee_hr_id text, employee_manager_hr_id text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(
+    private.current_access_can_manage_employees()
+    or (
+      me.hr_id is not null
+      and (
+        lower(employee_hr_id) = me.hr_id
+        or (
+          private.current_access_scope() in ('TEAM', 'HIERARCHY')
+          and lower(employee_manager_hr_id) = me.hr_id
+        )
+      )
+    ),
+    false
+  )
+  from (
+    select case when btrim(coalesce(raw.hr_id, '')) = '' then null else lower(raw.hr_id) end as hr_id
+    from (select private.current_access_hr_id() as hr_id) as raw
+  ) as me;
+$$;
+
+ALTER FUNCTION private.current_access_can_see_employee(employee_hr_id text, employee_manager_hr_id text) OWNER TO postgres;
+
+--
+-- Name: current_access_hr_id(); Type: FUNCTION; Schema: private; Owner: postgres
+--
+
+CREATE FUNCTION private.current_access_hr_id() RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select (
+    select uap.hr_id
+    from public.user_access_profiles uap
+    where uap.auth_user_id = auth.uid()
+      and uap.is_active = true
+    limit 1
+  );
+$$;
+
+ALTER FUNCTION private.current_access_hr_id() OWNER TO postgres;
+
+--
+-- Name: current_access_is_company_reader(); Type: FUNCTION; Schema: private; Owner: postgres
+--
+
+CREATE FUNCTION private.current_access_is_company_reader() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select private.current_phoenix_role() in ('CEO', 'SFE Manager', 'Super Admin');
+$$;
+
+ALTER FUNCTION private.current_access_is_company_reader() OWNER TO postgres;
+
+--
+-- Name: current_access_is_finance(); Type: FUNCTION; Schema: private; Owner: postgres
+--
+
+CREATE FUNCTION private.current_access_is_finance() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select private.current_phoenix_role() = 'Finance Manager';
+$$;
+
+ALTER FUNCTION private.current_access_is_finance() OWNER TO postgres;
+
+--
+-- Name: current_access_is_hr(); Type: FUNCTION; Schema: private; Owner: postgres
+--
+
+CREATE FUNCTION private.current_access_is_hr() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+        select false;
+      $$;
+
+ALTER FUNCTION private.current_access_is_hr() OWNER TO postgres;
+
+--
+-- Name: current_access_is_super_admin(); Type: FUNCTION; Schema: private; Owner: postgres
+--
+
+CREATE FUNCTION private.current_access_is_super_admin() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select private.current_phoenix_role() = 'Super Admin';
+$$;
+
+ALTER FUNCTION private.current_access_is_super_admin() OWNER TO postgres;
+
+--
+-- Name: current_access_role(); Type: FUNCTION; Schema: private; Owner: postgres
+--
+
+CREATE FUNCTION private.current_access_role() RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+        select coalesce(
+          (
+            select uap.role
+            from public.user_access_profiles uap
+            where uap.auth_user_id = (select auth.uid())
+              and coalesce(uap.is_active, true) = true
+            order by uap.updated_at desc nulls last
+            limit 1
+          ),
+          case private.phx_current_role()
+            when 'Super Admin' then 'super_admin'
+            when 'CEO' then 'company_reader'
+            when 'SFE Manager' then 'company_reader'
+            when 'Finance Manager' then 'finance'
+            when 'District Manager' then 'manager'
+            when 'Regional Manager' then 'manager'
+            when 'National Sales Manager' then 'manager'
+            when 'Product Manager' then 'manager'
+            when 'Group Product Manager' then 'manager'
+            when 'Training Manager' then 'manager'
+            when 'Marketing Manager' then 'manager'
+            when 'Manager' then 'manager'
+            else 'employee'
+          end
+        );
+      $$;
+
+ALTER FUNCTION private.current_access_role() OWNER TO postgres;
+
+--
+-- Name: current_access_scope(); Type: FUNCTION; Schema: private; Owner: postgres
+--
+
+CREATE FUNCTION private.current_access_scope() RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+        select coalesce(
+          (
+            select uap.scope_type
+            from public.user_access_profiles uap
+            where uap.auth_user_id = (select auth.uid())
+              and coalesce(uap.is_active, true) = true
+            order by uap.updated_at desc nulls last
+            limit 1
+          ),
+          case private.phx_current_role()
+            when 'Super Admin' then 'SUPER_ADMIN'
+            when 'CEO' then 'COMPANY_READ'
+            when 'SFE Manager' then 'COMPANY_READ'
+            when 'Finance Manager' then 'FINANCE'
+            when 'District Manager' then 'TEAM'
+            when 'Manager' then 'TEAM'
+            when 'Regional Manager' then 'HIERARCHY'
+            when 'National Sales Manager' then 'LINE'
+            when 'Product Manager' then 'LINE'
+            when 'Group Product Manager' then 'LINE'
+            when 'Training Manager' then 'LINE'
+            when 'Marketing Manager' then 'LINE'
+            else 'SELF'
+          end
+        );
+      $$;
+
+ALTER FUNCTION private.current_access_scope() OWNER TO postgres;
+
+--
+-- Name: current_phoenix_role(); Type: FUNCTION; Schema: private; Owner: postgres
+--
+
+CREATE FUNCTION private.current_phoenix_role() RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(
+    (
+      select uap.phoenix_role
+      from public.user_access_profiles uap
+      where uap.auth_user_id = (select auth.uid())
+        and coalesce(uap.is_active, true) = true
+      order by uap.updated_at desc nulls last
+      limit 1
+    ),
+    (
+      select aau.role
+      from public.app_auth_users aau
+      where aau.auth_user_id = (select auth.uid())
+        and coalesce(aau.is_active, true) = true
+      order by aau.updated_at desc nulls last
+      limit 1
+    ),
+    'Employee'
+  );
+$$;
+
+ALTER FUNCTION private.current_phoenix_role() OWNER TO postgres;
+
+--
 -- Name: log_sensitive_data_access(text, text, text, text); Type: FUNCTION; Schema: private; Owner: postgres
 --
 
@@ -1960,6 +2192,123 @@ CREATE FUNCTION private.phx_has_company_access() RETURNS boolean
 $$;
 
 ALTER FUNCTION private.phx_has_company_access() OWNER TO postgres;
+
+--
+-- Name: phx_key_snapshot_table(regclass); Type: FUNCTION; Schema: private; Owner: postgres
+--
+
+CREATE FUNCTION private.phx_key_snapshot_table(p_table regclass) RETURNS text
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $_$
+declare
+  v_cols text[];
+  v_col text;
+  v_ok boolean;
+begin
+  if exists (select 1 from pg_catalog.pg_constraint k where k.conrelid = p_table and k.contype = 'p') then
+    return 'already keyed';
+  end if;
+
+  select array_agg(a.attname::text order by (a.attname = 'id') desc, a.attnum)
+    into v_cols
+    from pg_catalog.pg_attribute a
+   where a.attrelid = p_table and a.attnum > 0 and not a.attisdropped
+     and a.atttypid in ('uuid'::regtype, 'text'::regtype, 'varchar'::regtype, 'int4'::regtype, 'int8'::regtype);
+
+  foreach v_col in array coalesce(v_cols[1:4], '{}'::text[]) loop
+    execute format('select count(*) = count(distinct %1$I) from %2$s', v_col, p_table) into v_ok;
+    if v_ok then
+      begin
+        execute format('alter table %s add primary key (%I)', p_table, v_col);
+        return v_col;
+      exception when unique_violation or not_null_violation or program_limit_exceeded then
+        null; -- the next candidate
+      end;
+    end if;
+  end loop;
+
+  if cardinality(v_cols) >= 2 then
+    execute format('select count(*) = count(distinct (%1$I, %2$I)) and count(*) = count(%1$I) and count(*) = count(%2$I) from %3$s',
+                   v_cols[1], v_cols[2], p_table) into v_ok;
+    if v_ok then
+      begin
+        execute format('alter table %s add primary key (%I, %I)', p_table, v_cols[1], v_cols[2]);
+        return v_cols[1] || ', ' || v_cols[2];
+      exception when unique_violation or not_null_violation or program_limit_exceeded then
+        null;
+      end;
+    end if;
+  end if;
+
+  execute format('alter table %s add column snapshot_row_no bigint generated always as identity primary key', p_table);
+  return 'snapshot_row_no';
+end;
+$_$;
+
+ALTER FUNCTION private.phx_key_snapshot_table(p_table regclass) OWNER TO postgres;
+
+--
+-- Name: phx_key_snapshot_tables(); Type: FUNCTION; Schema: private; Owner: postgres
+--
+
+CREATE FUNCTION private.phx_key_snapshot_tables() RETURNS integer
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $_$
+declare
+  r record;
+  v_done integer := 0;
+begin
+  perform set_config('lock_timeout', '2s', true);
+  for r in
+    select c.oid::regclass as tbl, n.nspname, c.relname,
+           not exists (select 1 from pg_catalog.pg_constraint k where k.conrelid = c.oid and k.contype = 'p') as unkeyed,
+           c.relrowsecurity and not exists (select 1 from pg_catalog.pg_policy p where p.polrelid = c.oid) as silent
+      from pg_catalog.pg_class c
+      join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+     where c.relkind = 'r'
+       and n.nspname ~ '(^|_)(backup|backups|bak|undo|preimage)(_|$)'
+     order by 2, 3
+  loop
+    begin
+      if r.unkeyed then
+        perform private.phx_key_snapshot_table(r.tbl);
+        v_done := v_done + 1;
+      end if;
+      if r.silent then
+        execute format(
+          'create policy server_only_no_browser_access on %s as restrictive for all to anon, authenticated using (false) with check (false)',
+          r.tbl);
+      end if;
+    exception when lock_not_available or undefined_table then
+      raise notice 'left for the next run: %', r.tbl;
+    end;
+  end loop;
+  return v_done;
+end;
+$_$;
+
+ALTER FUNCTION private.phx_key_snapshot_tables() OWNER TO postgres;
+
+--
+-- Name: phx_key_snapshot_tables_run(); Type: FUNCTION; Schema: private; Owner: postgres
+--
+
+CREATE FUNCTION private.phx_key_snapshot_tables_run() RETURNS integer
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+declare
+  v_keyed integer;
+begin
+  v_keyed := private.phx_key_snapshot_tables();
+  perform public.phx_record_job_heartbeat('phoenix-snapshot-keys', 'success', format('gave %s snapshot table(s) a key', v_keyed));
+  return v_keyed;
+end
+$$;
+
+ALTER FUNCTION private.phx_key_snapshot_tables_run() OWNER TO postgres;
 
 --
 -- Name: phx_resigned_hr_ids(); Type: FUNCTION; Schema: private; Owner: postgres
@@ -5669,11 +6018,9 @@ ALTER FUNCTION public.crm_person_by_hr_key_reconcile_run() OWNER TO postgres;
 --
 
 CREATE FUNCTION public.current_access_can_manage_employees() RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-        select private.phx_current_role() = 'Super Admin';
-      $$;
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$ select private.current_access_can_manage_employees() $$;
 
 ALTER FUNCTION public.current_access_can_manage_employees() OWNER TO postgres;
 
@@ -5682,11 +6029,9 @@ ALTER FUNCTION public.current_access_can_manage_employees() OWNER TO postgres;
 --
 
 CREATE FUNCTION public.current_access_can_manage_payroll() RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-        select private.phx_current_role() in ('Finance Manager', 'Super Admin');
-      $$;
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$ select private.current_access_can_manage_payroll() $$;
 
 ALTER FUNCTION public.current_access_can_manage_payroll() OWNER TO postgres;
 
@@ -5695,28 +6040,9 @@ ALTER FUNCTION public.current_access_can_manage_payroll() OWNER TO postgres;
 --
 
 CREATE FUNCTION public.current_access_can_see_employee(employee_hr_id text, employee_manager_hr_id text) RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-  select coalesce(
-    public.current_access_can_manage_employees()
-    or (
-      me.hr_id is not null
-      and (
-        lower(employee_hr_id) = me.hr_id
-        or (
-          public.current_access_scope() in ('TEAM', 'HIERARCHY')
-          and lower(employee_manager_hr_id) = me.hr_id
-        )
-      )
-    ),
-    false
-  )
-  from (
-    select case when btrim(coalesce(raw.hr_id, '')) = '' then null else lower(raw.hr_id) end as hr_id
-    from (select public.current_access_hr_id() as hr_id) as raw
-  ) as me;
-$$;
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$ select private.current_access_can_see_employee(employee_hr_id, employee_manager_hr_id) $$;
 
 ALTER FUNCTION public.current_access_can_see_employee(employee_hr_id text, employee_manager_hr_id text) OWNER TO postgres;
 
@@ -5725,17 +6051,9 @@ ALTER FUNCTION public.current_access_can_see_employee(employee_hr_id text, emplo
 --
 
 CREATE FUNCTION public.current_access_hr_id() RETURNS text
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-  select (
-    select uap.hr_id
-    from public.user_access_profiles uap
-    where uap.auth_user_id = auth.uid()
-      and uap.is_active = true
-    limit 1
-  );
-$$;
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$ select private.current_access_hr_id() $$;
 
 ALTER FUNCTION public.current_access_hr_id() OWNER TO postgres;
 
@@ -5757,11 +6075,9 @@ ALTER FUNCTION public.current_access_is_admin() OWNER TO postgres;
 --
 
 CREATE FUNCTION public.current_access_is_company_reader() RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-  select public.current_phoenix_role() in ('CEO', 'SFE Manager', 'Super Admin');
-$$;
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$ select private.current_access_is_company_reader() $$;
 
 ALTER FUNCTION public.current_access_is_company_reader() OWNER TO postgres;
 
@@ -5770,11 +6086,9 @@ ALTER FUNCTION public.current_access_is_company_reader() OWNER TO postgres;
 --
 
 CREATE FUNCTION public.current_access_is_finance() RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-  select public.current_phoenix_role() = 'Finance Manager';
-$$;
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$ select private.current_access_is_finance() $$;
 
 ALTER FUNCTION public.current_access_is_finance() OWNER TO postgres;
 
@@ -5783,11 +6097,9 @@ ALTER FUNCTION public.current_access_is_finance() OWNER TO postgres;
 --
 
 CREATE FUNCTION public.current_access_is_hr() RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-        select false;
-      $$;
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$ select private.current_access_is_hr() $$;
 
 ALTER FUNCTION public.current_access_is_hr() OWNER TO postgres;
 
@@ -5796,11 +6108,9 @@ ALTER FUNCTION public.current_access_is_hr() OWNER TO postgres;
 --
 
 CREATE FUNCTION public.current_access_is_super_admin() RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-  select public.current_phoenix_role() = 'Super Admin';
-$$;
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$ select private.current_access_is_super_admin() $$;
 
 ALTER FUNCTION public.current_access_is_super_admin() OWNER TO postgres;
 
@@ -5847,35 +6157,9 @@ ALTER FUNCTION public.current_access_manager_hr_id() OWNER TO postgres;
 --
 
 CREATE FUNCTION public.current_access_role() RETURNS text
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-        select coalesce(
-          (
-            select uap.role
-            from public.user_access_profiles uap
-            where uap.auth_user_id = (select auth.uid())
-              and coalesce(uap.is_active, true) = true
-            order by uap.updated_at desc nulls last
-            limit 1
-          ),
-          case private.phx_current_role()
-            when 'Super Admin' then 'super_admin'
-            when 'CEO' then 'company_reader'
-            when 'SFE Manager' then 'company_reader'
-            when 'Finance Manager' then 'finance'
-            when 'District Manager' then 'manager'
-            when 'Regional Manager' then 'manager'
-            when 'National Sales Manager' then 'manager'
-            when 'Product Manager' then 'manager'
-            when 'Group Product Manager' then 'manager'
-            when 'Training Manager' then 'manager'
-            when 'Marketing Manager' then 'manager'
-            when 'Manager' then 'manager'
-            else 'employee'
-          end
-        );
-      $$;
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$ select private.current_access_role() $$;
 
 ALTER FUNCTION public.current_access_role() OWNER TO postgres;
 
@@ -5884,35 +6168,9 @@ ALTER FUNCTION public.current_access_role() OWNER TO postgres;
 --
 
 CREATE FUNCTION public.current_access_scope() RETURNS text
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-        select coalesce(
-          (
-            select uap.scope_type
-            from public.user_access_profiles uap
-            where uap.auth_user_id = (select auth.uid())
-              and coalesce(uap.is_active, true) = true
-            order by uap.updated_at desc nulls last
-            limit 1
-          ),
-          case private.phx_current_role()
-            when 'Super Admin' then 'SUPER_ADMIN'
-            when 'CEO' then 'COMPANY_READ'
-            when 'SFE Manager' then 'COMPANY_READ'
-            when 'Finance Manager' then 'FINANCE'
-            when 'District Manager' then 'TEAM'
-            when 'Manager' then 'TEAM'
-            when 'Regional Manager' then 'HIERARCHY'
-            when 'National Sales Manager' then 'LINE'
-            when 'Product Manager' then 'LINE'
-            when 'Group Product Manager' then 'LINE'
-            when 'Training Manager' then 'LINE'
-            when 'Marketing Manager' then 'LINE'
-            else 'SELF'
-          end
-        );
-      $$;
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$ select private.current_access_scope() $$;
 
 ALTER FUNCTION public.current_access_scope() OWNER TO postgres;
 
@@ -5949,29 +6207,9 @@ ALTER FUNCTION public.current_hr_id() OWNER TO postgres;
 --
 
 CREATE FUNCTION public.current_phoenix_role() RETURNS text
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-  select coalesce(
-    (
-      select uap.phoenix_role
-      from public.user_access_profiles uap
-      where uap.auth_user_id = (select auth.uid())
-        and coalesce(uap.is_active, true) = true
-      order by uap.updated_at desc nulls last
-      limit 1
-    ),
-    (
-      select aau.role
-      from public.app_auth_users aau
-      where aau.auth_user_id = (select auth.uid())
-        and coalesce(aau.is_active, true) = true
-      order by aau.updated_at desc nulls last
-      limit 1
-    ),
-    'Employee'
-  );
-$$;
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$ select private.current_phoenix_role() $$;
 
 ALTER FUNCTION public.current_phoenix_role() OWNER TO postgres;
 
@@ -28463,18 +28701,34 @@ CREATE FUNCTION public.phx_ci_advisor_counts() RETURNS TABLE(category text, curr
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public'
     AS $$
+  with app_tables as (
+    select c.oid, c.relrowsecurity
+      from pg_catalog.pg_class c
+      join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+     where c.relkind in ('r', 'p')
+       and n.nspname not in ('pg_catalog', 'information_schema', 'pg_toast',
+                             'auth', 'storage', 'realtime', 'vault', 'extensions',
+                             'graphql', 'graphql_public', 'cron', 'net', 'supabase_migrations')
+       and n.nspname not like 'pg\_%'
+       and n.nspname not like 'pgsodium%'
+       and n.nspname not like 'supabase\_%'
+  )
   select 'rls_enabled_no_policy'::text, count(*)::integer
-    from pg_catalog.pg_class c
-    join pg_catalog.pg_namespace n on n.oid = c.relnamespace
-   where c.relkind in ('r', 'p')
-     and c.relrowsecurity
-     and (select count(*) from pg_catalog.pg_policy p where p.polrelid = c.oid) = 0
-     and n.nspname not in ('pg_catalog', 'information_schema', 'pg_toast',
-                           'auth', 'storage', 'realtime', 'vault', 'extensions',
-                           'graphql', 'graphql_public', 'cron', 'net', 'supabase_migrations')
-     and n.nspname not like 'pg\\_%'
-     and n.nspname not like 'pgsodium%'
-     and n.nspname not like 'supabase\\_%'
+    from app_tables t
+   where t.relrowsecurity
+     and not exists (select 1 from pg_catalog.pg_policy p where p.polrelid = t.oid)
+  union all
+  select 'no_primary_key', count(*)::integer
+    from app_tables t
+   where not exists (select 1 from pg_catalog.pg_constraint k where k.conrelid = t.oid and k.contype = 'p')
+  union all
+  select 'unindexed_foreign_keys', count(*)::integer
+    from app_tables t
+    join pg_catalog.pg_constraint k on k.conrelid = t.oid and k.contype = 'f'
+   where not exists (
+     select 1 from pg_catalog.pg_index i
+      where i.indrelid = k.conrelid and i.indisvalid
+        and (string_to_array(i.indkey::text, ' ')::int2[])[1:cardinality(k.conkey)] = k.conkey)
   union all
   select 'function_search_path_mutable', count(*)::integer
     from pg_catalog.pg_proc p
@@ -57329,7 +57583,7 @@ ALTER TABLE au.area_migration_map OWNER TO postgres;
 
 CREATE TABLE au.bak_20261101_pedia_sharkia_line_area_map (
     line_code text,
-    area_code text,
+    area_code text NOT NULL,
     operational_region_code text,
     area_state text,
     dm_seat_id text,
@@ -57360,17 +57614,31 @@ CREATE TABLE au.bak_20261117_cns_kfs2_line_area_map (
     carries_target boolean,
     effective_from date,
     effective_to date,
-    notes text
+    notes text,
+    snapshot_row_no bigint NOT NULL
 );
 
 ALTER TABLE au.bak_20261117_cns_kfs2_line_area_map OWNER TO postgres;
+
+--
+-- Name: bak_20261117_cns_kfs2_line_area_map_snapshot_row_no_seq; Type: SEQUENCE; Schema: au; Owner: postgres
+--
+
+ALTER TABLE au.bak_20261117_cns_kfs2_line_area_map ALTER COLUMN snapshot_row_no ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME au.bak_20261117_cns_kfs2_line_area_map_snapshot_row_no_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
 
 --
 -- Name: bak_20261123_handover_leftover_assignments; Type: TABLE; Schema: au; Owner: postgres
 --
 
 CREATE TABLE au.bak_20261123_handover_leftover_assignments (
-    id bigint,
+    id bigint NOT NULL,
     contact_crm_id bigint,
     agent_crm_id bigint,
     agent_hr_id text,
@@ -57392,7 +57660,7 @@ ALTER TABLE au.bak_20261123_handover_leftover_assignments OWNER TO postgres;
 --
 
 CREATE TABLE au.bak_20261123_handover_leftover_copies (
-    id uuid,
+    id uuid NOT NULL,
     seat_id text,
     line_code text,
     list_type text,
@@ -57518,10 +57786,30 @@ CREATE TABLE au.monthly_attribution_rollup (
     region_code text,
     product_code text,
     sales_units numeric,
-    sales_value numeric
+    sales_value numeric,
+    id bigint NOT NULL
 );
 
 ALTER TABLE au.monthly_attribution_rollup OWNER TO postgres;
+
+--
+-- Name: COLUMN monthly_attribution_rollup.id; Type: COMMENT; Schema: au; Owner: postgres
+--
+
+COMMENT ON COLUMN au.monthly_attribution_rollup.id IS 'Row number only. A month can hold two rows for one area and product, so there is no natural key; never join on it.';
+
+--
+-- Name: monthly_attribution_rollup_id_seq; Type: SEQUENCE; Schema: au; Owner: postgres
+--
+
+ALTER TABLE au.monthly_attribution_rollup ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME au.monthly_attribution_rollup_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
 
 --
 -- Name: monthly_attribution_rollup_meta; Type: TABLE; Schema: au; Owner: postgres
@@ -86040,6 +86328,34 @@ ALTER TABLE ONLY au.area_migration_map
     ADD CONSTRAINT area_migration_map_pkey PRIMARY KEY (old_area_id);
 
 --
+-- Name: bak_20261101_pedia_sharkia_line_area_map bak_20261101_pedia_sharkia_line_area_map_pkey; Type: CONSTRAINT; Schema: au; Owner: postgres
+--
+
+ALTER TABLE ONLY au.bak_20261101_pedia_sharkia_line_area_map
+    ADD CONSTRAINT bak_20261101_pedia_sharkia_line_area_map_pkey PRIMARY KEY (area_code);
+
+--
+-- Name: bak_20261117_cns_kfs2_line_area_map bak_20261117_cns_kfs2_line_area_map_pkey; Type: CONSTRAINT; Schema: au; Owner: postgres
+--
+
+ALTER TABLE ONLY au.bak_20261117_cns_kfs2_line_area_map
+    ADD CONSTRAINT bak_20261117_cns_kfs2_line_area_map_pkey PRIMARY KEY (snapshot_row_no);
+
+--
+-- Name: bak_20261123_handover_leftover_assignments bak_20261123_handover_leftover_assignments_pkey; Type: CONSTRAINT; Schema: au; Owner: postgres
+--
+
+ALTER TABLE ONLY au.bak_20261123_handover_leftover_assignments
+    ADD CONSTRAINT bak_20261123_handover_leftover_assignments_pkey PRIMARY KEY (id);
+
+--
+-- Name: bak_20261123_handover_leftover_copies bak_20261123_handover_leftover_copies_pkey; Type: CONSTRAINT; Schema: au; Owner: postgres
+--
+
+ALTER TABLE ONLY au.bak_20261123_handover_leftover_copies
+    ADD CONSTRAINT bak_20261123_handover_leftover_copies_pkey PRIMARY KEY (id);
+
+--
 -- Name: canonical_areas canonical_areas_pkey; Type: CONSTRAINT; Schema: au; Owner: postgres
 --
 
@@ -86073,6 +86389,13 @@ ALTER TABLE ONLY au.lines
 
 ALTER TABLE ONLY au.monthly_attribution_rollup_meta
     ADD CONSTRAINT monthly_attribution_rollup_meta_pkey PRIMARY KEY (period);
+
+--
+-- Name: monthly_attribution_rollup monthly_attribution_rollup_pkey; Type: CONSTRAINT; Schema: au; Owner: postgres
+--
+
+ALTER TABLE ONLY au.monthly_attribution_rollup
+    ADD CONSTRAINT monthly_attribution_rollup_pkey PRIMARY KEY (id);
 
 --
 -- Name: monthly_store_split_net monthly_store_split_net_pkey; Type: CONSTRAINT; Schema: au; Owner: postgres
@@ -92934,18 +93257,6 @@ CREATE INDEX activity_events_hr_created_idx ON public.activity_events USING btre
 CREATE INDEX admin_cleanup_events_actor_created_idx ON public.admin_cleanup_events USING btree (actor_login_id, created_at DESC);
 
 --
--- Name: admin_cleanup_events_employee_created_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX admin_cleanup_events_employee_created_idx ON public.admin_cleanup_events USING btree (employee_hr_id, created_at DESC);
-
---
--- Name: admin_cleanup_events_module_record_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX admin_cleanup_events_module_record_idx ON public.admin_cleanup_events USING btree (module_key, record_id, created_at DESC);
-
---
 -- Name: admin_telegram_mirror_copies_created_at_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -92962,18 +93273,6 @@ CREATE INDEX admin_telegram_mirror_copies_send_review_id_idx ON public.admin_tel
 --
 
 CREATE INDEX api_rate_limit_buckets_reset_idx ON public.api_rate_limit_buckets USING btree (reset_at);
-
---
--- Name: app_auth_credentials_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX app_auth_credentials_hr_id_idx ON public.app_auth_credentials USING btree (hr_id);
-
---
--- Name: app_auth_credentials_login_id_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX app_auth_credentials_login_id_idx ON public.app_auth_credentials USING btree (login_id);
 
 --
 -- Name: app_auth_credentials_revoked_at_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -93004,18 +93303,6 @@ CREATE UNIQUE INDEX app_auth_users_auth_user_id_idx ON public.app_auth_users USI
 --
 
 CREATE INDEX app_auth_users_hr_id_idx ON public.app_auth_users USING btree (hr_id);
-
---
--- Name: app_auth_users_line_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX app_auth_users_line_idx ON public.app_auth_users USING btree (line);
-
---
--- Name: app_auth_users_locked_until_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX app_auth_users_locked_until_idx ON public.app_auth_users USING btree (locked_until) WHERE (locked_until IS NOT NULL);
 
 --
 -- Name: app_auth_users_login_id_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -93064,12 +93351,6 @@ CREATE INDEX app_sessions_idle_expires_at_idx ON public.app_sessions USING btree
 --
 
 CREATE INDEX app_sessions_login_id_idx ON public.app_sessions USING btree (login_id);
-
---
--- Name: app_sessions_revoked_at_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX app_sessions_revoked_at_idx ON public.app_sessions USING btree (revoked_at);
 
 --
 -- Name: approval_whatsapp_reminders_wamid_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -93132,12 +93413,6 @@ CREATE INDEX approvals_whatsapp_messages_recent_templates_idx ON public.approval
 CREATE INDEX approvals_whatsapp_messages_thread_idx ON public.approvals_whatsapp_messages USING btree (conversation_id, sent_at DESC);
 
 --
--- Name: area_consolidation_applied_at_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX area_consolidation_applied_at_idx ON public.area_consolidations USING btree (applied_at DESC);
-
---
 -- Name: area_consolidation_one_live_per_source; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -93160,12 +93435,6 @@ CREATE INDEX areas_line_id_idx ON public.areas USING btree (line_id);
 --
 
 CREATE UNIQUE INDEX ats_candidate_call_actions_manager_candidate_unique ON public.ats_candidate_call_actions USING btree (candidate_id, manager_hr_id);
-
---
--- Name: ats_candidate_call_actions_manager_skips_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ats_candidate_call_actions_manager_skips_idx ON public.ats_candidate_call_actions USING btree (manager_hr_id) WHERE (action = 'skipped'::text);
 
 --
 -- Name: ats_candidate_call_actions_one_claim; Type: INDEX; Schema: public; Owner: postgres
@@ -93222,22 +93491,10 @@ CREATE INDEX ats_candidate_cv_extractions_search_tsv_idx ON public.ats_candidate
 CREATE INDEX ats_candidate_district_returns_candidate_idx ON public.ats_candidate_district_returns USING btree (candidate_id);
 
 --
--- Name: ats_candidate_district_returns_manager_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ats_candidate_district_returns_manager_idx ON public.ats_candidate_district_returns USING btree (manager_hr_id) WHERE (status = ANY (ARRAY['open'::text, 'resolved'::text]));
-
---
 -- Name: ats_candidate_district_returns_open_unique; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE UNIQUE INDEX ats_candidate_district_returns_open_unique ON public.ats_candidate_district_returns USING btree (manager_hr_id, candidate_id) WHERE (status = 'open'::text);
-
---
--- Name: ats_candidate_district_returns_queue_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ats_candidate_district_returns_queue_idx ON public.ats_candidate_district_returns USING btree (status, returned_at DESC);
 
 --
 -- Name: ats_candidate_manager_folders_manager_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -93324,12 +93581,6 @@ CREATE INDEX ats_candidates_created_id_idx ON public.ats_candidates USING btree 
 CREATE INDEX ats_candidates_current_job_title_idx ON public.ats_candidates USING btree (current_job_title) WHERE (current_job_title IS NOT NULL);
 
 --
--- Name: ats_candidates_folder_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ats_candidates_folder_idx ON public.ats_candidates USING btree (folder_kind, folder_key) WHERE (folder_filed_at IS NOT NULL);
-
---
 -- Name: ats_candidates_full_name_folded_pgroonga_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -93364,12 +93615,6 @@ CREATE INDEX ats_candidates_offer_idx ON public.ats_candidates USING btree (offe
 --
 
 CREATE INDEX ats_candidates_preferred_region_idx ON public.ats_candidates USING btree (preferred_region_code) WHERE (preferred_region_code IS NOT NULL);
-
---
--- Name: ats_candidates_rating_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ats_candidates_rating_idx ON public.ats_candidates USING btree (rating DESC, rated_at DESC) WHERE (rating IS NOT NULL);
 
 --
 -- Name: ats_candidates_sent_for_vacancy_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -93450,12 +93695,6 @@ CREATE INDEX ats_cv_intake_events_source_channel_code_idx ON public.ats_cv_intak
 CREATE INDEX ats_cv_lifecycle_share_links_creator_idx ON public.ats_cv_lifecycle_share_links USING btree (created_by_hr_id, created_at DESC);
 
 --
--- Name: ats_cv_lifecycle_share_links_last_refused_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ats_cv_lifecycle_share_links_last_refused_idx ON public.ats_cv_lifecycle_share_links USING btree (last_refused_at DESC) WHERE (last_refused_at IS NOT NULL);
-
---
 -- Name: ats_cv_lifecycle_share_links_token_hash_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -93466,18 +93705,6 @@ CREATE UNIQUE INDEX ats_cv_lifecycle_share_links_token_hash_key ON public.ats_cv
 --
 
 CREATE INDEX ats_files_content_md5_idx ON public.ats_files USING btree (content_md5) WHERE (content_md5 IS NOT NULL);
-
---
--- Name: ats_files_drive_mirror_candidate_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ats_files_drive_mirror_candidate_idx ON public.ats_files USING btree (candidate_id) WHERE (drive_mirror_file_id IS NOT NULL);
-
---
--- Name: ats_files_drive_mirror_pending_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ats_files_drive_mirror_pending_idx ON public.ats_files USING btree (created_at) WHERE (drive_mirror_file_id IS NULL);
 
 --
 -- Name: ats_inbound_intake_queue_claimable; Type: INDEX; Schema: public; Owner: postgres
@@ -93508,12 +93735,6 @@ CREATE INDEX ats_interview_booking_comments_booking_idx ON public.ats_interview_
 --
 
 CREATE INDEX ats_interview_bookings_candidate_idx ON public.ats_interview_bookings USING btree (candidate_id, starts_at);
-
---
--- Name: ats_interview_bookings_candidate_round_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ats_interview_bookings_candidate_round_idx ON public.ats_interview_bookings USING btree (candidate_id, interview_round) WHERE (interview_round IS NOT NULL);
 
 --
 -- Name: ats_interview_bookings_request_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -93696,12 +93917,6 @@ CREATE INDEX ats_mr_hiring_step_results_booking_id_fk_idx ON public.ats_mr_hirin
 CREATE INDEX ats_mr_hiring_step_results_candidate_idx ON public.ats_mr_hiring_step_results USING btree (candidate_id, created_at DESC);
 
 --
--- Name: ats_offers_pending_approval_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ats_offers_pending_approval_idx ON public.ats_offers USING btree (submitted_for_approval_at DESC) WHERE ((approved_at IS NULL) AND (submitted_for_approval_at IS NOT NULL));
-
---
 -- Name: ats_requisitions_one_active_per_vacancy; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -93732,12 +93947,6 @@ CREATE INDEX ats_whatsapp_classification_sessions_wa_id_completed_idx ON public.
 CREATE INDEX ats_whatsapp_cv_archive_files_archive_idx ON public.ats_whatsapp_cv_archive_files USING btree (archive_id);
 
 --
--- Name: ats_whatsapp_cv_archive_received_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ats_whatsapp_cv_archive_received_idx ON public.ats_whatsapp_cv_archive USING btree (received_at DESC);
-
---
 -- Name: ats_whatsapp_cv_archive_unrestored_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -93760,12 +93969,6 @@ CREATE UNIQUE INDEX ats_whatsapp_email_checks_one_open_idx ON public.ats_whatsap
 --
 
 CREATE INDEX ats_whatsapp_inbound_messages_received_at_idx ON public.ats_whatsapp_inbound_messages USING btree (received_at);
-
---
--- Name: ats_whatsapp_inbound_messages_wa_id_received_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ats_whatsapp_inbound_messages_wa_id_received_idx ON public.ats_whatsapp_inbound_messages USING btree (wa_id, received_at DESC);
 
 --
 -- Name: ats_whatsapp_message_templates_active_order_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -93816,12 +94019,6 @@ CREATE UNIQUE INDEX ats_whatsapp_screening_questions_key_key ON public.ats_whats
 CREATE INDEX ats_whatsapp_template_sends_candidate_idx ON public.ats_whatsapp_template_sends USING btree (candidate_id, created_at DESC);
 
 --
--- Name: ats_whatsapp_template_sends_employee_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ats_whatsapp_template_sends_employee_hr_id_idx ON public.ats_whatsapp_template_sends USING btree (employee_hr_id) WHERE (employee_hr_id IS NOT NULL);
-
---
 -- Name: ats_whatsapp_template_sends_template_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -93858,22 +94055,10 @@ CREATE UNIQUE INDEX attendance_annual_balance_charges_line_charge_idx ON public.
 CREATE UNIQUE INDEX attendance_annual_balance_charges_one_reversal_idx ON public.attendance_annual_balance_charges USING btree (reverses_charge_id) WHERE (reverses_charge_id IS NOT NULL);
 
 --
--- Name: attendance_device_user_map_active_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX attendance_device_user_map_active_idx ON public.attendance_device_user_map USING btree (device_id, device_user_id) WHERE (is_active = true);
-
---
 -- Name: attendance_device_user_map_employee_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX attendance_device_user_map_employee_idx ON public.attendance_device_user_map USING btree (employee_hr_id);
-
---
--- Name: attendance_device_user_map_last_seen_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX attendance_device_user_map_last_seen_idx ON public.attendance_device_user_map USING btree (last_seen_punch_at DESC) WHERE (last_seen_punch_at IS NOT NULL);
 
 --
 -- Name: attendance_digest_dispute_messages_line_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -93894,34 +94079,16 @@ CREATE INDEX attendance_digest_lines_digest_idx ON public.attendance_digest_line
 CREATE UNIQUE INDEX attendance_digest_lines_hr_ops_line_idx ON public.attendance_digest_lines USING btree (hr_ops_line_id) WHERE (hr_ops_line_id IS NOT NULL);
 
 --
--- Name: attendance_exceptions_pending_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX attendance_exceptions_pending_idx ON public.attendance_exceptions USING btree (status) WHERE (status = 'pending'::text);
-
---
 -- Name: attendance_holiday_overrides_observed_range_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX attendance_holiday_overrides_observed_range_idx ON public.attendance_holiday_overrides USING btree (observed_date, observed_end_date);
 
 --
--- Name: attendance_policy_groups_active_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX attendance_policy_groups_active_idx ON public.attendance_policy_groups USING btree (target_type, target_value, is_active) WHERE (is_active IS TRUE);
-
---
 -- Name: attendance_policy_groups_target_effective_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE UNIQUE INDEX attendance_policy_groups_target_effective_idx ON public.attendance_policy_groups USING btree (target_type, COALESCE(target_value, '__default__'::text), effective_from);
-
---
--- Name: attendance_policy_rules_active_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX attendance_policy_rules_active_idx ON public.attendance_policy_rules USING btree (policy_id, event_type, is_active) WHERE (is_active IS TRUE);
 
 --
 -- Name: attendance_policy_rules_policy_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -93976,12 +94143,6 @@ CREATE INDEX attendance_settlements_employee_idx ON public.attendance_settlement
 --
 
 CREATE UNIQUE INDEX attendance_settlements_no_double_deduction_idx ON public.attendance_settlements USING btree (employee_hr_id, work_date) WHERE (action = ANY (ARRAY['confirmed'::text, 'dispute_rejected'::text, 'salary'::text, 'annual_balance'::text, 'auto_salary'::text]));
-
---
--- Name: attendance_settlements_unapplied_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX attendance_settlements_unapplied_idx ON public.attendance_settlements USING btree (work_date) WHERE (applied_candidate_id IS NULL);
 
 --
 -- Name: attendance_weekly_digests_answer_due_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -94042,12 +94203,6 @@ CREATE INDEX automated_payroll_carry_forward_applied_idx ON public.automated_pay
 --
 
 CREATE INDEX automated_payroll_carry_forward_employee_hr_id_fk_idx ON public.automated_payroll_carry_forward USING btree (employee_hr_id);
-
---
--- Name: automated_payroll_carry_forward_outstanding_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX automated_payroll_carry_forward_outstanding_idx ON public.automated_payroll_carry_forward USING btree (employee_hr_id_compact) WHERE (applied_run_id IS NULL);
 
 --
 -- Name: automated_payroll_draft_cell_history_employee_hr_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -94146,12 +94301,6 @@ CREATE INDEX automated_payroll_held_settlements_employee_idx ON public.automated
 CREATE UNIQUE INDEX automated_payroll_held_settlements_run_employee_idx ON public.automated_payroll_held_settlements USING btree (run_id, employee_hr_id_compact);
 
 --
--- Name: automated_payroll_non_employee_recurring_active_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX automated_payroll_non_employee_recurring_active_idx ON public.automated_payroll_non_employee_recurring USING btree (active, part);
-
---
 -- Name: automated_payroll_non_employee_recurring_person_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -94200,22 +94349,10 @@ CREATE INDEX automated_payroll_resync_outbox_due_idx ON public.automated_payroll
 CREATE UNIQUE INDEX automated_payroll_runs_active_period_idx ON public.automated_payroll_runs USING btree (month, year) WHERE (phase = ANY (ARRAY['part1'::text, 'part2'::text, 'ready'::text]));
 
 --
--- Name: automated_payroll_runs_period_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX automated_payroll_runs_period_idx ON public.automated_payroll_runs USING btree (year, month);
-
---
 -- Name: automated_payroll_runs_published_batch_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX automated_payroll_runs_published_batch_id_idx ON public.automated_payroll_runs USING btree (published_batch_id);
-
---
--- Name: automated_payroll_standing_additions_active_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX automated_payroll_standing_additions_active_idx ON public.automated_payroll_standing_additions USING btree (active);
 
 --
 -- Name: automated_payroll_standing_additions_employee_hr_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -94242,12 +94379,6 @@ CREATE INDEX automated_payroll_standing_transfers_employee_hr_id_fk_idx ON publi
 CREATE UNIQUE INDEX automated_payroll_standing_transfers_entry_idx ON public.automated_payroll_standing_transfers USING btree (employee_hr_id_compact, part, payee_bank_account, first_month_key);
 
 --
--- Name: brick_reference_imports_line_created_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX brick_reference_imports_line_created_idx ON public.brick_reference_imports USING btree (line, created_at DESC);
-
---
 -- Name: brick_reference_rows_dsm_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -94260,12 +94391,6 @@ CREATE INDEX brick_reference_rows_dsm_hr_id_idx ON public.brick_reference_rows U
 CREATE INDEX brick_reference_rows_import_idx ON public.brick_reference_rows USING btree (import_id);
 
 --
--- Name: brick_reference_rows_line_area_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX brick_reference_rows_line_area_idx ON public.brick_reference_rows USING btree (line, area);
-
---
 -- Name: brick_reference_rows_line_brick_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -94276,12 +94401,6 @@ CREATE INDEX brick_reference_rows_line_brick_idx ON public.brick_reference_rows 
 --
 
 CREATE INDEX business_card_requests_hr_id_created_at_idx ON public.business_card_requests USING btree (hr_id, created_at DESC);
-
---
--- Name: business_card_requests_status_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX business_card_requests_status_idx ON public.business_card_requests USING btree (status);
 
 --
 -- Name: ceo_email_sends_created_at_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -94300,18 +94419,6 @@ CREATE INDEX clinical_trial_matches_nct_id_idx ON public.clinical_trial_matches 
 --
 
 CREATE UNIQUE INDEX clinical_trial_watches_product_name_key ON public.clinical_trial_watches USING btree (lower(product_name));
-
---
--- Name: coaching_archived_evaluations_batch_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX coaching_archived_evaluations_batch_idx ON public.coaching_archived_evaluations USING btree (import_batch_id);
-
---
--- Name: coaching_archived_evaluations_period_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX coaching_archived_evaluations_period_idx ON public.coaching_archived_evaluations USING btree (coaching_year, coaching_quarter);
 
 --
 -- Name: coaching_report_acknowledgments_employee_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -94386,12 +94493,6 @@ CREATE INDEX coaching_reports_rep_period_idx ON public.coaching_reports USING bt
 CREATE INDEX coaching_reports_status_idx ON public.coaching_reports USING btree (status);
 
 --
--- Name: coaching_reports_year_quarter_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX coaching_reports_year_quarter_idx ON public.coaching_reports USING btree (coaching_year, coaching_quarter);
-
---
 -- Name: coaching_score_items_category_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -94416,18 +94517,6 @@ CREATE INDEX coaching_skills_surveys_period_idx ON public.coaching_skills_survey
 CREATE INDEX coaching_skills_surveys_rater_idx ON public.coaching_skills_surveys USING btree (rater_hr_id);
 
 --
--- Name: company_calendar_events_range_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX company_calendar_events_range_idx ON public.company_calendar_events USING btree (start_date, end_date);
-
---
--- Name: company_calendar_events_scope_line_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX company_calendar_events_scope_line_idx ON public.company_calendar_events USING btree (audience_scope, line_name);
-
---
 -- Name: company_email_aliases_list_key_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -94438,6 +94527,12 @@ CREATE INDEX company_email_aliases_list_key_idx ON public.company_email_aliases 
 --
 
 CREATE INDEX connector_files_login_idx ON public.connector_files USING btree (login_id, created_at DESC);
+
+--
+-- Name: connector_film_jobs_file_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX connector_film_jobs_file_id_fk_idx ON public.connector_film_jobs USING btree (file_id);
 
 --
 -- Name: connector_film_jobs_login_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -94470,12 +94565,6 @@ CREATE INDEX connector_oauth_codes_login_id_fk_idx ON public.connector_oauth_cod
 CREATE INDEX connector_oauth_tokens_client_id_fk_idx ON public.connector_oauth_tokens USING btree (client_id);
 
 --
--- Name: connector_oauth_tokens_family_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX connector_oauth_tokens_family_idx ON public.connector_oauth_tokens USING btree (family_id);
-
---
 -- Name: connector_oauth_tokens_login_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -94500,28 +94589,10 @@ CREATE INDEX contract_renewal_manager_recommendations_employee_idx ON public.con
 CREATE INDEX contract_renewal_requests_employee_hr_id_idx ON public.contract_renewal_requests USING btree (employee_hr_id);
 
 --
--- Name: contract_renewal_requests_requested_date_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX contract_renewal_requests_requested_date_idx ON public.contract_renewal_requests USING btree (requested_renewal_date);
-
---
--- Name: contract_renewal_requests_status_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX contract_renewal_requests_status_idx ON public.contract_renewal_requests USING btree (status);
-
---
 -- Name: crm_account_setup_tasks_employee_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE UNIQUE INDEX crm_account_setup_tasks_employee_idx ON public.crm_account_setup_tasks USING btree (employee_hr_id_key);
-
---
--- Name: crm_account_setup_tasks_pending_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX crm_account_setup_tasks_pending_idx ON public.crm_account_setup_tasks USING btree (status, opened_at DESC);
 
 --
 -- Name: crm_contact_assignments_contact_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -94608,12 +94679,6 @@ CREATE INDEX crm_native_visit_vacation_day_request_events_request_idx ON public.
 CREATE INDEX crm_native_visit_vacation_day_requests_hr_decided_by_fk_idx ON public.crm_native_visit_vacation_day_requests USING btree (hr_decided_by);
 
 --
--- Name: crm_native_visit_vacation_day_requests_hr_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX crm_native_visit_vacation_day_requests_hr_idx ON public.crm_native_visit_vacation_day_requests USING btree (hr_decision, visit_date);
-
---
 -- Name: crm_native_visit_vacation_day_requests_manager_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -94632,12 +94697,6 @@ CREATE UNIQUE INDEX crm_native_visit_vacation_day_requests_one_live ON public.cr
 CREATE UNIQUE INDEX customer_360_pharmacy_matches_one_live ON public.customer_360_pharmacy_matches USING btree (name_key, brick_id) WHERE (withdrawn_at IS NULL);
 
 --
--- Name: customer_360_pharmacy_matches_status; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX customer_360_pharmacy_matches_status ON public.customer_360_pharmacy_matches USING btree (status) WHERE (withdrawn_at IS NULL);
-
---
 -- Name: customer_identity_events_at_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -94648,18 +94707,6 @@ CREATE INDEX customer_identity_events_at_idx ON public.customer_identity_events 
 --
 
 CREATE INDEX customer_identity_links_master_idx ON public.customer_identity_links USING btree (master_id);
-
---
--- Name: customer_identity_masters_kind_name_key_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX customer_identity_masters_kind_name_key_idx ON public.customer_identity_masters USING btree (kind, name_key);
-
---
--- Name: customer_identity_rulings_kind_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX customer_identity_rulings_kind_idx ON public.customer_identity_rulings USING btree (kind, ruled_at DESC);
 
 --
 -- Name: customer_identity_rulings_live_pair_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -94722,22 +94769,10 @@ CREATE INDEX daily_deductions_lines_employee_idx ON public.daily_deductions_line
 CREATE UNIQUE INDEX daily_deductions_lines_pub_employee_category_day_idx ON public.daily_deductions_lines USING btree (publication_id, employee_hr_id_compact, category, deduction_date) NULLS NOT DISTINCT;
 
 --
--- Name: daily_deductions_publications_range_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX daily_deductions_publications_range_idx ON public.daily_deductions_publications USING btree (range_start, range_end);
-
---
 -- Name: daily_deductions_publications_single_active_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE UNIQUE INDEX daily_deductions_publications_single_active_idx ON public.daily_deductions_publications USING btree ((1)) WHERE ((status = 'published'::text) AND (superseded_at IS NULL));
-
---
--- Name: daily_deductions_publications_status_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX daily_deductions_publications_status_idx ON public.daily_deductions_publications USING btree (status);
 
 --
 -- Name: daily_deductions_pubs_superseded_by_publication_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -94768,12 +94803,6 @@ CREATE INDEX deductions_audit_publication_idx ON public.deductions_audit USING b
 --
 
 CREATE INDEX deductions_candidates_category_month_idx ON public.deductions_candidates USING btree (category, month_key);
-
---
--- Name: deductions_candidates_dates_gin_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX deductions_candidates_dates_gin_idx ON public.deductions_candidates USING gin (dates jsonb_path_ops);
 
 --
 -- Name: deductions_candidates_employee_hr_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -94866,18 +94895,6 @@ CREATE INDEX deductions_publication_lines_employee_hr_id_fk_idx ON public.deduct
 CREATE INDEX deductions_publication_lines_employee_idx ON public.deductions_publication_lines USING btree (employee_hr_id_compact);
 
 --
--- Name: deductions_publication_lines_month_category_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX deductions_publication_lines_month_category_idx ON public.deductions_publication_lines USING btree (month_key, category);
-
---
--- Name: deductions_publication_lines_month_status_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX deductions_publication_lines_month_status_idx ON public.deductions_publication_lines USING btree (month_key, line_status);
-
---
 -- Name: deductions_publication_lines_publication_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -94906,12 +94923,6 @@ CREATE INDEX deductions_publications_month_key_idx ON public.deductions_publicat
 --
 
 CREATE INDEX deductions_publications_superseded_by_idx ON public.deductions_publications USING btree (superseded_by_publication_id);
-
---
--- Name: departments_is_active_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX departments_is_active_idx ON public.departments USING btree (is_active);
 
 --
 -- Name: device_position_agents_one_live_per_device; Type: INDEX; Schema: public; Owner: postgres
@@ -94990,12 +95001,6 @@ CREATE INDEX direct_order_no_receipt_requests_status_idx ON public.direct_order_
 --
 
 CREATE INDEX direct_order_pharmacies_area_idx ON public.direct_order_pharmacies USING btree (area_code);
-
---
--- Name: direct_order_pharmacies_contested_claims_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX direct_order_pharmacies_contested_claims_idx ON public.direct_order_pharmacies USING gin (contested_code_claims) WHERE (contested_code_claims <> '[]'::jsonb);
 
 --
 -- Name: direct_order_pharmacies_created_by_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -95082,10 +95087,22 @@ CREATE INDEX direct_order_receipt_hand_entries_request_idx ON public.direct_orde
 CREATE INDEX direct_order_receipt_hand_entries_status_idx ON public.direct_order_receipt_hand_entries USING btree (status, entered_at);
 
 --
+-- Name: direct_order_receipt_releases_book_no_fk_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX direct_order_receipt_releases_book_no_fk_idx ON public.direct_order_receipt_releases USING btree (book_no);
+
+--
 -- Name: direct_order_receipt_releases_request_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX direct_order_receipt_releases_request_idx ON public.direct_order_receipt_releases USING btree (request_id);
+
+--
+-- Name: direct_order_receipt_releases_serial_fk_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX direct_order_receipt_releases_serial_fk_idx ON public.direct_order_receipt_releases USING btree (serial);
 
 --
 -- Name: direct_order_receipts_book_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -95130,12 +95147,6 @@ CREATE INDEX direct_order_request_items_request_idx ON public.direct_order_reque
 CREATE INDEX direct_order_requests_duplicate_of_idx ON public.direct_order_requests USING btree (duplicate_of_request_id) WHERE (duplicate_of_request_id IS NOT NULL);
 
 --
--- Name: direct_order_requests_marketing_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX direct_order_requests_marketing_idx ON public.direct_order_requests USING btree (marketing_request_id) WHERE (marketing_request_id IS NOT NULL);
-
---
 -- Name: direct_order_requests_pharmacy_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -95172,12 +95183,6 @@ CREATE INDEX dispute_assist_entries_case_idx ON public.dispute_assist_entries US
 CREATE INDEX dispute_attachments_case_idx ON public.dispute_attachments USING btree (case_kind, case_ref, created_at);
 
 --
--- Name: dispute_attachments_message_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX dispute_attachments_message_idx ON public.dispute_attachments USING btree (message_id);
-
---
 -- Name: dispute_case_events_case_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -95206,12 +95211,6 @@ CREATE INDEX dispute_refunds_employee_hr_id_fk_idx ON public.dispute_refunds USI
 --
 
 CREATE UNIQUE INDEX dispute_refunds_one_live_per_case ON public.dispute_refunds USING btree (case_kind, case_ref) WHERE (status = 'recommended'::text);
-
---
--- Name: dispute_refunds_target_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX dispute_refunds_target_idx ON public.dispute_refunds USING btree (target_month_key) WHERE (status = 'recommended'::text);
 
 --
 -- Name: distributor_address_pins_located_at_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -95460,12 +95459,6 @@ CREATE INDEX email_delivery_events_recipients_gin_idx ON public.email_delivery_e
 CREATE INDEX email_delivery_events_status_received_idx ON public.email_delivery_events USING btree (status, received_at DESC);
 
 --
--- Name: email_suppressions_expires_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX email_suppressions_expires_idx ON public.email_suppressions USING btree (expires_at);
-
---
 -- Name: email_template_drafts_edited_at_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -95490,22 +95483,10 @@ CREATE INDEX employee_change_log_hr_id_changed_at_idx ON public.employee_change_
 CREATE INDEX employee_compensation_hr_mode_idx ON public.employee_compensation USING btree (employee_hr_id, payment_mode);
 
 --
--- Name: employee_contracts_employee_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX employee_contracts_employee_hr_id_idx ON public.employee_contracts USING btree (employee_hr_id);
-
---
 -- Name: employee_contracts_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX employee_contracts_hr_id_idx ON public.employee_contracts USING btree (hr_id);
-
---
--- Name: employee_contracts_renewal_date_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX employee_contracts_renewal_date_idx ON public.employee_contracts USING btree (contract_renewal_date);
 
 --
 -- Name: employee_document_reads_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -95526,28 +95507,10 @@ CREATE UNIQUE INDEX employee_document_reads_source_file_key ON public.employee_d
 CREATE INDEX employee_documents_employee_hr_id_idx ON public.employee_documents USING btree (employee_hr_id);
 
 --
--- Name: employee_documents_uploaded_by_user_id_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX employee_documents_uploaded_by_user_id_idx ON public.employee_documents USING btree (uploaded_by_user_id);
-
---
--- Name: employee_hiring_profile_unsigned_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX employee_hiring_profile_unsigned_idx ON public.employee_hiring_profile USING btree (hr_id) WHERE ((contract_signed_date IS NULL) OR (form1_signed_date IS NULL));
-
---
 -- Name: employee_history_area_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX employee_history_area_id_idx ON public.employee_history USING btree (area_id);
-
---
--- Name: employee_history_changed_by_user_id_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX employee_history_changed_by_user_id_idx ON public.employee_history USING btree (changed_by_user_id);
 
 --
 -- Name: employee_history_department_id_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -95580,22 +95543,16 @@ CREATE INDEX employee_history_position_id_idx ON public.employee_history USING b
 CREATE INDEX employee_history_team_id_idx ON public.employee_history USING btree (team_id);
 
 --
--- Name: employee_history_type_idx; Type: INDEX; Schema: public; Owner: postgres
+-- Name: employee_id_card_names_source_file_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
-CREATE INDEX employee_history_type_idx ON public.employee_history USING btree (change_type);
+CREATE INDEX employee_id_card_names_source_file_id_fk_idx ON public.employee_id_card_names USING btree (source_file_id);
 
 --
 -- Name: employee_locations_employee_hr_id_uidx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE UNIQUE INDEX employee_locations_employee_hr_id_uidx ON public.employee_locations USING btree (employee_hr_id);
-
---
--- Name: employee_offboarding_profile_unsigned_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX employee_offboarding_profile_unsigned_idx ON public.employee_offboarding_profile USING btree (hr_id) WHERE (form6_signed_date IS NULL);
 
 --
 -- Name: employee_open_badges_hr_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -95706,18 +95663,6 @@ CREATE INDEX employee_plan_visit_details_plan_id_idx ON public.employee_plan_vis
 CREATE INDEX employee_probation_employee_hr_id_idx ON public.employee_probation USING btree (employee_hr_id);
 
 --
--- Name: employee_probation_end_date_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX employee_probation_end_date_idx ON public.employee_probation USING btree (probation_end_date);
-
---
--- Name: employee_probation_manager_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX employee_probation_manager_hr_id_idx ON public.employee_probation USING btree (manager_hr_id);
-
---
 -- Name: employee_project_awards_recent_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -95728,12 +95673,6 @@ CREATE INDEX employee_project_awards_recent_idx ON public.employee_project_award
 --
 
 CREATE INDEX employee_resignations_contract_renewal_idx ON public.employee_resignations USING btree (contract_renewal_request_id);
-
---
--- Name: employee_resignations_effective_date_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX employee_resignations_effective_date_idx ON public.employee_resignations USING btree (effective_date);
 
 --
 -- Name: employee_resignations_employee_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -95770,18 +95709,6 @@ CREATE INDEX employee_resignations_vacancy_id_idx ON public.employee_resignation
 --
 
 CREATE INDEX employee_salary_change_log_hr_id_changed_at_idx ON public.employee_salary_change_log USING btree (employee_hr_id, changed_at DESC);
-
---
--- Name: employee_support_requests_hr_id_created_at_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX employee_support_requests_hr_id_created_at_idx ON public.employee_support_requests USING btree (hr_id, created_at DESC);
-
---
--- Name: employee_support_requests_status_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX employee_support_requests_status_idx ON public.employee_support_requests USING btree (status);
 
 --
 -- Name: employee_training_passes_recent_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -95880,28 +95807,10 @@ CREATE INDEX expense_claim_events_type_idx ON public.expense_claim_events USING 
 CREATE INDEX expense_claims_employee_hr_id_idx ON public.expense_claims USING btree (employee_hr_id);
 
 --
--- Name: expense_claims_employee_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX expense_claims_employee_idx ON public.expense_claims USING btree (lower(employee_hr_id));
-
---
 -- Name: expense_claims_import_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX expense_claims_import_idx ON public.expense_claims USING btree (import_id);
-
---
--- Name: expense_claims_incurred_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX expense_claims_incurred_idx ON public.expense_claims USING btree (incurred_year, incurred_month);
-
---
--- Name: expense_claims_payout_period_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX expense_claims_payout_period_idx ON public.expense_claims USING btree (payout_year, payout_month);
 
 --
 -- Name: expense_claims_status_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -95946,22 +95855,10 @@ CREATE UNIQUE INDEX fake_location_request_holds_open_direct_order ON public.fake
 CREATE UNIQUE INDEX fake_location_request_holds_open_marketing ON public.fake_location_request_holds USING btree (marketing_request_id) WHERE (outcome IS NULL);
 
 --
--- Name: field_workforce_compliance_live_snapshots_computed_at_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX field_workforce_compliance_live_snapshots_computed_at_idx ON public.field_workforce_compliance_live_snapshots USING btree (computed_at DESC);
-
---
 -- Name: field_workforce_days_employee_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX field_workforce_days_employee_idx ON public.field_workforce_compliance_days USING btree (employee_code, activity_date);
-
---
--- Name: field_workforce_days_import_employee_date_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX field_workforce_days_import_employee_date_idx ON public.field_workforce_compliance_days USING btree (import_id, employee_code, activity_date);
 
 --
 -- Name: field_workforce_days_severity_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -95974,12 +95871,6 @@ CREATE INDEX field_workforce_days_severity_idx ON public.field_workforce_complia
 --
 
 CREATE INDEX field_workforce_days_status_idx ON public.field_workforce_compliance_days USING btree (import_id, normalized_status);
-
---
--- Name: field_workforce_decisions_month_key_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX field_workforce_decisions_month_key_idx ON public.field_workforce_compliance_decisions USING btree (month_key, employee_code);
 
 --
 -- Name: field_workforce_decisions_month_key_recommendation_uidx; Type: INDEX; Schema: public; Owner: postgres
@@ -95998,24 +95889,6 @@ CREATE INDEX field_workforce_decisions_type_status_idx ON public.field_workforce
 --
 
 CREATE UNIQUE INDEX field_workforce_imports_archived_month_key_uidx ON public.field_workforce_compliance_imports USING btree (month_key) WHERE (status = 'archived'::text);
-
---
--- Name: field_workforce_imports_period_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX field_workforce_imports_period_idx ON public.field_workforce_compliance_imports USING btree (year DESC, month DESC, uploaded_at DESC);
-
---
--- Name: field_workforce_imports_uploaded_at_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX field_workforce_imports_uploaded_at_idx ON public.field_workforce_compliance_imports USING btree (uploaded_at DESC);
-
---
--- Name: field_workforce_summary_hierarchy_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX field_workforce_summary_hierarchy_idx ON public.field_workforce_compliance_monthly_summary USING btree (import_id, line_name, area_name, manager_name);
 
 --
 -- Name: field_workforce_summary_import_employee_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -96132,12 +96005,6 @@ CREATE INDEX hiring_pack_custom_templates_current_idx ON public.hiring_pack_cust
 CREATE INDEX hiring_pack_custom_templates_files_under_idx ON public.hiring_pack_custom_templates USING btree (files_under_document_id) WHERE (files_under_document_id IS NOT NULL);
 
 --
--- Name: hiring_pack_custom_templates_group_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX hiring_pack_custom_templates_group_idx ON public.hiring_pack_custom_templates USING btree (document_group, name) WHERE (status = 'current'::text);
-
---
 -- Name: hiring_pack_custom_templates_one_current; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -96160,12 +96027,6 @@ CREATE UNIQUE INDEX hiring_pack_custom_templates_version_unique ON public.hiring
 --
 
 CREATE INDEX hiring_pack_document_field_history_document_idx ON public.hiring_pack_document_field_history USING btree (document, template_version_id, changed_at DESC);
-
---
--- Name: hiring_pack_document_field_history_field_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX hiring_pack_document_field_history_field_idx ON public.hiring_pack_document_field_history USING btree (field_id, changed_at DESC);
 
 --
 -- Name: hiring_pack_document_fields_document_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -96222,22 +96083,10 @@ CREATE INDEX hr_ops_report_lines_carried_from_line_id_fk_idx ON public.hr_ops_re
 CREATE UNIQUE INDEX hr_ops_report_lines_one_approved_day ON public.hr_ops_report_lines USING btree (section, hr_key, work_date) WHERE ((decision = 'approved'::text) AND (decided_days > (0)::numeric));
 
 --
--- Name: hr_ops_report_lines_person_day_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX hr_ops_report_lines_person_day_idx ON public.hr_ops_report_lines USING btree (hr_key, work_date);
-
---
 -- Name: hr_ops_report_lines_report_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX hr_ops_report_lines_report_idx ON public.hr_ops_report_lines USING btree (report_id, section, work_date);
-
---
--- Name: hr_ops_reports_status_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX hr_ops_reports_status_idx ON public.hr_ops_reports USING btree (status, kind);
 
 --
 -- Name: hr_reminder_comments_reply_to_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -96250,12 +96099,6 @@ CREATE INDEX hr_reminder_comments_reply_to_id_fk_idx ON public.hr_reminder_comme
 --
 
 CREATE INDEX hr_reminder_comments_thread_idx ON public.hr_reminder_comments USING btree (reminder_id, created_at);
-
---
--- Name: hr_reminders_day_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX hr_reminders_day_idx ON public.hr_reminders USING btree (remind_on) WHERE ((deleted_at IS NULL) AND (remind_on IS NOT NULL));
 
 --
 -- Name: hr_reminders_owner_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -96294,22 +96137,10 @@ CREATE INDEX idx_app_error_events_module_key ON public.app_error_events USING bt
 CREATE INDEX idx_audit_logs_actor_entity ON public.audit_logs USING btree (actor_login_id, entity_type, entity_id);
 
 --
--- Name: idx_background_jobs_requested_by; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_background_jobs_requested_by ON public.background_jobs USING btree (requested_by);
-
---
 -- Name: idx_background_jobs_status_created; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_background_jobs_status_created ON public.background_jobs USING btree (status, created_at);
-
---
--- Name: idx_blocked_ips_expires_at; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_blocked_ips_expires_at ON public.blocked_ips USING btree (expires_at);
 
 --
 -- Name: idx_coaching_reports_area_id; Type: INDEX; Schema: public; Owner: postgres
@@ -96324,28 +96155,10 @@ CREATE INDEX idx_coaching_reports_area_id ON public.coaching_reports USING btree
 CREATE INDEX idx_coaching_reports_team_id ON public.coaching_reports USING btree (team_id);
 
 --
--- Name: idx_company_devices_status; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_company_devices_status ON public.company_devices USING btree (status, category);
-
---
 -- Name: idx_contract_renewal_history_request_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_contract_renewal_history_request_id ON public.contract_renewal_history USING btree (request_id);
-
---
--- Name: idx_device_assignments_employee; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_device_assignments_employee ON public.device_assignments USING btree (lower(employee_hr_id), status);
-
---
--- Name: idx_device_assignments_status; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_device_assignments_status ON public.device_assignments USING btree (status, issued_on);
 
 --
 -- Name: idx_direct_order_requests_reversal_of_request_id; Type: INDEX; Schema: public; Owner: postgres
@@ -96358,18 +96171,6 @@ CREATE INDEX idx_direct_order_requests_reversal_of_request_id ON public.direct_o
 --
 
 CREATE INDEX idx_direct_order_requests_reversed_by_request_id ON public.direct_order_requests USING btree (reversed_by_request_id);
-
---
--- Name: idx_employee_contracts_renewal; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_employee_contracts_renewal ON public.employee_contracts USING btree (contract_renewal_date) WHERE (status = 'active'::text);
-
---
--- Name: idx_employee_probation_end; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_employee_probation_end ON public.employee_probation USING btree (probation_end_date) WHERE (status = 'active'::text);
 
 --
 -- Name: idx_employee_probation_hr_id; Type: INDEX; Schema: public; Owner: postgres
@@ -96420,52 +96221,16 @@ CREATE INDEX idx_employees_org ON public.employees USING btree (department_id, l
 CREATE INDEX idx_hr_clearance_checklists_employee ON public.hr_clearance_checklists USING btree (employee_hr_id);
 
 --
--- Name: idx_hr_clearance_checklists_status; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_hr_clearance_checklists_status ON public.hr_clearance_checklists USING btree (status, last_working_date DESC);
-
---
 -- Name: idx_hr_clearance_items_checklist; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_hr_clearance_items_checklist ON public.hr_clearance_items USING btree (checklist_id, sort_order);
 
 --
--- Name: idx_hr_clearance_items_status; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_hr_clearance_items_status ON public.hr_clearance_items USING btree (status);
-
---
--- Name: idx_hr_clearance_stations_active; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_hr_clearance_stations_active ON public.hr_clearance_stations USING btree (is_active, sort_order);
-
---
--- Name: idx_hr_retention_conv_themes_theme; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_hr_retention_conv_themes_theme ON public.hr_retention_conversation_themes USING btree (theme_key, sentiment);
-
---
 -- Name: idx_hr_retention_conversations_employee; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_hr_retention_conversations_employee ON public.hr_retention_conversations USING btree (employee_hr_id, conducted_on DESC);
-
---
--- Name: idx_hr_retention_conversations_followup; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_hr_retention_conversations_followup ON public.hr_retention_conversations USING btree (follow_up_due) WHERE ((follow_up_action IS NOT NULL) AND (follow_up_done_at IS NULL));
-
---
--- Name: idx_hr_retention_conversations_kind; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_hr_retention_conversations_kind ON public.hr_retention_conversations USING btree (kind, conducted_on DESC);
 
 --
 -- Name: idx_hr_retention_themes_active; Type: INDEX; Schema: public; Owner: postgres
@@ -96486,22 +96251,10 @@ CREATE INDEX idx_lines_department_id ON public.lines USING btree (department_id)
 CREATE INDEX idx_mailbox_monitors_employee ON public.mailbox_monitors USING btree (employee_hr_id);
 
 --
--- Name: idx_mailbox_monitors_status; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_mailbox_monitors_status ON public.mailbox_monitors USING btree (status);
-
---
 -- Name: idx_mailbox_offboarding_email; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_mailbox_offboarding_email ON public.mailbox_offboarding_tasks USING btree (lower(work_email));
-
---
--- Name: idx_mailbox_offboarding_forwarding_expiry; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_mailbox_offboarding_forwarding_expiry ON public.mailbox_offboarding_tasks USING btree (forwarding_expires_on) WHERE (disposition = 'forwarding'::text);
 
 --
 -- Name: idx_mailbox_offboarding_status; Type: INDEX; Schema: public; Owner: postgres
@@ -96762,12 +96515,6 @@ CREATE INDEX idx_outstation_expenses_hr_id ON public.outstation_expenses USING b
 CREATE INDEX idx_outstation_expenses_imported_batch ON public.outstation_expenses USING btree (imported_payroll_batch_id) WHERE (imported_payroll_batch_id IS NOT NULL);
 
 --
--- Name: idx_outstation_expenses_report_import_lock; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_outstation_expenses_report_import_lock ON public.outstation_expenses USING btree (report_id, imported_to_payroll_at) WHERE (imported_to_payroll_at IS NOT NULL);
-
---
 -- Name: idx_outstation_requests_status_hr; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -96858,12 +96605,6 @@ CREATE INDEX idx_probation_dev_actions_case ON public.probation_development_acti
 CREATE INDEX idx_probation_dev_actions_employee ON public.probation_development_actions USING btree (employee_hr_id);
 
 --
--- Name: idx_probation_dev_actions_status; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_probation_dev_actions_status ON public.probation_development_actions USING btree (status);
-
---
 -- Name: idx_probation_development_actions_dv_day_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -96876,28 +96617,10 @@ CREATE INDEX idx_probation_development_actions_dv_day_id ON public.probation_dev
 CREATE INDEX idx_probation_dv_days_case ON public.probation_dv_days USING btree (case_id);
 
 --
--- Name: idx_probation_dv_days_date; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_probation_dv_days_date ON public.probation_dv_days USING btree (dv_date);
-
---
 -- Name: idx_probation_dv_days_employee; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_probation_dv_days_employee ON public.probation_dv_days USING btree (employee_hr_id);
-
---
--- Name: idx_probation_dv_days_status; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_probation_dv_days_status ON public.probation_dv_days USING btree (dv_status);
-
---
--- Name: idx_probation_dv_ingest_issues_unresolved; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_probation_dv_ingest_issues_unresolved ON public.probation_dv_ingest_issues USING btree (created_at) WHERE (resolved_at IS NULL);
 
 --
 -- Name: idx_probation_dv_visits_day; Type: INDEX; Schema: public; Owner: postgres
@@ -96918,12 +96641,6 @@ CREATE INDEX idx_probation_feedback_case ON public.probation_feedback USING btre
 CREATE INDEX idx_probation_feedback_employee ON public.probation_feedback USING btree (employee_hr_id);
 
 --
--- Name: idx_probation_history_case; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_probation_history_case ON public.probation_history USING btree (case_id);
-
---
 -- Name: idx_probation_history_evaluation_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -96942,52 +96659,10 @@ CREATE INDEX idx_probation_provisioning_failures_unresolved ON public.probation_
 CREATE INDEX idx_report_it_audit_report ON public.report_it_audit_logs USING btree (report_id);
 
 --
--- Name: idx_report_it_created_at; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_report_it_created_at ON public.report_it_reports USING btree (created_at DESC);
-
---
--- Name: idx_report_it_is_serious; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_report_it_is_serious ON public.report_it_reports USING btree (is_serious);
-
---
--- Name: idx_report_it_open_due; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_report_it_open_due ON public.report_it_reports USING btree (due_at) WHERE (status = ANY (ARRAY['received'::text, 'under_assessment'::text]));
-
---
--- Name: idx_report_it_status; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_report_it_status ON public.report_it_reports USING btree (status);
-
---
--- Name: idx_report_it_submitted_by; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_report_it_submitted_by ON public.report_it_reports USING btree (submitted_by_hr_id);
-
---
 -- Name: idx_salary_flags_hr_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_salary_flags_hr_id ON public.salary_flags USING btree (hr_id);
-
---
--- Name: idx_salary_flags_unresolved; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_salary_flags_unresolved ON public.salary_flags USING btree (resolved_at) WHERE (resolved_at IS NULL);
-
---
--- Name: idx_salary_records_batch_gross_net; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_salary_records_batch_gross_net ON public.salary_records USING btree (batch_id, gross_salary, net_salary);
 
 --
 -- Name: idx_salary_records_hr_created; Type: INDEX; Schema: public; Owner: postgres
@@ -97018,18 +96693,6 @@ CREATE INDEX idx_salary_structure_hr_id ON public.employee_salary_structure USIN
 --
 
 CREATE INDEX idx_sales_audit_batch ON public.sales_audit_logs USING btree (batch_id);
-
---
--- Name: idx_sales_import_batches_duplicate_hash; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_sales_import_batches_duplicate_hash ON public.sales_import_batches USING btree (duplicate_hash);
-
---
--- Name: idx_sales_import_batches_status_period; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX idx_sales_import_batches_status_period ON public.sales_import_batches USING btree (status, year, month);
 
 --
 -- Name: idx_sales_records_batch_values; Type: INDEX; Schema: public; Owner: postgres
@@ -97194,22 +96857,10 @@ CREATE INDEX ireports360_contacts_contact_idx ON public.ireports360_contacts USI
 CREATE INDEX ireports360_crm_customer_brick_resolutions_brick_id_idx ON public.ireports360_crm_customer_brick_resolutions USING btree (brick_id);
 
 --
--- Name: ireports360_crm_customer_brick_resolutions_status_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ireports360_crm_customer_brick_resolutions_status_idx ON public.ireports360_crm_customer_brick_resolutions USING btree (status) WHERE (status = 'mapped'::text);
-
---
 -- Name: ireports360_crm_region_brick_resolutions_brick_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX ireports360_crm_region_brick_resolutions_brick_id_idx ON public.ireports360_crm_region_brick_resolutions USING btree (brick_id);
-
---
--- Name: ireports360_parity_windows_checked_at_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ireports360_parity_windows_checked_at_idx ON public.ireports360_parity_windows USING btree (checked_at);
 
 --
 -- Name: ireports360_plan_entries_agent_date_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -97234,24 +96885,6 @@ CREATE INDEX ireports360_plan_entries_contact_idx ON public.ireports360_plan_ent
 --
 
 CREATE INDEX ireports360_plan_entries_plan_date_idx ON public.ireports360_plan_entries USING btree (plan_date) WHERE (plan_date IS NOT NULL);
-
---
--- Name: ireports360_sync_deletions_deleted_at_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ireports360_sync_deletions_deleted_at_idx ON public.ireports360_sync_deletions USING btree (deleted_at DESC);
-
---
--- Name: ireports360_sync_deletions_record_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ireports360_sync_deletions_record_idx ON public.ireports360_sync_deletions USING btree (kind, record_id);
-
---
--- Name: ireports360_sync_deletions_window_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ireports360_sync_deletions_window_idx ON public.ireports360_sync_deletions USING btree (window_from, window_to);
 
 --
 -- Name: ireports360_visits_agent_crm_date_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -97344,52 +96977,16 @@ CREATE INDEX ireports360_visits_unmapped_double_id_idx ON public.ireports360_vis
 CREATE INDEX ireports360_visits_visit_date_idx ON public.ireports360_visits USING btree (visit_date);
 
 --
--- Name: manual_email_send_audit_created_at_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX manual_email_send_audit_created_at_idx ON public.manual_email_send_audit USING btree (created_at DESC);
-
---
--- Name: manual_email_send_audit_recipients_hash_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX manual_email_send_audit_recipients_hash_idx ON public.manual_email_send_audit USING btree (recipients_hash);
-
---
 -- Name: market_awareness_activities_activity_type_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX market_awareness_activities_activity_type_id_fk_idx ON public.market_awareness_activities USING btree (activity_type_id);
 
 --
--- Name: market_awareness_activities_area_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX market_awareness_activities_area_idx ON public.market_awareness_activities USING btree (area_code, start_date DESC);
-
---
--- Name: market_awareness_activities_manager_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX market_awareness_activities_manager_idx ON public.market_awareness_activities USING btree (manager_hr_id) WHERE (manager_hr_id IS NOT NULL);
-
---
 -- Name: market_awareness_activities_primary_line_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX market_awareness_activities_primary_line_id_fk_idx ON public.market_awareness_activities USING btree (primary_line_id);
-
---
--- Name: market_awareness_activities_requester_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX market_awareness_activities_requester_idx ON public.market_awareness_activities USING btree (requester_hr_id, created_at DESC);
-
---
--- Name: market_awareness_activities_status_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX market_awareness_activities_status_idx ON public.market_awareness_activities USING btree (status, created_at DESC);
 
 --
 -- Name: market_awareness_activity_approvers_line_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -97416,22 +97013,10 @@ CREATE INDEX market_awareness_activity_lines_line_id_fk_idx ON public.market_awa
 CREATE INDEX market_awareness_activity_products_line_id_fk_idx ON public.market_awareness_activity_products USING btree (line_id);
 
 --
--- Name: market_awareness_approvers_activity_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX market_awareness_approvers_activity_idx ON public.market_awareness_activity_approvers USING btree (activity_id);
-
---
 -- Name: market_awareness_approvers_one_per_role_line; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE UNIQUE INDEX market_awareness_approvers_one_per_role_line ON public.market_awareness_activity_approvers USING btree (activity_id, approver_role, COALESCE(line_id, ('-1'::integer)::bigint));
-
---
--- Name: market_awareness_approvers_pending_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX market_awareness_approvers_pending_idx ON public.market_awareness_activity_approvers USING btree (assigned_hr_id) WHERE (decision IS NULL);
 
 --
 -- Name: market_awareness_comments_activity_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -97510,12 +97095,6 @@ CREATE INDEX marketing_customer_list_checks_line_id_fk_idx ON public.marketing_c
 --
 
 CREATE INDEX marketing_customer_list_checks_matched_idx ON public.marketing_customer_list_checks USING btree (matched_crm_customer_id) WHERE (matched_crm_customer_id IS NOT NULL);
-
---
--- Name: marketing_customer_list_checks_state_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX marketing_customer_list_checks_state_idx ON public.marketing_customer_list_checks USING btree (state);
 
 --
 -- Name: marketing_customer_merges_merged_by_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -97710,18 +97289,6 @@ CREATE INDEX marketing_pharmacy_distributor_codes_pharmacy_idx ON public.marketi
 CREATE INDEX marketing_products_line_id_idx ON public.marketing_products USING btree (line_id);
 
 --
--- Name: marketing_products_line_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX marketing_products_line_idx ON public.marketing_products USING btree (line);
-
---
--- Name: marketing_products_smi_normalized_name_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX marketing_products_smi_normalized_name_idx ON public.marketing_products USING btree (lower(btrim(normalized_name))) WHERE active;
-
---
 -- Name: marketing_request_approval_steps_assigned_hr_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -97830,12 +97397,6 @@ CREATE INDEX marketing_requests_manager_idx ON public.marketing_requests USING b
 CREATE INDEX marketing_requests_mroi_status_pay_date_idx ON public.marketing_requests USING btree (status, pay_date) INCLUDE (id, request_code, customer_id, line_id, estimated_cost, required_roi_value, expected_roi_value, roi_duration_months, roi_coverage_ratio) WHERE (pay_date IS NOT NULL);
 
 --
--- Name: marketing_requests_origin_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX marketing_requests_origin_idx ON public.marketing_requests USING btree (origin);
-
---
 -- Name: marketing_requests_requester_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -97884,12 +97445,6 @@ CREATE INDEX marketing_roi_distributor_facts_family_idx ON public.marketing_roi_
 CREATE UNIQUE INDEX marketing_roi_distributor_facts_grain_uniq ON public.marketing_roi_distributor_facts USING btree (period, distributor_code, family_code, line_label) NULLS NOT DISTINCT;
 
 --
--- Name: marketing_roi_distributor_facts_line_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX marketing_roi_distributor_facts_line_idx ON public.marketing_roi_distributor_facts USING btree (line_label);
-
---
 -- Name: marketing_roi_export_audit_actor_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -97926,18 +97481,6 @@ CREATE UNIQUE INDEX marketing_roi_product_facts_grain_uniq ON public.marketing_r
 CREATE INDEX marketing_roi_product_facts_line_idx ON public.marketing_roi_product_facts USING btree (line_label);
 
 --
--- Name: marketing_roi_refresh_runs_batch_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX marketing_roi_refresh_runs_batch_idx ON public.marketing_roi_refresh_runs USING btree (trigger_batch_id) WHERE (trigger_batch_id IS NOT NULL);
-
---
--- Name: marketing_roi_refresh_runs_status_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX marketing_roi_refresh_runs_status_idx ON public.marketing_roi_refresh_runs USING btree (status, started_at DESC);
-
---
 -- Name: marketing_roi_region_facts_grain_uniq; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -97950,34 +97493,10 @@ CREATE UNIQUE INDEX marketing_roi_region_facts_grain_uniq ON public.marketing_ro
 CREATE INDEX marketing_roi_region_facts_line_idx ON public.marketing_roi_region_facts USING btree (line_label);
 
 --
--- Name: marketing_roi_request_facts_customer_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX marketing_roi_request_facts_customer_idx ON public.marketing_roi_request_facts USING btree (customer_id);
-
---
--- Name: marketing_roi_request_facts_line_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX marketing_roi_request_facts_line_idx ON public.marketing_roi_request_facts USING btree (line_label);
-
---
--- Name: marketing_roi_request_facts_pay_month_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX marketing_roi_request_facts_pay_month_idx ON public.marketing_roi_request_facts USING btree (pay_month);
-
---
 -- Name: marketing_roi_request_facts_request_uniq; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE UNIQUE INDEX marketing_roi_request_facts_request_uniq ON public.marketing_roi_request_facts USING btree (request_id);
-
---
--- Name: marketing_roi_request_facts_status_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX marketing_roi_request_facts_status_idx ON public.marketing_roi_request_facts USING btree (actual_roi_status);
 
 --
 -- Name: marketing_roi_request_geo_facts_distributor_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -98136,12 +97655,6 @@ CREATE INDEX monthly_sales_run_step_batch_idx ON public.monthly_sales_run_step U
 CREATE INDEX monthly_sales_run_step_distributor_code_fkey_idx ON public.monthly_sales_run_step USING btree (distributor_code);
 
 --
--- Name: monthly_sales_run_step_run_ordering_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX monthly_sales_run_step_run_ordering_idx ON public.monthly_sales_run_step USING btree (run_id, ordering);
-
---
 -- Name: new_hire_mailbox_tasks_address_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -98208,22 +97721,10 @@ CREATE INDEX notification_events_recipients_gin_idx ON public.notification_event
 CREATE INDEX notification_events_test_login_id_idx ON public.notification_events USING btree (test_login_id) WHERE (test_login_id IS NOT NULL);
 
 --
--- Name: notification_module_channel_policies_channel_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX notification_module_channel_policies_channel_idx ON public.notification_module_channel_policies USING btree (channel, module);
-
---
 -- Name: notification_outbox_created_at_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX notification_outbox_created_at_idx ON public.notification_outbox USING btree (created_at DESC);
-
---
--- Name: notification_outbox_skipped_updated_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX notification_outbox_skipped_updated_idx ON public.notification_outbox USING btree (updated_at) WHERE (status = 'skipped'::text);
 
 --
 -- Name: notification_outbox_status_next_attempt_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -98268,18 +97769,6 @@ CREATE UNIQUE INDEX notification_templates_module_event_channel_idx ON public.no
 CREATE UNIQUE INDEX notification_user_states_hr_unique_idx ON public.notification_user_states USING btree (notification_event_id, hr_id);
 
 --
--- Name: notification_user_states_hr_unread_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX notification_user_states_hr_unread_idx ON public.notification_user_states USING btree (hr_id, read_at, updated_at DESC) WHERE (archived_at IS NULL);
-
---
--- Name: notification_user_states_user_unread_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX notification_user_states_user_unread_idx ON public.notification_user_states USING btree (user_id, read_at, updated_at DESC) WHERE (archived_at IS NULL);
-
---
 -- Name: notification_write_outbox_due_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -98314,12 +97803,6 @@ CREATE UNIQUE INDEX offer_templates_builtin_key_idx ON public.offer_templates US
 --
 
 CREATE UNIQUE INDEX offer_templates_one_default_idx ON public.offer_templates USING btree (is_default) WHERE is_default;
-
---
--- Name: offers_candidate_email_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX offers_candidate_email_idx ON public.offers USING btree (lower(btrim(candidate_email)));
 
 --
 -- Name: offers_employee_hr_id_key; Type: INDEX; Schema: public; Owner: postgres
@@ -98406,12 +97889,6 @@ CREATE INDEX outstation_expense_requests_to_country_idx ON public.outstation_exp
 CREATE INDEX outstation_expense_requests_to_place_id_idx ON public.outstation_expense_requests USING btree (to_place_id);
 
 --
--- Name: outstation_expense_requests_workload_source_import_id_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX outstation_expense_requests_workload_source_import_id_idx ON public.outstation_expense_requests USING btree (workload_source_import_id);
-
---
 -- Name: outstation_expense_workload_source_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -98496,12 +97973,6 @@ CREATE INDEX payroll_copilot_expense_decisions_employee_idx ON public.payroll_co
 CREATE UNIQUE INDEX payroll_copilot_expense_decisions_live_idx ON public.payroll_copilot_expense_decisions USING btree (outstation_expense_request_id) WHERE (superseded_at IS NULL);
 
 --
--- Name: payroll_copilot_expense_decisions_period_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX payroll_copilot_expense_decisions_period_idx ON public.payroll_copilot_expense_decisions USING btree (employee_hr_id_compact, request_trip_start_date, decision) WHERE (superseded_at IS NULL);
-
---
 -- Name: payroll_copilot_expense_decisions_run_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -98526,28 +97997,10 @@ CREATE INDEX payroll_copilot_flags_run_status_idx ON public.payroll_copilot_flag
 CREATE UNIQUE INDEX payroll_copilot_runs_active_period_idx ON public.payroll_copilot_runs USING btree (month, year) WHERE (status = ANY (ARRAY['assembling'::text, 'negotiating'::text]));
 
 --
--- Name: payroll_copilot_runs_period_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX payroll_copilot_runs_period_idx ON public.payroll_copilot_runs USING btree (year, month);
-
---
--- Name: payroll_copilot_vacation_settlements_balance_lookup_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX payroll_copilot_vacation_settlements_balance_lookup_idx ON public.payroll_copilot_vacation_settlements USING btree (employee_hr_id_compact, start_date, settlement_method) WHERE (superseded_at IS NULL);
-
---
 -- Name: payroll_copilot_vacation_settlements_employee_hr_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX payroll_copilot_vacation_settlements_employee_hr_id_fk_idx ON public.payroll_copilot_vacation_settlements USING btree (employee_hr_id);
-
---
--- Name: payroll_copilot_vacation_settlements_employee_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX payroll_copilot_vacation_settlements_employee_idx ON public.payroll_copilot_vacation_settlements USING btree (employee_hr_id_compact);
 
 --
 -- Name: payroll_copilot_vacation_settlements_live_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -98562,28 +98015,10 @@ CREATE UNIQUE INDEX payroll_copilot_vacation_settlements_live_idx ON public.payr
 CREATE INDEX payroll_copilot_vacation_settlements_run_idx ON public.payroll_copilot_vacation_settlements USING btree (run_id);
 
 --
--- Name: payroll_recurring_adjustments_active_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX payroll_recurring_adjustments_active_idx ON public.payroll_recurring_adjustments USING btree (active) WHERE (active = true);
-
---
 -- Name: payroll_recurring_adjustments_employee_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX payroll_recurring_adjustments_employee_idx ON public.payroll_recurring_adjustments USING btree (employee_hr_id);
-
---
--- Name: payroll_resignation_candidates_line_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX payroll_resignation_candidates_line_idx ON public.payroll_resignation_candidates USING btree (line_name);
-
---
--- Name: payroll_resignation_candidates_payout_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX payroll_resignation_candidates_payout_idx ON public.payroll_resignation_candidates USING btree (last_payout_year DESC, last_payout_month DESC);
 
 --
 -- Name: payroll_statutory_config_effective_from_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -98724,12 +98159,6 @@ CREATE INDEX pharmacy_register_questions_open_idx ON public.pharmacy_register_qu
 CREATE INDEX pharmacy_search_discoveries_brick_idx ON public.pharmacy_search_discoveries USING btree (brick_id) WHERE (brick_id IS NOT NULL);
 
 --
--- Name: pharmacy_search_discoveries_created_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX pharmacy_search_discoveries_created_idx ON public.pharmacy_search_discoveries USING btree (created_at DESC);
-
---
 -- Name: phoenix_crm_account_phones_install_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -98752,6 +98181,12 @@ CREATE INDEX phoenix_crm_admin_deletions_when_idx ON public.phoenix_crm_admin_de
 --
 
 CREATE UNIQUE INDEX phoenix_crm_admin_photo_validations_open_idx ON public.phoenix_crm_admin_photo_validations USING btree (customer_id) WHERE (status = ANY (ARRAY['watching'::text, 'captured'::text]));
+
+--
+-- Name: phoenix_crm_admin_photo_validations_place_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_admin_photo_validations_place_id_fk_idx ON public.phoenix_crm_admin_photo_validations USING btree (place_id);
 
 --
 -- Name: phoenix_crm_admin_photo_validations_seal_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -98916,12 +98351,6 @@ CREATE UNIQUE INDEX phoenix_crm_day_starts_seat_day_idx ON public.phoenix_crm_da
 CREATE UNIQUE INDEX phoenix_crm_double_visit_plans_slot_uniq ON public.phoenix_crm_double_visit_plans USING btree (manager_hr_id, plan_date, half, is_test);
 
 --
--- Name: phoenix_crm_double_visit_plans_week_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX phoenix_crm_double_visit_plans_week_idx ON public.phoenix_crm_double_visit_plans USING btree (week_start, is_test, manager_hr_id);
-
---
 -- Name: phoenix_crm_double_visit_request_people_asked_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -98950,12 +98379,6 @@ CREATE INDEX phoenix_crm_double_visit_requests_seat_idx ON public.phoenix_crm_do
 --
 
 CREATE UNIQUE INDEX phoenix_crm_double_visit_requests_visit_uniq ON public.phoenix_crm_double_visit_requests USING btree (visit_id) WHERE (visit_id IS NOT NULL);
-
---
--- Name: phoenix_crm_far_visit_holds_pending_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX phoenix_crm_far_visit_holds_pending_idx ON public.phoenix_crm_far_visit_holds USING btree (held_at DESC) WHERE (status = 'sfe_pending'::text);
 
 --
 -- Name: phoenix_crm_focus_customers_customer_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -99286,12 +98709,6 @@ CREATE INDEX phoenix_crm_monthly_plan_events_plan_idx ON public.phoenix_crm_mont
 --
 
 CREATE INDEX phoenix_crm_monthly_plans_month_idx ON public.phoenix_crm_monthly_plans USING btree (month_start, is_test);
-
---
--- Name: phoenix_crm_monthly_plans_review_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX phoenix_crm_monthly_plans_review_idx ON public.phoenix_crm_monthly_plans USING btree (status, month_start);
 
 --
 -- Name: phoenix_crm_offplan_exemptions_one_open_rep_window; Type: INDEX; Schema: public; Owner: postgres
@@ -99702,12 +99119,6 @@ CREATE INDEX phoenix_crm_visit_archive_reason_date_idx ON public.phoenix_crm_vis
 CREATE INDEX phoenix_crm_visit_archive_visit_idx ON public.phoenix_crm_visit_archive USING btree (visit_id) WHERE (visit_id IS NOT NULL);
 
 --
--- Name: phoenix_crm_visit_asks_asked_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX phoenix_crm_visit_asks_asked_idx ON public.phoenix_crm_visit_asks USING btree (asked_hr_id, is_test, status);
-
---
 -- Name: phoenix_crm_visit_asks_customer_fk_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -99718,12 +99129,6 @@ CREATE INDEX phoenix_crm_visit_asks_customer_fk_idx ON public.phoenix_crm_visit_
 --
 
 CREATE INDEX phoenix_crm_visit_asks_customer_idx ON public.phoenix_crm_visit_asks USING btree (seat_id, customer_id, is_test, created_at);
-
---
--- Name: phoenix_crm_visit_asks_told_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX phoenix_crm_visit_asks_told_idx ON public.phoenix_crm_visit_asks USING btree (told_hr_id, is_test, status) WHERE (told_hr_id IS NOT NULL);
 
 --
 -- Name: phoenix_crm_visit_asks_visit_uniq; Type: INDEX; Schema: public; Owner: postgres
@@ -99796,18 +99201,6 @@ CREATE INDEX phoenix_crm_visit_edits_visit_idx ON public.phoenix_crm_visit_edits
 --
 
 CREATE INDEX phoenix_crm_visit_recordings_issued_idx ON public.phoenix_crm_visit_recordings USING btree (issued_at DESC);
-
---
--- Name: phoenix_crm_visit_recordings_person_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX phoenix_crm_visit_recordings_person_idx ON public.phoenix_crm_visit_recordings USING btree (issued_to_hr_id, issued_at DESC);
-
---
--- Name: phoenix_crm_visit_recordings_review_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX phoenix_crm_visit_recordings_review_idx ON public.phoenix_crm_visit_recordings USING btree (claimed_at) WHERE ((visit_id IS NOT NULL) AND (review_status = 'pending'::text));
 
 --
 -- Name: phoenix_crm_visit_recordings_visit_uidx; Type: INDEX; Schema: public; Owner: postgres
@@ -100068,22 +99461,10 @@ CREATE INDEX private_calendar_day_records_person_idx ON public.private_calendar_
 CREATE INDEX private_calendar_dispute_messages_dispute_idx ON public.private_calendar_dispute_messages USING btree (dispute_id, created_at);
 
 --
--- Name: private_calendar_no_activity_clarif_deduction_candidate_id_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX private_calendar_no_activity_clarif_deduction_candidate_id_idx ON public.private_calendar_no_activity_clarifications USING btree (deduction_candidate_id);
-
---
 -- Name: private_calendar_no_activity_clarifications_day_uidx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE UNIQUE INDEX private_calendar_no_activity_clarifications_day_uidx ON public.private_calendar_no_activity_clarifications USING btree (employee_hr_id, activity_date);
-
---
--- Name: private_calendar_no_activity_clarifications_status_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX private_calendar_no_activity_clarifications_status_idx ON public.private_calendar_no_activity_clarifications USING btree (status) WHERE (status = 'pending_review'::text);
 
 --
 -- Name: private_calendar_visit_claims_pending_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -100096,18 +99477,6 @@ CREATE INDEX private_calendar_visit_claims_pending_idx ON public.private_calenda
 --
 
 CREATE INDEX probation_evaluations_employee_hr_id_idx ON public.probation_evaluations USING btree (employee_hr_id);
-
---
--- Name: probation_evaluations_end_date_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX probation_evaluations_end_date_idx ON public.probation_evaluations USING btree (probation_end_date);
-
---
--- Name: probation_evaluations_status_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX probation_evaluations_status_idx ON public.probation_evaluations USING btree (status);
 
 --
 -- Name: probation_history_employee_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -100164,12 +99533,6 @@ CREATE INDEX prodplan_expiry_events_material_id_fk_idx ON public.prodplan_expiry
 CREATE INDEX prodplan_expiry_events_product_id_idx ON public.prodplan_expiry_events USING btree (product_id);
 
 --
--- Name: prodplan_material_prices_current_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX prodplan_material_prices_current_idx ON public.prodplan_material_prices USING btree (material_id, currency, effective_from DESC);
-
---
 -- Name: prodplan_material_prices_material_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -100194,12 +99557,6 @@ CREATE INDEX prodplan_plans_product_idx ON public.prodplan_plans USING btree (pr
 CREATE INDEX prodplan_product_materials_material_id_idx ON public.prodplan_product_materials USING btree (material_id);
 
 --
--- Name: prodplan_product_materials_product_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX prodplan_product_materials_product_idx ON public.prodplan_product_materials USING btree (product_id, sort_order);
-
---
 -- Name: prodplan_products_factory_location_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -100210,12 +99567,6 @@ CREATE INDEX prodplan_products_factory_location_id_idx ON public.prodplan_produc
 --
 
 CREATE INDEX prodplan_run_materials_material_id_fk_idx ON public.prodplan_run_materials USING btree (material_id, unit_kind);
-
---
--- Name: prodplan_run_materials_material_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX prodplan_run_materials_material_idx ON public.prodplan_run_materials USING btree (material_id, run_id);
 
 --
 -- Name: prodplan_runs_plan_id_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -100230,28 +99581,10 @@ CREATE INDEX prodplan_runs_plan_id_idx ON public.prodplan_runs USING btree (plan
 CREATE INDEX prodplan_runs_product_idx ON public.prodplan_runs USING btree (product_id, produced_on DESC);
 
 --
--- Name: prodplan_stock_entries_current_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX prodplan_stock_entries_current_idx ON public.prodplan_stock_entries USING btree (material_id, location_id, as_of_date DESC, created_at DESC);
-
---
--- Name: prodplan_stock_entries_expiry_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX prodplan_stock_entries_expiry_idx ON public.prodplan_stock_entries USING btree (expiry_date) WHERE (expiry_date IS NOT NULL);
-
---
 -- Name: prodplan_stock_entries_location_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX prodplan_stock_entries_location_id_idx ON public.prodplan_stock_entries USING btree (location_id);
-
---
--- Name: prodplan_stock_entries_lot_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX prodplan_stock_entries_lot_idx ON public.prodplan_stock_entries USING btree (material_id, location_id, expiry_date, as_of_date DESC);
 
 --
 -- Name: prodplan_stock_entries_material_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -100326,12 +99659,6 @@ CREATE INDEX recruitment_applications_converted_employee_hr_id_idx ON public.ats
 CREATE INDEX recruitment_applications_current_owner_hr_id_idx ON public.ats_applications USING btree (current_owner_hr_id);
 
 --
--- Name: recruitment_applications_offer_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX recruitment_applications_offer_idx ON public.ats_applications USING btree (offer_id);
-
---
 -- Name: recruitment_applications_requisition_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -100342,12 +99669,6 @@ CREATE INDEX recruitment_applications_requisition_idx ON public.ats_applications
 --
 
 CREATE INDEX recruitment_applications_stage_idx ON public.ats_applications USING btree (stage);
-
---
--- Name: recruitment_applications_submitted_ip_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX recruitment_applications_submitted_ip_idx ON public.ats_applications USING btree (submitted_ip_hash);
 
 --
 -- Name: recruitment_candidates_email_norm_uidx; Type: INDEX; Schema: public; Owner: postgres
@@ -100506,12 +99827,6 @@ CREATE INDEX report_it_comment_finds_open_idx ON public.report_it_comment_finds 
 CREATE UNIQUE INDEX salary_batches_period_hash_uniq ON public.salary_batches USING btree (month, year, file_content_hash) WHERE (file_content_hash IS NOT NULL);
 
 --
--- Name: salary_batches_status_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX salary_batches_status_idx ON public.salary_batches USING btree (status);
-
---
 -- Name: salary_batches_year_month_unique_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -100522,18 +99837,6 @@ CREATE UNIQUE INDEX salary_batches_year_month_unique_idx ON public.salary_batche
 --
 
 CREATE INDEX salary_flags_batch_id_idx ON public.salary_flags USING btree (batch_id);
-
---
--- Name: salary_flags_severity_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX salary_flags_severity_idx ON public.salary_flags USING btree (severity);
-
---
--- Name: salary_records_area_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX salary_records_area_idx ON public.salary_records USING btree (area);
 
 --
 -- Name: salary_records_batch_hr_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -100560,22 +99863,10 @@ COMMENT ON INDEX public.salary_records_batch_hr_unique IS 'One salary record per
 CREATE INDEX salary_records_batch_id_idx ON public.salary_records USING btree (batch_id);
 
 --
--- Name: salary_records_line_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX salary_records_line_idx ON public.salary_records USING btree (line);
-
---
 -- Name: sales_area_region_codes_normalized_area_name_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE UNIQUE INDEX sales_area_region_codes_normalized_area_name_key ON public.sales_area_region_codes USING btree (normalized_area_name);
-
---
--- Name: sales_area_region_codes_region_code_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX sales_area_region_codes_region_code_idx ON public.sales_area_region_codes USING btree (region_code);
 
 --
 -- Name: sales_distributor_codes_normalized_name_key; Type: INDEX; Schema: public; Owner: postgres
@@ -100594,18 +99885,6 @@ CREATE INDEX sales_forecast_plans_owner_period_idx ON public.sales_forecast_plan
 --
 
 CREATE UNIQUE INDEX sales_import_batches_active_duplicate_hash_uidx ON public.sales_import_batches USING btree (duplicate_hash) WHERE ((status <> ALL (ARRAY['replaced'::text, 'rejected'::text])) AND (btrim(duplicate_hash) <> ''::text));
-
---
--- Name: sales_product_codes_family_code_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX sales_product_codes_family_code_idx ON public.sales_product_codes USING btree (family_code);
-
---
--- Name: sales_product_codes_line_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX sales_product_codes_line_idx ON public.sales_product_codes USING btree (normalized_line);
 
 --
 -- Name: sales_product_codes_normalized_product_name_key; Type: INDEX; Schema: public; Owner: postgres
@@ -100714,18 +99993,6 @@ CREATE INDEX satoslim_whatsapp_conversations_created_idx ON public.satoslim_what
 --
 
 CREATE INDEX satoslim_whatsapp_conversations_wa_status_idx ON public.satoslim_whatsapp_conversations USING btree (wa_id, status);
-
---
--- Name: sensitive_data_access_audit_actor_created_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX sensitive_data_access_audit_actor_created_idx ON public.sensitive_data_access_audit USING btree (actor_hr_id, created_at DESC);
-
---
--- Name: sensitive_data_access_audit_table_created_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX sensitive_data_access_audit_table_created_idx ON public.sensitive_data_access_audit USING btree (table_name, created_at DESC);
 
 --
 -- Name: sos_coverage_dist_date_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -100848,22 +100115,10 @@ CREATE INDEX sos_map_change_holds_unnotified_idx ON public.sos_map_change_holds 
 CREATE INDEX sos_map_change_log_created_idx ON public.sos_map_change_log USING btree (created_at DESC);
 
 --
--- Name: sos_map_change_log_outcome_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX sos_map_change_log_outcome_idx ON public.sos_map_change_log USING btree (outcome, created_at DESC);
-
---
 -- Name: sos_products_norm_product_code_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX sos_products_norm_product_code_idx ON public.source_of_sales_products USING btree (upper(btrim(product_code)));
-
---
--- Name: sos_products_smi_normalized_name_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX sos_products_smi_normalized_name_idx ON public.source_of_sales_products USING btree (lower(btrim(normalized_product_name))) WHERE active;
 
 --
 -- Name: sos_rows_batch_direct_line_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -101172,24 +100427,6 @@ CREATE INDEX source_of_sales_product_aliases_distributor_idx ON public.source_of
 CREATE INDEX source_of_sales_product_aliases_product_code_idx ON public.source_of_sales_product_aliases USING btree (product_code);
 
 --
--- Name: source_of_sales_product_price_history_lookup_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX source_of_sales_product_price_history_lookup_idx ON public.source_of_sales_product_price_history USING btree (product_code, effective_period DESC);
-
---
--- Name: source_of_sales_products_family_code_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX source_of_sales_products_family_code_idx ON public.source_of_sales_products USING btree (family_code);
-
---
--- Name: source_of_sales_products_line_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX source_of_sales_products_line_idx ON public.source_of_sales_products USING btree (normalized_line);
-
---
 -- Name: source_of_sales_products_normalized_product_name_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -101200,12 +100437,6 @@ CREATE UNIQUE INDEX source_of_sales_products_normalized_product_name_key ON publ
 --
 
 CREATE UNIQUE INDEX source_of_sales_reference_issues_unique_issue_key ON public.source_of_sales_reference_issues USING btree (source_sheet, source_row_number, reference_key, issue_code);
-
---
--- Name: source_of_sales_region_aliases_normalized_alias_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX source_of_sales_region_aliases_normalized_alias_idx ON public.source_of_sales_region_aliases USING btree (normalized_alias);
 
 --
 -- Name: source_of_sales_region_aliases_region_alias_key; Type: INDEX; Schema: public; Owner: postgres
@@ -101448,18 +100679,6 @@ CREATE INDEX system_audit_detector_runs_detector_idx ON public.system_audit_dete
 CREATE INDEX system_audit_issue_fixes_issue_idx ON public.system_audit_issue_fixes USING btree (issue_id, fix_live_at);
 
 --
--- Name: system_audit_logs_actor_user_id_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX system_audit_logs_actor_user_id_idx ON public.system_audit_logs USING btree (actor_user_id);
-
---
--- Name: system_audit_occurrences_correlation_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX system_audit_occurrences_correlation_idx ON public.system_audit_occurrences USING btree (correlation_id) WHERE (correlation_id IS NOT NULL);
-
---
 -- Name: system_audit_occurrences_fold_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -101484,12 +100703,6 @@ CREATE INDEX system_audit_occurrences_person_idx ON public.system_audit_occurren
 CREATE INDEX system_audit_occurrences_signature_idx ON public.system_audit_occurrences USING btree (signature_key, occurred_at) INCLUDE (hr_key, correlation_id) WHERE (NOT is_test);
 
 --
--- Name: system_audit_occurrences_time_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX system_audit_occurrences_time_idx ON public.system_audit_occurrences USING btree (occurred_at DESC, id DESC) WHERE (NOT is_test);
-
---
 -- Name: system_audit_status_history_issue_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -101506,12 +100719,6 @@ CREATE INDEX teams_area_id_idx ON public.teams USING btree (area_id);
 --
 
 CREATE UNIQUE INDEX teams_code_unique_idx ON public.teams USING btree (lower(TRIM(BOTH FROM code))) WHERE (NULLIF(TRIM(BOTH FROM COALESCE(code, ''::text)), ''::text) IS NOT NULL);
-
---
--- Name: teams_is_active_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX teams_is_active_idx ON public.teams USING btree (is_active);
 
 --
 -- Name: telegram_connections_chat_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -101536,12 +100743,6 @@ CREATE UNIQUE INDEX telegram_connections_user_active_idx ON public.telegram_conn
 --
 
 CREATE INDEX territory_pharmacy_place_matches_looked_up_at_idx ON public.territory_pharmacy_place_matches USING btree (looked_up_at);
-
---
--- Name: territory_preview_links_creator_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX territory_preview_links_creator_idx ON public.territory_preview_links USING btree (created_by_hr_id, created_at DESC);
 
 --
 -- Name: territory_preview_links_token_hash_key; Type: INDEX; Schema: public; Owner: postgres
@@ -101628,12 +100829,6 @@ CREATE INDEX user_access_profiles_login_id_idx ON public.user_access_profiles US
 CREATE INDEX user_access_profiles_manager_hr_id_idx ON public.user_access_profiles USING btree (manager_hr_id);
 
 --
--- Name: user_access_profiles_role_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX user_access_profiles_role_idx ON public.user_access_profiles USING btree (role) WHERE (is_active = true);
-
---
 -- Name: user_error_screens_created_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -101650,12 +100845,6 @@ CREATE INDEX user_error_screens_person_idx ON public.user_error_screens USING bt
 --
 
 CREATE INDEX user_error_screens_refused_reading_idx ON public.user_error_screens USING btree (refused_reading_id) WHERE (refused_reading_id IS NOT NULL);
-
---
--- Name: user_module_locks_active_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX user_module_locks_active_idx ON public.user_module_locks USING btree (module_key) WHERE (released_at IS NULL);
 
 --
 -- Name: user_module_locks_active_unique; Type: INDEX; Schema: public; Owner: postgres
@@ -101706,12 +100895,6 @@ CREATE INDEX v2_vacation_approval_steps_request_status_idx ON public.v2_vacation
 CREATE INDEX v2_vacation_email_tokens_request_idx ON public.v2_vacation_email_tokens USING btree (request_id, used_at, expires_at);
 
 --
--- Name: v2_vacation_evidence_reviews_status_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX v2_vacation_evidence_reviews_status_idx ON public.v2_vacation_evidence_reviews USING btree (status, reviewed_at DESC);
-
---
 -- Name: v2_vacation_request_attachments_object_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -101746,12 +100929,6 @@ CREATE INDEX v2_vacation_requests_employee_idx ON public.v2_vacation_requests US
 --
 
 CREATE INDEX v2_vacation_requests_employee_start_end_idx ON public.v2_vacation_requests USING btree (employee_hr_id, start_date, end_date);
-
---
--- Name: v2_vacation_requests_hr_final_review_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX v2_vacation_requests_hr_final_review_idx ON public.v2_vacation_requests USING btree (status, hr_decision_at DESC) WHERE (status = 'pending_hr'::text);
 
 --
 -- Name: v2_vacation_requests_manager_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -101790,18 +100967,6 @@ CREATE UNIQUE INDEX v2_vacation_requests_request_code_key ON public.v2_vacation_
 CREATE INDEX v2_vacation_requests_sick_attachment_idx ON public.v2_vacation_requests USING btree (sick_attachment_object_path) WHERE (sick_attachment_object_path IS NOT NULL);
 
 --
--- Name: v2_vacation_requests_sla_pending_hr_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX v2_vacation_requests_sla_pending_hr_idx ON public.v2_vacation_requests USING btree (manager_decision_at, created_at) WHERE (status = 'pending_hr'::text);
-
---
--- Name: v2_vacation_requests_sla_pending_manager_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX v2_vacation_requests_sla_pending_manager_idx ON public.v2_vacation_requests USING btree (created_at, manager_hr_id) WHERE (status = 'pending_manager'::text);
-
---
 -- Name: v2_vacation_requests_start_created_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -101812,12 +100977,6 @@ CREATE INDEX v2_vacation_requests_start_created_idx ON public.v2_vacation_reques
 --
 
 CREATE INDEX v2_vacation_requests_status_idx ON public.v2_vacation_requests USING btree (status);
-
---
--- Name: v2_vacation_retention_purge_runs_started_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX v2_vacation_retention_purge_runs_started_idx ON public.v2_vacation_retention_purge_runs USING btree (started_at DESC);
 
 --
 -- Name: visual_aids_active_line_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -101880,12 +101039,6 @@ CREATE INDEX weekly_sales_branch_region_map_lookup_idx ON public.weekly_sales_br
 CREATE UNIQUE INDEX weekly_sales_branch_region_map_uq ON public.weekly_sales_branch_region_map USING btree (distributor_code, source_file_type, normalized_branch, COALESCE(branch_column_index, '-1'::integer));
 
 --
--- Name: weekly_sales_pos_region_mappings_region_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX weekly_sales_pos_region_mappings_region_idx ON public.weekly_sales_pos_region_mappings USING btree (region_code);
-
---
 -- Name: weekly_sales_product_aliases_product_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -101934,18 +101087,6 @@ CREATE INDEX weekly_sales_rows_region_idx ON public.weekly_sales_rows USING btre
 CREATE INDEX weekly_sales_rows_week_idx ON public.weekly_sales_rows USING btree (week_start);
 
 --
--- Name: whatsapp_inbound_submission_id_sender_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX whatsapp_inbound_submission_id_sender_idx ON public.whatsapp_inbound_submission_id USING btree (wa_id, sent_at DESC);
-
---
--- Name: whatsapp_inbound_submission_id_user_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX whatsapp_inbound_submission_id_user_idx ON public.whatsapp_inbound_submission_id USING btree (user_id, sent_at DESC) WHERE (user_id IS NOT NULL);
-
---
 -- Name: whatsapp_inbound_video_pending_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -101956,12 +101097,6 @@ CREATE INDEX whatsapp_inbound_video_pending_idx ON public.whatsapp_inbound_video
 --
 
 CREATE INDEX whatsapp_inbound_video_sender_idx ON public.whatsapp_inbound_video USING btree (wa_id, sent_at DESC);
-
---
--- Name: whatsapp_inbound_video_unclaimed_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX whatsapp_inbound_video_unclaimed_idx ON public.whatsapp_inbound_video USING btree (sent_at) WHERE ((storage_path IS NOT NULL) AND (handed_off_at IS NULL));
 
 --
 -- Name: whatsapp_inbound_video_user_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -101998,12 +101133,6 @@ CREATE INDEX whatsapp_inbox_messages_saved_candidate_idx ON public.whatsapp_inbo
 --
 
 CREATE INDEX whatsapp_inbox_messages_thread_idx ON public.whatsapp_inbox_messages USING btree (conversation_id, sent_at DESC);
-
---
--- Name: workflow_registry_modules_active_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX workflow_registry_modules_active_idx ON public.workflow_registry_modules USING btree (is_active, module_key);
 
 --
 -- Name: snapshot_runs_started_idx; Type: INDEX; Schema: recovery; Owner: postgres
@@ -107772,6 +106901,84 @@ ALTER TABLE au.regions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE au.seats ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: area_migration_map server_only_no_browser_access; Type: POLICY; Schema: au; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON au.area_migration_map AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: bak_20261101_pedia_sharkia_line_area_map server_only_no_browser_access; Type: POLICY; Schema: au; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON au.bak_20261101_pedia_sharkia_line_area_map AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: bak_20261117_cns_kfs2_line_area_map server_only_no_browser_access; Type: POLICY; Schema: au; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON au.bak_20261117_cns_kfs2_line_area_map AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: canonical_areas server_only_no_browser_access; Type: POLICY; Schema: au; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON au.canonical_areas AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: line_area_map server_only_no_browser_access; Type: POLICY; Schema: au; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON au.line_area_map AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: lines server_only_no_browser_access; Type: POLICY; Schema: au; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON au.lines AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: monthly_targets server_only_no_browser_access; Type: POLICY; Schema: au; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON au.monthly_targets AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: monthly_targets_dropped server_only_no_browser_access; Type: POLICY; Schema: au; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON au.monthly_targets_dropped AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: occupancy_history server_only_no_browser_access; Type: POLICY; Schema: au; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON au.occupancy_history AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: regions server_only_no_browser_access; Type: POLICY; Schema: au; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON au.regions AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: seats server_only_no_browser_access; Type: POLICY; Schema: au; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON au.seats AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: sos_area_crosswalk server_only_no_browser_access; Type: POLICY; Schema: au; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON au.sos_area_crosswalk AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: sos_official_line_map server_only_no_browser_access; Type: POLICY; Schema: au; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON au.sos_official_line_map AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
 -- Name: sos_area_crosswalk; Type: ROW SECURITY; Schema: au; Owner: postgres
 --
 
@@ -108525,13 +107732,13 @@ ALTER TABLE public.automated_payroll_audit ENABLE ROW LEVEL SECURITY;
 -- Name: automated_payroll_audit automated_payroll_audit_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_audit_admin_insert ON public.automated_payroll_audit FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_audit_admin_insert ON public.automated_payroll_audit FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_audit automated_payroll_audit_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_audit_admin_select ON public.automated_payroll_audit FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_audit_admin_select ON public.automated_payroll_audit FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_carried_expenses; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -108549,25 +107756,25 @@ ALTER TABLE public.automated_payroll_carry_forward ENABLE ROW LEVEL SECURITY;
 -- Name: automated_payroll_carry_forward automated_payroll_carry_forward_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_carry_forward_admin_delete ON public.automated_payroll_carry_forward FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_carry_forward_admin_delete ON public.automated_payroll_carry_forward FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_carry_forward automated_payroll_carry_forward_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_carry_forward_admin_insert ON public.automated_payroll_carry_forward FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_carry_forward_admin_insert ON public.automated_payroll_carry_forward FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_carry_forward automated_payroll_carry_forward_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_carry_forward_admin_select ON public.automated_payroll_carry_forward FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_carry_forward_admin_select ON public.automated_payroll_carry_forward FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_carry_forward automated_payroll_carry_forward_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_carry_forward_admin_update ON public.automated_payroll_carry_forward FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_carry_forward_admin_update ON public.automated_payroll_carry_forward FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_draft_cell_history; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -108585,25 +107792,25 @@ ALTER TABLE public.automated_payroll_draft_rows ENABLE ROW LEVEL SECURITY;
 -- Name: automated_payroll_draft_rows automated_payroll_draft_rows_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_draft_rows_admin_delete ON public.automated_payroll_draft_rows FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_draft_rows_admin_delete ON public.automated_payroll_draft_rows FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_draft_rows automated_payroll_draft_rows_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_draft_rows_admin_insert ON public.automated_payroll_draft_rows FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_draft_rows_admin_insert ON public.automated_payroll_draft_rows FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_draft_rows automated_payroll_draft_rows_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_draft_rows_admin_select ON public.automated_payroll_draft_rows FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_draft_rows_admin_select ON public.automated_payroll_draft_rows FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_draft_rows automated_payroll_draft_rows_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_draft_rows_admin_update ON public.automated_payroll_draft_rows FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_draft_rows_admin_update ON public.automated_payroll_draft_rows FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_held_entered; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -108615,25 +107822,25 @@ ALTER TABLE public.automated_payroll_held_entered ENABLE ROW LEVEL SECURITY;
 -- Name: automated_payroll_held_entered automated_payroll_held_entered_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_held_entered_admin_delete ON public.automated_payroll_held_entered FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_held_entered_admin_delete ON public.automated_payroll_held_entered FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_held_entered automated_payroll_held_entered_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_held_entered_admin_insert ON public.automated_payroll_held_entered FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_held_entered_admin_insert ON public.automated_payroll_held_entered FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_held_entered automated_payroll_held_entered_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_held_entered_admin_select ON public.automated_payroll_held_entered FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_held_entered_admin_select ON public.automated_payroll_held_entered FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_held_entered automated_payroll_held_entered_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_held_entered_admin_update ON public.automated_payroll_held_entered FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_held_entered_admin_update ON public.automated_payroll_held_entered FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_held_part1_unpaid; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -108645,25 +107852,25 @@ ALTER TABLE public.automated_payroll_held_part1_unpaid ENABLE ROW LEVEL SECURITY
 -- Name: automated_payroll_held_part1_unpaid automated_payroll_held_part1_unpaid_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_held_part1_unpaid_admin_delete ON public.automated_payroll_held_part1_unpaid FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_held_part1_unpaid_admin_delete ON public.automated_payroll_held_part1_unpaid FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_held_part1_unpaid automated_payroll_held_part1_unpaid_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_held_part1_unpaid_admin_insert ON public.automated_payroll_held_part1_unpaid FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_held_part1_unpaid_admin_insert ON public.automated_payroll_held_part1_unpaid FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_held_part1_unpaid automated_payroll_held_part1_unpaid_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_held_part1_unpaid_admin_select ON public.automated_payroll_held_part1_unpaid FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_held_part1_unpaid_admin_select ON public.automated_payroll_held_part1_unpaid FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_held_part1_unpaid automated_payroll_held_part1_unpaid_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_held_part1_unpaid_admin_update ON public.automated_payroll_held_part1_unpaid FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_held_part1_unpaid_admin_update ON public.automated_payroll_held_part1_unpaid FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_held_releases; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -108675,25 +107882,25 @@ ALTER TABLE public.automated_payroll_held_releases ENABLE ROW LEVEL SECURITY;
 -- Name: automated_payroll_held_releases automated_payroll_held_releases_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_held_releases_admin_delete ON public.automated_payroll_held_releases FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_held_releases_admin_delete ON public.automated_payroll_held_releases FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_held_releases automated_payroll_held_releases_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_held_releases_admin_insert ON public.automated_payroll_held_releases FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_held_releases_admin_insert ON public.automated_payroll_held_releases FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_held_releases automated_payroll_held_releases_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_held_releases_admin_select ON public.automated_payroll_held_releases FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_held_releases_admin_select ON public.automated_payroll_held_releases FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_held_releases automated_payroll_held_releases_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_held_releases_admin_update ON public.automated_payroll_held_releases FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_held_releases_admin_update ON public.automated_payroll_held_releases FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_held_settlements; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -108705,25 +107912,25 @@ ALTER TABLE public.automated_payroll_held_settlements ENABLE ROW LEVEL SECURITY;
 -- Name: automated_payroll_held_settlements automated_payroll_held_settlements_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_held_settlements_admin_delete ON public.automated_payroll_held_settlements FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_held_settlements_admin_delete ON public.automated_payroll_held_settlements FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_held_settlements automated_payroll_held_settlements_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_held_settlements_admin_insert ON public.automated_payroll_held_settlements FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_held_settlements_admin_insert ON public.automated_payroll_held_settlements FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_held_settlements automated_payroll_held_settlements_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_held_settlements_admin_select ON public.automated_payroll_held_settlements FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_held_settlements_admin_select ON public.automated_payroll_held_settlements FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_held_settlements automated_payroll_held_settlements_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_held_settlements_admin_update ON public.automated_payroll_held_settlements FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_held_settlements_admin_update ON public.automated_payroll_held_settlements FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_non_employee_recurring; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -108735,25 +107942,25 @@ ALTER TABLE public.automated_payroll_non_employee_recurring ENABLE ROW LEVEL SEC
 -- Name: automated_payroll_non_employee_recurring automated_payroll_non_employee_recurring_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_non_employee_recurring_admin_delete ON public.automated_payroll_non_employee_recurring FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_non_employee_recurring_admin_delete ON public.automated_payroll_non_employee_recurring FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_non_employee_recurring automated_payroll_non_employee_recurring_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_non_employee_recurring_admin_insert ON public.automated_payroll_non_employee_recurring FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_non_employee_recurring_admin_insert ON public.automated_payroll_non_employee_recurring FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_non_employee_recurring automated_payroll_non_employee_recurring_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_non_employee_recurring_admin_select ON public.automated_payroll_non_employee_recurring FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_non_employee_recurring_admin_select ON public.automated_payroll_non_employee_recurring FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_non_employee_recurring automated_payroll_non_employee_recurring_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_non_employee_recurring_admin_update ON public.automated_payroll_non_employee_recurring FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_non_employee_recurring_admin_update ON public.automated_payroll_non_employee_recurring FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_non_employees; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -108765,25 +107972,25 @@ ALTER TABLE public.automated_payroll_non_employees ENABLE ROW LEVEL SECURITY;
 -- Name: automated_payroll_non_employees automated_payroll_non_employees_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_non_employees_admin_delete ON public.automated_payroll_non_employees FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_non_employees_admin_delete ON public.automated_payroll_non_employees FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_non_employees automated_payroll_non_employees_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_non_employees_admin_insert ON public.automated_payroll_non_employees FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_non_employees_admin_insert ON public.automated_payroll_non_employees FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_non_employees automated_payroll_non_employees_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_non_employees_admin_select ON public.automated_payroll_non_employees FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_non_employees_admin_select ON public.automated_payroll_non_employees FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_non_employees automated_payroll_non_employees_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_non_employees_admin_update ON public.automated_payroll_non_employees FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_non_employees_admin_update ON public.automated_payroll_non_employees FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_resync_outbox; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -108801,25 +108008,25 @@ ALTER TABLE public.automated_payroll_runs ENABLE ROW LEVEL SECURITY;
 -- Name: automated_payroll_runs automated_payroll_runs_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_runs_admin_delete ON public.automated_payroll_runs FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_runs_admin_delete ON public.automated_payroll_runs FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_runs automated_payroll_runs_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_runs_admin_insert ON public.automated_payroll_runs FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_runs_admin_insert ON public.automated_payroll_runs FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_runs automated_payroll_runs_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_runs_admin_select ON public.automated_payroll_runs FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_runs_admin_select ON public.automated_payroll_runs FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_runs automated_payroll_runs_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_runs_admin_update ON public.automated_payroll_runs FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_runs_admin_update ON public.automated_payroll_runs FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_settings; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -108837,25 +108044,25 @@ ALTER TABLE public.automated_payroll_standing_additions ENABLE ROW LEVEL SECURIT
 -- Name: automated_payroll_standing_additions automated_payroll_standing_additions_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_standing_additions_admin_delete ON public.automated_payroll_standing_additions FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_standing_additions_admin_delete ON public.automated_payroll_standing_additions FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_standing_additions automated_payroll_standing_additions_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_standing_additions_admin_insert ON public.automated_payroll_standing_additions FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_standing_additions_admin_insert ON public.automated_payroll_standing_additions FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_standing_additions automated_payroll_standing_additions_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_standing_additions_admin_select ON public.automated_payroll_standing_additions FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_standing_additions_admin_select ON public.automated_payroll_standing_additions FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_standing_additions automated_payroll_standing_additions_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_standing_additions_admin_update ON public.automated_payroll_standing_additions FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_standing_additions_admin_update ON public.automated_payroll_standing_additions FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_standing_transfers; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -108873,25 +108080,25 @@ ALTER TABLE public.automated_payroll_step_state ENABLE ROW LEVEL SECURITY;
 -- Name: automated_payroll_step_state automated_payroll_step_state_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_step_state_admin_delete ON public.automated_payroll_step_state FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_step_state_admin_delete ON public.automated_payroll_step_state FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_step_state automated_payroll_step_state_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_step_state_admin_insert ON public.automated_payroll_step_state FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_step_state_admin_insert ON public.automated_payroll_step_state FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_step_state automated_payroll_step_state_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_step_state_admin_select ON public.automated_payroll_step_state FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_step_state_admin_select ON public.automated_payroll_step_state FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: automated_payroll_step_state automated_payroll_step_state_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY automated_payroll_step_state_admin_update ON public.automated_payroll_step_state FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY automated_payroll_step_state_admin_update ON public.automated_payroll_step_state FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: background_jobs; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -109299,25 +108506,25 @@ ALTER TABLE public.daily_deductions_lines ENABLE ROW LEVEL SECURITY;
 -- Name: daily_deductions_lines daily_deductions_lines_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY daily_deductions_lines_admin_delete ON public.daily_deductions_lines FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY daily_deductions_lines_admin_delete ON public.daily_deductions_lines FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: daily_deductions_lines daily_deductions_lines_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY daily_deductions_lines_admin_insert ON public.daily_deductions_lines FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY daily_deductions_lines_admin_insert ON public.daily_deductions_lines FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: daily_deductions_lines daily_deductions_lines_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY daily_deductions_lines_admin_update ON public.daily_deductions_lines FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY daily_deductions_lines_admin_update ON public.daily_deductions_lines FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: daily_deductions_lines daily_deductions_lines_read; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY daily_deductions_lines_read ON public.daily_deductions_lines FOR SELECT TO authenticated USING ((public.current_access_can_manage_employees() OR (private.phx_can_access_employee(employee_hr_id) AND (EXISTS ( SELECT 1
+CREATE POLICY daily_deductions_lines_read ON public.daily_deductions_lines FOR SELECT TO authenticated USING ((private.current_access_can_manage_employees() OR (private.phx_can_access_employee(employee_hr_id) AND (EXISTS ( SELECT 1
    FROM public.daily_deductions_publications p
   WHERE ((p.id = daily_deductions_lines.publication_id) AND (p.status = 'published'::text) AND (p.superseded_at IS NULL)))))));
 
@@ -109331,25 +108538,25 @@ ALTER TABLE public.daily_deductions_publications ENABLE ROW LEVEL SECURITY;
 -- Name: daily_deductions_publications daily_deductions_publications_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY daily_deductions_publications_admin_delete ON public.daily_deductions_publications FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY daily_deductions_publications_admin_delete ON public.daily_deductions_publications FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: daily_deductions_publications daily_deductions_publications_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY daily_deductions_publications_admin_insert ON public.daily_deductions_publications FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY daily_deductions_publications_admin_insert ON public.daily_deductions_publications FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: daily_deductions_publications daily_deductions_publications_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY daily_deductions_publications_admin_select ON public.daily_deductions_publications FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY daily_deductions_publications_admin_select ON public.daily_deductions_publications FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: daily_deductions_publications daily_deductions_publications_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY daily_deductions_publications_admin_update ON public.daily_deductions_publications FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY daily_deductions_publications_admin_update ON public.daily_deductions_publications FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: database_restarts; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -109373,7 +108580,7 @@ ALTER TABLE public.deductions_audit ENABLE ROW LEVEL SECURITY;
 -- Name: deductions_audit deductions_audit_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY deductions_audit_admin_select ON public.deductions_audit FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY deductions_audit_admin_select ON public.deductions_audit FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: deductions_candidates; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -109385,25 +108592,25 @@ ALTER TABLE public.deductions_candidates ENABLE ROW LEVEL SECURITY;
 -- Name: deductions_candidates deductions_candidates_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY deductions_candidates_admin_delete ON public.deductions_candidates FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY deductions_candidates_admin_delete ON public.deductions_candidates FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: deductions_candidates deductions_candidates_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY deductions_candidates_admin_insert ON public.deductions_candidates FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY deductions_candidates_admin_insert ON public.deductions_candidates FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: deductions_candidates deductions_candidates_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY deductions_candidates_admin_select ON public.deductions_candidates FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY deductions_candidates_admin_select ON public.deductions_candidates FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: deductions_candidates deductions_candidates_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY deductions_candidates_admin_update ON public.deductions_candidates FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY deductions_candidates_admin_update ON public.deductions_candidates FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: deductions_categories; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -109445,25 +108652,25 @@ ALTER TABLE public.deductions_decisions ENABLE ROW LEVEL SECURITY;
 -- Name: deductions_decisions deductions_decisions_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY deductions_decisions_admin_delete ON public.deductions_decisions FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY deductions_decisions_admin_delete ON public.deductions_decisions FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: deductions_decisions deductions_decisions_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY deductions_decisions_admin_insert ON public.deductions_decisions FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY deductions_decisions_admin_insert ON public.deductions_decisions FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: deductions_decisions deductions_decisions_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY deductions_decisions_admin_select ON public.deductions_decisions FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY deductions_decisions_admin_select ON public.deductions_decisions FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: deductions_decisions deductions_decisions_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY deductions_decisions_admin_update ON public.deductions_decisions FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY deductions_decisions_admin_update ON public.deductions_decisions FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: deductions_publication_lines; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -109475,7 +108682,7 @@ ALTER TABLE public.deductions_publication_lines ENABLE ROW LEVEL SECURITY;
 -- Name: deductions_publication_lines deductions_publication_lines_read; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY deductions_publication_lines_read ON public.deductions_publication_lines FOR SELECT TO authenticated USING ((public.current_access_can_manage_employees() OR (private.phx_can_access_employee(employee_hr_id) AND (line_status = 'active'::text) AND (EXISTS ( SELECT 1
+CREATE POLICY deductions_publication_lines_read ON public.deductions_publication_lines FOR SELECT TO authenticated USING ((private.current_access_can_manage_employees() OR (private.phx_can_access_employee(employee_hr_id) AND (line_status = 'active'::text) AND (EXISTS ( SELECT 1
    FROM public.deductions_publications p
   WHERE ((p.id = deductions_publication_lines.publication_id) AND (p.status = 'published'::text)))))));
 
@@ -109489,7 +108696,7 @@ ALTER TABLE public.deductions_publications ENABLE ROW LEVEL SECURITY;
 -- Name: deductions_publications deductions_publications_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY deductions_publications_admin_select ON public.deductions_publications FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY deductions_publications_admin_select ON public.deductions_publications FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: report_it_dashboard_access deny_all; Type: POLICY; Schema: public; Owner: postgres
@@ -111687,25 +110894,25 @@ ALTER TABLE public.payroll_copilot_adjustments ENABLE ROW LEVEL SECURITY;
 -- Name: payroll_copilot_adjustments payroll_copilot_adjustments_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_adjustments_admin_delete ON public.payroll_copilot_adjustments FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_adjustments_admin_delete ON public.payroll_copilot_adjustments FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_adjustments payroll_copilot_adjustments_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_adjustments_admin_insert ON public.payroll_copilot_adjustments FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_adjustments_admin_insert ON public.payroll_copilot_adjustments FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_adjustments payroll_copilot_adjustments_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_adjustments_admin_select ON public.payroll_copilot_adjustments FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_adjustments_admin_select ON public.payroll_copilot_adjustments FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_adjustments payroll_copilot_adjustments_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_adjustments_admin_update ON public.payroll_copilot_adjustments FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_adjustments_admin_update ON public.payroll_copilot_adjustments FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_expense_decisions; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -111717,25 +110924,25 @@ ALTER TABLE public.payroll_copilot_expense_decisions ENABLE ROW LEVEL SECURITY;
 -- Name: payroll_copilot_expense_decisions payroll_copilot_expense_decisions_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_expense_decisions_admin_delete ON public.payroll_copilot_expense_decisions FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_expense_decisions_admin_delete ON public.payroll_copilot_expense_decisions FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_expense_decisions payroll_copilot_expense_decisions_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_expense_decisions_admin_insert ON public.payroll_copilot_expense_decisions FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_expense_decisions_admin_insert ON public.payroll_copilot_expense_decisions FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_expense_decisions payroll_copilot_expense_decisions_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_expense_decisions_admin_select ON public.payroll_copilot_expense_decisions FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_expense_decisions_admin_select ON public.payroll_copilot_expense_decisions FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_expense_decisions payroll_copilot_expense_decisions_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_expense_decisions_admin_update ON public.payroll_copilot_expense_decisions FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_expense_decisions_admin_update ON public.payroll_copilot_expense_decisions FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_flags; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -111747,25 +110954,25 @@ ALTER TABLE public.payroll_copilot_flags ENABLE ROW LEVEL SECURITY;
 -- Name: payroll_copilot_flags payroll_copilot_flags_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_flags_admin_delete ON public.payroll_copilot_flags FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_flags_admin_delete ON public.payroll_copilot_flags FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_flags payroll_copilot_flags_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_flags_admin_insert ON public.payroll_copilot_flags FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_flags_admin_insert ON public.payroll_copilot_flags FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_flags payroll_copilot_flags_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_flags_admin_select ON public.payroll_copilot_flags FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_flags_admin_select ON public.payroll_copilot_flags FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_flags payroll_copilot_flags_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_flags_admin_update ON public.payroll_copilot_flags FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_flags_admin_update ON public.payroll_copilot_flags FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_runs; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -111777,25 +110984,25 @@ ALTER TABLE public.payroll_copilot_runs ENABLE ROW LEVEL SECURITY;
 -- Name: payroll_copilot_runs payroll_copilot_runs_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_runs_admin_delete ON public.payroll_copilot_runs FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_runs_admin_delete ON public.payroll_copilot_runs FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_runs payroll_copilot_runs_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_runs_admin_insert ON public.payroll_copilot_runs FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_runs_admin_insert ON public.payroll_copilot_runs FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_runs payroll_copilot_runs_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_runs_admin_select ON public.payroll_copilot_runs FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_runs_admin_select ON public.payroll_copilot_runs FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_runs payroll_copilot_runs_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_runs_admin_update ON public.payroll_copilot_runs FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_runs_admin_update ON public.payroll_copilot_runs FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_vacation_settlements; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -111807,25 +111014,25 @@ ALTER TABLE public.payroll_copilot_vacation_settlements ENABLE ROW LEVEL SECURIT
 -- Name: payroll_copilot_vacation_settlements payroll_copilot_vacation_settlements_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_vacation_settlements_admin_delete ON public.payroll_copilot_vacation_settlements FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_vacation_settlements_admin_delete ON public.payroll_copilot_vacation_settlements FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_vacation_settlements payroll_copilot_vacation_settlements_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_vacation_settlements_admin_insert ON public.payroll_copilot_vacation_settlements FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_vacation_settlements_admin_insert ON public.payroll_copilot_vacation_settlements FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_vacation_settlements payroll_copilot_vacation_settlements_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_vacation_settlements_admin_select ON public.payroll_copilot_vacation_settlements FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_vacation_settlements_admin_select ON public.payroll_copilot_vacation_settlements FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_copilot_vacation_settlements payroll_copilot_vacation_settlements_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_copilot_vacation_settlements_admin_update ON public.payroll_copilot_vacation_settlements FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY payroll_copilot_vacation_settlements_admin_update ON public.payroll_copilot_vacation_settlements FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_recurring_adjustments; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -111837,25 +111044,25 @@ ALTER TABLE public.payroll_recurring_adjustments ENABLE ROW LEVEL SECURITY;
 -- Name: payroll_recurring_adjustments payroll_recurring_adjustments_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_recurring_adjustments_admin_delete ON public.payroll_recurring_adjustments FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY payroll_recurring_adjustments_admin_delete ON public.payroll_recurring_adjustments FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_recurring_adjustments payroll_recurring_adjustments_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_recurring_adjustments_admin_insert ON public.payroll_recurring_adjustments FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY payroll_recurring_adjustments_admin_insert ON public.payroll_recurring_adjustments FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_recurring_adjustments payroll_recurring_adjustments_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_recurring_adjustments_admin_select ON public.payroll_recurring_adjustments FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY payroll_recurring_adjustments_admin_select ON public.payroll_recurring_adjustments FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_recurring_adjustments payroll_recurring_adjustments_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_recurring_adjustments_admin_update ON public.payroll_recurring_adjustments FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY payroll_recurring_adjustments_admin_update ON public.payroll_recurring_adjustments FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_resignation_candidates; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -111879,25 +111086,25 @@ ALTER TABLE public.payroll_statutory_config ENABLE ROW LEVEL SECURITY;
 -- Name: payroll_statutory_config payroll_statutory_config_admin_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_statutory_config_admin_delete ON public.payroll_statutory_config FOR DELETE TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY payroll_statutory_config_admin_delete ON public.payroll_statutory_config FOR DELETE TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_statutory_config payroll_statutory_config_admin_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_statutory_config_admin_insert ON public.payroll_statutory_config FOR INSERT TO authenticated WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY payroll_statutory_config_admin_insert ON public.payroll_statutory_config FOR INSERT TO authenticated WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_statutory_config payroll_statutory_config_admin_select; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_statutory_config_admin_select ON public.payroll_statutory_config FOR SELECT TO authenticated USING (public.current_access_can_manage_employees());
+CREATE POLICY payroll_statutory_config_admin_select ON public.payroll_statutory_config FOR SELECT TO authenticated USING (private.current_access_can_manage_employees());
 
 --
 -- Name: payroll_statutory_config payroll_statutory_config_admin_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY payroll_statutory_config_admin_update ON public.payroll_statutory_config FOR UPDATE TO authenticated USING (public.current_access_can_manage_employees()) WITH CHECK (public.current_access_can_manage_employees());
+CREATE POLICY payroll_statutory_config_admin_update ON public.payroll_statutory_config FOR UPDATE TO authenticated USING (private.current_access_can_manage_employees()) WITH CHECK (private.current_access_can_manage_employees());
 
 --
 -- Name: permissions; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -114407,25 +113614,25 @@ ALTER TABLE public.sales_records ENABLE ROW LEVEL SECURITY;
 -- Name: sales_records sales_records_hr_delete; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY sales_records_hr_delete ON public.sales_records FOR DELETE TO authenticated USING ((( SELECT public.current_access_is_super_admin() AS current_access_is_super_admin) OR ( SELECT public.current_access_is_hr() AS current_access_is_hr)));
+CREATE POLICY sales_records_hr_delete ON public.sales_records FOR DELETE TO authenticated USING ((( SELECT private.current_access_is_super_admin() AS current_access_is_super_admin) OR ( SELECT private.current_access_is_hr() AS current_access_is_hr)));
 
 --
 -- Name: sales_records sales_records_hr_insert; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY sales_records_hr_insert ON public.sales_records FOR INSERT TO authenticated WITH CHECK ((( SELECT public.current_access_is_super_admin() AS current_access_is_super_admin) OR ( SELECT public.current_access_is_hr() AS current_access_is_hr)));
+CREATE POLICY sales_records_hr_insert ON public.sales_records FOR INSERT TO authenticated WITH CHECK ((( SELECT private.current_access_is_super_admin() AS current_access_is_super_admin) OR ( SELECT private.current_access_is_hr() AS current_access_is_hr)));
 
 --
 -- Name: sales_records sales_records_hr_update; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY sales_records_hr_update ON public.sales_records FOR UPDATE TO authenticated USING ((( SELECT public.current_access_is_super_admin() AS current_access_is_super_admin) OR ( SELECT public.current_access_is_hr() AS current_access_is_hr))) WITH CHECK ((( SELECT public.current_access_is_super_admin() AS current_access_is_super_admin) OR ( SELECT public.current_access_is_hr() AS current_access_is_hr)));
+CREATE POLICY sales_records_hr_update ON public.sales_records FOR UPDATE TO authenticated USING ((( SELECT private.current_access_is_super_admin() AS current_access_is_super_admin) OR ( SELECT private.current_access_is_hr() AS current_access_is_hr))) WITH CHECK ((( SELECT private.current_access_is_super_admin() AS current_access_is_super_admin) OR ( SELECT private.current_access_is_hr() AS current_access_is_hr)));
 
 --
 -- Name: sales_records sales_records_select_access; Type: POLICY; Schema: public; Owner: postgres
 --
 
-CREATE POLICY sales_records_select_access ON public.sales_records FOR SELECT TO authenticated USING ((( SELECT public.current_access_is_super_admin() AS current_access_is_super_admin) OR ( SELECT public.current_access_is_company_reader() AS current_access_is_company_reader) OR ( SELECT public.current_access_is_hr() AS current_access_is_hr) OR (lower(COALESCE(employee_hr_id, ''::text)) = lower(COALESCE(( SELECT public.current_access_hr_id() AS current_access_hr_id), ''::text))) OR (lower(COALESCE(manager_hr_id, ''::text)) = lower(COALESCE(( SELECT public.current_access_hr_id() AS current_access_hr_id), ''::text)))));
+CREATE POLICY sales_records_select_access ON public.sales_records FOR SELECT TO authenticated USING ((( SELECT private.current_access_is_super_admin() AS current_access_is_super_admin) OR ( SELECT private.current_access_is_company_reader() AS current_access_is_company_reader) OR ( SELECT private.current_access_is_hr() AS current_access_is_hr) OR (lower(COALESCE(employee_hr_id, ''::text)) = lower(COALESCE(( SELECT private.current_access_hr_id() AS current_access_hr_id), ''::text))) OR (lower(COALESCE(manager_hr_id, ''::text)) = lower(COALESCE(( SELECT private.current_access_hr_id() AS current_access_hr_id), ''::text)))));
 
 --
 -- Name: sales_records sales_records_service_role_all; Type: POLICY; Schema: public; Owner: postgres
@@ -114606,6 +113813,1692 @@ CREATE POLICY sensitive_data_access_audit_select_privileged ON public.sensitive_
 --
 
 CREATE POLICY sensitive_data_access_audit_service_role ON public.sensitive_data_access_audit TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: admin_telegram_mirror_copies server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.admin_telegram_mirror_copies AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: app_auth_second_step server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.app_auth_second_step AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: app_auth_second_step_recovery_codes server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.app_auth_second_step_recovery_codes AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: app_auth_trusted_devices server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.app_auth_trusted_devices AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: app_error_events server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.app_error_events AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: approval_whatsapp_reminders server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.approval_whatsapp_reminders AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: area_consolidation_moves server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.area_consolidation_moves AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: area_consolidations server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.area_consolidations AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_candidate_call_actions server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_candidate_call_actions AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_candidate_cv_embeddings server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_candidate_cv_embeddings AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_candidate_cv_embeddings_bge_m3 server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_candidate_cv_embeddings_bge_m3 AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_candidate_district_returns server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_candidate_district_returns AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_candidate_views server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_candidate_views AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_cv_field_settings server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_cv_field_settings AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_inbound_intake_queue server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_inbound_intake_queue AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_interview_booking_changes server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_interview_booking_changes AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_interview_booking_comments server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_interview_booking_comments AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_interview_bookings server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_interview_bookings AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_interview_calendar_links server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_interview_calendar_links AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_interview_calendar_shares server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_interview_calendar_shares AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_interview_ics_feed_tokens server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_interview_ics_feed_tokens AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_interview_invitations server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_interview_invitations AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_interview_poll_sets server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_interview_poll_sets AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_interview_request_items server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_interview_request_items AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_interview_requests server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_interview_requests AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_interview_scorecards server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_interview_scorecards AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_interview_sessions server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_interview_sessions AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_interview_zoom_insights server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_interview_zoom_insights AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_interview_zoom_polls server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_interview_zoom_polls AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_job_post_adverts server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_job_post_adverts AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_whatsapp_classification_sessions server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_whatsapp_classification_sessions AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_whatsapp_inbound_messages server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_whatsapp_inbound_messages AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_whatsapp_message_templates server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_whatsapp_message_templates AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_whatsapp_outbound_messages server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_whatsapp_outbound_messages AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ats_whatsapp_template_sends server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ats_whatsapp_template_sends AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: audit_log_outbox server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.audit_log_outbox AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: automated_payroll_carried_expenses server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.automated_payroll_carried_expenses AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: automated_payroll_draft_cell_history server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.automated_payroll_draft_cell_history AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: automated_payroll_resync_outbox server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.automated_payroll_resync_outbox AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: automated_payroll_settings server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.automated_payroll_settings AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: automated_payroll_standing_transfers server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.automated_payroll_standing_transfers AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: background_jobs server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.background_jobs AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: blocked_ips server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.blocked_ips AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: brick_borders server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.brick_borders AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: business_card_requests server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.business_card_requests AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: company_devices server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.company_devices AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: connector_files server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.connector_files AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: connector_film_jobs server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.connector_film_jobs AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: connector_oauth_clients server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.connector_oauth_clients AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: connector_oauth_codes server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.connector_oauth_codes AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: connector_oauth_tokens server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.connector_oauth_tokens AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: contract_renewal_manager_recommendations server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.contract_renewal_manager_recommendations AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: crm_account_setup_tasks server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.crm_account_setup_tasks AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: crm_agent_crm_ids_cache server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.crm_agent_crm_ids_cache AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: crm_contact_assignments server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.crm_contact_assignments AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: crm_contact_list_change_events server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.crm_contact_list_change_events AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: crm_contact_list_changes server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.crm_contact_list_changes AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: crm_contact_phoenix_truth_cache server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.crm_contact_phoenix_truth_cache AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: crm_contacts server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.crm_contacts AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: crm_cutover server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.crm_cutover AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: crm_native_visit_pilots server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.crm_native_visit_pilots AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: crm_native_visit_vacation_day_request_events server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.crm_native_visit_vacation_day_request_events AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: crm_native_visit_vacation_day_requests server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.crm_native_visit_vacation_day_requests AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: crm_person_by_hr_key_cache server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.crm_person_by_hr_key_cache AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: customer_360_pharmacy_matches server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.customer_360_pharmacy_matches AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: customer_identity_events server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.customer_identity_events AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: customer_identity_links server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.customer_identity_links AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: customer_identity_masters server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.customer_identity_masters AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: customer_identity_rulings server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.customer_identity_rulings AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: daily_deductions_found server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.daily_deductions_found AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: database_restarts server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.database_restarts AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: db_connection_refreshes server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.db_connection_refreshes AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: deductions_categories server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.deductions_categories AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: device_assignments server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.device_assignments AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: direct_order_approval_steps server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.direct_order_approval_steps AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: direct_order_caps server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.direct_order_caps AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: direct_order_events server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.direct_order_events AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: direct_order_marketing_offsets server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.direct_order_marketing_offsets AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: direct_order_pharmacies server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.direct_order_pharmacies AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: direct_order_pharmacy_distributor_codes server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.direct_order_pharmacy_distributor_codes AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: direct_order_requests server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.direct_order_requests AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: dispute_case_decision_claims server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.dispute_case_decision_claims AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: dispute_explanations server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.dispute_explanations AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: distributor_address_pins server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.distributor_address_pins AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: distributor_shop_candidates server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.distributor_shop_candidates AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: distributor_shop_locations server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.distributor_shop_locations AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: doctor_coverage_config server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.doctor_coverage_config AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: document_trusted_timestamps server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.document_trusted_timestamps AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: early_birds_audit server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.early_birds_audit AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: early_birds_candidates server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.early_birds_candidates AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: early_birds_decisions server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.early_birds_decisions AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: early_birds_national_winners server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.early_birds_national_winners AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: early_birds_period_snapshots server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.early_birds_period_snapshots AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: early_birds_winners server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.early_birds_winners AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: email_custom_variables server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.email_custom_variables AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: email_suppressions server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.email_suppressions AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: email_template_send_stats server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.email_template_send_stats AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: employee_change_log server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.employee_change_log AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: employee_document_reads server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.employee_document_reads AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: employee_hiring_profile server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.employee_hiring_profile AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: employee_id_card_names server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.employee_id_card_names AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: employee_offboarding_profile server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.employee_offboarding_profile AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: employee_open_badges server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.employee_open_badges AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: employee_plan_visit_details server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.employee_plan_visit_details AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: employee_project_awards server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.employee_project_awards AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: employee_salary_change_log server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.employee_salary_change_log AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: employee_training_passes server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.employee_training_passes AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: fake_location_request_holds server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.fake_location_request_holds AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: fino_asked server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.fino_asked AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: fino_missed_questions server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.fino_missed_questions AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: fino_people server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.fino_people AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: fino_ratings server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.fino_ratings AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: geo_open_building_counts server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.geo_open_building_counts AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: geo_open_hexagon_facts server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.geo_open_hexagon_facts AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: google_free_lookups server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.google_free_lookups AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: headwind_enrollment_template server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.headwind_enrollment_template AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: hiring_document_files server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.hiring_document_files AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: hiring_pack_company_details server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.hiring_pack_company_details AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: hiring_pack_custom_template_pages server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.hiring_pack_custom_template_pages AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: hiring_pack_custom_templates server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.hiring_pack_custom_templates AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: hiring_pack_document_field_history server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.hiring_pack_document_field_history AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: hiring_pack_document_fields server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.hiring_pack_document_fields AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: hiring_pack_forms_layout server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.hiring_pack_forms_layout AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: hiring_pack_paper_register server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.hiring_pack_paper_register AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: hr_clearance_checklists server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.hr_clearance_checklists AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: hr_clearance_items server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.hr_clearance_items AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: hr_clearance_stations server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.hr_clearance_stations AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: hr_form_print_requests server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.hr_form_print_requests AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: hr_retention_conversation_themes server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.hr_retention_conversation_themes AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: hr_retention_conversations server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.hr_retention_conversations AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: hr_retention_themes server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.hr_retention_themes AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: ireports360_sync_deletions server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.ireports360_sync_deletions AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: job_heartbeats server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.job_heartbeats AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: mailbox_monitor_access_log server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.mailbox_monitor_access_log AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: mailbox_monitors server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.mailbox_monitors AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: mailbox_offboarding_tasks server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.mailbox_offboarding_tasks AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: manageengine_enrollment_template server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.manageengine_enrollment_template AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_customer_contacts server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_customer_contacts AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_customer_direct_order_transfers server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_customer_direct_order_transfers AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_customer_list_checks server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_customer_list_checks AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_customer_merges server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_customer_merges AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_customer_pharmacies server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_customer_pharmacies AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_customers server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_customers AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_evidence_files server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_evidence_files AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_pharmacies server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_pharmacies AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_pharmacy_code_references server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_pharmacy_code_references AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_pharmacy_direct_order_venues server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_pharmacy_direct_order_venues AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_pharmacy_distributor_codes server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_pharmacy_distributor_codes AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_request_approval_steps server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_request_approval_steps AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_request_events server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_request_events AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_request_finance_requirements server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_request_finance_requirements AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_request_pharmacies server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_request_pharmacies AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_request_products server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_request_products AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: marketing_requests server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.marketing_requests AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: medical_insurance_category_choices server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.medical_insurance_category_choices AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: medical_insurance_documents server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.medical_insurance_documents AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: medical_insurance_exceptions server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.medical_insurance_exceptions AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: medical_insurance_invoices server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.medical_insurance_invoices AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: medical_insurance_members server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.medical_insurance_members AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: medical_insurance_policies server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.medical_insurance_policies AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: module_launches server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.module_launches AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: monthly_closing_drift_acknowledgements server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.monthly_closing_drift_acknowledgements AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: monthly_closing_locks server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.monthly_closing_locks AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: monthly_closing_publications server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.monthly_closing_publications AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: new_hire_mailbox_tasks server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.new_hire_mailbox_tasks AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: notification_send_reviews server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.notification_send_reviews AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: notification_write_outbox server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.notification_write_outbox AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: offer_acceptances server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.offer_acceptances AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: offer_job_titles server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.offer_job_titles AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: offer_joining_documents server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.offer_joining_documents AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: offer_joining_pending server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.offer_joining_pending AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: offer_templates server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.offer_templates AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: offers server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.offers AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: outstation_dm_visit_confirmations server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.outstation_dm_visit_confirmations AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: page_timings server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.page_timings AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: personal_mailbox_connections server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.personal_mailbox_connections AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: pg_index_advice server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.pg_index_advice AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: pg_stat_statements_snapshots server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.pg_stat_statements_snapshots AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: pharmacy_register server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.pharmacy_register AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: pharmacy_register_address_places server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.pharmacy_register_address_places AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: pharmacy_register_codes server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.pharmacy_register_codes AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: pharmacy_register_directories server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.pharmacy_register_directories AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: pharmacy_register_directory_entries server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.pharmacy_register_directory_entries AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: pharmacy_register_location_codes server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.pharmacy_register_location_codes AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: pharmacy_register_questions server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.pharmacy_register_questions AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: phoenix_crm_imported_visit_sources server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.phoenix_crm_imported_visit_sources AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: phoenix_crm_ireports360_checkin_matches server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.phoenix_crm_ireports360_checkin_matches AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: phoenix_crm_manager_plan_conflicts server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.phoenix_crm_manager_plan_conflicts AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: phoenix_crm_pharmacy_distributor_links server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.phoenix_crm_pharmacy_distributor_links AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: phoenix_crm_removed_plans server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.phoenix_crm_removed_plans AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: phoenix_crm_rep_entry_days_cache server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.phoenix_crm_rep_entry_days_cache AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: phoenix_crm_team_start_notices server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.phoenix_crm_team_start_notices AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: phoenix_crm_team_starts server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.phoenix_crm_team_starts AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: phoenix_crm_visit_archive server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.phoenix_crm_visit_archive AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: phoenix_crm_visits_left_out server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.phoenix_crm_visits_left_out AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: pm_product_assignments server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.pm_product_assignments AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: private_calendar_data_disputes server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.private_calendar_data_disputes AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: private_calendar_dispute_messages server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.private_calendar_dispute_messages AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: private_calendar_no_activity_clarifications server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.private_calendar_no_activity_clarifications AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: private_calendar_visit_claims server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.private_calendar_visit_claims AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: probation_assessments server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.probation_assessments AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: probation_cases server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.probation_cases AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: probation_config server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.probation_config AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: probation_development_actions server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.probation_development_actions AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: probation_dv_days server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.probation_dv_days AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: probation_dv_ingest_issues server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.probation_dv_ingest_issues AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: probation_dv_visits server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.probation_dv_visits AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: probation_feedback server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.probation_feedback AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: probation_feedback_submissions server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.probation_feedback_submissions AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: probation_feedback_versions server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.probation_feedback_versions AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: probation_provisioning_failures server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.probation_provisioning_failures AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prodplan_access_grants server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prodplan_access_grants AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prodplan_alarm_events server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prodplan_alarm_events AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prodplan_compositions server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prodplan_compositions AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prodplan_expiry_events server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prodplan_expiry_events AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prodplan_fx_rates server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prodplan_fx_rates AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prodplan_locations server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prodplan_locations AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prodplan_material_prices server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prodplan_material_prices AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prodplan_materials server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prodplan_materials AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prodplan_plan_lines server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prodplan_plan_lines AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prodplan_plans server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prodplan_plans AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prodplan_product_materials server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prodplan_product_materials AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prodplan_products server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prodplan_products AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prodplan_run_materials server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prodplan_run_materials AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prodplan_runs server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prodplan_runs AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prodplan_settings server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prodplan_settings AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prodplan_stock_entries server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prodplan_stock_entries AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: prospect_places server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.prospect_places AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: rep_rank_standings server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.rep_rank_standings AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: report_it_audit_logs server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.report_it_audit_logs AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: report_it_reports server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.report_it_reports AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: sales_area_region_codes server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.sales_area_region_codes AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: sales_distributor_codes server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.sales_distributor_codes AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: sales_product_codes server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.sales_product_codes AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_ad_spend_accounts server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_ad_spend_accounts AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_ad_spend_alerts server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_ad_spend_alerts AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_ad_spend_days server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_ad_spend_days AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_ad_spend_splits server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_ad_spend_splits AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_comment_replies server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_comment_replies AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_comment_settings server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_comment_settings AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_meta_health server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_meta_health AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_online_orders server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_online_orders AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_order_returns server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_order_returns AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_order_sync_state server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_order_sync_state AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_pharmacist_sends server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_pharmacist_sends AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_pharmacists server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_pharmacists AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_reorder_reminders server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_reorder_reminders AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_tiktok_spend_days server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_tiktok_spend_days AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_tiktok_spend_state server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_tiktok_spend_state AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_whatsapp_auto_replies server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_whatsapp_auto_replies AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_whatsapp_conversations server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_whatsapp_conversations AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_whatsapp_opt_outs server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_whatsapp_opt_outs AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_whatsapp_questions server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_whatsapp_questions AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: satoslim_whatsapp_settings server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.satoslim_whatsapp_settings AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: service_key_fingerprints server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.service_key_fingerprints AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: sos_even_split_customers server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.sos_even_split_customers AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: sos_even_split_roster server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.sos_even_split_roster AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: sos_map_change_holds server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.sos_map_change_holds AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: sos_map_change_log server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.sos_map_change_log AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: source_of_sales_brick_move_files server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.source_of_sales_brick_move_files AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: source_of_sales_customer_ai_answers server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.source_of_sales_customer_ai_answers AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: source_of_sales_customer_map server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.source_of_sales_customer_map AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: source_of_sales_distributor_certification server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.source_of_sales_distributor_certification AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: source_of_sales_mapping_audit server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.source_of_sales_mapping_audit AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: source_of_sales_product_price_history server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.source_of_sales_product_price_history AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: territory_pharmacy_place_matches server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.territory_pharmacy_place_matches AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: training_enrolments server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.training_enrolments AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: training_part_progress server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.training_part_progress AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: training_questions server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.training_questions AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: training_quiz_attempts server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.training_quiz_attempts AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: training_watch_events server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.training_watch_events AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: v2_vacation_approval_steps server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.v2_vacation_approval_steps AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: vacation_team_leave_ics_feed_tokens server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.vacation_team_leave_ics_feed_tokens AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: visual_aids server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.visual_aids AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: weekly_sales_batches server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.weekly_sales_batches AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: weekly_sales_branch_region_map server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.weekly_sales_branch_region_map AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: weekly_sales_pos_region_mappings server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.weekly_sales_pos_region_mappings AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: weekly_sales_product_aliases server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.weekly_sales_product_aliases AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: weekly_sales_product_scope server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.weekly_sales_product_scope AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: weekly_sales_rows server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.weekly_sales_rows AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
+
+--
+-- Name: whatsapp_number_health server_only_no_browser_access; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY server_only_no_browser_access ON public.whatsapp_number_health AS RESTRICTIVE TO anon, authenticated USING (false) WITH CHECK (false);
 
 --
 -- Name: v2_excuse_requests service role manages excuse requests; Type: POLICY; Schema: public; Owner: postgres
@@ -115812,6 +116705,94 @@ REVOKE ALL ON FUNCTION au.transfer_occupant(p_hr_id text, p_from_seat text, p_to
 GRANT ALL ON FUNCTION au.transfer_occupant(p_hr_id text, p_from_seat text, p_to_seat text, p_effective_date date, p_reason text, p_actor text) TO service_role;
 
 --
+-- Name: FUNCTION current_access_can_manage_employees(); Type: ACL; Schema: private; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION private.current_access_can_manage_employees() FROM PUBLIC;
+GRANT ALL ON FUNCTION private.current_access_can_manage_employees() TO service_role;
+GRANT ALL ON FUNCTION private.current_access_can_manage_employees() TO authenticated;
+
+--
+-- Name: FUNCTION current_access_can_manage_payroll(); Type: ACL; Schema: private; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION private.current_access_can_manage_payroll() FROM PUBLIC;
+GRANT ALL ON FUNCTION private.current_access_can_manage_payroll() TO authenticated;
+GRANT ALL ON FUNCTION private.current_access_can_manage_payroll() TO service_role;
+
+--
+-- Name: FUNCTION current_access_can_see_employee(employee_hr_id text, employee_manager_hr_id text); Type: ACL; Schema: private; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION private.current_access_can_see_employee(employee_hr_id text, employee_manager_hr_id text) FROM PUBLIC;
+GRANT ALL ON FUNCTION private.current_access_can_see_employee(employee_hr_id text, employee_manager_hr_id text) TO service_role;
+GRANT ALL ON FUNCTION private.current_access_can_see_employee(employee_hr_id text, employee_manager_hr_id text) TO authenticated;
+
+--
+-- Name: FUNCTION current_access_hr_id(); Type: ACL; Schema: private; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION private.current_access_hr_id() FROM PUBLIC;
+GRANT ALL ON FUNCTION private.current_access_hr_id() TO service_role;
+GRANT ALL ON FUNCTION private.current_access_hr_id() TO authenticated;
+
+--
+-- Name: FUNCTION current_access_is_company_reader(); Type: ACL; Schema: private; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION private.current_access_is_company_reader() FROM PUBLIC;
+GRANT ALL ON FUNCTION private.current_access_is_company_reader() TO authenticated;
+GRANT ALL ON FUNCTION private.current_access_is_company_reader() TO service_role;
+
+--
+-- Name: FUNCTION current_access_is_finance(); Type: ACL; Schema: private; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION private.current_access_is_finance() FROM PUBLIC;
+GRANT ALL ON FUNCTION private.current_access_is_finance() TO authenticated;
+GRANT ALL ON FUNCTION private.current_access_is_finance() TO service_role;
+
+--
+-- Name: FUNCTION current_access_is_hr(); Type: ACL; Schema: private; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION private.current_access_is_hr() FROM PUBLIC;
+GRANT ALL ON FUNCTION private.current_access_is_hr() TO authenticated;
+GRANT ALL ON FUNCTION private.current_access_is_hr() TO service_role;
+
+--
+-- Name: FUNCTION current_access_is_super_admin(); Type: ACL; Schema: private; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION private.current_access_is_super_admin() FROM PUBLIC;
+GRANT ALL ON FUNCTION private.current_access_is_super_admin() TO authenticated;
+GRANT ALL ON FUNCTION private.current_access_is_super_admin() TO service_role;
+
+--
+-- Name: FUNCTION current_access_role(); Type: ACL; Schema: private; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION private.current_access_role() FROM PUBLIC;
+GRANT ALL ON FUNCTION private.current_access_role() TO service_role;
+GRANT ALL ON FUNCTION private.current_access_role() TO authenticated;
+
+--
+-- Name: FUNCTION current_access_scope(); Type: ACL; Schema: private; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION private.current_access_scope() FROM PUBLIC;
+GRANT ALL ON FUNCTION private.current_access_scope() TO authenticated;
+GRANT ALL ON FUNCTION private.current_access_scope() TO service_role;
+
+--
+-- Name: FUNCTION current_phoenix_role(); Type: ACL; Schema: private; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION private.current_phoenix_role() FROM PUBLIC;
+GRANT ALL ON FUNCTION private.current_phoenix_role() TO authenticated;
+GRANT ALL ON FUNCTION private.current_phoenix_role() TO service_role;
+
+--
 -- Name: FUNCTION log_sensitive_data_access(p_table_name text, p_row_ref text, p_action text, p_reason text); Type: ACL; Schema: private; Owner: postgres
 --
 
@@ -115915,6 +116896,24 @@ GRANT ALL ON FUNCTION private.phx_current_scope() TO service_role;
 
 GRANT ALL ON FUNCTION private.phx_has_company_access() TO authenticated;
 GRANT ALL ON FUNCTION private.phx_has_company_access() TO service_role;
+
+--
+-- Name: FUNCTION phx_key_snapshot_table(p_table regclass); Type: ACL; Schema: private; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION private.phx_key_snapshot_table(p_table regclass) FROM PUBLIC;
+
+--
+-- Name: FUNCTION phx_key_snapshot_tables(); Type: ACL; Schema: private; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION private.phx_key_snapshot_tables() FROM PUBLIC;
+
+--
+-- Name: FUNCTION phx_key_snapshot_tables_run(); Type: ACL; Schema: private; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION private.phx_key_snapshot_tables_run() FROM PUBLIC;
 
 --
 -- Name: FUNCTION phx_resigned_hr_ids(); Type: ACL; Schema: private; Owner: postgres
@@ -116372,8 +117371,8 @@ GRANT ALL ON FUNCTION public.current_access_can_manage_employees() TO authentica
 --
 
 REVOKE ALL ON FUNCTION public.current_access_can_manage_payroll() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.current_access_can_manage_payroll() TO authenticated;
 GRANT ALL ON FUNCTION public.current_access_can_manage_payroll() TO service_role;
+GRANT ALL ON FUNCTION public.current_access_can_manage_payroll() TO authenticated;
 
 --
 -- Name: FUNCTION current_access_can_see_employee(employee_hr_id text, employee_manager_hr_id text); Type: ACL; Schema: public; Owner: postgres
@@ -116403,32 +117402,32 @@ GRANT ALL ON FUNCTION public.current_access_is_admin() TO service_role;
 --
 
 REVOKE ALL ON FUNCTION public.current_access_is_company_reader() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.current_access_is_company_reader() TO authenticated;
 GRANT ALL ON FUNCTION public.current_access_is_company_reader() TO service_role;
+GRANT ALL ON FUNCTION public.current_access_is_company_reader() TO authenticated;
 
 --
 -- Name: FUNCTION current_access_is_finance(); Type: ACL; Schema: public; Owner: postgres
 --
 
 REVOKE ALL ON FUNCTION public.current_access_is_finance() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.current_access_is_finance() TO authenticated;
 GRANT ALL ON FUNCTION public.current_access_is_finance() TO service_role;
+GRANT ALL ON FUNCTION public.current_access_is_finance() TO authenticated;
 
 --
 -- Name: FUNCTION current_access_is_hr(); Type: ACL; Schema: public; Owner: postgres
 --
 
 REVOKE ALL ON FUNCTION public.current_access_is_hr() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.current_access_is_hr() TO authenticated;
 GRANT ALL ON FUNCTION public.current_access_is_hr() TO service_role;
+GRANT ALL ON FUNCTION public.current_access_is_hr() TO authenticated;
 
 --
 -- Name: FUNCTION current_access_is_super_admin(); Type: ACL; Schema: public; Owner: postgres
 --
 
 REVOKE ALL ON FUNCTION public.current_access_is_super_admin() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.current_access_is_super_admin() TO authenticated;
 GRANT ALL ON FUNCTION public.current_access_is_super_admin() TO service_role;
+GRANT ALL ON FUNCTION public.current_access_is_super_admin() TO authenticated;
 
 --
 -- Name: FUNCTION current_access_line(); Type: ACL; Schema: public; Owner: postgres
@@ -116457,8 +117456,8 @@ GRANT ALL ON FUNCTION public.current_access_role() TO authenticated;
 --
 
 REVOKE ALL ON FUNCTION public.current_access_scope() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.current_access_scope() TO authenticated;
 GRANT ALL ON FUNCTION public.current_access_scope() TO service_role;
+GRANT ALL ON FUNCTION public.current_access_scope() TO authenticated;
 
 --
 -- Name: FUNCTION current_hr_id(); Type: ACL; Schema: public; Owner: postgres
@@ -116472,8 +117471,8 @@ GRANT ALL ON FUNCTION public.current_hr_id() TO service_role;
 --
 
 REVOKE ALL ON FUNCTION public.current_phoenix_role() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.current_phoenix_role() TO authenticated;
 GRANT ALL ON FUNCTION public.current_phoenix_role() TO service_role;
+GRANT ALL ON FUNCTION public.current_phoenix_role() TO authenticated;
 
 --
 -- Name: FUNCTION deductions_candidates_guard_locked(); Type: ACL; Schema: public; Owner: postgres
